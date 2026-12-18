@@ -12,12 +12,7 @@ defmodule Ritmica.Publication.IndividualScenario do
 
   def steps, do: @steps
 
-  def release_error,
-    do:
-      gettext(
-        "Проверьте фиксированный предвыбор, категории и целевые ссылки. Для каждого ограничения нужно доступное предложение."
-      )
-
+  defdelegate release_error(), to: Ritmica.Publication.PathMessages
   def labels, do: @labels
 
   def step_label(key), do: Gettext.gettext(Ritmica.Gettext, Map.fetch!(@labels, key))

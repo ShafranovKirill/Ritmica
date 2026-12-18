@@ -59,6 +59,64 @@ defmodule Ritmica.ConditionalBookingTest do
     %{s: s, first: first, second: second}
   end
 
+  test "draft and published paths agree until the next edit", c do
+    owner = c.s.owner.id
+    org = c.s.org.id
+
+    scenario =
+      Map.merge(Ritmica.Publication.IndividualScenario.defaults(), %{
+        "service_mode" => "fixed",
+        "service_id" => c.first.service_id
+      })
+
+    page = draft(c, "parity", %{"kind" => "mixed"}, %{"individual" => scenario})
+    f = publish(c, page)
+
+    assert {:ok, {organization, preview, content, catalog}} =
+             Publication.preview_context(owner, org, page.id, %{}, :staff)
+
+    assert {:error, _} = Publication.preview_context(-1, org, page.id, %{}, :staff)
+    assert {:ok, live} = Publication.form(f.ref, "page", nil)
+
+    assert {:ok, draft_form} =
+             Publication.preview_form(organization, preview, content, catalog, %{})
+
+    for key <-
+          ~w(locked preselection locations groups group_branch_ids passes available_login_methods prepayment)a do
+      assert Map.fetch!(draft_form, key) == Map.fetch!(live, key)
+    end
+
+    assert live.catalog.offerings == catalog.offerings
+    assert ConditionalPaths.kind(content) == ConditionalPaths.kind(live.content)
+
+    for raw <- [
+          %{"session_id" => c.first.id},
+          %{"session_id" => c.first.id, "branch_id" => 999_999_999}
+        ] do
+      result = Publication.form_selection(org, catalog.offerings, content, raw)
+
+      case Publication.form(f.ref, "page", nil, raw) do
+        {:ok, form} -> assert {:ok, form.preselection} == result
+        error -> assert error == result
+      end
+    end
+
+    assert {:ok, _} =
+             Publication.save_draft(
+               owner,
+               org,
+               page.id,
+               %{"conditional" => ConditionalPaths.defaults()},
+               page.revision
+             )
+
+    assert {:ok, {_, _, changed, _}} =
+             Publication.preview_context(owner, org, page.id, %{}, :staff)
+
+    refute ConditionalPaths.group?(changed)
+    assert {:ok, ^live} = Publication.form(f.ref, "page", nil)
+  end
+
   test "mixed form publishes real sessions, keeps seats atomic and requires versioned consent",
        c do
     f =

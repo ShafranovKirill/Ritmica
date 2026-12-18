@@ -6,7 +6,11 @@ defmodule Ritmica.Publication.PublishedForm do
   alias Ritmica.Organizations.Organization
   alias Ritmica.Publication.ConditionalPaths
   alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
-  alias Ritmica.Scheduling.{Scope, Session}
+  alias Ritmica.Scheduling.{Scope, PublicSessions}
+  alias Ritmica.Publication.BookingFlow
+  defdelegate limit_catalog(catalog, content), to: BookingFlow
+  defdelegate branch?(content, id), to: BookingFlow
+  def catalog_for_content(_org, catalog, content), do: BookingFlow.catalog(catalog, content)
 
   def current(org, selector \\ :default_path) do
     with {:ok, _, version} <- active(org, selector),
@@ -199,30 +203,52 @@ defmodule Ritmica.Publication.PublishedForm do
       configuration =
         PublicCache.configuration(version, branch_id, fn -> public_configuration(content) end)
 
+      form = form_state(org, page.id, content, catalog, selection, configuration, version.id)
+
       {:ok,
-       %{
-         form_id: page.id,
-         form_type: content["form_type"] || "legacy",
+       Map.merge(form, %{
          schema_version: version.schema_version,
-         version: version.id,
          version_number: version.number,
-         groups: :group_classes in org.enabled_blocks,
-         group_branch_ids: ConditionalPaths.booking_branches(org, content, catalog.offerings),
          url: form_url(org, page, content, branch_id),
-         content: configuration,
-         catalog: catalog,
-         preselection: selection,
-         locked: IndividualScenario.locked(content),
-         locations: IndividualScenario.locations(content, catalog.offerings),
-         restricted: get_in(content, ["target_link", "mode"]) == "fixed",
-         session: selected_session(org.id, selection),
-         prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
-         passes: :passes_and_gift_cards in org.enabled_blocks,
+         session: PublicSessions.selected_session(org.id, selection),
          login_methods: login_methods(content),
-         available_login_methods: available_login_methods(org.id, content),
          frame_ancestors: content["origins"]
-       }}
+       })}
     end
+  end
+
+  def preview_form(org, page, content, catalog, raw) do
+    with {:ok, selection} <- form_selection(org.id, catalog.offerings, content, raw) do
+      {:ok,
+       form_state(
+         org,
+         page.id,
+         content,
+         catalog,
+         selection,
+         public_configuration(content),
+         page.revision
+       )}
+    end
+  end
+
+  defp form_state(org, id, content, catalog, selection, configuration, version) do
+    %{
+      form_id: id,
+      form_type: content["form_type"] || "legacy",
+      version: version,
+      groups: :group_classes in org.enabled_blocks,
+      group_branch_ids: ConditionalPaths.booking_branches(org, content, catalog.offerings),
+      content: configuration,
+      catalog: catalog,
+      preselection: selection,
+      locked: IndividualScenario.locked(content),
+      locations: IndividualScenario.locations(content, catalog.offerings),
+      restricted: get_in(content, ["target_link", "mode"]) == "fixed",
+      prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
+      passes: :passes_and_gift_cards in org.enabled_blocks,
+      available_login_methods: available_login_methods(org.id, content)
+    }
   end
 
   def public_configuration(content) do
@@ -335,19 +361,6 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
-  def catalog_for_content(_org, catalog, content) do
-    catalog = limit_catalog(catalog, content)
-
-    if content["form_type"] == "classic" do
-      %{
-        catalog
-        | offerings: Enum.reject(catalog.offerings, &(&1.service[:service_type] == "group"))
-      }
-    else
-      catalog
-    end
-  end
-
   def compact_catalog(catalog) do
     offers = catalog.offerings
 
@@ -421,27 +434,11 @@ defmodule Ritmica.Publication.PublishedForm do
     offers |> Enum.map(&Map.fetch!(&1, key)) |> Enum.reject(&is_nil/1) |> Enum.uniq_by(& &1.id)
   end
 
-  def limit_catalog(catalog, content) do
-    %{
-      catalog
-      | offerings:
-          Enum.filter(catalog.offerings, fn offer ->
-            branch?(content, offer.branch.id) and IndividualScenario.allows?(content, offer)
-          end)
-    }
-  end
-
-  def branch?(%{"branch_ids" => [_ | _] = ids}, id), do: id in ids
-  def branch?(_, _), do: true
-
   def selection(org, offerings, raw) when is_map(raw) do
-    types = %{"branch_id" => :branch, "service_id" => :service, "performer_id" => :performer}
-
     with {time, ids} <- Map.pop(raw, "starts_at"),
-         {:ok, raw} <- cast_selection(ids, Map.keys(types) ++ ["session_id"]),
+         {:ok, raw} <- cast_selection(ids, BookingFlow.keys()),
          {:ok, starts_at} <- preselection_time(raw, time),
-         {:ok, match_fields} <- session_match(org, raw),
-         true <- match_fields == %{} or Enum.any?(offerings, &matches?(&1, types, match_fields)) do
+         :ok <- BookingFlow.check(offerings, raw, session_fields(org, raw)) do
       {:ok, if(starts_at, do: Map.put(raw, "starts_at", starts_at), else: raw)}
     else
       _ -> {:error, :invalid_preselection}
@@ -616,48 +613,6 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
-  defp selected_session(org, %{"session_id" => id}) do
-    Repo.one(
-      from(s in Session,
-        join: series in Ritmica.Scheduling.Series,
-        on: series.id == s.series_id and series.kind == :group,
-        where: s.organization_id == ^org and s.id == ^id,
-        select: map(s, [:starts_at, :branch_id, :service_id, :performer_id])
-      )
-    )
-  end
-
-  defp selected_session(_, _), do: nil
-
-  defp session_match(org, %{"session_id" => id} = raw) do
-    case Repo.one(
-           from(s in Session,
-             join: series in Ritmica.Scheduling.Series,
-             on: series.id == s.series_id and series.kind == :group,
-             where:
-               s.organization_id == ^org and s.id == ^id and
-                 is_nil(s.cancelled_at) and s.public_booking_mode == :online
-           )
-         ) do
-      %Session{} = session ->
-        fields = %{
-          "branch_id" => session.branch_id,
-          "service_id" => session.service_id,
-          "performer_id" => session.performer_id
-        }
-
-        if Map.merge(fields, Map.delete(raw, "session_id")) == fields,
-          do: {:ok, fields},
-          else: {:error, :invalid_preselection}
-
-      nil ->
-        {:error, :invalid_preselection}
-    end
-  end
-
-  defp session_match(_, raw), do: {:ok, raw}
-
-  defp matches?(offer, types, fields) do
-    Enum.all?(fields, fn {key, id} -> offer[Map.fetch!(types, key)].id == id end)
-  end
+  defp session_fields(org, %{"session_id" => id}), do: PublicSessions.online(org, id)
+  defp session_fields(_, _), do: nil
 end

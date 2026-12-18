@@ -1,40 +1,26 @@
 import {installPhoneFields, phoneValue, preparePhone} from "./workplace/phone-field.js";
-import {positionMenu} from "./workplace/select-menu.js";
+import {formatting} from "./public-booking/format.js";
+import {initialSelection, matchingOffers, compactOffers, entity, unique} from "./public-booking/selection.js";
+import {bindSelect, node, action, icon, choice, checkbox} from "./public-booking/dom.js";
+import {createApi} from "./public-booking/api.js";
+import {connectParent} from "./public-booking/parent.js";
 
 (() => {
   const root = document.querySelector("#public-booking");
-  if (!root) return;
+  if (!root || root.hasAttribute("data-booking-mounted")) return;
+  root.dataset.bookingMounted = "";
   installPhoneFields();
 
   const config = JSON.parse(root.dataset.config);
   const preview = root.dataset.preview && JSON.parse(root.dataset.preview);
   const locale = document.documentElement.lang === "en" ? "en" : "ru";
   const t = text => locale === "en" ? window.ritmicaBookingEnglish?.[text] || text : text;
-  const frameOrigins = JSON.parse(root.dataset.frameOrigins || "[]");
-  let parentOrigin;
   let funnelToken = root.dataset.funnelToken;
   const funnelSteps = new Set(["opened"]);
   let dirty = false;
   const sentResults = new Set();
 
-  function notifyParent(type, data) {
-    if (parentOrigin) window.parent.postMessage({type, version: 1, ...data}, parentOrigin);
-  }
-
-  if (!preview && window.parent !== window) {
-    window.addEventListener("message", event => {
-      if (event.source !== window.parent || event.data?.type !== "ritmica:connect" ||
-          event.data.version !== 1 || (event.origin !== location.origin && !frameOrigins.includes(event.origin))) return;
-      parentOrigin = event.origin;
-      notifyParent("ritmica:dirty", {value: dirty, language: locale});
-    });
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && root.dataset.mode === "modal" &&
-          !event.defaultPrevented && !document.querySelector("dialog[open]")) {
-        notifyParent("ritmica:close-booking");
-      }
-    });
-  }
+  const {notifyParent, connected} = connectParent(root, preview, locale, () => dirty);
 
   const about = document.querySelector("[data-booking-about]");
   const aboutDialog = document.querySelector("[data-booking-about-dialog]");
@@ -57,7 +43,6 @@ import {positionMenu} from "./workplace/select-menu.js";
     } catch { /* The form language still applies. */ }
   }
 
-  let previewConflict = preview?.example === "conflict";
   document.querySelector("[data-preview-reset]")?.addEventListener("click", () => location.reload());
   for (const image of document.querySelectorAll(".booking-photo img, .booking-logo")) {
     image.addEventListener("error", () => { image.hidden = true; });
@@ -92,32 +77,13 @@ import {positionMenu} from "./workplace/select-menu.js";
   const labels = {name: t("Имя"), phone: t("Телефон"), email: t("Почта для уведомлений"), comment: t("Комментарий")};
   const consentLabels = {analytics: t("Согласие на аналитику"), marketing: t("Согласие на маркетинг")};
   const providers = {sms: "SMS", call: t("Звонок"), vk: "VK ID", telegram: "Telegram Login", email: t("Почта")};
-  const unique = (items, key) => [...new Map(items.map(item => [item[key], item])).values()];
-  const entity = (items, key) => unique(items.map(item => item[key]), "id");
   const lookup = (key, id) => entity(offers, key).find(item => item.id === id);
   const setStatus = message => { notice.textContent = message; };
-  const today = zone => new Intl.DateTimeFormat("sv-SE", {timeZone: zone}).format(new Date());
-  const clock = (value, zone) => new Intl.DateTimeFormat(locale, {
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone
-  }).format(new Date(value));
-  const dateLabel = (date, full = false) => new Intl.DateTimeFormat(locale, {
-    day: "numeric", month: "long", ...(full ? {year: "numeric"} : {}), timeZone: "UTC"
-  }).format(new Date(date + "T12:00:00Z"));
-  const addDays = (date, count) => new Date(Date.parse(date + "T12:00:00Z") + count * 86400000)
-    .toISOString().slice(0, 10);
-  const money = (minor, currency) => new Intl.NumberFormat(locale, {
-    style: "currency", currency, maximumFractionDigits: 2
-  }).format(minor / 100);
-  const ceiling = offer => offer.price_ceiling_minor ?? (offer.inherits_price ? offer.service?.price_max_minor : null);
-  const price = offer => ceiling(offer) > offer.price_minor
-    ? money(offer.price_minor, offer.currency) + "–" + money(ceiling(offer), offer.currency)
-    : money(offer.price_minor, offer.currency);
+  const {today, clock, dateLabel, addDays, money, ceiling, price} = formatting(locale);
 
-  let branch = lookup("branch", preset.branch_id);
-  let service = lookup("service", preset.service_id || (scenario === "preselected" && booking.service_id));
-  let performer = lookup("performer", preset.performer_id || (scenario === "preselected" && booking.performer_id));
-  let groupMode = groupKind === "group" || groups && (scenario === "group_schedule" || root.dataset.mode === "groups" || !!preset.session_id);
-  let modeChosen = groupKind !== "mixed" || root.dataset.mode === "groups" || !!preset.session_id;
+  let {branch, service, performer, groupMode, modeChosen} = initialSelection({
+    lookup, preset, scenario, booking, groupKind, groups, mode: root.dataset.mode
+  });
   let groupWeek = null;
   let groupDay = null;
   let groupPresetUsed = false;
@@ -155,70 +121,11 @@ import {positionMenu} from "./workplace/select-menu.js";
   let individualEdit = false;
   let branchView = individual?.branch_view || "list";
 
-  // The public booking page renders the same SaladUI controls without a LiveView socket.
-  function bindSelect(field, onSelect) {
-    const control = field.querySelector(".work-filter-select");
-    const trigger = control.querySelector("[role=combobox]");
-    const list = control.querySelector("[role=listbox]");
-    list.popover = "auto";
-    list.addEventListener("toggle", () => {
-      const shown = list.matches(":popover-open");
-      control.dataset.state = shown ? "open" : "closed";
-      trigger.setAttribute("aria-expanded", String(shown));
-    });
-    function open(value) {
-      control.dataset.state = value ? "open" : "closed";
-      trigger.setAttribute("aria-expanded", String(value));
-      if (value) {
-        list.showPopover();
-        positionMenu(trigger, list);
-        list.querySelector("input:checked")?.focus({preventScroll:true});
-      } else if (list.matches(":popover-open")) {
-        list.hidePopover();
-      }
-    }
-    function sync(value) {
-      for (const option of list.querySelectorAll("[role=option]")) {
-        const input = option.querySelector("input");
-        input.checked = input.value === value;
-        option.setAttribute("aria-selected", String(input.checked));
-        if (input.checked) trigger.querySelector(".select-value").dataset.content = option.dataset.filterSelectOption;
-      }
-    }
-    trigger.addEventListener("click", () => open(control.dataset.state !== "open"));
-    control.addEventListener("keydown", event => {
-      if (event.key === "ArrowDown" && event.target === trigger) {
-        event.preventDefault();
-        open(true);
-      } else if (event.key === "Escape" || (event.key === "Tab" && control.dataset.state === "open")) {
-        open(false);
-        trigger.focus();
-      } else if (event.key === "Enter" && event.target.matches("input")) {
-        event.preventDefault();
-        event.target.click();
-      }
-    });
-    list.addEventListener("click", event => {
-      const option = event.target.closest("[role=option]");
-      if (!option) return;
-      if (!event.target.matches("input")) event.preventDefault();
-      const value = option.dataset.value;
-      sync(value);
-      open(false);
-      trigger.focus();
-      onSelect(value);
-    });
-    list.addEventListener("change", event => {
-      // Arrow keys can change a radio without generating a click.
-      if (control.dataset.state === "open") {
-        sync(event.target.value);
-        open(false);
-        trigger.focus();
-        onSelect(event.target.value);
-      }
-    });
-    return sync;
-  }
+  const api = createApi({
+    root, config, preview, getToken: () => token, paymentPolicy, selectionTotal,
+    currency: () => selected[0].currency
+  });
+
 
   const languageControl = document.querySelector("[data-booking-language]");
   const languageStateKey = languageKey + ":switch";
@@ -278,7 +185,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   }
 
   function publishConfirmation(ids) {
-    if (!parentOrigin || agreements.analytics !== true || !ids.length || !crypto.subtle) return;
+    if (!connected() || agreements.analytics !== true || !ids.length || !crypto.subtle) return;
     const result = JSON.stringify([config.form_id, [...ids].sort((a, b) => a - b)]);
     if (sentResults.has(result)) return;
     sentResults.add(result);
@@ -292,55 +199,6 @@ import {positionMenu} from "./workplace/select-menu.js";
     historyBack = currentStep === "contact" ? contacts : next;
     history();
   }, {class: "booking-button booking-quiet"}));
-
-  function node(tag, attrs = {}, children = []) {
-    const element = document.createElement(tag);
-    for (const [key, value] of Object.entries(attrs)) {
-      if (value !== null && value !== undefined && value !== false) {
-        element.setAttribute(key, value === true ? "" : value);
-      }
-    }
-    for (const child of children.flat(Infinity)) {
-      if (child !== null && child !== undefined && child !== false) element.append(child);
-    }
-    return element;
-  }
-
-  function action(text, run, attrs = {}) {
-    const button = node("button", {type: "button", class: "booking-button", ...attrs}, [text]);
-    button.addEventListener("click", run);
-    return button;
-  }
-
-  const iconPaths = {
-    person: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
-    service: "M5 6h14M5 12h14M5 18h9",
-    calendar: "M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
-    pin: "M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
-    info: "M12 11v5m0-8v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
-    next: "m9 6 6 6-6 6",
-    previous: "m15 6-6 6 6 6",
-    check: "m5 12 4 4L19 6"
-  };
-
-  function icon(name) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    const path = document.createElementNS(svg.namespaceURI, "path");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.classList.add("booking-icon");
-    path.setAttribute("d", iconPaths[name]);
-    svg.append(path);
-    return svg;
-  }
-
-  function choice(text, detail, symbol, run, attrs = {}) {
-    const button = action("", run, {class: "booking-choice", ...attrs});
-    button.append(node("span", {class: "booking-choice-icon", "data-symbol": symbol}, [icon(symbol)]),
-      node("span", {class: "booking-choice-copy"}, [node("strong", {}, [text]), detail && node("small", {}, [detail])]),
-      button.classList.contains("booking-path") ? "" : icon("next"));
-    return button;
-  }
 
   function input(key, label, attrs = {}) {
     const {type, ...attributes} = attrs;
@@ -364,72 +222,6 @@ import {positionMenu} from "./workplace/select-menu.js";
       }
     });
     return node("label", {class: "booking-field"}, [label, field]);
-  }
-
-  function checkbox(label, value, update, required = false) {
-    const field = node("input", {type: "checkbox", checked: value, required});
-    field.addEventListener("change", () => update(field.checked));
-    return node("label", {class: "booking-check"}, [field, label]);
-  }
-
-  async function api(path, body, key, signal) {
-    if (preview) return previewRequest(path, body, signal);
-    const headers = {"Accept": "application/json"};
-    if (body) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = "Bearer " + token;
-    if (key) headers["Idempotency-Key"] = key;
-    const response = await fetch(root.dataset.api + path, {
-      method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), signal, cache: "no-store"
-    });
-    const result = await response.json();
-    if (!response.ok || result.error) throw result;
-    if (path === "/bookings" && body && Array.isArray(result.data)) {
-      return {booking_ids: result.data, visits: result.visits || []};
-    }
-    return result.data;
-  }
-
-  async function previewRequest(path, body, signal) {
-    if (body && path === "/bookings") {
-      if (previewConflict) {
-        previewConflict = false;
-        throw {error: "unavailable"};
-      }
-      const policy = paymentPolicy();
-      if (!body.pass_id && (preview.example === "payment" || policy)) {
-        const amount = selectionTotal();
-        return {payment_reference: "preview", status: "pending", amount_minor: amount,
-          currency: selected[0].currency};
-      }
-      return [];
-    }
-
-    if (body && path === "/passes/applicable") return [{id: 1, available: 10}];
-    if (!body && path === "/bookings") return [];
-    if (body && path === "/login") return {token: "preview"};
-    if (body && path === "/contact/email") return {id: "preview"};
-    if (body && path === "/contact/email/verify") return {};
-    if (body || !/^\/(catalog|availability)\?/.test(path)) throw {error: "not_found"};
-
-    const url = new URL(root.dataset.api + path, location.origin);
-    url.searchParams.set(preview.version ? "version" : "revision", preview.version || preview.revision);
-    if (preview.target) url.searchParams.set("target", preview.target);
-    if (preview.live) url.searchParams.set("live", preview.live);
-    const response = await fetch(url, {headers: {"Accept": "application/json"}, signal, cache: "no-store"});
-    const result = await response.json();
-    if (!response.ok || result.error) throw result;
-    const data = result.data;
-    if (path.startsWith("/availability?")) {
-      data.form_version = config.version;
-      if (preview.example === "empty") {
-        if (data.times) data.times = [];
-        if (data.days) data.days = data.days.map(day => ({...day, available: false}));
-        if (data.options) data.options = [];
-        if (data.slots) data.slots = [];
-        if (data.sessions) data.sessions = [];
-      }
-    }
-    return data;
   }
 
   function setToken(value) {
@@ -557,10 +349,8 @@ import {positionMenu} from "./workplace/select-menu.js";
     ]);
   }
 
-  function matching({ignoreService = false, ignorePerformer = false} = {}) {
-    return offers.filter(offer => (groupMode || offer.service.service_type !== "group") && (!branch || offer.branch.id === branch.id)
-      && (ignoreService || !service || offer.service.id === service.id)
-      && (ignorePerformer || !performer || performer.id === "any" || offer.performer.id === performer.id));
+  function matching(options) {
+    return matchingOffers(offers, {branch, service, performer, groupMode}, options);
   }
 
   function selectBranch() {
@@ -1116,18 +906,6 @@ import {positionMenu} from "./workplace/select-menu.js";
     weekStart = addDays(first, Math.floor(elapsed / 7) * 7);
     date = day;
     return classicTime(start);
-  }
-
-  function compactOffers(data) {
-    const index = rows => new Map(rows.map(row => [row.id, row]));
-    const branches = index(data.branches);
-    const categories = index(data.categories);
-    const services = index(data.services);
-    const performers = index(data.performers);
-    return data.offers.map(([branch, category, service, performer, duration, amount, currency, inherits_price]) => ({
-      branch: branches.get(branch), category: categories.get(category), service: services.get(service),
-      performer: performers.get(performer), duration_minutes: duration, price_minor: amount, currency, inherits_price
-    }));
   }
 
   function classicHome() {

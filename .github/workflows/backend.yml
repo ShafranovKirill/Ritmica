@@ -84,8 +84,8 @@ jobs:
       - run: bash scripts/test_registry_image.sh
       - name: Check browser scripts
         run: |
-          node --check test/browser/workplace.mjs
-          for file in priv/static/*.js priv/static/workplace/*.js; do
+          for file in test/browser/*.mjs; do node --check "$file"; done
+          for file in priv/static/*.js priv/static/workplace/*.js priv/static/public-booking/*.js; do
             echo "$file"
             node --input-type=module --check < "$file"
           done

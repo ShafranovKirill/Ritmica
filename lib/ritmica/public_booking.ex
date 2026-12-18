@@ -19,6 +19,7 @@ defmodule Ritmica.PublicBooking do
   alias Ritmica.ClientLogin.Session
 
   alias Ritmica.Publication.{
+    BookingFlow,
     ConditionalPaths,
     IndividualScenario,
     LegacyTransition,
@@ -292,7 +293,7 @@ defmodule Ritmica.PublicBooking do
         if Date.compare(first, max_date) == :gt or Date.compare(last, today) == :lt,
           do: [],
           else:
-            ConditionalPaths.session_rows(
+            Publication.session_rows(
               org,
               branch,
               first,
@@ -333,7 +334,7 @@ defmodule Ritmica.PublicBooking do
 
         with :ok <- branches_allowed(content, requests),
              :ok <-
-               booking_type(
+               BookingFlow.booking_type(
                  booking_content,
                  requests,
                  pass_id,
@@ -408,7 +409,7 @@ defmodule Ritmica.PublicBooking do
                true <- required or ConditionalPaths.pass_mode(content) != "standard",
                true <- :passes_and_gift_cards in org.enabled_blocks,
                :ok <- branches_allowed(content, items),
-               :ok <- booking_type(booking_content, items, :lookup, required),
+               :ok <- BookingFlow.booking_type(booking_content, items, :lookup, required),
                :ok <- individual_requests(org, booking_content, items),
                {:ok, selections} <- group_selections(org, booking_content, items) do
             {:ok, Ritmica.Passes.public_candidates(org.id, customer.id, selections)}
@@ -573,45 +574,6 @@ defmodule Ritmica.PublicBooking do
             (s.id in ^services or s.id in subquery(session_services))
       )
     )
-  end
-
-  defp booking_type(%{"form_type" => "classic"}, [%{performer_id: id}], pass, required)
-       when is_integer(id) and (is_nil(pass) or required),
-       do: :ok
-
-  defp booking_type(%{"form_type" => "classic"}, _, _, _), do: {:error, :invalid_selection}
-
-  defp booking_type(%{"form_type" => "custom"} = content, requests, pass, required) do
-    mode = ConditionalPaths.pass_mode(content)
-
-    cond do
-      mode == "required" and is_nil(pass) ->
-        {:error, :pass_required}
-
-      mode == "standard" and not required and not is_nil(pass) ->
-        {:error, :invalid_selection}
-
-      Enum.all?(requests, &Map.has_key?(&1, :session_id)) and ConditionalPaths.group?(content) ->
-        :ok
-
-      ConditionalPaths.individual?(content) ->
-        case requests do
-          [%{performer_id: person, offer_token: token}] when is_integer(person) ->
-            if is_binary(token) or is_nil(content["target_key"]),
-              do: :ok,
-              else: {:error, :offer_changed}
-
-          _ ->
-            {:error, :invalid_selection}
-        end
-
-      true ->
-        {:error, :invalid_selection}
-    end
-  end
-
-  defp booking_type(_, items, _, _) do
-    if Enum.any?(items, &Map.has_key?(&1, :seats)), do: {:error, :invalid_selection}, else: :ok
   end
 
   defp group_selections(org, %{"form_type" => "custom"} = content, [%{session_id: _} | _] = items) do

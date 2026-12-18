@@ -9,7 +9,7 @@ VisitData Access Catalog Core Customers Delivery Identity Organizations
 Money Access Catalog Core Customers Delivery Identity VisitData
 Visits Access Catalog Core Customers Delivery Identity Organizations VisitData Money
 Setup Access Catalog Core Identity Organizations Visits
-Publication Access Setup Catalog Core Identity Money Organizations
+Publication Access Setup Catalog Core Identity Money Organizations Visits
 Public Access Catalog Core Customers Identity Money Publication Visits
 Growth Access Core Customers Delivery
 Reports Access Core Customers Growth Identity Visits

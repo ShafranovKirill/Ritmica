@@ -1,9 +1,8 @@
 defmodule Ritmica.SlotPost do
   @moduledoc "Downloads an SVG image and post text for a selection of currently free individual slots."
 
-  alias Ritmica.{Access, Publication, Scheduling}
-  alias Ritmica.Organizations.Organization
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.{Access, Publication}
+  alias Ritmica.Scheduling.PostSlots
 
   @templates %{
     classic: {"#f6f3fa", "#241a31"},
@@ -16,9 +15,9 @@ defmodule Ritmica.SlotPost do
       when is_list(selections) and length(selections) in 1..20 and
              is_map_key(@templates, template) do
     Access.run_locked(actor, org, :waitlist, "FOR SHARE", fn member ->
-      with {:ok, %Organization{} = organization} <-
+      with {:ok, organization} <-
              Access.found(Ritmica.Blocks.lock_organization(org, "FOR SHARE")),
-           {:ok, slots} <- collect(actor, member, selections) do
+           {:ok, slots} <- PostSlots.collect(actor, member, selections) do
         url =
           if organization.catalog_public and :online_booking in organization.enabled_blocks and
                match?({:ok, _, _}, Publication.current(org)),
@@ -49,50 +48,6 @@ defmodule Ritmica.SlotPost do
   end
 
   def create(_, _, _, _), do: {:error, :invalid_selection}
-
-  defp collect(actor, member, selections) do
-    Enum.reduce_while(selections, {:ok, []}, fn selection, {:ok, slots} ->
-      case find_slot(actor, member, selection) do
-        {:ok, slot} -> {:cont, {:ok, [slot | slots]}}
-        error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:ok, slots} ->
-        {:ok, Enum.sort_by(slots, fn {slot, _} -> DateTime.to_unix(slot.starts_at) end)}
-
-      error ->
-        error
-    end
-  end
-
-  defp find_slot(actor, member, %{
-         branch_id: branch,
-         service_id: service,
-         performer_id: performer,
-         starts_at: %DateTime{} = time
-       })
-       when is_integer(performer) and is_integer(service) do
-    with {:ok, branch} <- Access.branch(member, branch),
-         day = Calendar.local_date(time, branch),
-         {:ok, available} <-
-           Scheduling.availability(
-             actor,
-             member.organization_id,
-             branch.id,
-             service,
-             day,
-             performer
-           ),
-         {:ok, slot} <-
-           Access.found(
-             Enum.find(available.slots, &(DateTime.compare(&1.starts_at, time) == :eq))
-           ) do
-      {:ok, {slot, branch}}
-    end
-  end
-
-  defp find_slot(_, _, _), do: {:error, :invalid_selection}
 
   defp image(title, lines, {background, foreground}) do
     height = 114 + 36 * length(lines)

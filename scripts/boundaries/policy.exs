@@ -42,6 +42,18 @@ defmodule BoundaryPolicy do
       source == "Visits" and target == "VisitData" ->
         true
 
+      source == "Publication" and target == "Visits" and b != "Ritmica.Scheduling.PublicSessions" ->
+        false
+
+      b == "Ritmica.Scheduling.PublicSessions" and source not in ~w(Visits Publication) ->
+        false
+
+      b == "Ritmica.Scheduling.PostSlots" and a != "Ritmica.SlotPost" ->
+        false
+
+      b == "Ritmica.Scheduling.CalendarEvents" and a != "Ritmica.CalendarFeed" ->
+        false
+
       source == target ->
         true
 

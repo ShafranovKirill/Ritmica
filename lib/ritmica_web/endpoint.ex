@@ -35,6 +35,7 @@ defmodule RitmicaWeb.Endpoint do
       "work_schedule.css",
       "public-booking.css",
       "public-booking.js",
+      "public-booking",
       "booking-embed.js",
       "booking-embed.css",
       "booking-palette.css",

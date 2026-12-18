@@ -4,11 +4,6 @@ defmodule RitmicaWeb.BookingPreviewController do
 
   alias Ritmica.{Publication, PublicBooking, Workplace}
 
-  alias Ritmica.Publication.{
-    IndividualScenario,
-    PublishedForm
-  }
-
   alias RitmicaWeb.{BookingEmbed, FormController, PublicFormRequest, PublicPage}
 
   def show(conn, %{"container" => "popup"} = params) do
@@ -50,25 +45,8 @@ defmodule RitmicaWeb.BookingPreviewController do
         selection =
           Map.take(params, ~w(branch_id service_id performer_id starts_at))
 
-        case Publication.form_selection(org.id, catalog.offerings, content, selection) do
-          {:ok, selection} ->
-            form = %{
-              form_id: page.id,
-              form_type: content["form_type"] || "legacy",
-              version: page.revision,
-              content: PublishedForm.public_configuration(content),
-              catalog: catalog,
-              groups: :group_classes in org.enabled_blocks,
-              group_branch_ids: Publication.booking_branches(org, content, catalog.offerings),
-              preselection: selection,
-              locked: IndividualScenario.locked(content),
-              restricted: get_in(content, ["target_link", "mode"]) == "fixed",
-              locations: IndividualScenario.locations(content, catalog.offerings),
-              available_login_methods: Publication.available_login_methods(org.id, content),
-              passes: :passes_and_gift_cards in org.enabled_blocks,
-              prepayment: Publication.prepayment_policies(org.id, content, catalog.offerings)
-            }
-
+        case Publication.preview_form(org, page, content, catalog, selection) do
+          {:ok, form} ->
             media = private_path(conn, org.id, page.id)
             mode = if params["embed"] in ~w(inline modal), do: params["embed"], else: "page"
 
