@@ -19,6 +19,7 @@ defmodule Ritmica.PlatformIntegrationsTest do
           [{"authorization", "Token " <> token}]
         ) do
       send(self(), {:checked_dadata, token})
+      if callback = Process.delete(:during_check), do: callback.()
 
       if token == "local-test",
         do: {:ok, %{"suggestions" => []}},
@@ -212,6 +213,81 @@ defmodule Ritmica.PlatformIntegrationsTest do
 
     assert {:ok, :undone} = PlatformIntegrations.undo_save(actor.id, created)
     refute PlatformIntegrations.configured?("regru")
+  end
+
+  test "only saved credential checks persist safe results and settings changes invalidate them" do
+    actor = operator()
+    Application.put_env(:ritmica, :dadata_http, Provider)
+    on_exit(fn -> Application.delete_env(:ritmica, :dadata_http) end)
+
+    assert {:error, :forbidden} = PlatformIntegrations.connection_states(account().id)
+    assert {:ok, %{}} = PlatformIntegrations.connection_states(actor.id)
+
+    assert {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "local-test"})
+
+    assert {:ok, %{"dadata" => %{check_status: nil, checked_at: nil}}} =
+             PlatformIntegrations.connection_states(actor.id)
+
+    assert :ok = PlatformIntegrations.check_saved_connection(actor.id, "dadata")
+
+    assert {:ok,
+            %{"dadata" => %{check_status: :ok, checked_at: %DateTime{} = checked_at}} = states} =
+             PlatformIntegrations.connection_states(actor.id)
+
+    assert {:error, :rejected} =
+             PlatformIntegrations.check_draft_connection(actor.id, "dadata", %{"token" => "bad"})
+
+    assert {:error, :invalid_settings} =
+             PlatformIntegrations.check_draft_connection(actor.id, "dadata", %{"token" => ""})
+
+    assert {:ok, ^states} = PlatformIntegrations.connection_states(actor.id)
+
+    assert {:ok, {_, receipt}} =
+             PlatformIntegrations.save_with_undo(actor.id, "dadata", %{"token" => "bad"})
+
+    assert {:ok, %{"dadata" => %{check_status: nil, checked_at: nil}}} =
+             PlatformIntegrations.connection_states(actor.id)
+
+    assert {:error, :rejected} = PlatformIntegrations.check_saved_connection(actor.id, "dadata")
+
+    assert {:ok, %{"dadata" => %{check_status: :rejected, checked_at: %DateTime{}}}} =
+             PlatformIntegrations.connection_states(actor.id)
+
+    assert {:ok, :undone} = PlatformIntegrations.undo_save(actor.id, receipt)
+
+    assert {:ok, %{"dadata" => %{check_status: :ok, checked_at: ^checked_at}}} =
+             PlatformIntegrations.connection_states(actor.id)
+  end
+
+  test "an in-flight saved check cannot overwrite changed or restored settings" do
+    actor = operator()
+    Application.put_env(:ritmica, :dadata_http, Provider)
+    on_exit(fn -> Application.delete_env(:ritmica, :dadata_http) end)
+
+    assert {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "local-test"})
+
+    Process.put(:during_check, fn ->
+      assert {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "changed"})
+    end)
+
+    assert {:error, :stale_settings} =
+             PlatformIntegrations.check_saved_connection(actor.id, "dadata")
+
+    assert {:ok, %{"dadata" => %{check_status: nil, checked_at: nil}}} =
+             PlatformIntegrations.connection_states(actor.id)
+
+    Process.put(:during_check, fn ->
+      assert {:ok, {_, receipt}} =
+               PlatformIntegrations.save_with_undo(actor.id, "dadata", %{"token" => "other"})
+
+      assert {:ok, :undone} = PlatformIntegrations.undo_save(actor.id, receipt)
+    end)
+
+    assert {:error, :stale_settings} =
+             PlatformIntegrations.check_saved_connection(actor.id, "dadata")
+
+    assert {:ok, %{"dadata" => %{check_status: nil, checked_at: nil}}} =
+             PlatformIntegrations.connection_states(actor.id)
   end
 
   test "production provisioning creates only missing CNAME records and never overwrites a conflict" do
