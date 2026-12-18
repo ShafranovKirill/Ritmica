@@ -8,3 +8,8 @@
 !lib/**
 !priv/
 !priv/**
+!scripts/
+!scripts/demo.exs
+!scripts/demo-container.sh
+!scripts/demo_assets/
+!scripts/demo_assets/**
