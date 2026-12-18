@@ -880,9 +880,14 @@ defmodule Ritmica.ChannelsTest do
     assert {:error, :forbidden} =
              Notifications.configure(admin.id, s.org.id, :confirmed, :sms, true)
 
-    assert {:ok, _} = Notifications.delegate(s.owner.id, s.org.id, admin.id, true)
+    assert {:ok, _} =
+             Ritmica.Identity.delegate_notifications(s.owner.id, s.org.id, admin.id, true)
+
     assert {:ok, _} = Notifications.configure(admin.id, s.org.id, :confirmed, :sms, true)
-    assert {:ok, _} = Notifications.delegate(s.owner.id, s.org.id, admin.id, false)
+
+    assert {:ok, _} =
+             Ritmica.Identity.delegate_notifications(s.owner.id, s.org.id, admin.id, false)
+
     assert {:error, :forbidden} = Notifications.list_rules(admin.id, s.org.id)
   end
 

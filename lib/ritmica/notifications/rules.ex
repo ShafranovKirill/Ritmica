@@ -1,10 +1,8 @@
 defmodule Ritmica.Notifications.Rules do
   @moduledoc false
   import Ecto.Query
-  import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Repo}
-  alias Ritmica.Identity.Membership
+  alias Ritmica.{Audit, Repo}
   alias Ritmica.Notifications.Rule
   import Ritmica.Notifications.Policy, only: [manage: 3, manage: 4]
 
@@ -19,26 +17,6 @@ defmodule Ritmica.Notifications.Rules do
     :refund_completed
   ]
   @channels [:push, :sms, :email]
-
-  def delegate(actor, org, admin, enabled) when is_integer(admin) and is_boolean(enabled) do
-    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
-      with {:ok, membership} <-
-             Access.found(
-               Repo.one(
-                 from(m in Membership,
-                   where:
-                     m.organization_id == ^org and m.account_id == ^admin and
-                       m.role == :admin and is_nil(m.revoked_at)
-                 )
-               )
-             ),
-           {:ok, membership} <- Repo.update(change(membership, manage_notifications: enabled)),
-           {:ok, _} <-
-             Audit.record(actor, org, "notification_rules.permission_changed", membership.id) do
-        {:ok, membership}
-      end
-    end)
-  end
 
   def configure(actor, org, event, channel, enabled, lead_minutes \\ 1440)
       when event in @events and channel in @channels and is_boolean(enabled) and

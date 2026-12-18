@@ -101,6 +101,10 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Notifications" and op == "refresh_reminders/2" and
+          a != "Ritmica.Scheduling.BookingEditor" ->
+        false
+
       b in ~w(Ritmica.Mail.Recipient Ritmica.Mail.Address) and source != "Delivery" and
           a not in ~w(Ritmica.EmailContacts Ritmica.EmailChallenges) ->
         false

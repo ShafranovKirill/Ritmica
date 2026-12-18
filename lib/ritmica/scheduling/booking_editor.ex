@@ -15,7 +15,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
     Visit
   }
 
-  alias Ritmica.Notifications.DeliveryIntent
+  alias Ritmica.Notifications
 
   @field_keys ~w(categories color visitor_name confirmation email_reminder_hours other_reminder_hours)
   @schedule_keys [:duration_minutes, :buffer_after_minutes]
@@ -240,7 +240,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
                  "previous" => current.editor_fields,
                  "current" => fields
                }),
-             :ok <- DeliveryIntent.refresh_reminders(current, updated),
+             :ok <- Notifications.refresh_reminders(current, updated),
              do: {:ok, updated}
       end
     end

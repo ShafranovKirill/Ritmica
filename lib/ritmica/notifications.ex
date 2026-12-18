@@ -17,7 +17,7 @@ defmodule Ritmica.Notifications do
               | :failed
   @callback status(atom(), integer(), String.t()) :: :delivered | :failed | :unknown
 
-  defdelegate delegate(actor, org, admin, enabled), to: Rules
+  defdelegate refresh_reminders(previous, booking), to: DeliveryIntent
   defdelegate configure(actor, org, event, channel, enabled, lead_minutes \\ 1440), to: Rules
   defdelegate configure_channels(actor, org, event, attrs, lead), to: Rules
   defdelegate transport_status(actor, org), to: Rules
@@ -26,19 +26,4 @@ defmodule Ritmica.Notifications do
   defdelegate delivery_overview(actor, org, filters), to: DeliveryQueries
   defdelegate record(event, booking), to: DeliveryIntent
   defdelegate process(org, id), to: DeliveryAttempt
-
-  defmodule Worker do
-    use Oban.Worker, queue: :notifications
-
-    @impl Oban.Worker
-    def timeout(_job), do: :timer.seconds(15)
-
-    @impl Oban.Worker
-    def perform(%Oban.Job{
-          args: %{"version" => 1, "organization_id" => org, "delivery_id" => id}
-        }),
-        do: Ritmica.Notifications.DeliveryAttempt.process(org, id)
-
-    def perform(_job), do: {:cancel, :unsupported_job}
-  end
 end

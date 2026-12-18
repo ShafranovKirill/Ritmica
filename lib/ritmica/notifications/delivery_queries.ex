@@ -4,7 +4,7 @@ defmodule Ritmica.Notifications.DeliveryQueries do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Notifications.{Delivery, Rule}
-  alias Ritmica.Scheduling.{Booking, Event}
+  alias Ritmica.Notifications.Sources.{Booking, Event}
   import Ritmica.Notifications.Policy, only: [with_manager: 3]
 
   def list_deliveries(actor, org), do: deliveries(actor, org, %{}, :records)

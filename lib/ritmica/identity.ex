@@ -888,4 +888,25 @@ defmodule Ritmica.Identity do
   defp in_organization(org, actor, callback) do
     OrganizationStorage.run(org, fn -> Audit.with_source(:account, actor, callback) end)
   end
+
+  def delegate_notifications(actor, org, admin, enabled)
+      when is_integer(admin) and is_boolean(enabled) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with {:ok, membership} <-
+             Access.found(
+               Repo.one(
+                 from(m in Membership,
+                   where:
+                     m.organization_id == ^org and m.account_id == ^admin and
+                       m.role == :admin and is_nil(m.revoked_at)
+                 )
+               )
+             ),
+           {:ok, membership} <- Repo.update(change(membership, manage_notifications: enabled)),
+           {:ok, _} <-
+             Audit.record(actor, org, "notification_rules.permission_changed", membership.id) do
+        {:ok, membership}
+      end
+    end)
+  end
 end

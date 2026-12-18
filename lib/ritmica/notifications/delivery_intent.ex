@@ -4,10 +4,13 @@ defmodule Ritmica.Notifications.DeliveryIntent do
 
   alias Ritmica.{OrganizationJobs, Repo}
   alias Ritmica.Notifications.{Delivery, Rule, Worker}
-  alias Ritmica.Scheduling.{Booking, Event}
+  alias Ritmica.Notifications.Sources.{Booking, Event}
 
   @doc false
-  def record(%Event{} = event, booking) do
+  def record(
+        %{id: _, organization_id: org, kind: _, booking_id: _} = event,
+        %{organization_id: org} = booking
+      ) do
     with :ok <- cancel_pending_reminders(event),
          {:ok, _} <- enqueue_all(event, booking) do
       {:ok, event}
@@ -59,7 +62,7 @@ defmodule Ritmica.Notifications.DeliveryIntent do
     :ok
   end
 
-  defp cancel_pending_reminders(%Event{kind: kind, booking_id: booking_id})
+  defp cancel_pending_reminders(%{kind: kind, booking_id: booking_id})
        when kind in [:cancelled, :no_show, :completed, :rescheduled] do
     Repo.update_all(
       from(d in Delivery,
@@ -83,19 +86,20 @@ defmodule Ritmica.Notifications.DeliveryIntent do
   defp enqueue_all(event, booking) do
     {events, target} =
       case event do
-        %Event{kind: :confirmed, related_booking_id: nil} ->
+        %{kind: :confirmed, related_booking_id: nil} ->
           {[:confirmed, :reminder], booking}
 
-        %Event{kind: :rescheduled, related_booking_id: id} ->
-          {[:rescheduled, :reminder], Repo.get!(Booking, id)}
+        %{kind: :rescheduled, related_booking_id: id} ->
+          {[:rescheduled, :reminder],
+           Repo.get_by!(Booking, id: id, organization_id: event.organization_id)}
 
-        %Event{kind: :completed} ->
+        %{kind: :completed} ->
           {if(booking.terms["reminder_interval"], do: [:repeat_visit], else: []), booking}
 
-        %Event{kind: :cancelled} ->
+        %{kind: :cancelled} ->
           {[:cancelled], booking}
 
-        %Event{kind: kind} when kind in [:refund_started, :refund_completed] ->
+        %{kind: kind} when kind in [:refund_started, :refund_completed] ->
           {[kind], booking}
 
         _ ->

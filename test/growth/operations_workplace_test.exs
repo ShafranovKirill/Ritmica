@@ -398,7 +398,10 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     admin = account("Notifications desk")
     grant(local.owner, local.org, admin, :admin, [local.branch])
-    {:ok, _} = Notifications.delegate(local.owner.id, local.org.id, admin.id, true)
+
+    {:ok, _} =
+      Ritmica.Identity.delegate_notifications(local.owner.id, local.org.id, admin.id, true)
+
     admin_conn = staff_conn(admin, "registry-admin@example.test")
     assert {:ok, restricted, html} = live(admin_conn, detail)
     assert has_element?(restricted, "#delivery-detail", "Доставлено")

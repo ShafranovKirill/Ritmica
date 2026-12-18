@@ -4,10 +4,9 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   import Ecto.Changeset
 
   alias Ritmica.{Access, OrganizationJobs, Repo}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Notifications.Sources.{Attempt, Branch, Consent, Customer, Organization, Refund}
   alias Ritmica.Notifications.{Delivery, Rule}
-  alias Ritmica.Organizations.Branch
-  alias Ritmica.Scheduling.{Booking, Event}
+  alias Ritmica.Notifications.Sources.{Booking, Event}
   import Ritmica.Notifications.Adapter, only: [dispatch: 2]
 
   def process(org, id) do
@@ -224,10 +223,12 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   end
 
   defp email_content(message, address, booking, branch) do
-    org = Repo.get!(Ritmica.Organizations.Organization, booking.organization_id)
+    org = Repo.get!(Organization, booking.organization_id)
     {subject, detail} = email_copy(message.event, org.name)
     when_text = view_time(message.starts_at, branch.time_zone)
-    refund = refund_detail(message.refund_id, message.refund_amount_minor)
+
+    refund =
+      refund_detail(booking.organization_id, message.refund_id, message.refund_amount_minor)
 
     timing =
       if message.event == :rescheduled do
@@ -252,24 +253,21 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
     %{to: address, subject: subject, text: Enum.join(lines, "\n"), html: html}
   end
 
-  defp refund_detail(refund_id, amount) when is_integer(refund_id) and is_integer(amount) do
-    case Repo.get(Ritmica.Payments.Refund, refund_id) do
-      %Ritmica.Payments.Refund{attempt_id: attempt_id} ->
-        case Repo.get(Ritmica.Payments.Attempt, attempt_id) do
-          %Ritmica.Payments.Attempt{currency: "RUB"} ->
-            %{"value" => value} = Ritmica.Payments.YooKassa.amount(amount, "RUB")
-            "Сумма возврата: #{value} RUB"
+  defp refund_detail(org, refund_id, amount) when is_integer(refund_id) and is_integer(amount) do
+    rubles =
+      from(r in Refund,
+        join: a in Attempt,
+        on: a.id == r.attempt_id and a.organization_id == r.organization_id,
+        where: r.id == ^refund_id and r.organization_id == ^org and a.currency == "RUB"
+      )
 
-          _ ->
-            nil
-        end
-
-      _ ->
-        nil
+    if Repo.exists?(rubles) do
+      kopecks = rem(amount, 100) |> Integer.to_string() |> String.pad_leading(2, "0")
+      "Сумма возврата: #{div(amount, 100)}.#{kopecks} RUB"
     end
   end
 
-  defp refund_detail(_, _), do: nil
+  defp refund_detail(_, _, _), do: nil
 
   defp previous_time(%{previous_start: stamp, starts_at: %{time_zone: zone}})
        when is_binary(stamp) do
@@ -376,12 +374,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
       if channel == :email do
         not is_nil(Ritmica.Mail.Recipient.for_booking(booking))
       else
-        customer = %Ritmica.Customers.Customer{
-          id: booking.customer_id,
-          organization_id: booking.organization_id
-        }
-
-        Ritmica.Customers.consent_granted?(customer, "service_contact")
+        consent_granted?(booking, "service_contact")
       end
 
     consent and booking.status == :confirmed and
@@ -389,8 +382,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   end
 
   defp current?(%Rule{event: :repeat_visit}, booking, _) do
-    customer = %Customer{id: booking.customer_id, organization_id: booking.organization_id}
-    booking.status == :completed and Ritmica.Customers.consent_granted?(customer, "marketing")
+    booking.status == :completed and consent_granted?(booking, "marketing")
   end
 
   defp current?(%Rule{event: :cancelled}, booking, _), do: booking.status == :cancelled
@@ -443,4 +435,17 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
   defp result({:ok, result}), do: result
   defp result({:error, _}), do: {:error, :delivery_processing_failed}
+
+  defp consent_granted?(booking, purpose) do
+    Repo.one(
+      from(c in Consent,
+        where:
+          c.organization_id == ^booking.organization_id and c.customer_id == ^booking.customer_id and
+            c.purpose == ^purpose,
+        order_by: [desc: c.id],
+        limit: 1,
+        select: c.granted
+      )
+    ) == true
+  end
 end
