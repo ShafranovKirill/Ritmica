@@ -1,0 +1,6 @@
+# Среды и сборка
+
+- **Локальное демо.** Сначала проверь работающий экземпляр. Следуй [ограничениям запуска](../AGENTS.md) и [README](../README.md). За запуск отвечает [demo.sh](../scripts/demo.sh). Только один экземпляр на 4000, постоянная ritmica_demo. После обновления проверь HTTP 200 на /health/ready.
+- **Редактор.** Из корня выполни `npm ci --prefix assets/workplace` при установке зависимостей и `npm --prefix assets/workplace run build:description`. Источник команды — [package.json](../assets/workplace/package.json). Сверь diff [производного файла](../priv/static/vendor/staff-description.js) с [исходником](../assets/workplace/staff-description.js). Ручные правки бандла запрещены. Проверь [экран](web.md).
+- **CI.** [backend.yml](../.github/workflows/backend.yml) управляет проверками и сборкой [Dockerfile](../Dockerfile) с Mix release. Локальная проверка сборки — `docker build -t ritmica:local .`. Автоматическая сверка статики и запуск финального образа перед публикацией запланированы на этап 3.
+- **Выпуск.** Публикация, изменение main и деплой требуют отдельного разрешения. Перед выпуском сверь точный SHA, образ и порядок миграции по [CI](../docs/ci.md) и [инструкции релиза](../README.md). Проверь готовность целевой среды после разрешённого обновления.

@@ -1,0 +1,7 @@
+# Проверка изменений
+
+Подбери узкую проверку по [группам CI](../docs/ci.md). Запускай ExUnit на ritmica_test. Для публикации выполни `mix test test/channels/public_booking_forms_test.exs:14` и сверь возврат всего прежнего результата после смены адреса. Для описания выполни `mix test test/catalog/editor_fields_test.exs:26` и [браузерный сценарий](web.md). При изменении интерфейса обязательны обе ширины. Обычный mix test исключает browser, зависимости Chrome указаны в [workflow](../.github/workflows/backend.yml).
+
+[DataCase](../test/support/data_case.ex) управляет владельцем SQL Sandbox. Для async-теста явно дай дочернему процессу доступ к соединению и дождись завершения до выхода. Для общей транзакции используй async: false. Не имитируй гонку на одном соединении. Образец независимых транзакций — [последнее место](../test/scheduling/concurrency_test.exs#L157).
+
+Для кода выполни `mix format --check-formatted`, `MIX_ENV=test mix compile --warnings-as-errors`, целевые тесты и `git diff --check`. При изменении состава тестов сверь [карту](../test/support/ci_groups.ex) командой `elixir scripts/test_groups.exs matrix`. Для документации проверь ссылки, команды по исходникам и маршруты. Итоговая приёмка очереди требует полного CI.
