@@ -15,5 +15,5 @@ Growth Access Core Customers Delivery Catalog VisitData Money
 Reports Access Core Customers Growth Identity Visits VisitData Money
 Operations Access Setup Catalog Core Identity Organizations Visits
 Web Access Setup Catalog Core Customers Delivery Growth Identity Money Operations Organizations Public Publication Reports Visits
-Bootstrap Core
+Bootstrap Core Publication Web
 Mix Core

@@ -159,7 +159,9 @@ defmodule Ritmica.Organizations do
       }[action]
 
     read = fn context, membership ->
-      query = from(b in Access.branches(membership), order_by: [desc: b.default, asc: b.id])
+      query =
+        from(b in Directory.scoped_branches(membership), order_by: [desc: b.default, asc: b.id])
+
       opts = [prefix: OrganizationStorage.prefix(context)]
       branches = Repo.all(query, opts)
       counts = Spaces.active_counts(organization_id, Enum.map(branches, & &1.id), opts)

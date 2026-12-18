@@ -23,7 +23,7 @@ defmodule Ritmica.Access do
 
   alias Ritmica.Access.Grant
   alias Ritmica.Access.{Account, OperatorVisit, Policy, Staff}
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Access.Branch
   alias Ritmica.{OrganizationStorage, Repo}
 
   @doc "Locks the route before membership and business rows, then checks the account's rights."
@@ -209,7 +209,9 @@ defmodule Ritmica.Access do
     }
   end
 
-  def branches(%__MODULE__{role: :performer} = member) do
+  def branches(member), do: restrict_branches(Branch, member)
+
+  def restrict_branches(query, %__MODULE__{role: :performer} = member) do
     assigned =
       from(a in "performer_branches",
         join: p in Staff,
@@ -220,25 +222,28 @@ defmodule Ritmica.Access do
         select: a.branch_id
       )
 
-    from(b in granted_branches(member), where: b.id in subquery(assigned))
+    from(b in granted_branches(query, member), where: b.id in subquery(assigned))
   end
 
-  def branches(member), do: granted_branches(member)
+  def restrict_branches(query, member), do: granted_branches(query, member)
 
-  defp granted_branches(%__MODULE__{organization_id: organization_id, organization_scope: true}) do
-    from(b in Branch, where: b.organization_id == ^organization_id)
+  defp granted_branches(query, %__MODULE__{
+         organization_id: organization_id,
+         organization_scope: true
+       }) do
+    from(b in query, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%__MODULE__{organization_id: organization_id, role: :owner}) do
-    from(b in Branch, where: b.organization_id == ^organization_id)
+  defp granted_branches(query, %__MODULE__{organization_id: organization_id, role: :owner}) do
+    from(b in query, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%__MODULE__{organization_id: organization_id, all_branches: true}) do
-    from(b in Branch, where: b.organization_id == ^organization_id)
+  defp granted_branches(query, %__MODULE__{organization_id: organization_id, all_branches: true}) do
+    from(b in query, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%__MODULE__{organization_id: organization_id, id: membership_id}) do
-    from(b in Branch,
+  defp granted_branches(query, %__MODULE__{organization_id: organization_id, id: membership_id}) do
+    from(b in query,
       join: grant in "membership_branches",
       on: grant.branch_id == b.id and grant.organization_id == b.organization_id,
       where: b.organization_id == ^organization_id and grant.membership_id == ^membership_id

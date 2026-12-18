@@ -20,7 +20,10 @@ Access Ritmica.Audit.Subjects.Series class_series -
 Access Ritmica.Audit.Subjects.Service services -
 Access Ritmica.Audit.Subjects.Session class_sessions -
 Access Ritmica.Audit.Subjects.Space branch_spaces -
-Access Ritmica.Access - authorize/3,authorize/4,branch/2,branch/3,branches/1,bulk_cancellation?/1,bulk_cancellation?/2,contacts?/1,for_account/4,for_account_in_block/5,for_account_in_block/6,for_account_locked/5,found/1,lock_organization/1,operator/1,run/4,run_in_block/5,run_in_block/6,run_locked/5,run_operator/2,visit_membership/2
+Access Ritmica.Access.Branch branches -
+Publication Ritmica.Publication.Runtime - children/0
+Web RitmicaWeb.Runtime - endpoint/0,config_change/2
+Access Ritmica.Access - restrict_branches/2,authorize/3,authorize/4,branch/2,branch/3,branches/1,bulk_cancellation?/1,bulk_cancellation?/2,contacts?/1,for_account/4,for_account_in_block/5,for_account_in_block/6,for_account_locked/5,found/1,lock_organization/1,operator/1,run/4,run_in_block/5,run_in_block/6,run_locked/5,run_operator/2,visit_membership/2
 Access Ritmica.Audit audit_events detail/4,history/4,history/5,history/6,list_for_organization/2,list_for_platform/1,overview/4,page_sizes/0,record/3,record/4,record/5,record/6,record/7,registry/5,schedule_history/5,transact_as/3,with_source/3
 Access Ritmica.Audit.Registry - -
 Access Ritmica.Blocks - enabled?/2,lock_organization/2,with_enabled/3
@@ -275,7 +278,7 @@ Core Ritmica.ImageData - valid_data_url?/1,mime/1
 Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
-Organizations Ritmica.Organizations.Directory - lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
+Organizations Ritmica.Organizations.Directory - scoped_branches/1,lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
 Organizations Ritmica.Organizations.LocationDetails - default_window/2,hours_on/2,map_provider/1,opening_hours/1,valid_interval?/2,window_bounds/2
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - primary_release/1,branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2

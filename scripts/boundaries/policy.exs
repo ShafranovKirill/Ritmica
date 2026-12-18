@@ -17,14 +17,9 @@ defmodule BoundaryPolicy do
         Map.put(acc, name, {owner, String.split(exports, ",")})
       end)
 
-    exceptions =
-      Enum.map(rows("exceptions"), fn [from, to, op, stage, _reason] ->
-        true = String.to_integer(stage) in 5..12
-        {from, to, op}
-      end)
+    if rows("exceptions") != [], do: raise("Temporary boundary exceptions are closed")
 
-    if length(exceptions) != length(Enum.uniq(exceptions)), do: raise("Duplicate exception")
-    %{owners: owners, modules: modules, exceptions: MapSet.new(exceptions)}
+    %{owners: owners, modules: modules, exceptions: MapSet.new()}
   end
 
   def contracts do
@@ -135,6 +130,21 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      (source == "Bootstrap" and target in ~w(Publication Web)) or
+          b in ~w(Ritmica.Publication.Runtime RitmicaWeb.Runtime) ->
+        a == "Ritmica.Application" and target in Map.fetch!(policy.owners, source) and
+          ((b == "RitmicaWeb.Runtime" and op in ~w(ref endpoint/0 config_change/2)) or
+             (b == "Ritmica.Publication.Runtime" and op in ~w(ref children/0))) and
+          (op == "ref" or op in exports)
+
+      b == "Ritmica.Access" and op == "restrict_branches/2" and
+          a not in ~w(Ritmica.Access Ritmica.Organizations.Directory) ->
+        false
+
+      b == "Ritmica.Organizations.Directory" and op == "scoped_branches/1" and
+          a not in ~w(Ritmica.Organizations Ritmica.Organizations.BranchSetup Ritmica.Organizations.Directory) ->
+        false
+
       b == "Ritmica.Access.Forms" and source != "Access" and not form_access?(a, op) ->
         false
 

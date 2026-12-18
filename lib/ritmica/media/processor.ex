@@ -8,15 +8,6 @@ defmodule Ritmica.Media.Processor do
   @input_errors ~w(animated invalid_crop invalid_image too_many_pixels unsupported_format encoding_failed)a
   @angles %{90 => :VIPS_ANGLE_D90, 180 => :VIPS_ANGLE_D180, 270 => :VIPS_ANGLE_D270}
 
-  @doc false
-  def configure do
-    :ok = Vix.Vips.block_untrusted_set(true)
-    :ok = Vix.Vips.concurrency_set(1)
-    :ok = Vix.Vips.cache_set_max(0)
-    :ok = Vix.Vips.cache_set_max_mem(128 * 1024 * 1024)
-    Vix.Vips.cache_set_max_files(0)
-  end
-
   def normalize_crop(crop) when is_map(crop) do
     values = for key <- [:x, :y, :width, :height], do: val(crop, key)
     rotation = val(crop, :rotation) || 0

@@ -162,7 +162,7 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp update_profile_path(_, _, _, _), do: :ok
 
   defp branch_profile(membership, branch_id) when is_integer(branch_id) do
-    from(b in Access.branches(membership),
+    from(b in Directory.scoped_branches(membership),
       where: b.id == ^branch_id,
       select_merge: %{
         booking_visible:
@@ -178,7 +178,8 @@ defmodule Ritmica.Organizations.BranchSetup do
     )
   end
 
-  defp branch_profile(membership, _), do: from(b in Access.branches(membership), where: false)
+  defp branch_profile(membership, _),
+    do: from(b in Directory.scoped_branches(membership), where: false)
 
   defp invalidate_branch_zone(changeset, branch) do
     if Ecto.Changeset.changed?(changeset, :time_zone),

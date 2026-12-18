@@ -38,6 +38,8 @@ defmodule Ritmica.Organizations.Directory do
           map(o, [:id, :name, :slug, :mode, :role_policies, :catalog_public, :enabled_blocks])
       )
 
+  def scoped_branches(member), do: Access.restrict_branches(Branch, member)
+
   def schedule_locations(org), do: from(b in Branch, where: b.organization_id == ^org)
 
   def branch_directory,
@@ -73,7 +75,7 @@ defmodule Ritmica.Organizations.Directory do
   def schedule_branch(scope, organization_id, id, mode, opts) when is_integer(id) do
     query =
       case scope do
-        %Access{} -> Access.branches(scope)
+        %Access{} -> scoped_branches(scope)
         _ -> from(b in Branch, where: b.organization_id == ^organization_id)
       end
 
