@@ -117,7 +117,7 @@ unless File.exists?(fixture_file) do
 
               Map.merge(theme, %{
                 "background_mode" => "photo",
-                "media" => %{"background" => Media.frames(id)}
+                "media" => %{"background" => Ritmica.Publication.Appearance.frames(id)}
               })
             else
               theme

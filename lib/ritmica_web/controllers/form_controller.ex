@@ -107,14 +107,14 @@ defmodule RitmicaWeb.FormController do
 
   def catalog_view(catalog, %{"form_type" => type}, %{"format" => "compact"})
       when type in ~w(classic custom) do
-    {:ok, Ritmica.Publication.PublishedForm.compact_catalog(catalog)}
+    {:ok, Ritmica.Catalog.PublicOffers.compact_catalog(catalog)}
   end
 
   def catalog_view(catalog, %{"form_type" => form_type}, %{"detail" => type} = params)
       when form_type in ~w(classic custom) and type in ~w(service performer) do
     with {:ok, id} <- Ecto.Type.cast(:id, params["id"]),
          {:ok, branch} <- Ecto.Type.cast(:id, params["branch_id"]) do
-      Ritmica.Publication.PublishedForm.catalog_detail(catalog, type, id, branch)
+      Ritmica.Catalog.PublicOffers.catalog_detail(catalog, type, id, branch)
     else
       _ -> {:error, :invalid_selection}
     end

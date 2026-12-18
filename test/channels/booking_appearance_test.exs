@@ -147,7 +147,7 @@ defmodule Ritmica.BookingAppearanceTest do
                org,
                page.id,
                "logo",
-               :binary.copy(<<0>>, Media.logo_max_bytes() + 1)
+               :binary.copy(<<0>>, Ritmica.Publication.Appearance.logo_max_bytes() + 1)
              )
 
     assert {:error, :logo_dimensions} =
@@ -160,7 +160,10 @@ defmodule Ritmica.BookingAppearanceTest do
     assert <<"RIFF", _::32, "WEBP", _::binary>> = response(get(owner, private), 200)
     assert response(get(build_conn(), published), 404)
 
-    content = %{"theme" => %{"media" => %{"logo" => Media.frames(logo, "logo")}}}
+    content = %{
+      "theme" => %{"media" => %{"logo" => Ritmica.Publication.Appearance.frames(logo, "logo")}}
+    }
+
     assert {:ok, _} = Publication.save_draft(actor, org, page.id, content, 2)
     assert html_response(html_get(path), 200) =~ inline
     assert {:ok, _} = Publication.mark_ready(actor, org, page.id, 3, nil)
@@ -228,7 +231,7 @@ defmodule Ritmica.BookingAppearanceTest do
   defp theme(background, cover) do
     media =
       for {kind, id} <- [{"background", background}, {"cover", cover}], id, into: %{} do
-        {kind, Media.frames(id)}
+        {kind, Ritmica.Publication.Appearance.frames(id)}
       end
 
     %{"theme" => %{"background_color" => "#e0e0e0", "media" => media}}

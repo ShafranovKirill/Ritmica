@@ -87,7 +87,10 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Media.ImageVariants" ->
         case a do
           "Ritmica.Publication.Media" ->
-            op in ~w(ref max_bytes/0 logo_max_bytes/0 process/2 staff_thumbnail/1)
+            op in ~w(ref process/2 staff_thumbnail/1)
+
+          "Ritmica.Publication.Appearance" ->
+            op in ~w(ref max_bytes/0 logo_max_bytes/0)
 
           "Ritmica.Catalog.Performer" ->
             op in ~w(ref staff_thumbnail/1)
@@ -117,6 +120,9 @@ defmodule BoundaryPolicy do
 
       b == "Ritmica.SecretDigest" and op == "digest/2" and
           a not in ~w(Ritmica.SealedPayload Ritmica.Mail Ritmica.EmailIdentity Ritmica.EmailChallenges Ritmica.Workplace) ->
+        false
+
+      b == "Ritmica.Catalog.PublicOffers" and a != "RitmicaWeb.FormController" ->
         false
 
       source == target ->

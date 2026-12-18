@@ -18,7 +18,6 @@ defmodule Ritmica.Publication.Media do
   @primary_key {:id, :binary_id, autogenerate: true}
   @kinds ~w(background cover logo)
   @variants %{"480" => :small, "960" => :medium, "1600" => :large, "band" => :band}
-  @frame %{"x" => 50, "y" => 50, "zoom" => 100}
 
   schema "booking_media" do
     field(:form_id, :id)
@@ -34,18 +33,6 @@ defmodule Ritmica.Publication.Media do
 
   # Required by the historical staff thumbnail migration.
   defdelegate staff_thumbnail(photo), to: ImageVariants
-
-  defdelegate max_bytes(), to: ImageVariants
-
-  defdelegate logo_max_bytes(), to: ImageVariants
-
-  def frames(id, "logo"), do: %{"id" => id}
-  def frames(id, "cover"), do: Map.merge(frames(id), %{"fit" => "contain", "shade" => 0})
-  def frames(id, "background"), do: frames(id)
-
-  def frames(id), do: %{"id" => id, "wide" => @frame, "narrow" => @frame, "shade" => 25}
-
-  def settings(theme, kind), do: get_in(theme, ["media", kind])
 
   def upload(actor, org, form, kind, data) when kind in @kinds do
     with {:ok, _} <- Publication.preview(actor, org, form),
@@ -115,8 +102,9 @@ defmodule Ritmica.Publication.Media do
          {kind, %{"id" => id, "wide" => wide, "narrow" => narrow, "shade" => shade} = setting}
        )
        when kind in ~w(background cover) and is_integer(shade) and shade in 0..80 do
-    setting["fit"] in [nil, "contain", "cover"] and valid_frame?(wide) and
-      valid_frame?(narrow) and asset_exists?(form, kind, id)
+    setting["fit"] in [nil, "contain", "cover"] and
+      Ritmica.Publication.Appearance.valid_frame?(wide) and
+      Ritmica.Publication.Appearance.valid_frame?(narrow) and asset_exists?(form, kind, id)
   end
 
   defp valid_setting?(_, _), do: false
@@ -130,13 +118,6 @@ defmodule Ritmica.Publication.Media do
       _ -> false
     end
   end
-
-  defp valid_frame?(%{"x" => x, "y" => y, "zoom" => zoom}),
-    do:
-      is_integer(x) and x in 0..100 and is_integer(y) and y in 0..100 and is_integer(zoom) and
-        zoom in 100..300
-
-  defp valid_frame?(_), do: false
 
   def private_variant(actor, org, form, id, variant) do
     with {:ok, id} <- Ecto.UUID.cast(id),

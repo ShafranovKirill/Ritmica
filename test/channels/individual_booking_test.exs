@@ -66,7 +66,7 @@ defmodule Ritmica.IndividualBookingTest do
 
     person = performer(%{s | service: service}, "Консультант")
     assert {:ok, catalog} = Catalog.public_catalog(s.org.slug)
-    compact = Ritmica.Publication.PublishedForm.compact_catalog(catalog)
+    compact = Ritmica.Catalog.PublicOffers.compact_catalog(catalog)
 
     assert Enum.any?(compact.offers, fn [branch, category, item, staff | _] ->
              branch == s.branch.id and is_nil(category) and item == service.id and

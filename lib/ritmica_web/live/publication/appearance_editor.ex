@@ -2,7 +2,7 @@ defmodule RitmicaWeb.PublicationLive.AppearanceEditor do
   @moduledoc false
   import Phoenix.Component
   import Phoenix.LiveView, only: [cancel_upload: 3]
-  alias Ritmica.Publication.Media
+  alias Ritmica.Publication.Appearance
 
   def edit("cancel-media", %{"kind" => name, "ref" => ref}, socket)
       when name in ~w(background cover) do
@@ -32,7 +32,7 @@ defmodule RitmicaWeb.PublicationLive.AppearanceEditor do
   def edit("cancel-crop", _, socket), do: assign(socket, crop: nil)
 
   def edit("reset-crop", _, %{assigns: %{crop: %{settings: settings} = crop}} = socket),
-    do: assign(socket, crop: %{crop | settings: Media.frames(settings["id"], crop.kind)})
+    do: assign(socket, crop: %{crop | settings: Appearance.frames(settings["id"], crop.kind)})
 
   def edit(event, %{"crop" => data}, %{assigns: %{crop: crop}} = socket)
       when event in ~w(change-crop apply-crop) and not is_nil(crop) do

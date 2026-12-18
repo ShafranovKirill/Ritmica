@@ -74,9 +74,9 @@ defmodule RitmicaWeb.PublicPage do
         branches: entries(form.catalog, :branch),
         background:
           if(theme["background_mode"] != "color",
-            do: Ritmica.Publication.Media.settings(theme, "background")
+            do: Ritmica.Publication.Appearance.settings(theme, "background")
           ),
-        cover: Ritmica.Publication.Media.settings(theme, "cover"),
+        cover: Ritmica.Publication.Appearance.settings(theme, "cover"),
         theme: theme
       })
 

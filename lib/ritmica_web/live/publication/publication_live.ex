@@ -15,7 +15,7 @@ defmodule RitmicaWeb.PublicationLive do
   }
 
   alias Ritmica.Publication.{BookingOptions, PathMessages}
-  alias Ritmica.Publication.{IndividualSettings, Media, FormOrigin}
+  alias Ritmica.Publication.{IndividualSettings, Appearance, FormOrigin}
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
 
   defp localized_methods(),
@@ -77,19 +77,19 @@ defmodule RitmicaWeb.PublicationLive do
      )
      |> allow_upload(:logo,
        accept: ~w(.png .jpg .jpeg .webp),
-       max_file_size: Media.logo_max_bytes(),
+       max_file_size: Appearance.logo_max_bytes(),
        auto_upload: true,
        progress: &media_progress/3
      )
      |> allow_upload(:background,
        accept: ~w(.png .jpg .jpeg .webp),
-       max_file_size: Media.max_bytes(),
+       max_file_size: Appearance.max_bytes(),
        auto_upload: true,
        progress: &media_progress/3
      )
      |> allow_upload(:cover,
        accept: ~w(.png .jpg .jpeg .webp),
-       max_file_size: Media.max_bytes(),
+       max_file_size: Appearance.max_bytes(),
        auto_upload: true,
        progress: &media_progress/3
      )}
@@ -416,12 +416,14 @@ defmodule RitmicaWeb.PublicationLive do
           {:noreply,
            socket
            |> update(:values, fn values ->
-             values |> Map.put("logo", nil) |> put_in(["media", "logo"], Media.frames(id, kind))
+             values
+             |> Map.put("logo", nil)
+             |> put_in(["media", "logo"], Appearance.frames(id, kind))
            end)
            |> update_live_preview()}
 
         {%{editor: true}, {:ok, {:ok, id}}} ->
-          {:noreply, assign(socket, crop: %{kind: kind, settings: Media.frames(id, kind)})}
+          {:noreply, assign(socket, crop: %{kind: kind, settings: Appearance.frames(id, kind)})}
 
         {_, {:ok, {:error, reason}}} when kind == "logo" ->
           {:noreply, assign(socket, logo_error: upload_message(reason))}
