@@ -20,8 +20,6 @@ defmodule Ritmica.Bookings do
     Scheduling
   }
 
-  alias Ritmica.Identity.Membership
-
   alias Ritmica.Command
 
   alias Ritmica.Scheduling.{
@@ -135,7 +133,7 @@ defmodule Ritmica.Bookings do
 
   @doc false
   def cancel_shift_item(row, item) do
-    member = %Membership{
+    member = %Ritmica.Access{
       role: :owner,
       account_id: row.actor_id,
       organization_id: row.organization_id
@@ -286,7 +284,7 @@ defmodule Ritmica.Bookings do
   defp contact_consents(%{} = attrs), do: Map.get(attrs, :consents, [])
   defp contact_consents(_), do: []
 
-  defp resolve_customer(%Membership{} = member, _, id, _),
+  defp resolve_customer(%Ritmica.Access{} = member, _, id, _),
     do: Customers.scoped_customer(member, id)
 
   defp resolve_customer({:customer, account}, org, {:contact, attrs}, branch),

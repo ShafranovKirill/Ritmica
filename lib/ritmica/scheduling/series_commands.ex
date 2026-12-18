@@ -6,7 +6,6 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   alias Ritmica.Access
   alias Ritmica.Audit
   alias Ritmica.Repo
-  alias Ritmica.Identity.Membership
   alias Ritmica.Scheduling.Calendar
   alias Ritmica.Scheduling.Occupancy
   alias Ritmica.Scheduling.Offers
@@ -362,7 +361,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
 
   def note_target(_, _, _), do: {:error, :not_found}
 
-  defp series_allowed?(%Membership{} = member, series) do
+  defp series_allowed?(%Access{} = member, series) do
     ids = from(p in Scope.performers(member), select: p.id)
 
     not Ritmica.Permissions.own_only?(member) or
@@ -371,7 +370,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
       )
   end
 
-  defp manage_series(%Membership{role: role}) when role in [:owner, :admin], do: :ok
+  defp manage_series(%Access{role: role}) when role in [:owner, :admin], do: :ok
   defp manage_series(_), do: {:error, :forbidden}
 
   defp weekly_specs(

@@ -3,7 +3,6 @@ defmodule Ritmica.Scheduling.Availability do
   import Ecto.Query
   alias Ritmica.Access
   alias Ritmica.Repo
-  alias Ritmica.Identity.Membership
   alias Ritmica.Scheduling.Calendar
   alias Ritmica.Scheduling.Journal
   alias Ritmica.Scheduling.OnlineHours
@@ -78,7 +77,7 @@ defmodule Ritmica.Scheduling.Availability do
               individual,
               Date.range(day, day),
               now,
-              not match?(%Membership{}, scope),
+              not match?(%Access{}, scope),
               performers_locked?: true
             )
           else
@@ -129,7 +128,7 @@ defmodule Ritmica.Scheduling.Availability do
       Ritmica.Scheduling.Window.overlapping(branch, ids, limits)
       |> Enum.group_by(& &1.performer_id)
 
-    staff = branch.schedule_mode != nil or match?(%Membership{}, scope)
+    staff = branch.schedule_mode != nil or match?(%Access{}, scope)
     hours = if staff, do: %{}, else: OnlineHours.window(branch, ids, Date.range(day, day))
 
     Enum.flat_map(offers, fn offer ->

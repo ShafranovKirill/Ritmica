@@ -6,7 +6,7 @@ defmodule Ritmica.Customers do
   alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Customers.{Consent, Customer}
   alias Ritmica.Phone
-  alias Ritmica.Identity.{Account, Membership}
+  alias Ritmica.Identity.Account
   alias Ritmica.Organizations.Branch
 
   def contact_changeset(attrs) do
@@ -624,7 +624,7 @@ defmodule Ritmica.Customers do
   def scoped_customer(_, _, _), do: {:error, :not_found}
 
   @doc false
-  def scoped_customers(%Membership{} = member) do
+  def scoped_customers(%Access{} = member) do
     allowed_branches = from(b in Access.branches(member), select: b.id)
 
     query =
@@ -684,7 +684,7 @@ defmodule Ritmica.Customers do
       else: %{customer | phone: nil, phone_source: nil, contact_email: nil}
   end
 
-  defp staff_manager(%Membership{role: role}) when role in [:owner, :admin], do: :ok
+  defp staff_manager(%Access{role: role}) when role in [:owner, :admin], do: :ok
   defp staff_manager(_), do: {:error, :forbidden}
 
   defp can_view_contacts(membership) do

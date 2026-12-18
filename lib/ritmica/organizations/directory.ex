@@ -81,7 +81,7 @@ defmodule Ritmica.Organizations.Directory do
   def schedule_branch(scope, organization_id, id, mode, opts) when is_integer(id) do
     query =
       case scope do
-        %Ritmica.Identity.Membership{} -> Access.branches(scope)
+        %Access{} -> Access.branches(scope)
         _ -> from(b in Branch, where: b.organization_id == ^organization_id)
       end
 

@@ -3,7 +3,7 @@ defmodule Ritmica.StaffPersonnel do
   use Ecto.Schema
   import Ecto.{Query, Changeset}
   alias Ritmica.{Access, Repo, StaffDirectoryProfile}
-  alias Ritmica.Identity.Membership
+  alias Ritmica.Catalog.StaffSources.Membership
 
   @fields ~w(first_name last_name middle_name hired_on permit_expires_on phone citizenship gender passport tax_id insurance_number)a
 

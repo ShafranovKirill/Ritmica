@@ -4,7 +4,6 @@ defmodule Ritmica.Catalog.ScheduleOffers do
 
   alias Ritmica.Repo
   alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
-  alias Ritmica.Identity.Membership
 
   def for_service(branch, service_id, performer, scope, lock? \\ false) do
     query = offers(branch, service_id, performer, scope)
@@ -83,7 +82,7 @@ defmodule Ritmica.Catalog.ScheduleOffers do
   defp restrict(query, {:customer, _}),
     do: from([o] in query, where: o.public)
 
-  defp restrict(query, %Membership{} = member) do
+  defp restrict(query, %Ritmica.Access{} = member) do
     if Ritmica.Permissions.own_only?(member),
       do:
         from([_, _, p] in query,

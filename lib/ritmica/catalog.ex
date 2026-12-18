@@ -6,7 +6,6 @@ defmodule Ritmica.Catalog do
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
   alias Ritmica.Catalog.Shared
-  alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.Directory
 
   def create_performer(actor, organization_id, attrs) do
@@ -942,13 +941,13 @@ defmodule Ritmica.Catalog do
 
   @doc false
   def note_target(
-        %Membership{role: :owner, organization_id: organization_id},
+        %Access{role: :owner, organization_id: organization_id},
         :service,
         service_id
       ),
       do: find(Service, organization_id, service_id)
 
-  def note_target(%Membership{} = member, :service, service_id) when is_integer(service_id) do
+  def note_target(%Access{} = member, :service, service_id) when is_integer(service_id) do
     branch_ids = from(b in Access.branches(member), select: b.id)
 
     offerings =
@@ -964,13 +963,13 @@ defmodule Ritmica.Catalog do
   end
 
   def note_target(
-        %Membership{role: :owner, organization_id: organization_id},
+        %Access{role: :owner, organization_id: organization_id},
         :performer,
         performer_id
       ),
       do: find(Performer, organization_id, performer_id)
 
-  def note_target(%Membership{role: :performer} = membership, :performer, performer_id)
+  def note_target(%Access{role: :performer} = membership, :performer, performer_id)
       when is_integer(performer_id) do
     membership
     |> visible_performers()
@@ -980,7 +979,7 @@ defmodule Ritmica.Catalog do
 
   def note_target(_, _, _), do: {:error, :not_found}
 
-  defp restrict_offerings(query, %Membership{role: :performer} = member) do
+  defp restrict_offerings(query, %Access{role: :performer} = member) do
     from(offer in query,
       join: p in subquery(visible_performers(member)),
       on: p.id == offer.performer_id and p.organization_id == offer.organization_id

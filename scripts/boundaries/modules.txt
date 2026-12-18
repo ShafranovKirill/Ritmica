@@ -694,3 +694,7 @@ Delivery Ritmica.Notifications.Sources.Organization organizations -
 Delivery Ritmica.Notifications.Sources.Refund payment_refunds -
 Delivery Ritmica.Notifications.Sources.Attempt payment_attempts -
 Delivery Ritmica.Notifications.Sources.Consent customer_consents -
+Access Ritmica.Access.Grant memberships -
+Catalog Ritmica.Catalog.StaffSources.Account accounts -
+Catalog Ritmica.Catalog.StaffSources.Membership memberships -
+Catalog Ritmica.Catalog.StaffSources.Invitation invitations -

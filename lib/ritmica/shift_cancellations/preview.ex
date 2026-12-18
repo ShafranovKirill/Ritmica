@@ -3,7 +3,6 @@ defmodule Ritmica.ShiftCancellations.Preview do
   import Ecto.Query
 
   alias Ritmica.{Access, Payments, Repo, Scheduling}
-  alias Ritmica.Identity.Membership
 
   alias Ritmica.Payments.{ShiftItem, ShiftCancellation}
   alias Ritmica.Scheduling.{Booking, Calendar, Scope, Session}
@@ -143,7 +142,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
     }
   end
 
-  def allowed(%Membership{} = member, plan) do
+  def allowed(%Access{} = member, plan) do
     branches = plan.linked |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     if Enum.all?(branches, &match?({:ok, _}, Access.branch(member, &1))),

@@ -4,7 +4,6 @@ defmodule Ritmica.Scheduling.BookingScope do
   import Ecto.Query
 
   alias Ritmica.{Access, Publication, Repo}
-  alias Ritmica.Identity.Membership
   alias Ritmica.Scheduling.{Booking, Journal, Offers, PersonalSlots, Scope, Session}
 
   def lock_booking(scope, org, id) do
@@ -15,7 +14,7 @@ defmodule Ritmica.Scheduling.BookingScope do
     end
   end
 
-  defp scoped_booking(%Membership{} = member, _, id), do: Journal.note_target(member, id)
+  defp scoped_booking(%Access{} = member, _, id), do: Journal.note_target(member, id)
 
   defp scoped_booking({:customer, _} = scope, org, id) do
     with {:ok, booking} <- Access.found(Repo.get_by(Booking, organization_id: org, id: id)),
@@ -32,7 +31,7 @@ defmodule Ritmica.Scheduling.BookingScope do
       else: {:error, :not_found}
   end
 
-  def admission(%Membership{}, _), do: :ok
+  def admission(%Access{}, _), do: :ok
 
   def admission(:guest, org) do
     with :ok <- Scope.allow_public(org),
@@ -105,7 +104,7 @@ defmodule Ritmica.Scheduling.BookingScope do
     end
   end
 
-  def identity(%Membership{account_id: id}), do: {:staff, id}
+  def identity(%Access{account_id: id}), do: {:staff, id}
   def identity(:guest), do: {:guest, nil}
   def identity({:customer, _} = identity), do: identity
 

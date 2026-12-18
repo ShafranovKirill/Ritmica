@@ -8,7 +8,6 @@ defmodule Ritmica.Scheduling.Scope do
   alias Ritmica.{Access, Repo}
   defdelegate lock_performers(org, ids, mode, opts \\ []), to: Ritmica.Catalog
   alias Ritmica.Customers.Customer
-  alias Ritmica.Identity.Membership
   defdelegate public_organization(slug), to: Ritmica.Organizations.Directory
   defdelegate allow_public(org), to: Ritmica.Organizations.Directory
 
@@ -18,7 +17,7 @@ defmodule Ritmica.Scheduling.Scope do
 
   defdelegate with_schedule_mode(query), to: Ritmica.Organizations.Directory
 
-  def performer_allowed?(%Membership{} = member, id) do
+  def performer_allowed?(%Access{} = member, id) do
     not Ritmica.Permissions.own_only?(member) or
       Repo.exists?(from(p in performers(member), where: p.id == ^id))
   end

@@ -3,7 +3,6 @@ defmodule Ritmica.Notes do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Catalog, Customers, Permissions, Repo}
-  alias Ritmica.Identity.Membership
   alias Ritmica.Notes.Note
 
   @target_fields %{
@@ -38,7 +37,7 @@ defmodule Ritmica.Notes do
     end)
   end
 
-  defp writable_target(%Membership{role: :performer}, type) when type in [:service, :series],
+  defp writable_target(%Access{role: :performer}, type) when type in [:service, :series],
     do: {:error, :forbidden}
 
   defp writable_target(_, _), do: :ok
@@ -196,7 +195,7 @@ defmodule Ritmica.Notes do
 
   def create_once(_, _, _, _, _), do: {:error, :invalid_input}
 
-  defp target(%Membership{role: role} = member, :branch, id) when role in [:owner, :admin],
+  defp target(%Access{role: role} = member, :branch, id) when role in [:owner, :admin],
     do: Access.branch(member, id)
 
   defp target(member, :customer, id), do: Customers.scoped_customer(member, id)

@@ -2,7 +2,6 @@ defmodule Ritmica.VisitFacts do
   @moduledoc "Scoped visit snapshots and settlement steps inside an organization transaction."
   import Ecto.Query
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Identity.Membership
   alias Ritmica.Scheduling.{Booking, Scope, Session}
 
   def counted(query) do
@@ -113,7 +112,7 @@ defmodule Ritmica.VisitFacts do
   end
 
   @doc false
-  def scoped_bookings(%Membership{} = member) do
+  def scoped_bookings(%Access{} = member) do
     branches = from(b in Access.branches(member), select: b.id)
 
     query =

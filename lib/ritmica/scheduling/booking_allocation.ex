@@ -17,7 +17,6 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Session
   }
 
-  alias Ritmica.Identity.Membership
   alias Ritmica.Publication.OfferQuote
 
   def create_all(scope, customer_id, requests, context, original_id, old_spans, funding \\ :none) do
@@ -57,7 +56,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     end
   end
 
-  defp lock_spaces(%Membership{organization_id: org}, requests) do
+  defp lock_spaces(%Ritmica.Access{organization_id: org}, requests) do
     branches =
       requests
       |> Enum.filter(& &1[:admin_space_required])
@@ -130,7 +129,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   defp assign_space(_branch, _request, terms), do: {:ok, terms}
 
   @doc false
-  def reserve_series_slot(%Membership{} = member, branch, %{service_id: _} = request, context) do
+  def reserve_series_slot(%Ritmica.Access{} = member, branch, %{service_id: _} = request, context) do
     with {:ok, terms} <-
            allocate(
              member,
@@ -147,7 +146,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     with %Session{branch_id: branch_id, cancelled_at: nil, attendance_closed_at: nil} = session
          when branch_id == branch.id <-
            context.sessions[id],
-         true <- match?(%Membership{}, scope) or session.public_booking_mode == :online,
+         true <- match?(%Ritmica.Access{}, scope) or session.public_booking_mode == :online,
          [offer] <-
            Offers.for_service(branch, session.service_id, session.performer_id, scope, true),
          true <- Calendar.in_booking_window?(session.starts_at, branch, context.now),
@@ -268,7 +267,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
                  request.starts_at,
                  context.now,
                  rules,
-                 match?(%Membership{}, scope)
+                 match?(%Ritmica.Access{}, scope)
                ) and
                Ritmica.Scheduling.Window.permits?(
                  branch,
@@ -590,7 +589,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
   defp normalize_request(_, _), do: {:error, :invalid_selection}
 
-  defp staff_options(%Membership{}, selection, request),
+  defp staff_options(%Ritmica.Access{}, selection, request),
     do: Ritmica.Scheduling.BookingEditor.options(selection, request)
 
   defp staff_options(_, _, _), do: {:ok, %{}}

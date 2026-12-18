@@ -416,7 +416,7 @@ defmodule Ritmica.Catalog.Assignments do
   defp scope(:performer), do: {"performer_branches", :performer_id, Performer}
   defp scope(:service), do: {"service_branches", :service_id, Service}
 
-  def performers(%Ritmica.Identity.Membership{} = member) do
+  def performers(%Access{} = member) do
     query = from(p in Performer, where: p.organization_id == ^member.organization_id)
 
     if Ritmica.Permissions.own_only?(member),

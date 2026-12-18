@@ -4,7 +4,7 @@ defmodule Ritmica.StaffDirectoryProfile do
   import Ecto.Query
   alias Ritmica.{Access, Permissions, Repo}
   alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
-  alias Ritmica.Identity.{Account, Invitation, Membership}
+  alias Ritmica.Catalog.StaffSources.{Account, Invitation, Membership}
 
   def get(actor, org, scope, target) do
     permission = if scope == :network, do: :manage, else: :catalog
@@ -46,7 +46,16 @@ defmodule Ritmica.StaffDirectoryProfile do
              )
            ) do
         nil ->
-          branch_ids = Repo.all(from(b in Access.branches(member), select: b.id))
+          # Intersect the displayed member’s assignments with branches visible to the viewer.
+          assigned = %Access{
+            id: member.id,
+            account_id: member.account_id,
+            organization_id: org,
+            role: member.role,
+            all_branches: member.all_branches
+          }
+
+          branch_ids = Repo.all(from(b in Access.branches(assigned), select: b.id))
 
           {:ok,
            %{

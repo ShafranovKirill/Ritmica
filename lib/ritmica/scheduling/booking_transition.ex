@@ -15,7 +15,6 @@ defmodule Ritmica.Scheduling.BookingTransition do
     ]
 
   alias Ritmica.{Access, Blocks, Certificates, Passes, Payments, Repo}
-  alias Ritmica.Identity.Membership
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Calendar, Event, Occupancy, Projection, Scope}
 
@@ -79,7 +78,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
         Atom.to_string(status),
         key,
         with_revision(
-          if(initiative == :customer and match?(%Membership{}, scope),
+          if(initiative == :customer and match?(%Access{}, scope),
             do: {identity(scope), booking_id, reason, initiative},
             else: {identity(scope), booking_id, reason}
           ),

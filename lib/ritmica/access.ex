@@ -2,7 +2,26 @@ defmodule Ritmica.Access do
   @moduledoc "Scope checks for trusted, authenticated account IDs supplied by entry points."
   import Ecto.Query
 
-  alias Ritmica.Identity.Membership
+  # This is the effective scope for a single authorized operation, never a writable membership.
+  @enforce_keys [:organization_id, :account_id, :role]
+  defstruct [
+    :id,
+    :organization_id,
+    :account_id,
+    :role,
+    :custom_role,
+    :role_profile,
+    :assigned_role,
+    role_policies: %{},
+    organization_scope: false,
+    all_branches: false,
+    view_contacts: false,
+    refund_payments: false,
+    cancel_in_bulk: false,
+    manage_notifications: false
+  ]
+
+  alias Ritmica.Access.Grant
   alias Ritmica.Access.{Account, OperatorVisit, Policy, Staff}
   alias Ritmica.Organizations.Branch
   alias Ritmica.{OrganizationStorage, Repo}
@@ -101,7 +120,8 @@ defmodule Ritmica.Access do
 
   def run_operator(account_id, fun) do
     Repo.transact(fn ->
-      with :ok <- operator(account_id), do: Ritmica.Audit.Source.with_source(:operator, account_id, fun)
+      with :ok <- operator(account_id),
+           do: Ritmica.Audit.Source.with_source(:operator, account_id, fun)
     end)
   end
 
@@ -123,13 +143,26 @@ defmodule Ritmica.Access do
   def authorize(account_id, organization_id, action, local_prefix)
       when is_integer(account_id) and is_integer(organization_id) do
     query =
-      from(m in Membership,
+      from(m in Grant,
         where:
           m.account_id == ^account_id and m.organization_id == ^organization_id and
             is_nil(m.revoked_at),
         join: org in Policy,
         on: org.id == m.organization_id,
-        select: {m, org.role_policies},
+        select:
+          {%__MODULE__{
+             id: m.id,
+             organization_id: m.organization_id,
+             account_id: m.account_id,
+             role: m.role,
+             custom_role: m.custom_role,
+             role_profile: m.role_profile,
+             all_branches: m.all_branches,
+             view_contacts: m.view_contacts,
+             refund_payments: m.refund_payments,
+             cancel_in_bulk: m.cancel_in_bulk,
+             manage_notifications: m.manage_notifications
+           }, org.role_policies},
         lock: fragment("FOR SHARE OF ?", m)
       )
 
@@ -148,7 +181,7 @@ defmodule Ritmica.Access do
   # Membership itself remains available so the workplace can explain a missing profile.
   defp authorize_profile(member, :member, _), do: {:ok, member}
 
-  defp authorize_profile(%Membership{role: :performer} = member, _, prefix) do
+  defp authorize_profile(%__MODULE__{role: :performer} = member, _, prefix) do
     if Repo.exists?(branches(member), prefix: prefix),
       do: {:ok, member},
       else: {:error, :staff_profile_required}
@@ -164,7 +197,7 @@ defmodule Ritmica.Access do
   end
 
   def visit_membership(actor, org) do
-    %Membership{
+    %__MODULE__{
       account_id: actor,
       organization_id: org,
       role: :owner,
@@ -176,7 +209,7 @@ defmodule Ritmica.Access do
     }
   end
 
-  def branches(%Membership{role: :performer} = member) do
+  def branches(%__MODULE__{role: :performer} = member) do
     assigned =
       from(a in "performer_branches",
         join: p in Staff,
@@ -192,19 +225,19 @@ defmodule Ritmica.Access do
 
   def branches(member), do: granted_branches(member)
 
-  defp granted_branches(%Membership{organization_id: organization_id, organization_scope: true}) do
+  defp granted_branches(%__MODULE__{organization_id: organization_id, organization_scope: true}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%Membership{organization_id: organization_id, role: :owner}) do
+  defp granted_branches(%__MODULE__{organization_id: organization_id, role: :owner}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%Membership{organization_id: organization_id, all_branches: true}) do
+  defp granted_branches(%__MODULE__{organization_id: organization_id, all_branches: true}) do
     from(b in Branch, where: b.organization_id == ^organization_id)
   end
 
-  defp granted_branches(%Membership{organization_id: organization_id, id: membership_id}) do
+  defp granted_branches(%__MODULE__{organization_id: organization_id, id: membership_id}) do
     from(b in Branch,
       join: grant in "membership_branches",
       on: grant.branch_id == b.id and grant.organization_id == b.organization_id,
@@ -225,8 +258,8 @@ defmodule Ritmica.Access do
 
   def contacts?(membership), do: membership.role == :owner or membership.view_contacts
 
-  def bulk_cancellation?(%Membership{role: :owner}), do: true
-  def bulk_cancellation?(%Membership{role: :admin, cancel_in_bulk: granted}), do: granted
+  def bulk_cancellation?(%__MODULE__{role: :owner}), do: true
+  def bulk_cancellation?(%__MODULE__{role: :admin, cancel_in_bulk: granted}), do: granted
   def bulk_cancellation?(_), do: false
 
   def found(nil), do: {:error, :not_found}
