@@ -284,6 +284,7 @@ Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
 Organizations Ritmica.SiteAddresses.RegRu - -
 Organizations Ritmica.Spaces - active_counts/3,assign_service/5,availability_report/2,available_services/2,check/3,check_availability/3,decorate/1,default_attrs/0,links/2,list_spaces/3,list_spaces/4,lock_branches/2,put_settings/3,put_settings/4,query/2,report/3,reservations/4,service_options/2,service_options/3,settings/3,validate_settings/3
+Organizations Ritmica.Spaces.Directory - -
 Organizations Ritmica.Spaces.Assignments - -
 Organizations Ritmica.Spaces.Availability - -
 Organizations Ritmica.Spaces.Selection - compatible/2

@@ -3,15 +3,16 @@ defmodule Ritmica.Spaces.Assignments do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Audit, Repo, Spaces}
+  alias Ritmica.{Audit, Repo}
+  alias Ritmica.Spaces.Directory
   alias Ritmica.Spaces.{Service, Space}
 
   def service_options(org, branches, service_id \\ nil) do
-    links = Spaces.links(org, branches)
-    available = Spaces.available_services(org, branches)
+    links = Directory.links(org, branches)
+    available = Directory.available_services(org, branches)
 
     Repo.all(
-      from(s in Spaces.query(org, branches),
+      from(s in Directory.query(org, branches),
         where: is_nil(s.archived_at),
         order_by: [s.position, s.id],
         select: map(s, [:id, :branch_id, :name, :service_mode])
@@ -66,7 +67,9 @@ defmodule Ritmica.Spaces.Assignments do
   defp normalize_selections(_, _), do: invalid()
 
   defp active_spaces(org, branches) do
-    Repo.all(from(s in Spaces.query(org, branches), where: is_nil(s.archived_at), order_by: s.id))
+    Repo.all(
+      from(s in Directory.query(org, branches), where: is_nil(s.archived_at), order_by: s.id)
+    )
   end
 
   defp validate_selection(selections, spaces) do
@@ -104,8 +107,8 @@ defmodule Ritmica.Spaces.Assignments do
 
   defp assign(org, service, spaces, selections, actor) do
     branches = Map.keys(selections)
-    available = Spaces.available_services(org, branches)
-    links = Spaces.links(org, branches)
+    available = Directory.available_services(org, branches)
+    links = Directory.links(org, branches)
 
     Enum.reduce_while(spaces, :ok, fn space, :ok ->
       selected? = MapSet.member?(Map.fetch!(selections, space.branch_id), space.id)

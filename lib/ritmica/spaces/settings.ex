@@ -3,16 +3,17 @@ defmodule Ritmica.Spaces.Settings do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Audit, Repo, Spaces}
+  alias Ritmica.{Audit, Repo}
+  alias Ritmica.Spaces.Directory
   alias Ritmica.Spaces.{Closure, Service, Space}
 
   # The caller locks the branch before loading current settings or changing any branch fields.
   def save(actor, branch, drafts, opts) do
-    existing = Spaces.settings(branch.organization_id, branch.id, include_archived: true)
+    existing = Directory.settings(branch.organization_id, branch.id, include_archived: true)
 
     drafts =
       case {drafts, existing} do
-        {nil, []} -> [Spaces.default_attrs()]
+        {nil, []} -> [Directory.default_attrs()]
         {nil, _} -> []
         {rows, _} -> rows
       end
@@ -20,7 +21,7 @@ defmodule Ritmica.Spaces.Settings do
     with {:ok, prepared} <- prepare(branch, drafts, existing),
          :ok <- validate_result(branch, prepared, existing),
          {:ok, _} <- persist(actor, branch, prepared, opts),
-         :ok <- Spaces.Availability.validate_settings(branch.organization_id, [branch.id]) do
+         :ok <- Ritmica.Spaces.Availability.validate_settings(branch.organization_id, [branch.id]) do
       :ok
     else
       {:error, {:space_conflict, id, message, dates}} ->
@@ -47,7 +48,7 @@ defmodule Ritmica.Spaces.Settings do
   defp prepare(branch, drafts, existing) when is_list(drafts) do
     indexed = Map.new(existing, &{&1.id, &1})
     by_key = existing |> Enum.reject(&is_nil(&1.draft_key)) |> Map.new(&{&1.draft_key, &1})
-    allowed = Spaces.available_services(branch.organization_id, [branch.id])[branch.id] || []
+    allowed = Directory.available_services(branch.organization_id, [branch.id])[branch.id] || []
     position = next_position(existing)
     full_order? = length(drafts) >= Enum.count(existing, &is_nil(&1.archived_at))
 

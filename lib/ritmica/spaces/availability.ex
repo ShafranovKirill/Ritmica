@@ -1,7 +1,8 @@
 defmodule Ritmica.Spaces.Availability do
   @moduledoc "Checks final, buffered room occupancy in the current organization transaction."
   import Ecto.Query
-  alias Ritmica.{Repo, Spaces}
+  alias Ritmica.Repo
+  alias Ritmica.Spaces.Directory
   alias Ritmica.Organizations.Branch
   alias Ritmica.ReservationFacts.{Booking, BookingReservations, Occupancy, Session}
   alias Ritmica.Organizations.BranchTime, as: Schedule
@@ -146,14 +147,22 @@ defmodule Ritmica.Spaces.Availability do
     # After waiting on the ordered space locks, read reservations in a fresh statement.
     if lock? do
       Repo.all(
-        from(s in Spaces.query(org, ids), order_by: s.id, select: s.id, lock: "FOR NO KEY UPDATE")
+        from(s in Directory.query(org, ids),
+          order_by: s.id,
+          select: s.id,
+          lock: "FOR NO KEY UPDATE"
+        )
       )
     end
 
     %{
       branches: branches,
-      spaces: Map.new(ids, &{&1, Spaces.settings(org, &1, availability: true)}),
-      services: Spaces.available_services(org, ids)
+      spaces:
+        Map.new(
+          ids,
+          &{&1, Directory.settings(org, &1, availability: true, compatibility_only: true)}
+        ),
+      services: Directory.available_services(org, ids)
     }
   end
 
@@ -274,13 +283,12 @@ defmodule Ritmica.Spaces.Availability do
 
   # Occupancy stores the actual staff span including buffers. Never add them twice.
   def reservations(org, ids, left, right, opts \\ []) do
-    for {schema, excluded} <- [
-          {Session, opts[:exclude_sessions] || []},
-          {Booking, opts[:exclude_bookings] || []},
-          {BookingReservations, opts[:exclude_reservations] || []}
-        ],
-        reduce: [] do
-      acc ->
+    queries =
+      for {schema, excluded} <- [
+            {Session, opts[:exclude_sessions] || []},
+            {Booking, opts[:exclude_bookings] || []},
+            {BookingReservations, opts[:exclude_reservations] || []}
+          ] do
         query =
           from(r in schema,
             join: o in Occupancy,
@@ -315,11 +323,15 @@ defmodule Ritmica.Spaces.Availability do
             BookingReservations ->
               from(r in query,
                 where: is_nil(r.cancelled_at) and is_nil(r.converted_booking_id),
-                select_merge: %{seats: 1}
+                select_merge: %{seats: type(^1, :integer)}
               )
           end
 
-        Repo.all(query) ++ acc
-    end
+        query
+      end
+
+    # Keep every overlapping reservation, including equal intervals from different sources.
+    [sessions, bookings, reservations] = queries
+    reservations |> union_all(^bookings) |> union_all(^sessions) |> Repo.all()
   end
 end

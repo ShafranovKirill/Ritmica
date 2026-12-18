@@ -28,7 +28,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
            {:ok, specs} <- weekly_specs(branch, attrs),
            :ok <- authorize_group_time(member, specs, kind),
            {:ok, series} <- save_series(branch, service_id, attrs),
-           {:ok, sessions} <- insert_sessions(series, branch, specs),
+           {:ok, sessions} <- insert_sessions(series, branch, specs, :shifts, :new),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
         {:ok, %{series: series, sessions: sessions}}
       end
@@ -52,7 +52,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
              ) || {:error, :invalid_time},
            {:ok, series} <- save_series(branch, service_id, %{name: name, kind: :personal}),
            {:ok, [session]} <-
-             insert_sessions(series, branch, [spec], :branch_hours),
+             insert_sessions(series, branch, [spec], :branch_hours, :new),
            {:ok, _} <- Audit.record(actor, org, "class_series.created", series.id) do
         {:ok, session}
       else
@@ -428,9 +428,9 @@ defmodule Ritmica.Scheduling.SeriesCommands do
     :ok
   end
 
-  defp insert_sessions(series, branch, specs, policy \\ :shifts)
+  defp insert_sessions(series, branch, specs, policy \\ :shifts, origin \\ :existing)
 
-  defp insert_sessions(series, branch, specs, policy)
+  defp insert_sessions(series, branch, specs, policy, origin)
        when is_list(specs) and length(specs) in 1..104 do
     specs =
       if Enum.any?(specs, &(is_map(&1) and not Map.has_key?(&1, :capacity))) do
@@ -479,9 +479,10 @@ defmodule Ritmica.Scheduling.SeriesCommands do
         start_times = Enum.map(specs, & &1.starts_at)
 
         existing =
-          Repo.exists?(
-            from(s in Session, where: s.series_id == ^series.id and s.starts_at in ^start_times)
-          )
+          origin == :existing and
+            Repo.exists?(
+              from(s in Session, where: s.series_id == ^series.id and s.starts_at in ^start_times)
+            )
 
         if existing or Enum.uniq(start_times) != start_times do
           {:error, :unavailable}
@@ -524,7 +525,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
     end
   end
 
-  defp insert_sessions(_, _, _, _), do: {:error, :invalid_sessions}
+  defp insert_sessions(_, _, _, _, _), do: {:error, :invalid_sessions}
 
   @doc false
   def valid_session_spec?(%{starts_at: %DateTime{} = start, performer_id: p, capacity: c} = spec) do
