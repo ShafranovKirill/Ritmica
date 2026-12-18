@@ -30,7 +30,7 @@ Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
 Catalog Inspect.Ritmica.StaffPersonnel - -
-Catalog Ritmica.Catalog - assign_performer/4,assigned?/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,lock_performers/4,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,visible_performers/1,week_offers/4
+Catalog Ritmica.Catalog - assign_performer/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,week_offers/4
 Catalog Ritmica.Catalog.Assignments - -
 Catalog Ritmica.Catalog.BranchScope - -
 Catalog Ritmica.Catalog.BranchSettings - -
@@ -85,7 +85,7 @@ Customers Inspect.Ritmica.Counterparties - -
 Customers Inspect.Ritmica.Customers.Customer - -
 Customers Inspect.Ritmica.Notes.Note - -
 Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3,profile_values/1
-Customers Ritmica.Customers - candidates/4,clear_category/2,consent_granted?/2,consent_page/4,contact_changeset/1,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,phone_criterion/1,public_contact/2,public_errors/1,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,service_email_status/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
+Customers Ritmica.Customers - booking_link/3,candidates/4,clear_category/2,consent_granted?/2,consent_page/4,contact_changeset/1,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,phone_criterion/1,public_contact/2,public_errors/1,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,service_email_status/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
 Customers Ritmica.Customers.Consent customer_consents -
 Customers Ritmica.Customers.Customer customers -
 Customers Ritmica.Customers.ReportLinks - for_organization/1,registrations/3
@@ -747,3 +747,9 @@ Reports Ritmica.Reports.Advertising.Import direct_imports -
 Visits Ritmica.Registries.Growth.Connection analytics_connections -
 Operations Ritmica.Operations.Delivery analytics_deliveries -
 Operations Ritmica.Operations.Import direct_imports -
+Catalog Ritmica.Catalog.ScheduleStaff - assigned?/2,lock_performers/4,performers/1
+Customers Ritmica.Customers.BookingAccess - customer/3
+Reports Ritmica.Reports.Directory.Service services -
+Reports Ritmica.Reports.Directory.Performer performers -
+Reports Ritmica.Reports.Directory.Organization organizations -
+Money Ritmica.Payroll.Performer performers -

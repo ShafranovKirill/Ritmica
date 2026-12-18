@@ -111,6 +111,17 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Catalog.ScheduleStaff" and source != "Catalog" and
+          a != "Ritmica.Scheduling.Scope" ->
+        false
+
+      b == "Ritmica.Customers.BookingAccess" and a != "Ritmica.Scheduling.Scope" ->
+        false
+
+      b == "Ritmica.Customers" and op == "booking_link/3" and
+          a != "Ritmica.Scheduling.BookingAllocation" ->
+        false
+
       b == "Ritmica.Analytics.Conversions" and not conversion_access?(a, op) ->
         false
 

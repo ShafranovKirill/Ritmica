@@ -6,8 +6,7 @@ defmodule Ritmica.Scheduling.Scope do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo}
-  defdelegate lock_performers(org, ids, mode, opts \\ []), to: Ritmica.Catalog
-  alias Ritmica.Customers.Customer
+  defdelegate lock_performers(org, ids, mode, opts \\ []), to: Ritmica.Catalog.ScheduleStaff
   defdelegate public_organization(slug), to: Ritmica.Organizations.Directory
   defdelegate allow_public(org), to: Ritmica.Organizations.Directory
 
@@ -24,36 +23,7 @@ defmodule Ritmica.Scheduling.Scope do
 
   def performer_allowed?(_, _), do: true
 
-  defdelegate performers(member), to: Ritmica.Catalog, as: :visible_performers
-
-  def assigned?(branch, performer_id) do
-    Ritmica.Catalog.assigned?(
-      branch.organization_id,
-      :performer,
-      performer_id,
-      branch.id
-    )
-  end
-
-  def customer({:customer, account_id}, organization_id, id)
-      when is_integer(account_id) and is_integer(id) do
-    Access.found(
-      Repo.one(
-        from(c in Customer,
-          where:
-            c.id == ^id and c.organization_id == ^organization_id and
-              c.person_id in subquery(
-                from(root in Customer,
-                  where:
-                    root.organization_id == ^organization_id and root.account_id == ^account_id,
-                  select: root.id
-                )
-              ),
-          lock: "FOR SHARE"
-        )
-      )
-    )
-  end
-
-  def customer(_, _, _), do: {:error, :not_found}
+  defdelegate performers(member), to: Ritmica.Catalog.ScheduleStaff
+  defdelegate assigned?(branch, performer_id), to: Ritmica.Catalog.ScheduleStaff
+  defdelegate customer(scope, organization_id, id), to: Ritmica.Customers.BookingAccess
 end

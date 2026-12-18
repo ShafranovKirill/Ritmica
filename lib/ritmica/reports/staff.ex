@@ -3,7 +3,7 @@ defmodule Ritmica.Reports.Staff do
   import Ecto.Query
 
   alias Ritmica.{Access, Permissions, Repo}
-  alias Ritmica.Catalog.Performer
+  alias Ritmica.Reports.Directory.Performer
   alias Ritmica.Reports.{Analytics, Finance}
   alias Ritmica.Scheduling.ReportFacts
 

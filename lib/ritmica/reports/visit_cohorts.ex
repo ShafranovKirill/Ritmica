@@ -2,7 +2,7 @@ defmodule Ritmica.Reports.VisitCohorts do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.Repo
-  alias Ritmica.Catalog.Service
+  alias Ritmica.Reports.Directory.Service
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.AttendanceFacts
 

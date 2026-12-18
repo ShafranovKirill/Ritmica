@@ -86,7 +86,10 @@ defmodule Ritmica.Catalog.ScheduleOffers do
     if Ritmica.Permissions.own_only?(member),
       do:
         from([_, _, p] in query,
-          where: p.id in subquery(select(Assignments.performers(member), [person], person.id))
+          where:
+            p.id in subquery(
+              select(Ritmica.Catalog.ScheduleStaff.performers(member), [person], person.id)
+            )
         ),
       else: query
   end

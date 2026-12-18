@@ -3,7 +3,7 @@ defmodule Ritmica.Reports.Renewals do
   import Ecto.Query
 
   alias Ritmica.Repo
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.Reports.Directory.Organization
   alias Ritmica.Reports.Timeline
 
   def read(

@@ -85,12 +85,8 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
     with {:ok, quoted} <-
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
-         source =
-           Repo.get_by!(Ritmica.Customers.Customer,
-             organization_id: branch.organization_id,
-             id: customer_id
-           ),
-         {:ok, local} <- Ritmica.Customers.local_link(source, branch.id),
+         {:ok, local} <-
+           Ritmica.Customers.booking_link(branch.organization_id, customer_id, branch.id),
          customer_id = local.id,
          {:ok, terms} <-
            allocate(scope, branch, request, customer_id, Map.put(context, :quoted, quoted)),

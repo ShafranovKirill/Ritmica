@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.GroupAttendance do
   alias Ritmica.Reports.Finance
 
   alias Ritmica.Repo
-  alias Ritmica.Catalog.Performer
+  alias Ritmica.Reports.Directory.Performer
   alias Ritmica.Reports.Timeline
   alias Ritmica.Scheduling.AttendanceFacts
 

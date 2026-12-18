@@ -1081,13 +1081,12 @@ defmodule Ritmica.Catalog do
     as: :network_terms
 
   def customer_performer_ids(%Access{role: :performer} = member) do
-    from(p in Assignments.performers(member),
+    from(p in Ritmica.Catalog.ScheduleStaff.performers(member),
       select: %{id: p.id, organization_id: p.organization_id}
     )
   end
 
-  defdelegate visible_performers(member), to: Assignments, as: :performers
-  defdelegate assigned?(org, kind, id, branch), to: Assignments
+  defp visible_performers(member), do: Ritmica.Catalog.ScheduleStaff.performers(member)
   defdelegate booking_policy(branch, id, lock? \\ false), to: Service, as: :apply_policy
   defdelegate inherit_branch(branch), to: Shared
 
@@ -1122,8 +1121,6 @@ defmodule Ritmica.Catalog do
         nil
     end
   end
-
-  defdelegate lock_performers(org, ids, mode, opts), to: Assignments
 
   defdelegate week_offers(branch, service, performer, scope),
     to: Ritmica.Catalog.ScheduleOffers,

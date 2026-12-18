@@ -5,7 +5,7 @@ defmodule Ritmica.Reports.CardQuery do
   import Ritmica.Reports.CardRows
   alias Ritmica.Scheduling.{AttendanceFacts, ReportFacts}
   alias Ritmica.{Access, Blocks, CRM, Permissions, Repo}
-  alias Ritmica.Catalog.Service
+  alias Ritmica.Reports.Directory.Service
   alias Ritmica.Reports.{Analytics, Catalog}
 
   @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60, 63]

@@ -116,7 +116,7 @@ defmodule Ritmica.Reports.Analytics do
 
     Repo.all(
       from(b in visits,
-        join: service in Ritmica.Catalog.Service,
+        join: service in Ritmica.Reports.Directory.Service,
         on: service.id == b.service_id and service.organization_id == b.organization_id,
         where: b.organization_id == ^member.organization_id,
         group_by: [service.id, service.name],

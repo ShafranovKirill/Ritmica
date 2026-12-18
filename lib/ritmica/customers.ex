@@ -241,6 +241,13 @@ defmodule Ritmica.Customers do
   def with_selection(_, _, _, %{id: id}, fun), do: fun.(id)
 
   @doc false
+  def booking_link(org, customer_id, branch_id) do
+    Customer
+    |> Repo.get_by!(organization_id: org, id: customer_id)
+    |> local_link(branch_id)
+  end
+
+  @doc false
   def local_link(%Customer{branch_id: branch} = customer, branch), do: {:ok, customer}
 
   def local_link(%Customer{organization_id: org, person_id: person}, branch) do

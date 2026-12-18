@@ -4,7 +4,7 @@ defmodule Ritmica.Payroll do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, TextValidation, ReportMetrics, Repo}
-  alias Ritmica.Catalog.Performer
+  alias Ritmica.Payroll.Performer
   alias Ritmica.Payroll.Rule
 
   @rule_version 1
