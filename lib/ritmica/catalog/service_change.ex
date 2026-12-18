@@ -43,7 +43,7 @@ defmodule Ritmica.Catalog.ServiceChange do
          Assignments.service_spaces_changed?(org, service_id, requested) do
       persist.()
     else
-      Ritmica.Undo.run(actor, org, :service, service_id, persist)
+      Ritmica.UndoService.run(actor, org, service_id, persist)
     end
   end
 

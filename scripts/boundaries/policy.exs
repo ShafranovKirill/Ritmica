@@ -111,6 +111,25 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Organizations.Rename" and
+          a not in ~w(Ritmica.Organizations Ritmica.Organizations.UndoProfile) ->
+        false
+
+      b == "Ritmica.Undo.Receipt" and a != b and
+        not (a == "Inspect.Ritmica.Undo.Receipt" and op == "__info__/1") and
+          not (a == "Ritmica.Undo" or
+                   (a == "Ritmica.UndoService" and op in ~w(ref issue/7 prune_expired/1))) ->
+        false
+
+      b in ~w(Ritmica.Catalog.UndoCategory Ritmica.Organizations.UndoProfile) and
+          a != "Ritmica.Undo" ->
+        false
+
+      b == "Ritmica.UndoService" and
+          not (a == "Ritmica.Undo" or
+                   (a == "Ritmica.Catalog.ServiceChange" and op in ~w(ref run/4))) ->
+        false
+
       b == "Ritmica.Payments.Revenue" and op == "audience_turnover/2" and
           a != "Ritmica.CRM.AudienceFilters" ->
         false

@@ -267,7 +267,7 @@ defmodule Ritmica.OrganizationStorageTest do
     assert_received {:cleanup_skipped, Publication.MediaPrune, ^first_id,
                      :unsupported_organization_schema}
 
-    assert Repo.get(Undo, receipt, prefix: prefix)
+    assert Repo.get(Undo.Receipt, receipt, prefix: prefix)
     assert Repo.get(Publication.Media, image, prefix: prefix)
     assert_cleaned(second)
 
@@ -316,13 +316,13 @@ defmodule Ritmica.OrganizationStorageTest do
       end
     end
 
-    assert Repo.get(Undo, receipt, prefix: prefix)
+    assert Repo.get(Undo.Receipt, receipt, prefix: prefix)
     assert Repo.get(Publication.Media, image, prefix: prefix)
     assert_cleaned(second)
 
     assert [next_page] = all_enqueued(worker: Undo.Prune)
     assert next_page.args == %{"after_organization_id" => cursor}
-    assert Repo.get(Undo, later_receipt, prefix: later_prefix)
+    assert Repo.get(Undo.Receipt, later_receipt, prefix: later_prefix)
     assert :ok = Undo.Prune.perform(next_page)
     assert_cleaned(beyond_batch)
 
@@ -350,7 +350,7 @@ defmodule Ritmica.OrganizationStorageTest do
 
     receipt =
       Repo.insert!(
-        %Undo{
+        %Undo.Receipt{
           token_digest: :crypto.strong_rand_bytes(32),
           organization_id: org,
           actor_id: studio.owner.id,
@@ -405,7 +405,7 @@ defmodule Ritmica.OrganizationStorageTest do
   end
 
   defp assert_cleaned({_org, prefix, receipt, image}) do
-    refute Repo.get(Undo, receipt, prefix: prefix)
+    refute Repo.get(Undo.Receipt, receipt, prefix: prefix)
     refute Repo.get(Publication.Media, image, prefix: prefix)
   end
 

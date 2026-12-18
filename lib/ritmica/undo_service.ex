@@ -3,7 +3,8 @@ defmodule Ritmica.UndoService do
   import Ecto.Query
 
   alias Ritmica.Catalog.Service
-  alias Ritmica.Repo
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
+  alias Ritmica.Undo.Receipt
 
   @fields ~w(category_id name public_description public_name_en public_name
     public_description_html price_min_minor price_max_minor service_type capacity
@@ -190,4 +191,60 @@ defmodule Ritmica.UndoService do
   end
 
   defp lock_links(_, _), do: :ok
+  @doc "Run a supported edit and issue a receipt in the same transaction."
+  def run(actor, organization_id, subject_id, operation)
+      when is_integer(actor) and is_integer(organization_id) and
+             (is_integer(subject_id) or is_nil(subject_id)) and is_function(operation, 0) do
+    OrganizationStorage.for_organization(organization_id, fn context ->
+      prefix = OrganizationStorage.prefix(context)
+      Receipt.prune_expired(context)
+
+      Audit.with_source(:account, actor, fn ->
+        with {:ok, _} <- Access.authorize(actor, organization_id, :network_catalog, prefix),
+             {:ok, before} <- snapshot(organization_id, subject_id, prefix),
+             before_simple? = simple?(organization_id, before, prefix),
+             {:ok, saved} <- operation.(),
+             :ok <- validate_result(:service, organization_id, subject_id, saved, prefix),
+             {:ok, after_data} <- snapshot(organization_id, saved.id, prefix) do
+          if (is_nil(before) or before["branches"] == after_data["branches"]) and
+               before_simple? and
+               simple?(organization_id, after_data, prefix) do
+            with {:ok, token} <-
+                   Receipt.issue(
+                     actor,
+                     organization_id,
+                     :service,
+                     saved.id,
+                     before,
+                     after_data,
+                     prefix
+                   ) do
+              {:ok, %{value: saved, token: token}}
+            end
+          else
+            {:ok, %{value: saved, token: nil}}
+          end
+        end
+      end)
+    end)
+  end
+
+  defp validate_result(:service, organization_id, subject_id, %Service{} = saved, prefix) do
+    if saved.organization_id == organization_id and
+         (is_nil(subject_id) or saved.id == subject_id) and
+         (Ecto.get_meta(saved, :prefix) || "public") == prefix,
+       do: :ok,
+       else: {:error, :unsupported_undo}
+  end
+
+  defp validate_result(_, _, _, _, _), do: {:error, :unsupported_undo}
+
+  def compensate(%{organization_id: org, subject_id: id} = receipt) do
+    case snapshot(org, id, Ecto.get_meta(receipt, :prefix), "FOR UPDATE") do
+      {:ok, current} when current == receipt.after -> restore(receipt, current)
+      {:ok, _} -> {:error, :undo_conflict}
+      {:error, :not_found} -> {:error, :undo_conflict}
+      error -> error
+    end
+  end
 end

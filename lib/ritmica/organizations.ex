@@ -102,13 +102,7 @@ defmodule Ritmica.Organizations do
     end)
   end
 
-  def name_changeset(org, attrs) do
-    org
-    |> cast(attrs, [:name])
-    |> update_change(:name, &(&1 && String.trim(&1)))
-    |> validate_required(:name)
-    |> validate_length(:name, max: 160)
-  end
+  defdelegate name_changeset(org, attrs), to: Ritmica.Organizations.Rename
 
   def operator_contact_changeset(org, card, attrs) do
     changeset = OnboardingCard.changeset(card || %OnboardingCard{organization_id: org.id}, attrs)

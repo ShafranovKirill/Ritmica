@@ -12,8 +12,6 @@ Ritmica.Blocks Ritmica.Organizations.Organization __schema__/1 8 schema
 Ritmica.Blocks Ritmica.Organizations.Organization block_keys/0 8 schema
 Ritmica.Blocks Ritmica.Organizations.Organization ref 8 schema
 Ritmica.Catalog Ritmica.Identity.Account ref 7 schema
-Ritmica.Catalog.ServiceChange Ritmica.Undo ref 11 reverse
-Ritmica.Catalog.ServiceChange Ritmica.Undo run/5 11 reverse
 Ritmica.Certificates Ritmica.Catalog.Photo ref 8 type-or-module
 Ritmica.Certificates Ritmica.Catalog.Photo valid_data_url?/1 8 internal
 Ritmica.Certificates Ritmica.Catalog.Service __schema__/1 8 schema
@@ -76,17 +74,3 @@ Ritmica.Scheduling.BookingScope Ritmica.Publication ref 5 reverse
 Ritmica.Scheduling.BookingScope Ritmica.Publication required?/1 5 reverse
 Ritmica.SiteAddresses.PermanentCheck Ritmica.Publication.PublishedForm published?/1 5 internal
 Ritmica.SiteAddresses.PermanentCheck Ritmica.Publication.PublishedForm ref 5 type-or-module
-Ritmica.Undo Ritmica.Catalog.Category __schema__/1 8 schema
-Ritmica.Undo Ritmica.Catalog.Category changeset/2 8 schema
-Ritmica.Undo Ritmica.Catalog.Category ref 8 schema
-Ritmica.Undo Ritmica.Catalog.Service ref 8 schema
-Ritmica.Undo Ritmica.Organizations.Branch __schema__/1 8 schema
-Ritmica.Undo Ritmica.Organizations.Branch changeset/2 8 schema
-Ritmica.Undo Ritmica.Organizations.Branch ref 8 schema
-Ritmica.Undo Ritmica.Organizations.Organization __schema__/1 8 schema
-Ritmica.Undo Ritmica.Organizations.Organization ref 8 schema
-Ritmica.Undo Ritmica.Scheduling.Projection invalidate_branch/1 9 schema
-Ritmica.Undo Ritmica.Scheduling.Projection ref 9 schema
-Ritmica.UndoService Ritmica.Catalog.Service __schema__/1 8 schema
-Ritmica.UndoService Ritmica.Catalog.Service changeset/2 8 schema
-Ritmica.UndoService Ritmica.Catalog.Service ref 8 schema

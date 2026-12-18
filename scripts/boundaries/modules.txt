@@ -252,7 +252,7 @@ Money Ritmica.Payroll payroll_statements create_rule/3,history/5,history/6,previ
 Money Ritmica.Payroll.Rule payroll_rules -
 Money Ritmica.Registries.Finance - -
 Money Ritmica.ServiceCheckout - save_service/6
-Operations Inspect.Ritmica.Undo - -
+Access Inspect.Ritmica.Undo.Receipt - -
 Operations Ritmica - -
 Operations Ritmica.Operations.Readiness - status/0
 Operations Ritmica.Operations - measure_availability/5,snapshot/0,snapshot/1
@@ -260,9 +260,12 @@ Operations Ritmica.OrganizationCleanup - -
 Operations Ritmica.OrganizationMigrator - -
 Operations Ritmica.Release - -
 Operations Ritmica.SaveStaff - own_profile_role?/2,save/4
-Operations Ritmica.Undo undo_receipts apply/2,apply/3,prune_expired/1,run/5
+Setup Ritmica.Undo - apply/2,apply/3,prune_expired/1,run/5
 Operations Ritmica.Undo.Prune - -
-Operations Ritmica.UndoService - -
+Catalog Ritmica.UndoService - compensate/1,run/4
+Access Ritmica.Undo.Receipt undo_receipts consume/4,issue/7,organization/2,prune_expired/1
+Catalog Ritmica.Catalog.UndoCategory - compensate/1,snapshot/4,validate_result/5
+Organizations Ritmica.Organizations.UndoProfile - compensate/1,snapshot/4,validate_result/5
 Organizations Inspect.Ritmica.Organizations.Organization - -
 Organizations Inspect.Ritmica.SiteAddresses - -
 Organizations Ritmica.BranchPanel branch_panel_preferences read/4,update/5
@@ -782,3 +785,4 @@ Operations Ritmica.Operations.Recipient campaign_recipients -
 Operations Ritmica.Operations.Attempt payment_attempts -
 Operations Ritmica.Operations.Receipt payment_receipts -
 Operations Ritmica.Operations.Refund payment_refunds -
+Organizations Ritmica.Organizations.Rename - name_changeset/2
