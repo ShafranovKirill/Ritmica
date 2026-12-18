@@ -119,7 +119,7 @@
               </p>
               <.link
                 :if={event.related_booking_id}
-                patch={if @drawer_base, do: RitmicaWeb.ScheduleDrawer.path(@drawer_base, :visit, event.related_booking_id),
+                patch={if @drawer_base, do: RitmicaWeb.DrawerPaths.path(@drawer_base, :visit, event.related_booking_id),
                   else: visit_path(@organization.id, event.related_booking_id, @navigation.params)}
                 replace
                 data-visit-exit

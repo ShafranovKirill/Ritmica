@@ -67,8 +67,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
     to =
       if id,
-        do: ScheduleDrawer.path(base, :visit, id, ScheduleDrawer.visit_context(params)),
-        else: ScheduleDrawer.visit_return(base, params)
+        do:
+          RitmicaWeb.DrawerPaths.path(
+            base,
+            :visit,
+            id,
+            RitmicaWeb.DrawerPaths.visit_context(params)
+          ),
+        else: RitmicaWeb.DrawerPaths.visit_return(base, params)
 
     {:noreply, push_patch(socket, to: to, replace: true)}
   end
@@ -78,7 +84,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
       do:
         {:noreply,
          push_patch(socket,
-           to: ScheduleDrawer.visit_return(path(data, data.query), params),
+           to: RitmicaWeb.DrawerPaths.visit_return(path(data, data.query), params),
            replace: true
          )}
 

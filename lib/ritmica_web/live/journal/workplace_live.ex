@@ -473,7 +473,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       {:noreply,
        push_patch(socket,
          to:
-           RitmicaWeb.ScheduleDrawer.path(
+           RitmicaWeb.DrawerPaths.path(
              journal_path(org.id, branch.id, journal_params(socket.assigns)),
              row.series_kind,
              id
@@ -717,7 +717,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     base = journal_path(org.id, branch.id, journal_params(a))
 
     {:noreply,
-     push_patch(socket, to: RitmicaWeb.ScheduleDrawer.visit_return(base, params), replace: true)}
+     push_patch(socket, to: RitmicaWeb.DrawerPaths.visit_return(base, params), replace: true)}
   end
 
   def handle_info({:journal_editor_closed, day}, socket),
@@ -736,13 +736,13 @@ defmodule RitmicaWeb.WorkplaceLive do
     to =
       if id,
         do:
-          RitmicaWeb.ScheduleDrawer.path(
+          RitmicaWeb.DrawerPaths.path(
             base,
             :visit,
             id,
-            RitmicaWeb.ScheduleDrawer.visit_context(params)
+            RitmicaWeb.DrawerPaths.visit_context(params)
           ),
-        else: RitmicaWeb.ScheduleDrawer.visit_return(base, params)
+        else: RitmicaWeb.DrawerPaths.visit_return(base, params)
 
     {:noreply, push_patch(socket, to: to, replace: true)}
   end

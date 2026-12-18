@@ -108,12 +108,12 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   test "loyalty navigation follows the enabled modules and preserves the branch" do
     alias Ritmica.Organizations
-    alias RitmicaWeb.{FinanceLive, GrowthLive, LoyaltyLive}
+    alias RitmicaWeb.{FinanceLive, GrowthLive, LoyaltyNavigation}
 
     s = studio("loyalty-navigation")
     branch = add_branch(s)
     conn = staff_conn(s.owner, "owner-loyalty@example.test")
-    path = LoyaltyLive.path(s.org.id, branch.id)
+    path = LoyaltyNavigation.path(s.org.id, branch.id)
 
     assert {:ok, _} =
              Organizations.set_blocks(s.operator.id, s.org.id, [:crm, :passes_and_gift_cards])

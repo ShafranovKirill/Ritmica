@@ -707,7 +707,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       )
 
   defp participant_path(data, params, id, base) when is_binary(base) do
-    RitmicaWeb.ScheduleDrawer.path(base, :visit, id, %{
+    RitmicaWeb.DrawerPaths.path(base, :visit, id, %{
       "parent_kind" => to_string(data.kind),
       "parent_session" => data.details.session.id,
       "parent_focus" => params["record_focus"],
@@ -736,7 +736,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp current_session(data, params, base, extra \\ %{})
 
   defp current_session(data, params, base, extra) when is_binary(base) do
-    RitmicaWeb.ScheduleDrawer.path(
+    RitmicaWeb.DrawerPaths.path(
       base,
       data.kind,
       data.details.session.id,

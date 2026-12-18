@@ -71,24 +71,4 @@ defmodule RitmicaWeb.BranchPanelLive do
         {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
     end
   end
-
-  attr(:current, :string, required: true)
-  attr(:favorites, :list, required: true)
-
-  def star(assigns) do
-    active = assigns.current in assigns.favorites
-    label = if active, do: gettext("Убрать из избранного"), else: gettext("Добавить в избранное")
-    assigns = assign(assigns, active: active, label: label)
-
-    ~H"""
-    <.portal id="branch-panel-star-portal" target="#branch-panel-header" container="span">
-      <SaladUI.Button.button id="branch-panel-star" type="button" variant="outline"
-        class={if @current == "journal", do: "journal-control journal-icon-control", else: "branch-header-star"} phx-click="panel-favorite" phx-target="#workplace-sidebar"
-        phx-value-key={@current} phx-value-selected={to_string(!@active)}
-        aria-pressed={to_string(@active)} aria-label={@label} data-tooltip={@label}>
-        <RitmicaWeb.BranchPanelUI.favorite_icon filled={@active} />
-      </SaladUI.Button.button>
-    </.portal>
-    """
-  end
 end

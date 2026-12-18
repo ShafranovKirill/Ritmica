@@ -208,9 +208,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
       %{performer_id: performer, starts_at: time} ->
         case Waitlist.invite_sms(actor, org.id, entry.id, performer, time) do
           {:ok, _} ->
-            send_update(RitmicaWeb.WaitlistPanel,
-              id: "waitlist-#{org.id}-#{socket.assigns.data.branch.id}"
-            )
+            send_update(socket.assigns.waitlist_target, %{})
 
             assign(socket, notice: gettext("Приглашение поставлено в очередь."))
 

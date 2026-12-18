@@ -180,7 +180,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
       </nav>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={assigns[:panel_error]} kind="error">{assigns[:panel_error]}</RitmicaWeb.WorkplaceControls.toast>
-      <RitmicaWeb.BranchPanelLive.star :if={@panel && @panel.current} current={@panel.current} favorites={@panel.prefs.favorites} />
+      <RitmicaWeb.BranchPanelUI.star :if={@panel && @panel.current} current={@panel.current} favorites={@panel.prefs.favorites} />
       <.account_footer quick_panel={@panel && @panel.prefs.enabled} actor={@actor} org_id={@organization && @organization.id}
         role={if @organization, do: WorkplaceLayout.role_label(Ritmica.Permissions.profile(@organization), Map.get(@organization, :role_policies, %{})), else: if(@operator, do: WorkplaceLayout.role_label(:operator))}
         home={@home} />
@@ -260,9 +260,10 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           do: {catalog_panel_key(key), label, path}
 
     loyalty =
-      if RitmicaWeb.LoyaltyLive.available?(org),
+      if RitmicaWeb.LoyaltyNavigation.available?(org),
         do: [
-          {"loyalty_index", gettext("Лояльность"), RitmicaWeb.LoyaltyLive.path(org.id, branch.id)}
+          {"loyalty_index", gettext("Лояльность"),
+           RitmicaWeb.LoyaltyNavigation.path(org.id, branch.id)}
         ],
         else: []
 

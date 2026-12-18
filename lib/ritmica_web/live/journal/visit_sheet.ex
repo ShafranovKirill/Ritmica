@@ -96,7 +96,7 @@ defmodule RitmicaWeb.VisitSheet do
 
   defp panel_path(assigns, extra \\ %{}) do
     if assigns.drawer_base do
-      RitmicaWeb.ScheduleDrawer.path(
+      RitmicaWeb.DrawerPaths.path(
         assigns.drawer_base,
         :visit,
         assigns.visit.id,

@@ -176,7 +176,7 @@ defmodule RitmicaWeb.GroupsLive do
           <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
         </div>
         <.link id={"group-session-#{row.session.id}"} class="work-button work-outline"
-          patch={RitmicaWeb.ScheduleDrawer.path(
+          patch={RitmicaWeb.DrawerPaths.path(
             drawer_base(@data, %{"schedule" => @dialog, "source" => @source.series.id, "show_dates" => "1"}),
             :personal, row.session.id)}>
           {gettext("Открыть занятие")}
@@ -360,13 +360,13 @@ defmodule RitmicaWeb.GroupsLive do
     to =
       if id,
         do:
-          RitmicaWeb.ScheduleDrawer.path(
+          RitmicaWeb.DrawerPaths.path(
             base,
             :visit,
             id,
-            RitmicaWeb.ScheduleDrawer.visit_context(params)
+            RitmicaWeb.DrawerPaths.visit_context(params)
           ),
-        else: RitmicaWeb.ScheduleDrawer.visit_return(base, params)
+        else: RitmicaWeb.DrawerPaths.visit_return(base, params)
 
     {:noreply, push_patch(socket, to: to, replace: true)}
   end
@@ -376,7 +376,7 @@ defmodule RitmicaWeb.GroupsLive do
       do:
         {:noreply,
          push_patch(socket,
-           to: RitmicaWeb.ScheduleDrawer.visit_return(drawer_base(data, params), params),
+           to: RitmicaWeb.DrawerPaths.visit_return(drawer_base(data, params), params),
            replace: true
          )}
 

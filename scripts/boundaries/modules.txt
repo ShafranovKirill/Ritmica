@@ -622,3 +622,6 @@ Web RitmicaWeb.WaitlistData - -
 Web RitmicaWeb.CustomerReturn - -
 Web RitmicaWeb.DayOverviewNavigation - -
 Web RitmicaWeb.PublicationNavigation - -
+Web RitmicaWeb.DrawerPaths - -
+Web RitmicaWeb.LoyaltyNavigation - -
+Web RitmicaWeb.JournalResults - -

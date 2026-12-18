@@ -2,6 +2,8 @@ defmodule RitmicaWeb.Values do
   @moduledoc "Workplace display and form values. Callers supply only visible data."
   use Gettext, backend: Ritmica.Gettext
 
+  def staff_position(person), do: Map.get(person, :position) || Map.get(person, :specialization)
+
   def local(time, zone, format \\ "%d.%m.%Y %H:%M"),
     do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
 

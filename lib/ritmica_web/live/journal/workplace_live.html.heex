@@ -243,7 +243,7 @@
             calendar_data={@calendar_data}
             view={@view}
             performers={@performers} />
-          <.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(Map.delete(@filters,:spaces_mode)) > 0 || @selected_spaces != []} view={@view}
+          <RitmicaWeb.JournalResults.results :if={!@windows_mode} org={@organization} rows={@rows} group_rows={@group_rows} reservation_rows={@reservation_rows} filtered?={map_size(Map.delete(@filters,:spaces_mode)) > 0 || @selected_spaces != []} view={@view}
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>
       </main>

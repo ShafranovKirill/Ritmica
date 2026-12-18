@@ -17,7 +17,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
 
     ~H"""
       <.link :if={!@multiple && @guest} id={"schedule-visit-#{@guest.id}"}
-        patch={RitmicaWeb.ScheduleDrawer.path(GroupNavigation.drawer_base(@data, %{}), :visit, @guest.id)}
+        patch={RitmicaWeb.DrawerPaths.path(GroupNavigation.drawer_base(@data, %{}), :visit, @guest.id)}
         class="work-inline-link" title={gettext("К записи")}>{@guest.name}</.link>
       <span :if={@multiple}>{gettext("Несколько клиентов")}</span>
       <span :if={!@guest} class="personal-schedule-available">{gettext("Свободно")}</span>

@@ -5,7 +5,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
 
   alias Ritmica.Permissions
   alias Ritmica.WindowAccess
-  alias RitmicaWeb.{GroupNavigation, ScheduleDrawer}
+  alias RitmicaWeb.{GroupNavigation, DrawerPaths}
 
   def interval_label({from, to}, branch) do
     Enum.map_join([from, to], "–", &local_time(&1, branch))
@@ -123,12 +123,12 @@ defmodule RitmicaWeb.WorkScheduleActivities do
 
   defp activity_path(%{source: :visit, id: id}, data, base, trigger) do
     if Permissions.available?(data.org, :journal),
-      do: ScheduleDrawer.path(base, :visit, id, %{"record_focus" => trigger})
+      do: DrawerPaths.path(base, :visit, id, %{"record_focus" => trigger})
   end
 
   defp activity_path(%{source: kind, id: id}, data, base, trigger) do
     if GroupNavigation.available?(data.org, kind) do
-      ScheduleDrawer.path(base, kind, id, %{"record_focus" => trigger})
+      DrawerPaths.path(base, kind, id, %{"record_focus" => trigger})
     end
   end
 
@@ -141,14 +141,14 @@ defmodule RitmicaWeb.WorkScheduleActivities do
 
   defp replacement_editor(%{source: :visit, id: id}, data, base, trigger) do
     if Permissions.available?(data.org, :reschedule) do
-      ScheduleDrawer.path(base, :visit, id, %{"visit_action" => "move", "record_focus" => trigger})
+      DrawerPaths.path(base, :visit, id, %{"visit_action" => "move", "record_focus" => trigger})
     end
   end
 
   defp replacement_editor(%{source: :group, id: id}, data, base, trigger) do
     if WindowAccess.can_place_groups?(data.org) and Permissions.available?(data.org, :catalog) and
          Permissions.available?(data.org, :journal) do
-      ScheduleDrawer.path(base, :group, id, %{"record_edit" => "1", "record_focus" => trigger})
+      DrawerPaths.path(base, :group, id, %{"record_edit" => "1", "record_focus" => trigger})
     end
   end
 

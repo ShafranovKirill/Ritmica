@@ -36,9 +36,9 @@
         </div>
       </:summary>
       <:actions>{session_actions(assigns)}</:actions>
-      <:tab key="details" patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, id, focus)}>{if @data.kind == :group, do: gettext("Участники"), else: gettext("Клиент")}</:tab>
+      <:tab key="details" patch={RitmicaWeb.DrawerPaths.path(@drawer_base, @data.kind, id, focus)}>{if @data.kind == :group, do: gettext("Участники"), else: gettext("Клиент")}</:tab>
       <:tab :if={notes?} key="notes" patch={current_session(@data,@params,@drawer_base,%{"record_tab" => "notes"})}>{gettext("Заметки")}</:tab>
-      <:tab :if={history?} key="history" patch={RitmicaWeb.ScheduleDrawer.path(@drawer_base, @data.kind, id, Map.put(focus, "record_tab", "history"))}>{gettext("История изменений")}</:tab>
+      <:tab :if={history?} key="history" patch={RitmicaWeb.DrawerPaths.path(@drawer_base, @data.kind, id, Map.put(focus, "record_tab", "history"))}>{gettext("История изменений")}</:tab>
       <.live_component :if={active == "history"} module={RitmicaWeb.ScheduleHistory} id={"session-history-#{id}"} details={details} actor={@actor} data={@data} />
       <.live_component :if={active == "notes"} module={RitmicaWeb.EntityNotes} id={"session-notes-#{id}"} form_id="group-session-note"
         actor={@actor} work_token={@work_token} org={@data.org} zone={@data.branch.time_zone} target={{:session,id}} />

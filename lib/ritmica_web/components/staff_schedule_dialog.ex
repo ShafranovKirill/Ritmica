@@ -3,8 +3,6 @@ defmodule RitmicaWeb.StaffScheduleDialog do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  def label(person), do: Map.get(person, :position) || Map.get(person, :specialization)
-
   def title(:edit), do: gettext("Изменить рабочее время")
   def title(:cancel), do: gettext("Отмена рабочего дня")
   def title(:add_day), do: gettext("Добавить рабочий день")
@@ -43,7 +41,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
       <div :if={!@plan} class="staff-dialog-person">
         <RitmicaWeb.StaffAvatar.avatar name={@person.name} photo={Map.get(@person, :thumbnail_data)} size={:medium} />
-        <div><strong>{@person.name}</strong><small>{label(@person) || gettext("Без должности")}</small></div>
+        <div><strong>{@person.name}</strong><small>{RitmicaWeb.Values.staff_position(@person) || gettext("Без должности")}</small></div>
       </div>
       <.schedule_impact :if={!@plan} occupied={@occupied} windows={@windows}
         access={@access} branch={@branch} day={@day} person={@person} />

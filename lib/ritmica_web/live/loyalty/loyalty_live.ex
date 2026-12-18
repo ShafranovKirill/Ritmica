@@ -5,13 +5,7 @@ defmodule RitmicaWeb.LoyaltyLive do
   alias Ritmica.Organizations
   alias RitmicaWeb.{FinanceLive, GrowthLive, OperationsNavigation, WorkplaceScope}
 
-  def available?(%{role: role, enabled_blocks: blocks}) do
-    role in [:owner, :admin] and Enum.any?(blocks, &(&1 in [:crm, :passes_and_gift_cards]))
-  end
-
-  def path(org, nil), do: "/panel/companies/#{org}/loyalty"
-  def path(org, branch), do: path(org, nil) <> "?branch=#{branch}"
-
+  import RitmicaWeb.LoyaltyNavigation
   attr(:title, :string, required: true)
   attr(:description, :string, required: true)
   attr(:primary_path, :string, required: true)

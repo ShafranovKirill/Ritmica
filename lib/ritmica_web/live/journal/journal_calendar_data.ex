@@ -59,7 +59,7 @@ defmodule RitmicaWeb.JournalCalendarData do
                id: to_string(person.id),
                title: person.name,
                extendedProps: %{
-                 position: RitmicaWeb.StaffScheduleDialog.label(person),
+                 position: RitmicaWeb.Values.staff_position(person),
                  photo: Map.get(person, :thumbnail_data),
                  scheduleActions:
                    org.role in [:owner, :admin] && MapSet.member?(staff_ids, person.id)
