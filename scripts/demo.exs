@@ -135,10 +135,79 @@ defmodule RitmicaDemo.Fixtures do
 
         expand_sorella()
         complete_demo_profiles()
+        complete_demo_counterparties()
         {:ok, :ready}
       end,
       timeout: 180_000
     )
+  end
+
+  defp complete_demo_counterparties do
+    with %Credential{account_id: operator} <-
+           Repo.get_by(Credential, address: "owner@example.test"),
+         :ok <- Ritmica.Access.operator(operator) do
+      for {{_, _, _, person, login, status, _, _}, index} <- Enum.with_index(@studios, 1),
+          %Credential{account_id: id} <-
+            [Repo.get_by(Credential, address: login <> "@example.test")],
+          %Counterparties{owner_kind: ^status} = profile <-
+            [Repo.get(Counterparties, id, log: false)] do
+        [first, last] = String.split(person)
+
+        defaults =
+          %{
+            director_first_name: first,
+            director_last_name: last,
+            country: "Россия",
+            phone: "+7999555100#{index}",
+            tax_id: if(status == "legal_entity", do: "7700000001", else: "77000000000#{index}"),
+            bank_name: "Демо Банк",
+            bank_bik: "000000001",
+            settlement_account: String.pad_leading(Integer.to_string(index), 20, "0"),
+            correspondent_account: String.duplicate("0", 19) <> "9"
+          }
+          |> Map.merge(demo_business_details(status, person))
+          |> Map.merge(demo_fiscal_details(profile))
+
+        attrs = missing_fields(profile, defaults)
+
+        if attrs != %{} do
+          {:ok, _} = Counterparties.update(operator, id, attrs)
+        end
+      end
+    end
+  end
+
+  defp demo_business_details("legal_entity", _person),
+    do: %{
+      legal_name: "ООО «Ритмика Движение»",
+      ogrn: "1000000000000",
+      kpp: "770001001",
+      registration_address: "Демонстрационный адрес: г. Москва, Лесная улица, 12"
+    }
+
+  defp demo_business_details("sole_trader", person),
+    do: %{
+      legal_name: "ИП " <> person,
+      ogrnip: "300000000000000",
+      registration_address: "Демонстрационный адрес: г. Москва, Парковая улица, 7"
+    }
+
+  defp demo_business_details(_, _person), do: %{}
+
+  defp demo_fiscal_details(profile) do
+    default_regime =
+      case profile.owner_kind do
+        "legal_entity" -> "simplified"
+        kind when kind in ["sole_trader", "self_employed"] -> "professional_income"
+        _ -> nil
+      end
+
+    # Fill the matching pair of demo defaults without inferring the other
+    # value from a different regime or rate selected by the operator.
+    if default_regime && profile.tax_regime in [nil, "", default_regime] &&
+         profile.vat_mode in [nil, "", "no_vat"],
+       do: %{tax_regime: default_regime, vat_mode: "no_vat"},
+       else: %{}
   end
 
   defp complete_demo_profiles do
