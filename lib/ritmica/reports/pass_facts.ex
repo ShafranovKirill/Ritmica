@@ -221,7 +221,7 @@ defmodule Ritmica.Reports.PassFacts do
   end
 
   defp expiry_rates(passes, branch, cutoff) do
-    alias Ritmica.Scheduling.Calendar
+    alias Ritmica.LocalTime, as: Calendar
     month = cutoff |> Calendar.local_date(branch) |> Date.beginning_of_month()
     first = Date.shift(month, month: -3)
 

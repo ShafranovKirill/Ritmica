@@ -85,7 +85,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp selected_day(raw, branch) do
     case Date.from_iso8601(search(raw)) do
       {:ok, %Date{year: year} = day} when year in 1900..2199 -> day
-      _ -> Scheduling.Calendar.local_date(DateTime.utc_now(), branch)
+      _ -> Ritmica.Organizations.BranchTime.local_date(DateTime.utc_now(), branch)
     end
   end
 

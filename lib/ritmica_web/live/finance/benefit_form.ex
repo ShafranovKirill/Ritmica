@@ -4,7 +4,7 @@ defmodule RitmicaWeb.FinanceLive.BenefitForm do
   import Phoenix.Component
   import RitmicaWeb.FinanceLive.TransactionForm, only: [integer: 1]
 
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   def edited_type(data, params, owner) do
     if data.selected && data.selected.id == id(params["edit"]) &&

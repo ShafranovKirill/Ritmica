@@ -12,7 +12,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   alias Ritmica.{Customers, Organizations, Permissions, Workplace}
   alias Ritmica.Customers.Phone
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   @weekdays ~w(Пн Вт Ср Чт Пт Сб Вс)
   @max_rows 30

@@ -179,7 +179,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
         visit: visit,
         organization: org,
         branch: branch,
-        day: Ritmica.Scheduling.Calendar.local_date(visit.starts_at, branch),
+        day: Ritmica.Organizations.BranchTime.local_date(visit.starts_at, branch),
         performers: performers,
         services: services,
         journal_params: %{},

@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.JournalEntryFields do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   def request(ctx, form) do
     with {:ok, day} <- date(form["day"]),

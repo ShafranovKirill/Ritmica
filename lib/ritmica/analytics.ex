@@ -413,8 +413,8 @@ defmodule Ritmica.Analytics do
       with {:ok, days} <- ReportMetrics.validate_period(start, stop),
            {:ok, connection} <-
              Access.found(Repo.get_by(Connection, organization_id: org, id: connection_id)) do
-        {left, _} = Ritmica.Scheduling.Calendar.bounds(days.first, connection)
-        {_, right} = Ritmica.Scheduling.Calendar.bounds(days.last, connection)
+        {left, _} = Ritmica.LocalTime.bounds(days.first, connection)
+        {_, right} = Ritmica.LocalTime.bounds(days.last, connection)
         kinds = [:confirmed, :completed, :no_show, :cancelled]
 
         query =
@@ -454,8 +454,8 @@ defmodule Ritmica.Analytics do
   end
 
   defp campaign_report(connection, days) do
-    {left, _} = Ritmica.Scheduling.Calendar.bounds(days.first, connection)
-    {_, right} = Ritmica.Scheduling.Calendar.bounds(days.last, connection)
+    {left, _} = Ritmica.LocalTime.bounds(days.first, connection)
+    {_, right} = Ritmica.LocalTime.bounds(days.last, connection)
 
     roots =
       from(a in Attribution,

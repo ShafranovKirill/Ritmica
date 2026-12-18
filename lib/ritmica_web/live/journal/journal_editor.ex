@@ -7,7 +7,8 @@ defmodule RitmicaWeb.JournalEditor do
 
   alias Ritmica.{Bookings, Scheduling, Workplace}
 
-  alias Ritmica.Scheduling.{BookingSeries, Calendar, Recurrence, Visit}
+  alias Ritmica.Organizations.BranchTime, as: Calendar
+  alias Ritmica.Scheduling.{BookingSeries, Recurrence, Visit}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 

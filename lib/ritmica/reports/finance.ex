@@ -3,7 +3,7 @@ defmodule Ritmica.Reports.Finance do
   import Ecto.Query
   alias Ritmica.{Access, Repo, Reports}
   alias Ritmica.Payments.CashEntry
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.LocalTime, as: Calendar
 
   def cash_journal(actor, org, %Date{} = start, %Date{} = stop, time_zone)
       when is_binary(time_zone) do

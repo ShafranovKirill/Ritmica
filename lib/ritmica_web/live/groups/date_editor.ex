@@ -9,7 +9,8 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
     only: [refresh_series_editor: 1, trainers: 2, parse_day: 1, local: 2, local: 3, error_text: 2]
 
   alias Ritmica.Workplace
-  alias Ritmica.Scheduling.{Calendar, Recurrence}
+  alias Ritmica.Organizations.BranchTime, as: Calendar
+  alias Ritmica.Scheduling.Recurrence
   alias RitmicaWeb.GroupsLive
 
   @impl true

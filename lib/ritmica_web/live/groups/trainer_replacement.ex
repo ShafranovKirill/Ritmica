@@ -8,7 +8,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   import RitmicaWeb.GroupsLive.Workspace,
     only: [refresh_series_editor: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
 
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   @impl true
   def mount(socket),

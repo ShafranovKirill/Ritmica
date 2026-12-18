@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.Analytics do
 
   alias Ritmica.{Access, Blocks, CRM, Repo, Reports}
   alias Ritmica.Reports.{Audiences, Finance, GroupAttendance, Renewals}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.LocalTime, as: Calendar
 
   @page_size Ritmica.ListPage.size()
 

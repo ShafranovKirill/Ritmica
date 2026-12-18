@@ -9,7 +9,8 @@ defmodule Ritmica.Reports.Nightly do
   alias Ritmica.{OrganizationStorage, Repo}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Reports.NightlyFacts
-  alias Ritmica.Scheduling.{Booking, Calendar, Scope}
+  alias Ritmica.LocalTime, as: Calendar
+  alias Ritmica.Scheduling.{Booking, Scope}
 
   @table "report_nightly_facts"
   @batch 100

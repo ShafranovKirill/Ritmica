@@ -3,7 +3,8 @@ defmodule Ritmica.Reports.VisitCohorts do
   import Ecto.Query
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Catalog.Service
-  alias Ritmica.Scheduling.{Booking, Calendar, Session}
+  alias Ritmica.LocalTime, as: Calendar
+  alias Ritmica.Scheduling.{Booking, Session}
 
   @cards [16, 18, 20, 25, 27, 29, 34, 49, 50]
   def cards, do: @cards

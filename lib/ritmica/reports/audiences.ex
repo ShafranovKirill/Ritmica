@@ -4,7 +4,8 @@ defmodule Ritmica.Reports.Audiences do
 
   alias Ritmica.{Customers, Repo, Reports}
   alias Ritmica.Reports.Analytics
-  alias Ritmica.Scheduling.{Booking, Calendar}
+  alias Ritmica.LocalTime, as: Calendar
+  alias Ritmica.Scheduling.Booking
 
   def read(member, branches, days, filters) do
     org = member.organization_id

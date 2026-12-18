@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   use Phoenix.LiveComponent
 
   alias Ritmica.{Catalog, Permissions, Spaces, Workplace}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   alias RitmicaWeb.{AdminFields, CustomerPicker, GroupsLive, WorkplaceControls}
 
   @impl true

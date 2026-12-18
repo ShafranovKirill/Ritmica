@@ -6,7 +6,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1]
   alias Ritmica.{Scheduling, SlotPost, Waitlist}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   alias RitmicaWeb.OperationsLive
 
   defp localized_post_templates(),

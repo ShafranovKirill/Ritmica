@@ -1,7 +1,8 @@
 defmodule RitmicaWeb.WindowEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.Scheduling.{Calendar, Windows}
+  alias Ritmica.Organizations.BranchTime, as: Calendar
+  alias Ritmica.Scheduling.Windows
   alias Ritmica.Organizations.Branch
   alias RitmicaWeb.AdminFields
 

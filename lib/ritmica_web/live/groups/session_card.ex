@@ -14,7 +14,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
   alias Ritmica.{Permissions, ShiftCancellations, Workplace}
-  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias Ritmica.Organizations.BranchTime, as: Calendar
+  alias Ritmica.Scheduling.Groups
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
 
   embed_templates("session_body.html")

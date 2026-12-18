@@ -3,7 +3,8 @@ defmodule Ritmica.Reports.NightlyFacts do
   import Ecto.Query
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Reports.{CardQuery, Finance, Nightly}
-  alias Ritmica.Scheduling.{Booking, Calendar, Session}
+  alias Ritmica.LocalTime, as: Calendar
+  alias Ritmica.Scheduling.{Booking, Session}
 
   def visit_days(b, days, now) do
     {l, r} = Reports.bounds(days, b)

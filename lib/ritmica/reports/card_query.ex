@@ -312,8 +312,8 @@ defmodule Ritmica.Reports.CardQuery do
     do: facts(4, m, b, l, r, f) ++ facts(2, m, b, l, r, f) ++ facts(3, m, b, l, r, f)
 
   defp facts(n, _, branch, left, right, filters) when n in [7, 8, 9, 10] do
-    first = Ritmica.Scheduling.Calendar.local_date(left, branch)
-    last = Ritmica.Scheduling.Calendar.local_date(DateTime.add(right, -1, :microsecond), branch)
+    first = Ritmica.LocalTime.local_date(left, branch)
+    last = Ritmica.LocalTime.local_date(DateTime.add(right, -1, :microsecond), branch)
     days = Date.range(first, last)
 
     for {day, intervals} <- Reports.personal_intervals(branch, days, left, right),
@@ -678,7 +678,7 @@ defmodule Ritmica.Reports.CardQuery do
   def hour_slices(day, b, a, z) do
     boundaries =
       for hour <- 0..23,
-          instant <- Ritmica.Scheduling.Calendar.local_times(day, Time.new!(hour, 0, 0), b),
+          instant <- Ritmica.LocalTime.local_times(day, Time.new!(hour, 0, 0), b),
           do: DateTime.to_unix(instant, :microsecond)
 
     for [left, right] <-

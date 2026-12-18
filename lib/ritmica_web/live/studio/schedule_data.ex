@@ -72,7 +72,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
          %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)),
          {:ok, {performers, rules}} <- Scheduling.work_schedule(actor, org_id, branch_id) do
       now = DateTime.utc_now()
-      today = Calendar.local_date(now, branch)
+      today = Ritmica.Organizations.BranchTime.local_date(now, branch)
       anchor = parse_date(params["date"], today)
       month = parse_month(params["month"], anchor)
       view = if params["view"] == "week", do: "week", else: "month"
@@ -111,7 +111,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
 
         cells =
           for person <- filtered, day <- days, into: %{} do
-            {left, right} = Calendar.bounds(day, branch)
+            {left, right} = Ritmica.Organizations.BranchTime.bounds(day, branch)
 
             exceptions =
               Enum.filter(

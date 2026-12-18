@@ -3,7 +3,8 @@ defmodule RitmicaWeb.BookingSeriesFields do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
   alias RitmicaWeb.AdminFields
-  alias Ritmica.Scheduling.{BookingSeries, Calendar}
+  alias Ritmica.Organizations.BranchTime, as: Calendar
+  alias Ritmica.Scheduling.BookingSeries
 
   attr(:form, :map, required: true)
   attr(:shared_settings?, :boolean, default: true)

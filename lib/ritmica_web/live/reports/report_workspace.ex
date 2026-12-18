@@ -316,7 +316,9 @@ defmodule RitmicaWeb.ReportWorkspace do
   defp date(_), do: :error
 
   def local_today(nil), do: Date.utc_today()
-  def local_today(branch), do: Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch)
+
+  def local_today(branch),
+    do: Ritmica.Organizations.BranchTime.local_date(DateTime.utc_now(), branch)
 
   def filters(params, socket, %{section: section} = context) do
     params =

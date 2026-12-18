@@ -188,7 +188,7 @@ defmodule RitmicaWeb.WaitlistPanel do
     )
   end
 
-  defp today(branch), do: Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch)
+  defp today(branch), do: Ritmica.Organizations.BranchTime.local_date(DateTime.utc_now(), branch)
 
   defp entry_attrs(params),
     do: Map.take(params, ~w(customer_id service_id performer_id from_date to_date))

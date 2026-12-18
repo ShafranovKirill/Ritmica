@@ -613,7 +613,7 @@ defmodule RitmicaWeb.PublicationLive do
 
       not Enum.any?(data.branches, fn branch ->
         offers = ConditionalPaths.group_offers(page.content, preview.offerings, branch.id)
-        today = Ritmica.Scheduling.Calendar.local_date(now, branch)
+        today = Ritmica.Organizations.BranchTime.local_date(now, branch)
 
         offers != [] and
           Ritmica.Publication.session_rows(

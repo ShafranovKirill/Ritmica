@@ -66,7 +66,9 @@ defmodule RitmicaWeb.ReportsLive do
     if connected?(socket) && rows != [] do
       next_day =
         rows
-        |> Enum.map(fn row -> Ritmica.Scheduling.Calendar.bounds(row.day, row) |> elem(1) end)
+        |> Enum.map(fn row ->
+          Ritmica.Organizations.BranchTime.bounds(row.day, row) |> elem(1)
+        end)
         |> Enum.min(DateTime)
 
       delay = max(DateTime.diff(next_day, DateTime.utc_now(), :millisecond) + 1, 1)

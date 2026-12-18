@@ -1,19 +1,10 @@
 defmodule Ritmica.Organizations.BranchTime do
   @moduledoc "Pure local-time and interval rules shared by spaces and schedules."
-  def local_date(datetime, branch),
-    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_date()
-
-  def local_times(day, time, branch) do
-    case DateTime.new(day, time, branch.time_zone) do
-      {:ok, dt} -> [utc(dt)]
-      {:ambiguous, first, second} -> [utc(first), utc(second)]
-      {:gap, _, _} -> []
-    end
-  end
-
-  def bounds(day, branch) do
-    {boundary(day, ~T[00:00:00], branch), boundary(Date.add(day, 1), ~T[00:00:00], branch)}
-  end
+  defdelegate local_date(datetime, branch), to: Ritmica.LocalTime
+  defdelegate local_times(day, time, branch), to: Ritmica.LocalTime
+  defdelegate bounds(day, branch), to: Ritmica.LocalTime
+  defdelegate boundary(day, time, branch, edge \\ :start), to: Ritmica.LocalTime
+  defdelegate utc(dt), to: Ritmica.LocalTime
 
   def before?(left, right), do: DateTime.compare(left, right) == :lt
 
@@ -48,14 +39,5 @@ defmodule Ritmica.Organizations.BranchTime do
     end
   end
 
-  def boundary(day, time, branch, edge \\ :start) do
-    case DateTime.new(day, time, branch.time_zone) do
-      {:ok, dt} -> utc(dt)
-      {:ambiguous, first, second} -> utc(if edge == :start, do: first, else: second)
-      {:gap, _, first_valid} -> utc(first_valid)
-    end
-  end
-
-  def utc(dt), do: dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.add(0, :microsecond)
   defp us(dt), do: DateTime.to_unix(dt, :microsecond)
 end

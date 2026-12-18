@@ -4,7 +4,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
   use Phoenix.Component
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   alias RitmicaWeb.{GroupsLive, JournalPaths}
 
   attr(:branches, :list, required: true)

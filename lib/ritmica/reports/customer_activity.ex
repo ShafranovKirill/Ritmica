@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.CustomerActivity do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Customers.Customer
   alias Ritmica.Reports.{CardQuery, VisitCohorts}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.LocalTime, as: Calendar
 
   def read(branches, days, 31, filters) do
     zones = Map.new(branches, &{&1.id, &1.time_zone})

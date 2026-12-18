@@ -6,7 +6,7 @@ defmodule RitmicaWeb.DayOverviewLive do
   import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
 
   alias Ritmica.{Organizations, Scheduling, Waitlist}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   alias RitmicaWeb.{GroupsLive, OperationsLive}
 
   require Logger

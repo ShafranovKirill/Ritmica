@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence do
   @moduledoc false
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.GroupsLive.Workspace, only: [trainers: 2]
 

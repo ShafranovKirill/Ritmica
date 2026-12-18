@@ -123,7 +123,10 @@ defmodule RitmicaWeb.GroupsLive do
 
   defp series_summary(details, branch) do
     rows = details.dates
-    days = Enum.map(rows, &Ritmica.Scheduling.Calendar.local_date(&1.session.starts_at, branch))
+
+    days =
+      Enum.map(rows, &Ritmica.Organizations.BranchTime.local_date(&1.session.starts_at, branch))
+
     weekdays = days |> Enum.map(&Date.day_of_week/1) |> Enum.uniq() |> Enum.sort()
     weekday_names = ~w(Пн Вт Ср Чт Пт Сб Вс)
 

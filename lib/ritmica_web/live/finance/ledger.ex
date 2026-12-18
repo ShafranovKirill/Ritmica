@@ -5,7 +5,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.FinanceLive, only: [parse_date: 1]
   alias Ritmica.{Payments, Registries}
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   def load(:cash, org, branch, actor, params) do
     with {:ok, period} <- period(params, branch),

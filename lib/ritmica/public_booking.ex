@@ -29,7 +29,8 @@ defmodule Ritmica.PublicBooking do
 
   alias Ritmica.Organizations.Branch
   alias Ritmica.Customers.Customer
-  alias Ritmica.Scheduling.{Booking, BookingWeek, Calendar, Journal}
+  alias Ritmica.LocalTime, as: Calendar
+  alias Ritmica.Scheduling.{Booking, BookingWeek, Journal}
   alias Ritmica.Scheduling.Session, as: ClassSession
 
   def form(slug, mode, origin, preselection, invitation) do
@@ -55,7 +56,7 @@ defmodule Ritmica.PublicBooking do
                      organization_id: org.id
                    )
                  ),
-               day = Ritmica.Scheduling.Calendar.local_date(slot["starts_at"], branch),
+               day = Ritmica.LocalTime.local_date(slot["starts_at"], branch),
                {:ok, availability} <-
                  Scheduling.public_availability(
                    org.slug,

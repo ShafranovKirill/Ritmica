@@ -36,8 +36,8 @@ defmodule Ritmica.Reports do
         branches =
           for branch <-
                 Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))) do
-            day = Calendar.local_date(now, branch)
-            {_, midnight} = Calendar.bounds(day, branch)
+            day = Ritmica.LocalTime.local_date(now, branch)
+            {_, midnight} = Ritmica.LocalTime.bounds(day, branch)
 
             branch_report(branch, Date.range(day, day))
             |> Map.merge(%{day: day, next_visit: next_visit(branch, now, midnight)})
@@ -212,10 +212,10 @@ defmodule Ritmica.Reports do
         )
       )
       |> Enum.reduce(%{}, fn row, acc ->
-        first_day = Calendar.local_date(max_datetime(row.starts_at, left), branch)
+        first_day = Ritmica.LocalTime.local_date(max_datetime(row.starts_at, left), branch)
 
         last_day =
-          Calendar.local_date(
+          Ritmica.LocalTime.local_date(
             DateTime.add(min_datetime(row.ends_at, right), -1, :microsecond),
             branch
           )
@@ -281,8 +281,8 @@ defmodule Ritmica.Reports do
   end
 
   def bounds(days, branch) do
-    {left, _} = Calendar.bounds(days.first, branch)
-    {_, right} = Calendar.bounds(days.last, branch)
+    {left, _} = Ritmica.LocalTime.bounds(days.first, branch)
+    {_, right} = Ritmica.LocalTime.bounds(days.last, branch)
     {left, right}
   end
 

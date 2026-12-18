@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.SidebarStaff.PlanPreview do
   @moduledoc false
   alias Ritmica.Scheduling
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
   alias Ritmica.Scheduling.WorkdayTemplate
 
   def template_dates(assigns) do
