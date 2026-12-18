@@ -3,8 +3,7 @@ defmodule RitmicaWeb.PageTrail do
   Carry recent cursor boundaries through a reload without putting filter values
   in the proof. Old links without a proof still use the scoped domain query.
   """
-  alias RitmicaWeb.Endpoint
-  @salt "registry page v1"
+  alias RitmicaWeb.NavigationProof
   @keys ~w(cursor after before before_delivery before_wait)
 
   def reset(socket) do
@@ -21,7 +20,7 @@ defmodule RitmicaWeb.PageTrail do
       hash = fingerprint(uri, actor)
 
       case is_binary(proof) && byte_size(proof) <= 2500 &&
-             Phoenix.Token.verify(Endpoint, @salt, proof, max_age: 30 * 86400) do
+             NavigationProof.verify_page(proof) do
         {:ok, {^hash, current, previous}} ->
           {Map.put(params, "page_ref", proof), %{context | previous: previous, current: current}}
 
@@ -40,7 +39,7 @@ defmodule RitmicaWeb.PageTrail do
     previous = Map.take(known, Enum.to_list(max(1, n - 10)..(n - 1)))
     payload = {fingerprint(url, context.actor), known[n], previous}
     day = div(System.system_time(:second), 86400) * 86400
-    proof = Phoenix.Token.sign(Endpoint, @salt, payload, signed_at: day)
+    proof = NavigationProof.sign_page(payload, day)
     uri = URI.parse(url)
     params = URI.decode_query(uri.query) |> Map.put("page_ref", proof)
     URI.to_string(%{uri | query: URI.encode_query(params)})

@@ -1,7 +1,6 @@
 defmodule RitmicaWeb.EntityTrail do
   @moduledoc "Five local parents, newest first. Only the destination loader grants access."
-  alias RitmicaWeb.{AdminFields, Endpoint, TableLinks}
-  @salt "entity parents v1"
+  alias RitmicaWeb.{AdminFields, NavigationProof, TableLinks}
   @common ~w(branch sort page tab page_ref)
   @fields %{
     customer:
@@ -79,7 +78,7 @@ defmodule RitmicaWeb.EntityTrail do
   defp build(path, q), do: path <> "?" <> URI.encode_query(q)
 
   defp read(actor, org, %{"via" => proof}) when is_binary(proof) and byte_size(proof) <= 4200 do
-    case Phoenix.Token.decrypt(Endpoint, @salt, proof, max_age: 86400) do
+    case NavigationProof.open_parents(proof) do
       {:ok, {^actor, ^org, frames}} -> frames
       _ -> []
     end
@@ -90,7 +89,7 @@ defmodule RitmicaWeb.EntityTrail do
   defp encode(_, _, []), do: %{}
 
   defp encode(actor, org, frames) do
-    proof = Phoenix.Token.encrypt(Endpoint, @salt, {actor, org, frames})
+    proof = NavigationProof.seal_parents(actor, org, frames)
 
     if byte_size(proof) <= 4200,
       do: %{"via" => proof},

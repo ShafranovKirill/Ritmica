@@ -21,6 +21,7 @@ defmodule Ritmica.Payments do
 
   defdelegate process_job(org, args), to: Ritmica.Payments.Processing, as: :perform_scoped
   defdelegate enqueue(kind, id, org, opts), to: Ritmica.Payments.Jobs
+  def webhook_url(token), do: Ritmica.BaseURL.get() <> "/payments/webhooks/" <> token
   defdelegate webhook(token, payload), to: Ritmica.Payments.Webhook
   defdelegate record_certificate_payment(card), to: Attempts
 

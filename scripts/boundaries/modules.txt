@@ -180,7 +180,7 @@ Money Ritmica.BenefitTypes - create/5,directory_page/7,directory_page/8,issue/7,
 Money Ritmica.BenefitTypes.Type benefit_types -
 Money Ritmica.Certificates - candidates/1,correct/4,correction_state/1,credit/1,credit/2,history/3,history_page/4,issue/7,move/2,preview_policy/3,redeem/6,sell/7,transition/4
 Money Ritmica.Passes - apply_to_booking/5,candidates/1,consume/1,correct/4,correction_state/1,coverage/1,covered?/1,fulfill_sale/1,history/3,history_page/4,issue/5,move/2,public_candidates/3,reservation/3,reserve/2,retime_group_visit/1,terms/2,transition/4
-Money Ritmica.Payments - allocation/1,benefit_card/5,booking_details/3,booking_form_context/1,cancellation_changeset/2,cancellation_policies/2,cash_entry/2,change_store_active/4,charge/5,charge/6,charge_visit/5,checkout_settings/2,connect_store/6,correct/5,correction_available?/1,correction_state/1,current_balance/2,enabled/1,enqueue/4,expire/1,funded?/1,hold/2,journal/3,journal/4,managed/3,managed/4,move/2,obligations/2,operation_details/4,payment_filter/2,process_job/2,public_policies/2,public_result/2,record_certificate_payment/1,redeem_visit/6,refund_operation/8,register_receipt/4,register_store/3,registry_query/4,release/2,release_session_holds/2,renewal_options/5,set_prepaid/4,set_refund_access/4,set_store_active/4,settle/2,shares/1,shift_allocations/1,start_pass_sale/7,status/1,store/2,stores/3,transact/2,transition/5,update_cancellation_policy/4,update_cancellation_policy/5,visit_benefits/3,visit_finance/3,visit_statuses/0,webhook/2,with_participant_payments/3
+Money Ritmica.Payments - allocation/1,benefit_card/5,booking_details/3,booking_form_context/1,cancellation_changeset/2,cancellation_policies/2,cash_entry/2,change_store_active/4,charge/5,charge/6,charge_visit/5,checkout_settings/2,connect_store/6,correct/5,correction_available?/1,correction_state/1,current_balance/2,enabled/1,enqueue/4,expire/1,funded?/1,hold/2,journal/3,journal/4,managed/3,managed/4,move/2,obligations/2,operation_details/4,payment_filter/2,process_job/2,public_policies/2,public_result/2,record_certificate_payment/1,redeem_visit/6,refund_operation/8,register_receipt/4,register_store/3,registry_query/4,release/2,release_session_holds/2,renewal_options/5,set_prepaid/4,set_refund_access/4,set_store_active/4,settle/2,shares/1,shift_allocations/1,start_pass_sale/7,status/1,store/2,stores/3,transact/2,transition/5,update_cancellation_policy/4,update_cancellation_policy/5,visit_benefits/3,visit_finance/3,visit_statuses/0,webhook/2,webhook_url/1,with_participant_payments/3
 Money Ritmica.Payments.Allocation - -
 Money Ritmica.Payments.Attempt payment_attempts -
 Money Ritmica.Payments.Attempts - -
@@ -486,6 +486,7 @@ Web RitmicaWeb.JournalWindows - -
 Web RitmicaWeb.LoyaltyLive - -
 Web RitmicaWeb.MailController - -
 Web RitmicaWeb.MonthCalendar - -
+Web RitmicaWeb.NavigationProof - -
 Web RitmicaWeb.NetworkRecordsLive - -
 Web RitmicaWeb.NetworkWorkspace - -
 Web RitmicaWeb.NewJournalEntry - -

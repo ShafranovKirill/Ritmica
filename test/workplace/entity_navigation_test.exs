@@ -2,6 +2,24 @@ defmodule RitmicaWeb.EntityNavigationTest do
   use ExUnit.Case, async: true
   alias RitmicaWeb.{EntityTrail, TableLinks}
 
+  test "navigation proofs survive the endpoint transition and cannot cross purposes" do
+    alias RitmicaWeb.{Endpoint, NavigationProof}
+
+    payload = {7, 3, []}
+    previous = Phoenix.Token.encrypt(Endpoint, "entity parents v1", payload)
+    assert {:ok, ^payload} = NavigationProof.open_parents(previous)
+    assert {:error, _} = NavigationProof.open_filters(previous)
+
+    filters = NavigationProof.seal_filters(7, %{day: 3})
+
+    assert {:ok, {7, %{day: 3}}} =
+             Phoenix.Token.decrypt(Endpoint, "schedule filters", filters, max_age: 86400)
+
+    page = Phoenix.Token.sign(Endpoint, "registry page v1", payload)
+    assert {:ok, ^payload} = NavigationProof.verify_page(page)
+    assert {:error, _} = NavigationProof.verify_page(page <> "x")
+  end
+
   @org %{
     id: 7,
     role: :owner,

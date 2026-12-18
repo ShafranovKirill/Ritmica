@@ -362,9 +362,7 @@ defmodule RitmicaWeb.GroupsLive do
     filters =
       case params["filters"] do
         proof when is_binary(proof) and byte_size(proof) < 1024 ->
-          case Phoenix.Token.decrypt(RitmicaWeb.Endpoint, "schedule filters", proof,
-                 max_age: 86400
-               ) do
+          case RitmicaWeb.NavigationProof.open_filters(proof) do
             {:ok, {^scope, values}} -> values
             _ -> %{}
           end
@@ -601,7 +599,7 @@ defmodule RitmicaWeb.GroupsLive do
           Map.put(
             query,
             "filters",
-            Phoenix.Token.encrypt(RitmicaWeb.Endpoint, "schedule filters", {scope, filters})
+            RitmicaWeb.NavigationProof.seal_filters(scope, filters)
           )
 
     push_patch(socket, to: path(data.org.id, data.branch.id, query, data.kind), replace: true)

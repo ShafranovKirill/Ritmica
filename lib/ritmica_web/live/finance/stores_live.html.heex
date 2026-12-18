@@ -39,7 +39,7 @@
                 end}
               </SaladUI.Button.button>
               <.field :if={store.provider == "yookassa"} name={"webhook-#{store.id}"} label={gettext("URL для уведомлений ЮKassa")}
-                value={RitmicaWeb.Endpoint.url() <> "/payments/webhooks/" <> store.webhook_token} readonly />
+                value={Payments.webhook_url(store.webhook_token)} readonly />
             </div>
             <form id="finance-register-store" phx-submit="register-store" class="finance-form">
               <h3>{gettext("Подключение ЮKassa")}</h3>
