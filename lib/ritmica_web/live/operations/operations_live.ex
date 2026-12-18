@@ -51,7 +51,7 @@ defmodule RitmicaWeb.OperationsLive do
   def path(org, section, branch, params \\ %{}) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
     suffix = if section == :audit, do: "settings/service", else: "operations/#{section}"
-    base = "/admin/organizations/#{org}/#{suffix}"
+    base = "/panel/companies/#{org}/#{suffix}"
     if map_size(query) == 0, do: base, else: base <> "?" <> URI.encode_query(query)
   end
 
@@ -604,7 +604,7 @@ defmodule RitmicaWeb.OperationsLive do
 
   def message(:forbidden), do: gettext("Операция недоступна для вашей роли.")
   def message(:not_found), do: gettext("Объект недоступен.")
-  def message(:branch_missing), do: gettext("Выберите доступный филиал.")
+  def message(:branch_missing), do: gettext("Выберите доступную локацию.")
   def message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
 
   def message(:invalid_selection), do: gettext("Проверьте выбранные значения и диапазон дат.")

@@ -551,7 +551,7 @@ defmodule Ritmica.ReportCardsTest do
       cards: [card],
       goals: [goal],
       presets: %{
-        "филиал" => %{"branch_ids" => [s.branch.id]},
+        "локация" => %{"branch_ids" => [s.branch.id]},
         "чужой" => %{"branch_ids" => [foreign.id]}
       }
     }
@@ -561,10 +561,10 @@ defmodule Ritmica.ReportCardsTest do
     assert {:error, :stale_revision} =
              Boards.save(s.owner.id, s.org.id, board.id, board.revision, %{cards: []})
 
-    {:ok, _} = Boards.select_preset(admin.id, s.org.id, board.id, "филиал")
+    {:ok, _} = Boards.select_preset(admin.id, s.org.id, board.id, "локация")
     assert {:ok, %{preset: nil}} = Boards.read(s.owner.id, s.org.id, board.id)
 
-    assert {:ok, %{board: %{cards: [^card]}, preset: "филиал"}} =
+    assert {:ok, %{board: %{cards: [^card]}, preset: "локация"}} =
              Boards.read(admin.id, s.org.id, board.id)
 
     {:ok, _} = Boards.select_preset(admin.id, s.org.id, board.id, "чужой")
@@ -572,7 +572,7 @@ defmodule Ritmica.ReportCardsTest do
     assert {:error, :not_found} =
              Boards.card(admin.id, s.org.id, board.id, 4, ~D[2026-05-01], ~D[2026-05-31])
 
-    {:ok, _} = Boards.select_preset(admin.id, s.org.id, board.id, "филиал")
+    {:ok, _} = Boards.select_preset(admin.id, s.org.id, board.id, "локация")
 
     {:ok, _} =
       Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll, :payments])

@@ -377,7 +377,7 @@ defmodule Ritmica.SiteAddresses do
     {%{path: nil}, %{path: :string}}
     |> cast(%{"path" => path}, [:path])
     |> update_change(:path, &normalize_branch_path/1)
-    |> validate_required(:path, message: "Укажите путь филиала.")
+    |> validate_required(:path, message: "Укажите путь локации.")
     |> validate_length(:path, max: 63, message: "Путь должен содержать не более 63 символов.")
     |> validate_format(:path, ~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/,
       message: "Используйте строчные латинские буквы, цифры и дефис внутри пути."
@@ -608,7 +608,7 @@ defmodule Ritmica.SiteAddresses do
   end
 
   defp reserved_branch_path?(path) do
-    path in ~w(admin operator form f public payments calendar client-login mail health booking-media work-assets assets api)
+    path in ~w(admin operator panel form f public payments calendar client-login mail health booking-media work-assets assets api)
   end
 
   @doc false

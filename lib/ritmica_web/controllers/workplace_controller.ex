@@ -132,7 +132,7 @@ defmodule RitmicaWeb.WorkplaceController do
   def initial_password(conn, _) do
     if Workplace.initial_password?(get_session(conn, "workplace_staff")),
       do: render_page(conn, :initial_password, %{message: nil}, :ok),
-      else: redirect(conn, to: "/admin")
+      else: redirect(conn, to: "/panel")
   end
 
   def finish_initial_password(conn, params) do
@@ -140,7 +140,7 @@ defmodule RitmicaWeb.WorkplaceController do
 
     case Workplace.finish_initial_password(get_session(conn, "workplace_staff"), choice) do
       {:ok, _} ->
-        redirect(conn, to: "/admin")
+        redirect(conn, to: "/panel")
 
       {:error, :weak_password} ->
         render_page(
@@ -151,7 +151,7 @@ defmodule RitmicaWeb.WorkplaceController do
         )
 
       _ ->
-        redirect(conn, to: "/admin")
+        redirect(conn, to: "/panel")
     end
   end
 
@@ -163,7 +163,7 @@ defmodule RitmicaWeb.WorkplaceController do
 
     path =
       if purpose == "staff" and Workplace.initial_password?(token),
-        do: "/admin/initial-password",
+        do: "/panel/initial-password",
         else: WorkplaceAuth.prefix(purpose)
 
     conn
@@ -187,7 +187,7 @@ defmodule RitmicaWeb.WorkplaceController do
       |> put_session("workplace_staff", visit)
       |> redirect(to: operator_destination(org, visit, params))
     else
-      {:error, :unauthenticated} -> redirect(conn, to: "/operator/sign-in")
+      {:error, :unauthenticated} -> redirect(conn, to: "/admin/sign-in")
       _ -> send_resp(conn, 404, "")
     end
   end
@@ -198,17 +198,17 @@ defmodule RitmicaWeb.WorkplaceController do
       branch = NetworkWorkspace.source(branches, params["branch"])
       operator_section(org, actor, branch, params["section"])
     else
-      _ -> "/admin/organizations/#{org}/network"
+      _ -> "/panel/companies/#{org}/network"
     end
   end
 
   defp operator_section(org, _, branch, section) when section in ["team", "services"],
     do: NetworkWorkspace.path(org, section, branch && branch.id)
 
-  defp operator_section(org, _, nil, _), do: "/admin/organizations/#{org}/network"
+  defp operator_section(org, _, nil, _), do: "/panel/companies/#{org}/network"
 
   defp operator_section(org, _, branch, "schedule"),
-    do: "/admin/organizations/#{org}/branches/#{branch.id}/work-schedule"
+    do: "/panel/companies/#{org}/locations/#{branch.id}/work-schedule"
 
   defp operator_section(org, _, branch, "branch"),
     do: RitmicaWeb.StudioLive.path(org, "branches", branch.id)
@@ -223,7 +223,7 @@ defmodule RitmicaWeb.WorkplaceController do
   defp operator_section(org, _, branch, _),
     do: RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
 
-  def leave_organization(conn, _), do: conn |> end_visit() |> redirect(to: "/operator")
+  def leave_organization(conn, _), do: conn |> end_visit() |> redirect(to: "/admin")
 
   defp end_visit(conn) do
     if get_session(conn, "workplace_visit") do
@@ -262,10 +262,10 @@ defmodule RitmicaWeb.WorkplaceController do
     conn
     |> put_resp_header("referrer-policy", "no-referrer")
     |> put_session("workplace_invite", token)
-    |> redirect(to: "/admin")
+    |> redirect(to: "/panel")
   end
 
-  def invitation_link(conn, _), do: redirect(conn, to: "/admin")
+  def invitation_link(conn, _), do: redirect(conn, to: "/panel")
 
   def accept_invitation(conn, _) do
     token = get_session(conn, "workplace_invite")
@@ -295,7 +295,7 @@ defmodule RitmicaWeb.WorkplaceController do
         end
 
       {:error, :unauthenticated} ->
-        redirect(conn, to: "/admin/sign-in")
+        redirect(conn, to: "/panel/sign-in")
     end
   end
 
@@ -306,7 +306,7 @@ defmodule RitmicaWeb.WorkplaceController do
   end
 
   def dismiss_invitation(conn, _) do
-    conn |> delete_session("workplace_invite") |> redirect(to: "/admin")
+    conn |> delete_session("workplace_invite") |> redirect(to: "/panel")
   end
 
   def staff_avatar(conn, %{"org" => raw_org, "branch" => raw_branch, "id" => raw_id}) do
@@ -348,7 +348,7 @@ defmodule RitmicaWeb.WorkplaceController do
       )
     else
       {:error, :unauthenticated} ->
-        redirect(conn, to: "/admin/sign-in")
+        redirect(conn, to: "/panel/sign-in")
 
       {:error, :pending} ->
         conn
@@ -369,7 +369,7 @@ defmodule RitmicaWeb.WorkplaceController do
       |> put_resp_header("cache-control", "no-store")
       |> send_download({:binary, file.bytes}, filename: file.name, content_type: file.mime_type)
     else
-      {:error, :unauthenticated} -> redirect(conn, to: "/admin/sign-in")
+      {:error, :unauthenticated} -> redirect(conn, to: "/panel/sign-in")
       _ -> conn |> put_status(:not_found) |> text(gettext("Объект недоступен."))
     end
   end
@@ -389,7 +389,7 @@ defmodule RitmicaWeb.WorkplaceController do
       )
     else
       {:error, :unauthenticated} ->
-        redirect(conn, to: "/admin/sign-in")
+        redirect(conn, to: "/panel/sign-in")
 
       {:error, :export_too_large} ->
         conn
@@ -413,7 +413,29 @@ defmodule RitmicaWeb.WorkplaceController do
 
   defp download_id(_), do: {:error, :not_found}
 
-  defp purpose(%{path_info: ["operator" | _]}), do: "operator"
+  def legacy_admin(%{path_info: ["operator" | rest]} = conn, _) do
+    legacy_redirect(conn, ["admin" | rest])
+  end
+
+  def legacy_panel(%{path_info: ["admin" | rest]} = conn, _) do
+    legacy_redirect(conn, ["panel" | rest])
+  end
+
+  defp legacy_redirect(conn, segments) do
+    path =
+      segments
+      |> Enum.map(fn
+        "organizations" -> "companies"
+        "branches" -> "locations"
+        segment -> URI.encode(segment, &URI.char_unreserved?/1)
+      end)
+      |> Enum.join("/")
+
+    query = if conn.query_string == "", do: "", else: "?" <> conn.query_string
+    redirect(conn, to: "/" <> path <> query)
+  end
+
+  defp purpose(%{path_info: ["admin" | _]}), do: "operator"
   defp purpose(_), do: "staff"
 
   defp page(conn, message \\ nil) do

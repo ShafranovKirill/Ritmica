@@ -188,7 +188,7 @@ defmodule RitmicaWeb.FormController do
            "This website cannot embed the booking form."}
 
         :invalid_preselection ->
-          {422, "Услуга, специалист или филиал по этой ссылке недоступны.",
+          {422, "Услуга, специалист или локация по этой ссылке недоступны.",
            "The service, specialist or location in this link is unavailable."}
 
         _ ->

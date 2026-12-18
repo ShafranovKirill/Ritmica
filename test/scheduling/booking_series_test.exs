@@ -104,7 +104,7 @@ defmodule Ritmica.BookingSeriesTest do
     day = Date.beginning_of_week(s.day)
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{day}"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{day}"
 
     {:ok, view, _} = live(staff_conn(s.owner, "choose-repeat-days@example.test"), path)
     render_click(element(view, "#new-journal-entry-form [phx-value-panel=series]"))

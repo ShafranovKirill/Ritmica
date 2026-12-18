@@ -8,7 +8,7 @@ defmodule RitmicaWeb.WorkplaceScope do
     case Enum.find(organizations, &Map.get(&1, :setup_pending)) ||
            Enum.find(organizations, &(&1.role == :owner)) do
       %{id: id, setup_pending: true} ->
-        "/admin/organizations/#{id}"
+        "/panel/companies/#{id}"
 
       %{mode: :master, owner_setup: true} = org ->
         owner_entry_path(actor, org)
@@ -47,7 +47,7 @@ defmodule RitmicaWeb.WorkplaceScope do
   defp owner_entry_path(actor, %{id: id} = org) do
     case Organizations.list_branches(actor, id) do
       {:ok, [branch | _]} -> branch_entry_path(org, branch.id)
-      _ -> "/admin/organizations/#{id}"
+      _ -> "/panel/companies/#{id}"
     end
   end
 
@@ -60,11 +60,11 @@ defmodule RitmicaWeb.WorkplaceScope do
     end) ||
       case branches do
         [first | _] ->
-          "/admin/organizations/#{first.organization_id}"
+          "/panel/companies/#{first.organization_id}"
 
         [] ->
           if org = List.first(organizations),
-            do: "/admin/organizations/#{org.id}"
+            do: "/panel/companies/#{org.id}"
       end
   end
 
@@ -75,7 +75,7 @@ defmodule RitmicaWeb.WorkplaceScope do
          path when is_binary(path) <- branch_entry_path(org, branch) do
       path
     else
-      _ -> "/admin/organizations/#{org_id}"
+      _ -> "/panel/companies/#{org_id}"
     end
   end
 
@@ -89,7 +89,7 @@ defmodule RitmicaWeb.WorkplaceScope do
         )
 
       Permissions.available?(org, :schedule) ->
-        "/admin/organizations/#{org.id}/branches/#{branch_id}/work-schedule"
+        "/panel/companies/#{org.id}/locations/#{branch_id}/work-schedule"
 
       Keyword.has_key?(ReportWorkspace.sections(org), :personal_stats) ->
         ReportWorkspace.path(org.id, :personal_stats, branch_id)

@@ -9,7 +9,7 @@ defmodule RitmicaWeb.LoyaltyLive do
     role in [:owner, :admin] and Enum.any?(blocks, &(&1 in [:crm, :passes_and_gift_cards]))
   end
 
-  def path(org, nil), do: "/admin/organizations/#{org}/loyalty"
+  def path(org, nil), do: "/panel/companies/#{org}/loyalty"
   def path(org, branch), do: path(org, nil) <> "?branch=#{branch}"
 
   attr(:title, :string, required: true)
@@ -54,7 +54,7 @@ defmodule RitmicaWeb.LoyaltyLive do
            ) do
       assign(socket, org: org, branch: branch, branches: branches)
     else
-      _ -> push_navigate(socket, to: "/admin")
+      _ -> push_navigate(socket, to: "/panel")
     end
   end
 end

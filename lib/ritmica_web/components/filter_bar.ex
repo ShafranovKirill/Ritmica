@@ -111,13 +111,13 @@ defmodule RitmicaWeb.FilterBar do
   attr(:required, :boolean, default: false)
 
   def branch(assigns) do
-    all = if assigns.include_all, do: [{gettext("Все филиалы"), assigns.all_value}], else: []
+    all = if assigns.include_all, do: [{gettext("Все локации"), assigns.all_value}], else: []
 
     assigns = assign(assigns, :options, all ++ options(assigns.branches) ++ assigns.extra_options)
 
     ~H"""
     <.select id={"filter-#{String.replace(@name, ~r/[^A-Za-z0-9_-]+/, "-")}"} name={@name}
-      label={gettext("Филиал")} options={@options} value={@value || @all_value} required={@required} />
+      label={gettext("Локация")} options={@options} value={@value || @all_value} required={@required} />
     """
   end
 

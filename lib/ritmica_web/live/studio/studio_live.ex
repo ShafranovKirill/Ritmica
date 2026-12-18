@@ -26,7 +26,7 @@ defmodule RitmicaWeb.StudioLive do
 
   defp localized_sections(),
     do: [
-      {"branches", gettext("Настройки филиала")},
+      {"branches", gettext("Настройки локации")},
       {"categories", gettext("Категории")},
       {"services", gettext("Услуги")},
       {"schedule", gettext("Смены и перерывы")}
@@ -51,9 +51,14 @@ defmodule RitmicaWeb.StudioLive do
   def path(org, section, branch, params \\ %{}) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
 
-    suffix = if section == :settings_index, do: "", else: "/#{section}"
+    suffix =
+      case section do
+        :settings_index -> ""
+        "branches" -> "/locations"
+        _ -> "/#{section}"
+      end
 
-    "/admin/organizations/#{org}/settings#{suffix}" <>
+    "/panel/companies/#{org}/settings#{suffix}" <>
       if(map_size(query) > 0, do: "?" <> URI.encode_query(query), else: "")
   end
 
@@ -63,7 +68,7 @@ defmodule RitmicaWeb.StudioLive do
     else
       query = if branch, do: Map.put(params, "branch", branch), else: params
 
-      "/admin/organizations/#{org}/network" <>
+      "/panel/companies/#{org}/network" <>
         if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
     end
   end
@@ -102,6 +107,12 @@ defmodule RitmicaWeb.StudioLive do
 
         :settings_index ->
           Map.put(params, "section", :settings_index)
+
+        :settings ->
+          case params do
+            %{"section" => "locations"} -> Map.put(params, "section", "branches")
+            _ -> params
+          end
 
         _ ->
           params
@@ -206,7 +217,7 @@ defmodule RitmicaWeb.StudioLive do
           entry
 
         data.branch ->
-          "/admin/organizations/#{data.org.id}"
+          "/panel/companies/#{data.org.id}"
 
         true ->
           NetworkWorkspace.landing(data.org, branch)
@@ -322,7 +333,7 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   def availability_path(org, branch) do
-    "/admin/organizations/#{org}/online-booking/availability" <>
+    "/panel/companies/#{org}/online-booking/availability" <>
       if(branch, do: "?branch=#{branch}", else: "")
   end
 
@@ -641,12 +652,12 @@ defmodule RitmicaWeb.StudioLive do
   defp search(_), do: ""
 
   def error_message(:dependent_services),
-    do: gettext("Сначала перенесите общие услуги и услуги других филиалов в другую категорию.")
+    do: gettext("Сначала перенесите общие услуги и услуги других локаций в другую категорию.")
 
   def error_message(:dependent_assignments),
     do:
       gettext(
-        "Проверьте назначения исполнителей, пространства и типы продуктов в других филиалах."
+        "Проверьте назначения исполнителей, пространства и типы продуктов в других локациях."
       )
 
   def error_message(:local_category),
@@ -680,7 +691,7 @@ defmodule RitmicaWeb.StudioLive do
   def error_message(:strong_confirmation_required),
     do: gettext("Для снятия смены нужен код из письма.")
 
-  def error_message(:invalid_branch_grants), do: gettext("Выберите филиалы для этой роли.")
+  def error_message(:invalid_branch_grants), do: gettext("Выберите локации для этой роли.")
 
   def error_message(:performer_already_invited),
     do: gettext("Для этой карточки уже есть действующее приглашение.")
@@ -692,7 +703,7 @@ defmodule RitmicaWeb.StudioLive do
   def error_message(:invalid_email), do: gettext("Введите адрес в формате name@example.com.")
 
   def error_message(:cross_branch_reservation),
-    do: gettext("В расчёт входит бронь из филиала вне ваших полномочий.")
+    do: gettext("В расчёт входит бронь из локации вне ваших полномочий.")
 
   def error_message(_), do: gettext("Проверьте данные операции.")
 
@@ -729,7 +740,7 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   defp create_actions(%{action: :network_branches}),
-    do: [{gettext("Добавить филиал"), "add_branch"}]
+    do: [{gettext("Добавить локацию"), "add_branch"}]
 
   defp create_actions(%{action: :network_roles}), do: [{gettext("Создать роль"), "add_role"}]
 

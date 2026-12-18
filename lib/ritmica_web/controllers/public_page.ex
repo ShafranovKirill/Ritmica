@@ -17,7 +17,7 @@ defmodule RitmicaWeb.PublicPage do
         <main class="booking-page">
           <div :if={@name} class="booking-studio"><strong>{@name}</strong></div>
           <section class="booking-stage">
-            <h2 :if={@locations != []}>{copy(@locale, "Выберите филиал", "Choose a location")}</h2>
+            <h2 :if={@locations != []}>{copy(@locale, "Выберите локацию", "Choose a location")}</h2>
             <a :for={location <- @locations} href={location.path} class="booking-choice booking-location-link">
               <span class="booking-choice-copy">
                 <strong>{location.branch.name}</strong>
@@ -25,11 +25,11 @@ defmodule RitmicaWeb.PublicPage do
               </span>
             </a>
             <p :if={@options[:closed?]}>
-              {copy(@locale, "Филиал не принимает новые записи.", "This location is no longer accepting bookings.")}
+              {copy(@locale, "Локация не принимает новые записи.", "This location is no longer accepting bookings.")}
             </p>
             <p :if={@options[:message]}>{@options[:message]}</p>
             <a :if={@options[:fallback?]} href={@root} class="booking-button">
-              {copy(@locale, "Выбрать другой филиал", "Choose another location")}
+              {copy(@locale, "Выбрать другую локацию", "Choose another location")}
             </a>
           </section>
         </main>
@@ -575,7 +575,7 @@ defmodule RitmicaWeb.PublicPage do
 
       _ ->
         options = for branch <- entries(catalog, :branch), do: {branch.name, branch.address, "⌖"}
-        %{step: "branch", title: "Выберите филиал", choices: options}
+        %{step: "branch", title: "Выберите локацию", choices: options}
     end
   end
 

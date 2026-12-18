@@ -37,11 +37,11 @@
 
       <main class="work-main admin-main admin-stack finance-main">
         <RitmicaWeb.WorkplaceControls.loading />
-        <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте филиал.")}</p>
+        <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте локацию.")}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
@@ -49,7 +49,7 @@
 
 
           <SaladUI.Card.card :if={section == :checkout} class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
-            <div class="finance-heading"><h2>{gettext("Магазины организации")}</h2>
+            <div class="finance-heading"><h2>{gettext("Магазины компании")}</h2>
               <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
             </div>
             <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
@@ -127,7 +127,7 @@
                     <SaladUI.Table.table_head :if={!product}>{gettext("Тип")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head :if={product != "certificate"}>{gettext("Посещения")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head>{amount}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head>{gettext("В этом филиале")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head>{gettext("В этой локации")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head class="loyalty-actions-col">{gettext("Действия")}</SaladUI.Table.table_head>
                   </SaladUI.Table.table_row>
                 </SaladUI.Table.table_header>
@@ -139,7 +139,7 @@
                     <SaladUI.Table.table_cell :if={!product} data-label={gettext("Тип")}>{kind(row.kind)}</SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell :if={product != "certificate"} data-label={gettext("Посещения")}>{row.terms["visits"] || "—"}</SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell data-label={amount}>{benefit_amount(row)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={gettext("В этом филиале")}>
+                    <SaladUI.Table.table_cell data-label={gettext("В этой локации")}>
                       <RitmicaWeb.SharedItem.loyalty_status item={row} kind="type" />
                     </SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell class="loyalty-actions-col">
@@ -238,7 +238,7 @@
                     <:detail :let={event}>
                       <span>{if section == :passes, do: RitmicaWeb.Values.signed(event.delta), else: RitmicaWeb.Values.signed_amount(event.delta_minor, item.certificate.currency)}</span>
                       <% usage_branch = item.booking_branches[event.booking_id] %>
-                      <span :if={usage_branch}>{gettext("Филиал визита №")}{usage_branch}</span>
+                      <span :if={usage_branch}>{gettext("Локация визита №")}{usage_branch}</span>
                       <.link :if={usage_branch && RitmicaWeb.TableLinks.journal?(org,usage_branch)} navigate={RitmicaWeb.TableLinks.link(org,usage_branch,:booking,event.booking_id,visit_trail)} class="work-inline-link">{gettext("Визит №")}{event.booking_id}</.link>
                       <span :if={event.booking_id && !usage_branch} class="work-hint">{gettext("Объект недоступен.")}</span>
                     </:detail>
@@ -263,7 +263,7 @@
               <form id="finance-availability" phx-submit="type-visibility" class="admin-stack">
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h3>{selected.name}</h3>
-                  <RitmicaWeb.SharedItem.setting name="visible" checked={selected.branch_visible} label={gettext("Доступен в филиале «%{name}»", name: current_branch.name)}
+                  <RitmicaWeb.SharedItem.setting name="visible" checked={selected.branch_visible} label={gettext("Доступен в локации «%{name}»", name: current_branch.name)}
                     hint={gettext("Влияет только на новые продажи и выдачи. Условия уже выданных не изменятся.")} />
                 </SaladUI.Card.card>
                 <RitmicaWeb.AdminFields.save_bar label={gettext("Сохранить")} />
@@ -277,10 +277,10 @@
                   <h3>{gettext("Основное")}</h3>
                   <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
                   <RitmicaWeb.SharedItem.setting :if={branch} name="values[branch_enabled]" checked={@draft["branch_enabled"] != "false"}
-                    label={gettext("Доступен в филиале «%{name}»", name: current_branch.name)}
+                    label={gettext("Доступен в локации «%{name}»", name: current_branch.name)}
                     hint={gettext("Влияет только на новые продажи и выдачи. Условия уже выданных не изменятся.")} />
                   <RitmicaWeb.SharedItem.setting :if={Ritmica.Permissions.available?(org,:shared_benefits)} name="values[shared]" checked={@draft["shared"] == "true"}
-                    label={gettext("Общий для всех филиалов")} hint={gettext("Филиалы используют одни условия. Каждый филиал может отключить выдачу у себя.")} />
+                    label={gettext("Общий для всех локаций")} hint={gettext("Локации используют одни условия. Каждая локация может отключить выдачу у себя.")} />
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h3>{if pass?, do: gettext("Посещения и стоимость"), else: gettext("Номинал и срок")}</h3>
@@ -301,7 +301,7 @@
                       <.field name="values[expiry]" type="date" label={gettext("Действует по")} value={@draft["expiry"]} />
                     </div>
                   </div>
-                  <p class="work-hint">{gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} {if pass?, do: gettext("Часовой пояс филиала — %{zone}.", zone: current_branch.time_zone)}</p>
+                  <p class="work-hint">{gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} {if pass?, do: gettext("Часовой пояс локации — %{zone}.", zone: current_branch.time_zone)}</p>
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <% previous = if selected && service_choice(selected.terms, @data.services) == "keep", do: [%{id: "keep", name: gettext("Сохранить прежний набор услуг")}], else: [] %>
@@ -329,7 +329,7 @@
                 </SaladUI.Card.card>
                 <div :if={@draft["review"]} role="status" class="work-hint">
                   <input type="hidden" name="values[confirmation]" value={@draft["review"].token} />
-                  {if @draft["review"].shared, do: gettext("Условия станут общими для текущих и новых филиалов. Других филиалов сейчас — %{count}.",count: @draft["review"].count), else: gettext("Доступ останется только здесь. Других филиалов — %{count}.",count: @draft["review"].count)}
+                  {if @draft["review"].shared, do: gettext("Условия станут общими для текущих и новых локаций. Других локаций сейчас — %{count}.",count: @draft["review"].count), else: gettext("Доступ останется только здесь. Других локаций — %{count}.",count: @draft["review"].count)}
                 </div>
                 <p :if={@error} class="work-alert" role="alert">{@error}</p>
                 <RitmicaWeb.AdminFields.save_bar label={if @draft["review"], do: gettext("Подтвердить изменение"), else: gettext("Сохранить")} />
@@ -350,7 +350,7 @@
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-              <p :if={@data[:detail] == :missing} class="work-empty">{gettext("Запись недоступна в выбранном филиале.")}</p>
+              <p :if={@data[:detail] == :missing} class="work-empty">{gettext("Запись недоступна в выбранной локации.")}</p>
 
               <form :if={section == :checkout && Enum.any?(@data.services, &(&1.id == id(@params["detail"])))}
                 id="finance-policy" phx-submit="save-policy" class="finance-form">
@@ -363,10 +363,10 @@
                   <.link class="underline" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
                 </p>
                 <p :if={store = Enum.find(@data.stores, & &1.active)} class="work-hint">
-                  {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
+                  {gettext("Магазин компании")}: {store.provider} №{store.account_ref}
                 </p>
                 <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">
-                  {gettext("Подключите активный магазин в настройках организации.")}
+                  {gettext("Подключите активный магазин в настройках компании.")}
                 </p>
                 <.field label={gettext("Возврат при поздней отмене, %")} name="values[late]" type="number" min="0" max="100"
                   value={@draft["late"] || (policy && policy.late_refund_percent) || 0} />
@@ -378,7 +378,7 @@
               <div :if={section == :payments && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>
                 <dl class="finance-summary">
-                  <div><dt>{gettext("Сумма в филиале")}</dt><dd>{amount(item.row)}</dd></div>
+                  <div><dt>{gettext("Сумма в локации")}</dt><dd>{amount(item.row)}</dd></div>
                   <div><dt>{gettext("Состояние учёта")}</dt><dd>{record_label(item.row)}</dd></div>
                   <div :if={item.provider_id}><dt>{gettext("Номер у провайдера")}</dt><dd>{item.provider_id}</dd></div>
                 </dl>
@@ -389,7 +389,7 @@
                 <RitmicaWeb.TableCollection.collection :let={page_rows} id="finance-payment-rows" rows={item.entries} orders={[]}>
                   <SaladUI.Card.card :for={entry <- page_rows} class="work-card admin-card admin-stack" role="article">
                     <div class="finance-line">
-                      <.link navigate={"/admin/organizations/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
+                      <.link navigate={"/panel/companies/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
                       <strong>{booking_price(entry.share.amount_minor, item.row.currency)}</strong>
                     </div>
                     <p :if={entry.decision} class="work-hint">

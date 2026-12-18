@@ -82,7 +82,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
     end
   end
 
-  defp denied(socket), do: {:noreply, push_navigate(socket, to: "/admin")}
+  defp denied(socket), do: {:noreply, push_navigate(socket, to: "/panel")}
 
   defp groups do
     [

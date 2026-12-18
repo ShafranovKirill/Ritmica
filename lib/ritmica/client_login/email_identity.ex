@@ -183,7 +183,7 @@ defmodule Ritmica.EmailIdentity do
       subject = "Вас пригласили в кабинет Ritmica"
 
       body =
-        "Организация: #{organization_name}. Роль: #{role}. Приглашение действует до #{deadline}."
+        "Компания: #{organization_name}. Роль: #{role}. Приглашение действует до #{deadline}."
 
       text = body <> "\nПримите приглашение после входа в кабинет: " <> link
       html = "<p>#{escape(body)}</p><p><a href=\"#{escape(link)}\">Принять приглашение</a></p>"
@@ -197,10 +197,10 @@ defmodule Ritmica.EmailIdentity do
     end
   end
 
-  defp invitation_role(:owner), do: "владелец организации"
-  defp invitation_role(:admin), do: "управляющий"
-  defp invitation_role(:performer), do: "сотрудник"
-  defp invitation_role(:reception), do: "координатор записи"
+  defp invitation_role(:owner), do: "владелец"
+  defp invitation_role(:admin), do: "администратор"
+  defp invitation_role(:performer), do: "исполнитель"
+  defp invitation_role(:reception), do: "администратор (запись и клиенты)"
 
   defp invitation_deadline(invitation, organization) do
     zone =

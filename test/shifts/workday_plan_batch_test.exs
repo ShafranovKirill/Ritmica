@@ -40,7 +40,7 @@ defmodule Ritmica.WorkdayPlanBatchTest do
     first = performer(s, "Анна")
     second = performer(s, "Борис")
     original = shift(s, second)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}"
     conn = staff_conn(s.owner, "batch-plan-editor@example.test")
     {:ok, view, _} = live(conn, path)
 
@@ -115,7 +115,7 @@ defmodule Ritmica.WorkdayPlanBatchTest do
     original =
       rule(s, person, %{day: date, kind: :shift, starts_at: ~T[09:00:00], ends_at: ~T[17:00:00]})
 
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{date}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{date}"
     conn = staff_conn(s.owner, "batch-reselected-employee@example.test")
     {:ok, view, _} = live(conn, path)
 

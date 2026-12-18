@@ -30,7 +30,7 @@
         <RitmicaWeb.WorkplaceControls.loading />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
 
@@ -142,11 +142,11 @@
                         <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"], do: towards(@data,Map.take(@params,~w(segment sort)))}>{gettext("По выбранным условиям клиентов нет.")}</RitmicaWeb.FilterBar.empty>
                         <div :if={@data.rows != []} class="growth-table">
                           <RitmicaWeb.DataTable.table>
-                            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Филиал")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Локация")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                             <SaladUI.Table.table_body>
                               <SaladUI.Table.table_row :for={client <- @data.rows}>
                                 <SaladUI.Table.table_cell data-label={gettext("Клиент")}><.link id={"client-open-#{client.id}"} aria-haspopup="dialog" patch={CustomerOverlay.path(@data, @params, client)} class="work-inline-link">{client.name}</.link></SaladUI.Table.table_cell>
-                                <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={client.branch_id} label={label(options(@data.branches), client.branch_id)} /></SaladUI.Table.table_cell>
+                                <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={client.branch_id} label={label(options(@data.branches), client.branch_id)} /></SaladUI.Table.table_cell>
                                 <SaladUI.Table.table_cell data-label={gettext("Категория")}>{category(@data.categories, client.category_id)}</SaladUI.Table.table_cell>
                                 <SaladUI.Table.table_cell data-label={gettext("Этап")}>{label(@stages, client.stage)}</SaladUI.Table.table_cell>
                               </SaladUI.Table.table_row>

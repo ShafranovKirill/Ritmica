@@ -58,7 +58,7 @@ defmodule Ritmica.BookingAppearanceTest do
 
     old_url = "/booking-media/#{s.org.slug}/#{first.id}/#{old}/480"
     fresh_url = "/booking-media/#{s.org.slug}/#{first.id}/#{fresh}/480"
-    private_url = "/admin/organizations/#{org}/booking-media/#{first.id}/#{old}/480"
+    private_url = "/panel/companies/#{org}/booking-media/#{first.id}/#{old}/480"
     owner = staff_conn(s.owner, "media-owner@example.test")
     outsider = staff_conn(other.owner, "media-other@example.test")
 
@@ -89,7 +89,7 @@ defmodule Ritmica.BookingAppearanceTest do
     assert response(get(build_conn(), old_url), 200)
 
     assert {:ok, _} = Publication.save_draft(actor, org, first.id, theme(nil, cover), 3)
-    preview = "/admin/organizations/#{org}/booking-preview/#{first.id}"
+    preview = "/panel/companies/#{org}/booking-preview/#{first.id}"
     assert html_response(get(owner, preview <> "?revision=4"), 200) =~ "booking-photo-cover"
     refute get(owner, preview <> "?revision=4").resp_body =~ "booking-photo-band"
     assert html_response(get(owner, preview <> "?revision=3"), 404) =~ "актуальный черновик"
@@ -154,7 +154,7 @@ defmodule Ritmica.BookingAppearanceTest do
              Media.upload(actor, org, page.id, "logo", photo("640x360"))
 
     assert {:ok, logo} = Media.upload(actor, org, page.id, "logo", png)
-    private = "/admin/organizations/#{org}/booking-media/#{page.id}/#{logo}/480"
+    private = "/panel/companies/#{org}/booking-media/#{page.id}/#{logo}/480"
     published = "/booking-media/#{s.org.slug}/#{page.id}/#{logo}/480"
     owner = staff_conn(s.owner, "logo-owner@example.test")
     assert <<"RIFF", _::32, "WEBP", _::binary>> = response(get(owner, private), 200)

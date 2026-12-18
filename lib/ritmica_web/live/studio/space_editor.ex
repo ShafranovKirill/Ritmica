@@ -24,7 +24,7 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
         capacity,
         if(row["hours_mode"] == "custom",
           do: gettext("Свой график"),
-          else: gettext("По графику филиала")
+          else: gettext("По графику локации")
         )
       ],
       " · "

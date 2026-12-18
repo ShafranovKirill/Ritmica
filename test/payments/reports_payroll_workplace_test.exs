@@ -67,7 +67,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(view, "#report-filters-performer")
     refute render(view) =~ colleague.name
     assert {:ok, _, html} = live(conn, ReportsLive.path(org, :staff_analytics, branch))
-    assert html =~ "Раздел или филиал недоступен"
+    assert html =~ "Раздел или локация недоступны"
 
     unlinked = account("Unlinked")
     grant(s.owner, s.org, unlinked, :performer, [s.branch])
@@ -84,10 +84,10 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              )
 
     refute has_element?(view, "#personal-statistics")
-    assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
+    assert has_element?(view, "[role=alert]", "Раздел или локация недоступны")
     assert {:error, :forbidden} = Staff.personal(anna.id, org, branch, s.day, s.day)
     assert {:ok, _, html} = live(conn, path)
-    assert html =~ "Раздел или филиал недоступен"
+    assert html =~ "Раздел или локация недоступны"
   end
 
   test "changing an administrator to own scope clears their open branch report" do
@@ -111,7 +111,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     policy = %{"data_scope" => "own", "personal_stats" => true, "journal" => false}
     assert {:ok, :admin} = Identity.update_role(s.org.created_by_id, org, :admin, policy, :any)
     refute has_element?(view, "#report-results")
-    assert has_element?(view, "[role=alert]", "Раздел или филиал недоступен")
+    assert has_element?(view, "[role=alert]", "Раздел или локация недоступны")
 
     assert {:ok, own, _} = live(conn, ReportsLive.path(org, :personal_stats, branch))
     assert has_element?(own, "#personal-statistics")
@@ -120,8 +120,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     refute has_element?(own, "#work-sidebar-nav a[href*='/day-overview']")
     refute has_element?(own, "#work-sidebar-nav a[href$='/journal']")
 
-    schedule = "/admin/organizations/#{org}/branches/#{branch}/work-schedule"
-    assert {:error, {:live_redirect, %{to: ^schedule}}} = live(conn, "/admin")
+    schedule = "/panel/companies/#{org}/locations/#{branch}/work-schedule"
+    assert {:error, {:live_redirect, %{to: ^schedule}}} = live(conn, "/panel")
     assert has_element?(own, "#work-branch-menu a[href='#{schedule}']")
 
     stats_only = Map.put(policy, "schedule", false)
@@ -130,7 +130,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              Identity.update_role(s.org.created_by_id, org, :admin, stats_only, :any)
 
     personal = ReportsLive.path(org, :personal_stats, branch)
-    assert {:error, {:live_redirect, %{to: ^personal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^personal}}} = live(conn, "/panel")
     assert has_element?(own, "#work-branch-menu a[href='#{personal}']")
 
     no_sections = Map.merge(stats_only, %{"personal_stats" => false, "customers" => false})
@@ -138,8 +138,8 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, :admin} =
              Identity.update_role(s.org.created_by_id, org, :admin, no_sections, :any)
 
-    picker = "/admin/organizations/#{org}"
-    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/admin")
+    picker = "/panel/companies/#{org}"
+    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/panel")
     assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "#{picker}/network")
     assert {:ok, _, html} = live(conn, picker)
     assert html =~ "Для вашей роли не открыт ни один рабочий раздел"
@@ -164,7 +164,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert {:ok, other} =
              Organizations.create_branch(actor, org, %{
-               name: "Восточный филиал",
+               name: "Восточная локация",
                time_zone: "Asia/Kamchatka"
              })
 
@@ -212,7 +212,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(
              report,
              ~s(#work-sidebar-nav details[open] + div a[aria-current="page"]),
-             "Отчёт по филиалу"
+             "Отчёт по локации"
            )
 
     refute has_element?(report, ~s(main nav[aria-label="Аналитика"]))
@@ -264,13 +264,13 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     end
 
     assert has_element?(network, "#report-period [data-period-custom-toggle]", "За период")
-    refute render(network) =~ "Период считается по местному времени каждого филиала."
+    refute render(network) =~ "Период считается по местному времени каждой локации."
     refute has_element?(network, "#report-results > .report-heading")
     refute has_element?(network, "#report-comparison-period")
 
     assert has_element?(
              network,
-             ~s(#report-filters [role=option][aria-selected=true][data-filter-select-option="Все филиалы"] input[name="branches[]"][value="all"][checked])
+             ~s(#report-filters [role=option][aria-selected=true][data-filter-select-option="Все локации"] input[name="branches[]"][value="all"][checked])
            )
 
     assert has_element?(
@@ -306,17 +306,17 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              reloaded,
-             ~s(#work-branch-menu a[href="/admin/organizations/#{org}/branches/#{other.id}/journal"])
+             ~s(#work-branch-menu a[href="/panel/companies/#{org}/locations/#{other.id}/journal"])
            )
 
     legacy =
-      "/admin/organizations/#{org}/reports/network_report?" <> Plug.Conn.Query.encode(subset)
+      "/panel/companies/#{org}/reports/network_report?" <> Plug.Conn.Query.encode(subset)
 
     assert {:ok, alias_view, _} = live(conn, legacy)
     assert has_element?(alias_view, "#today-dashboard")
     refute has_element?(alias_view, "#report-period")
 
-    assert render_submit(network, "filters", period) =~ "Выберите хотя бы один доступный филиал"
+    assert render_submit(network, "filters", period) =~ "Выберите хотя бы одну доступную локацию"
     assert has_element?(network, "#report-network tfoot", "8,3 %")
 
     render_submit(network, "filters", Map.put(period, "branches", ["all"]))
@@ -353,7 +353,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              analytics,
-             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Организация"] details[open] + div a[aria-current="page"]|,
+             ~s|#work-sidebar-nav .work-nav-disclosure[aria-label="Компания"] details[open] + div a[aria-current="page"]|,
              "Сводная аналитика"
            )
 
@@ -399,7 +399,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, denied, _} =
              live(conn, ReportsLive.path(org, :staff_analytics, branch, bad_filter))
 
-    assert has_element?(denied, "[role=alert]", "Раздел или филиал недоступен")
+    assert has_element?(denied, "[role=alert]", "Раздел или локация недоступны")
     refute has_element?(denied, "#report-staff")
 
     for section <- [:payroll_rules, :payroll_calculation, :payroll_history] do
@@ -487,7 +487,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, admin_report, html} =
              live(admin_conn, ReportsLive.path(org, :branch_report, branch, period))
 
-    assert html =~ "Отчёт по филиалу"
+    assert html =~ "Отчёт по локации"
     refute html =~ "История расчётов"
 
     assert has_element?(
@@ -510,7 +510,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
           branch_report: other.id
         ] do
       assert {:ok, _, denied} = live(admin_conn, ReportsLive.path(org, section, bid, period))
-      assert denied =~ "Раздел или филиал недоступен"
+      assert denied =~ "Раздел или локация недоступны"
     end
 
     executor = account("Reports executor")
@@ -520,17 +520,17 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, _, denied} =
              live(executor_conn, ReportsLive.path(org, :branch_report, branch, period))
 
-    assert denied =~ "Раздел или филиал недоступен"
+    assert denied =~ "Раздел или локация недоступны"
     operator_conn = work_conn(s.operator, "reports-operator@example.test", "operator")
 
-    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} =
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} =
              live(operator_conn, ReportsLive.path(org, :branch_report, branch, period))
 
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
     assert {:ok, _, disabled} = live(conn, branch_path)
-    assert disabled =~ "Раздел или филиал недоступен"
+    assert disabled =~ "Раздел или локация недоступны"
 
-    journal = "/admin/organizations/#{org}/branches/#{branch}/journal"
+    journal = "/panel/companies/#{org}/locations/#{branch}/journal"
     assert {:ok, disabled_journal, _} = live(conn, journal)
 
     assert has_element?(

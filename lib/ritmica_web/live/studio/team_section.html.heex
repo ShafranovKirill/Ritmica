@@ -13,7 +13,7 @@
     </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
   <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
-    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Филиалы")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
+    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Локации")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
     <tbody>
       <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
         <th scope="row">
@@ -32,7 +32,7 @@
           <% end %>
           <small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
         </td>
-        <td data-label={gettext("Филиалы")}>
+        <td data-label={gettext("Локации")}>
           <%= if row.branch_labels == [] do %>
             —
           <% else %>
@@ -87,7 +87,7 @@
       </:actions>
       <dl class="entity-facts">
         <div><dt>{gettext("Роль в кабинете")}</dt><dd>{item.role_label}</dd></div>
-        <div><dt>{gettext("Филиалы")}</dt><dd>{Enum.map_join(item.branch_labels,", ",&elem(&1,1))}</dd></div>
+        <div><dt>{gettext("Локации")}</dt><dd>{Enum.map_join(item.branch_labels,", ",&elem(&1,1))}</dd></div>
         <div :if={item.dismissed?}><dt>{gettext("Статус")}</dt><dd>{gettext("Уволен")}</dd></div>
       </dl>
     </RitmicaWeb.EntityDrawer.drawer>

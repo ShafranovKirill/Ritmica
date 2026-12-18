@@ -41,7 +41,7 @@ defmodule RitmicaWeb.GroupsLive do
 
   def path(org, branch, params \\ %{}, kind \\ :group) do
     suffix = if kind == :personal, do: "personal-schedule", else: "groups"
-    base = "/admin/organizations/#{org}/branches/#{branch}/#{suffix}"
+    base = "/panel/companies/#{org}/locations/#{branch}/#{suffix}"
     if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
   end
 
@@ -214,7 +214,7 @@ defmodule RitmicaWeb.GroupsLive do
       )
 
   def journal_path(data, params) do
-    "/admin/organizations/#{data.org.id}/branches/#{data.branch.id}/journal?" <>
+    "/panel/companies/#{data.org.id}/locations/#{data.branch.id}/journal?" <>
       URI.encode_query(Map.take(params, @journal_params))
   end
 

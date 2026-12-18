@@ -40,7 +40,7 @@ defmodule Ritmica.WorkScheduleTest do
       )
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
 
     {:ok, view, _} = live(staff_conn(employee), path)
     view |> element("#schedule-cell-#{trainer.id}-#{s.day}") |> render_click()
@@ -55,7 +55,7 @@ defmodule Ritmica.WorkScheduleTest do
     owner_conn =
       Ritmica.WorkplaceFixtures.operator_visit_conn(s, "schedule-revoking-operator@example.test")
 
-    {:ok, roles, _} = live(owner_conn, "/admin/organizations/#{s.org.id}/network/team/roles")
+    {:ok, roles, _} = live(owner_conn, "/panel/companies/#{s.org.id}/network/team/roles")
     roles |> element("#edit_role-admin") |> render_click()
     roles |> form("#editor-role-admin", %{"edit_schedule" => "false"}) |> render_submit()
 
@@ -87,7 +87,7 @@ defmodule Ritmica.WorkScheduleTest do
     shift(studio, trainer)
     conn = staff_conn(studio.owner)
     month = Calendar.strftime(studio.day, "%Y-%m")
-    base = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/work-schedule"
+    base = "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/work-schedule"
 
     assert {:ok, view, html} = live(conn, "#{base}?month=#{month}")
     assert html =~ "График работы"
@@ -118,7 +118,7 @@ defmodule Ritmica.WorkScheduleTest do
     trainer = performer(s)
     shift(s, trainer)
 
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}"
     {:ok, view, _} = live(staff_conn(s.owner), path)
 
     assert has_element?(view, "#schedule-period a[aria-label='Следующий месяц']")
@@ -146,7 +146,7 @@ defmodule Ritmica.WorkScheduleTest do
     rule(s, employee, %{kind: :shift, day: next, starts_at: ~T[10:00:00], ends_at: ~T[14:00:00]})
     rule(s, employee, %{kind: :closed, day: closed})
 
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
 
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, "#{base}?month=#{Calendar.strftime(s.day, "%Y-%m")}")
@@ -204,7 +204,7 @@ defmodule Ritmica.WorkScheduleTest do
     s = studio("work-schedule-contact-search")
     employee = performer(s, "Алёна Орлова")
     other = performer(s, "Иван Крылов")
-    remote_branch = add_branch(s, "Другой филиал")
+    remote_branch = add_branch(s, "Другая локация")
     remote_employee = performer(s, "Мария Соколова", remote_branch)
     trainer_account = account()
     grant(s.owner, s.org, trainer_account, :performer, [s.branch])
@@ -231,7 +231,7 @@ defmodule Ritmica.WorkScheduleTest do
                )
     end
 
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
     path = "#{base}?date=#{s.day}&view=week"
     assert {:ok, view, html} = live(staff_conn(s.owner), path)
     refute html =~ "anna.coach@example.test"
@@ -281,7 +281,7 @@ defmodule Ritmica.WorkScheduleTest do
     employee = performer(s, "Анна Орлова")
     other = performer(s, "Иван Крылов")
     conn = staff_conn(s.owner)
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
     query = URI.encode_query(%{"search" => "орлова", "specialization" => "legacy"})
 
     assert {:ok, view, _} = live(conn, "#{base}?#{query}")
@@ -329,7 +329,7 @@ defmodule Ritmica.WorkScheduleTest do
                original.id
              )
 
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, base <> "/work-schedule?date=#{s.day}&view=week")
 
@@ -379,7 +379,7 @@ defmodule Ritmica.WorkScheduleTest do
              Bookings.book(s.owner.id, s.org.id, "fact-booked", s.customer.id, [request])
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
 
@@ -479,7 +479,7 @@ defmodule Ritmica.WorkScheduleTest do
              })
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, url)
@@ -691,7 +691,7 @@ defmodule Ritmica.WorkScheduleTest do
              Bookings.book(s.owner.id, s.org.id, "fact-cross-gap", customer.id, [cross])
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
@@ -729,7 +729,7 @@ defmodule Ritmica.WorkScheduleTest do
     date = s.day
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{date}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{date}&view=week&mode=actual"
 
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, url)
@@ -802,7 +802,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
@@ -849,7 +849,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
@@ -908,7 +908,7 @@ defmodule Ritmica.WorkScheduleTest do
     employee = performer(s)
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     {:ok, view, _} = live(staff_conn(s.owner), url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
@@ -974,7 +974,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert {:ok, [closing]} = create.(~T[11:00:00], ~T[11:30:00], nil, "closing")
 
     journal_path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=day"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&view=day"
 
     conn = staff_conn(s.owner)
     personal_window = "#journal-calendar[data-calendar*='personal-window-#{closing}']"
@@ -1014,7 +1014,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert render(journal) =~ "Это время больше недоступно для записи."
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule?date=#{s.day}&view=week&mode=actual"
 
     {:ok, view, _} = live(conn, url)
     cell = "#schedule-actual-#{employee.id}-#{s.day}"
@@ -1061,7 +1061,7 @@ defmodule Ritmica.WorkScheduleTest do
     performer(s)
     conn = staff_conn(s.owner)
     today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
     header = "#schedule-grid thead"
 
     for {period, days} <- [{"week", 7}, {"month", Date.days_in_month(today)}] do
@@ -1089,7 +1089,7 @@ defmodule Ritmica.WorkScheduleTest do
     shift(s, split, %{starts_at: ~T[10:00:00], ends_at: ~T[17:30:00]})
     rule(s, split, %{kind: :break, day: day, starts_at: ~T[12:30:00], ends_at: ~T[13:15:00]})
 
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
     {:ok, view, _} = live(staff_conn(s.owner), "#{path}?date=#{day}&view=month&mode=actual")
     summary = fn person -> "#schedule-actual-#{person.id}-#{day} .schedule-actual-shift" end
     visible_line = " .schedule-actual-shift-line[aria-hidden=true]"
@@ -1128,7 +1128,7 @@ defmodule Ritmica.WorkScheduleTest do
     studio = studio("schedule-grid-editor")
     person = performer(studio, "Сотрудник")
     conn = staff_conn(studio.owner)
-    path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/work-schedule"
+    path = "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/work-schedule"
     {:ok, view, _} = live(conn, path <> "?month=2028-02&staff=#{person.id}")
     assert has_element?(view, "th[scope=colgroup]", "февраль 2028")
     refute has_element?(view, "th[scope=colgroup]", "март")
@@ -1180,7 +1180,7 @@ defmodule Ritmica.WorkScheduleTest do
                selection(s, moment(s, ~T[10:00:00], booked), person)
              ])
 
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/work-schedule"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"
     {:ok, view, _} = live(staff_conn(s.owner), "#{base}?date=#{s.day}&view=week")
     refute has_element?(view, "#staff-more-#{person.id}")
 
@@ -1225,7 +1225,7 @@ defmodule Ritmica.WorkScheduleTest do
     {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, s.org.id, mine.id, actor.id)
     scope = %{"data_scope" => "own", "catalog" => false, "edit_schedule" => true}
     conn = staff_conn(actor)
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"
     path = base <> "/work-schedule?date=#{s.day}&view=week"
     {:ok, view, _} = live(conn, path)
     view |> element("#schedule-cell-#{peer.id}-#{s.day}") |> render_click()

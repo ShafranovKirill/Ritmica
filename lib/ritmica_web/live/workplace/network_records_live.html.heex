@@ -12,7 +12,7 @@
     <div class="work-workspace">
       <AdminFields.page_header title={if @org, do: title(@kind) <> " · " <> @org.name, else: title(@kind)}>
         <:action :if={@org && @kind == :customer_history}>
-          <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам организации")}</.link>
+          <.link navigate={customers_path(assigns)} class="work-button work-outline">{gettext("К клиентам компании")}</.link>
         </:action>
       </AdminFields.page_header>
       <main class="work-main admin-main admin-stack">
@@ -37,7 +37,7 @@
           <RitmicaWeb.FilterBar.sort id="network-filter-sort" value={@filters["sort"]} options={sort_options(@kind)} />
         </RitmicaWeb.FilterBar.form>
         <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
-        <.link :if={!@org} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@org} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
           <div class="report-heading">
             <p id="network-register-count" role="status">{gettext("Найдено: %{count}", count: @result.total)}</p>
@@ -50,7 +50,7 @@
           <div :if={@result.rows != []} class="report-table" tabindex="0" role="region" aria-label={title(@kind)}>
             <table class="network-register-table" style={if @kind == :customers, do: "--columns:4", else: "--columns:6"} role="table">
               <thead role="rowgroup"><tr role="row">
-                <th scope="col" role="columnheader">{gettext("Филиал")}</th>
+                <th scope="col" role="columnheader">{gettext("Локация")}</th>
                 <th scope="col" role="columnheader">{gettext("Клиент")}
                 </th>
                 <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}
@@ -62,7 +62,7 @@
               </tr></thead>
               <tbody role="rowgroup">
                 <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
-                  <td role="cell" class="network-register-branch" data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind)}> · {row.space || gettext("Не указано")}</span></td>
+                  <td role="cell" class="network-register-branch" data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind)}> · {row.space || gettext("Не указано")}</span></td>
                   <th scope="row" role="rowheader" class="network-register-customer"><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} /></th>
                   <td role="cell" class="network-register-phone" data-label={gettext("Телефон")} :if={@kind == :customers}>{row.phone || "—"}</td>
                   <td role="cell" class="network-register-service" data-label={gettext("Услуга")} :if={visit_rows?(@kind)}><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} /></td>

@@ -7,12 +7,12 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(8000);
-  await page.goto("/admin/sign-in");
+  await page.goto("/panel/sign-in");
   await page.locator("input[name=email]").fill(process.env.TEST_EMAIL);
   await page.locator("#work-password").fill(process.env.TEST_PASSWORD);
   await page.locator("#work-password").press("Enter");
   await page.locator("button[value=skip]").click();
-  await page.waitForURL("**/admin/organizations/**");
+  await page.waitForURL("**/panel/companies/**");
 
   await page.goto(process.env.SEGMENTS);
   await page.locator(".phx-connected").first().waitFor();

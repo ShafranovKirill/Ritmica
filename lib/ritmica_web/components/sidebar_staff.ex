@@ -132,7 +132,7 @@ defmodule RitmicaWeb.SidebarStaff do
         <.action id={@id} person={@person} day={@day} target={@target} action="add" label={gettext("Добавить рабочие дни")} icon="plus" />
         <.action id={@id} person={@person} day={@day} target={@target} action="remove" label={gettext("Убрать рабочие дни")} icon="minus" />
         <.link class="journal-action"
-          navigate={"/admin/organizations/#{@org}/branches/#{@branch.id}/work-schedule?staff=#{@person.id}&date=#{@day}"}>
+          navigate={"/panel/companies/#{@org}/locations/#{@branch.id}/work-schedule?staff=#{@person.id}&date=#{@day}"}>
           <.icon name="calendar-days" /> <span>{gettext("Настроить график работы")}</span>
         </.link>
       </SaladUI.Menu.menu_group>

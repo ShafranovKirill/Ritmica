@@ -371,7 +371,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   defp error_message({:payment, _}), do: gettext("Не удалось принять оплату. Запись не создана.")
 
   defp error_message({:unavailable, _}),
-    do: gettext("Это время недоступно. Проверьте часы филиала и пересечения.")
+    do: gettext("Это время недоступно. Проверьте часы локации и пересечения.")
 
   defp error_message(:unavailable), do: gettext("Это время или услуга недоступны.")
   defp error_message(_), do: gettext("Не удалось создать запись. Проверьте выбранные данные.")

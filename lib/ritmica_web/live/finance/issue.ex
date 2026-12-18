@@ -55,7 +55,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
           {gettext("К оплате")} · {RitmicaWeb.AdminFields.booking_price(if(@mode == "sell", do: selected_type.nominal_minor, else: 0), selected_type.currency)}
         </strong>
         <p :if={@section == :passes && @mode == "sell"} class="work-hint">
-          {gettext("Оплата поступит в активный магазин организации.")}
+          {gettext("Оплата поступит в активный магазин компании.")}
         </p>
         <.field :if={@mode == "sell" && @renewals != []} name="values[renewed_from]" label={gettext("Продлить абонемент")}
           type="select" value={@draft["renewed_from"]}

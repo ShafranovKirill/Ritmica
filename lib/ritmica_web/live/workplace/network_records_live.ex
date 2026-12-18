@@ -150,7 +150,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     do: [
       {gettext("Сначала новые"), ""},
       {gettext("По имени клиента"), "customer"},
-      {gettext("По филиалу"), "branch"}
+      {gettext("По локации"), "branch"}
     ]
 
   defp sort_options(_),
@@ -158,7 +158,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
       {gettext("Сначала новые"), ""},
       {gettext("Сначала ранние"), "oldest"},
       {gettext("По услуге"), "service"},
-      {gettext("По филиалу"), "branch"},
+      {gettext("По локации"), "branch"},
       {gettext("По имени клиента"), "customer"},
       {gettext("Сначала подтверждённые"), "status"}
     ]
@@ -169,7 +169,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     do: gettext("Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней.")
 
   defp error_message(:offline), do: gettext("Данные временно недоступны.")
-  defp error_message(_), do: gettext("Раздел или филиал недоступен.")
+  defp error_message(_), do: gettext("Раздел или локация недоступны.")
 
   defp result_path(assigns, page) do
     filters = Map.put(assigns.filters, "page", page)
@@ -206,7 +206,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp export_path(assigns) do
     query = assigns.filters
-    path = "/admin/organizations/#{assigns.org.id}/network/#{assigns.kind}/export"
+    path = "/panel/companies/#{assigns.org.id}/network/#{assigns.kind}/export"
     if query == %{}, do: path, else: path <> "?" <> Plug.Conn.Query.encode(query)
   end
 

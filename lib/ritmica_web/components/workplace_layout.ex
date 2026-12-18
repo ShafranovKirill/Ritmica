@@ -12,7 +12,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
-        <title>{gettext("Рабочий кабинет — Ritmica")}</title>
+        <title>{gettext("Панель управления — Ritmica")}</title>
         <script src="/work-assets/vendor/theme.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
@@ -42,8 +42,8 @@ defmodule RitmicaWeb.WorkplaceLayout do
           @recovery && @verified -> gettext("Новый пароль")
           @recovery && @challenge -> gettext("Введите код подтверждения")
           @recovery -> gettext("Восстановление пароля")
-          @prefix == "/operator" -> gettext("Вход администратора Ritmica")
-          true -> gettext("Вход в сервис")
+          @prefix == "/admin" -> gettext("Вход администратора платформы")
+          true -> gettext("Вход в панель управления")
         end}</h1>
         <p :if={@recovery && !@challenge} class="work-subtitle">{if @registration, do: gettext("Отправим код на почту из приглашения"), else: gettext("Отправим код подтверждения на указанный телефон или почту")}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@message && !@error?}>{@message}</RitmicaWeb.WorkplaceControls.toast>
@@ -80,13 +80,13 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <h1>{gettext("Сменить начальный пароль?")}</h1>
         <p>{gettext("Вы можете задать свой пароль или продолжить с паролем, который вам выдали.")}</p>
         <RitmicaWeb.WorkplaceControls.field_error :if={@message}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
-        <form method="post" action="/admin/initial-password" class="work-stack">
+        <form method="post" action="/panel/initial-password" class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<SaladUI.Input.input id="work-password" type="password" name="password" minlength="12" autocomplete="new-password" required /></SaladUI.Label.label>
           <SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label>
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сменить пароль")}</SaladUI.Button.button>
         </form>
-        <form method="post" action="/admin/initial-password">
+        <form method="post" action="/panel/initial-password">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
           <SaladUI.Button.button name="choice" value="skip" class="work-button work-outline">{gettext("Оставить текущий пароль")}</SaladUI.Button.button>
         </form>
@@ -99,7 +99,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
     ~H"""
     <.account_page>
       <.invitation invitation={@invitation} authenticated={true} />
-      <a class="work-button work-outline" href="/admin">{gettext("В рабочий кабинет")}</a>
+      <a class="work-button work-outline" href="/panel">{gettext("В панель управления")}</a>
     </.account_page>
     """
   end
@@ -116,9 +116,9 @@ defmodule RitmicaWeb.WorkplaceLayout do
           <p class="work-invitation-org">{invite.org}</p>
           <div class="work-invitation-details">
             <SaladUI.Badge.badge variant="secondary" class="work-badge">{invite[:role_name] || role_label(invite.role)}</SaladUI.Badge.badge>
-            <span>{if invite.branches == [], do: gettext("Все филиалы"), else: Enum.join(invite.branches, ", ")}</span>
+            <span>{if invite.branches == [], do: gettext("Все локации"), else: Enum.join(invite.branches, ", ")}</span>
           </div>
-          <form :if={@authenticated} method="post" action="/admin/invitation">
+          <form :if={@authenticated} method="post" action="/panel/invitation">
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <SaladUI.Button.button class="work-button work-primary">
               {if invite.state == :accepted, do: gettext("Открыть кабинет"), else: gettext("Принять приглашение")}
@@ -126,12 +126,12 @@ defmodule RitmicaWeb.WorkplaceLayout do
           </form>
         <% {:error, reason} -> %>
           <p class="work-alert work-alert-error" role="alert">{invitation_error(reason)}</p>
-          <form :if={@authenticated && reason == :wrong_account} method="post" action="/admin/sign-out" data-work-signout>
+          <form :if={@authenticated && reason == :wrong_account} method="post" action="/panel/sign-out" data-work-signout>
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <SaladUI.Button.button class="work-button work-primary">{gettext("Сменить аккаунт")}</SaladUI.Button.button>
           </form>
       <% end %>
-      <form method="post" action="/admin/invitation/dismiss" class="work-invite-dismiss">
+      <form method="post" action="/panel/invitation/dismiss" class="work-invite-dismiss">
         <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
         <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Скрыть приглашение")}</SaladUI.Button.button>
       </form>
@@ -139,11 +139,11 @@ defmodule RitmicaWeb.WorkplaceLayout do
     """
   end
 
-  def role_label(:owner), do: gettext("Владелец организации")
-  def role_label(:operator), do: gettext("Администратор Ritmica")
-  def role_label(:reception), do: gettext("Координатор записи")
-  def role_label(:admin), do: gettext("Управляющий")
-  def role_label(:performer), do: gettext("Сотрудник")
+  def role_label(:owner), do: gettext("Владелец")
+  def role_label(:operator), do: gettext("Администратор платформы")
+  def role_label(:reception), do: gettext("Администратор (запись и клиенты)")
+  def role_label(:admin), do: gettext("Администратор")
+  def role_label(:performer), do: gettext("Исполнитель")
 
   def role_label(role, policies) when is_binary(role),
     do: Ritmica.Permissions.custom_name(role, policies) || gettext("Пользовательская роль")
@@ -153,7 +153,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
   defp invitation_error(:email_verification_required),
     do:
       gettext(
-        "Для доступа в другую организацию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
+        "Для доступа в другую компанию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
       )
 
   defp invitation_error(:wrong_account),
@@ -169,7 +169,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
 
   slot(:inner_block, required: true)
 
-  attr(:prefix, :string, default: "/admin")
+  attr(:prefix, :string, default: "/panel")
 
   attr(:back, :string, default: nil)
 

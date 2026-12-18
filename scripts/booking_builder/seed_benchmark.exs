@@ -18,7 +18,7 @@ defmodule BookingBuilderBenchmarkSeed do
         {:ok, _} =
           Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking, :group_classes])
 
-        branches = [s.branch, add_branch(s, "Второй филиал")]
+        branches = [s.branch, add_branch(s, "Вторая локация")]
         services = [s.service | seed_services(s)]
         metadata = Enum.map(branches, &seed_branch(s, &1, services))
         release(s)

@@ -134,8 +134,8 @@ msgstr " Credited"
 msgid " Клиент №"
 msgstr " Client No"
 
-msgid " Оператор №"
-msgstr " Operator No"
+msgid " Инициатор №"
+msgstr " Initiator No. "
 
 msgid " Оплаты в обработке"
 msgstr " Payments in processing"
@@ -326,11 +326,11 @@ msgstr "No \"anybody\" option"
 msgid "Без выбора в разделах показывается весь публичный каталог."
 msgstr "Without a choice, the entire public catalogue is displayed in the sections."
 
-msgid "Без выбора доступны все категории филиалов формы."
-msgstr "Without a choice, all categories of branch forms are available."
+msgid "Без выбора доступны все категории локаций формы."
+msgstr "Without a choice, all categories of location forms are available."
 
-msgid "Без выбора доступны все филиалы."
-msgstr "Without a choice, all branches are available."
+msgid "Без выбора доступны все локации."
+msgstr "Without a choice, all locations are available."
 
 msgid "Без должности"
 msgstr "No position"
@@ -431,8 +431,8 @@ msgstr "In the first week, there are no classes for online booking, you can open
 msgid "В предпросмотре последнее доступное состояние."
 msgstr "In preview the last available state."
 
-msgid "В расчёт входит бронь из филиала вне ваших полномочий."
-msgstr "It includes reservations from a branch outside your authority."
+msgid "В расчёт входит бронь из локации вне ваших полномочий."
+msgstr "It includes reservations from a location outside your authority."
 
 msgid "В редакторе пока нет сохранённого черновика."
 msgstr "The editor doesn't have a draft saved yet."
@@ -443,17 +443,17 @@ msgstr "No entries yet."
 msgid "В сегменте больше 1000 клиентов. Уточните условия отбора."
 msgstr "There are more than 1,000 customers in the segment."
 
-msgid "В филиале больше 1000 строк. Файл не подготовлен."
-msgstr "The branch has more than 1,000 lines. The file is unprepared."
+msgid "В локации больше 1000 строк. Файл не подготовлен."
+msgstr "The location has more than 1,000 lines. The file is unprepared."
 
-msgid "В филиале пока нет назначенных исполнителей."
-msgstr "There are no designated staff members in the branch yet."
+msgid "В локации пока нет назначенных исполнителей."
+msgstr "There are no designated staff members in the location yet."
 
-msgid "В филиале пока нет назначенных услуг."
-msgstr "There are no designated services in the branch yet."
+msgid "В локации пока нет назначенных услуг."
+msgstr "There are no designated services in the location yet."
 
-msgid "В филиале пока нет сотрудников для расчёта."
-msgstr "The branch doesn't have any employees to calculate yet."
+msgid "В локации пока нет сотрудников для расчёта."
+msgstr "The location doesn't have any employees to calculate yet."
 
 msgid "В этой выборке пока нет услуг."
 msgstr "No services match this selection."
@@ -797,8 +797,8 @@ msgstr "All notices"
 msgid "Все услуги"
 msgstr "All services"
 
-msgid "Все филиалы"
-msgstr "All branches"
+msgid "Все локации"
+msgstr "All locations"
 
 msgid "Все этапы"
 msgstr "All stages"
@@ -815,8 +815,8 @@ msgstr "Pop-up widget"
 msgid "Встроенный блок"
 msgstr "Built-in unit"
 
-msgid "Вся организация, UTC"
-msgstr "Entire Organization, UTC"
+msgid "Вся компания, UTC"
+msgstr "Entire Company, UTC"
 
 msgid "Вся форма"
 msgstr "Entire form"
@@ -833,8 +833,8 @@ msgstr "Sign in"
 msgid "Вход в кабинет"
 msgstr "Sign in to your workspace"
 
-msgid "Вход в сервис"
-msgstr "Sign in"
+msgid "Вход в панель управления"
+msgstr "Sign in to the management panel"
 
 msgid "Вход оператора"
 msgstr "Operator sign-in"
@@ -878,8 +878,8 @@ msgstr "Choose the days, start date, and when the recurrence ends."
 msgid "Выберите до 62 дней за один раз."
 msgstr "Choose up to 62 days at a time."
 
-msgid "Выберите доступный филиал."
-msgstr "Select an available branch."
+msgid "Выберите доступную локацию."
+msgstr "Select an available location."
 
 msgid "Выберите другое время или исполнителя."
 msgstr "Choose another time or staff member."
@@ -941,8 +941,8 @@ msgstr "Select a time zone offset for this time."
 msgid "Выберите сотрудника"
 msgstr "Select an employee"
 
-msgid "Выберите сотрудника филиала."
-msgstr "Select a branch employee."
+msgid "Выберите сотрудника локации."
+msgstr "Select a location employee."
 
 msgid "Выберите сотрудника."
 msgstr "Select a staff member."
@@ -962,14 +962,14 @@ msgstr "Select a service."
 msgid "Выберите файл .xlsx."
 msgstr "Select the .xlsx file."
 
-msgid "Выберите филиалы для этой роли."
+msgid "Выберите локации для этой роли."
 msgstr "Select affiliates for this role."
 
 msgid "Выберите фотографию без анимации."
 msgstr "Choose a photo without animation."
 
-msgid "Выберите хотя бы один доступный филиал."
-msgstr "Choose at least one available branch."
+msgid "Выберите хотя бы одну доступную локацию."
+msgstr "Choose at least one available location."
 
 msgid "Выберите часовой пояс IANA."
 msgstr "Select the IANA time zone."
@@ -992,11 +992,11 @@ msgstr "Selection of a specialist"
 msgid "Выбор услуги"
 msgstr "Choice of service"
 
-msgid "Выбор филиала"
-msgstr "Selection of branch"
+msgid "Выбор локации"
+msgstr "Selection of location"
 
-msgid "Выбор филиала: "
-msgstr "Select branch: "
+msgid "Выбор локации: "
+msgstr "Select location: "
 
 msgid "Выбранная комбинация отсутствует в публичном каталоге."
 msgstr "The selected combination is not in the public catalog."
@@ -1028,8 +1028,8 @@ msgstr "Choosing a free beginning"
 msgid "Выбрать специалиста или услугу → календарь"
 msgstr "Select a specialist or service → calendar"
 
-msgid "Выбрать филиал"
-msgstr "Select a branch"
+msgid "Выбрать локацию"
+msgstr "Select a location"
 
 msgid "Выданные абонементы"
 msgstr "Issued passes"
@@ -1115,8 +1115,8 @@ msgstr "Schedule unavailable."
 msgid "График работы"
 msgstr "Work schedule"
 
-msgid "График работы филиала"
-msgstr "Branch schedule"
+msgid "График работы локации"
+msgstr "Location schedule"
 
 msgid "Группа"
 msgstr "Group"
@@ -1283,8 +1283,8 @@ msgstr "There are no discounts for selected customers yet."
 msgid "Для групповой записи подключите модуль «Групповые занятия»."
 msgstr "For group booking, connect the module \"Group classes\"."
 
-msgid "Для доступа в другую организацию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
-msgstr "To access another organization, confirm the email via “I don’t remember the password”, then open the invitation again."
+msgid "Для доступа в другую компанию подтвердите почту через «Не помню пароль», затем откройте приглашение снова."
+msgstr "To access another company, confirm the email via “I don’t remember the password”, then open the invitation again."
 
 msgid "Для загрузки нужно активное подключение Директа."
 msgstr "To download you need an active connection Direct."
@@ -1394,8 +1394,8 @@ msgstr "Add a staff member to the schedule"
 msgid "Добавить услугу"
 msgstr "Add service"
 
-msgid "Добавить филиал"
-msgstr "Add branch"
+msgid "Добавить локацию"
+msgstr "Add location"
 
 msgid "Добавить целевую ссылку"
 msgstr "Add a targeted reference"
@@ -1472,8 +1472,8 @@ msgstr "Access by the owner"
 msgid "Доступ владельца уже настроен. Обновите состояние."
 msgstr "Owner's access is set up. Update status."
 
-msgid "У организации уже есть владелец или приглашение."
-msgstr "The organization already has an owner or an invitation."
+msgid "У компании уже есть владелец или приглашение."
+msgstr "The company already has an owner or an invitation."
 
 msgid "Доступ отозван"
 msgstr "Access withdrawn"
@@ -1493,8 +1493,8 @@ msgstr "Visits available"
 msgid "Доступное время"
 msgstr "Time available"
 
-msgid "Доступные организации"
-msgstr "Accessible organizations"
+msgid "Доступные компании"
+msgstr "Accessible companies"
 
 msgid "Доступный остаток"
 msgstr "Available balance"
@@ -1772,8 +1772,8 @@ msgstr "Check it in the log and repeat the transfer."
 msgid "Запись клиента"
 msgstr "Client booking"
 
-msgid "Запись недоступна в выбранном филиале."
-msgstr "Booking is not available at the selected branch."
+msgid "Запись недоступна в выбранной локации."
+msgstr "Booking is not available at the selected location."
 
 msgid "Запись недоступна."
 msgstr "Booking unavailable."
@@ -2040,7 +2040,7 @@ msgid "Исполнители"
 msgstr "Staff"
 
 msgid "Исполнитель"
-msgstr "Staff member"
+msgstr "Performer"
 
 msgid "Исправить результат"
 msgstr "Correct the result"
@@ -2117,8 +2117,8 @@ msgstr "Outcome of calculation"
 msgid "Итого"
 msgstr "Total"
 
-msgid "Итого по выбранным филиалам"
-msgstr "Total of selected branches"
+msgid "Итого по выбранным локациям"
+msgstr "Total of selected locations"
 
 msgid "Ищем…"
 msgstr "Looking for"
@@ -2147,11 +2147,11 @@ msgstr "To the beginning"
 msgid "К оплате"
 msgstr "Amount due"
 
-msgid "К организации"
-msgstr "Towards organization"
+msgid "К компании"
+msgstr "Towards company"
 
-msgid "К организациям"
-msgstr "To organizations"
+msgid "К компаниям"
+msgstr "To companies"
 
 msgid "К отправке"
 msgstr "To be shipped"
@@ -2228,8 +2228,8 @@ msgstr "Channel's not set up"
 msgid "Канал отключён"
 msgstr "The channel is down"
 
-msgid "Канал подтверждения определяется настройками уведомлений филиала."
-msgstr "The branch notification settings determine the confirmation channel."
+msgid "Канал подтверждения определяется настройками уведомлений локации."
+msgstr "The location notification settings determine the confirmation channel."
 
 msgid "Каналы маркетинговых кампаний"
 msgstr "Marketing Campaign Channels"
@@ -2249,8 +2249,8 @@ msgstr "Staff profile"
 msgid "Карточка клиента"
 msgstr "Client card"
 
-msgid "Карточка организации"
-msgstr "Organization card"
+msgid "Карточка компании"
+msgstr "Company card"
 
 msgid "Карточка сотрудника"
 msgstr "Staff member card"
@@ -2477,8 +2477,8 @@ msgstr "Shops"
 msgid "Магазины ещё не подключены."
 msgstr "Stores are not connected yet."
 
-msgid "Магазины организации"
-msgstr "Organization's stores"
+msgid "Магазины компании"
+msgstr "Company's stores"
 
 msgid "Май"
 msgstr "May"
@@ -2549,8 +2549,8 @@ msgstr "At least before the start, min"
 msgid "Минимум до самостоятельной отмены, мин"
 msgstr "Minimum until self-cancellation, min"
 
-msgid "Модуль отключён для организации."
-msgstr "The module is offline for the organization."
+msgid "Модуль отключён для компании."
+msgstr "The module is offline for the company."
 
 msgid "Можно использовать абонемент"
 msgstr "Membership passes accepted"
@@ -2561,8 +2561,8 @@ msgstr "You can combine"
 msgid "Мой график"
 msgstr "My schedule"
 
-msgid "Мой филиал"
-msgstr "My branch"
+msgid "Моя локация"
+msgstr "My location"
 
 msgid "Мятный"
 msgstr "Mint"
@@ -2624,14 +2624,14 @@ msgstr "Name for operator"
 msgid "Название категории"
 msgstr "Name of category"
 
-msgid "Название организации"
-msgstr "Name of organization"
+msgid "Название компании"
+msgstr "Name of company"
 
 msgid "Название сегмента"
 msgstr "Name of the segment"
 
-msgid "Название филиала"
-msgstr "Name of branch"
+msgid "Название локации"
+msgstr "Name of location"
 
 msgid "Название формы"
 msgstr "Name of form"
@@ -2642,11 +2642,11 @@ msgstr "Template name"
 msgid "Назначения и цены:"
 msgstr "Appointments and prices:"
 
-msgid "Назначить в филиал"
-msgstr "Appoint a branch"
+msgid "Назначить в локацию"
+msgstr "Appoint a location"
 
-msgid "Назначить исполнителя в филиал"
-msgstr "Appoint an executor to a branch"
+msgid "Назначить исполнителя в локацию"
+msgstr "Appoint an executor to a location"
 
 msgid "Назначить клиента"
 msgstr "Assign a client"
@@ -2660,8 +2660,8 @@ msgstr "Assign a service"
 msgid "Назначить услугу и цену"
 msgstr "Assign service and price"
 
-msgid "Назначьте услугу тренеру в этом филиале."
-msgstr "Assign a service to a trainer in this branch."
+msgid "Назначьте услугу тренеру в этой локации."
+msgstr "Assign a service to a trainer in this location."
 
 msgid "Найти"
 msgstr "Search"
@@ -2672,8 +2672,8 @@ msgstr "Find time"
 msgid "Найти клиента"
 msgstr "Find client"
 
-msgid "Найти клиента в филиале"
-msgstr "Find a client in the branch"
+msgid "Найти клиента в локации"
+msgstr "Find a client in the location"
 
 msgid "Найти окна"
 msgstr "Find the windows"
@@ -2828,8 +2828,8 @@ msgstr "Couldn't load the customers."
 msgid "Не удалось загрузить настройки. Повторите попытку."
 msgstr "I couldn't download the settings. Try again."
 
-msgid "Не удалось загрузить филиал."
-msgstr "Couldn't load the branch."
+msgid "Не удалось загрузить локацию."
+msgstr "Couldn't load the location."
 
 msgid "Не удалось загрузить фото. Выберите файл ещё раз."
 msgstr "I couldn't upload the photo. Select the file again."
@@ -2918,8 +2918,8 @@ msgstr "There's no access to this section."
 msgid "Нет доступного адресата"
 msgstr "There is no available addressee"
 
-msgid "Нет доступных филиалов."
-msgstr "There are no branches available."
+msgid "Нет доступных локаций."
+msgstr "There are no locations available."
 
 msgid "Нет подтверждения сохранения. Повторите запрос с тем же ключом."
 msgstr "There's no confirmation of saving. Repeat the request with the same key."
@@ -2963,8 +2963,8 @@ msgstr "A new campaign"
 msgid "Новая категория"
 msgstr "New category"
 
-msgid "Новая организация"
-msgstr "New organization"
+msgid "Новая компания"
+msgstr "New company"
 
 msgid "Новая продажа"
 msgstr "New sale"
@@ -3080,11 +3080,11 @@ msgstr "Logo handling..."
 msgid "Обработка фотографии…"
 msgstr "Photography processing..."
 
-msgid "Объект недоступен в выбранном филиале"
-msgstr "The object is not available in the selected branch"
+msgid "Объект недоступен в выбранной локации"
+msgstr "The object is not available in the selected location"
 
-msgid "Объект недоступен в выбранном филиале."
-msgstr "The object is not available in the selected branch."
+msgid "Объект недоступен в выбранной локации."
+msgstr "The object is not available in the selected location."
 
 msgid "Объект недоступен."
 msgstr "Subject inaccessible."
@@ -3251,17 +3251,17 @@ msgstr "Publish"
 msgid "Опубликовать изменения"
 msgstr "Publish changes"
 
-msgid "Организации"
-msgstr "Organizations"
+msgid "Компании"
+msgstr "Companies"
 
-msgid "Организации не найдены"
-msgstr "Organizations not found"
+msgid "Компании не найдены"
+msgstr "Companies not found"
 
-msgid "Организация"
-msgstr "Organization"
+msgid "Компания"
+msgstr "Company"
 
-msgid "Организация и филиалы"
-msgstr "Organization and branches"
+msgid "Компания и локации"
+msgstr "Company and locations"
 
 msgid "Основание"
 msgstr "Reason"
@@ -3368,8 +3368,8 @@ msgstr "Open payment"
 msgid "Открыть опубликованный сайт"
 msgstr "Open a published website"
 
-msgid "Открыть организацию"
-msgstr "Open the organization"
+msgid "Открыть компанию"
+msgstr "Open the company"
 
 msgid "Открыть платёж и обновить состояние"
 msgstr "Open payment and update the status"
@@ -3524,8 +3524,8 @@ msgstr "Send out..."
 msgid "Отправляется"
 msgstr "Sending"
 
-msgid "Отчёт по филиалу"
-msgstr "Branch report"
+msgid "Отчёт по локации"
+msgstr "Location report"
 
 msgid "Оформить возврат"
 msgstr "Get a refund"
@@ -3569,14 +3569,14 @@ msgstr "Password"
 msgid "Первая страница"
 msgstr "First page page page"
 
-msgid "Первый вид выбора филиала"
-msgstr "The first type of branch selection"
+msgid "Первый вид выбора локации"
+msgstr "The first type of location selection"
 
-msgid "Первый филиал"
-msgstr "First branch"
+msgid "Первая локация"
+msgstr "First location"
 
-msgid "Передавать конверсии в Метрику организации после согласия клиента"
-msgstr "Transfer conversions to an organization’s metric after the customer’s consent"
+msgid "Передавать конверсии в Метрику компании после согласия клиента"
+msgstr "Transfer conversions to an company’s metric after the customer’s consent"
 
 msgid "Передано оператору"
 msgstr "Transmitted to the operator"
@@ -3746,8 +3746,8 @@ msgstr "By default"
 msgid "По услуге"
 msgstr "By service"
 
-msgid "По филиалам"
-msgstr "By branch"
+msgid "По локациям"
+msgstr "By location"
 
 msgid "По числу повторов"
 msgstr "By number of repeats"
@@ -3788,8 +3788,8 @@ msgstr "Use a repeat template"
 msgid "Подарочный сертификат"
 msgstr "Gift certificate"
 
-msgid "Подбор «Любой специалист» в отдельных филиалах"
-msgstr "Selection of \"Any specialist\" in individual branches"
+msgid "Подбор «Любой специалист» в отдельных локациях"
+msgstr "Selection of \"Any specialist\" in individual locations"
 
 msgid "Подготовить файл"
 msgstr "Prepare the file"
@@ -3824,8 +3824,8 @@ msgstr "Connect group classes for this scenario."
 msgid "Подключить магазин"
 msgstr "Connect the store"
 
-msgid "Подключить организацию"
-msgstr "Connect organization"
+msgid "Подключить компанию"
+msgstr "Connect company"
 
 msgid "Подобрать время"
 msgstr "Find a time"
@@ -3932,8 +3932,8 @@ msgstr "Looking for a customer by name"
 msgid "Поиск окон"
 msgstr "Find available slots"
 
-msgid "Поиск организации"
-msgstr "Search for organization"
+msgid "Поиск компании"
+msgstr "Search for company"
 
 msgid "Поиск по имени"
 msgstr "Searching for a name"
@@ -3953,8 +3953,8 @@ msgstr "There are no forms available yet."
 msgid "Пока нет опубликованных версий."
 msgstr "There are no published versions yet."
 
-msgid "Пока нет подключённых организаций."
-msgstr "There are no connected organizations yet."
+msgid "Пока нет подключённых компаний."
+msgstr "There are no connected companies yet."
 
 msgid "Пока нет событий с согласием на аналитику."
 msgstr "There is no agreement on analytics yet."
@@ -4394,8 +4394,8 @@ msgstr "Check your local time on these dates: %{value1}."
 msgid "Проверьте название категории записи."
 msgstr "Check the appointment category name."
 
-msgid "Проверьте название, адрес, тип и филиалы формы."
-msgstr "Check the name, address, type and branches of the form."
+msgid "Проверьте название, адрес, тип и локации формы."
+msgstr "Check the name, address, type and locations of the form."
 
 msgid "Проверьте обязательные поля и формат данных"
 msgstr "Check the mandatory fields and data format"
@@ -4544,7 +4544,7 @@ msgstr "Working day"
 msgid "Рабочий день сотрудника будет отменён."
 msgstr "The employee’s working day will be cancelled."
 
-msgid "Рабочий кабинет — Ritmica"
+msgid "Панель управления — Ritmica"
 msgstr "Ritmica workspace"
 
 msgid "Рабочий телефон"
@@ -4559,8 +4559,8 @@ msgstr "Deploy or fold the menu"
 msgid "Раздел записи"
 msgstr "Booking section"
 
-msgid "Раздел или филиал недоступен."
-msgstr "Section or branch is unavailable."
+msgid "Раздел или локация недоступны."
+msgstr "Section or location is unavailable."
 
 msgid "Раздел настроек"
 msgstr "Settings section"
@@ -4886,8 +4886,8 @@ msgstr "Flexible order"
 msgid "Свободных окон нет."
 msgstr "There are no free windows."
 
-msgid "Сводка организации"
-msgstr "Organization overview"
+msgid "Сводка компании"
+msgstr "Company overview"
 
 msgid "Своя кнопка сайта"
 msgstr "Your own website button"
@@ -5096,8 +5096,8 @@ msgstr "Change filters without saving changes?"
 msgid "Сменить начальный пароль?"
 msgstr "Change the initial password?"
 
-msgid "Сменить организацию"
-msgstr "Switch organization"
+msgid "Сменить компанию"
+msgstr "Switch company"
 
 msgid "Сменить пароль"
 msgstr "Change the password"
@@ -5114,8 +5114,8 @@ msgstr "First, select the staff member."
 msgid "Сначала дата"
 msgstr "Date first"
 
-msgid "Сначала назначьте исполнителю услугу в этом филиале."
-msgstr "First, assign the contractor a service in this branch."
+msgid "Сначала назначьте исполнителю услугу в этой локации."
+msgstr "First, assign the contractor a service in this location."
 
 msgid "Сначала настройте подключение."
 msgstr "Set up the connection first."
@@ -5402,8 +5402,8 @@ msgstr "Debited"
 msgid "Список"
 msgstr "List"
 
-msgid "Список и карта филиалов"
-msgstr "List and map of branches"
+msgid "Список и карта локаций"
+msgstr "List and map of locations"
 
 msgid "Список по датам"
 msgstr "Date list"
@@ -5507,8 +5507,8 @@ msgstr "Saturday"
 msgid "Сумма"
 msgstr "Sum"
 
-msgid "Сумма в филиале"
-msgstr "Amount at the branch"
+msgid "Сумма в локации"
+msgstr "Amount at the location"
 
 msgid "Сумма зачёта, %{currency}"
 msgstr "Credit amount, %{currency}"
@@ -5630,8 +5630,8 @@ msgstr "Dark"
 msgid "У"
 msgstr "At"
 
-msgid "У вас пока нет доступных организаций. Чтобы подключиться, откройте ссылку из рабочего приглашения."
-msgstr "You don't have any organizations available yet. To connect, open a link from your work invitation."
+msgid "У вас пока нет доступных компаний. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr "You don't have any companies available yet. To connect, open a link from your work invitation."
 
 msgid "У клиента не найдены согласия для отправки уведомлений"
 msgstr "This client has no recorded consent for notifications"
@@ -5717,8 +5717,8 @@ msgstr "Specify the date, time, interval from 1 to 52 weeks and from 1 to 104 re
 msgid "Укажите каждую дату один раз."
 msgstr "Specify each date once."
 
-msgid "Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту."
-msgstr "Specify the coordinates of each branch of the form so that visitors can open the map."
+msgid "Укажите координаты каждой локации формы, чтобы посетители могли открыть карту."
+msgstr "Specify the coordinates of each location of the form so that visitors can open the map."
 
 msgid "Укажите корректную дату."
 msgstr "Give me the correct date."
@@ -5858,26 +5858,26 @@ msgstr "February"
 msgid "Фиксированный выбор"
 msgstr "Fixed choice"
 
-msgid "Филиал"
-msgstr "Branch"
+msgid "Локация"
+msgstr "Location"
 
-msgid "Филиал «"
-msgstr "Branch \""
+msgid "Локация «"
+msgstr "Location \""
 
-msgid "Филиал пока не добавлен"
-msgstr "Branch not yet added"
+msgid "Локация пока не добавлен"
+msgstr "Location not yet added"
 
-msgid "Филиалы"
-msgstr "Branches"
+msgid "Локации"
+msgstr "Locations"
 
-msgid "Филиалы в сводке: %{value1}"
-msgstr "Branches included: %{value1}"
+msgid "Локации в сводке: %{value1}"
+msgstr "Locations included: %{value1}"
 
-msgid "Филиалы недоступны"
-msgstr "Branches inaccessible"
+msgid "Локации недоступны"
+msgstr "Locations inaccessible"
 
-msgid "Филиалы формы"
-msgstr "Branches of form"
+msgid "Локации формы"
+msgstr "Locations of form"
 
 msgid "Фильтры"
 msgstr "Filters"
@@ -6188,8 +6188,8 @@ msgstr "December"
 msgid "декабря"
 msgstr "December"
 
-msgid "для клиента филиала."
-msgstr "for a branch client."
+msgid "для клиента локации."
+msgstr "for a location client."
 
 msgid "дн."
 msgstr "days"
@@ -6428,7 +6428,7 @@ msgstr "Maximum %{limit} characters."
 msgid "Ожидает проверки"
 msgstr "Waiting for a check"
 
-msgid "Опубликуйте услуги и специалистов для филиалов этой формы."
+msgid "Опубликуйте услуги и специалистов для локаций этой формы."
 msgstr "Publish services and specialists for affiliates of this form."
 
 msgid "Основной адрес изменился. Откройте актуальные данные."
@@ -6524,14 +6524,14 @@ msgstr ""
 msgid "Создать абонемент"
 msgstr "Create membership pass"
 
-msgid "Управление организацией"
-msgstr "Manage organization"
+msgid "Управление компанией"
+msgstr "Manage company"
 
-msgid "Организация, %{name}"
-msgstr "Organization, %{name}"
+msgid "Компания, %{name}"
+msgstr "Company, %{name}"
 
-msgid "В филиал, %{name}"
-msgstr "Back to branch, %{name}"
+msgid "В локация, %{name}"
+msgstr "Back to location, %{name}"
 
 msgid "Виды сертификатов"
 msgstr "Certificate types"
@@ -6539,8 +6539,8 @@ msgstr "Certificate types"
 msgid "Виды абонементов"
 msgstr "Pass types"
 
-msgid "Настроить в организации"
-msgstr "Manage in organization"
+msgid "Настроить в компании"
+msgstr "Manage in company"
 
 msgid "Выбор рабочего пространства, %{name}"
 msgstr "Switch workspace, %{name}"
@@ -6548,54 +6548,54 @@ msgstr "Switch workspace, %{name}"
 msgid "Действует по (%{zone})"
 msgstr "Valid through (%{zone})"
 
-msgid "Настройки филиала"
-msgstr "Branch settings"
+msgid "Настройки локации"
+msgstr "Location settings"
 
 msgid "Сводка"
 msgstr "Overview"
 
-msgid "Филиал, %{name}"
-msgstr "Branch, %{name}"
+msgid "Локация, %{name}"
+msgstr "Location, %{name}"
 
-msgid "Сначала добавьте филиал."
-msgstr "Add a branch first."
+msgid "Сначала добавьте локацию."
+msgstr "Add a location first."
 
-msgid "В филиале пока нет сотрудников."
-msgstr "This branch has no staff yet."
+msgid "В локации пока нет сотрудников."
+msgstr "This location has no staff yet."
 
 msgid "Настроить команду"
 msgstr "Set up the team"
 
-msgid "Попросите владельца назначить сотрудника в филиал."
-msgstr "Ask the owner to assign staff to this branch."
+msgid "Попросите владельца назначить сотрудника в локацию."
+msgstr "Ask the owner to assign staff to this location."
 
-msgid "К настройкам филиала"
-msgstr "Back to branch settings"
+msgid "К настройкам локации"
+msgstr "Back to location settings"
 
-msgid "Рабочий кабинет"
-msgstr "Workspace"
+msgid "Панель управления"
+msgstr "Management panel"
 
-msgid "В рабочий кабинет"
-msgstr "Open workspace"
+msgid "В панель управления"
+msgstr "Go to the management panel"
 
-msgid "У вас пока нет доступных организаций или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения."
-msgstr "You have no available organizations or branches yet. Open your workplace invitation link to get access."
+msgid "У вас пока нет доступных компаний или локаций. Чтобы подключиться, откройте ссылку из рабочего приглашения."
+msgstr "You have no available companies or locations yet. Open your workplace invitation link to get access."
 
-msgid "Организации и филиалы"
-msgstr "Organizations and branches"
+msgid "Компании и локации"
+msgstr "Companies and locations"
 
-msgid "Профиль организации"
-msgstr "Organization profile"
+msgid "Профиль компании"
+msgstr "Company profile"
 
-msgid "Добавить организацию"
-msgstr "Add organization"
+msgid "Добавить компанию"
+msgstr "Add company"
 
 msgid "Кабинет оператора"
 msgstr "Operator workspace"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:190
-msgid "В этом филиале, %{minutes} мин."
-msgstr "At this branch, %{minutes} min"
+msgid "В этой локации, %{minutes} мин."
+msgstr "At this location, %{minutes} min"
 
 #: lib/ritmica_web/live/studio/studio_live.ex:295
 msgid "Данные изменились. Обновите страницу и проверьте изменения перед сохранением."
@@ -6606,16 +6606,16 @@ msgid "Длительность по умолчанию, мин"
 msgstr "Default duration, min"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:158
-msgid "Добавьте филиал в организации, чтобы настроить цены и доступность услуг."
-msgstr "Add a branch to the organization to set service prices and availability."
+msgid "Добавьте локацию в компании, чтобы настроить цены и доступность услуг."
+msgstr "Add a location to the company to set service prices and availability."
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:186
-msgid "Из каталога организации, %{category}, %{minutes} мин. по умолчанию"
-msgstr "From the organization catalog, %{category}, %{minutes} min by default"
+msgid "Из каталога компании, %{category}, %{minutes} мин. по умолчанию"
+msgstr "From the company catalog, %{category}, %{minutes} min by default"
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:6
-msgid "Команда организации"
-msgstr "Organization team"
+msgid "Команда компании"
+msgstr "Company team"
 
 #: lib/ritmica_web/live/studio/studio_live.ex:300
 msgid "Модуль отключён."
@@ -6626,16 +6626,16 @@ msgid "Назначения или записи изменились. Прове
 msgstr "Assignments or appointments have changed. Review them before confirming."
 
 #: lib/ritmica_web/live/studio/assignment_editor.ex:23
-msgid "Назначения по филиалам"
-msgstr "Branch assignments"
+msgid "Назначения по локациям"
+msgstr "Location assignments"
 
 #: lib/ritmica_web/live/studio/editor.ex:64
 msgid "Подтвердить назначения"
 msgstr "Confirm assignments"
 
 #: lib/ritmica_web/live/studio/assignment_editor.ex:45
-msgid "Подтверждение изменит доступность для новых записей. Уже созданные записи сохранятся. После повторного назначения онлайн-запись можно включить в филиале."
-msgstr "Confirming changes availability for new bookings. Existing bookings stay in place. After reassignment, online booking can be enabled at the branch."
+msgid "Подтверждение изменит доступность для новых записей. Уже созданные записи сохранятся. После повторного назначения онлайн-запись можно включить в локации."
+msgstr "Confirming changes availability for new bookings. Existing bookings stay in place. After reassignment, online booking can be enabled at the location."
 
 #: lib/ritmica_web/live/studio/studio_live.html.heex:19
 #: lib/ritmica_web/live/studio/studio_live.html.heex:88
@@ -6659,33 +6659,33 @@ msgid "Проверить изменения"
 msgstr "Review changes"
 
 #: lib/ritmica_web/live/studio/team_section.html.heex:25
-msgid "Редактировать профиль в организации"
-msgstr "Edit profile in the organization"
+msgid "Редактировать профиль в компании"
+msgstr "Edit profile in the company"
 
 #: lib/ritmica_web/live/studio/rules_section.html.heex:25
-msgid "Управлять правилами оплаты в организации"
-msgstr "Manage payment rules in the organization"
+msgid "Управлять правилами оплаты в компании"
+msgstr "Manage payment rules in the company"
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:11
-msgid "Управлять профилем в организации"
-msgstr "Manage profile in the organization"
+msgid "Управлять профилем в компании"
+msgstr "Manage profile in the company"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:157
-msgid "Управлять услугами в организации"
-msgstr "Manage services in the organization"
+msgid "Управлять услугами в компании"
+msgstr "Manage services in the company"
 
 #: lib/ritmica_web/live/studio/catalog_section.html.heex:121
-msgid "Цены и доступность в филиале «%{branch}»"
-msgstr "Prices and availability, %{branch}"
+msgid "Цены и доступность в локации «%{branch}»"
+msgstr "Prices and availability, %{location}"
 
-msgid "Открыть в филиале"
-msgstr "Open in branch"
+msgid "Открыть в локации"
+msgstr "Open in location"
 
-msgid "К записям организации"
-msgstr "Back to organization bookings"
+msgid "К записям компании"
+msgstr "Back to company bookings"
 
-msgid "К клиентам организации"
-msgstr "Back to organization customers"
+msgid "К клиентам компании"
+msgstr "Back to company customers"
 
 msgid "Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней."
 msgstr "Check the filters and date range. Enter both dates and select up to 366 days."
@@ -6726,17 +6726,17 @@ msgstr "History by phone number"
 msgid "К истории по телефону"
 msgstr "Back to history by phone number"
 
-msgid "Выдача клиенту по условиям организации. Использование только в этом филиале."
-msgstr "Issue on organization terms for use at this branch."
+msgid "Выдача клиенту по условиям компании. Использование только в этой локации."
+msgstr "Issue on company terms for use at this location."
 
-msgid "В организации пока нет подходящих видов для выдачи."
-msgstr "This organization has no eligible types to issue yet."
+msgid "В компании пока нет подходящих видов для выдачи."
+msgstr "This company has no eligible types to issue yet."
 
 msgid "Ручная выдача без приёма оплаты."
 msgstr "Manual issue without collecting payment."
 
-msgid "Филиал выдачи и использования"
-msgstr "Issuing and eligible branch"
+msgid "Локация выдачи и использования"
+msgstr "Issuing and eligible location"
 
 msgid "Оформил"
 msgstr "Issued by"
@@ -6765,17 +6765,17 @@ msgstr "On late cancellation"
 msgid "При неявке"
 msgstr "On no-show"
 
-msgid "Филиал визита №"
-msgstr "Visit branch #"
+msgid "Локация визита №"
+msgstr "Visit location #"
 
-msgid "Аналитика организации"
-msgstr "Organization analytics"
+msgid "Аналитика компании"
+msgstr "Company analytics"
 
 msgid "Аналитика сотрудников"
 msgstr "Staff analytics"
 
-msgid "Показатели сотрудников по филиалам"
-msgstr "Staff performance by branch"
+msgid "Показатели сотрудников по локациям"
+msgstr "Staff performance by location"
 
 msgid "Нет сотрудников по выбранным фильтрам."
 msgstr "No staff match the selected filters."
@@ -6786,8 +6786,8 @@ msgstr "Open analytics"
 msgid "Сменить"
 msgstr "Switch"
 
-msgid "Настройки организации"
-msgstr "Organization settings"
+msgid "Настройки компании"
+msgstr "Company settings"
 
 msgid "По неделям"
 msgstr "By week"
@@ -6819,8 +6819,8 @@ msgstr "Rows per page"
 msgid "Страница %{n}"
 msgstr "Page %{n}"
 
-msgid "По филиалу"
-msgstr "Branch"
+msgid "По локации"
+msgstr "Location"
 
 msgid "Больше визитов"
 msgstr "Most visits"
@@ -6873,8 +6873,8 @@ msgstr "Back to campaign"
 msgid "К списку скидок"
 msgstr "Back to discounts"
 
-msgid "Создать филиал"
-msgstr "Create branch"
+msgid "Создать локацию"
+msgstr "Create location"
 
 msgid "Паго-Паго"
 msgstr "Pago Pago"
@@ -6996,14 +6996,14 @@ msgstr "Move category %{name}"
 msgid "Потяните для перемещения или используйте Alt + ↑ / ↓"
 msgstr "Drag to reorder or use Alt + ↑ / ↓"
 
-msgid "Изменять настройки филиала"
-msgstr "Edit branch settings"
+msgid "Изменять настройки локации"
+msgstr "Edit location settings"
 
-msgid "Управлять общим каталогом услуг при назначении на всю организацию"
-msgstr "Manage the service catalog when assigned organization-wide"
+msgid "Управлять общим каталогом услуг при назначении на всю компанию"
+msgstr "Manage the service catalog when assigned company-wide"
 
-msgid "Каталог и сотрудники филиала"
-msgstr "Branch catalog and staff"
+msgid "Каталог и сотрудники локации"
+msgstr "Location catalog and staff"
 
 msgid "Просматривать клиентов"
 msgstr "View clients"
@@ -7071,11 +7071,11 @@ msgstr "No staff yet."
 msgid "Роли"
 msgstr "Roles"
 
-msgid "Вся организация"
-msgstr "Entire organization"
+msgid "Вся компания"
+msgstr "Entire company"
 
-msgid "Выбранные филиалы"
-msgstr "Selected branches"
+msgid "Выбранные локации"
+msgstr "Selected locations"
 
 msgid "Область роли"
 msgstr "Role scope"
@@ -7110,11 +7110,11 @@ msgstr "Create account"
 msgid "Пригласить"
 msgstr "Invite"
 
-msgid "Отзыв закроет сотруднику доступ к организации."
-msgstr "Revoking access removes this employee from the organization."
+msgid "Отзыв закроет сотруднику доступ к компании."
+msgstr "Revoking access removes this employee from the company."
 
-msgid "Координатор записи"
-msgstr "Booking coordinator"
+msgid "Администратор (запись и клиенты)"
+msgstr "Administrator (bookings and clients)"
 
 msgid "Запись и журнал"
 msgstr "Bookings and calendar"
@@ -7125,8 +7125,8 @@ msgstr "Clients and CRM"
 msgid "Расписание и занятия"
 msgstr "Schedules and classes"
 
-msgid "Филиалы и каталог"
-msgstr "Branches and catalog"
+msgid "Локации и каталог"
+msgstr "Locations and catalog"
 
 msgid "Отчёты и обмен данными"
 msgstr "Reports and data exchange"
@@ -7158,26 +7158,26 @@ msgstr "Check the photo size and format."
 msgid "Без доступа в кабинет"
 msgstr "No workspace access"
 
-msgid "Доступ к филиалам"
-msgstr "Branch access"
+msgid "Доступ к локациям"
+msgstr "Location access"
 
-msgid "Другие филиалы"
-msgstr "Other branches"
+msgid "Другие локации"
+msgstr "Other locations"
 
-msgid "Филиалы для доступа в кабинет"
-msgstr "Branches accessible in the workspace"
+msgid "Локации для доступа в кабинет"
+msgstr "Locations accessible in the workspace"
 
-msgid "Для приглашения по почте оставьте пароль пустым. Если сотрудник уже работает в другой вашей организации, укажите его действующую рабочую почту."
-msgstr "Leave the password blank to send an email invitation. If the employee already works at another organization you own, enter their existing work email."
+msgid "Для приглашения по почте оставьте пароль пустым. Если сотрудник уже работает в другой вашей компании, укажите его действующую рабочую почту."
+msgstr "Leave the password blank to send an email invitation. If the employee already works at another company you own, enter their existing work email."
 
 msgid "Владелец получит приглашение на указанную почту."
 msgstr "The owner will receive an invitation at this email address."
 
-msgid "Подтвердите снятие сотрудника с выбранных филиалов. Уже созданные записи сохранятся."
-msgstr "Confirm removal of the employee from the selected branches. Existing appointments will be retained."
+msgid "Подтвердите снятие сотрудника с выбранных локаций. Уже созданные записи сохранятся."
+msgstr "Confirm removal of the employee from the selected locations. Existing appointments will be retained."
 
-msgid "%{name} исчезнет из активного списка. Доступ к кабинету этой организации будет закрыт. Карточка и история сохранятся."
-msgstr "%{name} will leave the active team and lose access to this organization’s workspace. Their profile and history will be kept."
+msgid "%{name} исчезнет из активного списка. Доступ к кабинету этой компании будет закрыт. Карточка и история сохранятся."
+msgstr "%{name} will leave the active team and lose access to this company’s workspace. Their profile and history will be kept."
 
 msgid "Без доступа"
 msgstr "No access"
@@ -7350,38 +7350,32 @@ msgstr "Custom role"
 msgid "Основа — %{role}"
 msgstr "Based on %{role}"
 
-msgid "Полный доступ к организации и управлению правами."
-msgstr "Full access to the organization and its permissions."
+msgid "Полный доступ к компании и управлению правами."
+msgstr "Full access to the company and its permissions."
 
-msgid "Управление работой назначенных филиалов."
+msgid "Управление работой назначенных локаций."
 msgstr "Manage operations at the assigned locations."
 
-msgid "Работа с клиентами, записями и расписанием."
-msgstr "Work with clients, bookings and schedules."
+msgid "Профиль администратора для работы с клиентами, записями и расписанием."
+msgstr "Administrator profile for clients, bookings and schedules."
 
 msgid "Работа со своими визитами и занятиями."
 msgstr "Work with your own appointments and classes."
 
-msgid "Вход администратора Ritmica"
-msgstr "Ritmica administrator sign-in"
+msgid "Вход администратора платформы"
+msgstr "Platform administrator sign-in"
 
-msgid "Администратор Ritmica"
-msgstr "Ritmica administrator"
+msgid "Администратор платформы"
+msgstr "Platform administrator"
 
-msgid "Владелец организации"
-msgstr "Organization owner"
-
-msgid "Управляющий"
-msgstr "Manager"
-
-msgid "Название для администратора Ritmica"
-msgstr "Name for the Ritmica administrator"
+msgid "Название для администратора платформы"
+msgstr "Name for the platform administrator"
 
 msgid "Поиск по названию"
 msgstr "Search by name"
 
-msgid "Редактировать организацию"
-msgstr "Edit organization"
+msgid "Редактировать компанию"
+msgstr "Edit company"
 
 msgid "Дополнительные сведения"
 msgstr "Additional details"
@@ -7452,8 +7446,8 @@ msgstr "Change subdomain"
 msgid "Задать поддомен"
 msgstr "Set subdomain"
 
-msgid "Поддомен организации"
-msgstr "Organization subdomain"
+msgid "Поддомен компании"
+msgstr "Company subdomain"
 
 msgid "Вернуться к оформлению"
 msgstr "Back to editor"
@@ -7470,8 +7464,8 @@ msgstr "The subdomain is not connected yet. Check its status in address settings
 msgid "Добавьте адрес внешнего сайта в настройках встраивания."
 msgstr "Add the external site in the embed settings."
 
-msgid "Настраивать магазины ЮKassa организации"
-msgstr "Manage the organization’s YooKassa shops"
+msgid "Настраивать магазины ЮKassa компании"
+msgstr "Manage the company’s YooKassa shops"
 
 msgid "Проверить и сохранить"
 msgstr "Verify and save"
@@ -7518,11 +7512,11 @@ msgstr "This shopId is already connected."
 msgid "Перейти в %{name}"
 msgstr "Open %{name}"
 
-msgid "Открыть журнал филиала"
-msgstr "Open branch schedule"
+msgid "Открыть журнал локации"
+msgstr "Open location schedule"
 
-msgid "Панель администратора Ritmica"
-msgstr "Ritmica admin panel"
+msgid "Панель администратора платформы"
+msgstr "Platform administration"
 
 #, elixir-format
 msgid "Отключить модуль «%{name}»?"
@@ -7564,11 +7558,11 @@ msgstr "The service is temporarily unavailable. Try again later."
 msgid "Отменено изменение категории"
 msgstr "Category change undone"
 
-msgid "Отменено изменение филиала"
-msgstr "Branch change undone"
+msgid "Отменено изменение локации"
+msgstr "Location change undone"
 
-msgid "Отменено переименование организации"
-msgstr "Organization rename undone"
+msgid "Отменено переименование компании"
+msgstr "Company rename undone"
 
 msgid "Действие отменено."
 msgstr "Action undone."
@@ -7684,7 +7678,7 @@ msgstr "Move up"
 msgid "Добавьте переход или скройте блок быстрых переходов."
 msgstr "Add a link or hide the quick links section."
 
-msgid "Журнал филиала %{name}"
+msgid "Журнал локации %{name}"
 msgstr "Open the schedule for %{name}"
 
 msgid "На сегодня записей нет."
@@ -7705,8 +7699,8 @@ msgstr "Move down"
 msgid "Показатели дня"
 msgstr "Today's metrics"
 
-msgid "Показатели филиалов"
-msgstr "Branch metrics"
+msgid "Показатели локаций"
+msgstr "Location metrics"
 
 msgid "Сводка за сегодня"
 msgstr "Today's overview"
@@ -7776,16 +7770,16 @@ msgid "Переместить шаг %{name}"
 msgstr "Move step %{name}"
 
 #, elixir-autogen, elixir-format
-msgid "Показывать в филиале: %{name}"
-msgstr "Show in this branch: %{name}"
+msgid "Показывать в локации: %{name}"
+msgstr "Show in this location: %{name}"
 
 #, elixir-autogen, elixir-format
-msgid "Показывать в филиале"
-msgstr "Show in this branch"
+msgid "Показывать в локации"
+msgstr "Show in this location"
 
 #, elixir-autogen, elixir-format
-msgid "Категория скрыта в филиале"
-msgstr "Category hidden in this branch"
+msgid "Категория скрыта в локации"
+msgstr "Category hidden in this location"
 
 msgid "Своя статистика"
 msgstr "View personal statistics"
@@ -7799,23 +7793,23 @@ msgstr "Data access scope"
 msgid "Только свои"
 msgstr "Own records only"
 
-msgid "Назначенные филиалы"
-msgstr "Assigned branches"
+msgid "Назначенные локации"
+msgstr "Assigned locations"
 
 msgid "Записи, занятия, график и статистика доступны по карточке сотрудника, привязанной к его аккаунту."
 msgstr "Appointments, classes, schedules and statistics are limited to the employee profile linked to the account."
 
-msgid "Для работы нужна карточка сотрудника, привязанная к вашему аккаунту. Обратитесь к владельцу организации."
-msgstr "Ask the organization owner to link your account to an employee profile."
+msgid "Для работы нужна карточка сотрудника, привязанная к вашему аккаунту. Обратитесь к владельцу компании."
+msgstr "Ask the company owner to link your account to an employee profile."
 
 msgid "Чтобы увидеть свою статистику, попросите владельца привязать ваш аккаунт к карточке сотрудника."
 msgstr "To view your statistics, ask the owner to link your account to your employee profile."
 
-msgid "Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу организации."
-msgstr "Your role has no workspace sections enabled. Contact the organization owner."
+msgid "Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу компании."
+msgstr "Your role has no workspace sections enabled. Contact the company owner."
 
-msgid "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
-msgstr "You need an active employee profile in an assigned branch. Contact the organization owner."
+msgid "Для работы нужна активная карточка сотрудника в доступной вам локации. Обратитесь к владельцу компании."
+msgstr "You need an active employee profile in an assigned location. Contact the company owner."
 
 msgid "Доля отмен"
 msgstr "Cancellation rate"
@@ -7886,8 +7880,8 @@ msgstr "Schedule mode"
 msgid "Вернуться в расписание"
 msgstr "Return to schedule"
 
-msgid "Открыть расписание филиала"
-msgstr "Open branch schedule"
+msgid "Открыть расписание локации"
+msgstr "Open location schedule"
 
 msgid "Сотрудник и услуга"
 msgstr "Staff member and service"
@@ -7911,8 +7905,8 @@ msgstr "Individual booking"
 msgid "Для выбранных интервалов нет общей услуги."
 msgstr "The selected intervals have no service in common."
 
-msgid "У сотрудника нет назначенных индивидуальных услуг в этом филиале."
-msgstr "This staff member has no individual services assigned at this branch."
+msgid "У сотрудника нет назначенных индивидуальных услуг в этой локации."
+msgstr "This staff member has no individual services assigned at this location."
 
 
 msgid "Любая услуга"
@@ -7939,8 +7933,8 @@ msgstr "Shift cancellation"
 msgid "Посмотреть, какие записи будут отменены"
 msgstr "Preview affected bookings"
 
-msgid "На сколько дней вперёд клиент может записаться. При значении 7 доступны сегодня и следующие семь дней, при 0 — только сегодня. Даты считаются по времени филиала."
-msgstr "How far ahead clients can book. A value of 7 includes today and the next seven days. A value of 0 allows booking for today only. Dates use the branch’s time zone."
+msgid "На сколько дней вперёд клиент может записаться. При значении 7 доступны сегодня и следующие семь дней, при 0 — только сегодня. Даты считаются по времени локации."
+msgstr "How far ahead clients can book. A value of 7 includes today and the next seven days. A value of 0 allows booking for today only. Dates use the location’s time zone."
 
 msgid "Роли и права доступа"
 msgstr "Roles and permissions"
@@ -7957,8 +7951,8 @@ msgstr "How far in advance a visit must be booked. With 60 minutes, clients can 
 msgid "За сколько минут до визита отмена становится поздней. При значении 60 отмена визита на 15:00 считается поздней с 14:00. Для уже созданных записей сохраняется прежний срок."
 msgstr "How long before a visit cancellation becomes late. With 60 minutes, cancelling a 15:00 visit counts as late from 14:00. Existing bookings keep their original deadline."
 
-msgid "Моя организация"
-msgstr "My organization"
+msgid "Моя компания"
+msgstr "My company"
 
 msgid "Каналы продаж"
 msgstr "Sales channels"
@@ -8041,11 +8035,11 @@ msgstr "Director"
 msgid "Ссылка на логотип"
 msgstr "Logo URL"
 
-msgid "Нет доступных филиалов. Обратитесь к администратору."
-msgstr "You have no accessible branches. Contact your administrator."
+msgid "Нет доступных локаций. Обратитесь к администратору."
+msgstr "You have no accessible locations. Contact your administrator."
 
-msgid "Создать организацию"
-msgstr "Create organization"
+msgid "Создать компанию"
+msgstr "Create company"
 
 msgid "Email"
 msgstr "Email"
@@ -8081,8 +8075,8 @@ msgstr "Choose an assigned staff member and enter a capacity greater than zero."
 
 #: lib/ritmica_web/live/groups/date_editor.html.heex:7
 #, elixir-autogen, elixir-format
-msgid "Назначьте услугу исполнителю в этом филиале."
-msgstr "Assign the service to a staff member at this branch."
+msgid "Назначьте услугу исполнителю в этой локации."
+msgstr "Assign the service to a staff member at this location."
 
 #: lib/ritmica_web/live/groups/groups_live.ex:85
 #: lib/ritmica_web/live/groups/session_card.html.heex:95
@@ -8093,13 +8087,13 @@ msgstr "Replace staff member"
 
 #: lib/ritmica_web/live/groups/schedule_editor.html.heex:5
 #, elixir-autogen, elixir-format
-msgid "Назначьте персональную услугу исполнителю в этом филиале, чтобы создать расписание."
-msgstr "Assign a personal service to a staff member at this branch to create a schedule."
+msgid "Назначьте персональную услугу исполнителю в этой локации, чтобы создать расписание."
+msgstr "Assign a personal service to a staff member at this location to create a schedule."
 
 #: lib/ritmica_web/live/groups/schedule_editor.html.heex:6
 #, elixir-autogen, elixir-format
-msgid "Назначьте групповую услугу исполнителю в этом филиале, чтобы создать расписание."
-msgstr "Assign a group service to a staff member at this branch to create a schedule."
+msgid "Назначьте групповую услугу исполнителю в этой локации, чтобы создать расписание."
+msgstr "Assign a group service to a staff member at this location to create a schedule."
 
 #: lib/ritmica_web/live/groups/schedules.html.heex:28
 #, elixir-autogen, elixir-format
@@ -8147,3 +8141,306 @@ msgstr "New staff member —"
 #, elixir-autogen, elixir-format
 msgid "Исполнитель недоступен или дата уже есть в серии: "
 msgstr "The staff member is unavailable or this date is already in the series: "
+
+msgid "Без компании"
+msgstr "No company"
+
+msgid "Без локации"
+msgstr "No location"
+
+msgid "В компании"
+msgstr "In the company"
+
+msgid "В локации"
+msgstr "At the location"
+
+msgid "В скрытую локацию нельзя записаться через сайт или виджет."
+msgstr "A hidden location cannot be booked through the website or widget."
+
+msgid "В этой локации"
+msgstr "At this location"
+
+msgid "Включить в этой локации"
+msgstr "Enable at this location"
+
+msgid "Владельцы"
+msgstr "Owners"
+
+msgid "Владельцы компании"
+msgstr "Company owners"
+
+msgid "Время работы"
+msgstr "Opening hours"
+
+msgid "Все доступные компании уже назначены."
+msgstr "All available companies are already assigned."
+
+msgid "Все компании"
+msgstr "All companies"
+
+msgid "Все услуги локации"
+msgstr "All location services"
+
+msgid "Выберите доступное пространство локации."
+msgstr "Choose an available space at the location."
+
+msgid "Выберите интервал в часы работы локации."
+msgstr "Choose a time within the location's opening hours."
+
+msgid "Выберите компанию"
+msgstr "Choose a company"
+
+msgid "Выберите локацию, чтобы добавить сотрудников."
+msgstr "Choose a location to add staff."
+
+msgid "Групповые"
+msgstr "Group"
+
+msgid "Данные компании"
+msgstr "Company details"
+
+msgid "Данные мастера"
+msgstr "Practitioner details"
+
+msgid "Действие"
+msgstr "Action"
+
+msgid "Действует в локации «%{name}»"
+msgstr "Available at location “%{name}”"
+
+msgid "Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила локации."
+msgstr "Duration determines how long the visit takes. Leave the fields below empty to use the location rules."
+
+msgid "Доступ останется только здесь. Других локаций — %{count}."
+msgstr "Access will remain here only. Other locations: %{count}."
+
+msgid "Доступен в локации «%{name}»"
+msgstr "Available at location “%{name}”"
+
+msgid "Доступна в локации «%{name}»"
+msgstr "Available at location “%{name}”"
+
+msgid "Доступность в локациях"
+msgstr "Location availability"
+
+msgid "Если снять отметку у пространства с режимом «Все услуги», оно перейдёт в режим «Только выбранные» и сохранит остальные услуги локации."
+msgstr "Clearing a space set to “All services” switches it to “Selected only” and keeps the remaining location services."
+
+msgid "Изменение настроек компании"
+msgstr "Change company settings"
+
+msgid "Изменения действуют во всей компании. Отключения в локациях сохранятся."
+msgstr "Changes apply throughout the company. Disabled items at individual locations remain disabled."
+
+msgid "Исполнители в локации"
+msgstr "Performers at the location"
+
+msgid "Компании контрагента"
+msgstr "Counterparty companies"
+
+msgid "Компании пока не назначены."
+msgstr "No companies assigned yet."
+
+msgid "Компания · Команда, расписание по сменам"
+msgstr "Company · Team, shift-based schedule"
+
+msgid "Компания добавлена."
+msgstr "Company added."
+
+msgid "Контактная почта компании"
+msgstr "Company contact email"
+
+msgid "Контактная почта мастера"
+msgstr "Practitioner contact email"
+
+msgid "Контрагенты"
+msgstr "Counterparties"
+
+msgid "Кто"
+msgstr "Who"
+
+msgid "Логотип компании"
+msgstr "Company logo"
+
+msgid "Логотип мастера"
+msgstr "Practitioner logo"
+
+msgid "Локации используют одни условия. Каждая локация может отключить выдачу у себя."
+msgstr "Locations share the same terms. Each location can disable issuance locally."
+
+msgid "Локация выдачи"
+msgstr "Issue location"
+
+msgid "Локация закрыта в этот день"
+msgstr "The location is closed on this day"
+
+msgid "Локация создана."
+msgstr "Location created."
+
+msgid "Локация №%{id}"
+msgstr "Location No. %{id}"
+
+msgid "Магазин компании"
+msgstr "Company payment store"
+
+msgid "Назад к компаниям"
+msgstr "Back to companies"
+
+msgid "Название кабинета мастера"
+msgstr "Practitioner's workspace name"
+
+msgid "Настроить смены"
+msgstr "Set up shifts"
+
+msgid "Настройки компании «%{name}»"
+msgstr "Settings for company “%{name}”"
+
+msgid "Не указано"
+msgstr "Not specified"
+
+msgid "Неприменимо к модели компании"
+msgstr "Not applicable to the company model"
+
+msgid "Общая для всех локаций"
+msgstr "Shared by all locations"
+
+msgid "Общий для всех локаций"
+msgstr "Shared by all locations"
+
+msgid "Объект"
+msgstr "Object"
+
+msgid "Оплата поступит в активный магазин компании."
+msgstr "Payment will go to the company's active payment store."
+
+msgid "Основные данные"
+msgstr "Basic details"
+
+msgid "Оставьте дату пустой, чтобы не ограничивать срок действия."
+msgstr "Leave the date empty for unlimited validity."
+
+msgid "Оставьте список пустым, чтобы категория действовала во всех локациях."
+msgstr "Leave the list empty to make the category available at all locations."
+
+msgid "Отбросить выбранные окна и сменить локацию?"
+msgstr "Discard the selected slots and change location?"
+
+msgid "Отключить в этой локации"
+msgstr "Disable at this location"
+
+msgid "Открыть акции"
+msgstr "Open promotions"
+
+msgid "Открыть файл Excel"
+msgstr "Open Excel file"
+
+msgid "Персональные"
+msgstr "Individual"
+
+msgid "По графику локации"
+msgstr "Based on the location's schedule"
+
+msgid "Подключите активный магазин в настройках компании."
+msgstr "Connect an active payment store in company settings."
+
+msgid "Подтвердите снятие услуги с выбранных локаций"
+msgstr "Confirm removing the service from the selected locations"
+
+msgid "Позиция останется только здесь. Других локаций, которые потеряют доступ, — %{count}."
+msgstr "The item will remain here only. Other locations that will lose access: %{count}."
+
+msgid "Позиция станет общей для текущих и новых локаций. Других локаций сейчас — %{count}."
+msgstr "The item will be shared across existing and new locations. Other locations: %{count}."
+
+msgid "Пока нет локаций."
+msgstr "No locations yet."
+
+msgid "Просмотр клиентов компании"
+msgstr "View company clients"
+
+msgid "Просмотр реестра записей компании"
+msgstr "View company booking register"
+
+msgid "Пространство изменилось. Откройте локацию заново."
+msgstr "The space has changed. Reopen the location."
+
+msgid "Публичный сервер не подтвердил привязку к этой компании."
+msgstr "The public server did not confirm the link to this company."
+
+msgid "Рабочий доступ ограничен назначенными локациями. Права группы «Компания» действуют во всех локациях и требуют соответствующих прав на действия."
+msgstr "Work access is limited to assigned locations. Permissions in the “Company” group apply across locations and require the corresponding action permissions."
+
+msgid "Рабочий телефон компании"
+msgstr "Company business phone"
+
+msgid "Размер скидки будет одинаковым во всех локациях."
+msgstr "The discount will be the same at all locations."
+
+msgid "Сайт и запись"
+msgstr "Website and bookings"
+
+msgid "Сводка локации"
+msgstr "Location summary"
+
+msgid "Свой график"
+msgstr "My schedule"
+
+msgid "Свой фильтр локации"
+msgstr "Custom location filter"
+
+msgid "Скидки на услуги, действующие в этой локации."
+msgstr "Service discounts available at this location."
+
+msgid "Скорректируйте график пространств в пределах часов локации."
+msgstr "Adjust the space schedules within the location's opening hours."
+
+msgid "Слаг локации"
+msgstr "Location slug"
+
+msgid "Сначала отвяжите тип от общих услуг и услуг других локаций."
+msgstr "First unlink the type from shared services and services at other locations."
+
+msgid "Сначала перенесите общие услуги и услуги других локаций в другую категорию."
+msgstr "First move shared services and services at other locations to another category."
+
+msgid "Создать контрагента"
+msgstr "Create counterparty"
+
+msgid "Сотрудники локации"
+msgstr "Location staff"
+
+msgid "Телефон локации"
+msgstr "Location phone"
+
+msgid "Только выбранные"
+msgstr "Selected only"
+
+msgid "Только свои записи в назначенных локациях."
+msgstr "Own bookings only at assigned locations."
+
+msgid "У пользователя уже есть другая роль в этой компании."
+msgstr "The user already has a different role in this company."
+
+msgid "Убрать компанию %{name}"
+msgstr "Remove company %{name}"
+
+msgid "Укажите часы в пределах графика локации."
+msgstr "Specify hours within the location's schedule."
+
+msgid "Управление локациями"
+msgstr "Manage locations"
+
+msgid "Условия станут общими для текущих и новых локаций. Других локаций сейчас — %{count}."
+msgstr "The terms will be shared across existing and new locations. Other locations: %{count}."
+
+msgid "Часовой пояс локации — %{zone}."
+msgstr "Location time zone: %{zone}."
+
+msgid "Часы локации: %{from}–%{to}"
+msgstr "Location hours: %{from}–%{to}"
+
+msgid "Чтобы назначить сотрудника, добавьте его в команду локации."
+msgstr "To assign a staff member, add them to the location's team."
+
+msgid "Это время недоступно. Проверьте часы локации и пересечения."
+msgstr "This time is unavailable. Check location hours and overlapping bookings."

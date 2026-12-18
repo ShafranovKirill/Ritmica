@@ -8,15 +8,15 @@ defmodule Ritmica.Permissions do
 
   @features [
     network_reports: gettext_noop("Просмотр сводной аналитики"),
-    network_customers: gettext_noop("Просмотр клиентов организации"),
-    network_records: gettext_noop("Просмотр реестра записей организации"),
+    network_customers: gettext_noop("Просмотр клиентов компании"),
+    network_records: gettext_noop("Просмотр реестра записей компании"),
     shared_entities: gettext_noop("Управление общими сущностями"),
-    manage_branches: gettext_noop("Управление филиалами"),
-    edit_organization: gettext_noop("Изменение настроек организации"),
-    edit_branch: gettext_noop("Изменять настройки филиала"),
+    manage_branches: gettext_noop("Управление локациями"),
+    edit_organization: gettext_noop("Изменение настроек компании"),
+    edit_branch: gettext_noop("Изменять настройки локации"),
     network_catalog:
-      gettext_noop("Управлять общим каталогом услуг при назначении на всю организацию"),
-    catalog: gettext_noop("Каталог и сотрудники филиала"),
+      gettext_noop("Управлять общим каталогом услуг при назначении на всю компанию"),
+    catalog: gettext_noop("Каталог и сотрудники локации"),
     customers: gettext_noop("Просматривать клиентов"),
     create_customer: gettext_noop("Создавать клиентов"),
     edit_customer: gettext_noop("Редактировать клиентов"),
@@ -38,7 +38,7 @@ defmodule Ritmica.Permissions do
     attendance: gettext_noop("Посещаемость занятий"),
     bulk: gettext_noop("Снятие смен"),
     waitlist: gettext_noop("Лист ожидания и освободившиеся места"),
-    payment_stores: gettext_noop("Настраивать магазины ЮKassa организации"),
+    payment_stores: gettext_noop("Настраивать магазины ЮKassa компании"),
     finance: gettext_noop("Платежи, абонементы и сертификаты"),
     crm: gettext_noop("CRM"),
     reports: gettext_noop("Отчёты"),
@@ -69,14 +69,14 @@ defmodule Ritmica.Permissions do
                       :notifications
                     ]
   @groups [
-    {gettext_noop("Организация"), @organization},
+    {gettext_noop("Компания"), @organization},
     {gettext_noop("Запись и журнал"),
      ~w(journal book reschedule transition visit_comment waitlist publication)a},
     {gettext_noop("Клиенты и CRM"),
      ~w(customers create_customer edit_customer view_contacts consent notes write_notes manage_notes crm)a},
     {gettext_noop("Расписание и занятия"),
      ~w(schedule edit_schedule edit_own_windows groups edit_groups attendance bulk cancel_in_bulk calendar)a},
-    {gettext_noop("Филиалы и каталог"), ~w(catalog network_catalog edit_branch)a},
+    {gettext_noop("Локации и каталог"), ~w(catalog network_catalog edit_branch)a},
     {gettext_noop("Финансы"), ~w(finance payment_stores refund_payments)a},
     {gettext_noop("Уведомления"), ~w(notifications manage_notifications)a},
     {gettext_noop("Отчёты и обмен данными"), ~w(reports personal_stats exchange)a}

@@ -73,11 +73,11 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
     |> Enum.sort()
   end
 
-  defp location(_, nil), do: gettext("Без филиала")
+  defp location(_, nil), do: gettext("Без локации")
 
   defp location(data, id),
     do:
-      Enum.find_value(data.branches, gettext("Филиал №%{id}", id: id), &(&1.id == id && &1.name))
+      Enum.find_value(data.branches, gettext("Локация №%{id}", id: id), &(&1.id == id && &1.name))
 
   defp options_path(data, params, offset) do
     path(data.org.id, data.branch.id, Map.put(params, "object_offset", offset))

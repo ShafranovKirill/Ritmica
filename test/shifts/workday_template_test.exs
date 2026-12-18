@@ -94,7 +94,7 @@ defmodule Ritmica.WorkdayTemplateTest do
     saturday = Date.add(day, 5)
 
     path =
-      "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/work-schedule?view=week&date=#{day}"
+      "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/work-schedule?view=week&date=#{day}"
 
     {:ok, view, _} = live(conn, path)
 
@@ -315,6 +315,6 @@ defmodule Ritmica.WorkdayTemplateTest do
   end
 
   defp work_schedule_path(studio, date) do
-    "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/work-schedule?view=week&date=#{date}"
+    "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/work-schedule?view=week&date=#{date}"
   end
 end

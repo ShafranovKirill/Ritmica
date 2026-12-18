@@ -23,7 +23,7 @@ defmodule RitmicaWeb.OperatorLive do
     do: [
       {"owner_name", gettext("Имя владельца"), "text"},
       {"owner_email", gettext("Почта для входа"), "email"},
-      {"branch_name", gettext("Название филиала"), "text"},
+      {"branch_name", gettext("Название локации"), "text"},
       {"time_zone", gettext("Часовой пояс"), "text"},
       {"branch_address", gettext("Адрес"), "text"}
     ]
@@ -205,7 +205,7 @@ defmodule RitmicaWeb.OperatorLive do
       {:counterparty, "assign-party", {:ok, _}} ->
         {:noreply,
          socket
-         |> put_flash(:info, gettext("Организация добавлена."))
+         |> put_flash(:info, gettext("Компания добавлена."))
          |> push_patch(
            to: counterparty_path(id, socket.assigns.params, %{"tab" => "organizations"})
          )}
@@ -252,7 +252,7 @@ defmodule RitmicaWeb.OperatorLive do
   defp command("start", _, %{assigns: %{live_action: :organizations, actor: actor}} = socket) do
     case Onboarding.start(actor) do
       {:ok, draft} ->
-        path = with_query("/operator/drafts/#{draft.id}", registry_context(socket.assigns.params))
+        path = with_query("/admin/drafts/#{draft.id}", registry_context(socket.assigns.params))
         {:noreply, push_navigate(socket, to: path)}
 
       error ->
@@ -263,7 +263,7 @@ defmodule RitmicaWeb.OperatorLive do
   defp command("search", %{"q" => term}, %{assigns: %{live_action: :organizations}} = socket)
        when is_binary(term) do
     query = if term == "", do: %{}, else: %{q: String.slice(term, 0, 160)}
-    {:noreply, push_patch(socket, to: with_query("/operator", query), replace: true)}
+    {:noreply, push_patch(socket, to: with_query("/admin", query), replace: true)}
   end
 
   defp command(
@@ -457,7 +457,7 @@ defmodule RitmicaWeb.OperatorLive do
           {:noreply,
            socket
            |> assign(pending_branch_undo: token)
-           |> put_flash(:info, gettext("Филиал создан."))
+           |> put_flash(:info, gettext("Локация создана."))
            |> push_patch(to: branch_path(org.id, branch.id, socket.assigns.params))}
 
         error ->
@@ -911,10 +911,10 @@ defmodule RitmicaWeb.OperatorLive do
     do: gettext("Кабинет уже создан по этому подтверждению. Откройте актуальную версию.")
 
   defp error_text(:role_conflict),
-    do: gettext("У пользователя уже есть другая роль в этой организации.")
+    do: gettext("У пользователя уже есть другая роль в этой компании.")
 
   defp error_text(:already_invited),
-    do: gettext("У организации уже есть владелец или приглашение.")
+    do: gettext("У компании уже есть владелец или приглашение.")
 
   defp error_text(_), do: gettext("Проверьте данные операции.")
 
@@ -966,29 +966,29 @@ defmodule RitmicaWeb.OperatorLive do
   defp branch_path(org, branch, params),
     do:
       with_query(
-        "/operator/organizations/#{org}",
+        "/admin/companies/#{org}",
         Map.merge(Map.take(params, ["return_q"]), %{"tab" => "branches", "branch" => branch})
       )
 
   defp organization_tab(id, tab, params) do
     query = params |> Map.take(["return_q"]) |> Map.put("tab", tab)
-    with_query("/operator/organizations/#{id}", query)
+    with_query("/admin/companies/#{id}", query)
   end
 
   defp organization_edit_path(id, params) do
     query = params |> Map.take(["return_q"]) |> Map.merge(%{"tab" => "profile", "edit" => "1"})
-    with_query("/operator/organizations/#{id}", query)
+    with_query("/admin/companies/#{id}", query)
   end
 
   defp counterparties_path(params, query \\ %{}) do
-    with_query("/operator/counterparties", Map.merge(counterparties_list_params(params), query))
+    with_query("/admin/counterparties", Map.merge(counterparties_list_params(params), query))
   end
 
   defp counterparty_path(id, params, query \\ %{}) do
     origin = if params["from"] in ~w(edit view), do: %{"from" => params["from"]}, else: %{}
 
     with_query(
-      "/operator/counterparties/#{id}",
+      "/admin/counterparties/#{id}",
       params |> counterparties_list_params() |> Map.merge(origin) |> Map.merge(query)
     )
   end
@@ -1006,7 +1006,7 @@ defmodule RitmicaWeb.OperatorLive do
     tabs = [
       {"data", gettext("Основные данные")},
       {"business", gettext("Бизнес-реквизиты")},
-      {"organizations", gettext("Организации")}
+      {"organizations", gettext("Компании")}
     ]
 
     if data.editing, do: [List.keyfind(tabs, data.tab, 0)], else: tabs

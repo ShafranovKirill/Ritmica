@@ -23,11 +23,11 @@
           :network_team -> gettext("Сотрудники")
           :network_services -> gettext("Настройки услуг")
           :network_service_categories -> gettext("Категории")
-          :network_branches -> gettext("Филиалы")
+          :network_branches -> gettext("Локации")
           :network_settings -> gettext("Настройки")
           :channel_site -> gettext("Сайт")
           :channel_app -> gettext("Приложение")
-          :network_profile -> gettext("Профиль организации")
+          :network_profile -> gettext("Профиль компании")
           :online_availability -> gettext("Доступное время для онлайн-записи")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
@@ -48,7 +48,7 @@
           <:action :if={@undo_token}><SaladUI.Button.button type="button" variant="outline" phx-click="undo-studio" phx-value-token={@undo_token} class="work-button work-outline">{gettext("Отменить")}</SaladUI.Button.button></:action>
         </RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
           <SaladUI.Button.button
             variant="outline"
             phx-click="retry"

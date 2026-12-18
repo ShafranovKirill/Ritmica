@@ -9,7 +9,7 @@
         options={[{gettext("Все авторы"), ""} | actor_options(page.options.actors)]} />
       <RitmicaWeb.FilterBar.select id="audit-action" name="action" label={gettext("Действие")} value={@params["action"]}
         options={[{gettext("Все действия"), ""} | Enum.map(operations(), &{action_label(&1), &1})]} />
-      <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@params["filter_branch"]} extra_options={[{gettext("Без филиала"), "none"}]} />
+      <RitmicaWeb.FilterBar.branch branches={@data.branches} value={@params["filter_branch"]} extra_options={[{gettext("Без локации"), "none"}]} />
       <RitmicaWeb.FilterBar.select id="audit-type" name="subject_type" label={gettext("Тип объекта")} value={@params["subject_type"]}
         options={[{gettext("Все типы"), ""} | Enum.sort(Enum.map(page.options.types, &{subject_label(&1), &1}))]} />
       <div :if={@params["subject_type"]} class="audit-object">
@@ -47,7 +47,7 @@
       <.link :if={entry.subject_type && (entry.subject || entry.subject_key)} patch={object_path(@data,entry,@params)} class="work-button work-outline">{gettext("История объекта")}</.link>
         <.link
           :if={entry.booking}
-          navigate={"/admin/organizations/#{org.id}/visits/#{entry.booking}"}
+          navigate={"/panel/companies/#{org.id}/visits/#{entry.booking}"}
           class="work-inline-link"
         >
           {gettext("К записи")}
@@ -65,7 +65,7 @@
 <SaladUI.Card.card :if={!@params["record"]} class="work-card admin-card admin-stack audit-feed">
   <p :if={page.rows == []} role="status">{gettext("Операций по выбранным условиям нет.")}</p>
   <div :if={page.rows != []} class="audit-line audit-head" aria-hidden="true">
-    <span>{gettext("Дата и время")}</span><span>{gettext("Кто")}</span><span>{gettext("Действие")}</span><span>{gettext("Объект")}</span><span>{gettext("Филиал")}</span>
+    <span>{gettext("Дата и время")}</span><span>{gettext("Кто")}</span><span>{gettext("Действие")}</span><span>{gettext("Объект")}</span><span>{gettext("Локация")}</span>
   </div>
   <ul class="audit-list">
     <li :for={entry <- page.rows} id={"operation-#{entry.source}-#{entry.id}"}>

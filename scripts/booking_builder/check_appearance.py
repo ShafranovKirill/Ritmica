@@ -20,7 +20,7 @@ address = urlparse(args.origin)
 if address.scheme != "http" or address.hostname not in {"127.0.0.1", "localhost"}:
     parser.error("Use a local acceptance server.")
 fixture = json.loads((args.work / "fixture.json").read_text())
-editor = args.origin + f"/admin/organizations/{fixture['org']}/online-booking?form={fixture['form']}"
+editor = args.origin + f"/panel/companies/{fixture['org']}/online-booking?form={fixture['form']}"
 public = args.origin + fixture["path"]
 
 def contact(view, by_service=False):
@@ -104,7 +104,7 @@ with sync_playwright() as playwright:
         if not session.exists():
             mail = args.work / "owner-code"
             mail.unlink(missing_ok=True)
-            page.goto(args.origin + "/admin/register")
+            page.goto(args.origin + "/panel/register")
             page.get_by_label("Почта").fill("stage3-owner@example.test")
             page.get_by_role("button", name="Получить код").click()
             expect(page.get_by_label("Код подтверждения")).to_be_visible()
@@ -115,8 +115,8 @@ with sync_playwright() as playwright:
             page.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
             page.get_by_role("button", name="Далее", exact=True).click()
             page.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
-            page.locator("form[action='/admin/verify'] button[type=submit], form[action='/admin/verify'] button").first.click()
-            page.wait_for_url("**/admin/**")
+            page.locator("form[action='/panel/verify'] button[type=submit], form[action='/panel/verify'] button").first.click()
+            page.wait_for_url("**/panel/**")
             context.storage_state(path=session)
             session.chmod(0o600)
         page.goto(editor + "&tab=theme")

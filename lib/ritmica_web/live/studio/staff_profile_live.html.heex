@@ -17,7 +17,7 @@
       <SaladUI.AlertDialog.alert_dialog_content builder={builder} id="dismiss-staff-content" phx-hook="StaffDismissFocus" role="alertdialog" aria-modal="true" aria-labelledby="dismiss-heading" class="staff-confirm" phx-window-keydown={Phoenix.LiveView.JS.patch(path(assigns,@tab))} phx-key="Escape">
         <Phoenix.Component.focus_wrap id="dismiss-focus">
         <SaladUI.AlertDialog.alert_dialog_title id="dismiss-heading">{gettext("Уволить сотрудника?")}</SaladUI.AlertDialog.alert_dialog_title>
-        <SaladUI.AlertDialog.alert_dialog_description>{gettext("%{name} исчезнет из активного списка. Доступ к кабинету этой организации будет закрыт. Карточка и история сохранятся.", name: @profile.name)}</SaladUI.AlertDialog.alert_dialog_description>
+        <SaladUI.AlertDialog.alert_dialog_description>{gettext("%{name} исчезнет из активного списка. Доступ к кабинету этой компании будет закрыт. Карточка и история сохранятся.", name: @profile.name)}</SaladUI.AlertDialog.alert_dialog_description>
         <%= case @dismissal_error do %>
           <% {:upcoming, rows} -> %><p role="alert">{gettext("Сначала перенесите или отмените будущие записи, занятия и брони сотрудника.")}</p>
           <ul><li :for={row <- rows}><% branch = Enum.find(@branches,&(&1.id == row.branch_id)) %><% local = DateTime.shift_zone!(row.starts_at,branch.time_zone) %><.link navigate={RitmicaWeb.StudioLive.TeamSection.conflict_path(@org.id,row,to_string(DateTime.to_date(local)))}>{branch.name} {Calendar.strftime(local,"%d.%m.%Y %H:%M")}</.link></li></ul>
@@ -52,7 +52,7 @@
             <div><dt>{gettext("Имя сотрудника")}</dt><dd>{info_value(@profile.name)}</dd></div>
             <div><dt>{gettext("Должность")}</dt><dd>{info_value(@profile.person && @profile.person.position)}</dd></div>
             <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа")}</dd></div>
-            <div><dt>{gettext("Филиалы")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
+            <div><dt>{gettext("Локации")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
             <div><dt>{gettext("Специализация")}</dt><dd>{info_value(@profile.person && @profile.person.specialization)}</dd></div>
             <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
           </dl>
@@ -84,7 +84,7 @@
             path={fn n -> path(assigns, "visits", %{"period" => to_string(@period), "page" => n}) end} more={@content.more} />
         </SaladUI.Card.card>
         <SaladUI.Card.card :if={@tab == "schedule"} class="staff-profile-card work-card">
-          <ul class="staff-profile-rows"><li :for={branch <- @profile.branches}><.link navigate={"/admin/organizations/#{@org.id}/branches/#{branch.id}/work-schedule?staff=#{@profile.person.id}"} class="work-inline-link">{branch.name} {gettext("График работы")}</.link></li></ul>
+          <ul class="staff-profile-rows"><li :for={branch <- @profile.branches}><.link navigate={"/panel/companies/#{@org.id}/locations/#{branch.id}/work-schedule?staff=#{@profile.person.id}"} class="work-inline-link">{branch.name} {gettext("График работы")}</.link></li></ul>
         </SaladUI.Card.card>
       </section>
     </main>

@@ -201,7 +201,7 @@ defmodule RitmicaWeb.VisitFinance do
             <form data-admin-editor data-editor-key={@key} id="visit-finance-link" class="finance-form" phx-submit="link" phx-target={@myself}>
               <p class="work-hint">{gettext("К оплате")} {booking_price(item.balance, currency)}</p>
               <p :for={store <- item.stores} class="work-hint">
-                {gettext("Магазин организации")}: {store.provider} №{store.account_ref}
+                {gettext("Магазин компании")}: {store.provider} №{store.account_ref}
               </p>
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</SaladUI.Button.button>
             </form>

@@ -196,17 +196,17 @@ defmodule RitmicaWeb.ReportsLive do
     ~H"""
     <SaladUI.Card.card id="report-staff" class="work-card admin-card admin-stack">
       <div class="report-heading">
-        <h2>{gettext("Показатели сотрудников по филиалам")}</h2>
+        <h2>{gettext("Показатели сотрудников по локациям")}</h2>
       </div>
       <p :if={@data.content.rows == []} class="work-empty">{gettext("Нет сотрудников по выбранным фильтрам.")}</p>
-      <div :if={@data.content.rows != []} class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели сотрудников по филиалам")}>
+      <div :if={@data.content.rows != []} class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели сотрудников по локациям")}>
         <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="staff-report-rows" rows={@data.content.rows}
           orders={[{"name", gettext("По имени"), &String.downcase(&1.name)}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>
           <RitmicaWeb.DataTable.table>
             <SaladUI.Table.table_header>
               <SaladUI.Table.table_row>
                 <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+                <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Локация")}</SaladUI.Table.table_head>
                 <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
                 <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Завершённые")}</SaladUI.Table.table_head>
                 <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Неявки")}</SaladUI.Table.table_head>
@@ -217,7 +217,7 @@ defmodule RitmicaWeb.ReportsLive do
             <SaladUI.Table.table_body>
               <SaladUI.Table.table_row :for={row <- page_rows} id={"report-performer-#{row.performer_id}-#{row.branch_id}"}>
                 <SaladUI.Table.table_head {%{scope: "row"}}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.name} /></SaladUI.Table.table_head>
-                <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={label_branch(@data, row.branch_id)} /></SaladUI.Table.table_cell>
+                <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={label_branch(@data, row.branch_id)} /></SaladUI.Table.table_cell>
                 <SaladUI.Table.table_cell data-label={gettext("Визиты")}>{total_visits(row)}</SaladUI.Table.table_cell>
                 <SaladUI.Table.table_cell data-label={gettext("Завершённые")}>{Map.get(row.visits, :completed, 0)}</SaladUI.Table.table_cell>
                 <SaladUI.Table.table_cell data-label={gettext("Неявки")}>{Map.get(row.visits, :no_show, 0)}</SaladUI.Table.table_cell>

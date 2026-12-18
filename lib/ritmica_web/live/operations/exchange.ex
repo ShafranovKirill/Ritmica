@@ -129,7 +129,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   defp import_error("validation"), do: gettext("Ошибка проверки полей")
   defp import_error("invalid_phone"), do: gettext("Введите корректный телефон")
   defp import_error("invalid_row"), do: gettext("Проверьте обязательные поля и формат данных")
-  defp import_error("not_found"), do: gettext("Объект недоступен в выбранном филиале")
+  defp import_error("not_found"), do: gettext("Объект недоступен в выбранной локации")
   defp import_error("unavailable"), do: gettext("Время недоступно")
   defp import_error(value), do: value
 
@@ -150,7 +150,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
   defp message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
 
   defp message(:export_too_large),
-    do: gettext("В филиале больше 1000 строк. Файл не подготовлен.")
+    do: gettext("В локации больше 1000 строк. Файл не подготовлен.")
 
   defp message(:invalid_workbook), do: gettext("Выберите корректный файл .xlsx.")
   defp message(:already_imported), do: gettext("Этот файл уже принят от другого пользователя.")

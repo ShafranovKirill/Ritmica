@@ -10,7 +10,7 @@
           <div class="category-summary">
             <strong>{category.name} <RitmicaWeb.SharedItem.badge :if={category.unified} /></strong>
             <span :if={network && length(@data.branches) > 1} class="work-hint">
-              {if category.branch_ids == [], do: gettext("Все филиалы"), else: @data.branches |> Enum.filter(&(&1.id in category.branch_ids)) |> Enum.map_join(", ", & &1.name)}
+              {if category.branch_ids == [], do: gettext("Все локации"), else: @data.branches |> Enum.filter(&(&1.id in category.branch_ids)) |> Enum.map_join(", ", & &1.name)}
             </span>
             <span :if={!network && !category.owner_branch_id && !category.unified} class="work-hint">{gettext("Из сети")}</span>
           </div>
@@ -61,8 +61,8 @@
           sample={value(values, category, "name")} value={value(values, category, "color")} error={errors["color"]} />
         <.field name="internal_description" type="textarea" label={gettext("Внутреннее описание")} value={value(values, category, "internal_description")} error={errors["internal_description"]} />
         <section :if={network && length(@data.branches) > 1} class="service-branch-section" aria-labelledby="category-branches-title">
-          <h3 id="category-branches-title">{gettext("Доступность в филиалах")}</h3>
-          <p class="work-hint" id="category-branches-hint">{gettext("Оставьте список пустым, чтобы категория действовала во всех филиалах.")}</p>
+          <h3 id="category-branches-title">{gettext("Доступность в локациях")}</h3>
+          <p class="work-hint" id="category-branches-hint">{gettext("Оставьте список пустым, чтобы категория действовала во всех локациях.")}</p>
           <% selected = Enum.map(values["locations"] || (category && category.branch_ids) || [], &to_string/1) %>
           <input type="hidden" name="locations[]" value="" />
           <div class="service-branch-options" role="group" aria-labelledby="category-branches-title" aria-describedby="category-branches-hint">

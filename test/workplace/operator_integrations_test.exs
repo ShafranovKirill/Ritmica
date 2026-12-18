@@ -30,7 +30,7 @@ defmodule Ritmica.OperatorIntegrationsTest do
   test "provider drawer shows saved status, separates draft checks and never exposes the saved key" do
     actor = operator()
     conn = work_conn(actor, "integration-status@example.test", "operator")
-    {:ok, view, _} = live(conn, "/operator/integrations")
+    {:ok, view, _} = live(conn, "/admin/integrations")
     assert has_element?(view, "#provider-dadata", "Не настроено")
     assert has_element?(view, "#provider-regru", "Локальный режим")
     view |> element("#configure-dadata") |> render_click()
@@ -74,7 +74,7 @@ defmodule Ritmica.OperatorIntegrationsTest do
     refute render(view) =~ "valid-demo-token"
     assert {:ok, %{"token" => "valid-demo-token"}} = PlatformIntegrations.credentials("dadata")
 
-    {:ok, reopened, _} = live(conn, "/operator/integrations?configure=dadata&tab=status")
+    {:ok, reopened, _} = live(conn, "/admin/integrations?configure=dadata&tab=status")
     assert has_element?(reopened, "#provider-dadata", "Работает")
     assert has_element?(reopened, "#integration-drawer-dadata", "Подключение работает.")
   end

@@ -16,7 +16,7 @@ defmodule RitmicaWeb.DayOverviewLive do
   def available?(%{role: role}), do: role in [:owner, :admin]
   def available?(_), do: false
 
-  def path(org, branch), do: "/admin/organizations/#{org}/branches/#{branch}/day-overview"
+  def path(org, branch), do: "/panel/companies/#{org}/locations/#{branch}/day-overview"
 
   @impl true
   def mount(_, _, socket), do: {:ok, assign(socket, scope: nil, blocks: %{}, tick: nil)}

@@ -567,7 +567,7 @@ defmodule RitmicaWeb.WindowEditor do
 
   defp message(:break), do: gettext("Интервал пересекает перерыв")
 
-  defp message(:branch_closed), do: gettext("Выберите интервал в часы работы филиала.")
+  defp message(:branch_closed), do: gettext("Выберите интервал в часы работы локации.")
 
   defp message(:offer),
     do: gettext("Проверьте назначение услуги. Для точного старта выберите одну услугу.")
@@ -702,7 +702,7 @@ defmodule RitmicaWeb.WindowEditor do
             <SaladUI.Button.button :if={!@batch} id="window-date-trigger" variant="outline" type="button" class="work-button work-outline" aria-haspopup="dialog" phx-click="open-date" phx-target={@myself}>
               <RitmicaWeb.JournalComponents.journal_icon name="calendar-days"/> {RitmicaWeb.JournalComponents.window_date_label(Date.from_iso8601!(@draft["date"]))}
             </SaladUI.Button.button>
-            <p :if={!@batch} class="work-hint">{if @hours, do: gettext("Часы филиала: %{from}–%{to}", from: @hours["from"], to: @hours["to"]), else: gettext("Филиал закрыт в этот день")}</p>
+            <p :if={!@batch} class="work-hint">{if @hours, do: gettext("Часы локации: %{from}–%{to}", from: @hours["from"], to: @hours["to"]), else: gettext("Локация закрыта в этот день")}</p>
             <div :if={!@batch && (@hours || @editing)} class="window-editor-times">
               <AdminFields.field name="w[start]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Начало")} value={@draft["start"]} required/>
               <AdminFields.field :if={@draft["kind"] not in ["exact","group"]} name="w[end]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Конец")} value={@draft["end"]} required/>
@@ -714,7 +714,7 @@ defmodule RitmicaWeb.WindowEditor do
           </div>
           <SaladUI.Card.card :if={@draft["kind"] != "closed"} class="window-editor-section window-service-section">
             <h3>{gettext("Услуга")}</h3>
-            <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этом филиале.")}</p>
+            <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этой локации.")}</p>
             <RitmicaWeb.ServicePicker.picker id="window-service" name="w[service]" value={@service} query_name="w[service_query]" query={@query} categories={@categories} items={@items} shortcuts={@shortcuts}/>
             <AdminFields.field :if={@group} type="number" name="w[capacity]" min="1" label={gettext("Вместимость")} value={@draft["capacity"]} placeholder={gettext("Из карточки занятия")}/>
             <RitmicaWeb.SpaceField.field :if={@group} id="window-space" name="w[space_id]"

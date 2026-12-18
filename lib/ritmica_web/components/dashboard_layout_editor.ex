@@ -201,7 +201,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   defp label("waitlist"), do: gettext("Лист ожидания")
   defp label("metrics"), do: gettext("Показатели дня")
   defp label("statuses"), do: gettext("Визиты по статусам")
-  defp label("branches"), do: gettext("Филиалы")
+  defp label("branches"), do: gettext("Локации")
   defp label("shortcuts"), do: gettext("Быстрые переходы")
   defp label("records"), do: gettext("Записи")
   defp label("customers"), do: gettext("Клиенты")

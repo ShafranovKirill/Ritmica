@@ -48,7 +48,7 @@ defmodule RitmicaWeb.TableLinks do
         {"Расписание", ~w(dates notes history settings spaces add replace),
          [:edit, :add, :replace]},
       service: {"Услуга", ~w(info notes), [:edit, :copy]},
-      branch: {"Филиал", ~w(info notes), [:edit]},
+      branch: {"Локация", ~w(info notes), [:edit]},
       performer:
         {"Сотрудник", ~w(info notes personnel visits services schedule), [:edit, :dismiss]},
       pass: {"Абонемент", ~w(info notes history), []},
@@ -115,7 +115,7 @@ defmodule RitmicaWeb.TableLinks do
     do: NetworkWorkspace.path(org.id, "team/#{id}", b, Map.take(p, ["via"]))
 
   defp route(%{role: :admin} = org, b, :performer, id, p) do
-    base = "/admin/organizations/#{org.id}/branches/#{b}/staff/#{id}"
+    base = "/panel/companies/#{org.id}/locations/#{b}/staff/#{id}"
     if p["via"], do: base <> "?" <> URI.encode_query(Map.take(p, ["via"])), else: base
   end
 

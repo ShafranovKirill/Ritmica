@@ -91,7 +91,7 @@
           <p>{event_label(row.event)} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>
           <p :if={row.reason}>{gettext("Результат:")} {delivery_reason(row.reason)}</p>
-          <.link navigate={"/admin/organizations/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("К записи")}</.link>
+          <.link navigate={"/panel/companies/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">{gettext("К записи")}</.link>
         <% {"wait", row} -> %>
           <p>{gettext("Приглашение из очереди:")} {state(row.status)}</p>
           <p :if={row.recipient}>{gettext("Получатель")} {row.recipient}</p>

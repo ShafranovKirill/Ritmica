@@ -14,7 +14,7 @@ defmodule RitmicaWeb.TodayDashboard do
         <time :if={@data.content && length(Enum.uniq_by(@data.content.branches, & &1.day)) == 1}
           datetime={hd(@data.content.branches).day}>{Calendar.strftime(hd(@data.content.branches).day, "%d.%m.%Y")}</time>
       </div>
-      <p :if={@data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
+      <p :if={@data.branches == []} class="work-empty">{gettext("Нет доступных локаций.")}</p>
       <.live_component :if={@data.content && @data.branches != []} :let={layout}
         module={RitmicaWeb.DashboardLayoutEditor} id="today-layout" actor={@actor} org_id={@data.org.id}>
         <div class="today-sections">
@@ -86,10 +86,10 @@ defmodule RitmicaWeb.TodayDashboard do
 
     ~H"""
     <section class="today-card">
-      <h2>{gettext("По филиалам")}</h2>
-      <div class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели филиалов")}>
+      <h2>{gettext("По локациям")}</h2>
+      <div class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели локаций")}>
         <table id="report-network" class="today-table">
-          <thead><tr><th>{gettext("Филиал")}</th><th>{gettext("Визиты")}</th><th>{gettext("Загрузка")}</th><th>{gettext("Выручка")}</th><th>{gettext("Ближайшая запись")}</th><th>{gettext("Расписание")}</th></tr></thead>
+          <thead><tr><th>{gettext("Локация")}</th><th>{gettext("Визиты")}</th><th>{gettext("Загрузка")}</th><th>{gettext("Выручка")}</th><th>{gettext("Ближайшая запись")}</th><th>{gettext("Расписание")}</th></tr></thead>
           <tbody><tr :for={row <- @data.content.branches}>
             <th scope="row">{@names[row.branch_id]}
               <time :if={@mixed_days?} class="today-branch-day" datetime={row.day}>{Calendar.strftime(row.day, "%d.%m.%Y")}</time>
@@ -102,7 +102,7 @@ defmodule RitmicaWeb.TodayDashboard do
               <time :if={row.next_visit && !RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)}>{row.next_visit.starts_at |> DateTime.shift_zone!(row.time_zone) |> Calendar.strftime("%H:%M")}</time>
               <span :if={!row.next_visit}>{gettext("Нет записей впереди")}</span>
             </td>
-            <td><RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})} aria-label={gettext("Журнал филиала %{name}", name: @names[row.branch_id])} icon="calendar-days" label={gettext("Открыть")} /></td>
+            <td><RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})} aria-label={gettext("Журнал локации %{name}", name: @names[row.branch_id])} icon="calendar-days" label={gettext("Открыть")} /></td>
           </tr></tbody>
         </table>
       </div>

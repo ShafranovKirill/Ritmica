@@ -67,14 +67,14 @@ defmodule RitmicaWeb.FinanceLive do
   def catalog_path(org, kind, branch, params \\ %{}) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
 
-    "/admin/organizations/#{org}/network/loyalty/#{kind}" <>
+    "/panel/companies/#{org}/network/loyalty/#{kind}" <>
       if(map_size(query) == 0, do: "", else: "?" <> URI.encode_query(query))
   end
 
   defp finance_path(org, section, branch, params) do
     query = if branch, do: Map.put(params, "branch", branch), else: params
 
-    "/admin/organizations/#{org}/finance/#{section}" <>
+    "/panel/companies/#{org}/finance/#{section}" <>
       if(map_size(query) == 0, do: "", else: "?" <> URI.encode_query(query))
   end
 
@@ -853,7 +853,7 @@ defmodule RitmicaWeb.FinanceLive do
     <% product = @item[:pass] || @item.certificate %>
     <dl class="finance-summary">
       <div><dt>{gettext("Клиент")}</dt><dd>{@item.customer_name}</dd></div>
-      <div><dt>{gettext("Филиал выдачи")}</dt><dd>{@branch.name}</dd></div>
+      <div><dt>{gettext("Локация выдачи")}</dt><dd>{@branch.name}</dd></div>
       <div :if={product.actor_id}><dt>{gettext("Оформил")}</dt><dd>{@item.author || "№#{product.actor_id}"}</dd></div>
       <%= if pass = @item[:pass] do %>
         <div><dt>{gettext("Доступно посещений")}</dt><dd>{pass.available} {gettext("из")} {pass.total}</dd></div>
@@ -959,11 +959,11 @@ defmodule RitmicaWeb.FinanceLive do
     do: gettext("Проверьте область услуги. Для общего типа сначала сделайте услугу общей.")
 
   def message(:dependent_services),
-    do: gettext("Сначала отвяжите тип от общих услуг и услуг других филиалов.")
+    do: gettext("Сначала отвяжите тип от общих услуг и услуг других локаций.")
 
-  def message(:block_disabled), do: gettext("Модуль отключён для организации.")
+  def message(:block_disabled), do: gettext("Модуль отключён для компании.")
   def message(:forbidden), do: gettext("Нет доступа к этому разделу.")
-  def message(:not_found), do: gettext("Объект недоступен в выбранном филиале.")
+  def message(:not_found), do: gettext("Объект недоступен в выбранной локации.")
   def message(:invalid_filters), do: gettext("Проверьте даты и фильтры.")
 
   def message(:online_payment_required),

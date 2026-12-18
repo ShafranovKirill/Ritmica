@@ -17,9 +17,9 @@
           </SaladUI.Badge.badge>
           <.link
             class="work-inline-link"
-            navigate={"/admin/organizations/#{@data.org.id}/network/settings"}
+            navigate={"/panel/companies/#{@data.org.id}/network/settings"}
           >
-            {gettext("К организации")}
+            {gettext("К компании")}
           </.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
@@ -30,7 +30,7 @@
           <% section = tab(@data, @tab, @live_action)
              adjacent_preview = @data.editor && @data.page && section in ~w(scenario layout fields login theme) %>
           <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioLive.availability_path(@data.org.id, nil)} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
-          <.link :if={@data.editor && @data.page} navigate={"/admin/organizations/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
+          <.link :if={@data.editor && @data.page} navigate={"/panel/companies/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <:title>
@@ -85,12 +85,12 @@
                   <.field name="form[locale]" label={gettext("Основной язык")} type="select" value={@creation["locale"] || "ru"} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
                 </div>
                 <fieldset :if={@data.branches != []} class="admin-form-grid">
-                  <legend>{gettext("Филиалы")}</legend>
+                  <legend>{gettext("Локации")}</legend>
                   <SaladUI.Label.label :for={branch <- @data.branches}>
                     <RitmicaWeb.WorkplaceControls.checkbox name="form[branch_ids][]" value={branch.id} checked={if @creation == %{}, do: length(@data.branches) == 1, else: to_string(branch.id) in List.wrap(@creation["branch_ids"])} />
                     {branch.name}
                   </SaladUI.Label.label>
-                  <p class="work-hint">{gettext("Без выбора доступны все филиалы.")}</p>
+                  <p class="work-hint">{gettext("Без выбора доступны все локации.")}</p>
                 </fieldset>
                 <p :if={@creation_error} class="admin-error" role="alert">{@creation_error}</p>
                 <div class="admin-actions">
@@ -170,14 +170,14 @@
                 {gettext("Сохранение применит тип к черновику. Клиенты увидят новый путь после выпуска.")}
               </p>
               <fieldset :if={@data.branches != []} class="admin-form-grid">
-                <legend>{gettext("Филиалы формы")}</legend>
+                <legend>{gettext("Локации формы")}</legend>
                 <input type="hidden" name="settings[branch_ids][]" value="" />
                 <SaladUI.Label.label :for={branch <- @data.branches}>
                   <RitmicaWeb.WorkplaceControls.checkbox name="settings[branch_ids][]" value={branch.id}
                     checked={to_string(branch.id) in @values["branch_ids"]} />
                   {branch.name}<span :if={branch.address}> {branch.address}</span>
                 </SaladUI.Label.label>
-                <p class="work-hint">{gettext("Без выбора доступны все филиалы.")}</p>
+                <p class="work-hint">{gettext("Без выбора доступны все локации.")}</p>
               </fieldset>
               <p :if={@values["form_type"] == "classic"} class="work-hint">
                 {gettext("Индивидуальная запись: услуга или специалист → время.")}
@@ -217,10 +217,10 @@
                   value={individual["format"]}
                   options={[{gettext("Меню"), "menu"}, {gettext("Пошаговый"), "steps"}, {gettext("Короткий пошаговый"), "short"}]} />
                 <RitmicaWeb.Disclosure.section :if={length(@data.branches) > 1}>
-                  <:title>{gettext("Список и карта филиалов")}</:title>
-                  <.field name="settings[individual][branch_view]" label={gettext("Первый вид выбора филиала")} type="select"
+                  <:title>{gettext("Список и карта локаций")}</:title>
+                  <.field name="settings[individual][branch_view]" label={gettext("Первый вид выбора локации")} type="select"
                     value={individual["branch_view"] || "list"} options={[{gettext("Список"), "list"}, {gettext("Карта"), "map"}]} />
-                  <p class="work-hint">{gettext("Укажите координаты каждого филиала формы, чтобы посетители могли открыть карту.")}</p>
+                  <p class="work-hint">{gettext("Укажите координаты каждой локации формы, чтобы посетители могли открыть карту.")}</p>
                   <fieldset :for={branch <- @data.branches} class="admin-form-grid">
                     <legend>{branch.name}</legend>
                     <% key = to_string(branch.id)
@@ -277,7 +277,7 @@
                 </div>
                 <fieldset class="admin-form-grid">
                   <legend>{gettext("Категории услуг")}</legend>
-                  <p class="work-hint">{gettext("Без выбора доступны все категории филиалов формы.")}</p>
+                  <p class="work-hint">{gettext("Без выбора доступны все категории локаций формы.")}</p>
                   <input type="hidden" name="settings[individual][category_ids][]" value="" />
                   <SaladUI.Label.label :for={{name, id} <- tl(link_options(@data.scenario_catalog, :category))}>
                     <RitmicaWeb.WorkplaceControls.checkbox name="settings[individual][category_ids][]" value={id}
@@ -295,7 +295,7 @@
                   </SaladUI.Label.label>
                 </fieldset>
                 <RitmicaWeb.Disclosure.section :if={length(@data.branches) > 1}>
-                  <:title>{gettext("Подбор «Любой специалист» в отдельных филиалах")}</:title>
+                  <:title>{gettext("Подбор «Любой специалист» в отдельных локациях")}</:title>
                   <fieldset :for={branch <- @data.branches} class="admin-form-grid">
                     <legend>{branch.name}</legend>
                     <% key = to_string(branch.id)
@@ -317,7 +317,7 @@
                       <.field name={prefix <> "[key]"} label={gettext("Путь ссылки")} value={target["key"]} maxlength="63" required={@values["form_type"] == "custom"} />
                       <.field name={prefix <> "[mode]"} label={gettext("Предвыбор")} value={target["mode"]} type="select"
                         options={[{gettext("Предложить"), "suggest"}, {gettext("Только этот вариант"), "fixed"}]} />
-                      <.field name={prefix <> "[branch_id]"} label={gettext("Филиал")} value={target["branch_id"]} type="select"
+                      <.field name={prefix <> "[branch_id]"} label={gettext("Локация")} value={target["branch_id"]} type="select"
                         options={scenario_branch_options(@data.branches)} />
                       <.field name={prefix <> "[service_id]"} label={gettext("Услуга")} value={target["service_id"]} type="select"
                         options={link_options(@data.scenario_catalog, :service)} />
@@ -581,7 +581,7 @@
               </div>
               <.field name="settings[locale]" label={gettext("Основной язык")} type="select" value={@values["locale"]} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
               <.toggle name="settings[analytics_enabled]" label={gettext("Измерять воронку после согласия клиента")} checked={@values["analytics_enabled"]} />
-              <.toggle name="settings[metrica_enabled]" label={gettext("Передавать конверсии в Метрику организации после согласия клиента")} checked={@values["metrica_enabled"]} />
+              <.toggle name="settings[metrica_enabled]" label={gettext("Передавать конверсии в Метрику компании после согласия клиента")} checked={@values["metrica_enabled"]} />
               <.toggle
 
                 name="settings[branding]"
@@ -774,7 +774,7 @@
                 <.field
                   :for={
                     {key, label, source} <- [
-                      {"branch_id", gettext("Филиал"), :branch},
+                      {"branch_id", gettext("Локация"), :branch},
                       {"service_id", gettext("Услуга"), :service},
                       {"performer_id", gettext("Специалист"), :performer}
                     ]

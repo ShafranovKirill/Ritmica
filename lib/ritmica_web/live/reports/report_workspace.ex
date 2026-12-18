@@ -11,8 +11,8 @@ defmodule RitmicaWeb.ReportWorkspace do
 
   defp localized_sections(),
     do: [
-      branch_report: gettext("Отчёт по филиалу"),
-      network_report: gettext("Сводка организации"),
+      branch_report: gettext("Отчёт по локации"),
+      network_report: gettext("Сводка компании"),
       payroll_calculation: gettext("Рассчитать вознаграждение"),
       payroll_rules: gettext("Правила расчёта"),
       payroll_history: gettext("История расчётов")
@@ -61,7 +61,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     do: NetworkWorkspace.path(org, :payroll_rules, branch, params)
 
   def path(org, section, branch, params) do
-    base = "/admin/organizations/#{org}/reports/#{section}"
+    base = "/panel/companies/#{org}/reports/#{section}"
     params = if branch, do: Map.put(params, "branch", branch), else: params
     if map_size(params) == 0, do: base, else: base <> "?" <> Plug.Conn.Query.encode(params)
   end
@@ -171,7 +171,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     if NetworkWorkspace.reports?(org) do
       title =
         if action == :network_analytics,
-          do: gettext("Аналитика организации"),
+          do: gettext("Аналитика компании"),
           else: gettext("Аналитика сотрудников")
 
       {:ok,
@@ -417,12 +417,12 @@ defmodule RitmicaWeb.ReportWorkspace do
   def message(:report_changed),
     do: gettext("Данные изменились во время загрузки. Повторите запрос.")
 
-  def message(:branches_required), do: gettext("Выберите хотя бы один доступный филиал.")
+  def message(:branches_required), do: gettext("Выберите хотя бы одну доступную локацию.")
   def message(:invalid_rule), do: gettext("Выберите правило, действующее весь расчётный период.")
   def message(:invalid_adjustments), do: gettext("Проверьте список премий и штрафов.")
 
   def message(reason) when reason in [:forbidden, :not_found, :block_disabled],
-    do: gettext("Раздел или филиал недоступен.")
+    do: gettext("Раздел или локация недоступны.")
 
   def message(_), do: gettext("Не удалось выполнить запрос. Повторите попытку.")
 
@@ -464,7 +464,7 @@ defmodule RitmicaWeb.ReportWorkspace do
       <main class="work-main admin-main admin-stack report-main">
         <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <.link :if={!@data} navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+        <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         {render_slot(@inner_block)}
       </main>
     </div>
@@ -483,7 +483,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     ~H"""
     <% network = network_report?(@section) %>
     <% available = if network, do: @data.branches != [], else: @branch != nil %>
-    <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
+    <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных локаций.")}</p>
     <FilterBar.form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card">
       <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
       <% {choice, extra_options} = branch_choice(@data, Map.merge(@params, @draft)) %>
@@ -501,7 +501,7 @@ defmodule RitmicaWeb.ReportWorkspace do
         type="hidden" name={key} value={filters[key]} />
       <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
-        {if @section == :payroll_calculation, do: gettext("Выбрать филиал"), else: gettext("Показать")}
+        {if @section == :payroll_calculation, do: gettext("Выбрать локацию"), else: gettext("Показать")}
       </SaladUI.Button.button>
     </FilterBar.form>
     """

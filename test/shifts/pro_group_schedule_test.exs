@@ -43,7 +43,7 @@ defmodule Ritmica.ProGroupScheduleTest do
     person = performer(s)
     shift(s, person)
 
-    %{s: s, p: person, base: "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"}
+    %{s: s, p: person, base: "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"}
   end
 
   test "the unified journal opens the common editor with the clicked trainer and start, then displays the empty group",

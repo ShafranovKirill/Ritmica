@@ -41,7 +41,7 @@ defmodule RitmicaWeb.EntityTrail do
 
   defp next(actor, org, [{kind, path, b, q} | rest]) do
     if is_nil(b) or TableLinks.working?(org, b) do
-      {kind, build(path, Map.merge(q, encode(actor, org.id, rest)))}
+      {kind, build(normalize_path(org.id, path), Map.merge(q, encode(actor, org.id, rest)))}
     else
       next(actor, org, rest)
     end
@@ -98,7 +98,8 @@ defmodule RitmicaWeb.EntityTrail do
   end
 
   defp parse(org, url) when is_integer(org) and is_binary(url) and byte_size(url) < 8192 do
-    root = "/admin/organizations/#{org}/"
+    root = "/panel/companies/#{org}/"
+    url = normalize_path(org, url)
 
     with false <- String.contains?(url, ["#", "\r", "\n"]),
          true <- String.starts_with?(url, root),
@@ -121,6 +122,18 @@ defmodule RitmicaWeb.EntityTrail do
 
   defp parse(_, _), do: nil
 
+  defp normalize_path(org, url) do
+    root = "/admin/organizations/#{org}/"
+
+    if String.starts_with?(url, root) do
+      suffix = String.replace_prefix(url, root, "")
+      suffix = String.replace_prefix(suffix, "branches/", "locations/")
+      "/panel/companies/#{org}/" <> suffix
+    else
+      url
+    end
+  end
+
   defp classify(["crm", section], q)
        when section in ~w(categories segments funnel bonuses loyalty campaigns) do
     if AdminFields.id(q["client_branch"]), do: target(:customer, q["client"], q)
@@ -136,7 +149,7 @@ defmodule RitmicaWeb.EntityTrail do
 
   defp classify(["visits", id], q), do: target(:booking, id, q)
 
-  defp classify(["branches", b, name], q) when name in ~w(groups personal-schedule journal) do
+  defp classify(["locations", b, name], q) when name in ~w(groups personal-schedule journal) do
     if q["record_kind"] in [nil, "personal", "group", "visit"] and
          is_nil(q["record"]) == is_nil(q["record_kind"]) and
          Enum.all?(~w(record series session parent_session), fn k ->

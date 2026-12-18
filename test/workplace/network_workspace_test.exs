@@ -36,7 +36,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert {:ok, sidebar, _} =
              journal
-             |> element("#work-branch-menu a[aria-label='Добавить филиал']")
+             |> element("#work-branch-menu a[aria-label='Добавить локацию']")
              |> render_click()
              |> follow_redirect(conn)
 
@@ -59,14 +59,14 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(sidebar, "#editor-branch-new input[name=name][aria-invalid=true]")
     assert has_element?(sidebar, "#editor-branch-new input[name=address][value='Садовая 42']")
 
-    sidebar |> form("#editor-branch-new", name: "Филиал на Садовой") |> render_submit()
+    sidebar |> form("#editor-branch-new", name: "Локация на Садовой") |> render_submit()
     {:ok, reopened, _} = live(conn, path)
-    assert has_element?(reopened, ".studio-branch-list strong", "Филиал на Садовой")
+    assert has_element?(reopened, ".studio-branch-list strong", "Локация на Садовой")
 
     prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
 
     assert %{address: "Садовая 42"} =
-             Repo.get_by!(Organizations.Branch, [name: "Филиал на Садовой"], prefix: prefix)
+             Repo.get_by!(Organizations.Branch, [name: "Локация на Садовой"], prefix: prefix)
   end
 
   test "application templates and scripts use the shared dropdown component" do
@@ -104,7 +104,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     other_journal = JournalPaths.journal_path(b_id, b.branch.id, %{})
 
     assert {:ok, branch, _} = live(conn, filtered_journal)
-    assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить филиал"]))
+    assert has_element?(branch, ~s(#work-branch-menu a[aria-label="Добавить локацию"]))
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
     assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
@@ -131,7 +131,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
            )
 
     assert has_element?(branch, ~s(button[data-workspace-show="branches"]), "Назад")
-    refute has_element?(branch, "#work-branch-menu a[href='/operator']")
+    refute has_element?(branch, "#work-branch-menu a[href='/admin']")
     render_click(settings_entry)
     assert_redirect(branch, overview)
     assert {:ok, report, _} = live(conn, overview)
@@ -159,11 +159,11 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert {:ok, invalid, _} = live(conn, foreign_filter)
     assert has_element?(invalid, "#today-branches", second.name)
-    refute has_element?(invalid, ~s(#today-branches a[href*="/branches/#{b.branch.id}/journal"]))
+    refute has_element?(invalid, ~s(#today-branches a[href*="/locations/#{b.branch.id}/journal"]))
 
     foreign_source = NetworkWorkspace.path(a_id, :overview, b.branch.id)
     assert {:ok, safe, _} = live(conn, foreign_source)
-    refute has_element?(safe, "header a[href='/admin/organizations/#{a_id}']")
+    refute has_element?(safe, "header a[href='/panel/companies/#{a_id}']")
     assert has_element?(safe, "#report-network tbody tr", second.name)
 
     assert {:ok, _} =
@@ -174,7 +174,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, picker, _} = live(conn, directory)
     refute has_element?(picker, "#report-results")
 
-    refute has_element?(picker, "#work-branch-menu a", "Настройки организации")
+    refute has_element?(picker, "#work-branch-menu a", "Настройки компании")
 
     refute has_element?(picker, "#work-sidebar-nav a", "Сводка")
     refute has_element?(picker, "#work-sidebar-nav summary", "Лояльность")
@@ -291,7 +291,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              settings,
              "#{sidebar} > .work-nav-group:nth-last-child(2) .work-nav-label",
-             "Организация"
+             "Компания"
            )
 
     assert has_element?(
@@ -308,7 +308,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     refute has_element?(settings, "#{sidebar} a", "Общие акции")
 
     for {group, labels} <- [
-          {"Организация", ["Сводная аналитика", "Клиенты", "Реестр записей"]},
+          {"Компания", ["Сводная аналитика", "Клиенты", "Реестр записей"]},
           {"Продвижение",
            ["Онлайн-запись", "Сайт", "Приложение", "Источники и расходы", "Конверсии"]}
         ],
@@ -321,8 +321,8 @@ defmodule Ritmica.NetworkWorkspaceTest do
     end
 
     for {path, label} <- [
-          {profile_path, "Профиль организации"},
-          {branches_path, "Филиалы"},
+          {profile_path, "Профиль компании"},
+          {branches_path, "Локации"},
           {connections_path, "Рекламные подключения"}
         ] do
       assert has_element?(
@@ -343,7 +343,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert {:ok, _} = Organizations.set_blocks(operator.id, org, [])
     {:ok, records, _} = live(conn, records_path)
-    analytics = ~s(#{sidebar} [aria-label="Организация"] .work-nav-children)
+    analytics = ~s(#{sidebar} [aria-label="Компания"] .work-nav-children)
     customers_path = NetworkWorkspace.path(org, :customers, branch)
 
     assert has_element?(
@@ -377,10 +377,10 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              settings,
              "main .studio-settings-grid a",
-             "Профиль организации"
+             "Профиль компании"
            )
 
-    refute has_element?(settings, "main .studio-settings-grid a", "Филиалы")
+    refute has_element?(settings, "main .studio-settings-grid a", "Локации")
 
     assert has_element?(
              settings,
@@ -424,14 +424,14 @@ defmodule Ritmica.NetworkWorkspaceTest do
            )
 
     refute has_element?(catalog, ~s(#{sidebar} [aria-label="Команда"]))
-    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Организация"]))
+    refute has_element?(catalog, ~s(#{sidebar} [aria-label="Компания"]))
     assert has_element?(catalog, ~s(#{sidebar} [aria-label="Настройки"]))
 
     {:ok, policy_settings, _} =
       live(conn, NetworkWorkspace.path(studio.org.id, :settings, studio.branch.id))
 
     assert has_element?(policy_settings, "main .studio-settings-grid a", "Роли и права доступа")
-    refute has_element?(policy_settings, "main .studio-settings-grid a", "Филиалы")
+    refute has_element?(policy_settings, "main .studio-settings-grid a", "Локации")
   end
 
   test "a branch administrator cannot enter or write to the network after following a direct link" do
@@ -448,7 +448,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     refute has_element?(branch, "#work-branch-menu a", second.name)
     refute has_element?(branch, "#work-branch-menu [data-workspace-network]")
     refute has_element?(branch, "#work-branch-menu [data-workspace-show]")
-    refute has_element?(branch, "#work-branch-menu a[href='/operator']")
+    refute has_element?(branch, "#work-branch-menu a[href='/admin']")
 
     assert {:ok, denied, _} =
              live(conn, NetworkWorkspace.path(studio.org.id, :overview, studio.branch.id))
@@ -456,7 +456,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     refute has_element?(denied, "#report-results")
 
     assert render_submit(denied, "filters", %{"branches" => [to_string(second.id)]}) =~
-             "Раздел или филиал недоступен."
+             "Раздел или локация недоступны."
 
     assert {:ok, restricted, _} =
              live(conn, NetworkWorkspace.path(studio.org.id, :branches, studio.branch.id))
