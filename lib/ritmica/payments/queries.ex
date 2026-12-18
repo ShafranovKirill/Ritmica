@@ -310,7 +310,7 @@ defmodule Ritmica.Payments.Queries do
       as: :entry,
       join: a in Attempt,
       on: a.id == e.attempt_id,
-      join: c in Ritmica.Customers.Customer,
+      join: c in Ritmica.Payments.Directory.Customer,
       on: c.id == a.customer_id,
       where:
         e.organization_id == ^member.organization_id and c.branch_id in subquery(branches) and

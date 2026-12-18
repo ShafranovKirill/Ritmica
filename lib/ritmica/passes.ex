@@ -4,8 +4,7 @@ defmodule Ritmica.Passes do
   import Ecto.Changeset, only: [change: 2]
 
   alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
-  alias Ritmica.Catalog.Service
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Payments.Directory.Customer
   alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Jobs}
   alias Ritmica.Command
   alias Ritmica.VisitFacts
@@ -123,11 +122,7 @@ defmodule Ritmica.Passes do
          (is_nil(expiry) or match?(%DateTime{}, expiry)) and
          (is_nil(service) or
             (is_integer(service) and
-               Repo.exists?(
-                 from(s in Service,
-                   where: s.organization_id == ^org and s.id == ^service
-                 )
-               ))) do
+               Ritmica.Catalog.PassTerms.exists?(org, service))) do
       {:ok,
        %{
          "visits" => total,
@@ -259,18 +254,7 @@ defmodule Ritmica.Passes do
 
     ids = Enum.map(selections, & &1.service_id)
 
-    services =
-      from(s in Service, where: s.organization_id == ^org and s.id in ^ids)
-      |> Service.with_terms()
-      |> Repo.all()
-      |> Map.new(fn s ->
-        {s.id,
-         %{
-           allowed:
-             not s.active_pass_only and (is_nil(s.payment_modes) or "pass" in s.payment_modes),
-           types: Service.allowed_pass_types(s)
-         }}
-      end)
+    services = Ritmica.Catalog.PassTerms.for_services(org, ids)
 
     for {pass, branch, type} <-
           Repo.all(

@@ -4,9 +4,9 @@ defmodule Ritmica.CRM do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Customers, Repo}
-  alias Ritmica.Catalog.Service
+  alias Ritmica.CRM.Sources.Service
   alias Ritmica.CRM.{BonusEntry, Category, Discount, Segment}
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.VisitFacts
 
   @stages Ritmica.CRM.Audience.stages()
 
@@ -328,9 +328,15 @@ defmodule Ritmica.CRM do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with :ok <- staff_manager(member),
            true <- valid_text?(reason, 200),
-           {:ok, booking} <- Journal.note_target(member, booking_id),
-           %Booking{status: :completed} <-
-             Repo.one(from(b in Booking, where: b.id == ^booking.id, lock: "FOR NO KEY UPDATE")) do
+           {:ok, id} <- visible_booking(member, booking_id),
+           %{status: :completed} = booking <-
+             Repo.one(
+               from([b] in VisitFacts.scoped_bookings(member),
+                 where: b.id == ^id,
+                 lock: fragment("FOR NO KEY UPDATE OF ?", b),
+                 select: %{id: b.id, customer_id: b.customer_id, status: b.status}
+               )
+             ) do
         entry = %BonusEntry{
           organization_id: org,
           booking_id: booking.id,
@@ -347,7 +353,8 @@ defmodule Ritmica.CRM do
         end
       else
         false -> {:error, :invalid_reason}
-        %Booking{} -> {:error, :visit_not_completed}
+        nil -> {:error, :not_found}
+        %{status: _} -> {:error, :visit_not_completed}
         error -> error
       end
     end)
@@ -392,7 +399,7 @@ defmodule Ritmica.CRM do
       Map.merge(result, %{
         balance: Repo.aggregate(query, :sum, :points) || 0,
         authors: Ritmica.HistoryAuthors.names(member, result.rows),
-        booking_branches: Ritmica.Scheduling.Journal.benefit_booking_branches(member, result.rows)
+        booking_branches: visible_booking_branches(member, result.rows)
       })
     end)
   end
@@ -434,4 +441,24 @@ defmodule Ritmica.CRM do
 
   defdelegate update_segment(actor, org, id, action), to: Ritmica.CRM.Segments, as: :update
   defdelegate funnel(actor, org, branch, params), to: Ritmica.CRM.Funnel, as: :load
+
+  defp visible_booking(member, id) when is_integer(id),
+    do:
+      Access.found(
+        Repo.one(from(b in VisitFacts.scoped_bookings(member), where: b.id == ^id, select: b.id))
+      )
+
+  defp visible_booking(_, _), do: {:error, :not_found}
+
+  defp visible_booking_branches(member, entries) do
+    ids = for %{booking_id: id} <- entries, is_integer(id), do: id
+
+    Repo.all(
+      from(b in VisitFacts.scoped_bookings(member),
+        where: b.id in ^ids,
+        select: {b.id, b.branch_id}
+      )
+    )
+    |> Map.new()
+  end
 end

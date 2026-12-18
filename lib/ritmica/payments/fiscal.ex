@@ -4,7 +4,7 @@ defmodule Ritmica.Payments.Fiscal do
   import Ecto.Changeset, only: [change: 2]
 
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Payments.Directory.Contact, as: Customer
   alias Ritmica.Payments.{Attempt, Queries, Receipt, Share, Store, Transaction, Jobs, YooKassa}
   alias Ritmica.VisitFacts
 

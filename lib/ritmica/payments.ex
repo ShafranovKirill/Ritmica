@@ -44,7 +44,7 @@ defmodule Ritmica.Payments do
     to: Settings
 
   defdelegate cancellation_changeset(policy, attrs), to: Settings
-  defdelegate set_refund_access(actor, org, membership_id, granted), to: Settings
+  defdelegate set_refund_access(actor, org, membership_id, granted), to: Ritmica.Identity
 
   @doc false
   def hold(organization_id, bookings) do
@@ -161,15 +161,15 @@ defmodule Ritmica.Payments do
         on: share.attempt_id == a.id and share.organization_id == a.organization_id,
         join: booking in subquery(VisitFacts.bookings()),
         on: booking.id == share.booking_id and booking.organization_id == a.organization_id,
-        join: page in Ritmica.Publication.Page,
+        join: page in Ritmica.Payments.Directory.Page,
         on:
           page.organization_id == a.organization_id and
             fragment("?->'booking_form'->>'form_id' = ?::text", booking.terms, page.id),
-        left_join: version in Ritmica.Publication.Version,
+        left_join: version in Ritmica.Payments.Directory.Version,
         on:
           version.form_id == page.id and version.organization_id == a.organization_id and
             fragment("?->'booking_form'->>'version_id' = ?::text", booking.terms, version.id),
-        join: org in Ritmica.Organizations.Organization,
+        join: org in Ritmica.Payments.Directory.Organization,
         on: org.id == a.organization_id,
         where: a.reference == ^reference and a.kind == :reserve and not is_nil(page.version_id),
         order_by: share.id,

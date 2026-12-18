@@ -113,4 +113,19 @@ defmodule Ritmica.Payments.Revenue do
   @doc false
   def minor_integer(%Decimal{} = amount), do: Decimal.to_integer(amount)
   def minor_integer(amount) when is_integer(amount), do: amount
+
+  def audience_turnover(member, cur) do
+    from([e, a, _] in Ritmica.Payments.Queries.scoped_cash_entries(member),
+      where: a.customer_id == parent_as(:audience).id and e.currency == ^cur,
+      select:
+        sum(
+          fragment(
+            "CASE WHEN ? = 'refund' THEN -? ELSE ? END",
+            e.kind,
+            e.amount_minor,
+            e.amount_minor
+          )
+        )
+    )
+  end
 end

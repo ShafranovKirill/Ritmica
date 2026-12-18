@@ -52,11 +52,7 @@ defmodule Ritmica.Notes do
 
   # Authorize the local card first. Only the notes query spans linked branch records.
   defp scoped(org, :customer, customer) do
-    links =
-      from(c in Customers.Customer,
-        where: c.organization_id == ^org and c.person_id == ^customer.person_id,
-        select: c.id
-      )
+    links = Customers.person_ids(org, customer.id)
 
     from(n in Note,
       where:
@@ -86,7 +82,7 @@ defmodule Ritmica.Notes do
 
   defp named(query) do
     from(n in query,
-      left_join: a in Ritmica.Identity.Account,
+      left_join: a in Ritmica.Scheduling.Directory.Author,
       on: a.id == n.author_id,
       order_by: [desc: n.id],
       select: %{
@@ -209,8 +205,7 @@ defmodule Ritmica.Notes do
     do: Ritmica.Scheduling.note_target(member, type, id)
 
   defp target(member, type, id) when type in [:pass, :certificate] and is_integer(id) do
-    with {:ok, row} <- Ritmica.Payments.BenefitCard.scoped(member, type, id),
-         do: {:ok, row.product}
+    Ritmica.Payments.BenefitCard.note_target(member, type, id)
   end
 
   defp target(_, _, _), do: {:error, :not_found}

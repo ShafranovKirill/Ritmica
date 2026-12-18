@@ -26,4 +26,5 @@ defmodule Ritmica.Notifications do
   defdelegate delivery_overview(actor, org, filters), to: DeliveryQueries
   defdelegate record(event, booking), to: DeliveryIntent
   defdelegate process(org, id), to: DeliveryAttempt
+  defdelegate campaign_enabled?(org, channel), to: Rules
 end

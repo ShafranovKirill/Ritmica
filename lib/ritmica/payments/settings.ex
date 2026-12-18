@@ -474,23 +474,6 @@ defmodule Ritmica.Payments.Settings do
     end)
   end
 
-  def set_refund_access(actor, org, membership_id, granted) when is_boolean(granted) do
-    Access.run_locked(actor, org, :manage, @write, fn _ ->
-      with {:ok, member} <-
-             Access.found(
-               Repo.get_by(Ritmica.Identity.Membership,
-                 organization_id: org,
-                 id: membership_id,
-                 role: :admin
-               )
-             ),
-           {:ok, member} <- Repo.update(change(member, refund_payments: granted)),
-           {:ok, _} <- Audit.record(actor, org, "membership.refund_access", member.id) do
-        {:ok, member}
-      end
-    end)
-  end
-
   def store(org, id, prefix \\ Repo.organization_prefix() || "public")
 
   def store(org, id, prefix) when is_integer(id),

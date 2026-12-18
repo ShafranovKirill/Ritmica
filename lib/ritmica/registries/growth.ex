@@ -2,8 +2,8 @@ defmodule Ritmica.Registries.Growth do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.Registries.Growth.Connection
-  alias Ritmica.Campaigns.Campaign
-  alias Ritmica.CRM.Segment
+  alias Ritmica.Registries.Growth.Campaign
+  alias Ritmica.Registries.Growth.Segment
 
   def query(member, :segments, _, _) do
     from(s in Segment,

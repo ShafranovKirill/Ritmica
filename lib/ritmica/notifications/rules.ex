@@ -85,4 +85,18 @@ defmodule Ritmica.Notifications.Rules do
        Repo.all(from(r in Rule, where: r.organization_id == ^org, order_by: [r.event, r.channel]))}
     end)
   end
+
+  def campaign_enabled?(org, channel) do
+    case Repo.one(
+           from(r in Rule,
+             where:
+               r.organization_id == ^org and r.event == :campaign and
+                 r.channel == ^channel,
+             lock: "FOR SHARE"
+           )
+         ) do
+      %Rule{enabled: true} -> true
+      _ -> false
+    end
+  end
 end

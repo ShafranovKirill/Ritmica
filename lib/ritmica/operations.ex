@@ -4,8 +4,8 @@ defmodule Ritmica.Operations do
 
   alias Ritmica.{Repo, Scheduling}
   alias Ritmica.Operations.{Delivery, Import}
-  alias Ritmica.Campaigns.Recipient
-  alias Ritmica.Payments.{Attempt, Receipt, Refund}
+  alias Ritmica.Operations.Recipient
+  alias Ritmica.Operations.{Attempt, Receipt, Refund}
 
   def snapshot(now \\ DateTime.utc_now()) do
     %{

@@ -4,7 +4,7 @@ defmodule Ritmica.CRM.AudienceFilters do
 
   alias Ritmica.{Blocks, Permissions, VisitFacts}
 
-  alias Ritmica.Payments.{Pass, Queries}
+  alias Ritmica.CRM.Sources.Pass
 
   def apply(query, member, "pass_status", value) when value in ~w(active ended never) do
     if Permissions.available?(member, :finance) and
@@ -26,19 +26,7 @@ defmodule Ritmica.CRM.AudienceFilters do
         {:error, :forbidden}
 
       true ->
-        total =
-          from([e, a, _] in Queries.scoped_cash_entries(member),
-            where: a.customer_id == parent_as(:audience).id and e.currency == ^cur,
-            select:
-              sum(
-                fragment(
-                  "CASE WHEN ? = 'refund' THEN -? ELSE ? END",
-                  e.kind,
-                  e.amount_minor,
-                  e.amount_minor
-                )
-              )
-          )
+        total = Ritmica.Payments.Revenue.audience_turnover(member, cur)
 
         {:ok,
          where(
@@ -54,7 +42,7 @@ defmodule Ritmica.CRM.AudienceFilters do
     with {:ok, date} <- Date.from_iso8601(value) do
       last =
         from(b in VisitFacts.attended(VisitFacts.scoped_bookings(member)),
-          join: branch in Ritmica.Organizations.Branch,
+          join: branch in Ritmica.CRM.Sources.Branch,
           on: branch.id == b.branch_id,
           where: b.customer_id == parent_as(:audience).id,
           order_by: [desc: b.starts_at, desc: b.id],

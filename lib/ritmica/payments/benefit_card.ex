@@ -27,7 +27,7 @@ defmodule Ritmica.Payments.BenefitCard do
         from(p in schema,
           join: c in subquery(Customers.scoped_customers(member)),
           on: p.customer_id == c.id and p.organization_id == c.organization_id,
-          left_join: a in Ritmica.Identity.Account,
+          left_join: a in Ritmica.Payments.Directory.Author,
           on: a.id == p.actor_id,
           where: p.organization_id == ^member.organization_id and p.id == ^id,
           select: %{product: p, branch_id: c.branch_id, name: c.name, author: a.name}
@@ -42,5 +42,9 @@ defmodule Ritmica.Payments.BenefitCard do
     else
       {:error, :forbidden}
     end
+  end
+
+  def note_target(member, type, id) do
+    with {:ok, row} <- scoped(member, type, id), do: {:ok, %{id: row.product.id}}
   end
 end

@@ -111,6 +111,22 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Payments.Revenue" and op == "audience_turnover/2" and
+          a != "Ritmica.CRM.AudienceFilters" ->
+        false
+
+      b == "Ritmica.Identity" and op == "set_refund_access/4" and a != "Ritmica.Payments" ->
+        false
+
+      b == "Ritmica.Notifications" and op == "campaign_enabled?/2" and a != "Ritmica.Campaigns" ->
+        false
+
+      b == "Ritmica.Payments.BenefitCard" and source != "Money" and a != "Ritmica.Notes" ->
+        false
+
+      b == "Ritmica.Catalog.PassTerms" and a != "Ritmica.Passes" ->
+        false
+
       b == "Ritmica.Customers.Pricing" and
           a not in ~w(Ritmica.CRM Ritmica.Scheduling.BookingAllocation) ->
         false

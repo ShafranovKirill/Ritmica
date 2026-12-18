@@ -3,7 +3,7 @@ defmodule Ritmica.Registries do
   import Ecto.Query
 
   alias Ritmica.{Access, Payroll, Repo}
-  alias Ritmica.Identity.Invitation
+  alias Ritmica.Registries.Invitation
   alias Ritmica.Registries.{Growth, Operations}
 
   @optional %{

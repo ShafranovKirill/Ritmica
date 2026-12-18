@@ -910,4 +910,21 @@ defmodule Ritmica.Identity do
       end
     end)
   end
+
+  def set_refund_access(actor, org, membership_id, granted) when is_boolean(granted) do
+    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
+      with {:ok, member} <-
+             Access.found(
+               Repo.get_by(Membership,
+                 organization_id: org,
+                 id: membership_id,
+                 role: :admin
+               )
+             ),
+           {:ok, member} <- Repo.update(change(member, refund_payments: granted)),
+           {:ok, _} <- Audit.record(actor, org, "membership.refund_access", member.id) do
+        {:ok, member}
+      end
+    end)
+  end
 end

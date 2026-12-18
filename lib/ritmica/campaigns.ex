@@ -7,7 +7,6 @@ defmodule Ritmica.Campaigns do
   alias Ritmica.Campaigns.{Campaign, Recipient}
   alias Ritmica.CRM.Segment
   import Ritmica.Campaigns.Audience
-  alias Ritmica.Notifications.Rule
 
   def list(actor, org) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
@@ -73,7 +72,7 @@ defmodule Ritmica.Campaigns do
               reason =
                 if fingerprint,
                   do: channel_error(org, channel),
-                  else: if(!enabled?(org, channel), do: :channel_disabled)
+                  else: if(!Notifications.campaign_enabled?(org, channel), do: :channel_disabled)
 
               if reason,
                 do: {:error, reason},
@@ -274,10 +273,15 @@ defmodule Ritmica.Campaigns do
     customer = Customers.lock_marketing_contact(row.organization_id, row.customer_id)
 
     reason =
-      if :crm in organization.enabled_blocks && enabled?(row.organization_id, campaign.channel),
-        do:
-          exclusion(customer, campaign.channel, Customers.consent_granted?(customer, "marketing")),
-        else: "channel"
+      if :crm in organization.enabled_blocks &&
+           Notifications.campaign_enabled?(row.organization_id, campaign.channel),
+         do:
+           exclusion(
+             customer,
+             campaign.channel,
+             Customers.consent_granted?(customer, "marketing")
+           ),
+         else: "channel"
 
     if is_nil(reason) do
       message = %{
@@ -324,23 +328,9 @@ defmodule Ritmica.Campaigns do
 
   defp channel_error(org, channel) do
     cond do
-      !enabled?(org, channel) -> :channel_disabled
+      !Notifications.campaign_enabled?(org, channel) -> :channel_disabled
       !Notifications.campaign_channel_available?(org, channel) -> :provider_not_configured
       true -> nil
-    end
-  end
-
-  defp enabled?(org, channel) do
-    case Repo.one(
-           from(r in Rule,
-             where:
-               r.organization_id == ^org and r.event == :campaign and
-                 r.channel == ^channel,
-             lock: "FOR SHARE"
-           )
-         ) do
-      %Rule{enabled: true} -> true
-      _ -> false
     end
   end
 

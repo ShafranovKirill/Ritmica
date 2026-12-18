@@ -91,7 +91,7 @@ defmodule Ritmica.Registries.Finance do
     customers = customer_ids(member, branch)
 
     from(p in Pass,
-      join: person in Ritmica.Customers.Customer,
+      join: person in Ritmica.Payments.Directory.Customer,
       on: person.id == p.customer_id and person.organization_id == p.organization_id,
       where: p.customer_id in subquery(customers),
       select:
@@ -105,7 +105,7 @@ defmodule Ritmica.Registries.Finance do
     customers = customer_ids(member, branch)
 
     from(c in Certificate,
-      join: person in Ritmica.Customers.Customer,
+      join: person in Ritmica.Payments.Directory.Customer,
       on: person.id == c.customer_id and person.organization_id == c.organization_id,
       where: c.customer_id in subquery(customers),
       select:

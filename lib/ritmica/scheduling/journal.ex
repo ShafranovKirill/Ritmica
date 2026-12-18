@@ -6,7 +6,7 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Scheduling.Directory.Performer
   alias Ritmica.Customers
   alias Ritmica.Scheduling.Directory.Customer
-  alias Ritmica.Identity.Account
+  alias Ritmica.Scheduling.Directory.Author, as: Account
   defdelegate note_target(member, id, opts \\ []), to: Ritmica.VisitFacts
   defdelegate benefit_booking_branches(member, entries), to: Ritmica.VisitFacts
   defdelegate scoped_bookings(member), to: Ritmica.VisitFacts
