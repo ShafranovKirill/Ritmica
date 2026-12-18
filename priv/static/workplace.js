@@ -1,5 +1,6 @@
 import {installEditors, reconcileEditors} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
+import {photoUpload} from "./workplace/photo-upload.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
@@ -113,6 +114,7 @@ if (csrf) {
     },
     hooks: {
       ModuleConfirmation: moduleConfirmation,
+      PhotoUpload: photoUpload,
       ScheduleControls: {
         mounted() {
           this.adapt = () => {

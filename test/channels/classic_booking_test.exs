@@ -33,6 +33,30 @@ defmodule Ritmica.ClassicBookingTest do
     %{studio: studio, anna: anna, ira: ira, path: path, page: page}
   end
 
+  test "published staff photos are exposed only for offerings in the selected branch", c do
+    original = File.read!("scripts/demo_assets/sorella/team/01.webp")
+    photo = "data:image/webp;base64," <> Base.encode64(original)
+
+    assert {:ok, _} =
+             Ritmica.Catalog.update_performer(c.studio.owner.id, c.studio.org.id, c.anna.id, %{
+               photo_data: photo
+             })
+
+    catalog =
+      get(build_conn(), c.path <> "/catalog", %{"format" => "compact"})
+      |> json_response(200)
+      |> Map.fetch!("data")
+
+    assert Enum.find(catalog["performers"], &(&1["id"] == c.anna.id))["photo_available"]
+    refute Enum.find(catalog["performers"], &(&1["id"] == c.ira.id))["photo_available"]
+
+    path = c.path <> "/staff-photo"
+    params = %{id: c.anna.id, branch_id: c.studio.branch.id}
+    assert <<"RIFF", _::binary>> = get(build_conn(), path, params) |> response(200)
+    assert get(build_conn(), path, %{params | branch_id: -1}).status == 404
+    assert get(build_conn(), path, %{params | id: c.ira.id}).status == 404
+  end
+
   test "seven local dates and grouped starts lead to exact offers and a stable command result",
        c do
     today = Calendar.local_date(DateTime.utc_now(), c.studio.branch)

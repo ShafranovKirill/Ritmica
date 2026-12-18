@@ -1189,6 +1189,11 @@ import {positionMenu} from "./workplace/select-menu.js";
         const data = await api("/catalog?" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
         if (data.description_html) description.innerHTML = data.description_html;
         else if (data.public_description) description.append(node("p", {}, [data.public_description]));
+        if (type === "performer" && data.photo_available) {
+          const photo = staffPhoto(id, "booking-performer-photo", title);
+          photo.addEventListener("error", () => photo.remove(), {once: true});
+          description.prepend(photo);
+        }
         if (type === "service") {
           const gallery = data.gallery?.length ? data.gallery : data.photo_data ? [{data: data.photo_data}] : [];
           for (const photo of gallery) description.append(node("img", {src: photo.data, alt: title, class: "booking-service-photo", loading: "lazy"}));
@@ -1215,13 +1220,38 @@ import {positionMenu} from "./workplace/select-menu.js";
     loadDescription();
   }
 
+  function staffPhoto(id, className, alt = "") {
+    const url = new URL(root.dataset.api + "/staff-photo", location.origin);
+    url.searchParams.set("id", id);
+    url.searchParams.set("branch_id", branch.id);
+    if (preview) {
+      url.searchParams.set(preview.version ? "version" : "revision", preview.version || preview.revision);
+      if (preview.target) url.searchParams.set("target", preview.target);
+      if (preview.live) url.searchParams.set("live", preview.live);
+    }
+    return node("img", {src: url.href, alt, class: className, loading: "lazy", decoding: "async"});
+  }
+
   function classicRow(row, type, subtitle, symbol, choose, body) {
     const name = type === "service" ? serviceName(row) : row.name;
     const label = type === "service" ? t("Подробнее об услуге") : t("Подробнее о специалисте");
     const info = action("", () => classicDetails(name, type, row.id, body, choose, info),
       {class: "booking-info", "aria-label": label + " " + name});
     info.append(icon("info"));
-    return node("div", {class: "booking-choice-row"}, [choice(name, subtitle, symbol, choose), info]);
+    const select = choice(name, subtitle, symbol, choose);
+    if (type === "performer" && row.photo_available) {
+      const holder = select.querySelector(".booking-choice-icon");
+      const photo = staffPhoto(row.id, "booking-performer-avatar");
+      photo.addEventListener("load", () => {
+        if (photo.naturalWidth) {
+          photo.classList.add("ready");
+          holder.replaceChildren(photo);
+        }
+      }, {once: true});
+      photo.addEventListener("error", () => photo.remove(), {once: true});
+      holder.append(photo);
+    }
+    return node("div", {class: "booking-choice-row"}, [select, info]);
   }
 
   function classicTerms(rows, definition = null) {

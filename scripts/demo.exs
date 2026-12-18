@@ -1,7 +1,9 @@
 alias Ritmica.Repo
 
+demo_host = if System.get_env("RITMICA_DEMO_CONTAINER") == "1", do: "postgres", else: "127.0.0.1"
+
 unless Mix.env() == :dev and Repo.config()[:database] == "ritmica_demo" and
-         Repo.config()[:hostname] == "127.0.0.1",
+         Repo.config()[:hostname] == demo_host,
        do: raise("Use scripts/demo.sh")
 
 defmodule RitmicaDemo.Mail do
@@ -1509,4 +1511,13 @@ Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
 Application.put_env(:ritmica, :demo_home, true)
 {:ok, _} = Application.ensure_all_started(:ritmica)
 {:ok, :ready} = RitmicaDemo.Fixtures.prepare()
+
+if Ritmica.Media.Storage.configured?() do
+  Oban.insert!(Ritmica.Media.Backfill.new(%{}))
+end
+
+if System.get_env("RITMICA_DEMO_CONTAINER") == "1" do
+  File.write!("/tmp/ritmica-demo-ready", "ready")
+end
+
 IO.puts("Демо готово: http://127.0.0.1:4000/admin")

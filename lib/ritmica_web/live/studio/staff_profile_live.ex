@@ -16,7 +16,7 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   @impl true
   def mount(_params, _session, socket),
-    do: {:ok, assign(socket, profile: nil, error: nil)}
+    do: {:ok, assign(socket, profile: nil, error: nil, photo_topic: nil, photo_status: nil)}
 
   @impl true
   def handle_params(params, _uri, socket), do: {:noreply, load(socket, params)}
@@ -27,6 +27,35 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   def handle_info(:workplace_access_changed, socket) do
     {:noreply, load(socket, socket.assigns.params)}
+  end
+
+  def handle_info({:staff_photo_changed, performer_id}, socket) do
+    case socket.assigns.profile do
+      %{person: %{id: ^performer_id}} -> {:noreply, load(socket, socket.assigns.params)}
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp follow_photo(socket, org, person) do
+    topic = if person, do: "staff-photo:#{org}:#{person.id}"
+
+    if connected?(socket) && topic != socket.assigns.photo_topic do
+      if socket.assigns.photo_topic,
+        do: Phoenix.PubSub.unsubscribe(Ritmica.PubSub, socket.assigns.photo_topic)
+
+      if topic, do: Phoenix.PubSub.subscribe(Ritmica.PubSub, topic)
+    end
+
+    status =
+      with %{id: performer_id} <- person,
+           {:ok, %{pending: %{status: state}}} <-
+             Ritmica.Media.status(socket.assigns.actor, org, performer_id) do
+        state
+      else
+        _ -> nil
+      end
+
+    assign(socket, photo_topic: topic, photo_status: status)
   end
 
   defp load(socket, params) do
@@ -118,7 +147,9 @@ defmodule RitmicaWeb.StaffProfileLive do
               }
             end
 
-          assign(socket,
+          socket
+          |> follow_photo(org.id, profile.person)
+          |> assign(
             edit: edit,
             dismissal_error: nil,
             tab: tab,

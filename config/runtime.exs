@@ -18,6 +18,24 @@ if target = System.get_env("RITMICA_SITE_DNS_TARGET") do
     do: config(:ritmica, :site_address_verifier, Ritmica.SiteAddresses.DNSVerifier)
 end
 
+# Both SeaweedFS and AWS S3 use the same private-bucket interface.
+if bucket = System.get_env("RITMICA_S3_BUCKET") do
+  region = System.get_env("AWS_REGION", "us-east-1")
+  default_endpoint = "https://s3.#{region}.amazonaws.com"
+  endpoint = System.get_env("RITMICA_S3_ENDPOINT", default_endpoint)
+
+  config :ritmica, :media_s3, %{
+    bucket: bucket,
+    region: region,
+    endpoint: endpoint,
+    browser_endpoint: System.get_env("RITMICA_S3_BROWSER_ENDPOINT", endpoint),
+    access_key_id: System.fetch_env!("AWS_ACCESS_KEY_ID"),
+    secret_access_key: System.fetch_env!("AWS_SECRET_ACCESS_KEY"),
+    security_token: System.get_env("AWS_SESSION_TOKEN"),
+    virtual_host: System.get_env("RITMICA_S3_VIRTUAL_HOST", "false") == "true"
+  }
+end
+
 if config_env() == :prod do
   config :ritmica, :provision_dns, true
 
@@ -92,6 +110,10 @@ else
     database: System.get_env("POSTGRES_DB", "ritmica_#{config_env()}"),
     show_sensitive_data_on_connection_error: false,
     log: false
+end
+
+if config_env() == :dev and System.get_env("RITMICA_DEMO_CONTAINER") == "1" do
+  config :ritmica, RitmicaWeb.Endpoint, http: [ip: {0, 0, 0, 0}, port: 4000]
 end
 
 if config_env() == :test and System.get_env("RITMICA_BROWSER") == "1" do

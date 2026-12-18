@@ -13,13 +13,13 @@ defmodule Ritmica.Publication.Media do
   }
 
   alias Ritmica.Publication.{MediaPrune, Page, PublishedForm, Version}
+  alias Ritmica.Media.ImageMagick
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @kinds ~w(background cover logo)
   @variants %{"480" => :small, "960" => :medium, "1600" => :large, "band" => :band}
   @max_bytes 12 * 1024 * 1024
   @logo_max_bytes 4 * 1024 * 1024
-  @limits ~w(-limit thread 1 -limit memory 256MiB -limit map 256MiB -limit disk 512MiB -limit width 32KP -limit height 32KP)
   @frame %{"x" => 50, "y" => 50, "zoom" => 100}
 
   schema "booking_media" do
@@ -301,8 +301,8 @@ defmodule Ritmica.Publication.Media do
   defp process(_, _), do: {:error, :too_large}
 
   defp process_image(kind, data) do
-    with {:ok, format} <- format(data),
-         {:ok, directory} <- temporary_directory() do
+    with {:ok, format} <- ImageMagick.format(data),
+         {:ok, directory} <- ImageMagick.temporary_directory() do
       try do
         source = Path.join(directory, "source")
         input = format <> ":" <> source
@@ -323,7 +323,7 @@ defmodule Ritmica.Publication.Media do
     path = Path.join(directory, "portrait.webp")
 
     with {:ok, _} <-
-           magick("convert", [
+           ImageMagick.run("convert", [
              input,
              "-auto-orient",
              "-strip",
@@ -356,49 +356,13 @@ defmodule Ritmica.Publication.Media do
     end
   end
 
-  defp format(<<255, 216, 255, _::binary>>), do: {:ok, "JPEG"}
-
-  defp format(<<137, "PNG", 13, 10, 26, 10, chunks::binary>>),
-    do: png_format(chunks)
-
-  defp format(<<"RIFF", _::32, "WEBPVP8X", 10::little-32, flags, _::binary>>)
-       when Bitwise.band(flags, 2) != 0, do: {:error, :animated}
-
-  defp format(<<"RIFF", _::32, "WEBP", _::binary>>), do: {:ok, "WEBP"}
-  defp format(_), do: {:error, :unsupported_format}
-
-  defp png_format(<<_::32, "acTL", _::binary>>), do: {:error, :animated}
-  defp png_format(<<_::32, "IEND", _::binary>>), do: {:ok, "PNG"}
-
-  defp png_format(<<size::32, _::32, _::binary-size(size), _::32, rest::binary>>),
-    do: png_format(rest)
-
-  defp png_format(_), do: {:error, :invalid_image}
-
-  defp temporary_directory do
-    directory = Path.join(System.tmp_dir!(), "ritmica-media-" <> Ecto.UUID.generate())
-    with :ok <- File.mkdir(directory), :ok <- File.chmod(directory, 0o700), do: {:ok, directory}
-  end
-
   defp inspect_image(input, kind) do
-    with {:ok, dimensions} <-
-           magick("identify", ["-ping", "-format", "%w %h %n orientation:%[orientation]", input]),
-         [width, height, "1", orientation] <- String.split(dimensions),
-         {w, ""} <- Integer.parse(width),
-         {h, ""} <- Integer.parse(height) do
-      {w, h} =
-        if orientation in ~w(orientation:LeftTop orientation:RightTop orientation:RightBottom orientation:LeftBottom),
-          do: {h, w},
-          else: {w, h}
-
+    with {:ok, {w, h}} <- ImageMagick.dimensions(input, 32_000_000) do
       cond do
-        w * h > 32_000_000 -> {:error, :too_many_pixels}
         kind == "logo" and (w != h or w < 128) -> {:error, :logo_dimensions}
         kind in ["cover", "background"] and (w < 640 or h < 360) -> {:error, :too_small}
         true -> :ok
       end
-    else
-      _ -> {:error, :invalid_image}
     end
   end
 
@@ -417,7 +381,7 @@ defmodule Ritmica.Publication.Media do
         "WEBP:" <> file
       ]
 
-      with {:ok, _} <- magick("convert", args),
+      with {:ok, _} <- ImageMagick.run("convert", args),
            {:ok, %{size: size}} <- File.stat(file),
            true <- size <= budget do
         {:halt, File.read(file)}
@@ -426,23 +390,5 @@ defmodule Ritmica.Publication.Media do
         _ -> {:halt, {:error, :invalid_image}}
       end
     end)
-  end
-
-  defp magick(command, args) do
-    case System.cmd(
-           "timeout",
-           [
-             "-k",
-             "2s",
-             "12s",
-             command | @limits ++ ["-regard-warnings", "-limit", "list-length", "2"] ++ args
-           ],
-           stderr_to_stdout: true
-         ) do
-      {output, 0} -> {:ok, output}
-      _ -> {:error, :invalid_image}
-    end
-  rescue
-    ErlangError -> {:error, :processor_unavailable}
   end
 end

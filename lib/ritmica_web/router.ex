@@ -43,6 +43,8 @@ defmodule RitmicaWeb.Router do
       :staff_avatar
     )
 
+    get("/companies/:org/staff/:id/photos/:asset/:size", StaffPhotoController, :admin)
+
     get("/companies/:org/report-exports/:id", WorkplaceController, :report_download, log: false)
 
     get("/companies/:org/exports/:id", WorkplaceController, :download, log: false)
@@ -51,6 +53,12 @@ defmodule RitmicaWeb.Router do
 
     get("/companies/:org/booking-preview/:form", BookingPreviewController, :show)
     get("/companies/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
+
+    get(
+      "/companies/:org/booking-preview/:form/staff-photo",
+      BookingPreviewController,
+      :staff_photo
+    )
 
     get(
       "/companies/:org/booking-preview/:form/availability",
@@ -196,6 +204,7 @@ defmodule RitmicaWeb.Router do
       pipe_through(:form_api)
       get("/", FormController, :show)
       get("/catalog", FormController, :catalog)
+      get("/staff-photo", StaffPhotoController, :public)
       get("/availability", FormController, :availability)
       post("/login", ClientLoginController, :begin_login)
       get("/login", ClientLoginController, :login_status)

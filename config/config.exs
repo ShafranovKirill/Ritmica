@@ -20,7 +20,7 @@ config :ritmica, RitmicaWeb.Endpoint,
 
 config :ritmica, Oban,
   repo: Ritmica.Repo,
-  queues: [default: 5, notifications: 5, payments: 5, analytics: 2],
+  queues: [default: 5, notifications: 5, payments: 5, analytics: 2, media: 2],
   plugins: [
     {Oban.Plugins.Cron,
      crontab: [
@@ -28,6 +28,9 @@ config :ritmica, Oban,
        {"0 3 * * *", Ritmica.Reports.Nightly, timezone: "Europe/Moscow"},
        {"@reboot", Ritmica.Reports.Nightly},
        {"35 2 * * *", Ritmica.Publication.MediaPrune},
+       {"45 2 * * *", Ritmica.Media.Prune},
+       {"50 2 * * *", Ritmica.Media.Backfill},
+       {"@reboot", Ritmica.Media.Backfill},
        {"* * * * *", Ritmica.Undo.Prune}
      ]}
   ],

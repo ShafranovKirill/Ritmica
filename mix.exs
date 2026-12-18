@@ -37,6 +37,9 @@ defmodule Ritmica.MixProject do
       {:ecto_sql, "~> 3.14"},
       {:postgrex, ">= 0.22.0 and < 1.0.0"},
       {:oban, "~> 2.23"},
+      {:ex_aws, "~> 2.6"},
+      {:ex_aws_s3, "~> 2.6"},
+      {:image, "~> 1.3.0"},
       {:tzdata, "~> 1.1"},
       {:elixlsx, "~> 0.6.0"},
       {:xlsx_reader, "~> 0.8.12"}

@@ -16,28 +16,31 @@ Ritmica — веб-приложение для студий и сетей лок
 
 ## Локальный запуск
 
-Для загрузки фотофона, обложки и создания миниатюр сотрудников нужны команды ImageMagick `identify`, `convert` и GNU `timeout`. Они входят в образ приложения.
-
-Нужен PostgreSQL с расширением `btree_gist`. Миграция подключает его, если у пользователя миграций есть право `CREATE` на базу. Для отдельной локальной БД можно использовать контейнер.
+Демонстрационное окружение описано в `compose.yaml`. Для запуска нужны Docker с Compose и OpenSSL для создания локальных учётных данных S3. Приложение, PostgreSQL, SeaweedFS и зависимости ImageMagick входят в контейнеры.
 
 ```sh
-docker run --rm -d --name ritmica-db -p 127.0.0.1:5432:5432 \
-  -e POSTGRES_PASSWORD=postgres postgres:17-alpine
-docker exec ritmica-db pg_isready -U postgres
-
-mix local.hex --force
-mix local.rebar --force
-mix deps.get --check-locked
-mix ecto.create
-mix ecto.migrate
-mix phx.server
+./scripts/demo.sh
+docker compose ps
+docker compose logs -f app
 ```
 
-`GET /health/ready` на порту 4000 возвращает 200, когда PostgreSQL доступен и схема приложения и Oban установлена. При проблемах с подключением или схемой отвечает 503. Базы по умолчанию — `ritmica_dev` и `ritmica_test`. Подключение можно задать через `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD` и `POSTGRES_DB`.
+Скрипт один раз создаёт файл учётных данных `tmp/demo-s3.json` и при необходимости тома `ritmica-demo-data` и `ritmica-demo-media-data`, собирает образ, запускает Compose и ждёт завершения миграций, создания бакета, демозаполнения и проверки готовности приложения. Тома подключены как внешние, поэтому команда `docker compose down` останавливает окружение с сохранением данных.
+
+Для разработки и запуска тестов на хосте установите Elixir и Erlang из `.tool-versions`, Hex, Rebar и ImageMagick. Зависимость Vix поставляет предкомпилированный libvips, используемый движком фотографий сотрудников. PostgreSQL доступен на `127.0.0.1:32768`, S3 API — на `127.0.0.1:32771`. Порты можно изменить переменными `RITMICA_DEMO_POSTGRES_PORT` и `RITMICA_DEMO_S3_PORT`. Внутри Compose приложение обращается к сервисам `postgres:5432` и `storage:8333`.
+
+При переходе со старого демо, запущенного без Compose, сначала штатно остановите старый веб-процесс, затем удалите только его прежние контейнеры, сохранив тома и файл `tmp/demo-s3.json`.
+
+```sh
+docker stop ritmica-demo-postgres ritmica-demo-s3
+docker rm ritmica-demo-postgres ritmica-demo-s3
+./scripts/demo.sh
+```
+
+`GET /health/ready` на порту 4000 возвращает 200, когда PostgreSQL доступен и схема приложения и Oban установлена. При проблемах с подключением или схемой отвечает 503. Проверка готовности Compose также ждёт завершения демозаполнения.
 
 ## Демо для просмотра
 
-Из корня проекта выполните `./scripts/demo.sh`. Нужны Docker, Elixir и Erlang версий из `.tool-versions`, Hex, Rebar и `flock`. Скрипт запускает PostgreSQL 17 в контейнере `ritmica-demo-postgres`, применяет миграции и открывает кабинет на `127.0.0.1:4000`. При первой установке на пустой базе создаются четыре рабочих кабинета.
+Из корня проекта выполните `./scripts/demo.sh`. Compose запускает приложение в `ritmica-demo-app`, PostgreSQL 17 в `ritmica-demo-postgres` и приватное S3-хранилище SeaweedFS в `ritmica-demo-s3`, применяет миграции и открывает кабинет на `127.0.0.1:4000`. При первой установке на пустой базе создаются четыре рабочих кабинета.
 
 | Вид | Кабинет | Вход владельца |
 | --- | --- | --- |
@@ -68,9 +71,54 @@ mix phx.server
 (umask 077; docker exec ritmica-demo-postgres pg_dump -U postgres -Fc ritmica_demo > tmp/ritmica-demo.dump)
 ```
 
+## Хранение фотографий сотрудников
+
+Оригиналы до 10 МБ загружаются из браузера в приватный S3-бакет по подписанному запросу.
+Фоновая очередь `media` сохраняет квадратные WebP-варианты employee_photo версии 1
+(до 1200×1200 и 1 МБ для записи, до 160×160 и 30 КБ для кабинета).
+Пресеты определены в `lib/ritmica/media/presets.ex`.
+Обработка выполняется Elixir Image 1.3.0 и Vix 0.46.0 (libvips 8.18.8).
+Проверяем формат, размеры и отсутствие анимации до декодирования, используем
+явные JPEG/PNG/WebP-декодеры libvips с проверкой предупреждений, блокируем
+недоверенные загрузчики, ограничиваем параллелизм и отключаем кэш операций.
+Изображение декодируется конвейером, в памяти материализуется уменьшенный вариант,
+из которого получаем нужные размеры. Для EXIF-отражений и поворотов используется
+произвольный доступ libvips к исходнику. ImageMagick остаётся для обработки изображений публикаций.
+
+Нативные декодеры libvips выполняются внутри BEAM. Ограничения входных данных,
+очереди и кэша снижают потребление ресурсов, но сбой нативной библиотеки способен затронуть VM.
+
+Существующие фотографии из PostgreSQL переносятся при запуске и ночью через
+`Ritmica.Media.Backfill`. Поле профиля переключается на новый адрес после готовности всех вариантов.
+
+`./scripts/demo.sh` автоматически поднимает локальный SeaweedFS с отдельным томом
+`ritmica-demo-media-data` и локальными учётными данными в `tmp/demo-s3.json`.
+Данные фотографий сохраняются между запусками.
+
+Для рабочего окружения предварительно создайте приватный бакет и укажите следующие переменные.
+
+| Переменная | Назначение |
+|---|---|
+| `RITMICA_S3_BUCKET` | Имя бакета |
+| `AWS_REGION` | Регион AWS Signature V4 (по умолчанию `us-east-1`) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Учётные данные S3 |
+| `AWS_SESSION_TOKEN` | Токен временных AWS-учётных данных, если используется |
+| `RITMICA_S3_ENDPOINT` | S3 API для приложения, например `http://seaweedfs:8333` (по умолчанию региональный HTTPS endpoint AWS) |
+| `RITMICA_S3_BROWSER_ENDPOINT` | HTTPS endpoint, доступный браузеру, если отличается |
+| `RITMICA_S3_VIRTUAL_HOST` | `true` для адресации AWS через имя бакета в hostname, по умолчанию `false` (path-style) |
+
+Разрешите CORS для адреса панели с методами `PUT`, `GET`, `HEAD` и заголовком `Content-Type`.
+Сервисной учётной записи необходимы операции чтения, записи, копирования и удаления объектов.
+Плановая очистка удаляет брошенные загрузки через сутки и устаревшие версии через неделю,
+сохраняя общий исходник, пока он используется другими версиями.
+
 ## Локальные проверки
 
 ```sh
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT="${RITMICA_DEMO_POSTGRES_PORT:-32768}"
+mix local.hex --force
+mix local.rebar --force
+mix deps.get --check-locked
 mix format --check-formatted
 MIX_ENV=test mix compile --warnings-as-errors
 MIX_ENV=test mix ecto.create

@@ -19,6 +19,9 @@ defaults:
 
 env:
   IMAGE: ghcr.io/shafranovkirill/ritmica
+  VIX_COMPILATION_MODE: PRECOMPILED_NIF_AND_LIBVIPS
+  VIPS_BLOCK_UNTRUSTED: "TRUE"
+  VIPS_CONCURRENCY: "1"
 
 jobs:
   plan:

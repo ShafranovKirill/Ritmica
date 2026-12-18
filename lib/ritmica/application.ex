@@ -4,6 +4,8 @@ defmodule Ritmica.Application do
 
   @impl true
   def start(_type, _args) do
+    :ok = Ritmica.Media.Processor.configure()
+
     children = [
       TwMerge.Cache,
       Ritmica.Repo,

@@ -116,6 +116,17 @@ defmodule RitmicaWeb.BookingPreviewController do
     PublicFormRequest.response(PublicFormRequest.private_headers(conn), result)
   end
 
+  def staff_photo(conn, params) do
+    result =
+      with {:ok, org, _, _, catalog} <- context(conn, params) do
+        Ritmica.OrganizationStorage.run(org.id, fn ->
+          RitmicaWeb.StaffPhotoController.catalog_photo(org.id, catalog, params)
+        end)
+      end
+
+    RitmicaWeb.StaffPhotoController.send_photo(PublicFormRequest.private_headers(conn), result)
+  end
+
   def availability(conn, params) do
     result =
       with {:ok, org, _, content, catalog} <- context(conn, params),

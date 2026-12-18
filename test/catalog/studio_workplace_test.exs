@@ -738,10 +738,28 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     photo = File.read!("scripts/demo_assets/sorella/team/01.webp")
 
-    upload =
-      file_input(view, editor, :photo, [%{name: "team.webp", content: photo, type: "image/webp"}])
+    start_supervised!(Ritmica.TestMediaStorage)
+    previous_storage = Application.get_env(:ritmica, :media_storage)
+    Application.put_env(:ritmica, :media_storage, Ritmica.TestMediaStorage)
 
-    render_upload(upload, "team.webp")
+    on_exit(fn ->
+      if previous_storage,
+        do: Application.put_env(:ritmica, :media_storage, previous_storage),
+        else: Application.delete_env(:ritmica, :media_storage)
+    end)
+
+    uploader = element(view, editor <> " [phx-hook=PhotoUpload]")
+
+    render_hook(uploader, "photo:start", %{
+      mime_type: "image/webp",
+      size: byte_size(photo),
+      crop: %{x: 0, y: 0.1, width: 1, height: 0.8, rotation: 0}
+    })
+
+    asset = Repo.get_by!(Ritmica.Media.Asset, organization_id: s.org.id, status: :uploading)
+
+    assert :ok = Ritmica.TestMediaStorage.put(asset.staging_key, photo, "image/webp")
+    render_hook(uploader, "photo:confirm", %{"id" => asset.id})
 
     fields = %{
       "name" => "Елена Орлова",
@@ -759,7 +777,16 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [person]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
     assert person.position == "Тренер"
     assert is_integer(person.account_id)
-    assert person.thumbnail_data =~ "data:image/webp;base64,"
+    assert is_nil(person.thumbnail_data)
+    assert [job] = all_enqueued(worker: Ritmica.Media.Worker)
+    assert :ok = Ritmica.Media.Worker.perform(job)
+    assert {:ok, [person]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+
+    assert person.thumbnail_data ==
+             "/panel/companies/#{s.org.id}/staff/#{person.id}/photos/#{asset.id}/admin"
+
+    assert get(build_conn(), person.thumbnail_data).status == 404
+    assert redirected_to(get(conn, person.thumbnail_data), 302) =~ "https://storage.example/"
 
     assert {:ok, token} =
              Workplace.password_login(fields["email"], "Strong-start-password!", "staff")
@@ -790,6 +817,8 @@ defmodule Ritmica.StudioWorkplaceTest do
              )
 
     assert {:ok, %{account_id: ^account}} = Workplace.authenticate(token, "staff")
+    assert {:ok, [updated]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    assert updated.thumbnail_data == person.thumbnail_data
   end
 
   test "removing a work branch shows the impact before updating the profile" do
