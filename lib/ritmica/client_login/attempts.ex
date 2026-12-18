@@ -3,7 +3,7 @@ defmodule Ritmica.ClientLogin.Attempts do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Identity, OrganizationStorage, Publication, Repo}
+  alias Ritmica.{Access, Audit, Identity, OrganizationStorage, PublicURL, Repo}
   alias Ritmica.Tokens
   alias Ritmica.ClientLogin.{Attempt, AttemptRoute, Credential, Flow, ProviderGateway}
   alias Ritmica.Phone
@@ -115,7 +115,7 @@ defmodule Ritmica.ClientLogin.Attempts do
             ) ||
               case PublishedForm.return_to(organization.slug, version.content, url, page) do
                 {:ok, path} -> path
-                _ -> PublishedForm.permanent_path(organization.slug, page)
+                _ -> Ritmica.PublicURL.form_path(organization.slug, page.slug)
               end
 
           {:ok, %{result | return_to: path}}
@@ -225,7 +225,7 @@ defmodule Ritmica.ClientLogin.Attempts do
       {:ok,
        %{
          action: "redirect",
-         launch_url: Publication.base_url() <> "/client-login/launch/" <> ticket,
+         launch_url: PublicURL.base_url() <> "/client-login/launch/" <> ticket,
          state: attempt.state,
          expires_at: attempt.expires_at
        }}

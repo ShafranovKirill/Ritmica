@@ -2,7 +2,7 @@ defmodule Ritmica.Publication.Draft do
   @moduledoc false
   import Ecto.Changeset
   alias Ritmica.{Audit, Repo}
-  alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
+  alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, FormOrigin}
   @paths ~w(service_first performer_first time_first free_order preselected group_schedule)
   @blocks ~w(home services team contacts booking)
   @defaults %{
@@ -59,7 +59,7 @@ defmodule Ritmica.Publication.Draft do
     valid_origins =
       Enum.all?(
         origins,
-        &(is_binary(&1) and PublishedForm.safe_url?(&1) and PublishedForm.origin_of(&1) == &1)
+        &(is_binary(&1) and FormOrigin.safe_url?(&1) and FormOrigin.origin_of(&1) == &1)
       )
 
     if Map.keys(content) --
@@ -92,7 +92,7 @@ defmodule Ritmica.Publication.Draft do
       Map.put(
         content,
         "origins",
-        origins |> Enum.map(&PublishedForm.normalize_origin/1) |> Enum.uniq()
+        origins |> Enum.map(&FormOrigin.normalize_origin/1) |> Enum.uniq()
       )
 
   def normalize_origins(content), do: content

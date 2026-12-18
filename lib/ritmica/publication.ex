@@ -762,8 +762,11 @@ defmodule Ritmica.Publication do
   defdelegate permanent_path(slug), to: PublishedForm
   defdelegate permanent_url(slug), to: PublishedForm
   defdelegate base_url(), to: PublishedForm
-  defdelegate subdomain_slug(host), to: PublishedForm
-  defdelegate origin_of(url), to: PublishedForm
+
+  def subdomain_slug(host) when is_binary(host),
+    do: Ritmica.SiteAddresses.resolve(String.downcase(host), true)
+
+  defdelegate origin_of(url), to: Ritmica.Publication.FormOrigin
   defdelegate available_login_methods(org, content), to: PublishedForm
 
   defp manage(actor, org, fun) do

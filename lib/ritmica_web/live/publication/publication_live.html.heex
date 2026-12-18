@@ -232,7 +232,7 @@
                   </fieldset>
                 </RitmicaWeb.Disclosure.section>
                 <ol id="individual-booking-steps" class="order-list" phx-hook="BookingStepOrder">
-                  <li :for={{step, position} <- Enum.with_index(if individual["format"] == "short", do: IndividualScenario.steps(), else: individual["order"])}
+                  <li :for={{step, position} <- Enum.with_index(if individual["format"] == "short", do: IndividualSettings.steps(), else: individual["order"])}
                       id={"publication-order-#{step}"} data-step={step}>
                     <SaladUI.Card.card class="order-card publication-step-row shadow-none">
                       <RitmicaWeb.OrderGrip.grip :if={individual["format"] != "short"} data-step-grip
@@ -243,7 +243,7 @@
                           <small class="work-hint">{step_choice(step, individual, @data.scenario_catalog)}</small>
                         </:title>
                         <.field name={"settings[individual][labels][#{step}]"}
-                          label={IndividualScenario.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
+                          label={IndividualSettings.step_label(step)} value={individual["labels"][step]} maxlength="80" required phx-debounce="250" />
                         <div :if={step == "service"} class="admin-form-grid">
                           <.field name="settings[individual][service_mode]" label={gettext("Выбор услуги")} type="select"
                             value={individual["service_mode"]}
@@ -703,14 +703,14 @@
               role={@live_action}
               catalog={@data.preview}
               controls={true}
-              target_links={get_in(IndividualScenario.active(@data.page.content) || %{}, ["links"]) || %{}}
+              target_links={get_in(IndividualSettings.active(@data.page.content) || %{}, ["links"]) || %{}}
               options={@preview_options}
             />
             <p :if={@group_opening_week_empty} class="work-hint">
               {gettext("В первую неделю нет занятий для онлайн-записи. В форме можно открыть следующие даты.")}
             </p>
             <p :if={match?({:error, _}, @data.release_check)} role="alert">
-              {ConditionalPaths.error_message(elem(@data.release_check, 1))}
+              {PathMessages.error_message(elem(@data.release_check, 1))}
             </p>
             <form
               :if={@data.page && @live_action == :staff}
@@ -762,7 +762,7 @@
                 <span>{gettext("Постоянная ссылка")}</span>
                 <SaladUI.Input.input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
               </SaladUI.Label.label>
-              <ul :if={@data.editor && IndividualScenario.active(@data.published.content)}>
+              <ul :if={@data.editor && IndividualSettings.active(@data.published.content)}>
                 <li :for={{key, target} <- Enum.sort(@data.published.content["individual"]["links"])}>
                   <a href={@data.published.url <> "/l/" <> key} target="_blank" rel="noopener">{key}</a>
                   <span>{if target["mode"] == "fixed", do: gettext(" Только этот вариант"), else: gettext(" Предвыбор")}</span>
@@ -796,7 +796,7 @@
                       {gettext("Всплывающий виджет"), "modal"},
                       {gettext("Встроенный блок"), "inline"}
                     ] ++
-                      if(@data.groups && ConditionalPaths.group?(@data.published.content),
+                      if(@data.groups && BookingOptions.group?(@data.published.content),
                         do: [{gettext("Расписание групп"), "groups"}],
                         else: []
                       )

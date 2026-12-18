@@ -174,12 +174,12 @@ defmodule Ritmica.Payments do
         where: a.reference == ^reference and a.kind == :reserve and not is_nil(page.version_id),
         order_by: share.id,
         limit: 1,
-        select: {org.slug, page, version.content}
+        select: {org.slug, page.slug, version.content}
       )
 
     case Repo.one(query) do
-      {slug, page, content} ->
-        {Ritmica.Publication.PublishedForm.permanent_path(slug, page), content || %{}}
+      {slug, form_slug, content} ->
+        {Ritmica.PublicURL.form_path(slug, form_slug), content || %{}}
 
       nil ->
         {nil, %{}}

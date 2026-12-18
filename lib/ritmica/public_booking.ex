@@ -20,8 +20,8 @@ defmodule Ritmica.PublicBooking do
 
   alias Ritmica.Publication.{
     BookingFlow,
-    ConditionalPaths,
-    IndividualScenario,
+    BookingOptions,
+    IndividualSettings,
     LegacyTransition,
     OfferQuote,
     PublishedForm
@@ -123,7 +123,7 @@ defmodule Ritmica.PublicBooking do
   defp availability_in_form(slug, %{"view" => view} = filters)
        when view in ["week", "time", "matches", "nearby"] do
     PublishedForm.with_version(slug, fn org, page, version ->
-      with true <- ConditionalPaths.individual?(version.content),
+      with true <- BookingOptions.individual?(version.content),
            {:ok, result} <- read_week(org.id, org.slug, version.content, filters) do
         case view do
           view when view in ["week", "nearby"] ->
@@ -166,12 +166,12 @@ defmodule Ritmica.PublicBooking do
            true <-
              PublishedForm.branch?(content, id) and
                (previous_api or content["form_type"] != "custom" or
-                  ConditionalPaths.individual?(content)) do
+                  BookingOptions.individual?(content)) do
         scope = if content["form_type"] == "classic", do: :classic, else: :public
 
         with {:ok, result} <-
                Scheduling.public_availability(org.slug, id, service, date, performer, scope) do
-          if IndividualScenario.active(content) && !previous_api do
+          if IndividualSettings.active(content) && !previous_api do
             with {:ok, pairs} <- allowed_pairs(org.id, org.slug, content, id, filters) do
               {:ok,
                %{
@@ -196,7 +196,7 @@ defmodule Ritmica.PublicBooking do
 
   defp read_week(org, slug, content, %{"view" => view} = filters) do
     classic = content["form_type"] == "classic"
-    individual = IndividualScenario.active(content)
+    individual = IndividualSettings.active(content)
 
     with true <- (classic and view in ["week", "time"]) or not is_nil(individual),
          {:ok, branch} <- id(filters["branch_id"]),
@@ -227,8 +227,8 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp allowed_pairs(org, slug, content, branch, filters) do
-    scenario = IndividualScenario.active(content)
-    excluded = IndividualScenario.any_exclusions(scenario, branch)
+    scenario = IndividualSettings.active(content)
+    excluded = BookingOptions.any_exclusions(scenario, branch)
 
     with {:ok, catalog} <- scenario_catalog(org, slug),
          {:ok, service} <- optional_id(filters["service_id"]),
@@ -277,7 +277,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp group_week(org, slug, content, filters) do
-    with true <- ConditionalPaths.group?(content),
+    with true <- BookingOptions.group?(content),
          {:ok, branch_id} <- id(filters["branch_id"]),
          true <- PublishedForm.branch?(content, branch_id),
          {:ok, branch} <- Access.found(Repo.get_by(Branch, organization_id: org, id: branch_id)),
@@ -288,7 +288,7 @@ defmodule Ritmica.PublicBooking do
       first = first || today
       last = Date.add(first, 6)
       max_date = Date.add(today, branch.booking_horizon_days)
-      offers = ConditionalPaths.group_offers(content, catalog.offerings, branch_id)
+      offers = BookingOptions.group_offers(content, catalog.offerings, branch_id)
 
       sessions =
         if Date.compare(first, max_date) == :gt or Date.compare(last, today) == :lt,
@@ -301,7 +301,7 @@ defmodule Ritmica.PublicBooking do
               last,
               offers,
               now,
-              ConditionalPaths.settings(content)["show_phone"]
+              BookingOptions.settings(content)["show_phone"]
             )
 
       {:ok, %{sessions: sessions, today: today, max_date: max_date, first: first}}
@@ -351,7 +351,7 @@ defmodule Ritmica.PublicBooking do
              tracking =
                Analytics.public_context(
                  content,
-                 IndividualScenario.campaign(content, attrs),
+                 campaign(content, attrs),
                  if(!conditional_path or (is_map(answers) and answers["analytics"] == true),
                    do: flow && flow.attribution
                  )
@@ -407,7 +407,7 @@ defmodule Ritmica.PublicBooking do
           booking_content = booking_api_content(content, items)
 
           with required = service_accepts_pass?(org.id, items),
-               true <- required or ConditionalPaths.pass_mode(content) != "standard",
+               true <- required or BookingOptions.pass_mode(content) != "standard",
                true <- :passes_and_gift_cards in org.enabled_blocks,
                :ok <- branches_allowed(content, items),
                :ok <- BookingFlow.booking_type(booking_content, items, :lookup, required),
@@ -578,7 +578,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp group_selections(org, %{"form_type" => "custom"} = content, [%{session_id: _} | _] = items) do
-    settings = ConditionalPaths.settings(content)
+    settings = BookingOptions.settings(content)
     ids = Enum.map(items, & &1.session_id)
 
     with true <- :group_classes in org.enabled_blocks,
@@ -603,7 +603,7 @@ defmodule Ritmica.PublicBooking do
                  by_id[item.session_id] do
             Map.get(item, :seats, 1) <= settings["max_seats"] and
               Enum.any?(
-                ConditionalPaths.group_offers(content, catalog.offerings, branch),
+                BookingOptions.group_offers(content, catalog.offerings, branch),
                 fn offer ->
                   offer.service.id == session.service_id and
                     offer.performer.id == session.performer_id
@@ -652,7 +652,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp valid_reschedule(org, %{"form_type" => "custom"} = content, [%{session_id: _}] = items) do
-    with true <- ConditionalPaths.group?(content),
+    with true <- BookingOptions.group?(content),
          {:ok, _} <- group_selections(org, content, items) do
       :ok
     else
@@ -667,7 +667,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp individual_requests(org, content, requests) do
-    if IndividualScenario.active(content) && Enum.any?(requests, &Map.has_key?(&1, :service_id)) do
+    if IndividualSettings.active(content) && Enum.any?(requests, &Map.has_key?(&1, :service_id)) do
       Enum.reduce_while(requests, :ok, fn
         %{branch_id: branch, service_id: service, performer_id: person}, :ok ->
           filters = %{"service_id" => service, "performer_id" => person}
@@ -857,6 +857,23 @@ defmodule Ritmica.PublicBooking do
     case Ecto.Type.cast(:id, value) do
       {:ok, id} when is_integer(id) and id in 1..9_223_372_036_854_775_807 -> {:ok, id}
       _ -> {:error, :invalid_selection}
+    end
+  end
+
+  defp campaign(content, attrs) do
+    case {get_in(content, ["target_link", "campaign"]), attrs["attribution"]} do
+      {campaign, attribution}
+      when is_binary(campaign) and (is_nil(attribution) or is_map(attribution)) ->
+        default = Map.get(attribution || %{}, "utm_campaign")
+
+        if is_binary(default) and Regex.match?(~r/\A[A-Za-z0-9_.-]{1,80}\z/, default) do
+          attrs
+        else
+          Map.put(attrs, "attribution", Map.put(attribution || %{}, "utm_campaign", campaign))
+        end
+
+      _ ->
+        attrs
     end
   end
 end

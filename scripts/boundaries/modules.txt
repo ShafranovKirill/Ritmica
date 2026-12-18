@@ -48,7 +48,7 @@ Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_cont
 Core Ritmica.OrganizationStorage.Context - -
 Core Ritmica.OrganizationVersions - files/1,history!/1
 Core Ritmica.Phone - normalize/1,normalize_change/1,normalize_draft/1
-Core Ritmica.PublicURL - base_url/0
+Core Ritmica.PublicURL - base_url/0,form_path/1,form_path/2
 Core Ritmica.Repo - __adapter__/0,aggregate/2,aggregate/3,aggregate/4,all/1,all/2,all_by/2,all_by/3,check_revision/2,checked_out?/0,checkout/1,checkout/2,child_spec/1,config/0,default_options/1,delete!/1,delete!/2,delete/1,delete/2,delete_all/1,delete_all/2,disconnect_all/1,disconnect_all/2,exists?/1,exists?/2,explain/2,explain/3,get!/2,get!/3,get/2,get/3,get_by!/2,get_by!/3,get_by/2,get_by/3,get_dynamic_repo/0,in_transaction?/0,insert!/1,insert!/2,insert/1,insert/2,insert_all/2,insert_all/3,insert_or_update!/1,insert_or_update!/2,insert_or_update/1,insert_or_update/2,load/2,one!/1,one!/2,one/1,one/2,organization_id/0,organization_prefix/0,preload/2,preload/3,prepare_query/3,prepare_transaction/2,put_dynamic_repo/1,query!/1,query!/2,query!/3,query/1,query/2,query/3,query_many!/1,query_many!/2,query_many!/3,query_many/1,query_many/2,query_many/3,reload!/1,reload!/2,reload/1,reload/2,revision/1,rollback/1,start_link/0,start_link/1,stop/0,stop/1,stream/1,stream/2,studio_id/0,to_sql/2,to_sql/3,transact/1,transact/2,transaction/1,transaction/2,update!/1,update!/2,update/1,update/2,update_all/2,update_all/3,with_organization/2
 Core Ritmica.ReportMetrics - ratio/2,validate_period/2
 Core Ritmica.Revision - check/2,of/1
@@ -248,6 +248,7 @@ Organizations Ritmica.ReservationFacts.Booking bookings -
 Organizations Ritmica.ReservationFacts.BookingReservations booking_reservations -
 Organizations Ritmica.ReservationFacts.Occupancy performer_occupancies -
 Organizations Ritmica.ReservationFacts.Session class_sessions -
+Organizations Ritmica.SiteAddresses.Host - canonical_host?/1
 Organizations Ritmica.SiteAddresses site_addresses branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
 Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
@@ -269,6 +270,9 @@ Publication Inspect.Ritmica.Publication.Page - -
 Publication Inspect.Ritmica.Publication.Version - -
 Publication Ritmica.Publication - allow_display/3,available_login_methods/2,base_url/0,booking_branches/3,booking_locations/1,branch_paths/2,check_release/3,clear_preview/0,create_form/3,current/1,defaults/0,editor_organization/2,form/3,form/4,form_selection/4,funnel_report/3,ingest_funnel/2,issue_funnel_token/3,limit_catalog/2,list_forms/2,mark_ready/3,mark_ready/4,mark_ready/5,origin_of/1,permanent_path/1,permanent_url/1,plan_legacy_transition/2,prepayment_policies/3,preview/2,preview/3,preview_catalog/2,preview_context/5,preview_form/5,preview_photo/5,preview_version/3,preview_version/4,private_variant/6,public_variant/4,publish/2,publish/4,publish/5,publish/6,publish_reviewed/4,published_catalog/2,published_links/2,put_preview/2,required?/1,return_to/3,review_organization/2,rollback/3,rollback/4,rollback/5,save_draft/3,save_draft/4,save_draft/5,selection/3,session_rows/7,set_primary/3,staff_photo/2,subdomain_slug/1,transition_legacy/3,unpublish/2,unpublish/3,unpublish/4,update_branch_path/4,upload_media/5,versions/2,versions/3,with_form/2
 Publication Ritmica.Publication.BookingFlow - booking_type/4
+Publication Ritmica.Publication.BookingOptions - allows?/2,any_exclusions/2,group?/1,group_offers/3,individual?/1,pass_mode/1,settings/1,valid?/1
+Publication Ritmica.Publication.FormOrigin - normalize_origin/1
+Publication Ritmica.Publication.IndividualSettings - active/1,defaults/0,step_label/1,steps/0,valid?/1
 Publication Ritmica.Publication.BookingReceipt - -
 Publication Ritmica.Publication.Branding - -
 Publication Ritmica.Publication.ConditionalPaths - -
@@ -283,7 +287,7 @@ Publication Ritmica.Publication.Media booking_media -
 Publication Ritmica.Publication.MediaPrune - -
 Publication Ritmica.Publication.OfferQuote - -
 Publication Ritmica.Publication.Page publications -
-Publication Ritmica.Publication.PathMessages - -
+Publication Ritmica.Publication.PathMessages - error_message/1,release_error/0
 Publication Ritmica.Publication.PublicCache - -
 Publication Ritmica.Publication.PublishReviewed - -
 Publication Ritmica.Publication.PublishedForm - -

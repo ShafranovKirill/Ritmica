@@ -14,8 +14,8 @@ defmodule RitmicaWeb.PublicationLive do
     SiteAddresses
   }
 
-  alias Ritmica.Publication.ConditionalPaths
-  alias Ritmica.Publication.{IndividualScenario, Media, PublishedForm}
+  alias Ritmica.Publication.{BookingOptions, PathMessages}
+  alias Ritmica.Publication.{IndividualSettings, Media, FormOrigin}
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
 
   defp localized_methods(),
@@ -334,12 +334,12 @@ defmodule RitmicaWeb.PublicationLive do
       socket |> refresh() |> assign(notice: gettext("Черновик готов к выпуску."))
     else
       {:error, :invalid_individual_selection} ->
-        assign(socket, notice: IndividualScenario.release_error())
+        assign(socket, notice: PathMessages.release_error())
 
       {:error, reason} ->
         assign(socket,
           notice:
-            ConditionalPaths.error_message(reason) ||
+            PathMessages.error_message(reason) ||
               gettext("Сохраните актуальный черновик и откройте его предпросмотр.")
         )
 
@@ -608,11 +608,11 @@ defmodule RitmicaWeb.PublicationLive do
          %{page: page, preview: preview} = data
        )
        when not is_nil(page) and not is_nil(preview) do
-    if data.groups and ConditionalPaths.group?(page.content) do
+    if data.groups and BookingOptions.group?(page.content) do
       now = DateTime.utc_now()
 
       not Enum.any?(data.branches, fn branch ->
-        offers = ConditionalPaths.group_offers(page.content, preview.offerings, branch.id)
+        offers = BookingOptions.group_offers(page.content, preview.offerings, branch.id)
         today = Ritmica.Organizations.BranchTime.local_date(now, branch)
 
         offers != [] and
@@ -678,7 +678,7 @@ defmodule RitmicaWeb.PublicationLive do
   defp parsed_origins(value) do
     (value || "")
     |> String.split(~r/\s+/, trim: true)
-    |> Enum.map(&PublishedForm.normalize_origin/1)
+    |> Enum.map(&FormOrigin.normalize_origin/1)
     |> Enum.uniq()
   end
 

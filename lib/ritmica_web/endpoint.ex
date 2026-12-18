@@ -54,7 +54,7 @@ defmodule RitmicaWeb.Endpoint do
 
   defp demo_home(%{method: method, path_info: []} = conn, _) when method in ["GET", "HEAD"] do
     if Application.get_env(:ritmica, :demo_home, false) and
-         Ritmica.Publication.PublishedForm.canonical_host?(conn.host) do
+         Ritmica.SiteAddresses.Host.canonical_host?(conn.host) do
       conn |> Phoenix.Controller.redirect(to: "/admin") |> Plug.Conn.halt()
     else
       conn
@@ -78,7 +78,7 @@ defmodule RitmicaWeb.Endpoint do
   # Public links published before /panel was reserved may still use that location path.
   # On a company domain, only the public form router may process requests to it.
   defp workplace_host(%{path_info: ["panel" | rest]} = conn, _) do
-    if Ritmica.Publication.PublishedForm.canonical_host?(conn.host) do
+    if Ritmica.SiteAddresses.Host.canonical_host?(conn.host) do
       conn
     else
       path = ["_ritmica_public_location", "panel" | rest]
@@ -100,7 +100,7 @@ defmodule RitmicaWeb.Endpoint do
 
   defp workplace_host(%{path_info: [area | _]} = conn, _)
        when area in ["admin", "operator", "work-live"] do
-    if Ritmica.Publication.PublishedForm.canonical_host?(conn.host) do
+    if Ritmica.SiteAddresses.Host.canonical_host?(conn.host) do
       conn
     else
       conn |> Plug.Conn.send_resp(404, "Not found") |> Plug.Conn.halt()

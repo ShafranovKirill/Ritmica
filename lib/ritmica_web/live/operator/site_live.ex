@@ -238,7 +238,7 @@ defmodule RitmicaWeb.SiteLive do
     do: gettext("Откройте нужную версию и повторите действие.")
 
   defp error_text(:invalid_individual_selection),
-    do: Ritmica.Publication.IndividualScenario.release_error()
+    do: Ritmica.Publication.PathMessages.release_error()
 
   defp error_text(:publication_not_ready), do: gettext("Эта ревизия ещё не согласована.")
 
@@ -247,7 +247,7 @@ defmodule RitmicaWeb.SiteLive do
 
   defp error_text(reason),
     do:
-      Ritmica.Publication.ConditionalPaths.error_message(reason) ||
+      Ritmica.Publication.PathMessages.error_message(reason) ||
         gettext("Проверьте данные операции.")
 
   defp id_param(raw) do

@@ -639,7 +639,10 @@ defmodule Ritmica.EmailIdentity do
                   fun.(flow)
 
                 _ ->
-                  fun.(%{flow | return_to: PublishedForm.permanent_path(organization.slug, page)})
+                  fun.(%{
+                    flow
+                    | return_to: Ritmica.PublicURL.form_path(organization.slug, page.slug)
+                  })
               end
             end
           else

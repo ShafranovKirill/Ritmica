@@ -4,7 +4,7 @@ defmodule RitmicaWeb.PublicFormRequest do
   import Plug.Conn
 
   alias Ritmica.Publication
-  alias Ritmica.Publication.PublishedForm
+  alias Ritmica.SiteAddresses.Host
 
   def serve(conn, _params, fun, reply \\ &response/2) do
     conn = response_headers(conn)
@@ -78,13 +78,13 @@ defmodule RitmicaWeb.PublicFormRequest do
   end
 
   def organization_slug(host, requested, legacy? \\ true) do
-    if PublishedForm.canonical_host?(host) do
+    if Host.canonical_host?(host) do
       if is_binary(requested) and byte_size(requested) in 1..63 and
            Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, requested),
          do: {:ok, requested},
          else: {:error, :not_found}
     else
-      case PublishedForm.subdomain_slug(host, legacy?) do
+      case Ritmica.SiteAddresses.resolve(String.downcase(host), legacy?) do
         {:ok, slug} when requested in [nil, slug] -> {:ok, slug}
         _ -> {:error, :not_found}
       end

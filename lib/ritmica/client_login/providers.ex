@@ -3,7 +3,7 @@ defmodule Ritmica.ClientLogin.Providers do
 
   alias Ritmica.Channels.{HTTP, SMSAero}
   alias Ritmica.Tokens
-  alias Ritmica.Publication
+  alias Ritmica.PublicURL
 
   @telegram "https://oauth.telegram.org"
   @vk "https://id.vk.com"
@@ -230,5 +230,5 @@ defmodule Ritmica.ClientLogin.Providers do
   end
 
   defp callback_url(provider),
-    do: Publication.base_url() <> "/client-login/" <> Atom.to_string(provider)
+    do: PublicURL.base_url() <> "/client-login/" <> Atom.to_string(provider)
 end

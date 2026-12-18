@@ -467,8 +467,8 @@ defmodule Ritmica.Publication.PublishedForm do
              SiteAddresses.known_branch_path?(slug, url)) ->
         {:ok, url}
 
-      is_binary(url) and byte_size(url) <= 2048 and safe_url?(url) and
-          origin_of(url) in content["origins"] ->
+      is_binary(url) and byte_size(url) <= 2048 and Ritmica.Publication.FormOrigin.safe_url?(url) and
+          Ritmica.Publication.FormOrigin.origin_of(url) in content["origins"] ->
         {:ok, url}
 
       true ->
@@ -492,9 +492,9 @@ defmodule Ritmica.Publication.PublishedForm do
   def permanent_path(slug, page \\ nil)
 
   def permanent_path(slug, %Page{slug: form_slug}) when form_slug != "form",
-    do: "/public/" <> slug <> "/f/" <> form_slug
+    do: Ritmica.PublicURL.form_path(slug, form_slug)
 
-  def permanent_path(slug, _), do: "/public/" <> slug <> "/form"
+  def permanent_path(slug, _), do: Ritmica.PublicURL.form_path(slug)
 
   def branch_path(organization_id, branch_id) do
     case SiteAddresses.branch_path(organization_id, branch_id) do
@@ -511,56 +511,6 @@ defmodule Ritmica.Publication.PublishedForm do
     do: String.replace_suffix(address, "/form", "/f/" <> slug)
 
   defdelegate base_url(), to: Ritmica.PublicURL
-
-  def canonical_host?(host) do
-    host = String.downcase(host)
-    canonical = String.downcase(URI.parse(base_url()).host || "")
-
-    host == canonical or
-      host in Application.get_env(:ritmica, :public_request_hosts, [])
-  end
-
-  def subdomain_slug(host, legacy? \\ true) when is_binary(host) do
-    SiteAddresses.resolve(String.downcase(host), legacy?)
-  end
-
-  def normalize_origin(value) when is_binary(value) do
-    if String.valid?(value) do
-      value = String.trim(value)
-
-      with true <- safe_url?(value),
-           {:ok, %URI{path: nil, query: nil, fragment: nil}} <- URI.new(value) do
-        origin_of(value)
-      else
-        _ -> nil
-      end
-    end
-  end
-
-  def normalize_origin(_), do: nil
-
-  def origin_of(url) do
-    case URI.new(url) do
-      {:ok, %URI{scheme: "https", host: host, userinfo: nil, port: port}} when is_binary(host) ->
-        labels = String.split(host, ".")
-
-        dns_name? =
-          byte_size(host) <= 253 and
-            Enum.all?(
-              labels,
-              &(byte_size(&1) <= 63 and Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/i, &1))
-            )
-
-        if dns_name? and (is_nil(port) or port in 1..65_535) do
-          "https://" <> String.downcase(host) <> if(port in [nil, 443], do: "", else: ":#{port}")
-        end
-
-      _ ->
-        nil
-    end
-  end
-
-  def safe_url?(url), do: not Regex.match?(~r/[\s\\\x00-\x1f\x7f]/u, url)
 
   defp put_branding(%{"branding" => true} = config) do
     Map.put(config, "signature", %{

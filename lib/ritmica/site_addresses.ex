@@ -5,7 +5,7 @@ defmodule Ritmica.SiteAddresses do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Publication, Repo, Workplace}
+  alias Ritmica.{Access, Audit, PublicURL, Repo, Workplace}
   alias Ritmica.Organizations.Organization
 
   @states [:pending, :verified, :failed]
@@ -694,7 +694,7 @@ defmodule Ritmica.SiteAddresses do
   defp url(address) do
     if address.kind == :subdomain && Application.get_env(:ritmica, :local_site_addresses, false) do
       "http://127.0.0.1:4000" <>
-        Publication.permanent_path(Repo.get!(Organization, address.organization_id).slug)
+        PublicURL.form_path(Repo.get!(Organization, address.organization_id).slug)
     else
       "https://#{address.host}/form"
     end
@@ -706,7 +706,7 @@ defmodule Ritmica.SiteAddresses do
       host = slug <> "." <> public_domain()
 
       cond do
-        Organization.reserved_slug?(slug) or Publication.PublishedForm.canonical_host?(host) ->
+        Organization.reserved_slug?(slug) or Ritmica.SiteAddresses.Host.canonical_host?(host) ->
           {:error, :reserved_address}
 
         byte_size(slug) in 1..63 and Regex.match?(~r/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/, slug) ->
@@ -743,7 +743,7 @@ defmodule Ritmica.SiteAddresses do
   defp reserved_host?(host) do
     domain = public_domain()
 
-    host == domain or Publication.PublishedForm.canonical_host?(host) or
+    host == domain or Ritmica.SiteAddresses.Host.canonical_host?(host) or
       String.ends_with?(host, "." <> domain)
   end
 

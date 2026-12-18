@@ -64,7 +64,7 @@ defmodule Ritmica.Publication.Branding do
   defp contact_href("phone", value), do: phone_href(value)
 
   defp contact_href("website", value) when is_binary(value) and byte_size(value) <= 2_048 do
-    with true <- Ritmica.Publication.PublishedForm.safe_url?(value),
+    with true <- Ritmica.Publication.FormOrigin.safe_url?(value),
          {:ok, %URI{scheme: "https", host: host, userinfo: nil}} when host not in [nil, ""] <-
            URI.new(value) do
       value

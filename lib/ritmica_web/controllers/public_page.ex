@@ -52,7 +52,7 @@ defmodule RitmicaWeb.PublicPage do
 
     compact =
       form.form_type == "classic" ||
-        Ritmica.Publication.IndividualScenario.active(form.content) != nil
+        Ritmica.Publication.IndividualSettings.active(form.content) != nil
 
     browser_form =
       if compact,

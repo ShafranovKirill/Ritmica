@@ -26,8 +26,8 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
   alias Ritmica.ClientLogin
   alias Ritmica.Publication
   alias Ritmica.Workplace
-  alias Ritmica.Publication.ConditionalPaths
-  alias Ritmica.Publication.IndividualScenario
+  alias Ritmica.Publication.BookingOptions
+  alias Ritmica.Publication.IndividualSettings
   alias Ritmica.Publication.LegacyTransition
   alias RitmicaWeb.PublicPage
   import RitmicaWeb.AdminFields, only: [id: 1]
@@ -52,7 +52,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
         "metrica_enabled" => content["metrica_enabled"] != false,
         "branch_ids" => Enum.map(content["branch_ids"] || [], &to_string/1),
         "individual" => scenario_values(content),
-        "conditional" => ConditionalPaths.settings(content),
+        "conditional" => BookingOptions.settings(content),
         "scenario" =>
           Enum.find(paths, &(&1 in Enum.map(localized_scenarios(), fn {key, _, _} -> key end))) ||
             "service_first",
@@ -192,7 +192,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
       form_type not in ~w(classic custom) ->
         {:error, gettext("Выберите классическую или настраиваемую форму.")}
 
-      form_type == "custom" && !ConditionalPaths.valid?(conditional) ->
+      form_type == "custom" && !BookingOptions.valid?(conditional) ->
         {:error, gettext("Проверьте вид записи, лимиты мест и дат и HTTPS-ссылку на витрину.")}
 
       individual == :invalid ->
@@ -281,7 +281,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
         end)
 
       _ ->
-        defaults = Map.put(IndividualScenario.defaults(), "links", [])
+        defaults = Map.put(IndividualSettings.defaults(), "links", [])
 
         case List.first(content["paths"] || []) do
           "performer_first" ->
@@ -355,7 +355,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
       |> Map.put("service_id", id(values["service_id"]))
       |> Map.put("performer_id", id(values["performer_id"]))
 
-    if map_size(normalized["links"]) == length(links) and IndividualScenario.valid?(normalized),
+    if map_size(normalized["links"]) == length(links) and IndividualSettings.valid?(normalized),
       do: normalized,
       else: :invalid
   end
