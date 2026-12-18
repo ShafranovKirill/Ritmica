@@ -28,15 +28,19 @@ defmodule Ritmica.Scheduling.BookingWeek do
         now \\ DateTime.utc_now()
       ) do
     with {:ok, branch} <- Scope.branch(:public, org, branch_id) do
-      offers =
-        Offers.for_service(branch, service, performer, scope)
-        |> Enum.reject(&(&1.service_type == "group"))
-        |> Enum.filter(
-          &(is_nil(allowed) or MapSet.member?(allowed, {&1.service_id, &1.performer_id}))
-        )
+      rows =
+        for {offer, policy} <- Ritmica.Catalog.week_offers(branch, service, performer, scope),
+            offer.service_type != "group",
+            is_nil(allowed) or MapSet.member?(allowed, {offer.service_id, offer.performer_id}),
+            do: {offer, policy}
 
+      offers = Enum.map(rows, &elem(&1, 0))
       lock_readers(branch, offers)
-      groups = policy_groups(branch, offers, service)
+
+      policies =
+        Map.new(rows, fn {offer, policy} -> {offer.service_id, Map.merge(branch, policy)} end)
+
+      groups = policy_groups(branch, offers, service, policies)
 
       results =
         for {policy, entries} <- groups,
@@ -47,14 +51,18 @@ defmodule Ritmica.Scheduling.BookingWeek do
     end
   end
 
-  defp policy_groups(branch, offers, service) do
+  defp policy_groups(branch, offers, service, policies \\ %{}) do
+    policy_for = fn id ->
+      Map.get_lazy(policies, id, fn -> Ritmica.Catalog.booking_policy(branch, id) end)
+    end
+
     if is_integer(service) or is_nil(branch.schedule_mode) or offers == [] do
-      [{Ritmica.Catalog.booking_policy(branch, service), offers}]
+      [{policy_for.(service), offers}]
     else
       offers
       |> Enum.group_by(& &1.service_id)
       |> Enum.map(fn {id, entries} ->
-        {Ritmica.Catalog.booking_policy(branch, id), entries}
+        {policy_for.(id), entries}
       end)
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
       |> Enum.map(fn {policy, batches} -> {policy, List.flatten(batches)} end)

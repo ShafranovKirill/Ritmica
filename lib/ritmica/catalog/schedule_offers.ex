@@ -7,6 +7,28 @@ defmodule Ritmica.Catalog.ScheduleOffers do
   alias Ritmica.Identity.Membership
 
   def for_service(branch, service_id, performer, scope, lock? \\ false) do
+    query = offers(branch, service_id, performer, scope)
+
+    if lock? do
+      Repo.all(from([o, s, _p] in query, lock: fragment("FOR SHARE OF ?, ?", o, s)))
+    else
+      Repo.all(query)
+    end
+  end
+
+  def for_week(branch, service_id, performer, scope) do
+    query = offers(branch, service_id, performer, scope)
+
+    from([_, s] in query,
+      select_merge: %{booking_policy: fragment("to_jsonb(?) -> 'booking_policy'", s)}
+    )
+    |> Repo.all()
+    |> Enum.map(fn row ->
+      {Map.delete(row, :booking_policy), Service.effective_policy(branch, row)}
+    end)
+  end
+
+  defp offers(branch, service_id, performer, scope) do
     query =
       from(o in Offering,
         as: :offering,
@@ -49,13 +71,7 @@ defmodule Ritmica.Catalog.ScheduleOffers do
         do: query,
         else: from([o, _, _] in query, where: o.performer_id == ^performer)
 
-    query = restrict(query, scope)
-
-    if lock? do
-      Repo.all(from([o, s, _p] in query, lock: fragment("FOR SHARE OF ?, ?", o, s)))
-    else
-      Repo.all(query)
-    end
+    restrict(query, scope)
   end
 
   defp restrict(query, :classic),

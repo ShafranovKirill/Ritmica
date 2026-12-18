@@ -1117,6 +1117,10 @@ defmodule Ritmica.Catalog do
 
   defdelegate lock_performers(org, ids, mode, opts), to: Assignments
 
+  defdelegate week_offers(branch, service, performer, scope),
+    to: Ritmica.Catalog.ScheduleOffers,
+    as: :for_week
+
   defdelegate schedule_offers(branch, service, performer, scope, lock?),
     to: Ritmica.Catalog.ScheduleOffers,
     as: :for_service

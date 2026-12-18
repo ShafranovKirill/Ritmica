@@ -104,6 +104,9 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Catalog" and op in ~w(inherit_branch/1 setup_step/2) and source != "Setup" ->
         false
 
+      b == "Ritmica.Catalog" and op == "week_offers/4" and a != "Ritmica.Scheduling.BookingWeek" ->
+        false
+
       b == "Ritmica.Catalog" and source not in ~w(Visits VisitData) and
           op in ~w(visible_performers/1 assigned?/4 booking_policy/2 booking_policy/3 booking_terms!/1 lock_performers/4 schedule_offers/5 session_defaults!/1 service_type?/2 group_capacities/2) ->
         false

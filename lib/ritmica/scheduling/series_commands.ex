@@ -495,15 +495,17 @@ defmodule Ritmica.Scheduling.SeriesCommands do
             |> Enum.uniq()
             |> Enum.sort(Date)
 
-          # Only load days touched by this batch, including the halo for buffers.
+          # Consecutive dates share a query even across week boundaries. Keep
+          # sparse recurrences separate and bound each read to four weeks.
           free =
             days
-            |> Enum.chunk_by(&Date.beginning_of_week/1)
-            |> Enum.reduce(%{}, fn week, acc ->
-              Map.merge(
-                acc,
-                Calendar.free_windows(branch, ids, Date.range(hd(week), List.last(week)))
-              )
+            |> Enum.with_index()
+            |> Enum.chunk_by(fn {day, index} -> Date.to_gregorian_days(day) - index end)
+            |> Enum.flat_map(&Enum.chunk_every(&1, 28))
+            |> Enum.reduce(%{}, fn chunk, acc ->
+              {first, _} = hd(chunk)
+              {last, _} = List.last(chunk)
+              Map.merge(acc, Calendar.free_windows(branch, ids, Date.range(first, last)))
             end)
 
           insert_group_batch(
