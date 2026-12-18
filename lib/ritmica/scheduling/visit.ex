@@ -5,7 +5,7 @@ defmodule Ritmica.Scheduling.Visit do
 
   alias Ritmica.{Access, Audit, Repo}
   alias Ritmica.Scheduling.Directory.Performer
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Event, Journal}
 

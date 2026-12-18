@@ -5,7 +5,7 @@ defmodule Ritmica.Scheduling.BranchDay do
   alias Ritmica.{Access, Repo, VisitFacts}
   alias Ritmica.Scheduling.ReportFacts
   alias Ritmica.Scheduling.Directory.{Performer, Service}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Scheduling.Calendar
 
   @preview_size 6

@@ -49,3 +49,17 @@ defmodule Ritmica.Scheduling.Directory.Space do
     field(:archived_at, :utc_datetime_usec)
   end
 end
+
+defmodule Ritmica.Scheduling.Directory.Customer do
+  @moduledoc "Visit and waitlist joins under the authorized branch and contact scope."
+  use Ecto.Schema
+
+  schema "customers" do
+    field(:organization_id, :id)
+    field(:branch_id, :id)
+    field(:person_id, :id)
+    field(:name, :string)
+    field(:phone, :string, redact: true)
+    field(:contact_email, :string, redact: true)
+  end
+end

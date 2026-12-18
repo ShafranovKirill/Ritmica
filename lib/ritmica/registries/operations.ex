@@ -3,8 +3,8 @@ defmodule Ritmica.Registries.Operations do
 
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, DataExchange}
-  alias Ritmica.Notifications.{Delivery, Rule}
+  alias Ritmica.Access
+  alias Ritmica.Registries.Sources.{Audit, DataExchange, Delivery, Rule}
   alias Ritmica.Scheduling.{Booking, Event}
   alias Ritmica.Waitlist.Entry
 

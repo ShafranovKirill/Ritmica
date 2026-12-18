@@ -658,3 +658,12 @@ Web RitmicaWeb.FinanceNavigation - -
 Web RitmicaWeb.FinanceFields - -
 Web RitmicaWeb.ReportNavigation - -
 Web RitmicaWeb.SidebarContent - -
+Visits Ritmica.Waitlist.Access - -
+Visits Ritmica.Waitlist.InvitationForm publications -
+Visits Ritmica.Waitlist.InvitationForm.Version publication_versions -
+Visits Ritmica.Scheduling.Directory.Customer customers -
+Visits Inspect.Ritmica.Scheduling.Directory.Customer - -
+Visits Ritmica.Registries.Sources.Audit audit_events -
+Visits Ritmica.Registries.Sources.DataExchange data_exchange_files -
+Visits Ritmica.Registries.Sources.Delivery notification_deliveries -
+Visits Ritmica.Registries.Sources.Rule notification_rules -

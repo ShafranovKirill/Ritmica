@@ -3,29 +3,16 @@ defmodule Ritmica.Waitlist do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Customers, Publication, Repo, Scheduling}
+  alias Ritmica.{Access, Audit, Customers, Repo, Scheduling}
   alias Ritmica.Scheduling.Directory.{Performer, Service}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Channels.SMS
   alias Ritmica.Tokens
-  alias Ritmica.Scheduling.{Calendar, Offers, Scope}
+  alias Ritmica.Scheduling.{Calendar, Scope}
   alias __MODULE__.SMSWorker
 
-  defmodule Entry do
-    use Ecto.Schema
-
-    schema "wait_entries" do
-      field(:organization_id, :id)
-      field(:customer_id, :id)
-      field(:branch_id, :id)
-      field(:service_id, :id)
-      field(:performer_id, :id)
-      field(:from_date, :date)
-      field(:to_date, :date)
-      field(:closed_at, :utc_datetime_usec)
-      timestamps(type: :utc_datetime_usec)
-    end
-  end
+  alias Ritmica.Waitlist.Entry
+  import Ritmica.Waitlist.Access, only: [manage: 3]
 
   defmodule Invitation do
     use Ecto.Schema
@@ -43,49 +30,8 @@ defmodule Ritmica.Waitlist do
     end
   end
 
-  def add(actor, org, attrs) when is_map(attrs) do
-    manage(actor, org, fn member ->
-      fields = [:customer_id, :branch_id, :service_id, :performer_id, :from_date, :to_date]
-
-      with {:ok, entry} <-
-             %Entry{organization_id: org}
-             |> cast(attrs, fields)
-             |> validate_required(fields -- [:performer_id])
-             |> apply_action(:insert),
-           {:ok, branch} <- Access.branch(member, entry.branch_id),
-           {:ok, customer} <- Customers.scoped_customer(member, entry.customer_id),
-           true <-
-             customer.branch_id == branch.id and
-               Date.compare(entry.from_date, entry.to_date) != :gt,
-           [_ | _] <-
-             Offers.for_service(branch, entry.service_id, entry.performer_id || :any, member),
-           {:ok, entry} <- Repo.insert(entry),
-           {:ok, _} <- Audit.record(actor, org, "wait_entry.added", entry.id) do
-        {:ok, entry}
-      else
-        [] -> {:error, :invalid_selection}
-        false -> {:error, :invalid_selection}
-        error -> error
-      end
-    end)
-  end
-
-  def add(actor, org, %{"branch_id" => branch} = attrs, key) do
-    manage(actor, org, fn member ->
-      with {:ok, _} <- Access.branch(member, branch) do
-        Ritmica.Command.run(
-          org,
-          "wait_entry_add",
-          key,
-          {actor, attrs},
-          fn ->
-            with {:ok, entry} <- add(actor, org, attrs), do: {:ok, [entry.id]}
-          end,
-          &{:ok, &1}
-        )
-      end
-    end)
-  end
+  defdelegate add(actor, org, attrs), to: Ritmica.Scheduling.AddWaitlistEntry
+  defdelegate add(actor, org, attrs, key), to: Ritmica.Scheduling.AddWaitlistEntry
 
   def list(actor, org, branch) do
     manage(actor, org, fn member ->
@@ -449,7 +395,7 @@ defmodule Ritmica.Waitlist do
 
   defp publication_enabled(org) do
     with :ok <- Scope.allow_public(org),
-         {:ok, _, _} <- Publication.current(org) do
+         true <- Ritmica.Waitlist.InvitationForm.published?(org) do
       :ok
     else
       _ -> {:error, :form_unpublished}
@@ -489,7 +435,9 @@ defmodule Ritmica.Waitlist do
     do: Ritmica.Signing.mac(data)
 
   defp invitation_url(organization, token),
-    do: Publication.permanent_url(organization.slug) <> "?invite=" <> token
+    do:
+      Ritmica.PublicURL.base_url() <>
+        Ritmica.PublicURL.form_path(organization.slug) <> "?invite=" <> token
 
   defmodule SMSWorker do
     use Oban.Worker, queue: :notifications, max_attempts: 1
@@ -557,12 +505,6 @@ defmodule Ritmica.Waitlist do
         )
       )
     )
-  end
-
-  defp manage(actor, org, fun) do
-    Access.run_locked(actor, org, :waitlist, "FOR SHARE", fn member ->
-      if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
-    end)
   end
 
   defdelegate add_entry(actor, org, branch, customer, attrs, key),

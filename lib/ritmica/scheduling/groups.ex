@@ -16,7 +16,7 @@ defmodule Ritmica.Scheduling.Groups do
   alias Ritmica.Scheduling.Directory.{Category, Performer, Service}
   alias Ritmica.Scheduling.Directory.Space
   alias Ritmica.Spaces
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Calendar, Journal, Scope, Series, Session}
 
