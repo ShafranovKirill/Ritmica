@@ -9,69 +9,9 @@ defmodule RitmicaWeb.StudioLive do
   alias RitmicaWeb.{NetworkWorkspace, WorkplaceScope}
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
-  @network_sections %{
-    network_promotions: "loyalty/promotions",
-    network_entry: "branches",
-    network_branches: "branches",
-    network_settings: :settings_index,
-    network_profile: "profile",
-    channel_site: "channels/site",
-    channel_app: "channels/app",
-    network_service_categories: "services/categories",
-    network_services: "services",
-    network_roles: "team/roles",
-    network_team: "team",
-    network_payments: "payments"
-  }
-
-  defp localized_sections(),
-    do: [
-      {"branches", gettext("Настройки локации")},
-      {"categories", gettext("Категории")},
-      {"services", gettext("Услуги")},
-      {"schedule", gettext("Смены и перерывы")}
-    ]
-
-  def sections(%{role: :owner}), do: localized_sections()
-
-  def sections(%{role: :admin} = org) do
-    for {key, label} <- localized_sections(),
-        {section, permission} <- [
-          {"branches", :edit_branch},
-          {"schedule", :schedule},
-          {"services", :edit_branch},
-          {"categories", :edit_branch}
-        ],
-        key == section and Ritmica.Permissions.available?(org, permission),
-        do: {key, label}
-  end
-
-  def sections(_), do: []
-
-  def path(org, section, branch, params \\ %{}) do
-    query = if branch, do: Map.put(params, "branch", branch), else: params
-
-    suffix =
-      case section do
-        :settings_index -> ""
-        "branches" -> "/locations"
-        _ -> "/#{section}"
-      end
-
-    "/panel/companies/#{org}/settings#{suffix}" <>
-      if(map_size(query) > 0, do: "?" <> URI.encode_query(query), else: "")
-  end
-
-  def network_path(org, branch, params \\ %{}) do
-    if params["add_branch"] == "1" do
-      NetworkWorkspace.path(org, :branches, branch, params)
-    else
-      query = if branch, do: Map.put(params, "branch", branch), else: params
-
-      "/panel/companies/#{org}/network" <>
-        if(query == %{}, do: "", else: "?" <> Plug.Conn.Query.encode(query))
-    end
-  end
+  import RitmicaWeb.StudioErrors
+  import RitmicaWeb.StudioNavigation, except: [allowed_section?: 3]
+  @network_sections network_sections()
 
   @impl true
   def mount(_, session, socket) do
@@ -346,13 +286,6 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
-  def availability_path(org, branch) do
-    "/panel/companies/#{org}/online-booking/availability" <>
-      if(branch, do: "?branch=#{branch}", else: "")
-  end
-
-  def network?(action), do: Map.has_key?(@network_sections, action)
-
   defp directory_scope(:network_branches), do: :manage_branches
   defp directory_scope(:network_promotions), do: :shared_promotions
 
@@ -361,41 +294,11 @@ defmodule RitmicaWeb.StudioLive do
 
   defp directory_scope(_), do: :member
 
-  def allowed_section?(org, "branches", :network_entry),
-    do: Ritmica.Permissions.available?(org, :member)
-
   def allowed_section?(org, :settings_index, _),
     do: RitmicaWeb.BranchSettingsNavigation.groups(org, nil) != []
 
-  def allowed_section?(org, "branches", :network_branches),
-    do: Ritmica.Permissions.available?(org, :manage_branches)
-
-  def allowed_section?(org, "profile", :network_profile),
-    do: Ritmica.Permissions.available?(org, :edit_organization)
-
-  def allowed_section?(org, "loyalty/promotions", :network_promotions),
-    do: :crm in org.enabled_blocks and Ritmica.Permissions.available?(org, :shared_promotions)
-
-  def allowed_section?(org, "team/roles", :network_roles),
-    do: Map.get(org, :policy_admin, false)
-
-  def allowed_section?(org, section, action)
-      when action in [:network_services, :network_service_categories],
-      do:
-        @network_sections[action] == section and
-          Ritmica.Permissions.available?(org, :network_catalog)
-
-  def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
-    do: org.role == :owner and @network_sections[action] == section
-
-  def allowed_section?(org, "availability", :online_availability), do: org.role == :owner
-  def allowed_section?(org, "rules", :settings), do: org.role == :owner
-  def allowed_section?(org, "team", :settings), do: org.role == :owner
-
-  def allowed_section?(org, "promotions", :settings),
-    do: :crm in org.enabled_blocks && Ritmica.Permissions.available?(org, :crm)
-
-  def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
+  def allowed_section?(org, section, action),
+    do: RitmicaWeb.StudioNavigation.allowed_section?(org, section, action)
 
   defp choose(items, nil, action)
        when action in [:network_settings, :network_profile, :network_team, :network_roles],
@@ -405,6 +308,7 @@ defmodule RitmicaWeb.StudioLive do
     do: {:ok, NetworkWorkspace.source(items, raw)}
 
   defp choose(_items, nil, :online_availability), do: {:ok, nil}
+
   defp choose(items, nil, _), do: {:ok, List.first(items)}
   defp choose(items, raw, _), do: Access.found(Enum.find(items, &(&1.id == id(raw))))
 
@@ -665,62 +569,6 @@ defmodule RitmicaWeb.StudioLive do
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
 
-  def error_message(:dependent_services),
-    do: gettext("Сначала перенесите общие услуги и услуги других локаций в другую категорию.")
-
-  def error_message(:dependent_assignments),
-    do:
-      gettext(
-        "Проверьте назначения исполнителей, пространства и типы продуктов в других локациях."
-      )
-
-  def error_message(:local_category),
-    do: gettext("Сначала сделайте категорию общей или выберите общую категорию.")
-
-  def error_message(:shared_terms),
-    do:
-      gettext(
-        "Для общей услуги нужна одна цена в рублях и одинаковая длительность у всех исполнителей."
-      )
-
-  def error_message(:legacy_catalog),
-    do: gettext("Сначала согласуйте расхождения прежнего каталога.")
-
-  def error_message(:stale_editor),
-    do: gettext("Данные изменились. Обновите страницу и проверьте изменения перед сохранением.")
-
-  def error_message(:review_assignments),
-    do: gettext("Назначения или записи изменились. Проверьте их перед подтверждением.")
-
-  def error_message(:block_disabled), do: gettext("Модуль отключён.")
-  def error_message(:forbidden), do: gettext("Нет доступа к разделу или операции.")
-  def error_message(:not_found), do: gettext("Выбранный объект недоступен.")
-
-  def error_message(:weak_password),
-    do: gettext("Начальный пароль должен содержать минимум 12 символов.")
-
-  def error_message(:invalid_code), do: gettext("Проверьте код или запросите новый.")
-  def error_message(:rate_limited), do: gettext("Повторите запрос позже.")
-
-  def error_message(:strong_confirmation_required),
-    do: gettext("Для снятия смены нужен код из письма.")
-
-  def error_message(:invalid_branch_grants), do: gettext("Выберите локации для этой роли.")
-
-  def error_message(:performer_already_invited),
-    do: gettext("Для этой карточки уже есть действующее приглашение.")
-
-  def error_message(:performer_already_linked),
-    do: gettext("У этого исполнителя уже связан другой аккаунт.")
-
-  def error_message(:already_member), do: gettext("У получателя уже есть доступ.")
-  def error_message(:invalid_email), do: gettext("Введите адрес в формате name@example.com.")
-
-  def error_message(:cross_branch_reservation),
-    do: gettext("В расчёт входит бронь из локации вне ваших полномочий.")
-
-  def error_message(_), do: gettext("Проверьте данные операции.")
-
   defp open_dialog?(data, params) do
     (data.action in [:network_team, :network_roles] and
        Enum.any?(
@@ -733,24 +581,6 @@ defmodule RitmicaWeb.StudioLive do
       (data.section == "services" and Map.has_key?(params, "service")) or
       (data.section in ["services/categories", "categories"] and
          Map.has_key?(params, "edit_category"))
-  end
-
-  def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location team_q team_role team_branch team_status via))
-
-    query =
-      if key,
-        do: Map.put(query, key, value),
-        else: Map.merge(query, RitmicaWeb.EntityTrail.editor_parent(params))
-
-    builder = if network?(data.action), do: &NetworkWorkspace.path/4, else: &path/4
-
-    builder.(
-      data.org.id,
-      data.section,
-      NetworkWorkspace.return_context(data.branch, params),
-      query
-    )
   end
 
   defp create_actions(%{action: :network_branches}),

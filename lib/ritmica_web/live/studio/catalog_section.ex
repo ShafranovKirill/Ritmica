@@ -8,8 +8,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
   alias Ritmica.Catalog
-  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
-  alias StudioLive.{AssignmentEditor, ServiceEditor}
+  alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
+  alias RitmicaWeb.StudioLive.{AssignmentEditor, ServiceEditor}
 
   embed_templates("catalog_section.html")
   embed_templates("categories.html")
@@ -31,7 +31,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   end
 
   defp editable?(item, data) do
-    if StudioLive.network?(data.action),
+    if StudioNavigation.network?(data.action),
       do: !item.unified,
       else:
         item.owner_branch_id == data.branch.id or
@@ -119,7 +119,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   end
 
   defp copy_path(data, params, service) do
-    path = StudioLive.dialog_path(data, params, "service", service.id)
+    path = StudioNavigation.dialog_path(data, params, "service", service.id)
     path <> "&copy_service=1"
   end
 

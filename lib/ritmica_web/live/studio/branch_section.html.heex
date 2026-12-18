@@ -34,28 +34,28 @@
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
       <li :for={branch <- @data.branches}>
         <div class="branch-directory-name"><strong><.link id={"open-branch-#{branch.id}"} class="table-entity-link" aria-haspopup="dialog"
-          patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"branch_info",branch.id)}>{branch.name}</.link></strong>
+          patch={RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"branch_info",branch.id)}>{branch.name}</.link></strong>
           <.link id={"spaces-trigger-#{branch.id}"} aria-haspopup="dialog" class="work-inline-link"
-            patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id) <> "&panel=spaces"}>
+            patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "edit_branch", branch.id) <> "&panel=spaces"}>
             {SpaceEditor.count_label(branch.active_space_count)}
           </.link>
         </div>
         <div class="admin-actions">
           <RitmicaWeb.DataTable.action :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} icon="calendar-days" label={gettext("Перейти")} />
-          <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки локации")} />
+          <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки локации")} />
         </div>
       </li>
     </ul>
   </SaladUI.Card.card>
   <%= if @mode == :network_branches && @params["branch_info"] do %>
     <%= if item = Enum.find(@data.branches,&(to_string(&1.id) == @params["branch_info"])) do %>
-      <% info = RitmicaWeb.StudioLive.dialog_path(@data,@params,"branch_info",item.id) %>
+      <% info = RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"branch_info",item.id) %>
       <RitmicaWeb.EntityDrawer.drawer id="branch-info" trigger={"open-branch-#{item.id}"} title={item.name}
-        caption={gettext("Локация")} close={RitmicaWeb.StudioLive.dialog_path(@data,@params)}
+        caption={gettext("Локация")} close={RitmicaWeb.StudioNavigation.dialog_path(@data,@params)}
         actor={@context.actor} token={@context.token} org={@data.org} zone={item.time_zone} target={{:branch,item.id}}
         tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
         <:actions>
-          <.link patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки локации")}</.link>
+          <.link patch={RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки локации")}</.link>
         </:actions>
         <dl class="entity-facts">
           <div><dt>{gettext("Адрес")}</dt><dd>{Map.get(item,:address) || gettext("Не указан")}</dd></div>
@@ -69,7 +69,7 @@
     id={"detail-branch-#{branch.id}"} size={:large} title={branch.name}
     initial_focus={if @params["panel"] == "spaces", do: "branch-spaces-#{branch.id}"}
     trigger={if @params["panel"] == "spaces", do: "spaces-trigger-#{branch.id}", else: "edit-branch-#{branch.id}"}
-    close_path={if @mode == :settings, do: RitmicaWeb.StudioLive.path(@data.org.id, :settings_index, branch.id), else: RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
+    close_path={if @mode == :settings, do: RitmicaWeb.StudioNavigation.path(@data.org.id, :settings_index, branch.id), else: RitmicaWeb.StudioNavigation.dialog_path(@data, @params)}>
     <% public_path = branch_path(@data, branch.id) %>
     <.editor
       :let={{values, errors}}
@@ -97,7 +97,7 @@
   </.profile_container>
   <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large}
     title={gettext("Добавить локацию")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
-    close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
+    close_path={RitmicaWeb.StudioNavigation.dialog_path(@data, @params)}>
     <.editor
       :let={{values, errors}}
       id="editor-branch-new"

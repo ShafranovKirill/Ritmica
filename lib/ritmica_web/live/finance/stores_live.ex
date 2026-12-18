@@ -4,16 +4,8 @@ defmodule RitmicaWeb.StoresLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
-  import RitmicaWeb.FinanceLive, only: [message: 1]
+  import RitmicaWeb.FinanceFields, only: [message: 1]
   alias Ritmica.{Organizations, Payments}
-
-  def path(org), do: "/panel/companies/#{org}/network/settings/payments"
-
-  def path(org, nil), do: path(org)
-  def path(org, bid), do: path(org) <> "?branch=#{bid}"
-
-  def available?(org),
-    do: :payments in org.enabled_blocks && Ritmica.Permissions.available?(org, :payment_stores)
 
   @impl true
   def mount(_, _, socket),

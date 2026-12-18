@@ -8,7 +8,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   import RitmicaWeb.WorkplaceLive.JournalDay
   alias Ritmica.Organizations
   alias Ritmica.Scheduling.JournalSync
-  alias RitmicaWeb.{GrowthLive, GroupNavigation, JournalPaths, OperationsNavigation}
+  alias RitmicaWeb.{GrowthNavigation, GroupNavigation, JournalPaths, OperationsNavigation}
 
   def load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
     with {:ok, org, branches} <- journal_context(socket, raw_org),
@@ -140,12 +140,17 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   end
 
   defp conversion_return(org, %{"from_conversion" => "1"} = params) do
-    if GrowthLive.advertising_sections(org) != [] do
+    if GrowthNavigation.advertising_sections(org) != [] do
       filters =
         Map.take(params, ~w(connection from to sort before))
         |> maybe_param("page_ref", params["conversion_page_ref"])
 
-      GrowthLive.path(org.id, :conversions, id_param_value(params["conversion_branch"]), filters)
+      GrowthNavigation.path(
+        org.id,
+        :conversions,
+        id_param_value(params["conversion_branch"]),
+        filters
+      )
     end
   end
 

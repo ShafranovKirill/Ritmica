@@ -4,7 +4,8 @@ defmodule RitmicaWeb.ReportsLive do
 
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.ReportWorkspace, except: [sections: 1, path: 3, path: 4]
+  import RitmicaWeb.ReportWorkspace
+  import RitmicaWeb.ReportNavigation, only: [navigation_params: 3]
   alias RitmicaWeb.{AdminFields, ReportWorkspace}
 
   alias RitmicaWeb.AnalyticsComponents
@@ -17,8 +18,8 @@ defmodule RitmicaWeb.ReportsLive do
       cancelled: gettext("Отменённые")
     ]
 
-  defdelegate sections(organization), to: ReportWorkspace
-  defdelegate path(org, section, branch, params \\ %{}), to: ReportWorkspace
+  defdelegate sections(organization), to: RitmicaWeb.ReportNavigation
+  defdelegate path(org, section, branch, params \\ %{}), to: RitmicaWeb.ReportNavigation
 
   @impl true
   def mount(_, _, socket), do: {:ok, assign(socket, :day_timer, nil)}

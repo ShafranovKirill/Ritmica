@@ -24,7 +24,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     {:ok, old} = CRM.save_category(a, o, "Первая")
     {:ok, _} = CRM.classify(a, o, c, old.id, "retained")
     conn = staff_conn(s.owner, "members@example.test")
-    {:ok, v, _} = live(conn, RitmicaWeb.GrowthLive.path(o, :categories, s.branch.id))
+    {:ok, v, _} = live(conn, RitmicaWeb.GrowthNavigation.path(o, :categories, s.branch.id))
     render_click(element(v, "#growth-open"))
 
     render_submit(
@@ -64,7 +64,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     o = s.org.id
     {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
     conn = staff_conn(s.owner, "segments@example.test")
-    {:ok, v, _} = live(conn, RitmicaWeb.GrowthLive.path(o, :segments, s.branch.id))
+    {:ok, v, _} = live(conn, RitmicaWeb.GrowthNavigation.path(o, :segments, s.branch.id))
     refute has_element?(v, "a", s.customer.name)
     assert has_element?(v, "#crm-directory tbody", "Ещё не посещали")
     render_click(element(v, "#crm-open-never"))
@@ -158,7 +158,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
     conn = staff_conn(s.owner, "funnel-empty@example.test")
     context = %{"stage" => "unbooked", "sort" => "name"}
-    path = &RitmicaWeb.GrowthLive.path(s.org.id, :funnel, s.branch.id, &1)
+    path = &RitmicaWeb.GrowthNavigation.path(s.org.id, :funnel, s.branch.id, &1)
     {:ok, view, _} = live(conn, path.(Map.put(context, "name", "ZZZZZZZ")))
 
     render_click(element(view, ".customer-funnel .work-empty a", "Сбросить"))
@@ -168,14 +168,14 @@ defmodule Ritmica.GrowthWorkplaceTest do
   end
 
   test "CRM list and customer visits retain independent signed pages" do
-    alias RitmicaWeb.{GrowthLive, PageTrail}
+    alias RitmicaWeb.{GrowthNavigation, PageTrail}
     alias RitmicaWeb.GrowthLive.CustomerOverlay
     data = %{org: %{id: 17}, branch: %{id: 5}, section: :segments}
     context = %{actor: 7}
     query = %{"after" => "37", "segment" => "2", "sort" => "name"}
 
     list =
-      GrowthLive.path(17, :segments, 5, query)
+      GrowthNavigation.path(17, :segments, 5, query)
       |> PageTrail.link(context, %{1 => %{}, 2 => %{"after" => "37"}}, 2)
 
     decode = fn url ->
@@ -197,13 +197,13 @@ defmodule Ritmica.GrowthWorkplaceTest do
   end
 
   test "editing from the funnel updates the same screen and preserves the filtered list" do
-    alias RitmicaWeb.GrowthLive
+    alias RitmicaWeb.GrowthNavigation
     s = studio("funnel-overlay")
     {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:crm])
     conn = staff_conn(s.owner, "overlay@example.test")
 
     url =
-      GrowthLive.path(s.org.id, :funnel, s.branch.id, %{
+      GrowthNavigation.path(s.org.id, :funnel, s.branch.id, %{
         "sort" => "name",
         "stage" => "unbooked",
         "name" => "Client"
@@ -224,7 +224,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
   test "client card and visit preserve the saved segment cursor and funnel stage" do
     alias Ritmica.{Bookings, CRM, Customers, Organizations}
-    alias RitmicaWeb.{GrowthLive, OperationsNavigation}
+    alias RitmicaWeb.{GrowthNavigation, OperationsNavigation}
 
     s = studio("growth-client-return")
     org = s.org.id
@@ -248,11 +248,11 @@ defmodule Ritmica.GrowthWorkplaceTest do
     conn = staff_conn(s.owner, "growth-return@example.test")
 
     for {return_path, label} <- [
-          {GrowthLive.path(org, :segments, branch, %{
+          {GrowthNavigation.path(org, :segments, branch, %{
              "segment" => segment.id,
              "after" => s.customer.id
            }), "К сегменту"},
-          {GrowthLive.path(org, :funnel, branch, %{"stage" => "retained"}), "К воронке"}
+          {GrowthNavigation.path(org, :funnel, branch, %{"stage" => "retained"}), "К воронке"}
         ] do
       {:ok, source, _} = live(conn, return_path)
 
@@ -299,7 +299,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
       Publication
     }
 
-    alias RitmicaWeb.GrowthLive
+    alias RitmicaWeb.GrowthNavigation
 
     previous = Application.get_env(:ritmica, :notification_adapter)
     Application.put_env(:ritmica, :notification_adapter, GrowthDeliveryAdapter)
@@ -334,7 +334,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, _} = Notifications.configure(actor, org, :campaign, :sms, true)
     conn = staff_conn(s.owner, "growth-owner@example.test")
 
-    assert {:ok, segments, _} = live(conn, GrowthLive.path(org, :segments, branch))
+    assert {:ok, segments, _} = live(conn, GrowthNavigation.path(org, :segments, branch))
 
     render_click(segments |> element("#growth-open"))
 
@@ -350,7 +350,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
              CRM.segments(actor, org)
 
     render_click(element(segments, "[phx-click=enable]"))
-    assert {:ok, saved, _} = live(conn, GrowthLive.path(org, :segments, branch))
+    assert {:ok, saved, _} = live(conn, GrowthNavigation.path(org, :segments, branch))
     render_click(element(saved, "#crm-open-#{segment.id}"))
     assert assert_patch(saved) =~ "segment=#{segment.id}"
     render_submit(element(saved, "#growth-audience"), %{"sort" => "name"})
@@ -359,7 +359,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert query["sort"] == "name"
 
     assert {:ok, campaigns, _} =
-             live(conn, GrowthLive.path(org, :campaigns, branch, %{"new" => "1"}))
+             live(conn, GrowthNavigation.path(org, :campaigns, branch, %{"new" => "1"}))
 
     preview =
       render_submit(
@@ -503,7 +503,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     today = Date.utc_today()
 
     conversion_path =
-      GrowthLive.path(org, :conversions, branch, %{
+      GrowthNavigation.path(org, :conversions, branch, %{
         "connection" => active.id,
         "from" => Date.add(today, -1),
         "to" => Date.add(today, 1),
@@ -524,7 +524,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
              visit_view |> element("a", "Вернуться к конверсиям") |> render_click()
 
     sources_path =
-      GrowthLive.path(org, :sources, branch, %{
+      GrowthNavigation.path(org, :sources, branch, %{
         "connection" => active.id,
         "from" => Date.add(today, -1),
         "to" => today
@@ -542,13 +542,13 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     render_patch(
       connections,
-      GrowthLive.path(org, :connections, branch, %{"disconnect" => active.id})
+      GrowthNavigation.path(org, :connections, branch, %{"disconnect" => active.id})
     )
 
     assert render_click(connections, "disconnect", %{"connection" => to_string(active.id)}) =~
              "Подключение отключено"
 
-    assert {:ok, _, disconnected} = live(conn, GrowthLive.path(org, :connections, branch))
+    assert {:ok, _, disconnected} = live(conn, GrowthNavigation.path(org, :connections, branch))
     assert disconnected =~ "Отключена"
     assert {:ok, _, history} = live(conn, conversion_path)
     assert history =~ "Визит №#{visit}"
@@ -575,7 +575,8 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert category_id == category.id
 
-    assert {:ok, loyalty, _} = live(conn, GrowthLive.path(org, :loyalty, branch, %{"new" => "1"}))
+    assert {:ok, loyalty, _} =
+             live(conn, GrowthNavigation.path(org, :loyalty, branch, %{"new" => "1"}))
 
     assert render_submit(
              form(loyalty, "#growth-discount", %{
@@ -634,7 +635,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
           {:loyalty, %{}, "#growth-screen tbody"},
           {:bonuses, %{}, "#bonus-filters"}
         ] do
-      url = GrowthLive.path(org, section, branch, query)
+      url = GrowthNavigation.path(org, section, branch, query)
       {:ok, view, _} = live(conn, url)
       render_click(element(view, "a[id^=client-open-]", ~r|^Client$|))
       assert has_element?(view, origin)
@@ -661,7 +662,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     admin = account("Branch admin")
     grant(s.owner, s.org, admin, :admin, [s.branch])
     admin_conn = staff_conn(admin, "growth-branch-admin@example.test")
-    assert {:ok, _, denied} = live(admin_conn, GrowthLive.path(org, :connections, branch))
+    assert {:ok, _, denied} = live(admin_conn, GrowthNavigation.path(org, :connections, branch))
     assert denied =~ "Раздел недоступен"
     refute denied =~ "Счётчик №321"
   end

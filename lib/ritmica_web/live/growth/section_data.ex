@@ -6,38 +6,7 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
   import RitmicaWeb.AdminFields, only: [id: 1]
   alias Ritmica.{Catalog, CRM, Organizations}
 
-  def localized_crm(),
-    do: [
-      categories: gettext("Категории"),
-      segments: gettext("Сегменты"),
-      funnel: gettext("Воронка"),
-      loyalty: gettext("Персональные скидки"),
-      bonuses: gettext("Бонусы клиентов"),
-      campaigns: gettext("Кампании")
-    ]
-
-  defp localized_advertising(),
-    do: [
-      connections: gettext("Подключения"),
-      sources: gettext("Источники и расходы"),
-      conversions: gettext("Конверсии")
-    ]
-
-  def read_crm_sections(%{role: role, enabled_blocks: blocks} = org)
-      when role in [:owner, :admin] do
-    if :crm in blocks and Ritmica.Permissions.available?(org, :crm),
-      do:
-        Enum.reject(localized_crm(), &(role != :owner and elem(&1, 0) in [:loyalty, :campaigns])),
-      else: []
-  end
-
-  def read_crm_sections(_), do: []
-
-  def read_advertising_sections(%{role: :owner, enabled_blocks: blocks}) do
-    if :advertising in blocks, do: localized_advertising(), else: []
-  end
-
-  def read_advertising_sections(_), do: []
+  import RitmicaWeb.GrowthNavigation
 
   def load(%{actor: actor, params: params, live_action: area}) do
     org_id = id(params["org"])

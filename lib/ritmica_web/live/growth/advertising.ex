@@ -5,7 +5,7 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.GrowthLive.Fields, only: [message: 1]
   alias Ritmica.Analytics
-  alias RitmicaWeb.GrowthLive
+  alias RitmicaWeb.GrowthNavigation
 
   def load(section, actor, org, branch, params) do
     with {:ok, data} <- selection(actor, org, branch, params) do
@@ -65,7 +65,7 @@ defmodule RitmicaWeb.GrowthLive.Advertising do
   def command("goals", values, %{section: :connections, active: active} = data, actor)
       when not is_nil(active) do
     attrs =
-      Map.take(values, Enum.map(GrowthLive.goals(), &elem(&1, 1)))
+      Map.take(values, Enum.map(GrowthNavigation.goals(), &elem(&1, 1)))
       |> Map.reject(fn {_, value} -> value in [nil, ""] end)
 
     if id(values["connection"]) == active.id do

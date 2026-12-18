@@ -8,7 +8,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
 
   alias Ritmica.{Access, Catalog, Scheduling, ShiftCancellations}
   alias Ritmica.Scheduling.WorkdayView
-  alias RitmicaWeb.StudioLive
+  alias RitmicaWeb.StudioNavigation
 
   @impl true
   def mount(socket),
@@ -111,7 +111,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
 
   defp schedule_path(data, extra \\ %{}) do
     params = Map.merge(%{"day" => data.day, "performer" => data.performer.id}, extra)
-    StudioLive.path(data.org.id, "schedule", data.branch.id, params)
+    StudioNavigation.path(data.org.id, "schedule", data.branch.id, params)
   end
 
   defp command(
@@ -325,5 +325,5 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
-  defp error_message(reason), do: StudioLive.error_message(reason)
+  defp error_message(reason), do: RitmicaWeb.StudioErrors.error_message(reason)
 end

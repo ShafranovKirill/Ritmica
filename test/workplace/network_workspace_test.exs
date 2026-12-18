@@ -7,7 +7,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
   import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
 
   alias Ritmica.{Identity, Organizations}
-  alias RitmicaWeb.{FinanceLive, JournalPaths, NetworkWorkspace, StudioLive}
+  alias RitmicaWeb.{FinanceNavigation, JournalPaths, NetworkWorkspace, StudioNavigation}
 
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
@@ -108,7 +108,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(branch, ~s([data-workspace-panel="branches"] h2), a.org.name)
     assert has_element?(branch, ~s(button[data-workspace-show="organizations"]), "Сменить")
-    settings = StudioLive.path(a_id, :settings_index, second.id)
+    settings = StudioNavigation.path(a_id, :settings_index, second.id)
 
     settings_entry =
       element(branch, "#work-sidebar-nav a[href='#{overview}']", "Сводная аналитика")
@@ -184,14 +184,15 @@ defmodule Ritmica.NetworkWorkspaceTest do
              "main a[href='#{JournalPaths.journal_path(b_id, b.branch.id, %{})}']"
            )
 
-    assert {:error, {_, %{to: ^other_journal}}} = live(conn, StudioLive.network_path(b_id, nil))
+    assert {:error, {_, %{to: ^other_journal}}} =
+             live(conn, StudioNavigation.network_path(b_id, nil))
 
     fallback = NetworkWorkspace.path(b_id, :branches, b.branch.id)
 
     assert {:error, {_, %{to: ^fallback}}} =
              live(conn, NetworkWorkspace.path(b_id, :overview, nil))
 
-    assert {:ok, denied, _} = live(conn, FinanceLive.catalog_path(b_id, "pass", nil))
+    assert {:ok, denied, _} = live(conn, FinanceNavigation.catalog_path(b_id, "pass", nil))
     refute has_element?(denied, "#finance-open-type")
 
     refute has_element?(picker, "#editor-branch-new")
@@ -243,7 +244,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert {:ok, %{logo_data: ^logo, description: ^description}} =
              Organizations.get_branch(a.owner.id, b_id, created.id)
 
-    assert {:ok, settings, _} = live(conn, StudioLive.path(b_id, "branches", created.id))
+    assert {:ok, settings, _} = live(conn, StudioNavigation.path(b_id, "branches", created.id))
     assert has_element?(settings, "input[name=logo_data][value='#{logo}']")
 
     render_submit(form(settings, "#editor-branch-#{created.id}"), %{
@@ -283,7 +284,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     settings_path = NetworkWorkspace.path(org, :settings, branch)
     branches_path = NetworkWorkspace.path(org, :branches, branch)
     profile_path = NetworkWorkspace.path(org, "settings/profile", branch)
-    connections_path = RitmicaWeb.GrowthLive.path(org, :connections, branch)
+    connections_path = RitmicaWeb.GrowthNavigation.path(org, :connections, branch)
     records_path = NetworkWorkspace.path(org, :records, branch)
     {:ok, settings, _} = live(conn, settings_path)
     sidebar = "#work-sidebar-nav"
@@ -336,7 +337,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
       assert has_element?(
                detail,
-               ~s(#{sidebar} a[aria-current=page][href="#{StudioLive.path(org, :settings_index, branch)}"]),
+               ~s(#{sidebar} a[aria-current=page][href="#{StudioNavigation.path(org, :settings_index, branch)}"]),
                "Настройки"
              )
     end

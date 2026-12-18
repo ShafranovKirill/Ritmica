@@ -102,9 +102,14 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
       {:ok, campaign} ->
         push_patch(socket,
           to:
-            RitmicaWeb.GrowthLive.path(socket.assigns.org, :campaigns, socket.assigns.branch, %{
-              "campaign" => campaign
-            })
+            RitmicaWeb.GrowthNavigation.path(
+              socket.assigns.org,
+              :campaigns,
+              socket.assigns.branch,
+              %{
+                "campaign" => campaign
+              }
+            )
         )
 
       {:error, reason} ->

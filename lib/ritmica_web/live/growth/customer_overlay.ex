@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
   @moduledoc "An independent customer drawer over the current CRM list and its filters."
-  alias RitmicaWeb.{AdminFields, GrowthLive, PageTrail}
+  alias RitmicaWeb.{AdminFields, GrowthNavigation, PageTrail}
   alias RitmicaWeb.OperationsLive.CustomerCard
 
   @card_keys ~w(client client_branch tab before entries_page source_ref)
@@ -41,7 +41,7 @@ defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
     query = if ref && card != %{}, do: Map.put(source, "source_ref", ref), else: source
     query = if ref && card == %{}, do: Map.put(query, "page_ref", ref), else: query
 
-    GrowthLive.path(
+    GrowthNavigation.path(
       data.org.id,
       data.section,
       data.branch && data.branch.id,

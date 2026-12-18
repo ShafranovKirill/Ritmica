@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Permissions}
-  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsNavigation, ReportWorkspace}
+  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsNavigation, ReportNavigation}
   alias RitmicaWeb.WorkplaceSidebar.SidebarSections
 
   def entry_path(actor, organizations) do
@@ -16,7 +16,7 @@ defmodule RitmicaWeb.WorkplaceScope do
       %{id: id, owner_setup: true} = org ->
         case Ritmica.Organizations.setup_progress(actor, id) do
           {:ok, %{next: :create_branch}} ->
-            RitmicaWeb.StudioLive.network_path(id, nil, %{"add_branch" => "1"})
+            RitmicaWeb.StudioNavigation.network_path(id, nil, %{"add_branch" => "1"})
 
           {:ok, %{next: action}}
           when action in [:create_staff, :create_category, :create_service] ->
@@ -91,8 +91,8 @@ defmodule RitmicaWeb.WorkplaceScope do
       Permissions.available?(org, :schedule) ->
         "/panel/companies/#{org.id}/locations/#{branch_id}/work-schedule"
 
-      Keyword.has_key?(ReportWorkspace.sections(org), :personal_stats) ->
-        ReportWorkspace.path(org.id, :personal_stats, branch_id)
+      Keyword.has_key?(ReportNavigation.sections(org), :personal_stats) ->
+        ReportNavigation.path(org.id, :personal_stats, branch_id)
 
       Permissions.available?(org, :customers) ->
         OperationsNavigation.path(org.id, :clients, branch_id)
@@ -130,12 +130,5 @@ defmodule RitmicaWeb.WorkplaceScope do
 
   defdelegate authenticated?(socket), to: RitmicaWeb.WorkplaceAuth
 
-  def id_param(value) when is_binary(value) and byte_size(value) <= 19 do
-    case Integer.parse(value) do
-      {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
-      _ -> {:error, :invalid_input}
-    end
-  end
-
-  def id_param(_), do: {:error, :invalid_input}
+  defdelegate id_param(value), to: RitmicaWeb.PanelId
 end

@@ -5,7 +5,7 @@ defmodule RitmicaWeb.VisitFinance do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
   alias Ritmica.{Organizations, Passes, Payments}
-  alias RitmicaWeb.FinanceLive
+  alias RitmicaWeb.FinanceNavigation
 
   @impl true
   def mount(socket) do
@@ -109,7 +109,8 @@ defmodule RitmicaWeb.VisitFinance do
 
     result =
       with card when is_integer(card) <- id(values["card"]),
-           amount when is_integer(amount) and amount > 0 <- FinanceLive.minor(values["credit"]) do
+           amount when is_integer(amount) and amount > 0 <-
+             RitmicaWeb.FinanceFields.minor(values["credit"]) do
         Payments.redeem_visit(actor, org, key, card, visit, amount)
       end
 
@@ -124,7 +125,8 @@ defmodule RitmicaWeb.VisitFinance do
   end
 
   defp finish(socket, values, {:error, reason}),
-    do: assign(socket, error: FinanceLive.message(reason), notice: nil, draft: values)
+    do:
+      assign(socket, error: RitmicaWeb.FinanceFields.message(reason), notice: nil, draft: values)
 
   defp finish(socket, values, _), do: finish(socket, values, {:error, :invalid_input})
 
@@ -157,27 +159,27 @@ defmodule RitmicaWeb.VisitFinance do
         <p :if={@error} role="alert" class="work-alert">{@error}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={item.pass} class="finance-line">
-          <.link :if={item.benefits} navigate={FinanceLive.path(@org, :passes, item.booking.branch_id, %{"detail" => item.pass.pass_id})} class="work-inline-link">
+          <.link :if={item.benefits} navigate={FinanceNavigation.path(@org, :passes, item.booking.branch_id, %{"detail" => item.pass.pass_id})} class="work-inline-link">
             {gettext("Абонемент №")}{item.pass.pass_id}
           </.link>
-          <SaladUI.Badge.badge class="work-badge">{FinanceLive.label(item.pass.status)}</SaladUI.Badge.badge>
+          <SaladUI.Badge.badge class="work-badge">{RitmicaWeb.FinanceFields.label(item.pass.status)}</SaladUI.Badge.badge>
         </div>
         <RitmicaWeb.TableCollection.collection :let={page_rows} id="visit-payment-rows" rows={if(item.money, do: item.entries, else: [])} orders={[]}>
           <div :for={entry <- page_rows} class="admin-stack">
             <div class="finance-line">
-              <.link navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})} data-visit-exit
-                class="work-inline-link">{FinanceLive.kind(entry.payment.kind)} №{entry.payment.id}</.link>
+              <.link navigate={FinanceNavigation.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})} data-visit-exit
+                class="work-inline-link">{RitmicaWeb.FinanceFields.kind(entry.payment.kind)} №{entry.payment.id}</.link>
               <strong>{booking_price(entry.share.amount_minor, currency)}</strong>
             </div>
-            <FinanceLive.checkout_link checkout={entry.checkout} />
+            <RitmicaWeb.FinanceFields.checkout_link checkout={entry.checkout} />
             <p :for={refund <- entry.refunds} class="work-hint">
-              {gettext("Возврат:")} {FinanceLive.label(refund.status)} {booking_price(refund.amount_minor, currency)}
+              {gettext("Возврат:")} {RitmicaWeb.FinanceFields.label(refund.status)} {booking_price(refund.amount_minor, currency)}
             </p>
             <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
               {gettext("Ожидает решения. Предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
             </p>
             <.link :if={item.refunds && entry.refundable_minor > 0}
-              navigate={FinanceLive.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
+              navigate={FinanceNavigation.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
               data-visit-exit class="work-button work-outline">{gettext("Оформить возврат")}</.link>
           </div>
         </RitmicaWeb.TableCollection.collection>

@@ -1,6 +1,6 @@
 defmodule Ritmica.Browser.WorkplaceTest do
   use Ritmica.DataCase, async: false
-  alias RitmicaWeb.{FinanceLive, GrowthLive}
+  alias RitmicaWeb.{FinanceNavigation, GrowthNavigation}
 
   import Phoenix.ConnTest
   @endpoint RitmicaWeb.Endpoint
@@ -31,10 +31,10 @@ defmodule Ritmica.Browser.WorkplaceTest do
           {"OPERATOR_COOKIE", cookie},
           {"TEST_EMAIL", email},
           {"TEST_PASSWORD", password},
-          {"SEGMENTS", GrowthLive.path(o, :segments, b)},
+          {"SEGMENTS", GrowthNavigation.path(o, :segments, b)},
           {"CUSTOMER", s.customer.name},
-          {"PASSES", FinanceLive.path(o, :types, b, %{"kind" => "pass"})},
-          {"CERTIFICATES", FinanceLive.path(o, :types, b, %{"kind" => "certificate"})}
+          {"PASSES", FinanceNavigation.path(o, :types, b, %{"kind" => "pass"})},
+          {"CERTIFICATES", FinanceNavigation.path(o, :types, b, %{"kind" => "certificate"})}
         ]
       )
 

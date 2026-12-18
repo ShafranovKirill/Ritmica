@@ -1,5 +1,5 @@
 <section>
-  <% network = StudioLive.network?(@data.action) %>
+  <% network = StudioNavigation.network?(@data.action) %>
   <p :if={@data.categories == []} class="work-hint">{gettext("Пока нет категорий.")}</p>
   <ul id="category-order" phx-hook={if !network, do: "CategoryOrder"} class="order-list category-list">
     <li :for={category <- @data.categories} id={"category-#{category.id}"} data-category={category.id}>
@@ -21,10 +21,10 @@
             navigate={NetworkWorkspace.path(@data.org.id, "services/categories", @data.branch.id, %{"edit_category" => category.id})} icon="globe" label={gettext("Изменить в сети")} />
           <RitmicaWeb.DataTable.action :if={editable?(category,@data)} id={"edit-category-#{category.id}"} aria-haspopup="dialog"
             aria-label={gettext("Изменить категорию %{name}", name: category.name)}
-            patch={StudioLive.dialog_path(@data, @params, "edit_category", category.id)} icon="pencil" label={gettext("Изменить")} />
+            patch={StudioNavigation.dialog_path(@data, @params, "edit_category", category.id)} icon="pencil" label={gettext("Изменить")} />
           <RitmicaWeb.DataTable.action :if={editable?(category,@data)} id={"delete-category-#{category.id}"}
             aria-haspopup="dialog" aria-label={gettext("Удалить категорию %{name}", name: category.name)}
-            patch={StudioLive.dialog_path(@data, @params, "delete_category", category.id)} icon="trash-2" label={gettext("Удалить")} />
+            patch={StudioNavigation.dialog_path(@data, @params, "delete_category", category.id)} icon="trash-2" label={gettext("Удалить")} />
         </div>
       </SaladUI.Card.card>
     </li>
@@ -32,10 +32,10 @@
   <% deleting = editable_item(@data.categories, @params["delete_category"], @data) %>
   <RitmicaWeb.AdminFields.create_dialog :if={deleting} id="category-delete-dialog"
     title={gettext("Удалить категорию «%{name}»?", name: deleting.name)} trigger={"delete-category-#{deleting.id}"}
-    close_path={StudioLive.dialog_path(@data, @params)}>
+    close_path={StudioNavigation.dialog_path(@data, @params)}>
     <p>{gettext("Удаление категории нельзя отменить.")}</p>
     <div class="admin-actions">
-      <.link patch={StudioLive.dialog_path(@data, @params)} class="work-button work-outline">{gettext("Отмена")}</.link>
+      <.link patch={StudioNavigation.dialog_path(@data, @params)} class="work-button work-outline">{gettext("Отмена")}</.link>
       <SaladUI.Button.button type="button" class="work-button work-danger" variant="destructive"
         phx-click="delete-category" phx-value-revision={Ritmica.Revision.of(deleting)}>{gettext("Удалить")}</SaladUI.Button.button>
     </div>
@@ -45,7 +45,7 @@
     id={if category, do: "category-edit-dialog", else: "category-create-dialog"}
     title={if category, do: gettext("Изменить категорию"), else: gettext("Добавить категорию")}
     trigger={if category, do: "edit-category-#{category.id}", else: "add_category-trigger"}
-    close_path={StudioLive.dialog_path(@data, @params)}>
+    close_path={StudioNavigation.dialog_path(@data, @params)}>
     <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
       context={@context} undo_kind={if network,do: :category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
       validate={&Catalog.Editor.category_changeset(category, &1)} revision={category && Ritmica.Revision.of(category)}>

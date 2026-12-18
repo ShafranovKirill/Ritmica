@@ -10,7 +10,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
   alias Ritmica.{Bookings, Catalog, Customers, Identity, Organizations, Payments, Scheduling}
   alias Ritmica.Catalog.{Assignments, Service}
   alias Ritmica.Scheduling.{Booking, Journal, Offers}
-  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+  alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
 
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
@@ -30,7 +30,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     conn = staff_conn(s.owner, "workspace-photos-owner@example.test")
     assert {:ok, network, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
-    assert {:ok, branch, _} = live(conn, StudioLive.path(org, "services", s.branch.id))
+    assert {:ok, branch, _} = live(conn, StudioNavigation.path(org, "services", s.branch.id))
     assert {:ok, team, _} = live(conn, NetworkWorkspace.path(org, :team, nil))
 
     for view <- [network, branch] do
@@ -87,7 +87,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     {:ok, %{status: :succeeded}} = Payments.charge(owner, org, "historic-cash", [historic], :cash)
     conn = staff_conn(s.owner, "workspace-shared-owner@example.test")
-    local_path = StudioLive.path(org, "services", s.branch.id)
+    local_path = StudioNavigation.path(org, "services", s.branch.id)
 
     assert {:ok, local, _} = live(conn, local_path)
     refute has_element?(local, "#editor-service-#{s.service.id}")
@@ -116,7 +116,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     {:ok, direct, _} = live(conn, local_path <> "&service=#{s.service.id}")
     refute has_element?(direct, "#service-edit-dialog")
 
-    assert {:ok, _, second_html} = live(conn, StudioLive.path(org, "services", second.id))
+    assert {:ok, _, second_html} = live(conn, StudioNavigation.path(org, "services", second.id))
     assert second_html =~ "Общий пилатес"
     assert second_html =~ "Отключить в этой локации"
     assert Repo.reload!(b_offer) == b_offer
@@ -352,7 +352,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
       )
 
     local = offer(%{s | service: local_service}, trainer, s.branch)
-    assert {:ok, local_view, _} = live(conn, StudioLive.path(org, "services", branch))
+    assert {:ok, local_view, _} = live(conn, StudioNavigation.path(org, "services", branch))
     selector = "#editor-offering-#{local.id}"
     assert has_element?(local_view, selector <> " [name=online_editor]")
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])

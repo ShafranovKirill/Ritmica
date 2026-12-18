@@ -7,7 +7,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1, role_label: 2]
   alias Ritmica.{Access, Catalog, Permissions, Workplace}
   alias Ritmica.Media
-  alias RitmicaWeb.{AdminFields, StudioLive}
+  alias RitmicaWeb.AdminFields
 
   @impl true
   def mount(socket), do: {:ok, socket}
@@ -280,8 +280,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   defp invalid(socket, reason) do
     errors =
       case reason do
-        :weak_password -> %{"password" => StudioLive.error_message(reason)}
-        :invalid_email -> %{"email" => StudioLive.error_message(reason)}
+        :weak_password -> %{"password" => RitmicaWeb.StudioErrors.error_message(reason)}
+        :invalid_email -> %{"email" => RitmicaWeb.StudioErrors.error_message(reason)}
         _ -> AdminFields.errors({:error, reason})
       end
 
@@ -290,7 +290,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
      |> assign(
        errors: errors,
        review: nil,
-       notice: if(errors == %{}, do: StudioLive.error_message(reason))
+       notice: if(errors == %{}, do: RitmicaWeb.StudioErrors.error_message(reason))
      )
      |> push_event("editor:invalid", %{id: socket.assigns.form_id})}
   end

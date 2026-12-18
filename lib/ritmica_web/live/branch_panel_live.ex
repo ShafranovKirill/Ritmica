@@ -4,13 +4,13 @@ defmodule RitmicaWeb.BranchPanelLive do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{BranchPanel}
-  alias RitmicaWeb.WorkplaceSidebar
+  alias RitmicaWeb.SidebarContent
 
   @impl true
   def update(assigns, socket) do
     %{actor: actor, organization: org, branch: branch} = assigns
-    destinations = WorkplaceSidebar.branch_destinations(org, branch)
-    defaults = WorkplaceSidebar.panel_defaults(destinations)
+    destinations = SidebarContent.branch_destinations(org, branch)
+    defaults = SidebarContent.panel_defaults(destinations)
     preferences = BranchPanel.read(actor, org.id, branch.id, defaults)
 
     {:ok,
@@ -25,7 +25,7 @@ defmodule RitmicaWeb.BranchPanelLive do
   end
 
   @impl true
-  def render(assigns), do: WorkplaceSidebar.sidebar_contents(assigns)
+  def render(assigns), do: SidebarContent.sidebar_contents(assigns)
 
   @impl true
   def handle_event("panel-toggle", %{"enabled" => enabled}, socket)

@@ -5,7 +5,7 @@ defmodule RitmicaWeb.JournalSales do
 
   alias Ritmica.{BenefitTypes, Customers}
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import RitmicaWeb.FinanceLive, only: [type_summary: 1]
+  import RitmicaWeb.FinanceFields, only: [type_summary: 1]
   import RitmicaWeb.JournalComponents, only: [journal_icon: 1]
 
   defp localized_items(),

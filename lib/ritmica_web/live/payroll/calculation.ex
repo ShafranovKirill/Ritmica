@@ -5,8 +5,10 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
   use Phoenix.Component
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1]
 
+  import RitmicaWeb.ReportNavigation, only: [path: 4]
+
   import RitmicaWeb.ReportWorkspace,
-    only: [dates: 1, message: 1, money: 2, path: 4, text_fields: 2]
+    only: [dates: 1, message: 1, money: 2, text_fields: 2]
 
   alias Ritmica.Payroll
   alias RitmicaWeb.AdminFields

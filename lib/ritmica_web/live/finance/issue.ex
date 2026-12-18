@@ -4,7 +4,8 @@ defmodule RitmicaWeb.FinanceLive.Issue do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
-  import RitmicaWeb.FinanceLive, only: [checkout_link: 1, message: 1, path: 4, type_summary: 1]
+  import RitmicaWeb.FinanceFields, only: [checkout_link: 1, message: 1, type_summary: 1]
+  import RitmicaWeb.FinanceNavigation, only: [path: 4]
   alias Ritmica.{BenefitTypes, Customers}
 
   @impl true

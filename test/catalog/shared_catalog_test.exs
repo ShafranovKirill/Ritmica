@@ -56,7 +56,7 @@ defmodule Ritmica.SharedCatalogTest do
         )
 
       url =
-        RitmicaWeb.StudioLive.path(org, :services, branch, %{
+        RitmicaWeb.StudioNavigation.path(org, :services, branch, %{
           "q" => "Lesson",
           "service_info" => item.id
         })
@@ -74,7 +74,7 @@ defmodule Ritmica.SharedCatalogTest do
 
       assert has_element?(
                card,
-               "#service-info [data-group-close][href='#{RitmicaWeb.StudioLive.path(org, :services, branch, %{"q" => "Lesson"})}']"
+               "#service-info [data-group-close][href='#{RitmicaWeb.StudioNavigation.path(org, :services, branch, %{"q" => "Lesson"})}']"
              )
     end
   end
@@ -89,7 +89,7 @@ defmodule Ritmica.SharedCatalogTest do
     {:ok, c} =
       Catalog.save_branch_item(s.owner.id, org, a, Category, nil, %{name: "Stretch"}, :new)
 
-    path = RitmicaWeb.StudioLive.path(org, "categories", a)
+    path = RitmicaWeb.StudioNavigation.path(org, "categories", a)
     {:ok, view, _} = live(conn, path)
     view |> element("#edit-category-#{c.id}") |> render_click()
     form_id = "#editor-category-#{c.id}"
@@ -168,7 +168,10 @@ defmodule Ritmica.SharedCatalogTest do
     conn = staff_conn(admin, "local-assign@example.test")
 
     {:ok, view, _} =
-      live(conn, RitmicaWeb.StudioLive.path(org, "services", branch, %{"service" => service.id}))
+      live(
+        conn,
+        RitmicaWeb.StudioNavigation.path(org, "services", branch, %{"service" => service.id})
+      )
 
     refute has_element?(view, "#service-edit-dialog")
     refute has_element?(view, "#edit-service-#{service.id}")

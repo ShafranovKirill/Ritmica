@@ -211,7 +211,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              )
 
     conn = staff_conn(admin, "reports-entry@example.test")
-    path = RitmicaWeb.ReportWorkspace.path(s.org.id, :branch_report, s.branch.id)
+    path = RitmicaWeb.ReportNavigation.path(s.org.id, :branch_report, s.branch.id)
     assert {:error, {:live_redirect, %{to: ^path}}} = live(conn, "/panel")
 
     assert {:error, {:live_redirect, %{to: ^path}}} =
@@ -744,7 +744,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     s = studio("branch-panel-navigation")
     person = performer(s)
     conn = staff_conn(s.owner, "panel-navigation@example.test")
-    path = RitmicaWeb.StudioLive.path(s.org.id, "categories", s.branch.id)
+    path = RitmicaWeb.StudioNavigation.path(s.org.id, "categories", s.branch.id)
     {:ok, view, _} = live(conn, path)
 
     assert has_element?(view, "#branch-panel-header")
@@ -787,7 +787,7 @@ defmodule Ritmica.WorkplaceAccessTest do
   end
 
   test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
-    alias RitmicaWeb.{GroupNavigation, OperationsNavigation, StudioLive}
+    alias RitmicaWeb.{GroupNavigation, OperationsNavigation, StudioNavigation}
 
     s = studio("shared-navigation")
 
@@ -803,7 +803,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     journal = "/panel/companies/#{s.org.id}/locations/#{branch.id}/journal"
     clients = OperationsNavigation.path(s.org.id, :clients, branch.id)
-    settings = StudioLive.path(s.org.id, :settings_index, branch.id)
+    settings = StudioNavigation.path(s.org.id, :settings_index, branch.id)
     groups = GroupNavigation.path(s.org.id, branch.id)
     conn = staff_conn(s.owner, "owner-navigation@example.test")
 

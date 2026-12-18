@@ -17,7 +17,7 @@
     <tbody>
       <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
         <th scope="row">
-          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} patch={StudioLive.dialog_path(@data,@params,"staff_info","#{row.kind}-#{row.id}")} aria-haspopup="dialog" class="staff-person-label team-open">
+          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} patch={StudioNavigation.dialog_path(@data,@params,"staff_info","#{row.kind}-#{row.id}")} aria-haspopup="dialog" class="staff-person-label team-open">
             <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
             <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
           </.link>
@@ -38,7 +38,7 @@
           <% else %>
             <span :for={{branch_id, name} <- row.branch_labels} class="team-branch-label">
               <%= if @can_open_branches do %>
-                <.link navigate={StudioLive.path(@data.org.id, "branches", branch_id)} class="team-cell-link">{name}</.link>
+                <.link navigate={StudioNavigation.path(@data.org.id, "branches", branch_id)} class="team-cell-link">{name}</.link>
               <% else %>
                 {name}
               <% end %>
@@ -61,22 +61,22 @@
     </tbody>
   </table>
   <%= for invite <- @data.standalone_invites, invite.id == id(@params["revoke_invite"]) do %>
-    <RitmicaWeb.AdminFields.create_dialog id="invite-dialog" trigger={"revoke_invite-#{invite.id}"} title={invite.name} close_path={StudioLive.dialog_path(@data,@params)}>
+    <RitmicaWeb.AdminFields.create_dialog id="invite-dialog" trigger={"revoke_invite-#{invite.id}"} title={invite.name} close_path={StudioNavigation.dialog_path(@data,@params)}>
       <.editor :let={_} id={"revoke-invitation-#{invite.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end} button={gettext("Отозвать приглашение")}>
         <p>{invite.recipient}</p>
       </.editor>
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>
-  <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioLive.dialog_path(@data,@params)}>
+  <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioNavigation.dialog_path(@data,@params)}>
       <.live_component module={StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
   </RitmicaWeb.AdminFields.create_dialog>
 </section>
 
 <%= if @params["staff_info"] do %>
   <%= if item = Enum.find(@rows,&(&1.kind != :invite && "#{&1.kind}-#{&1.id}" == @params["staff_info"])) do %>
-    <% info = StudioLive.dialog_path(@data,@params,"staff_info",@params["staff_info"]) %>
+    <% info = StudioNavigation.dialog_path(@data,@params,"staff_info",@params["staff_info"]) %>
     <RitmicaWeb.EntityDrawer.drawer id="staff-info" trigger={"open-#{item.kind}-#{item.id}"} title={item.name}
-      caption={gettext("Сотрудник")} close={StudioLive.dialog_path(@data,@params)} actor={@context.actor}
+      caption={gettext("Сотрудник")} close={StudioNavigation.dialog_path(@data,@params)} actor={@context.actor}
       token={@context.token} org={@data.org} zone={@data.branch && @data.branch.time_zone}
       target={if item.kind == :performer && @data.org.role == :owner, do: {:performer,item.id}}
       tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>

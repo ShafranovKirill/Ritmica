@@ -2,15 +2,15 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   alias RitmicaWeb.DayOverviewNavigation
-  alias RitmicaWeb.FinanceLive
+  alias RitmicaWeb.FinanceNavigation
   alias RitmicaWeb.ServiceNavigation
   alias RitmicaWeb.GroupNavigation
-  alias RitmicaWeb.GrowthLive
+  alias RitmicaWeb.GrowthNavigation
   alias RitmicaWeb.NetworkWorkspace
   alias RitmicaWeb.OperationsNavigation
   alias RitmicaWeb.PublicationNavigation
-  alias RitmicaWeb.ReportWorkspace
-  alias RitmicaWeb.StudioLive
+  alias RitmicaWeb.ReportNavigation
+  alias RitmicaWeb.StudioNavigation
 
   def nav_groups(%{operator: true}) do
     [
@@ -39,16 +39,17 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       end)
 
     settings =
-      if StudioLive.allowed_section?(org, :settings_index, :settings),
+      if RitmicaWeb.BranchSettingsNavigation.groups(org, nil) != [],
         do: [
-          {:settings_index, gettext("Настройки"), StudioLive.path(org.id, :settings_index, bid)}
+          {:settings_index, gettext("Настройки"),
+           StudioNavigation.path(org.id, :settings_index, bid)}
         ],
         else: []
 
     clients = Enum.filter(operations, fn {key, _, _} -> key == :clients end)
     notifications = Enum.filter(operations, fn {key, _, _} -> key == :notifications end)
 
-    crm = Keyword.drop(GrowthLive.crm_sections(org), [:loyalty, :bonuses])
+    crm = Keyword.drop(GrowthNavigation.crm_sections(org), [:loyalty, :bonuses])
 
     clients =
       if crm == [] and notifications == [],
@@ -56,7 +57,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
         else:
           Enum.map(clients, fn {key, _, target} -> {key, gettext("Клиентская база"), target} end)
 
-    {analytics, _payroll} = ReportWorkspace.navigation_sections(org)
+    {analytics, _payroll} = ReportNavigation.navigation_sections(org)
     own_only = Ritmica.Permissions.own_only?(org)
 
     analytics_links =
@@ -119,13 +120,13 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
       {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
       {"wallet", gettext("Финансы"),
-       finance_links(FinanceLive.finance_sections(org), org.id, bid)},
+       finance_links(FinanceNavigation.finance_sections(org), org.id, bid)},
       {"chart-no-axes-column-increasing",
        if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")), analytics_links},
       {"megaphone", gettext("Продвижение"),
        sales_channels(org, bid) ++
          growth_links(
-           Keyword.take(GrowthLive.advertising_sections(org), [:sources, :conversions]),
+           Keyword.take(GrowthNavigation.advertising_sections(org), [:sources, :conversions]),
            org.id,
            bid
          )},
@@ -170,8 +171,8 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
 
   defp report_links(sections, org, branch, assigns) do
     Enum.map(sections, fn {key, title} ->
-      params = ReportWorkspace.navigation_params(assigns.section, key, assigns.report_params)
-      {key, title, ReportWorkspace.path(org, key, branch, params)}
+      params = ReportNavigation.navigation_params(assigns.section, key, assigns.report_params)
+      {key, title, ReportNavigation.path(org, key, branch, params)}
     end)
   end
 
@@ -179,9 +180,12 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
 
   defp loyalty_links(org, bid) do
     promotions =
-      if StudioLive.allowed_section?(org, "promotions", :settings) &&
+      if StudioNavigation.allowed_section?(org, "promotions", :settings) &&
            Ritmica.Permissions.available?(org, :crm),
-         do: [{:branch_promotions, gettext("Акции"), StudioLive.path(org.id, "promotions", bid)}],
+         do: [
+           {:branch_promotions, gettext("Акции"),
+            StudioNavigation.path(org.id, "promotions", bid)}
+         ],
          else: []
 
     benefits =
@@ -189,15 +193,17 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
             {:certificates, gettext("Сертификаты"), "certificate"},
             {:passes, gettext("Абонементы"), "pass"}
           ],
-          Keyword.has_key?(FinanceLive.benefit_sections(org), key),
-          do: {key, label, FinanceLive.path(org.id, :types, bid, %{"kind" => kind})}
+          Keyword.has_key?(FinanceNavigation.benefit_sections(org), key),
+          do: {key, label, FinanceNavigation.path(org.id, :types, bid, %{"kind" => kind})}
 
-    crm = Keyword.take(GrowthLive.crm_sections(org), [:loyalty, :bonuses])
+    crm = Keyword.take(GrowthNavigation.crm_sections(org), [:loyalty, :bonuses])
     promotions ++ benefits ++ growth_links(crm, org.id, bid)
   end
 
   defp growth_links(sections, org, branch) do
-    Enum.map(sections, fn {key, label} -> {key, label, GrowthLive.path(org, key, branch)} end)
+    Enum.map(sections, fn {key, label} ->
+      {key, label, GrowthNavigation.path(org, key, branch)}
+    end)
   end
 
   defp summaries(org, bid) do
@@ -235,15 +241,15 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       if NetworkWorkspace.loyalty?(org) do
         [
           {:network_certificates, gettext("Общие сертификаты"),
-           FinanceLive.catalog_path(org.id, "certificate", bid)},
+           FinanceNavigation.catalog_path(org.id, "certificate", bid)},
           {:network_passes, gettext("Общие абонементы"),
-           FinanceLive.catalog_path(org.id, "pass", bid)}
+           FinanceNavigation.catalog_path(org.id, "pass", bid)}
         ]
       else
         []
       end
 
-    if StudioLive.allowed_section?(org, "loyalty/promotions", :network_promotions),
+    if StudioNavigation.allowed_section?(org, "loyalty/promotions", :network_promotions),
       do:
         benefits ++
           [
@@ -260,7 +266,10 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
           [{:publication, gettext("Онлайн-запись"), PublicationNavigation.path(org.id, branch)}]
 
         org.role == :owner ->
-          [{:publication, gettext("Онлайн-запись"), StudioLive.availability_path(org.id, branch)}]
+          [
+            {:publication, gettext("Онлайн-запись"),
+             StudioNavigation.availability_path(org.id, branch)}
+          ]
 
         true ->
           []
@@ -280,7 +289,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   end
 
   defp finance_links(sections, org, branch) do
-    Enum.map(sections, fn {key, label} -> {key, label, FinanceLive.path(org, key, branch)} end)
+    Enum.map(sections, fn {key, label} ->
+      {key, label, FinanceNavigation.path(org, key, branch)}
+    end)
   end
 
   def journal(org, nil), do: "/panel/companies/#{org.id}"

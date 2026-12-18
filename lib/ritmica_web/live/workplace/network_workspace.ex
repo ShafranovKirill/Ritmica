@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.NetworkWorkspace do
   @moduledoc false
   alias Ritmica.NetworkRecords
-  alias RitmicaWeb.WorkplaceScope
+  alias RitmicaWeb.PanelId
 
   def reports?(%{enabled_blocks: blocks} = org),
     do: :reports_and_payroll in blocks and Ritmica.Permissions.available?(org, :network_reports)
@@ -19,7 +19,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
       reports?(org) -> path(org.id, :overview, branch)
       Ritmica.Permissions.available?(org, :network_customers) -> path(org.id, :customers, branch)
       Ritmica.Permissions.available?(org, :network_records) -> path(org.id, :records, branch)
-      true -> RitmicaWeb.StudioLive.path(org.id, :settings_index, branch)
+      true -> RitmicaWeb.StudioPaths.path(org.id, :settings_index, branch)
     end
   end
 
@@ -48,7 +48,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
   def source(branches, nil), do: List.first(branches)
 
   def source(branches, raw) do
-    with {:ok, id} <- WorkplaceScope.id_param(raw) do
+    with {:ok, id} <- PanelId.id_param(raw) do
       Enum.find(branches, &(&1.id == id))
     else
       _ -> nil
@@ -83,7 +83,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
   end
 
   def record_params(:customer_history, params, filters) do
-    with {:ok, id} <- WorkplaceScope.id_param(params["customer"]) do
+    with {:ok, id} <- PanelId.id_param(params["customer"]) do
       filters = Map.put(filters, "customer", id)
 
       case params["network_return"] do
@@ -113,7 +113,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
        when is_binary(origin) and byte_size(origin) <= 8000 do
     params = Plug.Conn.Query.decode(origin)
 
-    if match?({:ok, _}, WorkplaceScope.id_param(params["customer"])),
+    if match?({:ok, _}, PanelId.id_param(params["customer"])),
       do: record_return_path(id, :customer_history, params)
   rescue
     Plug.Conn.InvalidQueryError -> nil
@@ -132,7 +132,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
     filters = record_params(kind, params, record_filters(kind, params))
 
     filters =
-      case WorkplaceScope.id_param(params["page"]) do
+      case PanelId.id_param(params["page"]) do
         {:ok, page} -> Map.put(filters, "page", page)
         _ -> filters
       end
@@ -143,7 +143,7 @@ defmodule RitmicaWeb.NetworkWorkspace do
           "unavailable"
 
         raw ->
-          case WorkplaceScope.id_param(raw) do
+          case PanelId.id_param(raw) do
             {:ok, id} -> id
             _ -> nil
           end

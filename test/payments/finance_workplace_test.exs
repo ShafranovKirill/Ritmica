@@ -14,7 +14,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     import Oban.Testing, only: [all_enqueued: 2]
     alias Ritmica.Payments.{Refund, Worker}
     alias Ritmica.Command
-    alias RitmicaWeb.FinanceLive
+    alias RitmicaWeb.FinanceNavigation
 
     previous = Application.get_env(:ritmica, :payment_adapters)
     Application.put_env(:ritmica, :payment_adapters, %{"admin_fixture" => __MODULE__})
@@ -30,7 +30,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     complete_payment(attempt, store)
 
     conn = staff_conn(s.owner, "refund-tabs@example.test")
-    {:ok, first, _} = live(conn, FinanceLive.path(s.org.id, :payments, s.branch.id))
+    {:ok, first, _} = live(conn, FinanceNavigation.path(s.org.id, :payments, s.branch.id))
     first |> element("#finance-row-#{attempt.id}") |> render_click()
     detail_path = assert_patch(first)
     %{"op" => key} = detail_path |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
@@ -108,7 +108,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   test "loyalty navigation follows the enabled modules and preserves the branch" do
     alias Ritmica.Organizations
-    alias RitmicaWeb.{FinanceLive, GrowthLive, LoyaltyNavigation}
+    alias RitmicaWeb.{FinanceNavigation, GrowthNavigation, LoyaltyNavigation}
 
     s = studio("loyalty-navigation")
     branch = add_branch(s)
@@ -124,9 +124,9 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert has_element?(hub, menu <> " summary", "Лояльность")
 
     targets = [
-      {"Акции", RitmicaWeb.StudioLive.path(s.org.id, "promotions", branch.id)},
-      {"Персональные скидки", GrowthLive.path(s.org.id, :loyalty, branch.id)},
-      {"Бонусы клиентов", GrowthLive.path(s.org.id, :bonuses, branch.id)}
+      {"Акции", RitmicaWeb.StudioNavigation.path(s.org.id, "promotions", branch.id)},
+      {"Персональные скидки", GrowthNavigation.path(s.org.id, :loyalty, branch.id)},
+      {"Бонусы клиентов", GrowthNavigation.path(s.org.id, :bonuses, branch.id)}
     ]
 
     for {label, url} <- targets do
@@ -144,7 +144,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert has_element?(
              hub,
-             "article a[href='#{GrowthLive.path(s.org.id, :loyalty, branch.id)}']",
+             "article a[href='#{GrowthNavigation.path(s.org.id, :loyalty, branch.id)}']",
              "Настроить скидки"
            )
 
@@ -152,9 +152,9 @@ defmodule Ritmica.FinanceWorkplaceTest do
           {"certificate", :certificates, "nominal"},
           {"pass", :passes, "visits"}
         ] do
-      create_path = FinanceLive.path(s.org.id, :types, branch.id, %{"new" => kind})
-      catalog_path = FinanceLive.catalog_path(s.org.id, kind, branch.id)
-      local_path = FinanceLive.path(s.org.id, :types, branch.id, %{"kind" => kind})
+      create_path = FinanceNavigation.path(s.org.id, :types, branch.id, %{"new" => kind})
+      catalog_path = FinanceNavigation.catalog_path(s.org.id, kind, branch.id)
+      local_path = FinanceNavigation.path(s.org.id, :types, branch.id, %{"kind" => kind})
       assert has_element?(hub, menu <> " a[href='#{local_path}']")
       assert {:ok, page, _} = live(conn, local_path)
 
@@ -168,7 +168,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
       assert has_element?(
                hub,
-               "article a[href='#{FinanceLive.path(s.org.id, register, branch.id)}']"
+               "article a[href='#{FinanceNavigation.path(s.org.id, register, branch.id)}']"
              )
 
       assert {:ok, sheet, _} = live(conn, create_path)
@@ -200,7 +200,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert has_element?(
              profile,
-             "main a[href='#{RitmicaWeb.StudioLive.path(s.org.id, :settings_index, branch.id)}']",
+             "main a[href='#{RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, branch.id)}']",
              "Назад к настройкам"
            )
 
@@ -210,7 +210,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     refute has_element?(restricted, "#editor-branch-new")
 
     assert {:ok, forbidden, _} =
-             live(desk, FinanceLive.catalog_path(s.org.id, "certificate", branch.id))
+             live(desk, FinanceNavigation.catalog_path(s.org.id, "certificate", branch.id))
 
     refute has_element?(forbidden, "#finance-open-type")
     assert {:ok, limited, _} = live(desk, path)
@@ -228,7 +228,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
   test "cash sale posts once and a gift issues a separate certificate without a cash entry" do
     alias Ritmica.{BenefitTypes, Organizations}
     alias Ritmica.Payments.{CashEntry, Certificate}
-    alias RitmicaWeb.FinanceLive
+    alias RitmicaWeb.FinanceNavigation
     s = studio("certificate-at-counter")
     actor = s.owner.id
     org = s.org.id
@@ -247,7 +247,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     for mode <- ["sell", "issue"] do
       {:ok, view, _} =
-        live(conn, FinanceLive.path(org, :certificates, s.branch.id, %{"new" => mode}))
+        live(conn, FinanceNavigation.path(org, :certificates, s.branch.id, %{"new" => mode}))
 
       sale = form(view, "#finance-issue", values: %{customer: s.customer.id, type: type})
       assert render_submit(sale) =~ "Операция сохранена"
@@ -255,7 +255,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     end
 
     {:ok, stale, _} =
-      live(conn, FinanceLive.path(org, :certificates, s.branch.id, %{"new" => "sell"}))
+      live(conn, FinanceNavigation.path(org, :certificates, s.branch.id, %{"new" => "sell"}))
 
     pending = form(stale, "#finance-issue", values: %{customer: s.customer.id, type: type})
 
@@ -277,7 +277,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
   test "finance sheets apply benefits, accept the balance and review a receipt and idempotent refund" do
     alias Ritmica.{BenefitTypes, Bookings, Organizations, Payments, Registries, Repo}
     alias Ritmica.Payments.{CashEntry, Receipt, Refund}
-    alias RitmicaWeb.FinanceLive
+    alias RitmicaWeb.FinanceNavigation
 
     s = studio("stage-seven-finance")
     actor = s.owner.id
@@ -290,7 +290,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
              Organizations.set_blocks(s.operator.id, org, [:payments, :passes_and_gift_cards])
 
     conn = staff_conn(s.owner, "finance-owner@example.test")
-    types_path = FinanceLive.path(org, :types, branch, %{"new" => "pass"})
+    types_path = FinanceNavigation.path(org, :types, branch, %{"new" => "pass"})
     assert {:ok, types, _} = live(conn, types_path)
 
     assert types
@@ -306,7 +306,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, []} = BenefitTypes.list(actor, org)
     assert {:ok, [%{owner_branch_id: ^branch} = template]} = BenefitTypes.list(actor, org, branch)
-    issue_path = FinanceLive.path(org, :passes, branch, %{"new" => "issue"})
+    issue_path = FinanceNavigation.path(org, :passes, branch, %{"new" => "issue"})
     assert {:ok, issue, _} = live(conn, issue_path)
 
     assert issue
@@ -424,7 +424,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert {:ok, [%{amount_minor: 110_000} = cash]} = Payments.journal(actor, org, branch)
 
-    assert {:ok, payments, _} = live(conn, FinanceLive.path(org, :payments, branch))
+    assert {:ok, payments, _} = live(conn, FinanceNavigation.path(org, :payments, branch))
 
     assert payments
            |> form("#finance-filters", %{from: Date.to_iso8601(Date.utc_today() |> Date.add(-1))})
@@ -472,7 +472,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert refund.kind == :refund
 
-    {:ok, cash_view, _} = live(conn, FinanceLive.path(org, :cash, branch))
+    {:ok, cash_view, _} = live(conn, FinanceNavigation.path(org, :cash, branch))
     assert has_element?(cash_view, "#finance-entry-#{cash.id} .finance-number", "1 100 ₽")
     assert has_element?(cash_view, "#finance-entry-#{refund.id} .finance-number", "−100 ₽")
 
@@ -504,7 +504,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
              Registries.list(actor, org, :receipts, Map.put(opts, :after_id, last_receipt.id))
 
     assert {:ok, receipts, _} =
-             live(conn, FinanceLive.path(org, :receipts, branch, %{"detail" => receipt.id}))
+             live(conn, FinanceNavigation.path(org, :receipts, branch, %{"detail" => receipt.id}))
 
     assert has_element?(receipts, "th", "Номинал чека")
 
@@ -523,13 +523,16 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert {:ok, _, denied} =
              live(
                other_conn,
-               FinanceLive.path(org, :payments, branch, %{"detail" => cash.attempt_id})
+               FinanceNavigation.path(org, :payments, branch, %{"detail" => cash.attempt_id})
              )
 
     assert denied =~ "Нет доступа"
     refute denied =~ "Возврат на месте"
     branch2 = add_branch(s, "Соседний локация")
-    cash_path = FinanceLive.path(org, :cash, branch, %{"source" => "cash", "after" => cash.id})
+
+    cash_path =
+      FinanceNavigation.path(org, :cash, branch, %{"source" => "cash", "after" => cash.id})
+
     assert {:ok, ledger, _} = live(conn, cash_path)
     render_click(element(ledger, "#finance-row-#{refund.id}"))
     assert assert_patch(ledger) =~ "cash_entry=#{refund.id}"
@@ -537,11 +540,11 @@ defmodule Ritmica.FinanceWorkplaceTest do
     render_click(element(ledger, "[data-group-close]"))
     assert_patch(ledger, cash_path)
     assert has_element?(ledger, "#finance-row-#{refund.id}")
-    assert {:ok, _, empty} = live(conn, FinanceLive.path(org, :cash, branch2.id))
+    assert {:ok, _, empty} = live(conn, FinanceNavigation.path(org, :cash, branch2.id))
     assert empty =~ "По выбранным параметрам записей нет"
 
     operator_conn = work_conn(s.operator, "finance-operator@example.test", "operator")
-    stores = RitmicaWeb.StoresLive.path(org)
+    stores = RitmicaWeb.StoreNavigation.path(org)
     assert {:ok, _, stores_html} = live(conn, stores)
     assert stores_html =~ "Проверить и сохранить"
 
@@ -600,7 +603,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
   test "reversed dates stay editable in all three financial registers" do
     alias Ritmica.Organizations
-    alias RitmicaWeb.FinanceLive
+    alias RitmicaWeb.FinanceNavigation
 
     s = studio("finance-invalid-period")
     {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
@@ -609,9 +612,9 @@ defmodule Ritmica.FinanceWorkplaceTest do
     corrected = %{invalid | "until" => "2026-12-05"}
 
     for section <- [:payments, :cash, :receipts] do
-      base = FinanceLive.path(s.org.id, section, s.branch.id)
-      invalid_path = FinanceLive.path(s.org.id, section, s.branch.id, invalid)
-      valid_path = FinanceLive.path(s.org.id, section, s.branch.id, corrected)
+      base = FinanceNavigation.path(s.org.id, section, s.branch.id)
+      invalid_path = FinanceNavigation.path(s.org.id, section, s.branch.id, invalid)
+      valid_path = FinanceNavigation.path(s.org.id, section, s.branch.id, corrected)
 
       {:ok, view, _} = live(conn, base)
       view |> form("#finance-filters", invalid) |> render_submit()

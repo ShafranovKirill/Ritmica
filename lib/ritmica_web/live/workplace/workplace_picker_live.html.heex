@@ -52,7 +52,7 @@
           </form>
         </SaladUI.Card.card>
         <section :if={@live_action == :branches && @organization && !@error && !@setup}>
-          <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioLive.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать локацию")}</.link>
+          <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioNavigation.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать локацию")}</.link>
           <p :if={@branches == [] && @organization.role != :owner} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступной вам локации. Обратитесь к владельцу компании."), else: gettext("Нет доступных локаций. Обратитесь к администратору.")}</p>
           <p :if={@branches != [] && @entries == []} class="work-card work-empty">
             {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу компании.")}

@@ -86,7 +86,7 @@ defmodule RitmicaWeb.TableLinks do
   defp route(org, b, type, id, p) when type in [:pass, :certificate] do
     if :passes_and_gift_cards in org.enabled_blocks and
          Ritmica.Permissions.available?(org, :finance) do
-      RitmicaWeb.FinanceLive.path(
+      RitmicaWeb.FinanceNavigation.path(
         org.id,
         if(type == :pass, do: :passes, else: :certificates),
         b,

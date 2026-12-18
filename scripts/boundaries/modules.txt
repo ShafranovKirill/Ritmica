@@ -625,3 +625,13 @@ Web RitmicaWeb.PublicationNavigation - -
 Web RitmicaWeb.DrawerPaths - -
 Web RitmicaWeb.LoyaltyNavigation - -
 Web RitmicaWeb.JournalResults - -
+Web RitmicaWeb.PanelId - -
+Web RitmicaWeb.StudioPaths - -
+Web RitmicaWeb.StudioNavigation - -
+Web RitmicaWeb.StudioErrors - -
+Web RitmicaWeb.StoreNavigation - -
+Web RitmicaWeb.GrowthNavigation - -
+Web RitmicaWeb.FinanceNavigation - -
+Web RitmicaWeb.FinanceFields - -
+Web RitmicaWeb.ReportNavigation - -
+Web RitmicaWeb.SidebarContent - -

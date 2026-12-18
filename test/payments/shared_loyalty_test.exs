@@ -6,7 +6,7 @@ defmodule Ritmica.SharedLoyaltyTest do
   import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
   alias Ritmica.{BenefitTypes, Identity, LoyaltyScope, Organizations, Promotions, Repo}
   alias Ritmica.BenefitTypes.Type
-  alias RitmicaWeb.{StudioLive, FinanceLive}
+  alias RitmicaWeb.{StudioNavigation, FinanceNavigation}
   @endpoint RitmicaWeb.Endpoint
 
   setup do
@@ -48,7 +48,7 @@ defmodule Ritmica.SharedLoyaltyTest do
     desk: desk,
     conn: conn
   } do
-    path = StudioLive.path(o, "promotions", a)
+    path = StudioNavigation.path(o, "promotions", a)
 
     assert {:error, {:live_redirect, %{to: ^path}}} =
              live(conn, RitmicaWeb.NetworkWorkspace.path(o, "loyalty/promotions", a))
@@ -110,7 +110,7 @@ defmodule Ritmica.SharedLoyaltyTest do
       conn: conn
     } do
       kind = unquote(kind)
-      path = FinanceLive.path(o, :types, a, %{"kind" => kind})
+      path = FinanceNavigation.path(o, :types, a, %{"kind" => kind})
       {:ok, v, _} = live(conn, path)
       v |> element("#finance-open-type") |> render_click()
 
@@ -171,7 +171,10 @@ defmodule Ritmica.SharedLoyaltyTest do
       {:ok, [t]} = BenefitTypes.list(desk, o, b)
 
       desk_conn = staff_conn(desk_user, "local-manager@example.test")
-      {:ok, local_view, _} = live(desk_conn, FinanceLive.path(o, :types, b, %{"kind" => kind}))
+
+      {:ok, local_view, _} =
+        live(desk_conn, FinanceNavigation.path(o, :types, b, %{"kind" => kind}))
+
       render_click(element(local_view, "#finance-edit-type-#{t.id}"))
       refute has_element?(local_view, "#finance-type-form")
       render_submit(form(local_view, "#finance-availability", visible: false))

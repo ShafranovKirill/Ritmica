@@ -111,7 +111,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   end
 
   defp first_workspace(_actor, org),
-    do: RitmicaWeb.StudioLive.network_path(org.id, nil, %{"add_branch" => "1"})
+    do: RitmicaWeb.StudioNavigation.network_path(org.id, nil, %{"add_branch" => "1"})
 
   defp refresh(socket) do
     socket =

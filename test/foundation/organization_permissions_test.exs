@@ -204,7 +204,7 @@ defmodule Ritmica.OrganizationPermissionsTest do
     journal = RitmicaWeb.JournalPaths.journal_path(s.org, s.a, %{})
 
     assert {:error, {:live_redirect, %{to: ^journal}}} =
-             live(conn, RitmicaWeb.StudioLive.network_path(s.org, s.a))
+             live(conn, RitmicaWeb.StudioNavigation.network_path(s.org, s.a))
 
     {:ok, view, _} = live(conn, overview)
     assert has_element?(view, "#report-network", "Third")

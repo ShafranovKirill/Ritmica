@@ -7,7 +7,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   import RitmicaWeb.ReportWorkspace, only: [target: 2, period_link: 1, money: 2]
 
   alias Ritmica.Reports
-  alias RitmicaWeb.{FinanceLive, GroupNavigation, JournalPaths, TableLinks}
+  alias RitmicaWeb.{FinanceNavigation, GroupNavigation, JournalPaths, TableLinks}
 
   defp localized_metrics(),
     do: [
@@ -671,7 +671,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- renewals.detail.rows}>
             <SaladUI.Table.table_head {%{scope: "row"}}>
-              <.link navigate={FinanceLive.path(@data.org.id, :passes, row.origin_branch_id, %{"detail" => row.id})} class="table-entity-link">№{row.id}</.link>
+              <.link navigate={FinanceNavigation.path(@data.org.id, :passes, row.origin_branch_id, %{"detail" => row.id})} class="table-entity-link">№{row.id}</.link>
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell data-label={gettext("Окончание срока, UTC")}>{Calendar.strftime(row.expires_at, "%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Результат")}>{renewal_status(row)}</SaladUI.Table.table_cell>
@@ -679,7 +679,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
               <.link
                 :if={row.next_attempt_id && :payments in @data.org.enabled_blocks}
                 navigate={
-                  FinanceLive.path(@data.org.id, :payments, row.branch_id, %{
+                  FinanceNavigation.path(@data.org.id, :payments, row.branch_id, %{
                     "detail" => row.next_attempt_id
                   })
                 }

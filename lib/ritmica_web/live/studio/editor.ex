@@ -4,7 +4,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
   use Phoenix.LiveComponent
 
   alias Ritmica.{Organizations}
-  alias RitmicaWeb.{AdminFields, StudioLive}
+  alias RitmicaWeb.{AdminFields, StudioNavigation}
 
   attr(:id, :string, required: true)
   attr(:context, :map, required: true)
@@ -103,7 +103,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
     with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
          {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
-         true <- StudioLive.allowed_section?(org, context.section, context.action),
+         true <- StudioNavigation.allowed_section?(org, context.section, context.action),
          false <- Map.has_key?(params, "organization_id") or Map.has_key?(params, "branch_id") do
       case submit_with_undo(socket, params, org) do
         {:error, {:scope_review, reviewed}} ->
@@ -183,7 +183,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
 
   defp invalid(socket, params, reason) do
     errors = AdminFields.errors({:error, reason})
-    notice = if map_size(errors) == 0, do: StudioLive.error_message(reason)
+    notice = if map_size(errors) == 0, do: RitmicaWeb.StudioErrors.error_message(reason)
 
     {:noreply,
      socket

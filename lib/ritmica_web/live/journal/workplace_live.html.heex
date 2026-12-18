@@ -183,7 +183,7 @@
           <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
             <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>
             <.link :if={@organization.role == :owner} class="work-button work-outline"
-              navigate={RitmicaWeb.StudioLive.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
+              navigate={RitmicaWeb.StudioNavigation.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
               {gettext("Добавить услугу")}
             </.link>
             <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в локацию.")}</p>

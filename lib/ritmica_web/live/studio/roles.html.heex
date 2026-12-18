@@ -19,7 +19,7 @@
   <RitmicaWeb.AdminFields.create_dialog :if={editing || new?}
     id="role-dialog" trigger={if new?, do: "add_role-trigger", else: "edit_role-#{editing}"}
     title={if new?, do: gettext("Создать роль"), else: RitmicaWeb.WorkplaceLayout.role_label(editing, policies)}
-    close_path={StudioLive.dialog_path(@data, @params)}>
+    close_path={StudioNavigation.dialog_path(@data, @params)}>
     <.editor :let={{values, errors}} id={"editor-role-#{editing || :new}"} context={@context}
       button={if new?, do: gettext("Создать роль"), else: gettext("Сохранить")}
       revision={@data.role_revision} save={&save_role(@context.actor, &2, editing || :new, &1)}>

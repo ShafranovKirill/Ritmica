@@ -4,7 +4,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, booking_price: 2]
-  import RitmicaWeb.FinanceLive, only: [minor: 1, message: 1]
+  import RitmicaWeb.FinanceFields, only: [minor: 1, message: 1]
   alias Ritmica.Payments
 
   @impl true

@@ -22,7 +22,7 @@
           <% {:upcoming, rows} -> %><p role="alert">{gettext("Сначала перенесите или отмените будущие записи, занятия и брони сотрудника.")}</p>
           <ul><li :for={row <- rows}><% branch = Enum.find(@branches,&(&1.id == row.branch_id)) %><% local = DateTime.shift_zone!(row.starts_at,branch.time_zone) %><.link navigate={RitmicaWeb.StudioLive.TeamSection.conflict_path(@org.id,row,to_string(DateTime.to_date(local)))}>{branch.name} {Calendar.strftime(local,"%d.%m.%Y %H:%M")}</.link></li></ul>
           <% nil -> %>
-          <% reason -> %><p role="alert">{RitmicaWeb.StudioLive.error_message(reason)}</p>
+          <% reason -> %><p role="alert">{RitmicaWeb.StudioErrors.error_message(reason)}</p>
         <% end %>
         <SaladUI.AlertDialog.alert_dialog_footer><.link id="cancel-dismiss" patch={path(assigns,@tab)} phx-mounted={Phoenix.LiveView.JS.focus()} class="work-button work-outline">{gettext("Отмена")}</.link><SaladUI.Button.button class="work-button work-danger" phx-click="dismiss-staff">{gettext("Уволить")}</SaladUI.Button.button></SaladUI.AlertDialog.alert_dialog_footer>
         </Phoenix.Component.focus_wrap>

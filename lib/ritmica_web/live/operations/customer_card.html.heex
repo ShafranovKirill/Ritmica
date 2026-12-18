@@ -36,7 +36,7 @@
           <span>{if kind == :passes, do: gettext("%{n} из %{total} посещений",n: row.available,total: row.total), else: AdminFields.booking_price(row.available_minor,row.currency)}</span>
           <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
         </.link>
-        <.link :if={page.next} class="work-inline-link" navigate={RitmicaWeb.FinanceLive.path(org.id,kind,branch.id,%{"customer"=>client.id})}>{gettext("Все выдачи")}</.link>
+        <.link :if={page.next} class="work-inline-link" navigate={RitmicaWeb.FinanceNavigation.path(org.id,kind,branch.id,%{"customer"=>client.id})}>{gettext("Все выдачи")}</.link>
       </section>
     </div>
   <SaladUI.Card.card :if={current == "visits"} class="work-card admin-card admin-stack">
@@ -65,7 +65,7 @@
       <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
         <.field name="category" label={gettext("Категория")} type="select" value={@draft["category"] || client.category_id}
           options={[{gettext("Без категории"), ""} | AdminFields.options(@data.loyalty.categories)]} />
-        <.field name="stage" label={gettext("Этап")} type="select" value={@draft["stage"] || client.stage} options={GrowthLive.stages()} />
+        <.field name="stage" label={gettext("Этап")} type="select" value={@draft["stage"] || client.stage} options={GrowthNavigation.stages()} />
         <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
       </form>
     </SaladUI.Card.card>

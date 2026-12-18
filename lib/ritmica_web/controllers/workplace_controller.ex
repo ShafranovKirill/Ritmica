@@ -211,7 +211,7 @@ defmodule RitmicaWeb.WorkplaceController do
     do: "/panel/companies/#{org}/locations/#{branch.id}/work-schedule"
 
   defp operator_section(org, _, branch, "branch"),
-    do: RitmicaWeb.StudioLive.path(org, "branches", branch.id)
+    do: RitmicaWeb.StudioNavigation.path(org, "branches", branch.id)
 
   defp operator_section(org, actor, branch, "master_profile") do
     case Ritmica.Catalog.list_performers(actor, org) do

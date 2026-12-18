@@ -13,37 +13,9 @@ defmodule RitmicaWeb.GrowthLive do
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
   alias RitmicaWeb.GrowthLive.{Advertising, CampaignComposer, CampaignRegistry, Conversions}
 
-  def crm_sections(org), do: read_crm_sections(org)
-  def advertising_sections(org), do: read_advertising_sections(org)
+  import RitmicaWeb.GrowthNavigation
 
   embed_templates("group_editor.html")
-
-  defp localized_stages(),
-    do: [
-      {gettext("Новый"), "new"},
-      {gettext("Связались"), "contacted"},
-      {gettext("Записан"), "booked"},
-      {gettext("Удержан"), "retained"},
-      {gettext("Потерян"), "lost"}
-    ]
-
-  defp localized_goals(),
-    do: [
-      {gettext("Запись подтверждена"), "confirmed"},
-      {gettext("Визит завершён"), "completed"},
-      {gettext("Отмена"), "cancelled"},
-      {gettext("Неявка"), "no_show"}
-    ]
-
-  def stages, do: localized_stages()
-  def goals, do: localized_goals()
-
-  def path(org, section, branch, params \\ %{}) do
-    area = if Keyword.has_key?(localized_crm(), section), do: "crm", else: "network/advertising"
-    params = if branch, do: Map.put(params, "branch", branch), else: params
-    base = "/panel/companies/#{org}/#{area}/#{section}"
-    if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
-  end
 
   @impl true
   def mount(_, _, socket) do
@@ -59,8 +31,8 @@ defmodule RitmicaWeb.GrowthLive do
        notice: nil,
        draft: %{},
        key: nil,
-       stages: localized_stages(),
-       goals: localized_goals(),
+       stages: stages(),
+       goals: goals(),
        channels: CampaignComposer.channels(),
        criteria_keys: keys()
      )}

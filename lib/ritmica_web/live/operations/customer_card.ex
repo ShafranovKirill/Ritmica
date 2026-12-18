@@ -5,7 +5,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   alias Ritmica.{CRM, Customers, EmailContacts, Registries}
-  alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsNavigation}
+  alias RitmicaWeb.{AdminFields, GrowthNavigation, NetworkWorkspace, OperationsNavigation}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
   @first_cursor 9_223_372_036_854_775_807
@@ -67,7 +67,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
     section = String.to_existing_atom(section)
     label = source_label(section)
 
-    if Keyword.has_key?(GrowthLive.crm_sections(org), section) do
+    if Keyword.has_key?(GrowthNavigation.crm_sections(org), section) do
       filters =
         for key <- RitmicaWeb.CustomerReturn.crm_filters() -- ~w(section branch),
             value = params["crm_" <> key],
@@ -75,7 +75,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
             into: %{},
             do: {key, value}
 
-      {GrowthLive.path(org.id, section, id(params["crm_branch"]), filters), label}
+      {GrowthNavigation.path(org.id, section, id(params["crm_branch"]), filters), label}
     end
   end
 
@@ -91,7 +91,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   def save("classify-customer", %{"stage" => stage, "category" => raw}, actor, org, client) do
     category = id(raw)
 
-    if Enum.any?(GrowthLive.stages(), fn {_, key} -> key == stage end) and
+    if Enum.any?(GrowthNavigation.stages(), fn {_, key} -> key == stage end) and
          (raw == "" or is_integer(category)) do
       CRM.classify(actor, org, client, category, stage)
     else
@@ -186,7 +186,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
         Ritmica.Permissions.available?(org, :finance)
 
   defp client_loyalty(actor, org, customer, %{"tab" => "loyalty"} = params) do
-    with [_ | _] <- GrowthLive.crm_sections(org),
+    with [_ | _] <- GrowthNavigation.crm_sections(org),
          {:ok, categories} <- CRM.categories(actor, org.id),
          {:ok, balance} <- CRM.bonus_page(actor, org.id, customer.id, params["entries_page"]) do
       Map.put(balance, :categories, categories)
@@ -201,7 +201,10 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
     [{"visits", gettext("Визиты")}] ++
       if(products?(org), do: [{"products", gettext("Абонементы и сертификаты")}], else: []) ++
       if(contacts?(org), do: [{"contacts", gettext("Контакты и согласия")}], else: []) ++
-      if(GrowthLive.crm_sections(org) != [], do: [{"loyalty", gettext("CRM и бонусы")}], else: [])
+      if(GrowthNavigation.crm_sections(org) != [],
+        do: [{"loyalty", gettext("CRM и бонусы")}],
+        else: []
+      )
   end
 
   defp client_tab(params, org) do

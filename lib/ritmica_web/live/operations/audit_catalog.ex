@@ -102,7 +102,7 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
 
   defp change_value(_, "favorites", values, data) when is_list(values) do
     labels =
-      RitmicaWeb.WorkplaceSidebar.branch_destinations(data.org, data.branch)
+      RitmicaWeb.SidebarContent.branch_destinations(data.org, data.branch)
       |> Map.new(fn {key, label, _} -> {key, label} end)
 
     values |> Enum.map(&Map.get(labels, &1, gettext("Раздел"))) |> audit_value()

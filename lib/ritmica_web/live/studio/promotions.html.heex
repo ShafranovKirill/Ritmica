@@ -23,7 +23,7 @@
           </SaladUI.Table.table_cell>
           <SaladUI.Table.table_cell class="loyalty-actions-col">
             <RitmicaWeb.DataTable.action :if={editable?(item,@data) || (manage && item.active && is_list(item.disabled_branch_ids))} id={"edit-promotion-#{item.id}"}
-              patch={StudioLive.dialog_path(@data, @params, "edit_promotion", item.id)} icon="pencil" label={gettext("Изменить")} />
+              patch={StudioNavigation.dialog_path(@data, @params, "edit_promotion", item.id)} icon="pencil" label={gettext("Изменить")} />
           </SaladUI.Table.table_cell>
         </SaladUI.Table.table_row>
       </SaladUI.Table.table_body>
@@ -33,7 +33,7 @@
   <% limited = item && !editable?(item, @data) %>
   <RitmicaWeb.AdminFields.create_dialog :if={manage && (item || @params["add_promotion"] == "1")} id="promotion-dialog"
     modal_class="loyalty-editor" size={:large} title={if item, do: gettext("Настройки акции"), else: gettext("Добавить акцию")}
-    trigger={if item, do: "edit-promotion-#{item.id}", else: "add_promotion-trigger"} close_path={StudioLive.dialog_path(@data, @params)}>
+    trigger={if item, do: "edit-promotion-#{item.id}", else: "add_promotion-trigger"} close_path={StudioNavigation.dialog_path(@data, @params)}>
     <%= if limited do %>
       <.editor :let={{values, _}} id="promotion-availability" context={@context}
         save={fn params, org -> Ritmica.LoyaltyScope.promotion_visibility(@context.actor, org.id, owner, item, params["visible"] == "true") end}>

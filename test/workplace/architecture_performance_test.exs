@@ -15,7 +15,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
   import Ritmica.WorkplaceFixtures
   alias Ritmica.{Bookings, Customers, Notes, Organizations, Passes, QueryProbe}
   alias Ritmica.Payments.Pass
-  alias RitmicaWeb.{OperationsNavigation, FinanceLive}
+  alias RitmicaWeb.{OperationsNavigation, FinanceNavigation}
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
@@ -35,8 +35,8 @@ defmodule Ritmica.ArchitecturePerformanceTest do
           {conn, root <> "/journal?day=2026-12-18&grouping=spaces", "Расписание", 206},
           {conn, root <> "/work-schedule", "График работы", 94},
           {op, "/admin", "Компании", 18},
-          {conn, FinanceLive.path(o, :passes, b), "Выданные абонементы", 128},
-          {conn, RitmicaWeb.GrowthLive.path(o, :categories, b), "Категории", 92}
+          {conn, FinanceNavigation.path(o, :passes, b), "Выданные абонементы", 128},
+          {conn, RitmicaWeb.GrowthNavigation.path(o, :categories, b), "Категории", 92}
         ] do
       {{:ok, v, _}, _, qs} = QueryProbe.capture(fn -> live(c, path) end)
       assert has_element?(v, "h1", title)
@@ -299,7 +299,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
       assert scoped.booking_branches == %{}
 
       hidden_path =
-        FinanceLive.path(o, kind, s.branch.id, %{
+        FinanceNavigation.path(o, kind, s.branch.id, %{
           "detail" => id,
           "tab" => "history",
           "history_page" => "2"
@@ -310,7 +310,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
       refute has_element?(limited, "#finance-history-rows .work-history li a")
 
       assert {:error, _} = mod.history_page(account().id, o, id, 1)
-      path = FinanceLive.path(o, kind, s.branch.id, %{"detail" => id, "tab" => "history"})
+      path = FinanceNavigation.path(o, kind, s.branch.id, %{"detail" => id, "tab" => "history"})
       {:ok, view, _} = live(conn, path)
       render_click(element(view, "#finance-history-rows-pages-next"))
       url = assert_patch(view)
@@ -411,7 +411,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     {:ok, pass} = Passes.issue(a, o, "pass", s.customer.id, %{visits: 1})
     {:ok, _} = Customers.create(a, o, b, %{name: "Match"})
     conn = staff_conn(s.owner, "search-options@example.test")
-    path = FinanceLive.path(o, :passes, b, %{"customer" => s.customer.id})
+    path = FinanceNavigation.path(o, :passes, b, %{"customer" => s.customer.id})
     {:ok, v, _} = live(conn, path)
 
     for q <- ["Match", "Absent", "Match"] do
@@ -454,7 +454,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     views =
       for path <- [
             OperationsNavigation.path(s.org.id, :clients, s.branch.id),
-            RitmicaWeb.StudioLive.path(s.org.id, "services", s.branch.id)
+            RitmicaWeb.StudioNavigation.path(s.org.id, "services", s.branch.id)
           ] do
         {:ok, v, _} = live(conn, path)
         {_, _, qs} = QueryProbe.capture(fn -> render_click(v, "retry", %{}) end, v.pid)
@@ -669,7 +669,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     QueryProbe.measure(:contacts, fn -> render_patch(v, card <> "&tab=contacts") end)
     stop(v)
 
-    passes = FinanceLive.path(org, :passes, b)
+    passes = FinanceNavigation.path(org, :passes, b)
     fconn = QueryProbe.measure(:passes_http, fn -> get(s.conn, passes) end)
     {:ok, f, _} = QueryProbe.measure(:passes_connect, fn -> live(fconn) end)
 

@@ -3,7 +3,7 @@ defmodule RitmicaWeb.LoyaltyLive do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.Organizations
-  alias RitmicaWeb.{FinanceLive, GrowthLive, OperationsNavigation, WorkplaceScope}
+  alias RitmicaWeb.{FinanceNavigation, GrowthNavigation, OperationsNavigation, WorkplaceScope}
 
   import RitmicaWeb.LoyaltyNavigation
   attr(:title, :string, required: true)

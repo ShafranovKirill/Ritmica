@@ -28,7 +28,7 @@
   </RitmicaWeb.FilterBar.form>
   <div :if={network || @data.branch} class="admin-stack">
     <RitmicaWeb.FilterBar.empty :if={@data.filtered == []}
-      reset={if RitmicaWeb.FilterBar.count(@params, ~w(q category location)) > 0, do: StudioLive.dialog_path(@data, Map.drop(@params, ~w(q category location)))}>
+      reset={if RitmicaWeb.FilterBar.count(@params, ~w(q category location)) > 0, do: StudioNavigation.dialog_path(@data, Map.drop(@params, ~w(q category location)))}>
       {gettext("В этой выборке пока нет услуг.")}
     </RitmicaWeb.FilterBar.empty>
     <section :if={@data.filtered != []} class="work-card admin-card studio-catalog-group">
@@ -39,7 +39,7 @@
             <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
             <div>
               <strong><.link id={"open-service-#{service.id}"} class="table-entity-link" aria-haspopup="dialog"
-                patch={StudioLive.dialog_path(@data,@params,"service_info",service.id)}>{service.name}</.link> <RitmicaWeb.SharedItem.badge :if={service.unified} /></strong>
+                patch={StudioNavigation.dialog_path(@data,@params,"service_info",service.id)}>{service.name}</.link> <RitmicaWeb.SharedItem.badge :if={service.unified} /></strong>
               <span :if={service.unified} class="work-hint">{money(service.price_min_minor)} ₽</span>
               <span :if={!network && !service.owner_branch_id && !service.unified} class="work-hint">{gettext("Из сети")}</span>
               <span class="work-hint">{if category = categories[service.category_id], do: category.name, else: gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span>
@@ -55,7 +55,7 @@
               navigate={NetworkWorkspace.path(@data.org.id, :services, @data.branch.id, %{"service" => service.id})} icon="globe" label={gettext("Изменить в сети")} />
             <RitmicaWeb.DataTable.action :if={editable?(service,@data)} id={"edit-service-#{service.id}"}
               aria-label={gettext("Изменить услугу %{name}", name: service.name)} aria-haspopup="dialog"
-              patch={StudioLive.dialog_path(@data, @params, "service", service.id)} icon="pencil" label={gettext("Изменить")} />
+              patch={StudioNavigation.dialog_path(@data, @params, "service", service.id)} icon="pencil" label={gettext("Изменить")} />
             <RitmicaWeb.DataTable.action :if={editable?(service,@data)} id={"copy-service-#{service.id}"}
               aria-label={gettext("Копировать услугу %{name}", name: service.name)} aria-haspopup="dialog"
               patch={copy_path(@data, @params, service)} icon="copy" label={gettext("Копировать")} />
@@ -86,16 +86,16 @@
       </.editor>
     </RitmicaWeb.Disclosure.section>
     <%= if item = service(@data.services,id(@params["service_info"])) do %>
-      <% info = StudioLive.dialog_path(@data,@params,"service_info",item.id) %>
+      <% info = StudioNavigation.dialog_path(@data,@params,"service_info",item.id) %>
       <% parent = RitmicaWeb.EntityTrail.pop(@context.actor,@data.org,@params) %>
       <% trail = RitmicaWeb.EntityTrail.push(@context.actor,@data.org.id,info,@params) %>
       <RitmicaWeb.EntityDrawer.drawer back={if match?({:service,_},parent),do: {elem(parent,1),gettext("К каталогу")}} id="service-info" trigger={"open-service-#{item.id}"} title={item.name}
-        caption={gettext("Услуга")} close={StudioLive.dialog_path(@data,@params)} actor={@context.actor} token={@context.token}
+        caption={gettext("Услуга")} close={StudioNavigation.dialog_path(@data,@params)} actor={@context.actor} token={@context.token}
         org={@data.org} zone={@data.branch && @data.branch.time_zone} target={{:service,item.id}}
         tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
         <:summary><p>{item.duration_minutes} {gettext("мин")}<span :if={item.unified}> · {money(item.price_min_minor)} ₽</span></p></:summary>
         <:actions :if={editable?(item,@data)}>
-          <.link patch={StudioLive.dialog_path(@data,@params,"service",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Редактировать")}</.link>
+          <.link patch={StudioNavigation.dialog_path(@data,@params,"service",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Редактировать")}</.link>
           <.link patch={copy_path(@data,@params,item)} class="work-button work-outline">{gettext("Копировать")}</.link>
         </:actions>
         <dl class="entity-facts">
@@ -107,7 +107,7 @@
           <%= if network do %>
             <div :for={branch <- @data.branches} :if={branch.id in Map.get(@data.assignments,item.id,[]) && Enum.any?(@data.working_branches,&(&1.id == branch.id)) && Ritmica.Permissions.available?(@data.org,:catalog)}>
               <dt>{gettext("Локация")}</dt>
-              <dd><.link class="table-entity-link" navigate={StudioLive.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link></dd>
+              <dd><.link class="table-entity-link" navigate={StudioNavigation.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link></dd>
             </div>
           <% else %>
             <% assigned = MapSet.new(for offer <- @data.offerings, offer.service_id == item.id, do: offer.performer_id) %>
@@ -139,7 +139,7 @@
         service -> "edit-service-#{service.id}"
         true -> "add_service-trigger"
       end}
-      close_path={StudioLive.dialog_path(@data, @params)}>
+      close_path={StudioNavigation.dialog_path(@data, @params)}>
       <% data = if copy, do: copy_data(@data), else: @data %>
       <.editor :let={{values, errors}} id={"editor-service-#{editor_key}"}
         context={@context} save={&save_service(@context.actor, &2.id, service, &1, data)}

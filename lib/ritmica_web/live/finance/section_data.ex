@@ -7,56 +7,8 @@ defmodule RitmicaWeb.FinanceLive.SectionData do
   alias Ritmica.{Access, BenefitTypes, Catalog, Customers, Organizations, Payments, Registries}
   alias RitmicaWeb.NetworkWorkspace
 
-  def manager?(org), do: org.role in [:owner, :admin]
-
-  def parse_status(raw, statuses),
-    do: Enum.find_value(statuses, fn {key, _} -> if to_string(key) == raw, do: key end)
-
-  defp localized_finance(),
-    do: [
-      payments: gettext("Финансовые операции"),
-      cash: gettext("Счета и кассы"),
-      receipts: gettext("Чеки"),
-      checkout: gettext("Приём оплаты")
-    ]
-
-  defp localized_benefits(),
-    do: [
-      types: gettext("Виды"),
-      passes: gettext("Выданные абонементы"),
-      certificates: gettext("Выданные сертификаты")
-    ]
-
-  def localized_statuses(),
-    do: [
-      pending: gettext("Ожидает подтверждения"),
-      succeeded: gettext("Подтверждено"),
-      canceled: gettext("Отменено"),
-      review: gettext("На сверке")
-    ]
-
-  def localized_benefit_statuses(),
-    do: [
-      available: gettext("Действует"),
-      depleted: gettext("Исчерпан"),
-      expired: gettext("Истёк")
-    ]
-
-  def read_finance_sections(org) do
-    if manager?(org) and Ritmica.Permissions.available?(org, :finance) and
-         :payments in org.enabled_blocks do
-      Enum.reject(localized_finance(), fn {key, _} -> key == :checkout and org.role != :owner end)
-    else
-      []
-    end
-  end
-
-  def read_benefit_sections(org) do
-    if manager?(org) and Ritmica.Permissions.available?(org, :finance) and
-         :passes_and_gift_cards in org.enabled_blocks,
-       do: localized_benefits(),
-       else: []
-  end
+  import RitmicaWeb.FinanceNavigation
+  import RitmicaWeb.FinanceFields
 
   def load(%{actor: actor, params: params} = a) do
     org_id = id(params["org"])

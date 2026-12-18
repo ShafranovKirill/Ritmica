@@ -8,7 +8,7 @@ defmodule Ritmica.YooKassaTest do
   import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
 
   alias Ritmica.Payments.{Attempt, CashEntry, Receipt, Refund, Route, Share, Worker}
-  alias RitmicaWeb.FinanceLive
+  alias RitmicaWeb.FinanceNavigation
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -101,7 +101,7 @@ defmodule Ritmica.YooKassaTest do
     {pending, booking} = pending_payment(s, store, trainer, "yookassa-payment", ~T[10:00:00])
     payment = complete_payment(pending, store)
     conn = staff_conn(s.owner, "yookassa-finance@example.test")
-    path = FinanceLive.path(s.org.id, :payments, s.branch.id, %{"detail" => payment.id})
+    path = FinanceNavigation.path(s.org.id, :payments, s.branch.id, %{"detail" => payment.id})
     {:ok, view, _} = live(conn, path)
 
     view

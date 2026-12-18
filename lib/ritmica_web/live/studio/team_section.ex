@@ -9,7 +9,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 2]
 
   alias Ritmica.{Catalog, Identity, Permissions}
-  alias RitmicaWeb.{NetworkWorkspace, StudioLive}
+  alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
 
   embed_templates("team_section.html")
 
@@ -25,8 +25,10 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     |> assign(
       rows: visible_rows(rows, filters),
       filters: filters,
-      can_open_roles: StudioLive.allowed_section?(assigns.data.org, "team/roles", :network_roles),
-      can_open_branches: StudioLive.allowed_section?(assigns.data.org, "branches", :settings)
+      can_open_roles:
+        StudioNavigation.allowed_section?(assigns.data.org, "team/roles", :network_roles),
+      can_open_branches:
+        StudioNavigation.allowed_section?(assigns.data.org, "branches", :settings)
     )
     |> team_section()
   end
@@ -296,7 +298,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   defp dialog_link(assigns) do
     ~H"""
-    <RitmicaWeb.DataTable.action id={@action <> "-" <> to_string(@item)} patch={StudioLive.dialog_path(@data,@params,@action,@item)} aria-haspopup="dialog" icon={if @action == "edit_role", do: "pencil", else: "x"} label={@label || gettext("Изменить")} />
+    <RitmicaWeb.DataTable.action id={@action <> "-" <> to_string(@item)} patch={StudioNavigation.dialog_path(@data,@params,@action,@item)} aria-haspopup="dialog" icon={if @action == "edit_role", do: "pencil", else: "x"} label={@label || gettext("Изменить")} />
     """
   end
 

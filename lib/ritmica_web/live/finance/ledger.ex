@@ -3,7 +3,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
   use Gettext, backend: Ritmica.Gettext
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import RitmicaWeb.FinanceLive, only: [parse_date: 1]
+  import RitmicaWeb.FinanceFields, only: [parse_date: 1]
   alias Ritmica.{Payments, Registries}
   alias Ritmica.Organizations.BranchTime, as: Calendar
 
@@ -19,7 +19,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
                after_id: id(params["after"]) || 0,
                customer_id: identifier(params["customer"]),
                actor_id: identifier(params["actor"]),
-               status: RitmicaWeb.FinanceLive.status(params["status"]),
+               status: RitmicaWeb.FinanceFields.status(params["status"]),
                refund: %{"refund" => true, "charge" => false}[params["operation"]],
                source: %{"cash" => :cash, "online" => :online}[params["source"]]
              })
@@ -35,7 +35,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
           branch_id: branch.id,
           direction: if(params["sort"] == "newest", do: :desc, else: :asc),
           after_id: id(params["after"]) || 0,
-          status: RitmicaWeb.FinanceLive.status(params["status"])
+          status: RitmicaWeb.FinanceFields.status(params["status"])
         })
 
       with {:ok, page} <- Registries.list(actor, org.id, section, opts) do
