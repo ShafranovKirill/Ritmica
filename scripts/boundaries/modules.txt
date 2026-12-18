@@ -234,7 +234,7 @@ Public Ritmica.SlotPost - create/3,create/4
 Publication Inspect.Ritmica.Publication.Media - -
 Publication Inspect.Ritmica.Publication.Page - -
 Publication Inspect.Ritmica.Publication.Version - -
-Publication Ritmica.Publication - allow_display/3,available_login_methods/2,base_url/0,branch_paths/2,create_form/3,current/1,defaults/0,editor_organization/2,form/3,form/4,list_forms/2,mark_ready/3,mark_ready/4,mark_ready/5,origin_of/1,permanent_path/1,permanent_url/1,plan_legacy_transition/2,preview/2,preview/3,preview_catalog/2,preview_version/3,preview_version/4,publish/2,publish/4,publish/5,publish/6,published_links/2,required?/1,return_to/3,review_organization/2,rollback/3,rollback/4,rollback/5,save_draft/3,save_draft/4,save_draft/5,selection/3,set_primary/3,subdomain_slug/1,transition_legacy/3,unpublish/2,unpublish/3,unpublish/4,update_branch_path/4,versions/2,versions/3,with_form/2
+Publication Ritmica.Publication - allow_display/3,available_login_methods/2,base_url/0,branch_paths/2,create_form/3,current/1,defaults/0,editor_organization/2,form/3,form/4,limit_catalog/2,list_forms/2,mark_ready/3,mark_ready/4,mark_ready/5,origin_of/1,permanent_path/1,permanent_url/1,plan_legacy_transition/2,preview/2,preview/3,preview_catalog/2,preview_version/3,preview_version/4,publish/2,publish/4,publish/5,publish/6,publish_reviewed/4,published_links/2,required?/1,return_to/3,review_organization/2,rollback/3,rollback/4,rollback/5,save_draft/3,save_draft/4,save_draft/5,selection/3,set_primary/3,subdomain_slug/1,transition_legacy/3,unpublish/2,unpublish/3,unpublish/4,update_branch_path/4,versions/2,versions/3,with_form/2
 Publication Ritmica.Publication.BookingReceipt - -
 Publication Ritmica.Publication.Branding - -
 Publication Ritmica.Publication.ConditionalPaths - -
@@ -248,6 +248,7 @@ Publication Ritmica.Publication.MediaPrune - -
 Publication Ritmica.Publication.OfferQuote - -
 Publication Ritmica.Publication.Page publications -
 Publication Ritmica.Publication.PublicCache - -
+Publication Ritmica.Publication.PublishReviewed - -
 Publication Ritmica.Publication.PublishedForm - -
 Publication Ritmica.Publication.Version publication_versions -
 Reports Inspect.Ritmica.DataExchange - -

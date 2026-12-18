@@ -10,7 +10,8 @@ defmodule Ritmica.Publication do
     ConditionalPaths,
     IndividualScenario,
     LegacyTransition,
-    PublishedForm
+    PublishedForm,
+    PublishReviewed
   }
 
   def review_organization(actor, org) do
@@ -369,10 +370,35 @@ defmodule Ritmica.Publication do
     end)
   end
 
+  @type review :: %{
+          org: pos_integer(),
+          form_id: pos_integer(),
+          revision: non_neg_integer(),
+          version_id: pos_integer() | nil,
+          primary_form_id: pos_integer() | nil,
+          address: String.t() | nil
+        }
+
+  @doc "Marks a reviewed draft ready and releases it atomically, including both audit events."
+  @spec publish_reviewed(pos_integer(), pos_integer(), review(), String.t()) ::
+          {:ok, %{version: pos_integer(), url: String.t()}} | {:error, term()}
+  def publish_reviewed(actor, org, %{org: org} = review, key) do
+    PublishReviewed.run(
+      review,
+      &do_mark_ready(actor, org, &1, &2, nil),
+      &do_publish(actor, org, &1, &2, key, &3)
+    )
+  end
+
+  def publish_reviewed(_, _, _, _), do: {:error, :publication_not_ready}
+
   def mark_ready(actor, org, revision, reason \\ nil),
     do: mark_ready(actor, org, nil, revision, reason)
 
-  def mark_ready(actor, org, form_id, revision, reason) when is_integer(revision) do
+  def mark_ready(actor, org, form_id, revision, reason),
+    do: do_mark_ready(actor, org, form_id, revision, reason)
+
+  defp do_mark_ready(actor, org, form_id, revision, reason) when is_integer(revision) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
            {:ok, page} <- get_page(org, form_id),
@@ -436,10 +462,11 @@ defmodule Ritmica.Publication do
   def publish(actor, org, revision, key),
     do: publish(actor, org, nil, revision, key, :any)
 
-  def publish(actor, org, form_id, revision, key, current \\ :any)
+  def publish(actor, org, form_id, revision, key, current \\ :any),
+    do: do_publish(actor, org, form_id, revision, key, current)
 
-  def publish(actor, org, form_id, revision, key, current)
-      when is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
+  defp do_publish(actor, org, form_id, revision, key, current)
+       when is_integer(revision) and is_binary(key) and byte_size(key) in 1..120 do
     if String.valid?(key) and not String.contains?(key, <<0>>) do
       manage(actor, org, fn organization ->
         with :ok <- online(organization),
@@ -466,7 +493,7 @@ defmodule Ritmica.Publication do
     end
   end
 
-  def publish(_, _, _, _, _, _), do: {:error, :invalid_input}
+  defp do_publish(_, _, _, _, _, _), do: {:error, :invalid_input}
 
   defp expected_release(organization, page, {:reviewed, version, primary, url}) do
     with :ok <- expected_version(page, version) do
@@ -816,6 +843,7 @@ defmodule Ritmica.Publication do
   defp expected_version(%Page{version_id: current}, current), do: :ok
   defp expected_version(%Page{version_id: current}, _), do: {:error, {:stale, current}}
 
+  defdelegate limit_catalog(catalog, content), to: PublishedForm
   defdelegate current(org), to: PublishedForm
   defdelegate required?(org), to: PublishedForm
   defdelegate with_form(form, callback), to: PublishedForm

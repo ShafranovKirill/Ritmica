@@ -2,7 +2,16 @@
 
 Перед изменением API, зависимостей или mix.exs найди операцию в [карте модулей](../docs/modules/README.md). Сверь с реальным вызывающим кодом. Пиши через публичную команду владельца данных. Не экспортируй внутренние схемы, запросы или воркеры для обхода границы.
 
-Для публикации начни с [SiteReview.publish/4](../lib/ritmica_web/live/operator/site_review.ex). Веб пока открывает Repo.transact и последовательно вызывает mark_ready и [Publication.publish/6](../lib/ritmica/publication.ex). Это существующее исключение до этапа 5. Решения о версии и повторе принадлежат Publication. Сохрани [порядок проверок](domain.md).
+[SiteReview.publish/4](../lib/ritmica_web/live/operator/site_review.ex) сверяет компанию и ревизию события с просмотром. Передавай в [Publication.publish_reviewed/4](../lib/ritmica/publication.ex) снимок из серверного состояния. Не подставляй свежие данные вместо просмотренных.
+
+```elixir
+review = %{org: org, form_id: page.id, revision: page.revision,
+           version_id: page.version_id, primary_form_id: page.primary_form_id,
+           address: page.address}
+Publication.publish_reviewed(actor, org, review, key)
+```
+
+Результат имеет тип `{:ok, %{version: pos_integer(), url: String.t()}} | {:error, term()}`. Сохраняй причину отказа. [PublishReviewed](../lib/ritmica/publication/publish_reviewed.ex) внутри Publication открывает транзакцию и вызывает общие реализации готовности и выпуска. Проверь [порядок повтора](domain.md) и [откат при смене адреса](../test/channels/publication_workplace_test.exs#L56). Прямые вызовы Repo и внутренней команды из SiteReview запрещены.
 
 Сравни до и после изменения вывод `MIX_ENV=test mix xref graph --format cycles`, проверь прямые обращения к Repo и обратные вызовы веба по исходникам. Например, [StaffPhotoController](../lib/ritmica_web/controllers/staff_photo_controller.ex) пока сам читает данные. Не добавляй такие обходы. Выполни обязательную проверку CI из корня после установки зависимостей. Граф компиляции сам по себе не подтверждает соблюдение прав.
 

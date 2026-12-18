@@ -2,14 +2,13 @@ defmodule RitmicaWeb.SiteLive.SiteReview do
   @moduledoc false
 
   alias Ritmica.{Publication, Workplace}
-  alias Ritmica.Publication.PublishedForm
 
   def draft(org, page, catalog) do
     %{
       org: org,
       revision: page.revision,
       page: page,
-      catalog: PublishedForm.limit_catalog(catalog, page.content),
+      catalog: Publication.limit_catalog(catalog, page.content),
       key: Workplace.random_token()
     }
   end
@@ -27,18 +26,22 @@ defmodule RitmicaWeb.SiteLive.SiteReview do
          number: version.number,
          release_url: version.release_url,
          content: content,
-         catalog: PublishedForm.limit_catalog(catalog, content)
+         catalog: Publication.limit_catalog(catalog, content)
        }}
     end
   end
 
   def publish(%{org: org, revision: revision, key: key, page: page}, actor, org, revision) do
-    expected = {:reviewed, page.version_id, page.primary_form_id, page.address}
+    review = %{
+      org: org,
+      form_id: page.id,
+      revision: revision,
+      version_id: page.version_id,
+      primary_form_id: page.primary_form_id,
+      address: page.address
+    }
 
-    Ritmica.Repo.transact(fn ->
-      with {:ok, _} <- Publication.mark_ready(actor, org, page.id, revision, nil),
-           do: Publication.publish(actor, org, page.id, revision, key, expected)
-    end)
+    Publication.publish_reviewed(actor, org, review, key)
   end
 
   def publish(_, _, _, _), do: {:error, :publication_not_ready}

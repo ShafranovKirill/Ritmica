@@ -10,6 +10,147 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  describe "reviewed publication" do
+    alias Ritmica.{Publication, SiteAddresses}
+    alias RitmicaWeb.SiteLive.SiteReview
+    import Ecto.Query, only: [from: 2]
+
+    setup do
+      s = studio("reviewed")
+      public!(s)
+      actor = s.owner.id
+      org = s.org.id
+      {:ok, _} = Publication.save_draft(actor, org, %{})
+      {:ok, _} = publish_site(s.operator, s.owner, s.org)
+      {:ok, page} = Publication.save_draft(actor, org, %{"theme" => %{"name" => "Next"}}, 1)
+      %{s: s, actor: actor, org: org, review: %{org: org, page: page, key: "review", revision: 2}}
+    end
+
+    test "retry keeps the released URL and version but repeats readiness", c do
+      %{actor: a, org: o, review: r} = c
+      before = state(o)
+      assert {:ok, live} = SiteReview.publish(r, a, o, 2)
+      assert live.url == "https://reviewed.ritmica.local/form"
+      after_release = state(o)
+      assert after_release.page.ready_revision == 2
+      assert after_release.page.ready_by == a
+      assert after_release.page.version_id == live.version
+      assert length(after_release.versions) == length(before.versions) + 1
+
+      assert after_release.actions ==
+               before.actions ++ ["publication.ready", "publication.activated"]
+
+      change_address(c)
+      assert {:ok, ^live} = SiteReview.publish(r, a, o, 2)
+      retry = state(o)
+      assert retry.versions == after_release.versions
+      assert retry.actions == after_release.actions ++ ["publication.ready"]
+
+      {:ok, next} = Publication.save_draft(a, o, %{"theme" => %{"name" => "Third"}}, 2)
+
+      assert_unchanged(o, {:error, :idempotency_conflict}, fn ->
+        SiteReview.publish(%{r | page: next, revision: 3}, a, o, 3)
+      end)
+    end
+
+    test "address change rolls back readiness and audit and preserves cached public form", c do
+      %{actor: a, org: o, review: r} = c
+      change_address(c)
+      assert {:ok, old} = Publication.form(c.s.org.slug, "page", nil)
+      assert_unchanged(o, {:error, :stale_address}, fn -> SiteReview.publish(r, a, o, 2) end)
+      assert {:ok, ^old} = Publication.form(c.s.org.slug, "page", nil)
+    end
+
+    test "a different primary form invalidates the review", %{actor: a, org: o, review: r} do
+      {:ok, other} =
+        Publication.create_form(a, o, %{"name" => "Other", "slug" => "other", "type" => "custom"})
+
+      {:ok, _} = Publication.mark_ready(a, o, other.id, other.revision, nil)
+      {:ok, _} = Publication.publish(a, o, other.id, other.revision, "other")
+      {:ok, _} = Publication.set_primary(a, o, other.id)
+      assert_unchanged(o, {:error, :stale_address}, fn -> SiteReview.publish(r, a, o, 2) end)
+    end
+
+    test "new release or draft invalidates a different command", %{actor: a, org: o, review: r} do
+      {:ok, live} = SiteReview.publish(r, a, o, 2)
+
+      assert_unchanged(o, {:error, {:stale, live.version}}, fn ->
+        SiteReview.publish(%{r | key: "other"}, a, o, 2)
+      end)
+
+      {:ok, _} = Publication.save_draft(a, o, %{"theme" => %{"name" => "Third"}}, 2)
+      assert_unchanged(o, {:error, {:stale, 3}}, fn -> SiteReview.publish(r, a, o, 2) end)
+    end
+
+    test "facade rejects a foreign or incomplete snapshot", %{actor: actor, org: org, review: r} do
+      review =
+        Map.take(r.page, [:revision, :version_id, :primary_form_id, :address])
+        |> Map.merge(%{form_id: r.page.id, org: org})
+
+      for invalid <- [%{review | org: org + 1}, Map.delete(review, :address)] do
+        assert_unchanged(org, {:error, :publication_not_ready}, fn ->
+          Publication.publish_reviewed(actor, org, invalid, r.key)
+        end)
+      end
+    end
+
+    test "review binds company and revision and rechecks rights on retry", %{
+      s: s,
+      actor: a,
+      org: o,
+      review: r
+    } do
+      other = studio("other-review")
+
+      assert_unchanged(o, {:error, :publication_not_ready}, fn ->
+        SiteReview.publish(r, a, other.org.id, 2)
+      end)
+
+      assert_unchanged(o, {:error, :publication_not_ready}, fn ->
+        SiteReview.publish(r, a, o, 3)
+      end)
+
+      {:ok, _} = SiteReview.publish(r, a, o, 2)
+      second = account("Second owner")
+      grant(s.operator, s.org, second, :owner)
+      {:ok, _} = Ritmica.Identity.revoke_member(second.id, o, a)
+      assert_unchanged(o, {:error, :forbidden}, fn -> SiteReview.publish(r, a, o, 2) end)
+    end
+
+    defp change_address(%{s: s, org: o}) do
+      op = s.operator.id
+      {:ok, address} = SiteAddresses.claim(op, o, :subdomain, "changed-review")
+      {:ok, _} = SiteAddresses.verify(op, o, address.id)
+      {:ok, _} = SiteAddresses.set_primary(op, o, address.id)
+    end
+
+    defp assert_unchanged(org, error, run) do
+      before = state(org)
+      assert run.() == error
+      assert state(org) == before
+    end
+
+    defp state(org) do
+      page = Repo.get_by!(Publication.Page, organization_id: org, default_path: true)
+
+      versions =
+        Repo.all(from(v in Publication.Version, where: v.organization_id == ^org, order_by: v.id))
+
+      actions =
+        Repo.all(
+          from(e in Ritmica.Audit,
+            where:
+              e.organization_id == ^org and
+                e.action in ["publication.ready", "publication.activated"],
+            order_by: e.id,
+            select: e.action
+          )
+        )
+
+      %{page: page, versions: versions, actions: actions}
+    end
+  end
+
   test "operator manages only the subdomain, including via an old editor bookmark" do
     s = studio("change-address")
     public!(s)

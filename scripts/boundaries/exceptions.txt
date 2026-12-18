@@ -1468,10 +1468,6 @@ RitmicaWeb.SiteLive Ritmica.Publication.ConditionalPaths error_message/1 5 inter
 RitmicaWeb.SiteLive Ritmica.Publication.ConditionalPaths ref 5 type-or-module
 RitmicaWeb.SiteLive Ritmica.Publication.IndividualScenario ref 5 type-or-module
 RitmicaWeb.SiteLive Ritmica.Publication.IndividualScenario release_error/0 5 internal
-RitmicaWeb.SiteLive.SiteReview Ritmica.Publication.PublishedForm limit_catalog/2 5 internal
-RitmicaWeb.SiteLive.SiteReview Ritmica.Publication.PublishedForm ref 5 type-or-module
-RitmicaWeb.SiteLive.SiteReview Ritmica.Repo ref 5 repo-reference
-RitmicaWeb.SiteLive.SiteReview Ritmica.Repo transact/1 5 transaction
 RitmicaWeb.SpaceCalendar Ritmica.OrganizationStorage for_account/4 7 scope
 RitmicaWeb.SpaceCalendar Ritmica.OrganizationStorage prefix/1 7 scope
 RitmicaWeb.SpaceCalendar Ritmica.OrganizationStorage ref 7 scope

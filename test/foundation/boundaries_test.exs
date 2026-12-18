@@ -13,6 +13,8 @@ defmodule Ritmica.BoundariesTest do
     names: names
   } do
     for edges <- [
+          [{"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Repo", "transact/1"}],
+          [{"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Publication.PublishReviewed", "run/3"}],
           [{"RitmicaWeb.OperatorLive", "Ritmica.Repo", "one/1"}],
           [{"Ritmica.Catalog", "Ritmica.Scheduling.Scope", "import"}],
           [{"Ritmica.Publication", "RitmicaWeb.Endpoint", "url/0"}],
@@ -29,6 +31,7 @@ defmodule Ritmica.BoundariesTest do
     assert [] ==
              BoundaryPolicy.check(p, names, [
                {"RitmicaWeb.OperatorLive", "Ritmica.Publication", "publish/6"},
+               {"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Publication", "publish_reviewed/4"},
                {"Ritmica.Publication", "Ritmica.Publication.PublishedForm", "catalog/2"}
              ])
   end
