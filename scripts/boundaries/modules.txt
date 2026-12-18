@@ -66,6 +66,7 @@ Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,director
 Customers Ritmica.Customers - candidates/4,clear_category/2,consent_granted?/2,consent_page/4,contact_changeset/1,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,phone_criterion/1,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
 Customers Ritmica.Customers.Consent customer_consents -
 Customers Ritmica.Customers.Customer customers -
+Customers Ritmica.Customers.ReportLinks - for_organization/1,registrations/3
 Customers Ritmica.HistoryAuthors - names/2
 Customers Ritmica.Notes - booking_notes/3,change/6,create/4,create_booking_note/5,create_customer_note/5,create_once/5,create_session_note/5,customer_notes/3,list/3,page/4,session_notes/3,target_fields/0
 Customers Ritmica.Notes.Note notes -
@@ -206,6 +207,9 @@ Money Ritmica.Payments.Queries - -
 Money Ritmica.Payments.Receipt payment_receipts -
 Money Ritmica.Payments.Refund payment_refunds -
 Money Ritmica.Payments.Refunds - -
+Money Ritmica.Payments.AllocationFacts - booking_balances/1,certificate_balances/2,with_pass_usage/1
+Money Ritmica.Payments.CashFacts - campaign_cash/5,cash_by_actor/4,cash_methods/4,cohort_cash/4,customer_cash/4,journal_entries/3,products/4
+Money Ritmica.Payments.PassLedger - issues/2,pass_balances/2,pass_changes/3,renewal_sales/5
 Money Ritmica.Payments.Revenue - amounts/1,by_visit/2,grouped_visits/1,minor_integer/1,revenue/1,with_revenue/1
 Money Ritmica.Payments.Route payment_routes -
 Money Ritmica.Payments.Settings - -

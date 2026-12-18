@@ -1,8 +1,6 @@
 defmodule Ritmica.Reports.Finance do
   @moduledoc false
-  import Ecto.Query
-  alias Ritmica.{Access, Repo}
-  alias Ritmica.Payments.CashEntry
+  alias Ritmica.Access
   alias Ritmica.LocalTime, as: Calendar
 
   def cash_journal(actor, org, %Date{} = start, %Date{} = stop, time_zone)
@@ -13,14 +11,7 @@ defmodule Ritmica.Reports.Finance do
         {left, right} = bounds(days, %{time_zone: time_zone})
 
         entries =
-          Repo.all(
-            from(e in CashEntry,
-              where:
-                e.organization_id == ^org and
-                  e.inserted_at >= ^left and e.inserted_at < ^right,
-              order_by: e.id
-            )
-          )
+          Ritmica.Payments.CashFacts.journal_entries(org, left, right)
 
         {:ok,
          %{

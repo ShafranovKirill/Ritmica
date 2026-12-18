@@ -1,8 +1,5 @@
 defmodule Ritmica.Reports.CustomerActivity do
   @moduledoc false
-  import Ecto.Query
-  alias Ritmica.Repo
-  alias Ritmica.Customers.Customer
   alias Ritmica.Reports.{CardRows, VisitCohorts}
   alias Ritmica.LocalTime, as: Calendar
 
@@ -130,14 +127,7 @@ defmodule Ritmica.Reports.CustomerActivity do
       for b <- branches,
           {l, r} = Ritmica.Reports.Summary.bounds(days, b),
           {id, at} <-
-            Repo.all(
-              from(c in Customer,
-                where:
-                  c.organization_id == ^b.organization_id and c.branch_id == ^b.id and
-                    c.inserted_at >= ^l and c.inserted_at < ^r,
-                select: {c.person_id, c.inserted_at}
-              )
-            ),
+            Ritmica.Customers.ReportLinks.registrations(b, l, r),
           visits = Map.get(clients, id, []) |> Enum.reject(&DateTime.before?(&1.at, at)),
           step <- [0, 1, 2, 5],
           do:

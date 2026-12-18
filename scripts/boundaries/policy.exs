@@ -52,6 +52,32 @@ defmodule BoundaryPolicy do
     Path.join(__DIR__, name <> ".txt") |> File.stream!() |> Enum.map(&String.split/1)
   end
 
+  # These checks can only narrow the owner and export rules below.
+  defp report_links?("Ritmica.Reports.CustomerActivity", op), do: op in ~w(ref registrations/3)
+
+  defp report_links?(reader, op),
+    do:
+      op in ~w(ref for_organization/1) and
+        reader in ~w(Ritmica.Payments.PassLedger Ritmica.Reports.Advertising Ritmica.Reports.CardQuery Ritmica.Reports.VisitCohorts Ritmica.Reports.Audiences)
+
+  defp revenue_reader?("Ritmica.Reports.Advertising", op), do: op == "campaign_cash/5"
+
+  defp revenue_reader?("Ritmica.Reports.CardQuery", op),
+    do:
+      op in ~w(cash_by_actor/4 cash_methods/4 certificate_balances/2 products/4 with_pass_usage/1)
+
+  defp revenue_reader?("Ritmica.Reports.BookingBalances", op), do: op == "booking_balances/1"
+  defp revenue_reader?("Ritmica.Reports.Finance", op), do: op == "journal_entries/3"
+  defp revenue_reader?("Ritmica.Reports.Renewals", op), do: op == "renewal_sales/5"
+
+  defp revenue_reader?("Ritmica.Reports.VisitCohorts", op),
+    do: op in ~w(cohort_cash/4 with_pass_usage/1)
+
+  defp revenue_reader?("Ritmica.Reports.PassFacts", op),
+    do: op in ~w(customer_cash/4 issues/2 pass_balances/2 pass_changes/3)
+
+  defp revenue_reader?(_, _), do: false
+
   def allowed?(_, {from, "Ecto.Adapters.SQL", _}), do: from == "Ritmica.Repo"
 
   def allowed?(policy, {a, b, op}) do
@@ -125,6 +151,13 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Catalog.PublicOffers" and a != "RitmicaWeb.FormController" ->
         false
 
+      b == "Ritmica.Customers.ReportLinks" and not report_links?(a, op) ->
+        false
+
+      b in ~w(Ritmica.Payments.CashFacts Ritmica.Payments.AllocationFacts Ritmica.Payments.PassLedger) and
+          (source != "Reports" or (op != "ref" and not revenue_reader?(a, op))) ->
+        false
+
       source == target ->
         true
 
@@ -183,7 +216,7 @@ defmodule BoundaryPolicy do
         false
 
       source in ~w(Growth Reports) and target in ~w(VisitData Money) and
-          b not in ~w(Ritmica.VisitFacts Ritmica.Payments.Revenue) ->
+          b not in ~w(Ritmica.VisitFacts Ritmica.Payments.Revenue Ritmica.Payments.CashFacts Ritmica.Payments.AllocationFacts Ritmica.Payments.PassLedger) ->
         false
 
       source in ~w(Growth Reports) and b == "Ritmica.VisitFacts" and

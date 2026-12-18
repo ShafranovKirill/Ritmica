@@ -39,11 +39,7 @@ defmodule Ritmica.Reports.VisitCohorts do
       if number in [29, 50] do
         clients = Enum.map(subjects, fn {v, _, _} -> v.customer end)
 
-        from([e, a, c] in Ritmica.Payments.Queries.scoped_cash_entries(member),
-          where: c.person_id in ^clients and c.branch_id in ^ids and e.inserted_at <= ^finish,
-          select: {c.person_id, e.inserted_at, e.currency, e.kind, e.amount_minor}
-        )
-        |> Repo.all()
+        Ritmica.Payments.CashFacts.cohort_cash(member, clients, ids, finish)
         |> Enum.group_by(&elem(&1, 0))
       else
         %{}
@@ -108,12 +104,14 @@ defmodule Ritmica.Reports.VisitCohorts do
 
   @doc false
   def history(ids, finish) do
-    from([v, g] in AttendanceFacts.with_trainer(Repo.organization_id(), ids, finish),
+    from(
+      [v, g, pass_usage: pass] in Ritmica.Payments.AllocationFacts.with_pass_usage(
+        AttendanceFacts.with_trainer(Repo.organization_id(), ids, finish)
+      ),
       join: s in Service,
       on: s.organization_id == v.organization_id and s.id == v.service_id,
-      left_join: pass in Ritmica.Payments.Visit,
-      on: pass.organization_id == v.organization_id and pass.booking_id == v.id,
-      join: person in Ritmica.Customers.Customer,
+      join:
+        person in subquery(Ritmica.Customers.ReportLinks.for_organization(Repo.organization_id())),
       on: person.id == v.customer_id and person.organization_id == v.organization_id,
       order_by: [person.person_id, v.starts_at, v.id],
       select: %{

@@ -3,9 +3,7 @@ defmodule Ritmica.Reports.Renewals do
   import Ecto.Query
 
   alias Ritmica.Repo
-  alias Ritmica.Customers.Customer
   alias Ritmica.Organizations.Organization
-  alias Ritmica.Payments.{Pass, PassRenewals}
   alias Ritmica.Reports.Timeline
 
   def read(
@@ -16,49 +14,7 @@ defmodule Ritmica.Reports.Renewals do
       ) do
     {left, right} = Ritmica.Reports.Summary.bounds(days, %{time_zone: "Etc/UTC"})
     tracking = Repo.get!(Organization, org).renewal_tracking_since
-    now = DateTime.utc_now()
-    mature_at = DateTime.add(now, -PassRenewals.window_days(), :day)
-    branch_ids = Enum.map(branches, & &1.id)
-
-    next_sales =
-      from(n in PassRenewals.paid(Pass),
-        join: c in Customer,
-        on: c.id == n.customer_id and c.organization_id == ^org,
-        where: n.organization_id == ^org and not is_nil(n.renewed_from_id),
-        distinct: n.renewed_from_id,
-        order_by: [n.inserted_at, n.id],
-        select: %{
-          id: n.id,
-          previous: n.renewed_from_id,
-          attempt: n.attempt_id,
-          purchased_at: n.inserted_at,
-          branch_id: c.branch_id
-        }
-      )
-
-    sales =
-      from(p in PassRenewals.paid(Pass),
-        join: c in Customer,
-        on: c.id == p.customer_id and c.organization_id == p.organization_id,
-        where:
-          p.organization_id == ^org and c.branch_id in ^branch_ids and
-            not is_nil(p.service_id) and p.expires_at > ^left and
-            p.expires_at <= ^right and p.expires_at <= ^now,
-        left_join: n in subquery(next_sales),
-        on: n.previous == p.id,
-        select: %{
-          id: p.id,
-          origin_branch_id: c.branch_id,
-          expires_at: p.expires_at,
-          attempt_id: p.attempt_id,
-          next_id: n.id,
-          next_attempt_id: n.attempt,
-          purchased_at: n.purchased_at,
-          branch_id: n.branch_id,
-          tracked: p.expires_at >= ^tracking,
-          mature: p.expires_at <= ^mature_at
-        }
-      )
+    sales = Ritmica.Payments.PassLedger.renewal_sales(org, branches, left, right, tracking)
 
     buckets =
       Repo.all(

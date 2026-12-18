@@ -25,7 +25,7 @@ defmodule Ritmica.Reports.Audiences do
 
     cohort =
       from(b in Ritmica.VisitFacts.attended(current),
-        join: p in Ritmica.Customers.Customer,
+        join: p in subquery(Ritmica.Customers.ReportLinks.for_organization(org)),
         on: p.id == b.customer_id and p.organization_id == b.organization_id,
         group_by: p.person_id,
         select: %{
@@ -40,7 +40,7 @@ defmodule Ritmica.Reports.Audiences do
 
     history =
       from(b in eligible,
-        join: p in Ritmica.Customers.Customer,
+        join: p in subquery(Ritmica.Customers.ReportLinks.for_organization(org)),
         on: p.id == b.customer_id and p.organization_id == b.organization_id,
         where: ^prior
       )

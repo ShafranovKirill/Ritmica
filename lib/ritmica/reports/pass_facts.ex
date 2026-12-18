@@ -2,23 +2,11 @@ defmodule Ritmica.Reports.PassFacts do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.Repo
-  alias Ritmica.Customers.Customer
-  alias Ritmica.Payments.{Attempt, Pass, PassEntry}
   alias Ritmica.Reports.CardRows
 
   def customers(member, b, left, right) do
     passes =
-      Repo.all(
-        from(p in Pass,
-          join: c in Customer,
-          on: c.id == p.customer_id and c.organization_id == p.organization_id,
-          where:
-            p.organization_id == ^b.organization_id and c.branch_id == ^b.id and
-              p.inserted_at < ^right,
-          order_by: [p.customer_id, p.inserted_at, p.id],
-          select: {p.customer_id, p.id, p.inserted_at, p.expires_at, p.attempt_id}
-        )
-      )
+      Ritmica.Payments.PassLedger.issues(b, right)
 
     by_client = Enum.group_by(passes, &elem(&1, 0))
 
@@ -31,12 +19,7 @@ defmodule Ritmica.Reports.PassFacts do
       )
 
     cash =
-      Repo.all(
-        from([e, a, c] in Ritmica.Payments.Queries.scoped_cash_entries(member),
-          where: c.branch_id == ^b.id and e.inserted_at >= ^left and e.inserted_at < ^right,
-          select: {a.customer_id, e.id, e.inserted_at, e.currency, e.kind, e.amount_minor, a.kind}
-        )
-      )
+      Ritmica.Payments.CashFacts.customer_cash(member, b, left, right)
 
     visits =
       for {client, id, at} <- visits,
@@ -67,39 +50,7 @@ defmodule Ritmica.Reports.PassFacts do
   def read(number, branch, left, right) do
     cutoff = if DateTime.before?(right, DateTime.utc_now()), do: right, else: DateTime.utc_now()
 
-    balances =
-      from(e in PassEntry,
-        where: e.organization_id == ^branch.organization_id and e.inserted_at < ^cutoff,
-        group_by: e.pass_id,
-        select: %{id: e.pass_id, remaining: type(sum(e.delta), :integer)}
-      )
-
-    passes =
-      from(p in Pass,
-        join: c in Customer,
-        on: c.organization_id == p.organization_id and c.id == p.customer_id,
-        join: b in subquery(balances),
-        on: b.id == p.id,
-        left_join: a in Attempt,
-        on:
-          a.organization_id == p.organization_id and a.id == p.attempt_id and
-            a.status == :succeeded,
-        where:
-          p.organization_id == ^branch.organization_id and c.branch_id == ^branch.id and
-            p.inserted_at < ^cutoff,
-        select: %{
-          id: p.id,
-          customer: c.id,
-          issued: p.inserted_at,
-          expires: p.expires_at,
-          total: p.total,
-          service: p.service_id,
-          remaining: b.remaining,
-          price: a.amount_minor,
-          currency: a.currency
-        }
-      )
-      |> Repo.all()
+    passes = Ritmica.Payments.PassLedger.pass_balances(branch, cutoff)
 
     rates = if number == 43, do: expiry_rates(passes, branch, cutoff), else: %{}
 
@@ -235,14 +186,7 @@ defmodule Ritmica.Reports.PassFacts do
     ids = Enum.map(eligible, & &1.id)
 
     ledger =
-      Repo.all(
-        from(e in PassEntry,
-          where:
-            e.organization_id == ^branch.organization_id and e.pass_id in ^ids and
-              e.inserted_at < ^cutoff,
-          select: {e.pass_id, e.inserted_at, e.delta}
-        )
-      )
+      Ritmica.Payments.PassLedger.pass_changes(branch, ids, cutoff)
       |> Enum.group_by(&elem(&1, 0))
 
     Enum.reduce(eligible, %{}, fn p, acc ->

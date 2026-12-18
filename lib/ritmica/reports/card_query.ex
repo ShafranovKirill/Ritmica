@@ -6,7 +6,6 @@ defmodule Ritmica.Reports.CardQuery do
   alias Ritmica.Scheduling.{AttendanceFacts, ReportFacts}
   alias Ritmica.{Access, Blocks, CRM, Permissions, Repo}
   alias Ritmica.Catalog.Service
-  alias Ritmica.Payments.Queries
   alias Ritmica.Reports.{Analytics, Catalog}
 
   @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60, 63]
@@ -248,7 +247,7 @@ defmodule Ritmica.Reports.CardQuery do
           |> services(f, b.organization_id)
 
         from(v in q,
-          join: p in Ritmica.Customers.Customer,
+          join: p in subquery(Ritmica.Customers.ReportLinks.for_organization(b.organization_id)),
           on: p.id == v.customer_id and p.organization_id == v.organization_id,
           select: {v.id, p.person_id, v.starts_at}
         )
@@ -344,13 +343,7 @@ defmodule Ritmica.Reports.CardQuery do
   end
 
   defp facts(60, member, branch, left, right, f) do
-    from([e, a, c] in Queries.scoped_cash_entries(member),
-      where: c.branch_id == ^branch.id and e.inserted_at >= ^left and e.inserted_at < ^right,
-      select:
-        {e.id, e.inserted_at, a.kind, e.kind, e.amount_minor, e.currency,
-         fragment("?->>'product'", a.package_terms)}
-    )
-    |> Repo.all()
+    Ritmica.Payments.CashFacts.products(member, branch, left, right)
     |> Enum.filter(fn {_, _, _, kind, _, _, _} ->
       f["cash_kinds"] == nil or to_string(kind) in f["cash_kinds"]
     end)
@@ -442,11 +435,7 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(37, member, b, left, right, _) do
     cash =
-      from([e, _, c] in Queries.scoped_cash_entries(member),
-        where: c.branch_id == ^b.id and e.inserted_at >= ^left and e.inserted_at < ^right,
-        select: {e.id, e.actor_id, e.inserted_at, e.kind, e.currency, e.amount_minor}
-      )
-      |> Repo.all()
+      Ritmica.Payments.CashFacts.cash_by_actor(member, b, left, right)
       |> Enum.map(fn {id, actor, at, kind, cur, value} ->
         row(id, at, "#{actor || "unattributed"}_#{kind}", cur, value)
       end)
@@ -517,16 +506,7 @@ defmodule Ritmica.Reports.CardQuery do
       []
     else
       certificates =
-        from(e in Ritmica.Payments.CertificateEntry,
-          join: card in Ritmica.Payments.Certificate,
-          on: card.id == e.certificate_id and card.organization_id == e.organization_id,
-          where:
-            e.organization_id == ^b.organization_id and card.account_branch_id == ^b.id and
-              e.inserted_at < ^cutoff,
-          group_by: [card.id, card.currency],
-          select: {card.id, card.currency, type(sum(e.delta_minor), :integer)}
-        )
-        |> Repo.all()
+        Ritmica.Payments.AllocationFacts.certificate_balances(b, cutoff)
         |> Enum.map(fn {id, currency, remaining} ->
           row(id, at, "certificate_obligation", currency, remaining)
         end)
@@ -537,9 +517,10 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(44, _, b, left, right, f) do
     query =
-      from(v in Ritmica.VisitFacts.counted(ReportFacts.cohort(b, left, right)),
-        left_join: usage in Ritmica.Payments.Visit,
-        on: usage.organization_id == v.organization_id and usage.booking_id == v.id,
+      from(
+        [v, pass_usage: usage] in Ritmica.Payments.AllocationFacts.with_pass_usage(
+          Ritmica.VisitFacts.counted(ReportFacts.cohort(b, left, right))
+        ),
         where:
           v.status in [:confirmed, :completed, :no_show] and v.ends_at <= ^DateTime.utc_now(),
         select: {v.id, v.starts_at, v.attendance, v.terms, usage.status}
@@ -559,11 +540,7 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(n, member, b, left, right, f) when n in [4, 54] do
     rows =
-      from([e, a, c] in Queries.scoped_cash_entries(member),
-        where: c.branch_id == ^b.id and e.inserted_at >= ^left and e.inserted_at < ^right,
-        select: {e.id, e.inserted_at, e.currency, e.kind, e.amount_minor, a.kind, a.id}
-      )
-      |> Repo.all()
+      Ritmica.Payments.CashFacts.cash_methods(member, b, left, right)
 
     for {id, at, currency, kind, amount, method, attempt} <- rows,
         f["cash_kinds"] == nil or to_string(kind) in f["cash_kinds"] do

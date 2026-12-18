@@ -3,7 +3,6 @@ defmodule Ritmica.Reports.Advertising do
   import Ecto.Query
   alias Ritmica.{Access, Blocks, Repo}
   alias Ritmica.Analytics.{Attribution, Connection, Cost, Import}
-  alias Ritmica.Payments.Queries
   alias Ritmica.Reports.CardRows
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.AttendanceFacts
@@ -176,7 +175,8 @@ defmodule Ritmica.Reports.Advertising do
 
     first =
       from(v in visits,
-        join: person in Ritmica.Customers.Customer,
+        join:
+          person in subquery(Ritmica.Customers.ReportLinks.for_organization(c.organization_id)),
         on: person.id == v.customer_id and person.organization_id == v.organization_id,
         distinct: person.person_id,
         order_by: [person.person_id, v.starts_at, v.id],
@@ -214,7 +214,10 @@ defmodule Ritmica.Reports.Advertising do
       if n == 24 do
         Repo.all(
           from(v in visits,
-            join: person in Ritmica.Customers.Customer,
+            join:
+              person in subquery(
+                Ritmica.Customers.ReportLinks.for_organization(c.organization_id)
+              ),
             on: person.id == v.customer_id and person.organization_id == v.organization_id,
             where:
               person.person_id in ^customers and v.starts_at >= ^earliest and
@@ -228,17 +231,7 @@ defmodule Ritmica.Reports.Advertising do
       end
 
     cash =
-      Repo.all(
-        from([e, a, cust] in Queries.scoped_cash_entries(member),
-          where:
-            cust.person_id in ^customers and cust.branch_id in ^ids and e.inserted_at >= ^earliest and
-              e.inserted_at < ^finish and
-              fragment("coalesce(?->>'product','') <> 'certificate'", a.package_terms),
-          select:
-            {cust.person_id, e.id, e.inserted_at, e.currency, e.kind, e.amount_minor,
-             cust.branch_id}
-        )
-      )
+      Ritmica.Payments.CashFacts.campaign_cash(member, customers, ids, earliest, finish)
       |> Enum.group_by(&elem(&1, 0))
 
     Enum.flat_map(cohort, fn {id, booking, at, b, day} ->
@@ -348,7 +341,8 @@ defmodule Ritmica.Reports.Advertising do
         from(a in Attribution,
           join: v in subquery(AttendanceFacts.funnel_visits(c.organization_id, ids)),
           on: v.id == a.booking_id and v.organization_id == a.organization_id,
-          join: person in Ritmica.Customers.Customer,
+          join:
+            person in subquery(Ritmica.Customers.ReportLinks.for_organization(c.organization_id)),
           on: person.id == v.customer_id and person.organization_id == v.organization_id,
           join: root in subquery(AttendanceFacts.public_origins(c.organization_id)),
           on: root.id == a.origin_booking_id and root.organization_id == a.organization_id,
