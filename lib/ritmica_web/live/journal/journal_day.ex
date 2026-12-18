@@ -3,8 +3,6 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   import Phoenix.Component
   alias Ritmica.CalendarFeed
   alias Ritmica.Catalog
-  alias Ritmica.Scheduling.BookingReservations
-  alias Ritmica.Scheduling.Journal
   alias Ritmica.Scheduling.Calendar, as: ScheduleCalendar
   alias RitmicaWeb.GroupsLive
   alias RitmicaWeb.JournalCalendarData
@@ -62,7 +60,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
     selected = selected_statuses(filter_params)
     scale = if params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15
-    payments? = Journal.payment_filter_available?(actor, org.id)
+    payments? = Ritmica.Scheduling.payment_filter_available?(actor, org.id)
 
     socket =
       assign(socket,
@@ -118,10 +116,18 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
              do: Map.delete(params, "window_service"),
              else: Map.put(params, "window_service", Enum.join(window_services, ","))
            ),
-         {:ok, rows} <- Journal.list(actor, org.id, branch.id, first, @views[view], filters),
+         {:ok, rows} <-
+           Ritmica.Scheduling.journal(actor, org.id, branch.id, first, @views[view], filters),
          {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
          {:ok, reservations} <-
-           BookingReservations.list(actor, org.id, branch.id, first, period_size(view), filters),
+           Ritmica.Bookings.reservations(
+             actor,
+             org.id,
+             branch.id,
+             first,
+             period_size(view),
+             filters
+           ),
          reservations = if(:confirmed in selected, do: reservations, else: []),
          rows = Enum.filter(rows, &(row_status(&1.booking) in selected)),
          group_rows =
@@ -173,7 +179,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
       {:ok, manual} =
         if windows_mode or pro_schedule,
           do:
-            Ritmica.Scheduling.Windows.list(
+            Ritmica.Scheduling.windows(
               actor,
               org.id,
               branch.id,
@@ -184,7 +190,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
       {:ok, forms} =
         if windows_mode,
-          do: Ritmica.Scheduling.Windows.public_forms(actor, org.id, branch.id),
+          do: Ritmica.Scheduling.window_forms(actor, org.id, branch.id),
           else: {:ok, []}
 
       manual =
@@ -270,7 +276,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
     with true <- not is_nil(service) or not is_nil(form),
          {:ok, slots} <-
-           Ritmica.Scheduling.Windows.slots(
+           Ritmica.Scheduling.window_slots(
              actor,
              org.id,
              branch.id,
@@ -286,7 +292,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   end
 
   defp setup_action(actor, %{id: id, role: :owner, managed_schedule: true}) do
-    case Ritmica.Organizations.OwnerSetup.progress(actor, id) do
+    case Ritmica.Organizations.setup_progress(actor, id) do
       {:ok, %{next: action}} -> action
       _ -> nil
     end
@@ -297,14 +303,14 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   defp journal_services(actor, org, branch) do
     if Ritmica.Permissions.available?(org, :catalog),
       do: Catalog.branch_services(actor, org.id, branch.id),
-      else: Ritmica.Scheduling.Windows.journal_services(actor, org.id, branch.id)
+      else: Ritmica.Scheduling.journal_services(actor, org.id, branch.id)
   end
 
   defp journal_performers(actor, %{role: :performer} = org, branch),
-    do: Journal.performers(actor, org.id, branch.id)
+    do: Ritmica.Scheduling.journal_performers(actor, org.id, branch.id)
 
   defp journal_performers(actor, org, branch),
-    do: Journal.performers(actor, org.id, branch.id, :history)
+    do: Ritmica.Scheduling.journal_performers(actor, org.id, branch.id, :history)
 
   defp journal_groups(actor, org, branch, day, view, filters) do
     if !Map.has_key?(filters, :status) && !Map.has_key?(filters, :payment_status) do
@@ -318,7 +324,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
             do: kind
 
       Enum.reduce_while(kinds, {:ok, []}, fn kind, {:ok, rows} ->
-        case Journal.sessions(
+        case Ritmica.Scheduling.journal_sessions(
                actor,
                org.id,
                branch.id,
@@ -350,7 +356,15 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
       now = DateTime.utc_now()
 
-      with {:ok, rows} <- Journal.sessions(actor, org.id, branch.id, day, @views[view], params) do
+      with {:ok, rows} <-
+             Ritmica.Scheduling.journal_sessions(
+               actor,
+               org.id,
+               branch.id,
+               day,
+               @views[view],
+               params
+             ) do
         {:ok,
          Enum.filter(
            rows,

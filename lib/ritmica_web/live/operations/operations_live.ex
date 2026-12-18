@@ -12,7 +12,6 @@ defmodule RitmicaWeb.OperationsLive do
   }
 
   alias Ritmica.{Organizations, Waitlist}
-  alias Ritmica.Scheduling.Journal
   alias RitmicaWeb.{AdminFields, JournalPaths}
 
   alias RitmicaWeb.OperationsLive.{
@@ -322,7 +321,8 @@ defmodule RitmicaWeb.OperationsLive do
     do: card_list(data, assigns, client)
 
   defp card_background(data, %{params: %{"tab" => "edit"}} = assigns, _) do
-    with {:ok, people} <- Journal.performers(assigns.actor, data.org.id, data.branch.id),
+    with {:ok, people} <-
+           Ritmica.Scheduling.journal_performers(assigns.actor, data.org.id, data.branch.id),
          do: {:ok, %{people: people}}
   end
 
@@ -358,7 +358,7 @@ defmodule RitmicaWeb.OperationsLive do
              assigns.client_filters["cursor"],
              assigns.client_filters["sort"]
            ),
-         {:ok, people} <- Journal.performers(assigns.actor, org.id, branch.id) do
+         {:ok, people} <- Ritmica.Scheduling.journal_performers(assigns.actor, org.id, branch.id) do
       {:ok,
        %{
          list_key: list_key(data, assigns),
@@ -440,7 +440,7 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp catalog(%{org: org, branch: branch}, actor) do
     with {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
-         {:ok, people} <- Journal.performers(actor, org.id, branch.id) do
+         {:ok, people} <- Ritmica.Scheduling.journal_performers(actor, org.id, branch.id) do
       {:ok, %{services: services, people: people}}
     end
   end

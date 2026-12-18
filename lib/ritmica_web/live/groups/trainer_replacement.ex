@@ -8,7 +8,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
   import RitmicaWeb.GroupsLive.Workspace,
     only: [refresh_series_editor: 1, trainers: 2, upcoming?: 1, local: 2, error_text: 2]
 
-  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias Ritmica.Scheduling.Calendar
 
   @impl true
   def mount(socket),
@@ -78,7 +78,7 @@ defmodule RitmicaWeb.GroupsLive.TrainerReplacement do
        ) do
     expected = Enum.map(dates, & &1.session.id)
 
-    case Groups.replace(
+    case Ritmica.Scheduling.replace_group_trainer(
            actor,
            data.org.id,
            data.details.series.id,

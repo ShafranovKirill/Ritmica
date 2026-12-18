@@ -7,7 +7,6 @@ defmodule RitmicaWeb.ReportsLive do
   import RitmicaWeb.ReportWorkspace, except: [sections: 1, path: 3, path: 4]
   alias RitmicaWeb.{AdminFields, ReportWorkspace}
 
-  alias Ritmica.Reports.{Analytics, Staff}
   alias RitmicaWeb.AnalyticsComponents
 
   defp localized_statuses(),
@@ -102,7 +101,13 @@ defmodule RitmicaWeb.ReportsLive do
 
   defp content(actor, %{section: :personal_stats} = data, _) do
     with {:ok, start, stop} <- dates(data.filters) do
-      Staff.personal(actor, data.org.id, data.branch && data.branch.id, start, stop)
+      Ritmica.Reports.personal_report(
+        actor,
+        data.org.id,
+        data.branch && data.branch.id,
+        start,
+        stop
+      )
     end
   end
 
@@ -111,7 +116,14 @@ defmodule RitmicaWeb.ReportsLive do
     performer = if performer in [nil, ""], do: nil, else: AdminFields.id(performer) || :invalid
 
     with {:ok, start, stop} <- dates(data.filters) do
-      Staff.read(actor, data.org.id, selected_ids(data, params), start, stop, performer)
+      Ritmica.Reports.staff_report(
+        actor,
+        data.org.id,
+        selected_ids(data, params),
+        start,
+        stop,
+        performer
+      )
     end
   end
 
@@ -129,7 +141,7 @@ defmodule RitmicaWeb.ReportsLive do
         end
 
       filters = Map.put(AnalyticsComponents.filters(params), :compact, compact?(data, params))
-      Analytics.read(actor, org.id, scope, start, stop, filters)
+      Ritmica.Reports.analytics(actor, org.id, scope, start, stop, filters)
     end
   end
 

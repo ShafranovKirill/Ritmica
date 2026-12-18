@@ -7,7 +7,6 @@ defmodule RitmicaWeb.GroupsLive do
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
-  alias Ritmica.Scheduling.Groups
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
@@ -529,7 +528,7 @@ defmodule RitmicaWeb.GroupsLive do
     with %{series: %{id: series}} <- source,
          true <- id(raw) == series and can_schedule?(data.org, data.kind),
          {:ok, _} <-
-           Groups.delete(
+           Ritmica.Scheduling.delete_group(
              socket.assigns.actor,
              data.org.id,
              data.branch.id,

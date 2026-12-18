@@ -395,4 +395,58 @@ defmodule Ritmica.Bookings do
     do: Recurrence.weekly(branch, day, time, count, Map.get(recurrence, :every_weeks, 1))
 
   defp weekly_starts(_, _), do: {:error, :invalid_recurrence}
+
+  defdelegate save_journal_entry(context, customer, key, request, series, revision, reservation),
+    to: Ritmica.Scheduling.SaveJournalEntry,
+    as: :run
+
+  defdelegate create_visits(actor, org, key, customer, requests),
+    to: Ritmica.Scheduling.BookingEditor,
+    as: :create
+
+  defdelegate update_visit(actor, org, key, id, revision, customer, request),
+    to: Ritmica.Scheduling.BookingEditor,
+    as: :update
+
+  defdelegate booking_categories(actor, org),
+    to: Ritmica.Scheduling.BookingEditor,
+    as: :categories
+
+  defdelegate create_booking_category(actor, org, name),
+    to: Ritmica.Scheduling.BookingEditor,
+    as: :create_category
+
+  defdelegate cancel_reservation(actor, org, branch, id, key),
+    to: Ritmica.Scheduling.BookingReservations,
+    as: :cancel
+
+  defdelegate reservation(actor, org, branch, id),
+    to: Ritmica.Scheduling.BookingReservations,
+    as: :get
+
+  defdelegate reservations(actor, org, branch, day, days, filters),
+    to: Ritmica.Scheduling.BookingReservations,
+    as: :list
+
+  defdelegate save_booking_template(actor, org, branch, form),
+    to: Ritmica.Scheduling.BookingSeries,
+    as: :save_template
+
+  defdelegate booking_templates(actor, org, branch),
+    to: Ritmica.Scheduling.BookingSeries,
+    as: :templates
+
+  defdelegate visit(actor, org, id), to: Ritmica.Scheduling.Visit, as: :get
+
+  defdelegate change_comment(actor, org, id, revision, key, comment),
+    to: Ritmica.Scheduling.Visit,
+    as: :change_comment
+
+  defdelegate undo_comment(actor, org, id, revision, key, previous_comment),
+    to: Ritmica.Scheduling.Visit,
+    as: :undo_comment
+
+  defdelegate mark_attendance(actor, org, id, revision, key, attendance),
+    to: Ritmica.Scheduling.Visit,
+    as: :mark_attendance
 end

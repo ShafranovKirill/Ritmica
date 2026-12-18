@@ -546,4 +546,57 @@ defmodule Ritmica.Payments do
       do: {:ok, Enum.map(bookings, &elem(&1, 1))},
       else: {:error, :not_found}
   end
+
+  def refund_operation(actor, org, branch, attempt, booking, key, amount, reason) do
+    Access.run_in_block(
+      actor,
+      org,
+      :member,
+      :payments,
+      fn _ ->
+        with {:ok, %{entries: entries}} <-
+               operation_details(actor, org, branch, attempt),
+             true <- Enum.any?(entries, &(&1.share.booking_id == booking and &1.share.active)) do
+          Ritmica.Payments.Refunds.decide(
+            actor,
+            org,
+            "#{key}:#{booking}",
+            booking,
+            amount,
+            reason
+          )
+        else
+          false -> {:error, :not_found}
+          error -> error
+        end
+      end,
+      "FOR NO KEY UPDATE"
+    )
+  end
+
+  def register_receipt(actor, org, receipt, number),
+    do:
+      in_workplace(actor, org, :payments, fn ->
+        Ritmica.Payments.Fiscal.register_manual(actor, org, receipt, number)
+      end)
+
+  def charge_visit(actor, org, key, visit, method),
+    do: in_workplace(actor, org, :payments, fn -> charge(actor, org, key, [visit], method) end)
+
+  def redeem_visit(actor, org, key, card, visit, amount),
+    do:
+      in_workplace(actor, org, :passes_and_gift_cards, fn ->
+        Certificates.redeem(actor, org, key, card, visit, amount)
+      end)
+
+  defp in_workplace(actor, org, block, fun),
+    do: Access.run_in_block(actor, org, :member, block, fn _ -> fun.() end, "FOR NO KEY UPDATE")
+
+  defdelegate benefit_card(actor, org, branch, type, id),
+    to: Ritmica.Payments.BenefitCard,
+    as: :get
+
+  defdelegate renewal_options(actor, org, branch, customer, service),
+    to: Ritmica.Payments.PassRenewals,
+    as: :options
 end

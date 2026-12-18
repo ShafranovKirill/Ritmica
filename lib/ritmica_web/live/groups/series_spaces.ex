@@ -2,7 +2,6 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.Scheduling.Groups
   alias RitmicaWeb.AdminFields
   import RitmicaWeb.GroupsLive.Workspace, only: [local: 2, local: 3, upcoming?: 1, error_text: 2]
 
@@ -58,7 +57,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
 
     with true <- length(selected) in 1..104,
          {:ok, reviewed} <-
-           Groups.preview_existing_spaces(
+           Ritmica.Scheduling.preview_existing_spaces(
              a.actor,
              a.data.org.id,
              a.data.branch.id,
@@ -90,7 +89,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
          true <- Enum.all?(rows, &is_nil(&1.error)),
          selections = Map.new(rows, &{&1.id, Map.take(&1, [:space_id, :updated_at])}),
          {:ok, _} <-
-           Groups.change_spaces(
+           Ritmica.Scheduling.change_session_spaces(
              a.actor,
              a.data.org.id,
              a.data.branch.id,

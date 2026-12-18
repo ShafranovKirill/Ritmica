@@ -6,7 +6,7 @@ defmodule RitmicaWeb.DayOverviewLive do
   import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
 
   alias Ritmica.{Organizations, Scheduling, Waitlist}
-  alias Ritmica.Scheduling.{BranchDay, Calendar, Groups}
+  alias Ritmica.Scheduling.Calendar
   alias RitmicaWeb.{GroupsLive, OperationsLive}
 
   require Logger
@@ -126,10 +126,17 @@ defmodule RitmicaWeb.DayOverviewLive do
   end
 
   defp read(key, actor, scope, now) when key in [:metrics, :visits],
-    do: BranchDay.read(actor, scope.org.id, scope.branch.id, key, now)
+    do: Ritmica.Scheduling.branch_day(actor, scope.org.id, scope.branch.id, key, now)
 
   defp read(:groups, actor, scope, now) do
-    with {:ok, groups} <- Groups.upcoming(actor, scope.org.id, scope.branch.id, scope.day, now) do
+    with {:ok, groups} <-
+           Ritmica.Scheduling.upcoming_groups(
+             actor,
+             scope.org.id,
+             scope.branch.id,
+             scope.day,
+             now
+           ) do
       {:ok, Enum.take(groups, @preview_size)}
     end
   end

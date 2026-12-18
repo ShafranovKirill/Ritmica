@@ -1030,4 +1030,126 @@ defmodule Ritmica.Publication do
     end) and
       length(definitions) == length(Enum.uniq_by(definitions, & &1["purpose"]))
   end
+
+  def staff_photo(form, params) do
+    with_form(form, fn org, _, content ->
+      with {:ok, catalog} <- PublishedForm.catalog(org, content),
+           do: catalog_photo(org.id, catalog, params)
+    end)
+  end
+
+  defp catalog_photo(org, catalog, params) do
+    with {:ok, id} when id > 0 <- Ecto.Type.cast(:id, params["id"]),
+         {:ok, branch} when branch > 0 <- Ecto.Type.cast(:id, params["branch_id"]),
+         true <- Enum.any?(catalog.offerings, &(&1.performer.id == id and &1.branch.id == branch)) do
+      Ritmica.Media.client_photo(org, id)
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def preview_context(actor, org, form, params, role) do
+    with_preview(actor, org, form, params, role, fn organization, page, content, catalog ->
+      {:ok, {organization, page, content, catalog}}
+    end)
+  end
+
+  def preview_photo(actor, org, form, params, role) do
+    with_preview(actor, org, form, params, role, fn organization, _, _, catalog ->
+      catalog_photo(organization.id, catalog, params)
+    end)
+  end
+
+  defp with_preview(actor, org, form, params, role, fun) do
+    with :ok <- preview_editor(actor, org, role),
+         do: load_preview(actor, org, form, params, role, fun)
+  end
+
+  defp load_preview(actor, org, form, params, role, fun) do
+    manage(actor, org, fn organization ->
+      with :ok <- online(organization),
+           {:ok, source} <- get_page(org, form),
+           page = result(organization, source),
+           {:ok, content} <- snapshot(actor, org, source, params, role),
+           {:ok, content} <- target(content, params["target"]),
+           {:ok, catalog} <- Catalog.preview_catalog(org) do
+        fun.(
+          organization,
+          page,
+          content,
+          PublishedForm.catalog_for_content(org, catalog, content)
+        )
+      else
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  defp target(content, nil), do: {:ok, content}
+  defp target(content, key), do: IndividualScenario.scope_link(content, key)
+
+  defp snapshot(actor, org, page, %{"live" => token}, role) do
+    Ritmica.Publication.EditorPreview.fetch(token, {actor, org, page.id, role})
+  end
+
+  defp snapshot(_, _, page, %{"version" => version}, _) do
+    with {id, ""} when id in 1..9_223_372_036_854_775_807 <-
+           is_binary(version) && Integer.parse(version),
+         {:ok, stored} <- get_version(page, id),
+         do: {:ok, stored.content}
+  end
+
+  defp snapshot(_, _, page, params, _) do
+    if params["revision"] in [nil, to_string(page.revision)] and is_map(page.draft),
+      do: {:ok, page.draft},
+      else: {:error, :not_found}
+  end
+
+  defdelegate put_preview(scope, content), to: Ritmica.Publication.EditorPreview, as: :put
+  defdelegate clear_preview(), to: Ritmica.Publication.EditorPreview, as: :clear
+
+  defdelegate issue_funnel_token(form, link_key, params),
+    to: Ritmica.Publication.Funnel,
+    as: :issue
+
+  defdelegate ingest_funnel(ref, params), to: Ritmica.Publication.Funnel, as: :ingest
+  defdelegate funnel_report(actor, org, form_id), to: Ritmica.Publication.Funnel, as: :report
+
+  defdelegate upload_media(actor, org, form, kind, data),
+    to: Ritmica.Publication.Media,
+    as: :upload
+
+  def private_variant(actor, org, form, asset, size, role) do
+    with :ok <- preview_editor(actor, org, role),
+         do: Ritmica.Publication.Media.private_variant(actor, org, form, asset, size)
+  end
+
+  defp preview_editor(actor, _, :operator), do: Access.operator(actor)
+
+  defp preview_editor(actor, org, :staff) do
+    case Access.authorize(actor, org, :manage) do
+      {:ok, %{role: :owner}} -> :ok
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defdelegate public_variant(org, form, id, variant),
+    to: Ritmica.Publication.Media,
+    as: :public_variant
+
+  defdelegate published_catalog(org, content), to: Ritmica.Publication.PublishedForm, as: :catalog
+
+  defdelegate booking_locations(slug),
+    to: Ritmica.Publication.PublishedForm,
+    as: :booking_locations
+
+  defdelegate session_rows(org, branch, first, last, offers, now, show_phone?),
+    to: Ritmica.Publication.ConditionalPaths,
+    as: :session_rows
+
+  defdelegate form_selection(org, offerings, content, raw), to: PublishedForm
+
+  defdelegate booking_branches(org, content, offers), to: ConditionalPaths
+  defdelegate prepayment_policies(org, content, offers), to: ConditionalPaths, as: :policies
+  defdelegate check_release(org, content, offers), to: ConditionalPaths, as: :release
 end

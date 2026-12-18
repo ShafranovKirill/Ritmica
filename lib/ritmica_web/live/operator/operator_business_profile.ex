@@ -1,7 +1,6 @@
 defmodule RitmicaWeb.OperatorBusinessProfile do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.Organizations.OwnerSetup
   alias RitmicaWeb.AdminFields
 
   def mode_options,
@@ -94,7 +93,12 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
 
   defp save(%{assigns: a} = socket, params) do
     persist = fn attrs ->
-      OwnerSetup.operator_save(a.actor, a.data.organization.id, a.profile.setup_revision, attrs)
+      Ritmica.Organizations.save_owner_setup(
+        a.actor,
+        a.data.organization.id,
+        a.profile.setup_revision,
+        attrs
+      )
     end
 
     params =

@@ -250,7 +250,7 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp command("start", _, %{assigns: %{live_action: :organizations, actor: actor}} = socket) do
-    case Onboarding.start(actor) do
+    case Ritmica.Organizations.start_onboarding(actor) do
       {:ok, draft} ->
         path = with_query("/admin/drafts/#{draft.id}", registry_context(socket.assigns.params))
         {:noreply, push_navigate(socket, to: path)}
@@ -320,16 +320,22 @@ defmodule RitmicaWeb.OperatorLive do
       result =
         case params["direction"] do
           "finish" when step == 3 ->
-            Onboarding.finish_wizard(actor, draft.id, revision, values, initial_password(params))
+            Ritmica.Organizations.finish_wizard(
+              actor,
+              draft.id,
+              revision,
+              values,
+              initial_password(params)
+            )
 
           "next" ->
-            Onboarding.save_wizard(actor, draft.id, revision, step, :next, values)
+            Ritmica.Organizations.save_wizard(actor, draft.id, revision, step, :next, values)
 
           "back" ->
-            Onboarding.save_wizard(actor, draft.id, revision, step, :back, values)
+            Ritmica.Organizations.save_wizard(actor, draft.id, revision, step, :back, values)
 
           _ ->
-            Onboarding.save_wizard(actor, draft.id, revision, step, :stay, values)
+            Ritmica.Organizations.save_wizard(actor, draft.id, revision, step, :stay, values)
         end
 
       editor_outcome(socket, result, "onboarding-step-#{step}")
@@ -762,7 +768,7 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp load(actor, :draft, %{"id" => id}) do
     with {:ok, id} <- id_param(id),
-         {:ok, draft} <- Onboarding.get(actor, id),
+         {:ok, draft} <- Ritmica.Organizations.onboarding(actor, id),
          do: {:ok, %{draft: draft, values: initial_draft_values(draft)}}
   end
 
@@ -770,7 +776,7 @@ defmodule RitmicaWeb.OperatorLive do
     with id when is_integer(id) <- AdminFields.id(raw),
          {:ok, org} <- Organizations.get_for_operator(actor, id),
          {:ok, organizations} <- Organizations.list_for_operator(actor),
-         {:ok, settings} <- Ritmica.Organizations.OwnerSetup.operator_details(actor, id),
+         {:ok, settings} <- Ritmica.Organizations.owner_details(actor, id),
          {:ok, parties} <-
            if(params["tab"] in ["owners", "add_owner"],
              do: Counterparties.directory(actor),

@@ -5,7 +5,7 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
   import RitmicaWeb.OperationsLive.DeliveryRegistry, only: [state: 1]
-  alias Ritmica.{Permissions, Repo, Waitlist}
+  alias Ritmica.{Permissions, Waitlist}
   alias RitmicaWeb.{AdminFields, CustomerPicker, JournalPaths, OperationsLive}
   alias RitmicaWeb.OperationsLive.Availability
 
@@ -229,38 +229,16 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   defp update_customer_form(socket, _), do: socket
 
-  defp add_entry(
-         %{actor: actor, org: org, branch: branch, selected_customer: %{candidate: _} = selected},
-         attrs,
-         key
-       ) do
-    Ritmica.Customers.with_selection(actor, org.id, branch.id, selected, fn id ->
-      Waitlist.add(
-        actor,
-        org.id,
-        Map.merge(attrs, %{"customer_id" => id, "branch_id" => branch.id}),
-        key
-      )
-    end)
-  end
+  defp add_entry(a, attrs, key) do
+    input =
+      cond do
+        match?(%{candidate: _}, a.selected_customer) -> {:selected, a.selected_customer}
+        is_nil(a.new_customer) -> {:existing, attrs["customer_id"]}
+        can_create_customer?(a.org) -> CustomerPicker.new_input(a.new_customer)
+        true -> :forbidden
+      end
 
-  defp add_entry(%{actor: actor, org: org, branch: branch, new_customer: nil}, attrs, key),
-    do: Waitlist.add(actor, org.id, Map.put(attrs, "branch_id", branch.id), key)
-
-  defp add_entry(%{actor: actor, org: org, branch: branch, new_customer: draft}, attrs, key) do
-    if can_create_customer?(org) do
-      Repo.transaction(fn ->
-        with {:ok, customer} <-
-               CustomerPicker.create_customer(actor, org.id, branch.id, draft, key),
-             attrs = Map.merge(attrs, %{"branch_id" => branch.id, "customer_id" => customer.id}),
-             {:ok, entry} <- Waitlist.add(actor, org.id, attrs, key) do
-          entry
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-    else
-      {:error, :forbidden}
-    end
+    Waitlist.add_entry(a.actor, a.org.id, a.branch.id, input, attrs, key)
+    |> CustomerPicker.result()
   end
 end

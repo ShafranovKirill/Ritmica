@@ -344,7 +344,7 @@ defmodule RitmicaWeb.WorkplaceController do
 
     with {:ok, session} <- Workplace.authenticate(get_session(conn, "workplace_staff"), "staff"),
          {:ok, org} <- download_id(raw),
-         {:ok, file} <- Ritmica.Reports.Exports.download(session.account_id, org, id) do
+         {:ok, file} <- Ritmica.Reports.download_export(session.account_id, org, id) do
       send_download(conn, {:binary, file.bytes},
         filename: file.name,
         content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

@@ -14,7 +14,7 @@ defmodule RitmicaWeb.PublicBookingController do
   end
 
   def funnel(conn, params),
-    do: serve(conn, params, &response(&1, Ritmica.Publication.Funnel.ingest(&2, params)))
+    do: serve(conn, params, &response(&1, Ritmica.Publication.ingest_funnel(&2, params)))
 
   def history(conn, params),
     do: serve(conn, params, &response(&1, PublicBooking.history(&2, token(&1))))

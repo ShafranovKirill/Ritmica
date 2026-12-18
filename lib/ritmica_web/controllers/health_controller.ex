@@ -4,7 +4,7 @@ defmodule RitmicaWeb.HealthController do
   def address(conn, _) do
     conn = conn |> fetch_query_params() |> put_resp_header("cache-control", "no-store")
 
-    case Ritmica.SiteAddresses.PermanentCheck.probe(conn.host, conn.query_params["nonce"]) do
+    case Ritmica.SiteAddresses.probe_permanent(conn.host, conn.query_params["nonce"]) do
       {:ok, proof} ->
         conn |> put_resp_header("x-ritmica-address-proof", proof) |> send_resp(204, "")
 

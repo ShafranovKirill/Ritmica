@@ -4,7 +4,6 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
   alias Ritmica.Scheduling
   alias Ritmica.Workplace
   alias Ritmica.Scheduling.Groups
-  alias Ritmica.Scheduling.Visit
   import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
 
   def preview_drop(assigns, raw, performer, wall, space) do
@@ -60,7 +59,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
 
     with %{booking: source} <- Enum.find(rows, &(&1.booking.id == id)),
          {:ok, %{status: :confirmed, payment_hold: false, session_id: nil} = visit} <-
-           Visit.get(actor, org.id, id),
+           Ritmica.Bookings.visit(actor, org.id, id),
          true <- visit.branch_id == branch.id and source.revision == visit.revision,
          true <- is_nil(space) or performer == visit.performer.id,
          %{} = target <- Enum.find(assigns.performers, &(&1.id == performer)),
@@ -139,7 +138,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
   defp preview_session(assigns, id, event_id, kind, performer, wall, space) do
     %{actor: actor, organization: org, branch: branch} = assigns
 
-    with {:ok, details} <- Groups.session(actor, org.id, branch.id, id, kind),
+    with {:ok, details} <- Ritmica.Scheduling.session(actor, org.id, branch.id, id, kind),
          %{performer_id: ^performer, cancelled_at: nil, attendance_closed_at: nil} = session <-
            details.session,
          false <- details.closing?,
@@ -154,7 +153,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
              :microsecond
            ),
          {:ok, ^space} <-
-           Groups.preview_session(
+           Ritmica.Scheduling.preview_session(
              actor,
              org.id,
              branch.id,

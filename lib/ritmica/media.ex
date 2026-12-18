@@ -551,4 +551,26 @@ defmodule Ritmica.Media do
   defp legacy_bytes(_), do: {:error, :invalid_image}
 
   defp value(map, key), do: Map.get(map, key) || Map.get(map, Atom.to_string(key))
+
+  def client_photo(org, id) do
+    case active_variant(org, id, :client) do
+      {:ok, %{url: url}} ->
+        {:ok, {:url, url}}
+
+      _ ->
+        # Legacy thumbnails are already normalized WebP with metadata removed.
+        case Repo.one(
+               from(p in Performer,
+                 where: p.organization_id == ^org and p.id == ^id,
+                 select: p.thumbnail_data
+               )
+             ) do
+          "data:image/webp;base64," <> data ->
+            with {:ok, bytes} <- Base.decode64(data), do: {:ok, {:webp, bytes}}
+
+          _ ->
+            {:error, :not_found}
+        end
+    end
+  end
 end

@@ -4,8 +4,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   import Phoenix.Component, only: [assign: 2]
   import RitmicaWeb.AdminFields, only: [id: 1]
 
-  alias Ritmica.{Access, Catalog, Organizations, ShiftCancellations}
-  alias Ritmica.Scheduling.{Groups, Journal}
+  alias Ritmica.{Catalog, Organizations, ShiftCancellations}
   alias RitmicaWeb.GroupsLive
 
   def refresh(%{assigns: %{actor: actor, params: params}} = socket) do
@@ -114,7 +113,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   defp load_page(actor, data, %{"session" => raw} = params) do
     with session_id when is_integer(session_id) <- id(raw),
          {:ok, details} <-
-           Groups.session(actor, data.org.id, data.branch.id, session_id, data.kind) do
+           Ritmica.Scheduling.session(actor, data.org.id, data.branch.id, session_id, data.kind) do
       operation = operation(actor, data.org.id, session_id, id(params["operation"]))
 
       {:ok, Map.merge(data, %{page: :session, details: details, operation: operation})}
@@ -163,7 +162,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       filters = Map.put(params["schedule_filters"] || %{}, :day, day)
 
       with {:ok, schedules} <-
-             Groups.schedules(
+             Ritmica.Scheduling.group_schedules(
                actor,
                org.id,
                branch.id,
@@ -171,7 +170,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
                data.kind,
                {:page, params["schedule_page"]}
              ),
-           {:ok, trainers} <- Groups.schedule_trainers(actor, org.id, branch.id, data.kind) do
+           {:ok, trainers} <-
+             Ritmica.Scheduling.schedule_trainers(actor, org.id, branch.id, data.kind) do
         source =
           if is_nil(group_series), do: schedule_source(actor, org, branch, params, data.kind)
 
@@ -191,7 +191,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
       sort = if params["sort"] in ~w(name date), do: params["sort"], else: ""
 
       with {:ok, page} <-
-             Groups.list(
+             Ritmica.Scheduling.groups(
                actor,
                org.id,
                branch.id,
@@ -223,7 +223,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp group_series(actor, %{org: org, branch: branch, kind: kind} = data, raw) do
     with series when is_integer(series) <- id(raw),
-         {:ok, details} <- Groups.series(actor, org.id, branch.id, series, kind) do
+         {:ok, details} <- Ritmica.Scheduling.group_series(actor, org.id, branch.id, series, kind) do
       tools =
         if kind == :group && Ritmica.Scheduling.Windows.can_place_groups?(org) do
           case catalog(actor, data) do
@@ -247,7 +247,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
              else: GroupsLive.can_schedule?(org, kind)
            ),
          source when is_integer(source) <- id(raw),
-         {:ok, details} <- Groups.series(actor, org.id, branch.id, source, kind) do
+         {:ok, details} <- Ritmica.Scheduling.group_series(actor, org.id, branch.id, source, kind) do
       details
     else
       _ -> nil
@@ -259,7 +259,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp schedule_source(actor, org, branch, %{"schedule" => "dates", "source" => raw}, :personal) do
     with source when is_integer(source) <- id(raw),
-         {:ok, details} <- Groups.series(actor, org.id, branch.id, source, :personal) do
+         {:ok, details} <-
+           Ritmica.Scheduling.group_series(actor, org.id, branch.id, source, :personal) do
       details
     else
       _ -> nil
@@ -270,7 +271,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
   defp catalog(actor, data) do
     with {:ok, services} <- Catalog.branch_services(actor, data.org.id, data.branch.id),
-         {:ok, people} <- Journal.performers(actor, data.org.id, data.branch.id),
+         {:ok, people} <-
+           Ritmica.Scheduling.journal_performers(actor, data.org.id, data.branch.id),
          {:ok, offers} <- Catalog.list_offerings(actor, data.org.id, data.branch.id) do
       {:ok, %{services: services, people: people, offers: offers}}
     end
@@ -364,12 +366,4 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   def message(:command_unavailable), do: gettext("Действие недоступно в текущее время.")
   def message(%Ecto.Changeset{}), do: gettext("Проверьте заполнение полей.")
   def message(_), do: gettext("Не удалось выполнить действие. Проверьте данные и повторите.")
-
-  def in_groups(data, actor, fun, lock \\ "FOR SHARE")
-
-  def in_groups(%{kind: :personal} = data, actor, fun, lock),
-    do: Access.run_locked(actor, data.org.id, :journal, lock, fn _ -> fun.() end)
-
-  def in_groups(data, actor, fun, lock),
-    do: Access.run_in_block(actor, data.org.id, :member, :group_classes, fn _ -> fun.() end, lock)
 end

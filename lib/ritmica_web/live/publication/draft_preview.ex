@@ -1,7 +1,6 @@
 defmodule RitmicaWeb.PublicationLive.DraftPreview do
   @moduledoc false
   import Phoenix.Component
-  alias Ritmica.Publication.EditorPreview
   import RitmicaWeb.PublicationLive.BookingDraft
 
   def update_live_preview(%{assigns: %{data: %{editor: true, page: page} = data}} = socket)
@@ -10,7 +9,7 @@ defmodule RitmicaWeb.PublicationLive.DraftPreview do
 
     cond do
       current == values(data) and page.content["form_type"] in ~w(classic custom) ->
-        if socket.assigns.live_preview, do: EditorPreview.clear()
+        if socket.assigns.live_preview, do: Ritmica.Publication.clear_preview()
         assign(socket, live_preview: nil, preview_error: nil)
 
       socket.assigns.live_preview && !changed?(socket, :values) ->
@@ -19,7 +18,7 @@ defmodule RitmicaWeb.PublicationLive.DraftPreview do
       true ->
         case content(current, data, role) do
           {:ok, content} ->
-            token = EditorPreview.put({actor, data.org.id, page.id, role}, content)
+            token = Ritmica.Publication.put_preview({actor, data.org.id, page.id, role}, content)
             assign(socket, live_preview: token, preview_error: nil)
 
           {:error, message} ->

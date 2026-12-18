@@ -121,18 +121,12 @@ defmodule RitmicaWeb.JournalEntryFields do
   end
 
   def preview_space(ctx, rows, exclude_bookings \\ []) do
-    Ritmica.OrganizationStorage.run(ctx.organization.id, fn ->
-      Ritmica.Spaces.Availability.check(ctx.organization.id, rows,
-        exclude_bookings: exclude_bookings
-      )
-    end)
+    Ritmica.Spaces.check_availability(ctx.organization.id, rows,
+      exclude_bookings: exclude_bookings
+    )
   end
 
-  def report_spaces(ctx, rows) do
-    Ritmica.OrganizationStorage.run(ctx.organization.id, fn ->
-      {:ok, Ritmica.Spaces.Availability.report(ctx.organization.id, rows)}
-    end)
-  end
+  def report_spaces(ctx, rows), do: Ritmica.Spaces.availability_report(ctx.organization.id, rows)
 
   def repeat_space_options(spaces, service_id) do
     [

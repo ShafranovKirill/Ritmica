@@ -6,7 +6,6 @@ defmodule RitmicaWeb.FinanceLive.Issue do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.FinanceLive, only: [checkout_link: 1, message: 1, path: 4, type_summary: 1]
   alias Ritmica.{BenefitTypes, Customers}
-  alias Ritmica.Payments.PassRenewals
 
   @impl true
   def mount(socket) do
@@ -175,7 +174,8 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       with "sell" <- a.mode,
            %{kind: :pass, terms: %{"service_id" => service}} <- type,
            customer when is_integer(customer) <- id(a.draft["customer"]),
-           {:ok, rows} <- PassRenewals.options(a.actor, a.org, a.branch, customer, service) do
+           {:ok, rows} <-
+             Ritmica.Payments.renewal_options(a.actor, a.org, a.branch, customer, service) do
         rows
       else
         _ -> []

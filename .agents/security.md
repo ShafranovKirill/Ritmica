@@ -10,7 +10,7 @@
 
 ## Фото сотрудника
 
-В [StaffPhotoController](../lib/ritmica_web/controllers/staff_photo_controller.ex) разделяй два входа.
+[StaffPhotoController](../lib/ritmica_web/controllers/staff_photo_controller.ex) проверяет HTTP-сессию кабинета и формат параметров. [Catalog.staff_photo_variant/5](../lib/ritmica/catalog.ex) проверяет доступ к профилю. [Publication.staff_photo/2 и preview_photo/5](../lib/ritmica/publication.ex) проверяют предложение в выбранной публикации или предпросмотре. Только после проверки запрашивай производную у Media. Не передавай каталог из параметров клиента.
 
 - admin требует сессию staff, членство, видимость исполнителя и активный вариант с указанным UUID. Владелец может видеть ещё не назначенный профиль. Сохрани private, no-store и 404 при отказе. [Тест кабинета](../test/catalog/studio_workplace_test.exs#L729) сравнивает запрос без сессии и разрешённый редирект. При изменении добавь подмену компании при совпадающем ID и проверь 404 без ссылки на хранилище.
 - public получает каталог опубликованной формы. Разрешена только пара исполнитель и локация в предложении. Проверь [некорректную локацию и недоступного исполнителя](../test/channels/classic_booking_test.exs#L36). Не выдавай административный вариант по публичному URL.

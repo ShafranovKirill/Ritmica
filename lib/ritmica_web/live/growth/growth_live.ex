@@ -337,7 +337,7 @@ defmodule RitmicaWeb.GrowthLive do
       order: RitmicaWeb.FilterBar.customer_order(params["sort"])
     }
 
-    CRM.Funnel.load(actor, org.id, branch, options)
+    CRM.funnel(actor, org.id, branch, options)
   end
 
   defp content(:funnel, _, _, nil, _), do: {:error, :not_found}
@@ -522,7 +522,7 @@ defmodule RitmicaWeb.GrowthLive do
        when is_integer(id) and action in ["enable", "disable", "refresh"] do
     operation = %{"enable" => :enable, "disable" => :disable, "refresh" => :refresh}[action]
 
-    case CRM.Segments.update(socket.assigns.actor, data.org.id, id, operation) do
+    case CRM.update_segment(socket.assigns.actor, data.org.id, id, operation) do
       {:ok, _} -> patch(socket, data, %{"segment" => id})
       {:error, reason} -> fail(socket, reason)
     end
@@ -741,9 +741,9 @@ defmodule RitmicaWeb.GrowthLive do
 
     result =
       if data.selected && is_integer(data.selected.id) do
-        CRM.Segments.update(actor, org, data.selected.id, {:edit, name, description, rules})
+        CRM.update_segment(actor, org, data.selected.id, {:edit, name, description, rules})
       else
-        CRM.Segments.create(actor, org, name, description, rules, activate)
+        CRM.create_segment(actor, org, name, description, rules, activate)
       end
 
     with {:ok, segment} <- result do

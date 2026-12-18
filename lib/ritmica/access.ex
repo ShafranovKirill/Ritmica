@@ -188,4 +188,6 @@ defmodule Ritmica.Access do
 
   def found(nil), do: {:error, :not_found}
   def found(result), do: {:ok, result}
+
+  def bulk_cancellation?(actor, org), do: run(actor, org, :member, &{:ok, bulk_cancellation?(&1)})
 end

@@ -9,7 +9,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
     only: [refresh_series_editor: 1, trainers: 2, parse_day: 1, local: 2, local: 3, error_text: 2]
 
   alias Ritmica.Workplace
-  alias Ritmica.Scheduling.{Calendar, Groups, Recurrence}
+  alias Ritmica.Scheduling.{Calendar, Recurrence}
   alias RitmicaWeb.GroupsLive
 
   @impl true
@@ -117,7 +117,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
           name = String.trim(draft["name"] || "")
 
           if String.length(name) in 1..160 do
-            case Groups.create(
+            case Ritmica.Scheduling.create_group(
                    actor,
                    data.org.id,
                    data.branch.id,
@@ -133,7 +133,13 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
           end
 
         :series ->
-          case Groups.add(actor, data.org.id, data.details.series.id, specs, key) do
+          case Ritmica.Scheduling.add_group_dates(
+                 actor,
+                 data.org.id,
+                 data.details.series.id,
+                 specs,
+                 key
+               ) do
             {:ok, _} -> open_series(socket, data.details.series.id, gettext("Даты добавлены."))
             {:error, reason} -> assign(socket, date_error: error_text(reason, data.branch))
           end
@@ -199,7 +205,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
          capacity when is_integer(capacity) and capacity > 0 <- id(draft["capacity"]),
          [_ | _] <- preview,
          {:ok, results} <-
-           Groups.preview_spaces(
+           Ritmica.Scheduling.preview_group_spaces(
              actor,
              data.org.id,
              data.branch.id,

@@ -2,7 +2,6 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.Scheduling.{GroupScheduleCopy, Journal}
   alias RitmicaWeb.{AdminFields, GroupsLive}
   import GroupsLive.Workspace, only: [parse_day: 1]
   import RitmicaWeb.AdminFields, only: [id: 1]
@@ -104,7 +103,8 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
 
     result =
       with {:ok, range, weekdays} <- selection(draft, socket.assigns.dates),
-           {:ok, sessions} <- Journal.sessions(actor, org.id, branch.id, day, :day) do
+           {:ok, sessions} <-
+             Ritmica.Scheduling.journal_sessions(actor, org.id, branch.id, day, :day) do
         rows =
           for %{session: session} <- sessions,
               is_nil(session.cancelled_at),
@@ -126,10 +126,10 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
 
         case action do
           :preview ->
-            GroupScheduleCopy.preview(actor, org.id, branch.id, rows, range, weekdays)
+            Ritmica.Scheduling.preview_group_copy(actor, org.id, branch.id, rows, range, weekdays)
 
           :confirm ->
-            GroupScheduleCopy.confirm(
+            Ritmica.Scheduling.confirm_group_copy(
               actor,
               org.id,
               branch.id,

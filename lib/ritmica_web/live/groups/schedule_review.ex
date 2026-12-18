@@ -3,7 +3,6 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
   import Phoenix.Component
   import RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft
   import RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence
-  alias Ritmica.Scheduling.Groups
 
   def review("exclude", %{"day" => day}, socket) do
     case Date.from_iso8601(day) do
@@ -38,7 +37,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
           []
         end
 
-      case Groups.preview_spaces(
+      case Ritmica.Scheduling.preview_group_spaces(
              a.actor,
              a.org.id,
              a.branch.id,

@@ -5,8 +5,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
 
   import RitmicaWeb.AdminFields, only: [field: 1, booking_price: 2]
   import RitmicaWeb.FinanceLive, only: [minor: 1, message: 1]
-  alias Ritmica.{Access, Payments}
-  alias Ritmica.Payments.Refunds
+  alias Ritmica.Payments
 
   @impl true
   def mount(socket), do: {:ok, assign(socket, draft: %{}, error: nil, notice: nil)}
@@ -46,23 +45,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
       with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(token, "staff", actor),
            amount when is_integer(amount) <- minor(values["amount"]),
            reason when is_binary(reason) <- values["reason"] do
-        Access.run_in_block(
-          actor,
-          org,
-          :member,
-          :payments,
-          fn _ ->
-            with {:ok, %{entries: entries}} <-
-                   Payments.operation_details(actor, org, branch, attempt),
-                 true <- Enum.any?(entries, &(&1.share.booking_id == booking and &1.share.active)) do
-              Refunds.decide(actor, org, "#{key}:#{booking}", booking, amount, reason)
-            else
-              false -> {:error, :not_found}
-              error -> error
-            end
-          end,
-          "FOR NO KEY UPDATE"
-        )
+        Payments.refund_operation(actor, org, branch, attempt, booking, key, amount, reason)
       else
         {:error, reason} -> {:error, reason}
         _ -> {:error, :invalid_input}

@@ -5,8 +5,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   import RitmicaWeb.AdminFields, only: [field: 1]
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1, role_label: 2]
-  alias Ritmica.{Access, Catalog, Identity, Permissions, Repo, Workplace}
-  alias Ritmica.Catalog.Assignments
+  alias Ritmica.{Access, Catalog, Permissions, Repo, Workplace}
   alias Ritmica.Media
   alias RitmicaWeb.{AdminFields, StudioLive}
 
@@ -100,7 +99,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
          {:ok, _} <- Access.authorize(context.actor, context.org, :manage) do
       if person && assigned -- selected != [] && is_nil(socket.assigns.review) do
-        case Assignments.preview(
+        case Catalog.preview_assignments(
                actor,
                context.org,
                :performer,
@@ -223,9 +222,10 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     values = merge_values(socket, params)
 
     target =
-      if a.standalone && own_profile_role?(values["role"], a.data.org.role_policies),
-        do: values["profile_id"] || "",
-        else: ""
+      if a.standalone &&
+           Ritmica.SaveStaff.own_profile_role?(values["role"], a.data.org.role_policies),
+         do: values["profile_id"] || "",
+         else: ""
 
     if target != (a.values["profile_id"] || "") do
       person = Enum.find(available_profiles(a.data), &(to_string(&1.id) == target))
@@ -252,11 +252,6 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     else
       assign(socket, :values, values)
     end
-  end
-
-  defp own_profile_role?(value, policies) do
-    role = Enum.find(Permissions.editable_roles(policies), &(to_string(&1) == value))
-    role != nil and Permissions.data_scope(role, policies) == "own"
   end
 
   defp available_profiles(data),
@@ -301,189 +296,28 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   end
 
   defp persist(a, values, branches, password) do
-    %{actor: actor, org: org} = a.context
-    attrs = Map.take(values, ["name", "position", "public_description", "schedule_color"])
+    state =
+      a
+      |> Map.take([
+        :context,
+        :member,
+        :person,
+        :standalone,
+        :name,
+        :photo,
+        :review,
+        :pending,
+        :login,
+        :grants
+      ])
+      |> Map.put(:role_policies, a.data.org.role_policies)
 
-    Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
-      with :ok <- valid_link(a, values),
-           :ok <- current_member(a),
-           {:ok, person} <-
-             profile(
-               a,
-               attrs,
-               branches,
-               own_profile_role?(values["role"], a.data.org.role_policies)
-             ),
-           {:ok, _} <- link_existing_profile(a, person),
-           {:ok, _} <- access(a, person, values, branches, password),
-           :ok <- persist_photo(a, person) do
-        {:ok, person}
-      end
-    end)
-  end
-
-  defp persist_photo(%{photo: nil}, _), do: :ok
-
-  defp persist_photo(%{context: c, photo: {:upload, id}}, %{id: performer_id}) do
-    case Media.attach_upload(c.actor, c.org, performer_id, id) do
-      {:ok, _} -> :ok
-      _ -> {:error, {:invalid_field, :photo}}
-    end
-  end
-
-  defp persist_photo(%{context: c, photo: {:recrop, crop}}, %{id: performer_id}) do
-    case Media.recrop(c.actor, c.org, performer_id, crop) do
-      {:ok, _} -> :ok
-      _ -> {:error, {:invalid_field, :photo}}
-    end
-  end
-
-  defp persist_photo(_, _), do: {:error, {:invalid_field, :photo}}
-
-  defp valid_link(%{standalone: true, person: nil}, %{"profile_id" => target})
-       when target not in [nil, ""], do: {:error, :stale_editor}
-
-  defp valid_link(_, _), do: :ok
-
-  defp link_existing_profile(
-         %{standalone: true, context: c, member: member},
-         %{account_id: nil} = person
-       ),
-       do: Catalog.link_performer_account(c.actor, c.org, person.id, member.account_id)
-
-  defp link_existing_profile(_, person), do: {:ok, person}
-
-  defp current_member(%{member: nil}), do: :ok
-
-  defp current_member(%{member: member, context: c}),
-    do: Identity.check_membership_revision(c.org, member)
-
-  defp profile(
-         %{person: nil, member: member, name: name, photo: nil},
-         %{"name" => name, "position" => position, "public_description" => biography} = attrs,
-         [],
-         false
-       )
-       when not is_nil(member) and position in [nil, ""] and
-              :erlang.map_get("schedule_color", attrs) in [nil, ""] and
-              biography in [nil, ""],
-       do: {:ok, nil}
-
-  defp profile(%{person: nil, context: c, member: member}, attrs, branches, _role) do
-    with {:ok, person} <- Catalog.create_performer(c.actor, c.org, attrs),
-         {:ok, assigned} <-
-           Assignments.replace(
-             c.actor,
-             c.org,
-             :performer,
-             person.id,
-             branches,
-             Repo.revision(person),
-             nil
-           ) do
-      if member,
-        do: Catalog.link_performer_account(c.actor, c.org, person.id, member.account_id),
-        else: {:ok, assigned}
-    end
-  end
-
-  defp profile(%{person: person, context: c, review: review}, attrs, branches, _role) do
-    with {:ok, assigned} <-
-           Assignments.replace(
-             c.actor,
-             c.org,
-             :performer,
-             person.id,
-             branches,
-             Repo.revision(person),
-             review && review.token
-           ) do
-      Catalog.update_performer(c.actor, c.org, person.id, attrs, Repo.revision(assigned))
-    end
-  end
-
-  defp access(%{pending: pending, member: nil}, _, _, _, _) when not is_nil(pending),
-    do: {:ok, pending}
-
-  defp access(%{member: nil}, _, %{"role" => "none"}, _, _), do: {:ok, nil}
-
-  defp access(a, person, values, branches, password) do
-    %{actor: actor, org: org} = a.context
-    roles = [:owner | Permissions.editable_roles(a.data.org.role_policies)]
-    role = Enum.find(roles, &(to_string(&1) == values["role"]))
-    all = values["scope"] == "organization" && role != :owner
-
-    grants =
-      cond do
-        all || role == :owner -> []
-        values["scope"] == "custom" -> ids(values["grant_ids"])
-        true -> branches
-      end
-
-    opts = [performer_id: person && person.id, all_branches: all]
-
-    cond do
-      is_nil(role) ->
-        {:error, {:invalid_field, :role}}
-
-      a.member ->
-        with {:ok, _} <- credentials(a, values["email"], password) do
-          change_role(a, person, role, grants, all)
-        end
-
-      String.trim(values["email"] || "") == "" ->
-        {:error, :invalid_email}
-
-      values["access_method"] == "password" ->
-        Identity.create_staff(
-          actor,
-          org,
-          values["email"],
-          person.name,
-          role,
-          grants,
-          password,
-          opts
-        )
-
-      true ->
-        Identity.invite_staff(actor, org, values["email"], person.name, role, grants, opts)
-    end
-  end
-
-  defp credentials(%{login: %{email: email}}, email, ""), do: {:ok, nil}
-
-  defp credentials(%{context: c, member: member, login: login}, email, password) do
-    Workplace.update_staff_credentials(
-      c.actor,
-      c.org,
-      member.account_id,
-      email,
-      password,
-      login.email
+    Ritmica.SaveStaff.save(
+      state,
+      Map.update(values, "grant_ids", [nil], &ids/1),
+      branches,
+      password
     )
-  end
-
-  defp change_role(%{member: %{role: :owner} = member}, _, :owner, _, _), do: {:ok, member}
-
-  defp change_role(%{context: c, member: member, grants: previous}, person, role, grants, all) do
-    if Permissions.profile(member) == role && member.all_branches == all &&
-         Enum.sort(previous) == Enum.sort(grants) do
-      {:ok, member}
-    else
-      Identity.update_member_access(
-        c.actor,
-        c.org,
-        member.id,
-        grants,
-        %{
-          "role" => to_string(role),
-          "performer_id" => person && person.id,
-          "all_branches" => all
-        },
-        Repo.revision(member)
-      )
-    end
   end
 
   defp impact_path(org, _branch, %{type: :visit, id: id}, day) do
@@ -519,7 +353,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   def render(assigns) do
     ~H"""
     <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor data-editor-key={@id}>
-      <.field :if={@standalone && own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
+      <.field :if={@standalone && Ritmica.SaveStaff.own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
       <RitmicaWeb.PhotoUpload.photo_upload
         id={@id <> "-photo-" <> to_string(@person && @person.id)}
         preset={:employee_photo}

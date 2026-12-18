@@ -1,42 +1,17 @@
 defmodule RitmicaWeb.SpaceCalendar do
   @moduledoc false
-  alias Ritmica.{Access, OrganizationStorage, Repo, Spaces}
-  alias Ritmica.Scheduling.Calendar, as: Schedule
-  alias Ritmica.Spaces.Availability
-
   def load(actor, org, branch, day, params, windows) do
     mode = !windows && params["grouping"] == "spaces" && org.role in [:owner, :admin]
 
-    OrganizationStorage.for_account(actor, org.id, :journal, fn context, member ->
-      with {:ok, _} <-
-             Access.branch(member, branch.id, prefix: OrganizationStorage.prefix(context)) do
-        Repo.with_organization(context, fn ->
-          {left, right} = Schedule.bounds(day, branch)
-          spaces = Spaces.settings(org.id, branch.id, availability: true, include_archived: true)
+    with {:ok, data} <- Ritmica.Scheduling.space_calendar(actor, org.id, branch, day, mode) do
+      ids =
+        if is_binary(params["spaces"]) && !windows,
+          do: String.split(params["spaces"], ","),
+          else: []
 
-          ids =
-            if is_binary(params["spaces"]) && !windows,
-              do: String.split(params["spaces"], ","),
-              else: []
-
-          selected = for s <- spaces, to_string(s.id) in ids, do: s.id
-
-          spans =
-            if mode, do: Availability.reservations(org.id, [branch.id], left, right), else: []
-
-          {:ok,
-           %{
-             spaces: spaces,
-             selected: selected,
-             mode: mode,
-             mobile: params["mobile_space"],
-             spans: spans,
-             left: left,
-             right: right
-           }}
-        end)
-      end
-    end)
+      selected = for s <- data.spaces, to_string(s.id) in ids, do: s.id
+      {:ok, Map.merge(data, %{selected: selected, mode: mode, mobile: params["mobile_space"]})}
+    end
   end
 
   def filter(rows, %{selected: []}), do: rows

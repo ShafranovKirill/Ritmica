@@ -56,7 +56,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
          {:ok, offerings} <- Catalog.list_offerings(actor, org, branch && branch.id),
          {:ok, services} <- Catalog.branch_services(actor, org, branch.id),
          {:ok, can_cancel} <-
-           Access.run(actor, org, :member, &{:ok, Access.bulk_cancellation?(&1)}) do
+           Access.bulk_cancellation?(actor, org) do
       day = selected_day(params["day"], branch)
 
       with {:ok, saved_preview, progress} <-

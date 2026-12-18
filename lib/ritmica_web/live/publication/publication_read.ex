@@ -16,7 +16,6 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
   alias Ritmica.Organizations
   alias Ritmica.Publication
   alias Ritmica.SiteAddresses
-  alias Ritmica.Publication.ConditionalPaths
   alias Ritmica.Publication.IndividualScenario
   alias Ritmica.Publication.PublishedForm
 
@@ -66,7 +65,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
 
       preview =
         if page && preview,
-          do: PublishedForm.limit_catalog(preview, page.content),
+          do: Ritmica.Publication.limit_catalog(preview, page.content),
           else: preview
 
       {:ok,
@@ -93,11 +92,11 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
          scenario_catalog: scenario_catalog,
          release_check:
            if(page && preview,
-             do: ConditionalPaths.release(organization, page.content, preview.offerings)
+             do: Publication.check_release(organization, page.content, preview.offerings)
            ),
          payment_policies:
            if(page && preview,
-             do: ConditionalPaths.policies(org, page.content, preview.offerings),
+             do: Publication.prepayment_policies(org, page.content, preview.offerings),
              else: []
            ),
          services: link_options((preview && preview.offerings) || [], :service),

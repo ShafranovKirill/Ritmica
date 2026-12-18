@@ -2,8 +2,6 @@ defmodule RitmicaWeb.PermanentAddressCard do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.SiteAddresses.PermanentCheck
-
   @impl true
   def update(%{poll: true}, socket) do
     {:ok, socket |> assign(polling: false) |> refresh()}
@@ -18,7 +16,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
     %{actor: actor, org: org, scope: scope} = socket.assigns
 
     notice =
-      case PermanentCheck.request(actor, org, scope) do
+      case Ritmica.SiteAddresses.request_permanent_check(actor, org, scope) do
         {:ok, _} -> gettext("Проверка поддомена в очереди.")
         {:error, :rate_limited} -> gettext("Повторить проверку можно через минуту.")
         _ -> gettext("Не удалось запустить проверку.")
@@ -31,7 +29,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
     %{id: id, actor: actor, org: org, scope: scope} = socket.assigns
 
     summary =
-      case PermanentCheck.summary(actor, org, scope) do
+      case Ritmica.SiteAddresses.permanent_summary(actor, org, scope) do
         {:ok, summary} -> summary
         _ -> nil
       end

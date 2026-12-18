@@ -17,7 +17,6 @@ defmodule RitmicaWeb.PublicationLive do
   alias Ritmica.Publication.ConditionalPaths
   alias Ritmica.Publication.{IndividualScenario, Media, PublishedForm}
   alias RitmicaWeb.{BookingAppearance, BookingEmbed, PublicPage}
-  alias Ritmica.Publication.EditorPreview
 
   defp localized_methods(),
     do: [
@@ -114,7 +113,7 @@ defmodule RitmicaWeb.PublicationLive do
       if socket.assigns[:org] == org && same_form? && same_branch? do
         socket
       else
-        if socket.assigns.live_preview, do: EditorPreview.clear()
+        if socket.assigns.live_preview, do: Ritmica.Publication.clear_preview()
 
         socket =
           Enum.reduce([:logo, :background, :cover], socket, fn kind, acc ->
@@ -391,7 +390,7 @@ defmodule RitmicaWeb.PublicationLive do
                socket
                |> assign(media_task: name, notice: nil, logo_error: nil)
                |> start_async(name, fn ->
-                 Media.upload(actor, org, form, Atom.to_string(kind), data)
+                 Ritmica.Publication.upload_media(actor, org, form, Atom.to_string(kind), data)
                end)}
 
             _ ->
@@ -578,7 +577,7 @@ defmodule RitmicaWeb.PublicationLive do
          %{assigns: %{tab: "links", live_action: :staff, actor: actor, org: org}},
          %{editor: true, published: %{id: form}}
        ) do
-    result(Ritmica.Publication.Funnel.report(actor, org, form))
+    result(Ritmica.Publication.funnel_report(actor, org, form))
   end
 
   defp funnel_report(_, _), do: nil
@@ -617,7 +616,7 @@ defmodule RitmicaWeb.PublicationLive do
         today = Ritmica.Scheduling.Calendar.local_date(now, branch)
 
         offers != [] and
-          ConditionalPaths.session_rows(
+          Ritmica.Publication.session_rows(
             data.org.id,
             branch,
             today,

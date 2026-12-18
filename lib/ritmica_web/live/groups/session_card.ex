@@ -9,11 +9,11 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
 
   import RitmicaWeb.GroupsLive.Workspace,
-    only: [refresh: 1, in_groups: 3, in_groups: 4, local: 2, local: 3, message: 1]
+    only: [refresh: 1, local: 2, local: 3, message: 1]
 
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
-  alias Ritmica.{Bookings, Permissions, ShiftCancellations, Workplace}
+  alias Ritmica.{Permissions, ShiftCancellations, Workplace}
   alias Ritmica.Scheduling.{Calendar, Groups}
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
 
@@ -290,17 +290,15 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
     if can_create_client?(data) do
       result =
-        in_groups(
-          data,
+        Ritmica.Scheduling.book_participant(
           actor,
-          fn ->
-            with {:ok, customer} <-
-                   CustomerPicker.create_customer(actor, data.org.id, data.branch.id, draft, key) do
-              Bookings.book(actor, data.org.id, key, customer.id, [participant_request(data)])
-            end
-          end,
-          "FOR NO KEY UPDATE"
+          data.org.id,
+          data.kind,
+          key,
+          participant_request(data),
+          CustomerPicker.new_input(draft)
         )
+        |> CustomerPicker.result()
 
       case result do
         {:error, {:customer_fields, errors}} -> assign(socket, new_client_errors: errors)
@@ -359,7 +357,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          capacity when is_integer(capacity) and capacity >= seats <-
            if(a.data.kind == :personal, do: 1, else: id(draft["capacity"])),
          {:ok, resolved_id} <-
-           Groups.preview_session(
+           Ritmica.Scheduling.preview_session(
              a.actor,
              a.data.org.id,
              branch.id,
@@ -403,7 +401,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp command("apply-schedule", _, %{assigns: %{schedule_preview: %{} = preview}} = socket) do
     a = socket.assigns
 
-    case Groups.change_session(
+    case Ritmica.Scheduling.change_session(
            a.actor,
            a.data.org.id,
            a.data.branch.id,
@@ -457,7 +455,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          true <- Enum.any?(trainer_options(socket), &(elem(&1, 1) == trainer)),
          session = data.details.session,
          {:ok, _} <-
-           Groups.replace(
+           Ritmica.Scheduling.replace_group_trainer(
              actor,
              data.org.id,
              session.series_id,
@@ -483,7 +481,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          mode when not is_nil(mode) <-
            %{"online" => :online, "phone" => :phone, "hidden" => :hidden}[mode],
          {:ok, _} <-
-           Ritmica.Scheduling.Groups.set_public_booking_mode(
+           Ritmica.Scheduling.set_public_booking_mode(
              actor,
              data.org.id,
              data.branch.id,
@@ -517,18 +515,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          %{data: data, actor: actor} <- socket.assigns,
          true <- can_cancel_participant?(data, booking) do
       result =
-        in_groups(data, actor, fn ->
-          Bookings.staff_transition(
-            actor,
-            data.org.id,
-            "class:cancel:#{actor}:#{booking.id}:#{rev}",
-            booking.id,
-            rev,
-            :cancelled,
-            gettext("Отмена участия"),
-            :studio
-          )
-        end)
+        Ritmica.Scheduling.cancel_participant(
+          actor,
+          data.org.id,
+          data.kind,
+          booking.id,
+          rev,
+          gettext("Отмена участия")
+        )
 
       feedback(socket, result, gettext("Участие отменено."))
     else
@@ -594,13 +588,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
              code
            ),
          {:ok, _} <-
-           in_groups(
-             data,
+           Ritmica.Scheduling.confirm_cancellation(
              assigns.actor,
-             fn ->
-               ShiftCancellations.confirm(assigns.actor, data.org.id, row.id, row.digest, proof)
-             end,
-             "FOR NO KEY UPDATE"
+             data.org.id,
+             data.kind,
+             row.id,
+             row.digest,
+             proof
            ) do
       socket |> assign(challenge: nil, notice: gettext("Отмена запущена.")) |> refresh()
     else
@@ -680,13 +674,12 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          notice
        ) do
     result =
-      in_groups(
-        data,
+      Ritmica.Scheduling.preview_cancellation(
         actor,
-        fn ->
-          ShiftCancellations.preview_session(actor, data.org.id, data.details.session.id, reason)
-        end,
-        "FOR NO KEY UPDATE"
+        data.org.id,
+        data.kind,
+        data.details.session.id,
+        reason
       )
 
     case result do

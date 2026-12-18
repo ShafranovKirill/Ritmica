@@ -618,4 +618,27 @@ defmodule Ritmica.Customers do
   defp can_view_contacts(membership) do
     if Access.contacts?(membership), do: :ok, else: {:error, :forbidden}
   end
+
+  def create_for_entry(actor, org, branch, {:new, attrs}, key) do
+    case create(actor, org, branch, attrs, key <> "-customer") do
+      {:error, errors} when is_map(errors) -> {:error, {:customer_fields, errors}}
+      other -> other
+    end
+  end
+
+  def create_for_entry(_, _, _, {:invalid, errors}, _), do: {:error, {:customer_fields, errors}}
+
+  def with_entry_customer(actor, org, branch, input, key, fun) do
+    case input do
+      {:existing, id} ->
+        fun.(id)
+
+      {:selected, picked} ->
+        with_selection(actor, org, branch, picked, fun)
+
+      draft ->
+        with {:ok, customer} <- create_for_entry(actor, org, branch, draft, key),
+             do: fun.(customer.id)
+    end
+  end
 end

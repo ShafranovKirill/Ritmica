@@ -2,10 +2,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   import Phoenix.Component
-  alias Ritmica.Scheduling.AttendanceSheet
-  alias Ritmica.Scheduling.Visit
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import RitmicaWeb.GroupsLive.Workspace, only: [refresh: 1, in_groups: 3, message: 1]
+  import RitmicaWeb.GroupsLive.Workspace, only: [refresh: 1, message: 1]
 
   def record(
         "attendance",
@@ -20,16 +18,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
       %{data: data, actor: actor} = socket.assigns
 
       result =
-        in_groups(data, actor, fn ->
-          Visit.mark_attendance(
-            actor,
-            data.org.id,
-            booking.id,
-            rev,
-            "class:#{actor}:#{booking.id}:#{rev}:#{state}",
-            attendance
-          )
-        end)
+        Ritmica.Scheduling.participant_attendance(
+          actor,
+          data.org.id,
+          data.kind,
+          booking.id,
+          rev,
+          attendance
+        )
 
       attendance_feedback(socket, result, gettext("Отметка сохранена."))
     else
@@ -40,7 +36,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
   def record("close-attendance", _, %{assigns: %{data: data, actor: actor}} = socket) do
     attendance_feedback(
       socket,
-      AttendanceSheet.close(actor, data.org.id, data.details.session.id),
+      Ritmica.Scheduling.close_attendance(actor, data.org.id, data.details.session.id),
       gettext("Ведомость закрыта.")
     )
   end
@@ -54,7 +50,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
 
     attendance_feedback(
       socket,
-      AttendanceSheet.correct(
+      Ritmica.Scheduling.correct_attendance(
         actor,
         data.org.id,
         data.details.session.id,

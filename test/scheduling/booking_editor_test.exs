@@ -426,4 +426,60 @@ defmodule Ritmica.BookingEditorTest do
 
     assert Repo.get!(Booking, id).starts_at == booking.starts_at
   end
+
+  test "journal rolls back the new customer and occupancy on a bad repeat and replays once", %{
+    s: s,
+    req: req
+  } do
+    ctx = %{actor: s.owner.id, organization: s.org, branch: s.branch, visit: nil}
+    input = {:new, %{"name" => "Journal customer", "phone" => "+79991117722"}}
+
+    save = fn request, series ->
+      Bookings.save_journal_entry(ctx, input, "journal-atomic", request, series, nil, nil)
+    end
+
+    assert {:error, {:unavailable, _}} =
+             save.(req, %{"series_enabled" => "true", "series_count" => "1"})
+
+    refute Repo.get_by(Ritmica.Customers.Customer, name: "Journal customer")
+    refute Repo.exists?(Booking)
+    refute Repo.exists?(Occupancy)
+    assert {:ok, id} = save.(req, %{})
+    assert {:ok, ^id} = save.(req, %{})
+
+    assert {:error, :idempotency_conflict} =
+             save.(%{req | starts_at: DateTime.add(req.starts_at, 3600)}, %{})
+
+    assert Repo.aggregate(Booking, :count) == 1
+  end
+
+  test "failed waitlist addition leaves no new contact and rejects another location", %{s: s} do
+    input = {:new, %{"name" => "Waitlist customer", "phone" => "+79991117733"}}
+    attrs = %{"service_id" => s.service.id, "from_date" => Date.add(s.day, 1), "to_date" => s.day}
+
+    assert {:error, :invalid_selection} =
+             Ritmica.Waitlist.add_entry(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               input,
+               attrs,
+               "bad-range"
+             )
+
+    refute Repo.get_by(Ritmica.Customers.Customer, name: "Waitlist customer")
+    other = studio("foreign-queue")
+
+    assert {:error, _} =
+             Ritmica.Waitlist.add_entry(
+               s.owner.id,
+               s.org.id,
+               other.branch.id,
+               input,
+               attrs,
+               "foreign"
+             )
+
+    refute Repo.get_by(Ritmica.Customers.Customer, name: "Waitlist customer")
+  end
 end

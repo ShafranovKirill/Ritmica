@@ -2,14 +2,10 @@ defmodule RitmicaWeb.BookingPreviewController do
   @moduledoc false
   use Phoenix.Controller, formats: [:html, :json]
 
-  alias Ritmica.{Catalog, Publication, PublicBooking, Workplace}
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.{Publication, PublicBooking, Workplace}
 
   alias Ritmica.Publication.{
-    ConditionalPaths,
-    EditorPreview,
     IndividualScenario,
-    Media,
     PublishedForm
   }
 
@@ -54,7 +50,7 @@ defmodule RitmicaWeb.BookingPreviewController do
         selection =
           Map.take(params, ~w(branch_id service_id performer_id starts_at))
 
-        case PublishedForm.form_selection(org.id, catalog.offerings, content, selection) do
+        case Publication.form_selection(org.id, catalog.offerings, content, selection) do
           {:ok, selection} ->
             form = %{
               form_id: page.id,
@@ -63,15 +59,14 @@ defmodule RitmicaWeb.BookingPreviewController do
               content: PublishedForm.public_configuration(content),
               catalog: catalog,
               groups: :group_classes in org.enabled_blocks,
-              group_branch_ids:
-                ConditionalPaths.booking_branches(org, content, catalog.offerings),
+              group_branch_ids: Publication.booking_branches(org, content, catalog.offerings),
               preselection: selection,
               locked: IndividualScenario.locked(content),
               restricted: get_in(content, ["target_link", "mode"]) == "fixed",
               locations: IndividualScenario.locations(content, catalog.offerings),
-              available_login_methods: PublishedForm.available_login_methods(org.id, content),
+              available_login_methods: Publication.available_login_methods(org.id, content),
               passes: :passes_and_gift_cards in org.enabled_blocks,
-              prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings)
+              prepayment: Publication.prepayment_policies(org.id, content, catalog.offerings)
             }
 
             media = private_path(conn, org.id, page.id)
@@ -118,10 +113,8 @@ defmodule RitmicaWeb.BookingPreviewController do
 
   def staff_photo(conn, params) do
     result =
-      with {:ok, org, _, _, catalog} <- context(conn, params) do
-        Ritmica.OrganizationStorage.run(org.id, fn ->
-          RitmicaWeb.StaffPhotoController.catalog_photo(org.id, catalog, params)
-        end)
+      with {:ok, actor, org, form} <- actor_scope(conn, params) do
+        Publication.preview_photo(actor, org, form, params, role(conn))
       end
 
     RitmicaWeb.StaffPhotoController.send_photo(PublicFormRequest.private_headers(conn), result)
@@ -136,7 +129,7 @@ defmodule RitmicaWeb.BookingPreviewController do
                do: Map.delete(filters, "performer_id"),
                else: filters
              ),
-           {:ok, _} <- PublishedForm.selection(org.id, catalog.offerings, filters) do
+           {:ok, _} <- Publication.selection(org.id, catalog.offerings, filters) do
         PublicBooking.preview_availability(org.id, content, params)
       end
 
@@ -146,7 +139,7 @@ defmodule RitmicaWeb.BookingPreviewController do
   def media(conn, %{"asset" => asset, "size" => size} = params) do
     result =
       with {:ok, actor, org, form} <- actor_scope(conn, params) do
-        Media.private_variant(actor, org, form, asset, size)
+        Ritmica.Publication.private_variant(actor, org, form, asset, size, role(conn))
       end
 
     send_media(PublicFormRequest.private_headers(conn), result)
@@ -156,7 +149,7 @@ defmodule RitmicaWeb.BookingPreviewController do
     result =
       with {:ok, form} <- positive_id(conn.path_params["form"]),
            {:ok, org} <- PublicFormRequest.organization_slug(conn.host, conn.path_params["slug"]) do
-        Media.public_variant(org, form, asset, size)
+        Ritmica.Publication.public_variant(org, form, asset, size)
       end
 
     send_media(PublicFormRequest.private_headers(conn), result)
@@ -164,33 +157,12 @@ defmodule RitmicaWeb.BookingPreviewController do
 
   defp context(conn, params) do
     with {:ok, actor, org, form} <- actor_scope(conn, params),
-         {:ok, page} <- Publication.preview(actor, org, form),
-         {:ok, content} <- snapshot(actor, org, page, params, role(conn)),
-         {:ok, content} <- target(content, params["target"]),
-         %Organization{} = organization <- Ritmica.Repo.get(Organization, org),
-         {:ok, catalog} <- Catalog.preview_catalog(org) do
-      {:ok, organization, page, content, PublishedForm.catalog_for_content(org, catalog, content)}
+         {:ok, {organization, page, content, catalog}} <-
+           Publication.preview_context(actor, org, form, params, role(conn)) do
+      {:ok, organization, page, content, catalog}
     else
       _ -> {:error, :not_found}
     end
-  end
-
-  defp target(content, nil), do: {:ok, content}
-  defp target(content, key), do: IndividualScenario.scope_link(content, key)
-
-  defp snapshot(actor, org, page, %{"live" => token}, role) do
-    EditorPreview.fetch(token, {actor, org, page.id, role})
-  end
-
-  defp snapshot(actor, org, page, %{"version" => version}, _) do
-    with {:ok, version} <- positive_id(version),
-         do: Publication.preview_version(actor, org, version, page.id)
-  end
-
-  defp snapshot(_, _, page, params, _) do
-    if params["revision"] in [nil, to_string(page.revision)] and is_map(page.content),
-      do: {:ok, page.content},
-      else: {:error, :not_found}
   end
 
   defp preview_headers(conn) do
@@ -212,19 +184,9 @@ defmodule RitmicaWeb.BookingPreviewController do
     with {:ok, %{account_id: actor}} <-
            Workplace.authenticate(get_session(conn, "workplace_" <> purpose), purpose),
          {:ok, org} <- positive_id(params["org"]),
-         {:ok, form} <- positive_id(params["form"]),
-         :ok <- editor(actor, org, purpose) do
+         {:ok, form} <- positive_id(params["form"]) do
       {:ok, actor, org, form}
     else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp editor(actor, _, "operator"), do: Ritmica.Access.operator(actor)
-
-  defp editor(actor, org, "staff") do
-    case Ritmica.Access.authorize(actor, org, :manage) do
-      {:ok, %{role: :owner}} -> :ok
       _ -> {:error, :not_found}
     end
   end

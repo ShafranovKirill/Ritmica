@@ -3,13 +3,12 @@ defmodule RitmicaWeb.JournalBooking do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Bookings, Workplace}
-  alias Ritmica.Scheduling.{Journal, Visit}
   alias RitmicaWeb.AdminFields
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
   def group_details(actor, org, branch, id) do
-    with {:ok, details} <- Ritmica.Scheduling.Groups.session(actor, org, branch, id) do
+    with {:ok, details} <- Ritmica.Scheduling.session(actor, org, branch, id) do
       session = details.session
 
       participants =
@@ -48,9 +47,9 @@ defmodule RitmicaWeb.JournalBooking do
   end
 
   def details(actor, org, id) do
-    with {:ok, visit} <- Visit.get(actor, org, id) do
+    with {:ok, visit} <- Ritmica.Bookings.visit(actor, org, id) do
       due =
-        case Journal.booking_due(actor, org, id) do
+        case Ritmica.Scheduling.booking_due(actor, org, id) do
           {:ok, minor} -> AdminFields.booking_price(minor, visit.currency)
           _ -> nil
         end
@@ -98,7 +97,7 @@ defmodule RitmicaWeb.JournalBooking do
       when is_integer(revision) and revision > 0 and is_binary(key) do
     case Map.fetch(@attendance, status) do
       {:ok, value} ->
-        Visit.mark_attendance(actor, org, id, revision, key, value)
+        Ritmica.Bookings.mark_attendance(actor, org, id, revision, key, value)
 
       :error when status == "no_show" ->
         Bookings.staff_transition(

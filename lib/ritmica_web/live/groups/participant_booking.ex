@@ -2,10 +2,9 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantBooking do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   import Phoenix.Component
-  alias Ritmica.Bookings
   alias Ritmica.Permissions
   alias Ritmica.Workplace
-  import RitmicaWeb.GroupsLive.Workspace, only: [refresh: 1, in_groups: 3, message: 1]
+  import RitmicaWeb.GroupsLive.Workspace, only: [refresh: 1, message: 1]
   import RitmicaWeb.GroupsLive, only: [manager?: 1]
 
   def can_add_client?(data) do
@@ -33,17 +32,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantBooking do
       ) do
     if can_add_client?(data) do
       result =
-        in_groups(data, actor, fn ->
-          Ritmica.Customers.with_selection(
-            actor,
-            data.org.id,
-            data.branch.id,
-            selected,
-            fn customer ->
-              Bookings.book(actor, data.org.id, key, customer, [participant_request(data)])
-            end
-          )
-        end)
+        Ritmica.Scheduling.book_participant(
+          actor,
+          data.org.id,
+          data.kind,
+          key,
+          participant_request(data),
+          {:selected, selected}
+        )
 
       participant_booking_result(socket, result)
     else

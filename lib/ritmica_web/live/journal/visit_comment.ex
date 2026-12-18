@@ -4,7 +4,6 @@ defmodule RitmicaWeb.VisitComment do
   use Phoenix.LiveComponent
   import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
   alias Ritmica.Workplace
-  alias Ritmica.Scheduling.Visit
 
   @impl true
   def mount(socket), do: {:ok, RitmicaWeb.WorkplaceAuth.guard_events(socket)}
@@ -53,7 +52,7 @@ defmodule RitmicaWeb.VisitComment do
   defp refresh(socket) do
     %{actor: actor, organization: org, visit: visit} = socket.assigns
 
-    case Visit.get(actor, org.id, visit.id) do
+    case Ritmica.Bookings.visit(actor, org.id, visit.id) do
       {:ok, current} -> assign(socket, visit: current)
       _ -> denied(socket)
     end
@@ -142,7 +141,7 @@ defmodule RitmicaWeb.VisitComment do
   def handle_event(_, _, socket), do: {:noreply, refresh(socket)}
 
   defp save_comment(socket, actor, org, id, revision, key, comment) do
-    case Visit.change_comment(actor, org, id, revision, key, comment) do
+    case Ritmica.Bookings.change_comment(actor, org, id, revision, key, comment) do
       {:ok, %{"revision" => saved_revision}} ->
         previous = socket.assigns.visit
         socket = refresh(socket)
@@ -225,7 +224,14 @@ defmodule RitmicaWeb.VisitComment do
   defp undo_comment(socket, id, revision, previous) do
     %{actor: actor, organization: %{id: org}} = socket.assigns
 
-    case Visit.undo_comment(actor, org, id, revision, Workplace.random_token(), previous) do
+    case Ritmica.Bookings.undo_comment(
+           actor,
+           org,
+           id,
+           revision,
+           Workplace.random_token(),
+           previous
+         ) do
       {:ok, _} ->
         {:noreply,
          socket

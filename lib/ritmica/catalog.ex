@@ -1062,4 +1062,48 @@ defmodule Ritmica.Catalog do
     do: Access.found(Repo.get_by(schema, organization_id: organization_id, id: id))
 
   defp find(_, _, _), do: {:error, :not_found}
+
+  def staff_photo_variant(actor, org, id, variant, asset_id) do
+    # A branch-visible employee is visible in the scheduling/journal UI. The
+    # company owner can also view a profile that has not been assigned yet.
+    Access.run(actor, org, :member, fn membership ->
+      performers = from(p in Ritmica.Scheduling.Scope.performers(membership), where: p.id == ^id)
+
+      visible =
+        if membership.role == :owner do
+          performers
+        else
+          branches = from(b in Access.branches(membership), select: b.id)
+
+          from(p in performers,
+            join: a in "performer_branches",
+            on: a.organization_id == p.organization_id and a.performer_id == p.id,
+            where: a.active and a.branch_id in subquery(branches),
+            distinct: true
+          )
+        end
+
+      if Repo.exists?(visible),
+        do: Ritmica.Media.active_variant(org, id, variant, asset_id),
+        else: {:error, :not_found}
+    end)
+  end
+
+  defdelegate replace_assignments(actor, org, type, id, branches, revision, token),
+    to: Assignments,
+    as: :replace
+
+  defdelegate preview_assignments(actor, org, type, id, branches, revision),
+    to: Assignments,
+    as: :preview
+
+  defdelegate save_service(actor, org, previous, attrs, scope, rows),
+    to: Ritmica.Catalog.ServiceChange,
+    as: :save
+
+  defdelegate assignments(actor, org, kind), to: Ritmica.Catalog.Assignments, as: :list
+
+  defdelegate network_terms(actor, org, service_id),
+    to: Ritmica.Catalog.ServiceStaff,
+    as: :network_terms
 end

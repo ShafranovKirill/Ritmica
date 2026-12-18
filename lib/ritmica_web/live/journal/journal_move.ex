@@ -1,6 +1,5 @@
 defmodule RitmicaWeb.JournalMove do
   import RitmicaWeb.JournalMove.MoveProposal
-  import Ritmica.Scheduling.ConfirmMove
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
@@ -48,7 +47,7 @@ defmodule RitmicaWeb.JournalMove do
          %{key: ^key} = move <- socket.assigns.move do
       %{actor: actor, organization: org} = socket.assigns
 
-      case confirm(actor, org.id, move) do
+      case Ritmica.Scheduling.confirm_move(actor, org.id, move) do
         {:ok, %{id: id}} ->
           send(self(), {:journal_session_moved, id})
           {:noreply, assign(socket, move: nil)}

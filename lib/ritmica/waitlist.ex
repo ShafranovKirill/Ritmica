@@ -563,4 +563,8 @@ defmodule Ritmica.Waitlist do
       if member.role in [:owner, :admin], do: fun.(member), else: {:error, :forbidden}
     end)
   end
+
+  defdelegate add_entry(actor, org, branch, customer, attrs, key),
+    to: Ritmica.Scheduling.AddWaitlistEntry,
+    as: :run
 end

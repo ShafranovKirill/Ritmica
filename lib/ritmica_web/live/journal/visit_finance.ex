@@ -4,7 +4,7 @@ defmodule RitmicaWeb.VisitFinance do
   use Phoenix.LiveComponent
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, booking_price: 2]
-  alias Ritmica.{Access, Certificates, Organizations, Passes, Payments}
+  alias Ritmica.{Organizations, Passes, Payments}
   alias RitmicaWeb.FinanceLive
 
   @impl true
@@ -72,7 +72,7 @@ defmodule RitmicaWeb.VisitFinance do
     %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
 
     result =
-      in_block(socket, :payments, fn -> Payments.charge(actor, org, key, [visit], :cash) end)
+      Payments.charge_visit(actor, org, key, visit, :cash)
 
     finish(socket, values, result)
   end
@@ -81,7 +81,7 @@ defmodule RitmicaWeb.VisitFinance do
     %{actor: actor, org: org, key: key, visit: visit} = socket.assigns
 
     result =
-      in_block(socket, :payments, fn -> Payments.charge(actor, org, key, [visit], :link) end)
+      Payments.charge_visit(actor, org, key, visit, :link)
 
     finish(socket, %{}, result)
   end
@@ -110,20 +110,13 @@ defmodule RitmicaWeb.VisitFinance do
     result =
       with card when is_integer(card) <- id(values["card"]),
            amount when is_integer(amount) and amount > 0 <- FinanceLive.minor(values["credit"]) do
-        in_block(socket, :passes_and_gift_cards, fn ->
-          Certificates.redeem(actor, org, key, card, visit, amount)
-        end)
+        Payments.redeem_visit(actor, org, key, card, visit, amount)
       end
 
     finish(socket, values, result)
   end
 
   defp command(_, _, socket), do: socket
-
-  defp in_block(socket, block, fun) do
-    %{actor: actor, org: org} = socket.assigns
-    Access.run_in_block(actor, org, :member, block, fn _ -> fun.() end, "FOR NO KEY UPDATE")
-  end
 
   defp finish(socket, _values, {:ok, _}) do
     send(self(), :visit_changed)

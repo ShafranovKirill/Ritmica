@@ -568,4 +568,11 @@ defmodule Ritmica.CRM do
   @doc false
   def staff_manager(%{role: role}) when role in [:owner, :admin], do: :ok
   def staff_manager(_), do: {:error, :forbidden}
+
+  defdelegate create_segment(actor, org, name, description, criteria, activate),
+    to: Ritmica.CRM.Segments,
+    as: :create
+
+  defdelegate update_segment(actor, org, id, action), to: Ritmica.CRM.Segments, as: :update
+  defdelegate funnel(actor, org, branch, params), to: Ritmica.CRM.Funnel, as: :load
 end

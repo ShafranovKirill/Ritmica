@@ -255,6 +255,21 @@ defmodule Ritmica.MediaProcessingTest do
 
     assert {:error, :not_found} = Media.active_variant(org + 100_000, person.id, :admin)
 
+    foreign = provisioned_business("other-photo-studio")
+
+    {:ok, peer} =
+      Catalog.create_performer(foreign.owner.id, foreign.org.id, %{name: "Other trainer"})
+
+    assert peer.id == person.id
+
+    assert {:ok, %{asset_id: ^id}} =
+             Catalog.staff_photo_variant(actor, org, person.id, :admin, id)
+
+    assert {:error, :not_found} =
+             Catalog.staff_photo_variant(foreign.owner.id, foreign.org.id, peer.id, :admin, id)
+
+    assert {:error, _} = Catalog.staff_photo_variant(foreign.owner.id, org, person.id, :admin, id)
+
     assert {:ok, row} = Catalog.performer_profile(actor, org, person.id)
     assert row.updated_at == revision
     assert row.thumbnail_data == "/panel/companies/#{org}/staff/#{person.id}/photos/#{id}/admin"

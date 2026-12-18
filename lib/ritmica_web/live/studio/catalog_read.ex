@@ -2,13 +2,12 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
   @moduledoc false
   alias Ritmica.Catalog
   alias RitmicaWeb.StudioLive.ServiceEditor
-  alias Ritmica.Catalog.Assignments
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   def load_network(actor, org, params, location) do
     with {:ok, categories} <- Catalog.list_categories(actor, org),
          {:ok, services} <- Catalog.list_services(actor, org, with_photos: true),
-         {:ok, assignments} <- Assignments.list(actor, org, :service),
+         {:ok, assignments} <- Ritmica.Catalog.assignments(actor, org, :service),
          {:ok, spaces} <- Catalog.service_space_options(actor, org, :network),
          {:ok, staff} <- network_staff(actor, org, params) do
       catalog = filter(services, categories, params)
@@ -46,7 +45,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
       service_id = id(params["service"])
 
       with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
-           {:ok, terms} <- Ritmica.Catalog.ServiceStaff.network_terms(actor, org, service_id) do
+           {:ok, terms} <- Ritmica.Catalog.network_terms(actor, org, service_id) do
         Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, rows} ->
           case Catalog.branch_performers(actor, org, branch.id) do
             {:ok, people} ->

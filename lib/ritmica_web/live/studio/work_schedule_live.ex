@@ -326,13 +326,13 @@ defmodule RitmicaWeb.WorkScheduleLive do
   defp schedule_windows(_, _, _, _, []), do: {:ok, []}
 
   defp schedule_windows(actor, org, branch, dates, people),
-    do: Windows.list(actor, org, branch, dates, people, :schedule)
+    do: Ritmica.Scheduling.windows(actor, org, branch, dates, people, :schedule)
 
   defp schedule_facts(:plan, _, _, _, _, _), do: {:ok, %{}}
   defp schedule_facts(:actual, _, _, _, [], _), do: {:ok, %{}}
 
   defp schedule_facts(:actual, actor, org, branch, people, dates),
-    do: WorkScheduleFacts.list(actor, org, branch, people, dates)
+    do: Ritmica.Scheduling.work_schedule_facts(actor, org, branch, people, dates)
 
   defp actual_cell(:plan, _, _, _, _, _), do: nil
 

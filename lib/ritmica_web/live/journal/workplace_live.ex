@@ -12,7 +12,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   import RitmicaWeb.JournalComponents
 
   alias Ritmica.{CalendarFeed, Organizations, Scheduling}
-  alias Ritmica.Scheduling.{BookingReservations, Journal, Visit}
+  alias Ritmica.Scheduling.Visit
 
   alias RitmicaWeb.{
     GrowthLive,
@@ -158,7 +158,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       rows =
         if params["scope"] == "following",
           do:
-            Ritmica.Scheduling.Windows.following(a.actor, a.organization.id, a.branch.id, row.id),
+            Ritmica.Scheduling.following_windows(a.actor, a.organization.id, a.branch.id, row.id),
           else: {:ok, [row]}
 
       case rows do
@@ -251,7 +251,7 @@ defmodule RitmicaWeb.WorkplaceLive do
              NaiveDateTime.from_iso8601(if(byte_size(raw) == 16, do: raw <> ":00", else: raw)),
            {:ok, start} <- DateTime.from_naive(wall, a.branch.time_zone),
            {:ok, reason} <-
-             Ritmica.Scheduling.Windows.explain(
+             Ritmica.Scheduling.explain_window(
                a.actor,
                a.organization.id,
                a.branch.id,
@@ -328,7 +328,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     with {:ok, id} <- id_param(raw_id),
          %{revision: revision} <- Enum.find(a.manual_windows, &(&1.id == id)),
          {:ok, _} <-
-           Ritmica.Scheduling.Windows.remove(
+           Ritmica.Scheduling.remove_window(
              a.actor,
              a.organization.id,
              a.branch.id,
@@ -502,7 +502,7 @@ defmodule RitmicaWeb.WorkplaceLive do
             closing?: false,
             session: %{cancelled_at: nil, attendance_closed_at: nil}
           }} <-
-           Ritmica.Scheduling.Groups.session(
+           Ritmica.Scheduling.session(
              socket.assigns.actor,
              org.id,
              branch.id,
@@ -828,7 +828,7 @@ defmodule RitmicaWeb.WorkplaceLive do
 
     with {:ok, org, branches} <- journal_context(socket, raw_org),
          {:ok, id} <- id_param(raw_id),
-         {:ok, visit} <- Visit.get(actor, org.id, id),
+         {:ok, visit} <- Ritmica.Bookings.visit(actor, org.id, id),
          {:ok, branch} <- Organizations.get_branch(actor, org.id, visit.branch_id),
          {:ok, history} <- history(params, actor, org.id, id) do
       params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
@@ -900,7 +900,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   defp history(%{"tab" => "history"} = params, actor, org, id),
-    do: Journal.booking_history(actor, org, id, {:page, params["history_page"]})
+    do: Ritmica.Scheduling.booking_history(actor, org, id, {:page, params["history_page"]})
 
   defp history(_, _, _, _), do: {:ok, []}
 
@@ -1044,7 +1044,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   defp new_booking(%{role: role} = org, %{"new" => "1", "reservation" => raw_id}, actor, branch)
        when role in [:owner, :admin] do
     with {:ok, id} <- id_param(raw_id),
-         {:ok, row} <- BookingReservations.get(actor, org.id, branch.id, id) do
+         {:ok, row} <- Ritmica.Bookings.reservation(actor, org.id, branch.id, id) do
       %{
         "reservation_id" => row.id,
         "space_id" => row.space_id && to_string(row.space_id),
@@ -1070,7 +1070,7 @@ defmodule RitmicaWeb.WorkplaceLive do
             closing?: false,
             session: %{cancelled_at: nil, attendance_closed_at: nil} = row
           }} <-
-           Ritmica.Scheduling.Groups.session(actor, org.id, branch.id, id, :personal) do
+           Ritmica.Scheduling.session(actor, org.id, branch.id, id, :personal) do
       %{
         "space_id" => row.space_id && to_string(row.space_id),
         "room" => row.room,

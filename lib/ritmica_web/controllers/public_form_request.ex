@@ -67,7 +67,7 @@ defmodule RitmicaWeb.PublicFormRequest do
   defp branch_selector(_, nil, selector), do: {:ok, selector}
 
   defp branch_selector(slug, path, selector) do
-    with {:ok, organization} <- Ritmica.Scheduling.Scope.public_organization(slug),
+    with {:ok, organization} <- Ritmica.Scheduling.public_organization(slug),
          {:ok, %{branch_id: branch_id, currently_published: true}} <-
            Ritmica.SiteAddresses.resolve_branch_path(organization.id, path) do
       {:ok, {:branch, selector, branch_id}}

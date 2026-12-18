@@ -16,6 +16,12 @@ defmodule Ritmica.BoundariesTest do
           [{"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Repo", "transact/1"}],
           [{"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Publication.PublishReviewed", "run/3"}],
           [{"RitmicaWeb.OperatorLive", "Ritmica.Repo", "one/1"}],
+          [{"RitmicaWeb.NewJournalEntry", "Ritmica.Repo", "transaction/1"}],
+          [{"RitmicaWeb.WaitlistPanel", "Ritmica.Customers", "with_selection/5"}],
+          [{"RitmicaWeb.WaitlistPanel", "Ritmica.Access", "run_locked/5"}],
+          [{"RitmicaWeb.StaffPhotoController", "Ritmica.Media", "active_variant/4"}],
+          [{"RitmicaWeb.BookingPreviewController", "Ritmica.Repo", "get/2"}],
+          [{"RitmicaWeb.NewJournalEntry", "Ritmica.Scheduling.BookingEditor", "create/5"}],
           [{"Ritmica.Catalog", "Ritmica.Scheduling.Scope", "import"}],
           [{"Ritmica.Publication", "RitmicaWeb.Endpoint", "url/0"}],
           [
@@ -30,6 +36,11 @@ defmodule Ritmica.BoundariesTest do
   test "facade and internal calls pass", %{policy: p, names: names} do
     assert [] ==
              BoundaryPolicy.check(p, names, [
+               {"RitmicaWeb.NewJournalEntry", "Ritmica.Bookings", "save_journal_entry/7"},
+               {"RitmicaWeb.WaitlistPanel", "Ritmica.Waitlist", "add_entry/6"},
+               {"RitmicaWeb.StaffPhotoController", "Ritmica.Catalog", "staff_photo_variant/5"},
+               {"RitmicaWeb.BookingPreviewController", "Ritmica.Publication",
+                "preview_context/5"},
                {"RitmicaWeb.OperatorLive", "Ritmica.Publication", "publish/6"},
                {"RitmicaWeb.SiteLive.SiteReview", "Ritmica.Publication", "publish_reviewed/4"},
                {"Ritmica.Publication", "Ritmica.Publication.PublishedForm", "catalog/2"}

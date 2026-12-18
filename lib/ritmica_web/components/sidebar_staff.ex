@@ -3,7 +3,7 @@ defmodule RitmicaWeb.SidebarStaff do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   alias Ritmica.{Scheduling}
-  alias Ritmica.Scheduling.{Calendar, Journal, OnlineHours, WorkdayTemplate}
+  alias Ritmica.Scheduling.{Calendar, OnlineHours, WorkdayTemplate}
   alias RitmicaWeb.StaffScheduleDialog
 
   @modes %{
@@ -34,7 +34,11 @@ defmodule RitmicaWeb.SidebarStaff do
     people =
       case assigns.performers do
         nil ->
-          case Journal.performers(assigns.actor, assigns.org, assigns.branch.id) do
+          case Ritmica.Scheduling.journal_performers(
+                 assigns.actor,
+                 assigns.org,
+                 assigns.branch.id
+               ) do
             {:ok, list} -> list
             _ -> []
           end
@@ -197,14 +201,14 @@ defmodule RitmicaWeb.SidebarStaff do
         end
 
       {:ok, {windows, occupied}} =
-        Ritmica.Scheduling.Windows.schedule_impact(a.actor, a.org, a.branch.id, pid, impact_days)
+        Ritmica.Scheduling.schedule_impact(a.actor, a.org, a.branch.id, pid, impact_days)
 
       slots =
         if mode == :online,
           do: OnlineHours.working_minutes(a.branch, day, rules, windows),
           else: []
 
-      configured = if mode == :online, do: OnlineHours.get(a.branch, pid, day)
+      configured = if mode == :online, do: Ritmica.Scheduling.online_hours(a.branch, pid, day)
 
       enabled =
         if configured, do: configured.minutes, else: 0..1439//a.branch.booking_step_minutes
@@ -399,7 +403,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
       if MapSet.size(selected) <= 62,
         do:
-          (case Ritmica.Scheduling.Windows.schedule_impact(
+          (case Ritmica.Scheduling.schedule_impact(
                   a.actor,
                   a.org,
                   a.branch.id,
@@ -835,7 +839,7 @@ defmodule RitmicaWeb.SidebarStaff do
     people = plan_people(a)
 
     Enum.reduce_while(people, {:ok, {[], []}}, fn person, {:ok, {windows, occupied}} ->
-      case Ritmica.Scheduling.Windows.schedule_impact(
+      case Ritmica.Scheduling.schedule_impact(
              a.actor,
              a.org,
              a.branch.id,

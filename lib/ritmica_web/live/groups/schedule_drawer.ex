@@ -3,7 +3,6 @@ defmodule RitmicaWeb.ScheduleDrawer do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  alias Ritmica.Scheduling.{Journal, Visit}
   alias RitmicaWeb.{AdminFields, GroupsLive, OperationsLive, VisitSheet}
   alias RitmicaWeb.GroupsLive.SessionCard
 
@@ -51,7 +50,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       when is_integer(id) do
     with true <- GroupsLive.can_schedule?(org, :personal),
          {:ok, details} <-
-           Ritmica.Scheduling.Groups.session(actor, org.id, branch.id, id, :personal),
+           Ritmica.Scheduling.session(actor, org.id, branch.id, id, :personal),
          true <- SessionCard.editable?(%{kind: :personal, org: org, details: details}) do
       path(
         base,
@@ -89,12 +88,12 @@ defmodule RitmicaWeb.ScheduleDrawer do
         %{"record" => raw, "record_kind" => "visit"} = params
       ) do
     with id when is_integer(id) <- AdminFields.id(raw),
-         {:ok, %{branch_id: ^branch} = visit} <- Visit.get(actor, org, id) do
+         {:ok, %{branch_id: ^branch} = visit} <- Ritmica.Bookings.visit(actor, org, id) do
       tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"])
 
       history =
         case tab == "history" &&
-               Journal.booking_history(actor, org, id, {:page, params["history_page"]}) do
+               Ritmica.Scheduling.booking_history(actor, org, id, {:page, params["history_page"]}) do
           {:ok, rows} -> rows
           _ -> []
         end
@@ -231,7 +230,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
   end
 
   defp journal_performers(actor, org, branch) do
-    case Journal.performers(actor, org.id, branch.id) do
+    case Ritmica.Scheduling.journal_performers(actor, org.id, branch.id) do
       {:ok, rows} -> rows
       _ -> []
     end
@@ -241,7 +240,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
     result =
       if Ritmica.Permissions.available?(org, :catalog),
         do: Ritmica.Catalog.branch_services(actor, org.id, branch.id),
-        else: Ritmica.Scheduling.Windows.journal_services(actor, org.id, branch.id)
+        else: Ritmica.Scheduling.journal_services(actor, org.id, branch.id)
 
     case result do
       {:ok, rows} -> rows

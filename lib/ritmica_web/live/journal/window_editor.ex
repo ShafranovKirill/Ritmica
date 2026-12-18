@@ -101,7 +101,7 @@ defmodule RitmicaWeb.WindowEditor do
     offers =
       Enum.reduce(people, nil, fn id, common ->
         rows =
-          case Windows.offers(a.actor, a.org.id, a.branch.id, id) do
+          case Ritmica.Scheduling.window_offers(a.actor, a.org.id, a.branch.id, id) do
             {:ok, rows} -> rows
             _ -> []
           end
@@ -214,7 +214,8 @@ defmodule RitmicaWeb.WindowEditor do
     a = socket.assigns
 
     with {:ok, items} <- instances(a),
-         {:ok, checked} <- Windows.preview(a.actor, a.org.id, a.branch.id, items) do
+         {:ok, checked} <-
+           Ritmica.Scheduling.preview_windows(a.actor, a.org.id, a.branch.id, items) do
       {:noreply, assign(socket, plan: checked, group_items: items)}
     else
       {:error, {:ambiguous, _, _, _} = reason} ->
@@ -241,7 +242,7 @@ defmodule RitmicaWeb.WindowEditor do
         end
       end)
 
-    case Windows.preview(a.actor, a.org.id, a.branch.id, items) do
+    case Ritmica.Scheduling.preview_windows(a.actor, a.org.id, a.branch.id, items) do
       {:ok, checked} -> {:noreply, assign(socket, plan: checked, error: nil)}
       {:error, reason} -> {:noreply, assign(socket, error: message(reason))}
     end
@@ -265,7 +266,7 @@ defmodule RitmicaWeb.WindowEditor do
     actor = a.actor
 
     with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
-         {:ok, _} <- Windows.remove(actor, a.org.id, a.branch.id, id, revision) do
+         {:ok, _} <- Ritmica.Scheduling.remove_window(actor, a.org.id, a.branch.id, id, revision) do
       send(self(), :window_removed)
       {:noreply, socket}
     else
@@ -302,7 +303,7 @@ defmodule RitmicaWeb.WindowEditor do
     result =
       with {:ok, _} <- RitmicaWeb.WorkplaceAuth.current(a.work_token, "staff", actor),
            do:
-             Windows.apply(
+             Ritmica.Scheduling.apply_windows(
                a.actor,
                a.org.id,
                a.branch.id,
@@ -348,7 +349,7 @@ defmodule RitmicaWeb.WindowEditor do
       |> Enum.map(& &1.person)
       |> Enum.uniq()
       |> Map.new(fn person ->
-        {person, Windows.offers(a.actor, a.org.id, a.branch.id, person)}
+        {person, Ritmica.Scheduling.window_offers(a.actor, a.org.id, a.branch.id, person)}
       end)
 
     draft = a.draft

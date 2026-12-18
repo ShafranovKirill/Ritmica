@@ -149,4 +149,13 @@ defmodule Ritmica.Spaces do
     )
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
+
+  def check_availability(org, rows, opts),
+    do: OrganizationStorage.run(org, fn -> Ritmica.Spaces.Availability.check(org, rows, opts) end)
+
+  def availability_report(org, rows),
+    do:
+      OrganizationStorage.run(org, fn -> {:ok, Ritmica.Spaces.Availability.report(org, rows)} end)
+
+  defdelegate reservations(org, branches, left, right), to: Ritmica.Spaces.Availability
 end

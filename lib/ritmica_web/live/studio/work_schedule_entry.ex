@@ -3,8 +3,8 @@ defmodule RitmicaWeb.WorkScheduleEntry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
 
-  alias Ritmica.{Access, Catalog, Permissions, Spaces, Workplace}
-  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias Ritmica.{Catalog, Permissions, Spaces, Workplace}
+  alias Ritmica.Scheduling.Calendar
   alias RitmicaWeb.{AdminFields, CustomerPicker, GroupsLive, WorkplaceControls}
 
   @impl true
@@ -170,34 +170,21 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     end
   end
 
-  defp save_with_customer(a, %{} = picked, service, spec, payment) do
-    Ritmica.Customers.with_selection(a.actor, a.org.id, a.branch.id, picked, fn customer ->
-      save_with_customer(a, customer, service, spec, payment)
-    end)
-  end
-
-  defp save_with_customer(a, {:new, draft}, service, spec, payment) do
-    lock = if is_tuple(payment), do: "FOR NO KEY UPDATE", else: "FOR SHARE"
-
-    Access.run_locked(a.actor, a.org.id, :edit_schedule, lock, fn _ ->
-      with {:ok, customer} <-
-             CustomerPicker.create_customer(a.actor, a.org.id, a.branch.id, draft, a.key) do
-        save_with_customer(a, customer.id, service, spec, payment)
-      end
-    end)
-  end
-
   defp save_with_customer(a, customer, service, spec, payment) do
-    Groups.create_work_schedule_entry(
-      a.actor,
-      a.org.id,
-      a.branch.id,
+    input =
+      case customer do
+        {:new, draft} -> {:new, CustomerPicker.new_input(draft)}
+        other -> other
+      end
+
+    Ritmica.Scheduling.save_work_entry(
+      Map.take(a, [:actor, :org, :branch, :key]),
+      input,
       service,
       spec,
-      customer,
-      payment,
-      a.key
+      payment
     )
+    |> CustomerPicker.result()
   end
 
   defp authenticate(%{actor: actor, work_token: token}) do

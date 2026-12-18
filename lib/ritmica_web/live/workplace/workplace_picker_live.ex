@@ -76,13 +76,18 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   defp finish_profile(socket, actor, org, rev, params) do
     case socket.assigns.uploads.owner_logo.entries do
       [] ->
-        OwnerSetup.finish(actor, org, rev, params)
+        Ritmica.Organizations.finish_setup(actor, org, rev, params)
 
       [%{valid?: true, done?: true}] ->
         [result] =
           consume_uploaded_entries(socket, :owner_logo, fn %{path: path}, _ ->
             result =
-              OwnerSetup.finish(actor, org, rev, Map.put(params, "logo_data", File.read!(path)))
+              Ritmica.Organizations.finish_setup(
+                actor,
+                org,
+                rev,
+                Map.put(params, "logo_data", File.read!(path))
+              )
 
             if match?({:ok, _}, result), do: {:ok, result}, else: {:postpone, result}
           end)
@@ -164,7 +169,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
 
       setup =
         if Map.get(organization, :setup_pending) do
-          case OwnerSetup.get(socket.assigns.actor, organization.id) do
+          case Ritmica.Organizations.owner_setup(socket.assigns.actor, organization.id) do
             {:ok, profile} -> profile
             _ -> nil
           end

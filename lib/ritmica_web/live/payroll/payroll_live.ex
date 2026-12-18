@@ -48,7 +48,7 @@ defmodule RitmicaWeb.PayrollLive do
 
   defp content(actor, %{section: :payroll_calculation} = data, _) do
     with {:ok, performers} <-
-           Ritmica.Scheduling.Journal.performers(actor, data.org.id, data.branch.id, :history),
+           Ritmica.Scheduling.journal_performers(actor, data.org.id, data.branch.id, :history),
          {:ok, rules} <- Payroll.rules(actor, data.org.id) do
       {:ok, %{performers: performers, rules: rules}}
     end

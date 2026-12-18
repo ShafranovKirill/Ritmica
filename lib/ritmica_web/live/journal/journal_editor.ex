@@ -7,7 +7,7 @@ defmodule RitmicaWeb.JournalEditor do
 
   alias Ritmica.{Bookings, Scheduling, Workplace}
 
-  alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Calendar, Recurrence, Visit}
+  alias Ritmica.Scheduling.{BookingSeries, Calendar, Recurrence, Visit}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
@@ -220,7 +220,7 @@ defmodule RitmicaWeb.JournalEditor do
       if same_slot?(visit, request) do
         if is_integer(request.space_id) && visit.space_id != request.space_id do
           booking_result(
-            BookingEditor.update(
+            Ritmica.Bookings.update_visit(
               ctx.actor,
               ctx.organization.id,
               key,
@@ -268,7 +268,13 @@ defmodule RitmicaWeb.JournalEditor do
       requests =
         Enum.map(rows, &BookingSeries.request_for_start(ctx.branch, request, form, &1.start))
 
-      case BookingEditor.create(ctx.actor, ctx.organization.id, key, visit.customer.id, requests) do
+      case Ritmica.Bookings.create_visits(
+             ctx.actor,
+             ctx.organization.id,
+             key,
+             visit.customer.id,
+             requests
+           ) do
         {:ok, ids} ->
           {:ok, nil, gettext("Создано повторных записей: %{count}.", count: length(ids))}
 
@@ -284,7 +290,7 @@ defmodule RitmicaWeb.JournalEditor do
   defp execute("attendance", form, ctx, revision, key, _) do
     with {:ok, value} <- Map.fetch(@attendance, form["attendance"]),
          {:ok, _} <-
-           Visit.mark_attendance(
+           Ritmica.Bookings.mark_attendance(
              ctx.actor,
              ctx.organization.id,
              ctx.visit.id,

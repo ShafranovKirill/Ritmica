@@ -195,6 +195,8 @@ try {
       const canvasWidth = (await canvas.boundingBox()).width;
       await page.setViewportSize({width: alternate, height: 560});
       await page.waitForFunction(old => Math.abs(document.querySelector("cropper-canvas").getBoundingClientRect().width - old) > 5, canvasWidth);
+      // The canvas resizes before ResizeObserver updates the crop transform.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await checkBounds(alternate);
       const afterLayout = await fractions();
       for (const key of ["x", "y", "width", "height"]) {

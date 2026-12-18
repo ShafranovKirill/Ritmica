@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.ReportBoardEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.Reports.{Boards, Catalog, Exports}
+  alias Ritmica.Reports.Catalog
   alias RitmicaWeb.AdminFields
 
   @impl true
@@ -27,12 +27,12 @@ defmodule RitmicaWeb.ReportBoardEditor do
   end
 
   defp refresh(%{assigns: a} = socket) do
-    with {:ok, boards} <- Boards.list(a.actor, a.org) do
+    with {:ok, boards} <- Ritmica.Reports.boards(a.actor, a.org) do
       selected = Enum.find(boards, &(&1.id == a.board_id)) || List.first(boards)
 
       view =
         if selected do
-          case Boards.read(a.actor, a.org, selected.id) do
+          case Ritmica.Reports.board(a.actor, a.org, selected.id) do
             {:ok, view} -> view
             _ -> nil
           end
@@ -42,7 +42,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
         if view do
           for row <- view.board.cards, !row["hidden"] do
             {row,
-             Boards.card(
+             Ritmica.Reports.board_card(
                a.actor,
                a.org,
                view.board.id,
@@ -142,7 +142,8 @@ defmodule RitmicaWeb.ReportBoardEditor do
     number = AdminFields.id(raw)
 
     with {_, {:ok, report}} <- Enum.find(a.cards, fn {r, _} -> r["number"] == number end),
-         {:ok, file} <- Exports.queue(a.actor, a.org, number, a.first, a.last, report.filters) do
+         {:ok, file} <-
+           Ritmica.Reports.queue_export(a.actor, a.org, number, a.first, a.last, report.filters) do
       {:noreply, assign(socket, exports: Map.put(a.exports, number, file))}
     else
       _ -> {:noreply, assign(socket, error: gettext("Не удалось поставить выгрузку в очередь."))}
@@ -150,7 +151,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
   end
 
   def handle_event("create", %{"name" => name}, %{assigns: a} = socket) do
-    case Boards.create(a.actor, a.org, name) do
+    case Ritmica.Reports.create_board(a.actor, a.org, name) do
       {:ok, board} -> {:noreply, refresh(assign(socket, board_id: board.id, error: nil))}
       _ -> {:noreply, assign(socket, error: gettext("Проверьте название доски."))}
     end
@@ -164,10 +165,15 @@ defmodule RitmicaWeb.ReportBoardEditor do
     result =
       case event do
         "preset" ->
-          Boards.select_preset(a.actor, a.org, board.id, if(p["preset"] != "", do: p["preset"]))
+          Ritmica.Reports.select_board_preset(
+            a.actor,
+            a.org,
+            board.id,
+            if(p["preset"] != "", do: p["preset"])
+          )
 
         "save-preset" ->
-          Boards.save(a.actor, a.org, board.id, board.revision, %{
+          Ritmica.Reports.save_board(a.actor, a.org, board.id, board.revision, %{
             presets: Map.put(board.presets, p["name"], Map.merge(a.filters, a.extra_filters))
           })
 
@@ -175,7 +181,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
           with account when is_integer(account) <- AdminFields.id(p["account"]),
                role when not is_nil(role) <-
                  %{"viewer" => :viewer, "editor" => :editor, "remove" => :remove}[p["role"]] do
-            Boards.share(a.actor, a.org, board.id, board.revision, account, role)
+            Ritmica.Reports.share_board(a.actor, a.org, board.id, board.revision, account, role)
           end
 
         "goal" ->
@@ -201,7 +207,9 @@ defmodule RitmicaWeb.ReportBoardEditor do
                     Map.take(goal, ~w(number series unit start period filters)))
               )
 
-            Boards.save(a.actor, a.org, board.id, board.revision, %{goals: goals ++ [goal]})
+            Ritmica.Reports.save_board(a.actor, a.org, board.id, board.revision, %{
+              goals: goals ++ [goal]
+            })
           end
       end
 
@@ -215,7 +223,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
   def handle_event(event, params, %{assigns: %{view: %{board: board}} = a} = socket) do
     result =
       with {:ok, cards} <- edit(event, params, board.cards, a.branches) do
-        Boards.save(a.actor, a.org, board.id, board.revision, %{cards: cards})
+        Ritmica.Reports.save_board(a.actor, a.org, board.id, board.revision, %{cards: cards})
       end
 
     error =

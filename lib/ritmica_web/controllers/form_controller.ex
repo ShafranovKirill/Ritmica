@@ -1,7 +1,6 @@
 defmodule RitmicaWeb.FormController do
   @moduledoc false
   use Phoenix.Controller, formats: [:json, :html]
-  alias Ritmica.Publication.PublishedForm
   alias Ritmica.PublicBooking
 
   import RitmicaWeb.PublicFormRequest,
@@ -51,7 +50,7 @@ defmodule RitmicaWeb.FormController do
 
   defp booking_locations(conn) do
     with {:ok, slug} <- RitmicaWeb.PublicFormRequest.organization_slug(conn.host, nil, false),
-         do: PublishedForm.booking_locations(slug)
+         do: Ritmica.Publication.booking_locations(slug)
   rescue
     DBConnection.ConnectionError -> {:error, :temporarily_unavailable}
   end
@@ -97,7 +96,7 @@ defmodule RitmicaWeb.FormController do
     serve(conn, params, fn conn, form ->
       result =
         Ritmica.Publication.with_form(form, fn org, _, content ->
-          with {:ok, catalog} <- Ritmica.Publication.PublishedForm.catalog(org, content) do
+          with {:ok, catalog} <- Ritmica.Publication.published_catalog(org, content) do
             catalog_view(catalog, content, params)
           end
         end)
@@ -154,7 +153,7 @@ defmodule RitmicaWeb.FormController do
     params = conn.query_params
 
     funnel_token =
-      Ritmica.Publication.Funnel.issue(form, conn.path_params["booking_link"], params)
+      Ritmica.Publication.issue_funnel_token(form, conn.path_params["booking_link"], params)
 
     body =
       RitmicaWeb.PublicPage.document(%{

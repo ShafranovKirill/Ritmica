@@ -182,21 +182,17 @@ defmodule RitmicaWeb.CustomerPicker do
          )}
   end
 
-  def create_customer(actor, org, branch, values, key) do
-    with {:ok, attrs} <- customer_attrs(values),
-         {:ok, customer} <- Customers.create(actor, org, branch, attrs, key <> "-customer") do
-      {:ok, customer}
-    else
-      {:error, %Ecto.Changeset{} = changeset} ->
-        {:error, {:customer_fields, customer_errors(changeset)}}
-
-      {:error, errors} when is_map(errors) ->
-        {:error, {:customer_fields, errors}}
-
-      error ->
-        error
+  def new_input(values) do
+    case customer_attrs(values) do
+      {:ok, attrs} -> {:new, attrs}
+      {:error, errors} -> {:invalid, errors}
     end
   end
+
+  def result({:error, {:customer_fields, %Ecto.Changeset{} = changeset}}),
+    do: {:error, {:customer_fields, customer_errors(changeset)}}
+
+  def result(other), do: other
 
   defp customer_errors(changeset) do
     changeset.errors

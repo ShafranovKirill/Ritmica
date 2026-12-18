@@ -145,18 +145,21 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp read_layout(%{branch_id: nil} = a), do: DashboardLayout.read(a.actor, a.org_id)
-  defp read_layout(a), do: BranchOverviewLayout.read(a.actor, a.org_id, a.branch_id)
+  defp read_layout(%{branch_id: nil} = a), do: Ritmica.Reports.dashboard(a.actor, a.org_id)
+  defp read_layout(a), do: Ritmica.Reports.branch_overview(a.actor, a.org_id, a.branch_id)
 
   defp save_layout(%{branch_id: nil} = a),
-    do: DashboardLayout.save(a.actor, a.org_id, a.layout, a.draft)
+    do: Ritmica.Reports.save_dashboard(a.actor, a.org_id, a.layout, a.draft)
 
   defp save_layout(%{draft: %{widgets: []}}), do: {:error, :empty_widgets}
 
   defp save_layout(a) do
     # Keep choices for temporarily unavailable modules until they are enabled again.
     widgets = a.draft.widgets ++ (a.layout.widgets -- a.available)
-    BranchOverviewLayout.save(a.actor, a.org_id, a.branch_id, a.layout, %{widgets: widgets})
+
+    Ritmica.Reports.save_branch_overview(a.actor, a.org_id, a.branch_id, a.layout, %{
+      widgets: widgets
+    })
   end
 
   defp visible_layout(layout, nil, _available), do: layout

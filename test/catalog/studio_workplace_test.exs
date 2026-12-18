@@ -786,6 +786,13 @@ defmodule Ritmica.StudioWorkplaceTest do
              "/panel/companies/#{s.org.id}/staff/#{person.id}/photos/#{asset.id}/admin"
 
     assert get(build_conn(), person.thumbnail_data).status == 404
+    foreign = studio("foreign-photo")
+    foreign_conn = staff_conn(foreign.owner, "foreign-photo@example.test")
+    denied = get(foreign_conn, person.thumbnail_data)
+    assert denied.status == 404
+    assert Plug.Conn.get_resp_header(denied, "location") == []
+    assert Plug.Conn.get_resp_header(denied, "cache-control") == ["private, no-store"]
+
     assert redirected_to(get(conn, person.thumbnail_data), 302) =~ "https://storage.example/"
 
     assert {:ok, token} =

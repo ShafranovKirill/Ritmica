@@ -71,13 +71,11 @@ defmodule RitmicaWeb.SpaceField do
          id
        )
        when is_integer(org) do
-    case Ritmica.OrganizationStorage.run(org, fn ->
-           Availability.check(org, [Map.put(row, :space_id, id)],
-             exclude_sessions: a.exclude_sessions,
-             exclude_reservations: a.exclude_reservations,
-             exclude_bookings: a.exclude_bookings
-           )
-         end) do
+    case Ritmica.Spaces.check_availability(org, [Map.put(row, :space_id, id)],
+           exclude_sessions: a.exclude_sessions,
+           exclude_reservations: a.exclude_reservations,
+           exclude_bookings: a.exclude_bookings
+         ) do
       {:error, {:space, message}} -> message
       _ -> nil
     end

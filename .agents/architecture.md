@@ -13,7 +13,7 @@ Publication.publish_reviewed(actor, org, review, key)
 
 Результат имеет тип `{:ok, %{version: pos_integer(), url: String.t()}} | {:error, term()}`. Сохраняй причину отказа. [PublishReviewed](../lib/ritmica/publication/publish_reviewed.ex) внутри Publication открывает транзакцию и вызывает общие реализации готовности и выпуска. Проверь [порядок повтора](domain.md) и [откат при смене адреса](../test/channels/publication_workplace_test.exs#L56). Прямые вызовы Repo и внутренней команды из SiteReview запрещены.
 
-Сравни до и после изменения вывод `MIX_ENV=test mix xref graph --format cycles`, проверь прямые обращения к Repo и обратные вызовы веба по исходникам. Например, [StaffPhotoController](../lib/ritmica_web/controllers/staff_photo_controller.ex) пока сам читает данные. Не добавляй такие обходы. Выполни обязательную проверку CI из корня после установки зависимостей. Граф компиляции сам по себе не подтверждает соблюдение прав.
+Сравни до и после изменения вывод `MIX_ENV=test mix xref graph --format cycles`, проверь прямые обращения к Repo и обратные вызовы веба по исходникам. Веб-слой не открывает транзакции через Repo, Access или Customers. Для журнала используй [Bookings.save_journal_entry/7](../lib/ritmica/bookings.ex), для очереди — [Waitlist.add_entry/6](../lib/ritmica/waitlist.ex). В [карте этапа 6](../development/modularity/06-report.md) указаны владельцы чтения и оставшиеся исключения. Выполни обязательную проверку CI из корня после установки зависимостей. Граф компиляции сам по себе не подтверждает соблюдение прав.
 
 ```sh
 MIX_ENV=test mix deps.compile

@@ -309,4 +309,54 @@ defmodule Ritmica.Reports do
   @doc false
   def ratio(_, 0), do: nil
   def ratio(top, bottom), do: Decimal.div(Decimal.new(top), Decimal.new(bottom))
+
+  defdelegate create_board(actor, org, name), to: Ritmica.Reports.Boards, as: :create
+
+  defdelegate select_board_preset(actor, org, id, preset),
+    to: Ritmica.Reports.Boards,
+    as: :select_preset
+
+  defdelegate share_board(actor, org, id, revision, account, role),
+    to: Ritmica.Reports.Boards,
+    as: :share
+
+  defdelegate save_board(actor, org, id, revision, attrs), to: Ritmica.Reports.Boards, as: :save
+  defdelegate boards(actor, org), to: Ritmica.Reports.Boards, as: :list
+  defdelegate board(actor, org, id), to: Ritmica.Reports.Boards, as: :read
+
+  defdelegate board_card(actor, org, id, number, first, last, filters),
+    to: Ritmica.Reports.Boards,
+    as: :card
+
+  defdelegate save_branch_overview(actor, org, branch, expected, layout),
+    to: Ritmica.Reports.BranchOverviewLayout,
+    as: :save
+
+  defdelegate branch_overview(actor, org, branch),
+    to: Ritmica.Reports.BranchOverviewLayout,
+    as: :read
+
+  defdelegate save_dashboard(actor, org, expected, layout),
+    to: Ritmica.Reports.DashboardLayout,
+    as: :save
+
+  defdelegate dashboard(actor, org), to: Ritmica.Reports.DashboardLayout, as: :read
+
+  defdelegate queue_export(actor, org, number, first, last, filters),
+    to: Ritmica.Reports.Exports,
+    as: :queue
+
+  defdelegate download_export(actor, org, id), to: Ritmica.Reports.Exports, as: :download
+
+  defdelegate staff_report(actor, org, branches, first, last, performer),
+    to: Ritmica.Reports.Staff,
+    as: :read
+
+  defdelegate personal_report(actor, org, branch, first, last),
+    to: Ritmica.Reports.Staff,
+    as: :personal
+
+  defdelegate analytics(actor, org, scope, first, last, filters),
+    to: Ritmica.Reports.Analytics,
+    as: :read
 end

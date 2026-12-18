@@ -174,4 +174,26 @@ defmodule Ritmica.SharedCustomersTest do
     assert {:ok, %{write?: false, rows: [%{body: "Updated"}]}} =
              Notes.page(admin.id, org, target, nil)
   end
+
+  test "entry commands recheck contact rights after selection" do
+    s = studio("recheck-entry")
+    branch = add_branch(s, "East")
+    admin = account("East manager")
+    member = grant(s.owner, s.org, admin, :admin, [branch], view_contacts: true)
+
+    assert {:ok, [candidate]} =
+             RitmicaWeb.CustomerPicker.search(admin.id, s.org.id, branch.id, s.customer.phone)
+
+    Repo.update!(Ecto.Changeset.change(member, view_contacts: false))
+    ctx = %{actor: admin.id, organization: s.org, branch: branch, visit: nil}
+    input = {:selected, candidate}
+
+    assert {:error, :forbidden} =
+             Bookings.save_journal_entry(ctx, input, "journal-denied", %{}, %{}, nil, nil)
+
+    assert {:error, :forbidden} =
+             Ritmica.Waitlist.add_entry(admin.id, s.org.id, branch.id, input, %{}, "queue-denied")
+
+    refute Repo.get_by(Ritmica.Customers.Customer, branch_id: branch.id)
+  end
 end

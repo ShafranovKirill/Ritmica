@@ -5,7 +5,6 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   alias Ritmica.{CRM, Customers, EmailContacts, Registries}
-  alias Ritmica.Scheduling.Journal
   alias RitmicaWeb.{AdminFields, GrowthLive, NetworkWorkspace, OperationsLive}
   alias RitmicaWeb.OperationsLive.CustomerEditor
 
@@ -164,7 +163,12 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
 
   defp visits(actor, org, customer, params) do
     if client_tab(params, org) == "visits" do
-      Journal.customer_visits(actor, org.id, customer, id(params["before"]) || @first_cursor)
+      Ritmica.Scheduling.customer_visits(
+        actor,
+        org.id,
+        customer,
+        id(params["before"]) || @first_cursor
+      )
     else
       {:ok, nil}
     end

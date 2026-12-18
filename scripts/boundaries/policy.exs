@@ -41,6 +41,18 @@ defmodule BoundaryPolicy do
       source == target ->
         true
 
+      source == "Web" and b == "Ritmica.Access" and
+          op in ~w(run/4 run_locked/5 run_in_block/5 run_in_block/6 run_operator/2) ->
+        false
+
+      source == "Web" and b == "Ritmica.Customers" and
+          op in ~w(with_entry_customer/6 with_selection/5 create_for_entry/5) ->
+        false
+
+      source == "Web" and b == "Ritmica.Media" and
+          op in ~w(active_variant/3 active_variant/4 client_photo/2) ->
+        false
+
       source == "Web" and target == "Core" and b not in ~w(Ritmica.ListPage Ritmica.Gettext) ->
         false
 

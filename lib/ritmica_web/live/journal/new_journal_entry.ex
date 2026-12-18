@@ -3,7 +3,7 @@ defmodule RitmicaWeb.NewJournalEntry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   import RitmicaWeb.AdminFields, only: [booking_price: 2, field: 1]
-  alias Ritmica.Scheduling.{BookingEditor, BookingSeries, Journal}
+  alias Ritmica.Scheduling.BookingSeries
   import RitmicaWeb.JournalEntryFields
   alias Ritmica.{Bookings, Catalog, Customers, Permissions, Scheduling, Workplace}
   alias RitmicaWeb.CustomerPicker
@@ -74,7 +74,8 @@ defmodule RitmicaWeb.NewJournalEntry do
          %{assigns: %{context: %{visit: %{id: id}} = ctx, panel: "history"}} = socket
        ) do
     assign(socket,
-      history: rows(Journal.editor_history(ctx.actor, ctx.organization.id, id, {:page, page}))
+      history:
+        rows(Ritmica.Scheduling.editor_history(ctx.actor, ctx.organization.id, id, {:page, page}))
     )
   end
 
@@ -170,7 +171,11 @@ defmodule RitmicaWeb.NewJournalEntry do
   defp dispatch("add-category", _, socket) do
     %{context: ctx, form: f} = socket.assigns
 
-    case BookingEditor.create_category(ctx.actor, ctx.organization.id, f["category_name"] || "") do
+    case Ritmica.Bookings.create_booking_category(
+           ctx.actor,
+           ctx.organization.id,
+           f["category_name"] || ""
+         ) do
       {:ok, name} ->
         socket
         |> assign(categories: Enum.uniq(socket.assigns.categories ++ [name]), error: nil)
@@ -185,11 +190,14 @@ defmodule RitmicaWeb.NewJournalEntry do
   defp dispatch("save-series-template", _, socket) do
     %{context: ctx, form: f} = socket.assigns
 
-    case BookingSeries.save_template(ctx.actor, ctx.organization.id, ctx.branch.id, f) do
+    case Ritmica.Bookings.save_booking_template(ctx.actor, ctx.organization.id, ctx.branch.id, f) do
       {:ok, template} ->
         socket
         |> assign(
-          templates: rows(BookingSeries.templates(ctx.actor, ctx.organization.id, ctx.branch.id)),
+          templates:
+            rows(
+              Ritmica.Bookings.booking_templates(ctx.actor, ctx.organization.id, ctx.branch.id)
+            ),
           error: nil
         )
         |> put_form("series_template", to_string(template.id))
@@ -242,7 +250,7 @@ defmodule RitmicaWeb.NewJournalEntry do
          _,
          %{assigns: %{deleting: true, initial: %{"reservation_id" => id}, context: ctx}} = socket
        ) do
-    case Ritmica.Scheduling.BookingReservations.cancel(
+    case Ritmica.Bookings.cancel_reservation(
            ctx.actor,
            ctx.organization.id,
            ctx.branch.id,
@@ -364,78 +372,15 @@ defmodule RitmicaWeb.NewJournalEntry do
           editor_fields: opts
         })
 
-      case Ritmica.Repo.transaction(fn ->
-             with {:ok, customer} <- customer_id(ctx, form, key),
-                  {:ok, ids} <-
-                    with_picked(ctx, customer, fn id ->
-                      write_booking(ctx, key, id, req, form, revision, reservation)
-                    end) do
-               hd(ids)
-             else
-               {:error, reason} -> Ritmica.Repo.rollback(reason)
-             end
-           end) do
-        {:ok, id} -> {:ok, id, nil}
-        error -> error
+      with {:ok, input} <- customer_input(ctx, form),
+           context = Map.take(ctx, [:actor, :organization, :branch, :visit]),
+           {:ok, id} <-
+             Bookings.save_journal_entry(context, input, key, req, form, revision, reservation)
+             |> CustomerPicker.result() do
+        {:ok, id, nil}
       end
     end
   end
-
-  defp with_picked(%{picked: %{id: id} = picked} = ctx, id, fun),
-    do:
-      Ritmica.Customers.with_selection(ctx.actor, ctx.organization.id, ctx.branch.id, picked, fun)
-
-  defp with_picked(_, id, fun), do: fun.(id)
-
-  defp write_booking(ctx, key, customer, req, form, revision, reservation) do
-    org = ctx.organization.id
-
-    with {:ok, [base | repeats]} <- BookingSeries.requests(ctx.branch, req, form) do
-      cond do
-        ctx.visit || reservation ->
-          with {:ok, [id]} <- save_base(ctx, key, customer, base, revision, reservation),
-               {:ok, _} <- save_repeats(ctx, key, customer, repeats),
-               do: {:ok, [id]}
-
-        true ->
-          BookingEditor.create(ctx.actor, org, key, customer, [base | repeats])
-      end
-    end
-  end
-
-  defp save_base(ctx, key, customer, req, revision, reservation) do
-    cond do
-      ctx.visit ->
-        BookingEditor.update(
-          ctx.actor,
-          ctx.organization.id,
-          key,
-          ctx.visit.id,
-          revision,
-          customer,
-          req
-        )
-
-      reservation ->
-        Ritmica.Scheduling.BookingReservations.convert(
-          ctx.actor,
-          ctx.organization.id,
-          ctx.branch.id,
-          reservation,
-          key,
-          customer,
-          req
-        )
-
-      true ->
-        BookingEditor.create(ctx.actor, ctx.organization.id, key, customer, [req])
-    end
-  end
-
-  defp save_repeats(_, _, _, []), do: {:ok, []}
-
-  defp save_repeats(ctx, key, customer, repeats),
-    do: BookingEditor.create(ctx.actor, ctx.organization.id, key <> "-repeats", customer, repeats)
 
   defp series_start_day(form) do
     value = if form["series_day"] in [nil, ""], do: form["day"], else: form["series_day"]
@@ -448,24 +393,16 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp customer_id(ctx, form, key) do
+  defp customer_input(ctx, form) do
     if form["customer"] in [nil, ""] do
-      values =
-        if Map.has_key?(form, "first_name"),
-          do: CustomerPicker.normalize(form),
-          else: CustomerPicker.normalize(Map.put(form, "first_name", form["name"]))
-
-      with {:ok, customer} <-
-             CustomerPicker.create_customer(
-               ctx.actor,
-               ctx.organization.id,
-               ctx.branch.id,
-               values,
-               key
-             ),
-           do: {:ok, customer.id}
+      {:ok, CustomerPicker.new_input(Map.put_new(form, "first_name", form["name"]))}
     else
-      positive_id(form["customer"])
+      with {:ok, id} <- positive_id(form["customer"]) do
+        case ctx.picked do
+          %{id: ^id} = picked -> {:ok, {:selected, picked}}
+          _ -> {:ok, {:existing, id}}
+        end
+      end
     end
   end
 
@@ -581,17 +518,23 @@ defmodule RitmicaWeb.NewJournalEntry do
       consent: v && consent?(ctx, client.id),
       history:
         if(v,
-          do: rows(Journal.editor_history(ctx.actor, ctx.organization.id, v.id, {:page, 1})),
+          do:
+            rows(
+              Ritmica.Scheduling.editor_history(ctx.actor, ctx.organization.id, v.id, {:page, 1})
+            ),
           else: []
         ),
       templates:
         if(mode == "book",
-          do: rows(BookingSeries.templates(ctx.actor, ctx.organization.id, ctx.branch.id)),
+          do:
+            rows(
+              Ritmica.Bookings.booking_templates(ctx.actor, ctx.organization.id, ctx.branch.id)
+            ),
           else: []
         ),
       categories:
         if(mode == "book",
-          do: rows(BookingEditor.categories(ctx.actor, ctx.organization.id)),
+          do: rows(Ritmica.Bookings.booking_categories(ctx.actor, ctx.organization.id)),
           else: []
         ),
       service_categories:

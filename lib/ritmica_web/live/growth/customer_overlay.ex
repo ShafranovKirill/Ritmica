@@ -2,7 +2,6 @@ defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
   @moduledoc "An independent customer drawer over the current CRM list and its filters."
   alias RitmicaWeb.{AdminFields, GrowthLive, PageTrail}
   alias RitmicaWeb.OperationsLive.CustomerCard
-  alias Ritmica.Scheduling.Journal
 
   @card_keys ~w(client client_branch tab before entries_page source_ref)
   @sources ~w(categories segments funnel bonuses loyalty campaigns)
@@ -60,7 +59,7 @@ defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
          {:ok, details} <- CustomerCard.load(base, actor, card),
          {:ok, people} <-
            if(card["tab"] == "edit",
-             do: Journal.performers(actor, data.org.id, branch_id),
+             do: Ritmica.Scheduling.journal_performers(actor, data.org.id, branch_id),
              else: {:ok, []}
            ) do
       {:ok, base |> Map.merge(details) |> Map.put(:people, people)}

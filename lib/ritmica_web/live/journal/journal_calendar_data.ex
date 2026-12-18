@@ -2,7 +2,6 @@ defmodule RitmicaWeb.JournalCalendarData do
   @moduledoc "Преобразует данные журнала в события календаря до группировки по пространствам."
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.JournalComponents
-  alias Ritmica.Scheduling.Journal
   alias RitmicaWeb.GroupsLive
 
   def build(_, %{role: :performer}, _, _, _, %{windows_mode: false}, _),
@@ -267,7 +266,7 @@ defmodule RitmicaWeb.JournalCalendarData do
     do: {:ok, %{people: [], windows: [], working_windows: [], breaks: []}}
 
   defp calendar_windows(actor, org, branch, day, view, filters),
-    do: Journal.free_windows(actor, org.id, branch.id, day, period_size(view), filters)
+    do: Ritmica.Scheduling.free_windows(actor, org.id, branch.id, day, period_size(view), filters)
 
   # EventCalendar receives branch wall time on a UTC axis. The server resolves new
   # local selections against the IANA zone and offers distinct offsets at DST folds.

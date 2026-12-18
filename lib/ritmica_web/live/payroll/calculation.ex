@@ -89,7 +89,7 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
   defp calculate(state, actor, context, draft) do
     with {:ok, start, stop} <- dates(draft),
          {:ok, performers} <-
-           Ritmica.Scheduling.Journal.performers(
+           Ritmica.Scheduling.journal_performers(
              actor,
              context.org.id,
              context.branch.id,

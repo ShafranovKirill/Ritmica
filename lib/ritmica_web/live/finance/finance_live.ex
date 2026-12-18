@@ -9,7 +9,6 @@ defmodule RitmicaWeb.FinanceLive do
   alias Ritmica.{Payments, Registries}
   alias RitmicaWeb.FinanceLive.{Issue, Ledger, RefundForm}
   alias RitmicaWeb.NetworkWorkspace
-  alias Ritmica.Payments.Fiscal
   alias Ritmica.Scheduling.Calendar
 
   defp localized_finance(),
@@ -419,7 +418,7 @@ defmodule RitmicaWeb.FinanceLive do
     type = if section == :passes, do: :pass, else: :certificate
 
     with record when is_integer(record) <- id(raw),
-         {:ok, item} <- Payments.BenefitCard.get(actor, org, branch, type, record) do
+         {:ok, item} <- Payments.benefit_card(actor, org, branch, type, record) do
       if params["tab"] == "history" do
         module = if type == :pass, do: Passes, else: Certificates
 
@@ -512,16 +511,7 @@ defmodule RitmicaWeb.FinanceLive do
     write(
       socket,
       values,
-      Access.run_in_block(
-        socket.assigns.actor,
-        org.id,
-        :member,
-        :payments,
-        fn _ ->
-          Fiscal.register_manual(socket.assigns.actor, org.id, receipt, values["number"])
-        end,
-        "FOR NO KEY UPDATE"
-      )
+      Payments.register_receipt(socket.assigns.actor, org.id, receipt, values["number"])
     )
   end
 

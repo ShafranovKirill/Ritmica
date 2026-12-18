@@ -783,4 +783,14 @@ defmodule Ritmica.SiteAddresses do
   def status_label(:verified), do: gettext("Подтверждено")
   def status_label(:failed), do: gettext("Проверка не пройдена")
   def status_label(_), do: gettext("Ожидает проверки")
+
+  defdelegate request_permanent_check(actor, org, scope),
+    to: Ritmica.SiteAddresses.PermanentCheck,
+    as: :request
+
+  defdelegate permanent_summary(actor, org, scope),
+    to: Ritmica.SiteAddresses.PermanentCheck,
+    as: :summary
+
+  defdelegate probe_permanent(host, nonce), to: Ritmica.SiteAddresses.PermanentCheck, as: :probe
 end

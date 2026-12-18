@@ -813,4 +813,30 @@ defmodule Ritmica.Organizations do
       {:ok, organization}
     end
   end
+
+  defdelegate start_onboarding(actor), to: Ritmica.Organizations.Onboarding, as: :start
+  defdelegate onboarding(actor, id), to: Ritmica.Organizations.Onboarding, as: :get
+
+  defdelegate save_wizard(actor, id, revision, step, direction, attrs),
+    to: Ritmica.Organizations.Onboarding,
+    as: :save_wizard
+
+  defdelegate finish_wizard(actor, id, revision, attrs, password),
+    to: Ritmica.Organizations.Onboarding,
+    as: :finish_wizard
+
+  defdelegate finish_setup(actor, org, revision, attrs),
+    to: Ritmica.Organizations.OwnerSetup,
+    as: :finish
+
+  defdelegate save_owner_setup(actor, org, revision, attrs),
+    to: Ritmica.Organizations.OwnerSetup,
+    as: :operator_save
+
+  defdelegate owner_details(actor, org),
+    to: Ritmica.Organizations.OwnerSetup,
+    as: :operator_details
+
+  defdelegate owner_setup(actor, org), to: Ritmica.Organizations.OwnerSetup, as: :get
+  defdelegate setup_progress(actor, org), to: Ritmica.Organizations.OwnerSetup, as: :progress
 end
