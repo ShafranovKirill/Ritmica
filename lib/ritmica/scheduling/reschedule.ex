@@ -17,8 +17,7 @@ defmodule Ritmica.Scheduling.Reschedule do
   import Ritmica.Scheduling.BookingTransition,
     only: [can_change: 4, change_status: 3, confirm_active: 1]
 
-  alias Ritmica.{Access, Certificates, Passes, Repo}
-  alias Ritmica.Payments.Refunds
+  alias Ritmica.{Access, Certificates, Passes, Payments, Repo}
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Event}
 
@@ -96,7 +95,7 @@ defmodule Ritmica.Scheduling.Reschedule do
                    ]
                  ),
                replacement = Repo.get!(Booking, id),
-               :ok <- Refunds.move(original, replacement),
+               :ok <- Payments.move(original, replacement),
                :ok <- Passes.move(original, replacement),
                :ok <- Certificates.move(original, replacement),
                :ok <- Event.record_reschedule(original, replacement, identity(scope)) do
@@ -117,7 +116,7 @@ defmodule Ritmica.Scheduling.Reschedule do
 
   defp allow_customer_change(member, original, id) do
     with {:ok, _} <- Ritmica.Customers.scoped_customer(member, id) do
-      if Refunds.allocation(original.id) || Passes.covered?(original.id) ||
+      if Payments.allocation(original.id) || Passes.covered?(original.id) ||
            Certificates.credit(original.id) > 0,
          do: {:error, :payment_adjustment_required},
          else: :ok

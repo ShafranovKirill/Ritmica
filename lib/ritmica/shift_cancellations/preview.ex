@@ -5,18 +5,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
   alias Ritmica.{Access, Payments, Repo, Scheduling}
   alias Ritmica.Identity.Membership
 
-  alias Ritmica.Payments.{
-    Attempt,
-    Certificate,
-    CertificateEntry,
-    Refund,
-    Refunds,
-    Share,
-    ShiftCancellation,
-    ShiftItem,
-    Visit
-  }
-
+  alias Ritmica.Payments.{ShiftItem, ShiftCancellation}
   alias Ritmica.Scheduling.{Booking, Calendar, Scope, Session}
 
   def session_closing?(id), do: Repo.exists?(from(i in ShiftItem, where: i.session_id == ^id))
@@ -141,30 +130,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
       end)
       |> Repo.all()
 
-    allocations =
-      Enum.flat_map(bookings, fn booking ->
-        case Refunds.allocation(booking.id) do
-          nil -> []
-          {share, attempt} -> [{booking.id, share, attempt, Refunds.remaining(attempt, share)}]
-        end
-      end)
-
-    linked_ids =
-      for {_, _, %{kind: :reserve, status: status, id: id}, _} <- allocations,
-          status in [:pending, :review],
-          do: id
-
-    linked =
-      Repo.all(
-        from(s in Share,
-          join: b in Booking,
-          on: b.id == s.booking_id,
-          where: s.active and s.attempt_id in ^linked_ids and b.payment_hold,
-          select: {b.id, b.branch_id},
-          order_by: b.id
-        )
-      )
-
+    {allocations, linked} = Payments.shift_allocations(Enum.map(bookings, & &1.id))
     obligations = obligations(branch.organization_id, Enum.map(bookings, & &1.id))
 
     %{
@@ -230,73 +196,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
     }
   end
 
-  def obligations(org, ids) do
-    payments =
-      Repo.all(
-        from(s in Share,
-          join: a in Attempt,
-          on: a.id == s.attempt_id,
-          left_join: r in Refund,
-          on: r.share_id == s.id or (r.attempt_id == a.id and is_nil(r.share_id)),
-          where: s.organization_id == ^org and s.booking_id in ^ids,
-          order_by: [s.booking_id, s.id, r.id],
-          select:
-            {s.booking_id, s.amount_minor, a.currency, a.status, r.id, r.amount_minor, r.status}
-        )
-      )
-
-    visits =
-      Repo.all(
-        from(v in Visit,
-          where: v.organization_id == ^org and v.booking_id in ^ids,
-          order_by: v.booking_id,
-          select: {v.booking_id, v.status}
-        )
-      )
-
-    certificates =
-      Repo.all(
-        from(e in CertificateEntry,
-          join: c in Certificate,
-          on: c.id == e.certificate_id and c.organization_id == e.organization_id,
-          where: e.organization_id == ^org and e.booking_id in ^ids,
-          group_by: [e.booking_id, e.certificate_id, c.currency],
-          order_by: [e.booking_id, e.certificate_id],
-          select: %{
-            "booking_id" => e.booking_id,
-            "currency" => c.currency,
-            "credit_minor" => type(0 - sum(e.delta_minor), :integer),
-            "restored_minor" =>
-              type(
-                coalesce(sum(e.delta_minor) |> filter(like(e.operation, "restore:%")), 0),
-                :integer
-              )
-          }
-        )
-      )
-
-    result = %{
-      "payments" =>
-        Enum.map(payments, fn {booking, amount, currency, status, refund, refund_amount,
-                               refund_status} ->
-          %{
-            "booking_id" => booking,
-            "amount_minor" => amount,
-            "currency" => currency,
-            "payment" => to_string(status),
-            "refund_id" => refund,
-            "refund_minor" => refund_amount,
-            "refund" => refund_status && to_string(refund_status)
-          }
-        end),
-      "visits" =>
-        Enum.map(visits, fn {booking, status} ->
-          %{"booking_id" => booking, "status" => to_string(status)}
-        end)
-    }
-
-    if certificates == [], do: result, else: Map.put(result, "certificates", certificates)
-  end
+  defdelegate obligations(org, ids), to: Payments
 
   def bulk_permission(member) do
     if Access.bulk_cancellation?(member), do: :ok, else: {:error, :forbidden}

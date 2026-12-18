@@ -8,7 +8,7 @@ defmodule Ritmica.Certificates do
   alias Ritmica.Organizations.Branch
   alias Ritmica.Payments.{Certificate, CertificateEntry, Refunds}
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.VisitFacts
 
   def issue(actor, org, key, customer_id, nominal, currency, attrs),
     do: create(:issue, actor, org, key, customer_id, nominal, currency, attrs)
@@ -146,7 +146,7 @@ defmodule Ritmica.Certificates do
     Payments.managed(actor, org, fn member ->
       with {:ok, certificate} <-
              Access.found(Repo.get_by(Certificate, organization_id: org, id: id)),
-           {:ok, booking} <- Journal.note_target(member, booking_id) do
+           {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
         Command.run(
           org,
           "certificate.redeem",
@@ -449,12 +449,12 @@ defmodule Ritmica.Certificates do
          (card.policy["branch_ids"] == [] or branch in card.policy["branch_ids"]))
   end
 
-  defp applies?(%Certificate{policy: policy} = card, %Booking{} = booking) do
+  defp applies?(%Certificate{policy: policy} = card, booking) do
     expiry = policy["expires_on"]
     branch = Repo.get!(Branch, booking.branch_id)
 
     today =
-      Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
+      VisitFacts.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
 
     applies_at_branch?(card, booking.branch_id) and (is_nil(expiry) or today <= expiry) and
       (policy["branch_ids"] == [] or booking.branch_id in policy["branch_ids"]) and

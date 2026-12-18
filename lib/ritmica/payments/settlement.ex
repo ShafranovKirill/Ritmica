@@ -6,7 +6,7 @@ defmodule Ritmica.Payments.Settlement do
 
   alias Ritmica.{Passes, Repo}
   alias Ritmica.Payments.{Attempt, Fiscal, Queries, Refunds, Share, Store, Transaction, YooKassa}
-  alias Ritmica.Scheduling.{Booking, PaymentHold}
+  alias Ritmica.VisitFacts
 
   @doc false
   def settle(attempt, payload) do
@@ -83,7 +83,7 @@ defmodule Ritmica.Payments.Settlement do
 
   @doc false
   def release(%Attempt{released_at: nil} = attempt, now) do
-    with :ok <- PaymentHold.finish(booking_ids(attempt), :release),
+    with :ok <- VisitFacts.finish_hold(booking_ids(attempt), :release),
          {:ok, updated} <- Repo.update(change(attempt, released_at: now)) do
       Repo.update_all(from(s in Share, where: s.attempt_id == ^attempt.id), set: [active: false])
       {:ok, updated}
@@ -106,7 +106,7 @@ defmodule Ritmica.Payments.Settlement do
   end
 
   defp fulfill(%Attempt{kind: :reserve} = attempt),
-    do: PaymentHold.finish(booking_ids(attempt), :confirm)
+    do: VisitFacts.finish_hold(booking_ids(attempt), :confirm)
 
   defp fulfill(%Attempt{kind: :package} = attempt), do: Passes.fulfill_sale(attempt)
   defp fulfill(attempt), do: Refunds.settle_cancelled_link(attempt)
@@ -116,7 +116,7 @@ defmodule Ritmica.Payments.Settlement do
   defp any_started?(attempt, now) do
     Repo.exists?(
       from(s in Share,
-        join: b in Booking,
+        join: b in subquery(VisitFacts.bookings()),
         on: b.id == s.booking_id,
         where: s.attempt_id == ^attempt.id and b.starts_at <= ^now
       )

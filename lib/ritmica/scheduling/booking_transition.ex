@@ -14,9 +14,8 @@ defmodule Ritmica.Scheduling.BookingTransition do
       with_revision: 2
     ]
 
-  alias Ritmica.{Access, Blocks, Certificates, Passes, Repo}
+  alias Ritmica.{Access, Blocks, Certificates, Passes, Payments, Repo}
   alias Ritmica.Identity.Membership
-  alias Ritmica.Payments.Refunds
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Calendar, Event, Occupancy, Projection, Scope}
 
@@ -115,7 +114,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
   def funding_transition(booking, status, initiative, actor, reason) do
     with :ok <- Passes.transition(booking, status, initiative, actor),
          :ok <- Certificates.transition(booking, status, initiative, actor),
-         do: Refunds.transition(booking, status, initiative, actor, reason)
+         do: Payments.transition(booking, status, initiative, actor, reason)
   end
 
   def confirm_active(%Booking{status: :confirmed, payment_hold: false}), do: :ok
@@ -151,7 +150,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
       pass = Passes.covered?(booking.id)
 
       funded =
-        Refunds.funded?(booking.id) or pass or
+        Payments.funded?(booking.id) or pass or
           Certificates.credit(booking.id) > 0
 
       can_move =

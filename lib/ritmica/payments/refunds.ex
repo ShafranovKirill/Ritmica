@@ -14,19 +14,19 @@ defmodule Ritmica.Payments.Refunds do
     Refund,
     Share,
     Transaction,
-    Worker,
+    Jobs,
     YooKassa
   }
 
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Event, Journal}
+  alias Ritmica.VisitFacts
 
   def decide(actor, org, key, booking_id, amount, reason)
       when is_integer(amount) and amount >= 0 and is_binary(reason) do
     Transaction.managed(actor, org, fn member ->
       with true <- member.role == :owner or member.refund_payments,
            true <- valid_reason?(reason),
-           {:ok, booking} <- Journal.note_target(member, booking_id),
+           {:ok, booking} <- VisitFacts.note_target(member, booking_id),
            {%Share{} = share, %Attempt{status: :succeeded} = attempt} <- allocation(booking.id) do
         Command.run(
           org,
@@ -169,7 +169,7 @@ defmodule Ritmica.Payments.Refunds do
     Enum.reduce_while(Queries.shares(attempt), :ok, fn share, :ok ->
       case Repo.get_by(Decision, share_id: share.id) do
         nil ->
-          booking = Repo.get!(Booking, share.booking_id)
+          booking = VisitFacts.booking!(share.booking_id)
 
           result =
             if booking.status == :completed,
@@ -238,7 +238,7 @@ defmodule Ritmica.Payments.Refunds do
           if attempt.kind == :cash do
             succeed(refund, attempt)
           else
-            with {:ok, _} <- Worker.enqueue(:refund, refund.id, attempt.organization_id, []),
+            with {:ok, _} <- Jobs.enqueue(:refund, refund.id, attempt.organization_id, []),
                  do: {:ok, refund}
           end
         end
@@ -304,14 +304,12 @@ defmodule Ritmica.Payments.Refunds do
     allocations = refund_allocations(refund, shares)
 
     Enum.reduce_while(shares, :ok, fn share, :ok ->
-      booking = Repo.get!(Booking, share.booking_id)
+      booking = VisitFacts.booking!(share.booking_id)
 
-      case Event.record(
+      case VisitFacts.refund_event(
              booking,
-             {:staff, refund.actor_id},
+             refund.actor_id,
              kind,
-             nil,
-             nil,
              refund.id,
              Map.fetch!(allocations, share.id)
            ) do
@@ -379,7 +377,7 @@ defmodule Ritmica.Payments.Refunds do
   def release_session_holds(org, session_id) do
     attempts =
       Repo.all(
-        from(b in Booking,
+        from(b in subquery(VisitFacts.bookings()),
           join: s in Share,
           on: s.booking_id == b.id and s.active,
           join: a in Attempt,

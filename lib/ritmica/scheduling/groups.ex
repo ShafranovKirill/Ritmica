@@ -1117,7 +1117,7 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   defp booking_payment_status(booking) do
-    due = Ritmica.Payments.Balance.current(booking, [])
+    due = Ritmica.Payments.current_balance(booking, [])
 
     cond do
       booking.price_minor == 0 -> :free

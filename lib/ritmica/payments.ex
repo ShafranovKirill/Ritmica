@@ -3,24 +3,32 @@ defmodule Ritmica.Payments do
   import Ecto.Query
   import Ritmica.Payments.Queries, only: [view: 1]
 
-  alias Ritmica.{Access, Blocks, Certificates, OrganizationStorage, Passes, Publication, Repo}
+  alias Ritmica.{Access, Blocks, Certificates, OrganizationStorage, Passes, Repo}
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.VisitFacts
 
   alias Ritmica.Payments.{
     Attempt,
-    Inbox,
+    Attempts,
     Route,
     Policy,
-    Provider,
     Queries,
     Share,
-    Worker,
     Settlement,
     Settings,
     Transaction
   }
 
+  defdelegate process_job(org, args), to: Ritmica.Payments.Processing, as: :perform_scoped
+  defdelegate enqueue(kind, id, org, opts), to: Ritmica.Payments.Jobs
+  defdelegate webhook(token, payload), to: Ritmica.Payments.Webhook
+  defdelegate record_certificate_payment(card), to: Attempts
+
+  defdelegate registry_query(member, kind, branch, status),
+    to: Ritmica.Registries.Finance,
+    as: :query
+
+  defdelegate sync_service_prepayment(actor, org, id, required), to: Settings
   defdelegate connect_store(actor, org, account, key, mode, receipt), to: Settings
   defdelegate change_store_active(actor, org, id, active), to: Settings
   defdelegate register_store(operator, org, attrs), to: Settings
@@ -42,7 +50,7 @@ defmodule Ritmica.Payments do
     {online, offline} =
       Enum.split_with(
         bookings,
-        &Ritmica.Catalog.Service.online_allowed?(&1.terms["payment_modes"])
+        &Ritmica.Catalog.online_allowed?(&1.terms["payment_modes"])
       )
 
     cond do
@@ -74,7 +82,8 @@ defmodule Ritmica.Payments do
           else: {:ok, false}
 
       [id] ->
-        with {:ok, _} <- new_attempt(organization_id, bookings, :reserve, id, nil, policies),
+        with {:ok, _} <-
+               Attempts.new_attempt(organization_id, bookings, :reserve, id, nil, policies),
              do: {:ok, true}
 
       _ ->
@@ -149,7 +158,7 @@ defmodule Ritmica.Payments do
       from(a in Attempt,
         join: share in Share,
         on: share.attempt_id == a.id and share.organization_id == a.organization_id,
-        join: booking in Ritmica.Scheduling.Booking,
+        join: booking in subquery(VisitFacts.bookings()),
         on: booking.id == share.booking_id and booking.organization_id == a.organization_id,
         join: page in Ritmica.Publication.Page,
         on:
@@ -185,7 +194,7 @@ defmodule Ritmica.Payments do
         key,
         {actor, booking_ids, store_id},
         fn ->
-          with {:ok, bookings} <- scoped_bookings(member, booking_ids),
+          with {:ok, bookings} <- VisitFacts.lock_for_payment(member, booking_ids),
                true <-
                  Enum.all?(
                    bookings,
@@ -200,7 +209,7 @@ defmodule Ritmica.Payments do
                  end),
                :ok <- no_charge(bookings),
                {:ok, attempt} <-
-                 new_attempt(
+                 Attempts.new_attempt(
                    org,
                    bookings,
                    kind,
@@ -223,7 +232,8 @@ defmodule Ritmica.Payments do
         {:ok, [id]} ->
           attempt = Repo.get!(Attempt, id)
 
-          with {:ok, _} <- scoped_bookings(member, Enum.map(shares(attempt), & &1.booking_id)),
+          with {:ok, _} <-
+                 VisitFacts.lock_for_payment(member, Enum.map(shares(attempt), & &1.booking_id)),
                do: {:ok, view(attempt)}
 
         error ->
@@ -248,7 +258,7 @@ defmodule Ritmica.Payments do
                {:ok, terms} <- Passes.terms(org, terms),
                :ok <- Ritmica.Payments.PassRenewals.validate(org, customer.id, terms),
                {:ok, attempt} <-
-                 insert_attempt(
+                 Attempts.insert_attempt(
                    org,
                    customer.id,
                    :package,
@@ -282,28 +292,6 @@ defmodule Ritmica.Payments do
   defdelegate journal(actor, org, branch_id), to: Queries
   defdelegate journal(actor, org, branch_id, filters), to: Queries
 
-  def webhook(token, payload) do
-    with {:ok, route} <- Settings.webhook_route(token),
-         {:ok, event} <- Provider.adapter(route).event(payload) do
-      Repo.transact(fn ->
-        now = DateTime.utc_now()
-
-        row =
-          Map.merge(event, %{
-            store_id: route.store_id,
-            organization_id: route.organization_id,
-            inserted_at: now,
-            updated_at: now
-          })
-
-        case Repo.insert_all(Inbox, [row], on_conflict: :nothing, returning: [:id]) do
-          {1, [inbox]} -> Worker.enqueue(:inbox, inbox.id, route.organization_id, [])
-          {0, []} -> {:ok, :duplicate}
-        end
-      end)
-    end
-  end
-
   defp in_organization(organization_id, callback) do
     OrganizationStorage.for_organization(organization_id, fn context ->
       Repo.with_organization(context, fn ->
@@ -320,182 +308,6 @@ defmodule Ritmica.Payments do
   defdelegate expire(attempt), to: Settlement
   defdelegate release(attempt, now), to: Settlement
 
-  defp new_attempt(org, bookings, kind, store_id, actor, policies) do
-    if kind in [:link, :cash] do
-      bookings =
-        Enum.map(bookings, &%{&1 | price_minor: &1.price_minor - Certificates.credit(&1.id)})
-
-      persist_attempt(org, bookings, kind, store_id, actor, policies)
-    else
-      persist_attempt(org, bookings, kind, store_id, actor, policies)
-    end
-  end
-
-  defp persist_attempt(org, bookings, kind, store_id, actor, policies) do
-    amount = Enum.sum(Enum.map(bookings, & &1.price_minor))
-    currency = hd(bookings).currency
-    customer = hd(bookings).customer_id
-    positive = Enum.filter(Enum.zip(bookings, policies), fn {b, _} -> b.price_minor > 0 end)
-
-    with :ok <- enabled(org),
-         true <-
-           amount in 1..999_999_999_999 and
-             Enum.all?(
-               bookings,
-               &(&1.currency == currency and
-                   Ritmica.Customers.same_person?(org, &1.customer_id, customer))
-             ) and
-             (kind == :cash or currency == "RUB"),
-         {:ok, store} <- charge_store(org, kind, store_id),
-         :ok <- check_seller(store, policies),
-         {:ok, attempt} <-
-           insert_attempt(org, customer, kind, store, actor, amount, currency, nil),
-         :ok <-
-           allocate(
-             attempt,
-             if(kind == :reserve, do: Enum.zip(bookings, policies), else: positive)
-           ),
-         {:ok, attempt} <- finish_new(attempt) do
-      {:ok, attempt}
-    else
-      false -> {:error, :invalid_payment_total}
-      error -> error
-    end
-  end
-
-  @doc false
-  def record_certificate_payment(%Ritmica.Payments.Certificate{id: id, organization_id: org}) do
-    with true <- Repo.in_transaction?() and Repo.organization_id() == org,
-         %{policy: %{"issuance" => "sell"}} = card <-
-           Repo.one(
-             from(c in Ritmica.Payments.Certificate,
-               where: c.id == ^id and c.organization_id == ^org,
-               lock: "FOR UPDATE"
-             )
-           ) do
-      existing =
-        Repo.one(
-          from(a in Attempt,
-            where:
-              a.organization_id == ^org and a.kind == :cash and
-                fragment(
-                  "? @> ?",
-                  a.package_terms,
-                  type(^%{"certificate_id" => id, "product" => "certificate"}, :map)
-                )
-          )
-        )
-
-      if existing, do: {:ok, existing}, else: insert_certificate_payment(card)
-    else
-      _ -> {:error, :invalid_certificate_sale}
-    end
-  end
-
-  defp insert_certificate_payment(card) do
-    terms = %{
-      "product" => "certificate",
-      "certificate_id" => card.id,
-      "branch_id" => card.account_branch_id
-    }
-
-    with {:ok, attempt} <-
-           insert_attempt(
-             card.organization_id,
-             card.customer_id,
-             :cash,
-             nil,
-             card.actor_id,
-             card.nominal_minor,
-             card.currency,
-             terms
-           ),
-         do: Settlement.succeed(attempt)
-  end
-
-  defp insert_attempt(org, customer, kind, store, actor, amount, currency, terms) do
-    now = DateTime.utc_now()
-    reference = Ecto.UUID.generate()
-    expires = if kind == :reserve, do: DateTime.add(now, 10, :minute)
-    release = if expires, do: DateTime.add(expires, 5, :minute)
-
-    with {:ok, attempt} <-
-           Repo.insert(%Attempt{
-             organization_id: org,
-             store_id: store && store.id,
-             customer_id: customer,
-             actor_id: actor,
-             kind: kind,
-             status: :pending,
-             reference: reference,
-             amount_minor: amount,
-             currency: currency,
-             package_terms: terms,
-             expires_at: expires,
-             release_at: release,
-             return_url: if(store, do: Publication.base_url() <> "/payments/status/" <> reference)
-           }),
-         {:ok, _route} <-
-           Repo.insert(%Route{
-             reference: reference,
-             organization_id: org,
-             attempt_id: attempt.id,
-             store_id: store && store.id
-           }) do
-      {:ok, attempt}
-    end
-  end
-
-  defp allocate(attempt, pairs) do
-    now = DateTime.utc_now()
-
-    rows =
-      Enum.map(pairs, fn {booking, policy} ->
-        %{
-          organization_id: attempt.organization_id,
-          attempt_id: attempt.id,
-          booking_id: booking.id,
-          amount_minor: booking.price_minor,
-          policy: policy_snapshot(policy),
-          active: true,
-          inserted_at: now,
-          updated_at: now
-        }
-      end)
-
-    Repo.insert_all(Share, rows)
-    :ok
-  end
-
-  defp policy_snapshot(nil), do: %{"late_refund_percent" => 0, "no_show_refund_percent" => 0}
-
-  defp policy_snapshot(policy),
-    do: %{
-      "late_refund_percent" => policy.late_refund_percent,
-      "no_show_refund_percent" => policy.no_show_refund_percent
-    }
-
-  defp finish_new(%Attempt{kind: :cash} = attempt), do: Settlement.succeed(attempt)
-
-  defp finish_new(attempt) do
-    with {:ok, _} <- Worker.enqueue(:payment, attempt.id, attempt.organization_id, []),
-         {:ok, _} <- enqueue_deadlines(attempt),
-         do: {:ok, attempt}
-  end
-
-  defp enqueue_deadlines(%Attempt{kind: :reserve} = attempt) do
-    with {:ok, _} <-
-           Worker.enqueue(:payment, attempt.id, attempt.organization_id,
-             scheduled_at: attempt.expires_at
-           ),
-         do:
-           Worker.enqueue(:expire, attempt.id, attempt.organization_id,
-             scheduled_at: attempt.release_at
-           )
-  end
-
-  defp enqueue_deadlines(_), do: {:ok, :no_deadline}
-
   defdelegate cash_entry(attempt, refund), to: Transaction
 
   defdelegate shares(attempt), to: Queries
@@ -508,21 +320,6 @@ defmodule Ritmica.Payments do
        do: {:error, :already_charged},
        else: :ok
   end
-
-  defp check_seller(nil, _), do: :ok
-
-  defp check_seller(store, policies) do
-    if Enum.all?(policies, &(is_nil(&1) or &1.store_id == store.id)),
-      do: :ok,
-      else: {:error, :mixed_payment_requirements}
-  end
-
-  defp charge_store(_, :cash, nil), do: {:ok, nil}
-
-  defp charge_store(org, :reserve, id), do: Settings.checkout_store(org, id)
-  defp charge_store(org, :link, id), do: Settings.active_store(org, id)
-
-  defp charge_store(_, _, _), do: {:error, :invalid_store}
 
   defdelegate store(org, id), to: Settings
 
@@ -539,14 +336,6 @@ defmodule Ritmica.Payments do
   defdelegate managed(actor, org, action, fun), to: Transaction
   defdelegate managed(actor, org, fun), to: Transaction
   defdelegate transact(org, fun), to: Transaction
-
-  defp scoped_bookings(member, ids) do
-    bookings = Enum.map(ids, &Journal.note_target(member, &1))
-
-    if Enum.uniq(ids) == ids and Enum.all?(bookings, &match?({:ok, %Booking{}}, &1)),
-      do: {:ok, Enum.map(bookings, &elem(&1, 1))},
-      else: {:error, :not_found}
-  end
 
   def refund_operation(actor, org, branch, attempt, booking, key, amount, reason) do
     Access.run_in_block(
@@ -600,4 +389,22 @@ defmodule Ritmica.Payments do
   defdelegate renewal_options(actor, org, branch, customer, service),
     to: Ritmica.Payments.PassRenewals,
     as: :options
+
+  defdelegate allocation(booking_id), to: Ritmica.Payments.Refunds
+  defdelegate correct(state, booking, target, actor, reason), to: Ritmica.Payments.Refunds
+  defdelegate correction_state(booking_id), to: Ritmica.Payments.Refunds
+  defdelegate correction_available?(state), to: Ritmica.Payments.Refunds
+  defdelegate release_session_holds(org, session_id), to: Ritmica.Payments.Refunds
+  defdelegate funded?(booking_id), to: Ritmica.Payments.Refunds
+  defdelegate transition(booking, status, initiative, actor, reason), to: Ritmica.Payments.Refunds
+  defdelegate move(original, replacement), to: Ritmica.Payments.Refunds
+  defdelegate current_balance(booking, opts), to: Ritmica.Payments.Balance, as: :current
+  defdelegate payment_filter(query, status), to: Ritmica.Payments.VisitBalances
+
+  defdelegate with_participant_payments(rows, money?, benefits?),
+    to: Ritmica.Payments.VisitBalances
+
+  defdelegate visit_statuses(), to: Ritmica.Payments.VisitBalances
+  defdelegate obligations(org, ids), to: Ritmica.Payments.VisitBalances
+  defdelegate shift_allocations(ids), to: Ritmica.Payments.VisitBalances
 end

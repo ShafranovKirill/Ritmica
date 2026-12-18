@@ -4,7 +4,7 @@ defmodule Ritmica.Registries do
 
   alias Ritmica.{Access, Payroll, Repo}
   alias Ritmica.Identity.Invitation
-  alias Ritmica.Registries.{Finance, Growth, Operations}
+  alias Ritmica.Registries.{Growth, Operations}
 
   @optional %{
     segments: :crm,
@@ -222,30 +222,13 @@ defmodule Ritmica.Registries do
 
   defp query(member, kind, branch, status)
        when kind in [:payments, :receipts, :passes, :certificates],
-       do: Finance.query(member, kind, branch, status)
+       do: Ritmica.Payments.registry_query(member, kind, branch, status)
 
   defp query(member, kind, branch, status) when kind in [:segments, :campaigns, :advertising],
     do: Growth.query(member, kind, branch, status)
 
-  defp query(member, :payroll, branch, _) do
-    branches = branch_ids(member, branch)
-
-    from(s in Payroll,
-      where: s.organization_id == ^member.organization_id and s.branch_id in subquery(branches),
-      select:
-        map(s, [
-          :id,
-          :branch_id,
-          :performer_id,
-          :starts_on,
-          :ends_on,
-          :revision,
-          :currency,
-          :total_minor,
-          :inserted_at
-        ])
-    )
-  end
+  defp query(member, :payroll, branch, _),
+    do: Payroll.registry(member, branch_ids(member, branch))
 
   defp query(member, kind, branch, status)
        when kind in [:deliveries, :audit, :exchange, :waitlist],

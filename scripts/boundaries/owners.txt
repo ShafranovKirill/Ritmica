@@ -5,9 +5,10 @@ Identity Access Core Delivery
 Organizations Access Core Delivery Identity
 Catalog Access Core Organizations
 Customers Access Catalog Core Identity Organizations
-Visits Access Catalog Core Customers Delivery Identity Organizations
+VisitData Access Catalog Core Customers Delivery Identity Organizations
+Money Access Catalog Core Customers Delivery Identity VisitData
+Visits Access Catalog Core Customers Delivery Identity Organizations VisitData Money
 Setup Access Catalog Core Identity Organizations Visits
-Money Access Catalog Core Customers Delivery Identity Visits
 Publication Access Setup Catalog Core Identity Money Organizations
 Public Access Catalog Core Customers Identity Money Publication Visits
 Growth Access Core Customers Delivery

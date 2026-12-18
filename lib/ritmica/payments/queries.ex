@@ -16,15 +16,25 @@ defmodule Ritmica.Payments.Queries do
     Transaction
   }
 
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.VisitFacts
 
   def operation_details(actor, org, branch_id, attempt_id) when is_integer(attempt_id) do
     Access.run_in_block(actor, org, :finance, :payments, fn member ->
-      with {:ok, %{rows: [row]}} <-
-             Ritmica.Registries.list(actor, org, :payments, %{
-               branch_id: branch_id,
-               id: attempt_id
-             }),
+      with true <- member.role in [:owner, :admin] || {:error, :forbidden},
+           true <-
+             (attempt_id in 1..9_223_372_036_854_775_807 and
+                (is_nil(branch_id) or
+                   (is_integer(branch_id) and branch_id in 1..9_223_372_036_854_775_807))) ||
+               {:error, :invalid_filters},
+           {:ok, _} <- if(branch_id, do: Access.branch(member, branch_id), else: {:ok, nil}),
+           {:ok, row} <-
+             Access.found(
+               Repo.one(
+                 from(a in Ritmica.Registries.Finance.query(member, :payments, branch_id, nil),
+                   where: a.id == ^attempt_id
+                 )
+               )
+             ),
            {:ok, attempt} <- Access.found(Repo.get_by(Attempt, id: row.id, organization_id: org)) do
         relevant_shares =
           if attempt.released_at do
@@ -35,7 +45,7 @@ defmodule Ritmica.Payments.Queries do
 
         entries =
           for share <- relevant_shares,
-              {:ok, booking} <- [Journal.note_target(member, share.booking_id)],
+              {:ok, booking} <- [VisitFacts.note_target(member, share.booking_id)],
               booking.branch_id == branch_id do
             share_details(share)
           end
@@ -59,9 +69,6 @@ defmodule Ritmica.Payments.Queries do
              ),
            provider_id: if(all_shares, do: attempt.external_id)
          }}
-      else
-        {:ok, %{rows: []}} -> {:error, :not_found}
-        error -> error
       end
     end)
   end
@@ -98,7 +105,7 @@ defmodule Ritmica.Payments.Queries do
     result =
       Access.run_in_block(actor, org, :finance, :passes_and_gift_cards, fn member ->
         with true <- member.role in [:owner, :admin],
-             {:ok, booking} <- Journal.note_target(member, booking_id) do
+             {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
           {:ok, {Passes.candidates(booking), Certificates.candidates(booking)}}
         else
           false -> {:error, :forbidden}
@@ -114,7 +121,7 @@ defmodule Ritmica.Payments.Queries do
 
   def visit_finance(actor, org, booking_id) do
     Transaction.read_history(actor, org, fn member ->
-      with {:ok, booking} <- Journal.note_target(member, booking_id) do
+      with {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
         shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
 
         entries =
@@ -153,9 +160,9 @@ defmodule Ritmica.Payments.Queries do
 
   def booking_details(actor, org, booking_id) do
     Transaction.read_history(actor, org, fn member ->
-      with {:ok, booking} <- Journal.note_target(member, booking_id) do
+      with {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
         shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
-        visible = from(b in Journal.scoped_bookings(member), select: b.id)
+        visible = from(b in VisitFacts.scoped_bookings(member), select: b.id)
 
         entries =
           Enum.map(shares, fn share ->
@@ -310,7 +317,7 @@ defmodule Ritmica.Payments.Queries do
           not exists(
             from(s in Share,
               as: :share,
-              join: b in Booking,
+              join: b in subquery(VisitFacts.bookings()),
               on: b.id == s.booking_id,
               where:
                 s.attempt_id == parent_as(:entry).attempt_id and

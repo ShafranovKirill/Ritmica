@@ -3,14 +3,14 @@ defmodule Ritmica.Catalog.ServiceChange do
   alias Ritmica.{Catalog, Repo}
   alias Ritmica.Catalog.{Assignments, Category, Service}
 
-  def save(actor, org, previous, attrs, scope, rows) do
+  def save(actor, org, previous, attrs, scope, rows, sync_prepayment) do
     branch_id = scope[:branch_id]
 
     persist = fn ->
       Repo.transact(fn ->
         with {:ok, service} <- save_definition(actor, org, previous, attrs, scope, rows),
              {:ok, _} <- Ritmica.Catalog.ServiceStaff.save(actor, org, branch_id, service, rows),
-             :ok <- sync_prepayment(actor, org, previous, service) do
+             :ok <- sync_prepayment.(service) do
           {:ok, service}
         end
       end)
@@ -93,22 +93,6 @@ defmodule Ritmica.Catalog.ServiceChange do
   defp save_definition(actor, org, previous, attrs, scope, rows) do
     with :ok <- Ritmica.Catalog.ServiceStaff.lock_branches(actor, org, scope.branch_id, rows),
          do: persist_service(actor, org, previous, attrs, scope)
-  end
-
-  defp sync_prepayment(actor, org, previous, service) do
-    if service.prepayment_required != ((previous && previous.prepayment_required) || false) do
-      case Ritmica.Payments.Settings.sync_service_prepayment(
-             actor,
-             org,
-             service.id,
-             service.prepayment_required
-           ) do
-        {:ok, _} -> :ok
-        other -> other
-      end
-    else
-      :ok
-    end
   end
 
   defp persist_service(actor, org, service, %{"category_id" => "new"} = params, scope) do

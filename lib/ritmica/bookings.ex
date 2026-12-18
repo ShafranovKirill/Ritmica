@@ -4,9 +4,6 @@ defmodule Ritmica.Bookings do
   Public callers select a published organization by slug and supply guest contact data.
   All successful commands return the immutable list of affected booking IDs.
   """
-  import Ecto.Changeset
-  import Ecto.Query
-  import Ritmica.Scheduling.BookingTransition, only: [funding_transition: 5]
 
   import Ritmica.Scheduling.BookingAllocation,
     only: [create_all: 7, normalize_requests: 2]
@@ -24,7 +21,6 @@ defmodule Ritmica.Bookings do
     Scheduling
   }
 
-  alias Ritmica.Payments.Refunds
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Membership
 
@@ -34,13 +30,8 @@ defmodule Ritmica.Bookings do
     AttendanceCorrection,
     BookingTransition,
     Reschedule,
-    Booking,
-    Event,
-    Occupancy,
-    Projection,
     Recurrence,
-    Scope,
-    Session
+    Scope
   }
 
   def book(actor, org, key, customer_id, requests) do
@@ -144,95 +135,15 @@ defmodule Ritmica.Bookings do
     end)
   end
 
-  defp cancel_session_bookings(_, %Session{cancelled_at: timestamp}, _)
-       when not is_nil(timestamp),
-       do: {:error, :invalid_transition}
-
-  defp cancel_session_bookings(member, session, reason) do
-    org = member.organization_id
-
-    with {:ok, _} <- Scope.branch(member, org, session.branch_id),
-         [session] <- Session.lock_many(org, [session.id]),
-         {:ok, _} <- Repo.update(change(session, cancelled_at: DateTime.utc_now())),
-         :ok <- Refunds.release_session_holds(org, session.id) do
-      bookings =
-        Repo.all(
-          from(b in Booking,
-            where:
-              b.organization_id == ^org and b.session_id == ^session.id and b.status == :confirmed and
-                not b.payment_hold,
-            order_by: b.id,
-            lock: "FOR NO KEY UPDATE"
-          )
-        )
-
-      cancelled =
-        Enum.reduce_while(bookings, {:ok, []}, fn booking, {:ok, ids} ->
-          with {:ok, _} <- Repo.update(change(booking, status: :cancelled)),
-               :ok <- funding_transition(booking, :cancelled, :studio, member.account_id, reason),
-               {:ok, _} <- Event.record(booking, identity(member), :cancelled, reason) do
-            {:cont, {:ok, [booking.id | ids]}}
-          else
-            error -> {:halt, error}
-          end
-        end)
-
-      with {:ok, ids} <- cancelled,
-           :ok <- Projection.invalidate_spans([Occupancy.release(session.occupancy_id)]),
-           {:ok, _} <- Audit.record(member.account_id, org, "class_session.cancelled", session.id) do
-        {:ok, Enum.reverse(ids)}
-      end
-    end
-  end
-
   @doc false
-  def cancel_shift_item(row, %{session_id: id}) when is_integer(id) do
-    session =
-      Repo.get_by!(Session,
-        organization_id: row.organization_id,
-        branch_id: row.branch_id,
-        id: id
-      )
-
+  def cancel_shift_item(row, item) do
     member = %Membership{
       role: :owner,
       account_id: row.actor_id,
       organization_id: row.organization_id
     }
 
-    if session.cancelled_at do
-      :ok
-    else
-      with {:ok, _} <- cancel_session_bookings(member, session, row.reason || "shift_cancelled"),
-           do: :ok
-    end
-  end
-
-  def cancel_shift_item(row, %{booking_id: id}) do
-    booking =
-      Repo.get_by!(Booking,
-        organization_id: row.organization_id,
-        branch_id: row.branch_id,
-        id: id
-      )
-
-    case booking do
-      %Booking{status: :confirmed, payment_hold: true} ->
-        {_, attempt} = Refunds.allocation(booking.id)
-        with {:ok, _} <- Payments.release(attempt, DateTime.utc_now()), do: :ok
-
-      %Booking{status: :confirmed} ->
-        with {:ok, _} <- Repo.update(change(booking, status: :cancelled)),
-             :ok <-
-               funding_transition(booking, :cancelled, :studio, row.actor_id, "shift_cancelled"),
-             :ok <- Projection.invalidate_spans([Occupancy.release(booking.occupancy_id)]),
-             {:ok, _} <-
-               Event.record(booking, {:staff, row.actor_id}, :cancelled, "shift_cancelled"),
-             do: :ok
-
-      _ ->
-        :ok
-    end
+    Ritmica.ShiftCancellations.Item.cancel_shift_item(row, item, member)
   end
 
   defdelegate cancel(actor, org, key, booking_id, reason), to: BookingTransition

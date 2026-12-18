@@ -23,6 +23,7 @@ defmodule Ritmica.Payroll do
     field(:total_minor, :integer)
     field(:currency, :string)
     field(:adjustments, :map)
+    field(:current_activity, :map, virtual: true)
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -62,10 +63,42 @@ defmodule Ritmica.Payroll do
                  include_rule(items, rule),
                  total
                ) do
-          {:ok, statement}
+          {:ok,
+           %{
+             statement
+             | current_activity:
+                 current_activity(member, branch, performer.id, start, stop, currency)
+           }}
         end
       end,
       "FOR NO KEY UPDATE"
+    )
+  end
+
+  # Activity is informational. The agreed base and revision fingerprint stay manual.
+  defp current_activity(member, branch, performer, start, stop, currency) do
+    if member.role in [:owner, :admin] and Ritmica.Permissions.available?(member, :finance) and
+         Ritmica.Blocks.enabled?(member.organization_id, :payments) do
+      ids = Ritmica.VisitFacts.completed_ids(member, branch, performer, start, stop, currency)
+      %{completed: length(ids), paid_minor: Ritmica.Payments.VisitBalances.paid_minor(ids)}
+    end
+  end
+
+  def registry(member, branches) do
+    from(s in __MODULE__,
+      where: s.organization_id == ^member.organization_id and s.branch_id in subquery(branches),
+      select:
+        map(s, [
+          :id,
+          :branch_id,
+          :performer_id,
+          :starts_on,
+          :ends_on,
+          :revision,
+          :currency,
+          :total_minor,
+          :inserted_at
+        ])
     )
   end
 

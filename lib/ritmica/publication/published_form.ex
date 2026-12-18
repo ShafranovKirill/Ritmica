@@ -513,7 +513,7 @@ defmodule Ritmica.Publication.PublishedForm do
   def address_url(address, %Page{slug: slug}),
     do: String.replace_suffix(address, "/form", "/f/" <> slug)
 
-  def base_url, do: Application.get_env(:ritmica, :public_base_url, "https://ritmica.local")
+  defdelegate base_url(), to: Ritmica.PublicURL
 
   def canonical_host?(host) do
     host = String.downcase(host)

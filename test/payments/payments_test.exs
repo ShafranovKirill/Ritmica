@@ -72,6 +72,71 @@ defmodule Ritmica.PaymentsTest do
     %{s: s, trainer: trainer, store: store}
   end
 
+  test "payroll reads completed visits and payment facts without changing the manual base", %{
+    s: s,
+    trainer: trainer
+  } do
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll, :payments])
+
+    [id] = staff_book(s, trainer, "work", ~T[10:00:00])
+    {:ok, _} = Payments.charge(s.owner.id, s.org.id, "work-paid", [id], :cash)
+    move_time(id)
+    {:ok, _} = Bookings.complete(s.owner.id, s.org.id, "done", id, "served")
+    day = Ritmica.Scheduling.Calendar.local_date(Repo.get!(Booking, id).starts_at, s.branch)
+
+    record = fn ->
+      Ritmica.Payroll.record(
+        s.owner.id,
+        s.org.id,
+        s.branch.id,
+        trainer.id,
+        day,
+        day,
+        7000,
+        "RUB",
+        []
+      )
+    end
+
+    assert {:ok,
+            %{
+              id: statement,
+              total_minor: 7000,
+              current_activity: %{completed: 1, paid_minor: 150_000}
+            }} = record.()
+
+    assert {:ok, %{id: ^statement}} = record.()
+    assert Repo.aggregate(CashEntry, :count) == 1
+  end
+
+  test "missing checkout store rolls service changes back" do
+    s = studio("missing-checkout")
+    {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+
+    attrs = %{
+      "name" => "Changed",
+      "prepayment_required" => true,
+      "payment_modes" => ["online"],
+      "revision" => Repo.revision(s.service)
+    }
+
+    assert {:error, {:invalid_field, :prepayment_required}} =
+             Ritmica.ServiceCheckout.save_service(
+               s.owner.id,
+               s.org.id,
+               s.service,
+               attrs,
+               %{targets: [], staff_branches: []},
+               []
+             )
+
+    current = Repo.get!(Ritmica.Catalog.Service, s.service.id)
+    assert current.name == s.service.name
+    refute current.prepayment_required
+    refute Repo.get_by(Policy, organization_id: s.org.id, service_id: s.service.id)
+  end
+
   test "mandatory prepayment rejects onsite-only settings in either order",
        %{s: s, store: store} = ctx do
     update = fn modes ->

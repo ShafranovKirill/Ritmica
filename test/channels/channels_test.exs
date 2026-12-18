@@ -79,9 +79,21 @@ defmodule Ritmica.ChannelsTest do
       Kernel.send(self(), {:delivery, message})
 
       case Process.get(:delivery_result, :delivered) do
-        :delivered -> {:delivered, "message-1"}
-        :accepted -> {:accepted, "message-1"}
-        :unknown -> {:unknown, nil}
+        :delivered ->
+          {:delivered, "message-1"}
+
+        :accepted ->
+          {:accepted, "message-1"}
+
+        :uncertain ->
+          {:unknown, "message-1"}
+
+        :lost_response ->
+          Kernel.send(self(), {:provider_accepted, "message-1"})
+          exit(:lost_response)
+
+        :unknown ->
+          {:unknown, nil}
       end
     end
 
@@ -602,7 +614,11 @@ defmodule Ritmica.ChannelsTest do
       assert {:ok, _} = Notifications.configure(s.owner.id, s.org.id, :confirmed, channel, true)
     end
 
-    for {time, mode} <- [{~T[10:00:00], :unknown}, {~T[12:00:00], :accepted}] do
+    for {time, mode} <- [
+          {~T[10:00:00], :unknown},
+          {~T[12:00:00], :accepted},
+          {~T[14:00:00], :uncertain}
+        ] do
       Process.put(:delivery_result, mode)
       before = all_enqueued(worker: Worker)
 
@@ -622,13 +638,49 @@ defmodule Ritmica.ChannelsTest do
         assert Repo.get!(Delivery, sms.args["delivery_id"]).status == :unknown
       else
         assert {:snooze, 60} = Worker.perform(sms)
-        assert Repo.get!(Delivery, sms.args["delivery_id"]).status == :accepted
+
+        assert Repo.get!(Delivery, sms.args["delivery_id"]).status ==
+                 if(mode == :accepted, do: :accepted, else: :unknown)
       end
 
       assert_receive {:delivery, _}
       assert :ok = Worker.perform(sms)
+
+      if mode != :unknown,
+        do: assert(Repo.get!(Delivery, sms.args["delivery_id"]).status == :delivered)
+
       refute_receive {:delivery, _}, 20
     end
+  end
+
+  test "a lost receipt after provider acceptance cannot trigger a second SMS" do
+    s = studio("lost-receipt")
+    trainer = performer(s)
+    shift(s, trainer)
+    assert {:ok, _} = Notifications.configure(s.owner.id, s.org.id, :confirmed, :sms, true)
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "interrupted", s.customer.id, [
+               selection(s, moment(s, ~T[10:00:00]), trainer)
+             ])
+
+    assert [job] = all_enqueued(worker: Worker)
+    Process.put(:delivery_result, :lost_response)
+    assert catch_exit(Worker.perform(job)) == :lost_response
+    assert_receive {:delivery, _}
+    assert_receive {:provider_accepted, "message-1"}
+    delivery = Repo.get!(Delivery, job.args["delivery_id"])
+    assert delivery.status == :sending
+
+    Repo.update!(
+      Ecto.Changeset.change(delivery, updated_at: DateTime.add(DateTime.utc_now(), -31))
+    )
+
+    Process.delete(:delivery_result)
+    assert :ok = Worker.perform(job)
+    assert :ok = Worker.perform(job)
+    assert %{status: :unknown, provider_id: nil} = Repo.reload!(delivery)
+    refute_received {:delivery, _}
   end
 
   test "notification interrupted after claim recovers without a duplicate send" do

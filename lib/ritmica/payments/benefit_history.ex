@@ -1,7 +1,7 @@
 defmodule Ritmica.Payments.BenefitHistory do
   @moduledoc "Entry projection inside the authorized product read transaction."
   import Ecto.Query
-  alias Ritmica.{ListPage, Repo, Scheduling.Journal}
+  alias Ritmica.{ListPage, Repo, VisitFacts}
 
   def load(member, query, request) do
     {entries, info} =
@@ -21,7 +21,7 @@ defmodule Ritmica.Payments.BenefitHistory do
 
     Map.merge(info, %{
       entries: entries,
-      booking_branches: Journal.benefit_booking_branches(member, entries)
+      booking_branches: VisitFacts.benefit_booking_branches(member, entries)
     })
   end
 end

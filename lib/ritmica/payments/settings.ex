@@ -5,7 +5,7 @@ defmodule Ritmica.Payments.Settings do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Payments, Repo}
-  alias Ritmica.Catalog.Service
+  alias Ritmica.Catalog
   alias Ritmica.Payments.{Fiscal, Policy, Store, YooKassa}
 
   defmodule StoreRoute do
@@ -285,7 +285,7 @@ defmodule Ritmica.Payments.Settings do
         opts
       )
 
-      sync_service_flag(org, service_id, false, opts)
+      Catalog.sync_service_flag(org, service_id, false, opts)
       {:ok, :disabled}
     end)
   end
@@ -305,13 +305,13 @@ defmodule Ritmica.Payments.Settings do
          {:ok, service} <-
            Access.found(
              Repo.get_by(
-               Service.with_terms(from(s in Service, lock: "FOR NO KEY UPDATE")),
+               Catalog.checkout_services(org, :lock),
                [id: service_id, organization_id: org],
                opts
              )
            ),
          true <-
-           Service.online_allowed?(service.payment_modes) || {:error, :online_payment_required},
+           Catalog.online_allowed?(service.payment_modes) || {:error, :online_payment_required},
          {:ok, store} <- active_store(org, Map.get(attrs, :store_id), opts[:prefix]) do
       policy =
         Repo.get_by(Policy, [organization_id: org, service_id: service_id], opts) ||
@@ -338,24 +338,13 @@ defmodule Ritmica.Payments.Settings do
       |> Repo.insert_or_update(opts)
       |> case do
         {:ok, _} = result ->
-          sync_service_flag(org, service_id, true, opts)
+          Catalog.sync_service_flag(org, service_id, true, opts)
           result
 
         error ->
           error
       end
     end
-  end
-
-  defp sync_service_flag(org, service_id, required, opts) do
-    Repo.update_all(
-      from(s in Service,
-        where:
-          s.organization_id == ^org and s.id == ^service_id and s.prepayment_required != ^required
-      ),
-      [set: [prepayment_required: required, updated_at: DateTime.utc_now()]],
-      opts
-    )
   end
 
   def stores(actor, org, :staff) do
@@ -415,9 +404,7 @@ defmodule Ritmica.Payments.Settings do
          stores: store_rows(org, prefix),
          services:
            Repo.all(
-             Service.with_terms(
-               from(s in Service, where: s.organization_id == ^org, order_by: s.name)
-             ),
+             Catalog.checkout_services(org, :list),
              prefix: prefix
            ),
          policies: Repo.all(from(p in Policy, where: p.organization_id == ^org), prefix: prefix)
@@ -430,7 +417,7 @@ defmodule Ritmica.Payments.Settings do
       {:ok,
        Repo.all(
          from(p in Policy,
-           join: s in Service,
+           join: s in ^Catalog.checkout_services(org, :names),
            on: s.id == p.service_id and s.organization_id == p.organization_id,
            where: p.organization_id == ^org,
            order_by: s.name,

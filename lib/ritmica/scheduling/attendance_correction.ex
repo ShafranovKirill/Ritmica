@@ -10,7 +10,6 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
   import Ritmica.Scheduling.BookingTransition, only: [released_span: 3]
 
   alias Ritmica.{Certificates, Passes, Payments, Repo, Scheduling}
-  alias Ritmica.Payments.Refunds
 
   alias Ritmica.Command
 
@@ -58,7 +57,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
              target in [:confirmed, :completed, :no_show] do
     if valid_text?(reason, 255) and String.trim(reason) != "" do
       correction_scope(actor, org, id, fn member, booking ->
-        with :ok <- correction_payment_permission(member, Refunds.correction_state(id)) do
+        with :ok <- correction_payment_permission(member, Payments.correction_state(id)) do
           Command.run(
             org,
             "attendance_corrected",
@@ -108,9 +107,9 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
 
   defp correction_state(member, booking, target) do
     with :ok <- correction_transition(booking, target),
-         payment = Refunds.correction_state(booking.id),
+         payment = Payments.correction_state(booking.id),
          :ok <- correction_payment_permission(member, payment),
-         true <- Refunds.correction_available?(payment) do
+         true <- Payments.correction_available?(payment) do
       {:ok,
        %{
          payment: payment,
@@ -194,7 +193,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
          {:ok, corrected} <- Repo.update(change(booking, changes)),
          :ok <- Passes.correct(state.pass, booking, target, actor),
          :ok <- Certificates.correct(state.certificates, booking, target, actor),
-         :ok <- Refunds.correct(state.payment, corrected, target, actor, reason),
+         :ok <- Payments.correct(state.payment, corrected, target, actor, reason),
          :ok <- Projection.invalidate_spans(spans),
          {:ok, _} <-
            Event.record_edit(

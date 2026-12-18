@@ -6,9 +6,9 @@ defmodule Ritmica.Passes do
   alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
   alias Ritmica.Catalog.Service
   alias Ritmica.Customers.Customer
-  alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Worker}
+  alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Jobs}
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.VisitFacts
 
   def issue(actor, org, key, customer_id, attrs) do
     Payments.managed(actor, org, fn member ->
@@ -42,7 +42,7 @@ defmodule Ritmica.Passes do
       :passes_and_gift_cards,
       fn member ->
         with true <- member.role in [:owner, :admin],
-             {:ok, booking} <- Journal.note_target(member, booking_id) do
+             {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
           Command.run(
             org,
             "pass.apply",
@@ -332,7 +332,7 @@ defmodule Ritmica.Passes do
   end
 
   defp schedule(visit, booking),
-    do: Worker.enqueue(:visit, visit.id, booking.organization_id, scheduled_at: booking.ends_at)
+    do: Jobs.enqueue(:visit, visit.id, booking.organization_id, scheduled_at: booking.ends_at)
 
   def covered?(booking_id), do: Repo.exists?(from(v in Visit, where: v.booking_id == ^booking_id))
 
@@ -459,7 +459,7 @@ defmodule Ritmica.Passes do
 
     Payments.transact(visit.organization_id, fn ->
       visit = Repo.get!(Visit, visit_id)
-      booking = Repo.get!(Booking, visit.booking_id)
+      booking = VisitFacts.booking!(visit.booking_id)
 
       cond do
         visit.status != :reserved ->
@@ -509,7 +509,7 @@ defmodule Ritmica.Passes do
 
   def reservation(actor, org, booking_id) do
     Access.run(actor, org, :finance, fn member ->
-      with {:ok, _} <- Journal.note_target(member, booking_id),
+      with {:ok, _} <- VisitFacts.note_target(member, booking_id),
            do: Access.found(Repo.get_by(Visit, booking_id: booking_id))
     end)
   end

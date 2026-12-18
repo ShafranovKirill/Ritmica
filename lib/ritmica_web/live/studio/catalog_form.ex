@@ -44,7 +44,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogForm do
         %{branch_id: branch_id}
       end
 
-    result = Catalog.save_service(actor, org, previous, attrs, scope, rows)
+    result = Ritmica.ServiceCheckout.save_service(actor, org, previous, attrs, scope, rows)
 
     case result do
       {:error, {:assignment_review, preview}} -> {:review, preview}

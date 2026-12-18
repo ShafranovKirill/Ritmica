@@ -3,8 +3,8 @@ defmodule Ritmica.ShiftCancellations.Execution do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Bookings, Payments, Repo}
-  alias Ritmica.Payments.{ShiftCancellation, ShiftItem, Worker}
+  alias Ritmica.{Payments, Repo}
+  alias Ritmica.Payments.{ShiftCancellation, ShiftItem}
 
   def process(id) do
     row = Repo.get!(ShiftCancellation, id)
@@ -39,7 +39,7 @@ defmodule Ritmica.ShiftCancellations.Execution do
       if Repo.exists?(
            from(i in ShiftItem, where: i.cancellation_id == ^row.id and i.status == :pending)
          ) do
-        Worker.enqueue(:shift, row.id, row.organization_id, [])
+        Payments.enqueue(:shift, row.id, row.organization_id, [])
       else
         Repo.update(change(row, status: :done))
       end
@@ -51,7 +51,7 @@ defmodule Ritmica.ShiftCancellations.Execution do
       item = Repo.get!(ShiftItem, id)
 
       if item.status == :pending do
-        with :ok <- Bookings.cancel_shift_item(row, item),
+        with :ok <- Ritmica.Bookings.cancel_shift_item(row, item),
              do: Repo.update(change(item, status: :done))
       else
         {:ok, item}

@@ -4,7 +4,7 @@ defmodule Ritmica.ShiftCancellations do
   import Ecto.Changeset, only: [change: 2]
 
   alias Ritmica.{Access, Payments, Repo, Scheduling, Workplace}
-  alias Ritmica.Payments.{ShiftCancellation, ShiftItem, Worker}
+  alias Ritmica.Payments.{ShiftCancellation, ShiftItem}
   alias Ritmica.ShiftCancellations.{Execution, Preview}
 
   import Ritmica.ShiftCancellations.Preview,
@@ -91,7 +91,7 @@ defmodule Ritmica.ShiftCancellations do
          :ok <- close_scope(row, branch, plan),
          {:ok, row} <- Repo.update(change(row, status: :running)),
          :ok <- create_items(row, plan),
-         {:ok, _} <- Worker.enqueue(:shift, row.id, row.organization_id, []) do
+         {:ok, _} <- Payments.enqueue(:shift, row.id, row.organization_id, []) do
       {:ok, row}
     end
   end

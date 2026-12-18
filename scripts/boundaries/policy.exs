@@ -38,13 +38,31 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      # Only visit commands own the lower-level visit records together with VisitData.
+      source == "Visits" and target == "VisitData" ->
+        true
+
       source == target ->
         true
 
       b in ~w(Ritmica.Organizations.Registry Ritmica.Organizations.Creation) and source != "Setup" ->
         false
 
-      b == "Ritmica.Organizations.Directory" and source not in ~w(Setup Catalog Visits) ->
+      b == "Ritmica.Organizations.Directory" and source not in ~w(Setup Catalog Visits VisitData) ->
+        false
+
+      b == "Ritmica.Catalog" and
+        op in ~w(checkout_services/2 sync_service_flag/4 online_allowed?/1) and source != "Money" ->
+        false
+
+      b == "Ritmica.Catalog" and op == "save_service/7" and a != "Ritmica.ServiceCheckout" ->
+        false
+
+      b == "Ritmica.Payments" and source != "Visits" and
+          op in ~w(allocation/1 correct/5 correction_available?/1 correction_state/1 current_balance/2 enqueue/4 funded?/1 move/2 obligations/2 payment_filter/2 process_job/2 registry_query/4 release_session_holds/2 shift_allocations/1 transition/5 visit_statuses/0 with_participant_payments/3) ->
+        false
+
+      b == "Ritmica.Payroll" and op == "registry/2" and a != "Ritmica.Registries" ->
         false
 
       b == "Ritmica.ReservationFacts" and source != "Catalog" ->
@@ -53,7 +71,7 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Catalog" and op in ~w(inherit_branch/1 setup_step/2) and source != "Setup" ->
         false
 
-      b == "Ritmica.Catalog" and source != "Visits" and
+      b == "Ritmica.Catalog" and source not in ~w(Visits VisitData) and
           op in ~w(visible_performers/1 assigned?/4 booking_policy/2 booking_policy/3 booking_terms!/1 lock_performers/4 schedule_offers/5 session_defaults!/1 service_type?/2 group_capacities/2) ->
         false
 
@@ -61,7 +79,8 @@ defmodule BoundaryPolicy do
           source != "Setup" ->
         false
 
-      b == "Ritmica.Spaces" and op in ~w(check/3 decorate/1 report/3) and source != "Visits" ->
+      b == "Ritmica.Spaces" and op in ~w(check/3 decorate/1 report/3) and
+          source not in ~w(Visits VisitData) ->
         false
 
       b == "Ritmica.Spaces" and op == "validate_settings/3" and source != "Catalog" ->

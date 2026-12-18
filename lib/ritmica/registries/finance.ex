@@ -3,7 +3,7 @@ defmodule Ritmica.Registries.Finance do
   import Ecto.Query
   alias Ritmica.Customers
   alias Ritmica.Payments.{Attempt, Certificate, Pass, Receipt, Refund, Share}
-  alias Ritmica.Scheduling.Journal
+  alias Ritmica.VisitFacts
 
   def query(member, :payments, branch, status) do
     org = member.organization_id
@@ -120,7 +120,7 @@ defmodule Ritmica.Registries.Finance do
         ])
     )
     |> select_merge([_, person], %{customer_name: person.name})
-    |> with_benefit_status(status, :available_minor, not_expired_certificate(branch))
+    |> with_benefit_status(status, :available_minor, not_expired_certificate(member, branch))
   end
 
   defp with_benefit_status(query, nil, _, _), do: query
@@ -139,9 +139,14 @@ defmodule Ritmica.Registries.Finance do
     dynamic([p], is_nil(p.expires_at) or p.expires_at > ^now)
   end
 
-  defp not_expired_certificate(branch) do
+  defp not_expired_certificate(member, branch) do
     zone =
-      if branch, do: Ritmica.Organizations.Directory.branch!(branch).time_zone, else: "Etc/UTC"
+      if branch do
+        {:ok, location} = Ritmica.Access.branch(member, branch)
+        location.time_zone
+      else
+        "Etc/UTC"
+      end
 
     today = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
 
@@ -154,7 +159,8 @@ defmodule Ritmica.Registries.Finance do
   defp with_status(query, nil), do: query
   defp with_status(query, status), do: where(query, [r], r.status == ^status)
 
-  defp booking_ids(member, branch), do: member |> Journal.scoped_bookings() |> in_branch(branch)
+  defp booking_ids(member, branch),
+    do: member |> VisitFacts.scoped_bookings() |> in_branch(branch)
 
   defp customer_ids(member, branch),
     do: member |> Customers.scoped_customers() |> in_branch(branch)

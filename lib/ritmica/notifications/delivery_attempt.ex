@@ -8,7 +8,7 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   alias Ritmica.Notifications.{Delivery, Rule}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Scheduling.{Booking, Event}
-  import Ritmica.Notifications, only: [dispatch: 2, delivery_status: 3]
+  import Ritmica.Notifications.Adapter, only: [dispatch: 2]
 
   def process(org, id) do
     case OrganizationJobs.transaction(org, fn ->
@@ -87,6 +87,10 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   end
 
   defp claim({%Delivery{status: :accepted}, %Rule{channel: :email}, _, _}), do: {:ok, :ok}
+
+  defp claim({%Delivery{status: :unknown, provider_id: id}, %Rule{channel: channel}, _, _})
+       when is_binary(id) and channel != :email, do: {:ok, :reconcile}
+
   defp claim({%Delivery{status: :accepted}, _, _, _}), do: {:ok, :reconcile}
   defp claim(_), do: {:ok, :ok}
 
@@ -175,8 +179,15 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
   defp save_outcome({:accepted, provider_id}, delivery),
     do: save(delivery, :accepted, provider_id, {:snooze, 60})
 
+  defp save_outcome({:unknown, provider_id}, delivery) when is_binary(provider_id),
+    do: save(delivery, :unknown, provider_id, {:snooze, 60})
+
   defp save_outcome({:unknown, provider_id}, delivery),
     do: save(delivery, :unknown, provider_id, :ok)
+
+  # The provider may have accepted the request despite the transient error.
+  defp save_outcome({:temporary, provider_id}, delivery),
+    do: save_outcome({:unknown, provider_id}, delivery)
 
   defp save_outcome(:unavailable, delivery), do: save(delivery, :skipped, nil, :ok)
   defp save_outcome(:failed, delivery), do: save(delivery, :failed, nil, :ok)
@@ -339,19 +350,9 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
 
   defp reconcile(org, id) do
     OrganizationJobs.transaction(org, fn ->
-      with {:ok, {%Delivery{status: :accepted} = d, rule, _, _}} <- lock_delivery(id) do
-        case delivery_status(rule.channel, rule.organization_id, d.provider_id) do
-          :delivered ->
-            save(d, :delivered, d.provider_id, :ok)
-
-          :failed ->
-            save(d, :failed, d.provider_id, :ok)
-
-          :unknown ->
-            if DateTime.diff(DateTime.utc_now(), d.updated_at, :hour) < 24,
-              do: {:ok, {:snooze, 300}},
-              else: save(d, :unknown, d.provider_id, :ok)
-        end
+      with {:ok, {%Delivery{status: status, provider_id: provider} = d, rule, _, _}}
+           when status in [:accepted, :unknown] and is_binary(provider) <- lock_delivery(id) do
+        Ritmica.Notifications.DeliveryStatus.check(d, rule, &save/4)
       else
         {:ok, _} -> {:ok, :ok}
         error -> error

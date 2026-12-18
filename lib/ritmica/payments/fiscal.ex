@@ -5,8 +5,8 @@ defmodule Ritmica.Payments.Fiscal do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Customers.Customer
-  alias Ritmica.Payments.{Attempt, Queries, Receipt, Share, Store, Transaction, Worker, YooKassa}
-  alias Ritmica.Scheduling.{Booking, Journal}
+  alias Ritmica.Payments.{Attempt, Queries, Receipt, Share, Store, Transaction, Jobs, YooKassa}
+  alias Ritmica.VisitFacts
 
   def validate_settings(nil), do: {:ok, %{"mode" => "manual"}}
   def validate_settings(%{"mode" => "manual"}), do: validate_settings(nil)
@@ -69,7 +69,7 @@ defmodule Ritmica.Payments.Fiscal do
     rows =
       if refund.share_id do
         share = Repo.get!(Share, refund.share_id)
-        [{name(Repo.get!(Booking, share.booking_id)), refund.amount_minor}]
+        [{name(VisitFacts.booking!(share.booking_id)), refund.amount_minor}]
       else
         if shares == [], do: [{sale_name(attempt), refund.amount_minor}], else: rows(shares)
       end
@@ -86,7 +86,7 @@ defmodule Ritmica.Payments.Fiscal do
   defp payment_mode(_), do: "full_prepayment"
 
   defp rows(shares),
-    do: Enum.map(shares, &{name(Repo.get!(Booking, &1.booking_id)), &1.amount_minor})
+    do: Enum.map(shares, &{name(VisitFacts.booking!(&1.booking_id)), &1.amount_minor})
 
   defp name(booking),
     do: booking.terms["receipt_name"] || booking.terms["service_name"] || "Запись"
@@ -162,7 +162,7 @@ defmodule Ritmica.Payments.Fiscal do
            }),
          {:ok, _} <-
            if(automatic,
-             do: Worker.enqueue(:receipt, receipt.id, attempt.organization_id, []),
+             do: Jobs.enqueue(:receipt, receipt.id, attempt.organization_id, []),
              else: {:ok, nil}
            ) do
       {:ok, receipt}
@@ -238,7 +238,7 @@ defmodule Ritmica.Payments.Fiscal do
     ids = Repo.all(from(s in Share, where: s.attempt_id == ^attempt.id, select: s.booking_id))
 
     with {:ok, _} <- Ritmica.Customers.scoped_customer(member, attempt.customer_id),
-         true <- Enum.all?(ids, &match?({:ok, _}, Journal.note_target(member, &1))) do
+         true <- Enum.all?(ids, &match?({:ok, _}, VisitFacts.note_target(member, &1))) do
       :ok
     else
       _ -> {:error, :not_found}

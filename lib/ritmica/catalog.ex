@@ -1068,7 +1068,7 @@ defmodule Ritmica.Catalog do
     to: Assignments,
     as: :preview
 
-  defdelegate save_service(actor, org, previous, attrs, scope, rows),
+  defdelegate save_service(actor, org, previous, attrs, scope, rows, sync_prepayment),
     to: Ritmica.Catalog.ServiceChange,
     as: :save
 
@@ -1137,5 +1137,28 @@ defmodule Ritmica.Catalog do
       )
     )
     |> Map.new()
+  end
+
+  defdelegate online_allowed?(modes), to: Service
+
+  def checkout_services(org, mode) do
+    services = from(s in Service, where: s.organization_id == ^org)
+
+    case mode do
+      :lock -> Service.with_terms(from(s in services, lock: "FOR NO KEY UPDATE"))
+      :list -> Service.with_terms(from(s in services, order_by: s.name))
+      :names -> services
+    end
+  end
+
+  def sync_service_flag(org, service_id, required, opts) do
+    Repo.update_all(
+      from(s in Service,
+        where:
+          s.organization_id == ^org and s.id == ^service_id and s.prepayment_required != ^required
+      ),
+      [set: [prepayment_required: required, updated_at: DateTime.utc_now()]],
+      opts
+    )
   end
 end

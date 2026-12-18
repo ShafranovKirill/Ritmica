@@ -122,6 +122,57 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     end)
   end
 
+  test "cancellation and checkout serialize against the original visit snapshot" do
+    {s, booking, snapshot} =
+      unboxed(fn ->
+        s = studio("race-cancel")
+        on_exit(fn -> unboxed(fn -> cleanup(s) end) end)
+        trainer = performer(s)
+        shift(s, trainer)
+        {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
+
+        {:ok, [id]} =
+          Bookings.book(s.owner.id, s.org.id, "book", s.customer.id, [
+            selection(s, moment(s, ~T[10:00:00]), trainer)
+          ])
+
+        before = Repo.get!(Booking, id)
+        offer(s, trainer, s.branch, %{price_minor: 250_000, public: true})
+        {s, id, before}
+      end)
+
+    [cancel, charge] =
+      race([:cancel, :charge], fn
+        :cancel, _ -> Bookings.cancel(s.owner.id, s.org.id, "cancel", booking, "studio")
+        :charge, _ -> Payments.charge(s.owner.id, s.org.id, "pay", [booking], :cash)
+      end)
+
+    assert {:ok, [^booking]} = cancel
+
+    unboxed(fn ->
+      assert {:ok, [^booking]} =
+               Bookings.cancel(s.owner.id, s.org.id, "cancel", booking, "studio")
+
+      assert ^charge = Payments.charge(s.owner.id, s.org.id, "pay", [booking], :cash)
+      current = Repo.get!(Booking, booking)
+      assert current.status == :cancelled
+      assert current.terms == snapshot.terms
+      assert current.price_minor == snapshot.price_minor and snapshot.price_minor == 150_000
+      assert {:ok, entries} = Payments.journal(s.owner.id, s.org.id, s.branch.id)
+
+      case charge do
+        {:error, :invalid_booking_state} ->
+          assert entries == []
+
+        {:ok, %{status: :succeeded}} ->
+          assert Enum.sort(Enum.map(entries, &{&1.kind, &1.amount_minor})) == [
+                   charge: 150_000,
+                   refund: 150_000
+                 ]
+      end
+    end)
+  end
+
   test "two independent PostgreSQL transactions cannot both register payment for one booking" do
     {s, booking} =
       unboxed(fn ->
@@ -445,8 +496,9 @@ defmodule Ritmica.PaymentsConcurrencyTest do
       )
     )
 
-    tables = ~w(cash_entries payment_receipts payment_shares pass_entries pass_visits visit_passes
-      payment_attempts booking_events booking_commands bookings performer_occupancies availability_days benefit_types
+    tables =
+      ~w(cash_entries payment_receipts booking_events payment_refunds payment_decisions payment_shares pass_entries pass_visits visit_passes
+      payment_attempts booking_commands bookings performer_occupancies availability_days benefit_types
       schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events
       invitation_branches membership_branches invitations memberships branches)
 

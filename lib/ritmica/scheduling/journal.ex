@@ -7,8 +7,11 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Customers
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Account
-  alias Ritmica.Identity.Membership
-  alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Refund, Share, ShiftItem, Visit}
+  defdelegate note_target(member, id, opts \\ []), to: Ritmica.VisitFacts
+  defdelegate benefit_booking_branches(member, entries), to: Ritmica.VisitFacts
+  defdelegate scoped_bookings(member), to: Ritmica.VisitFacts
+  alias Ritmica.Payments.ShiftItem
+  alias Ritmica.Payments
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
@@ -41,7 +44,7 @@ defmodule Ritmica.Scheduling.Journal do
   def booking_due(actor, org, id) do
     with_payment_access(actor, org, fn opts, member ->
       with {:ok, booking} <- note_target(member, id, opts),
-           do: {:ok, Balance.current(booking, opts)}
+           do: {:ok, Payments.current_balance(booking, opts)}
     end)
   end
 
@@ -324,116 +327,13 @@ defmodule Ritmica.Scheduling.Journal do
          Ritmica.Permissions.available?(member, :finance) do
       money? = Ritmica.Blocks.enabled?(member.organization_id, :payments)
       benefits? = Ritmica.Blocks.enabled?(member.organization_id, :passes_and_gift_cards)
-      if money? || benefits?, do: with_participant_payments(rows, money?, benefits?), else: rows
+
+      if money? || benefits?,
+        do: Payments.with_participant_payments(rows, money?, benefits?),
+        else: rows
     else
       rows
     end
-  end
-
-  defp with_participant_payments(rows, money?, benefits?) do
-    ids = Enum.map(rows, & &1.booking.id)
-    pass_states = Balance.covering_pass_statuses()
-
-    payments =
-      Repo.all(
-        from(s in Share,
-          join: a in Attempt,
-          on: a.id == s.attempt_id and a.organization_id == s.organization_id,
-          left_join: r in Refund,
-          on:
-            r.attempt_id == a.id and r.organization_id == a.organization_id and
-              r.status == :succeeded and (r.share_id == s.id or is_nil(r.share_id)),
-          where: s.booking_id in ^ids and s.active,
-          group_by: [s.id, a.id],
-          select:
-            {s.booking_id,
-             {s, a.kind, a.status, type(coalesce(sum(r.amount_minor), 0), :integer)}}
-        )
-      )
-      |> Map.new()
-
-    passes =
-      Repo.all(
-        from(v in Visit,
-          where: v.booking_id in ^ids and v.status in ^pass_states,
-          select: {v.booking_id, v.status}
-        )
-      )
-      |> Map.new()
-
-    used_credit =
-      from(e in CertificateEntry,
-        where: e.booking_id in ^ids,
-        group_by: [e.booking_id, e.certificate_id],
-        having: sum(e.delta_minor) < 0,
-        select: %{booking_id: e.booking_id, amount: 0 - sum(e.delta_minor)}
-      )
-
-    credits =
-      Repo.all(
-        from(e in subquery(used_credit),
-          group_by: e.booking_id,
-          select: {e.booking_id, type(sum(e.amount), :integer)}
-        )
-      )
-      |> Map.new()
-
-    Enum.map(rows, fn %{booking: booking} = row ->
-      payment = payments[booking.id]
-      pass = passes[booking.id]
-      credit = Map.get(credits, booking.id, 0)
-
-      Map.put(
-        row,
-        :payment,
-        participant_payment(booking, payment, pass, credit, money?, benefits?)
-      )
-    end)
-  end
-
-  defp participant_payment(booking, payment, pass, credit, money?, benefits?) do
-    {kind, status, paid, refund} =
-      case payment do
-        {share, kind, status, refunded} ->
-          received = Balance.received(share, status)
-          refund = min(received, refunded)
-          {kind, status, received - refund, refund}
-
-        nil ->
-          {nil, nil, 0, 0}
-      end
-
-    actual_money? = paid > 0 || refund > 0 || status in [:pending, :review]
-
-    methods =
-      []
-      |> then(&if(benefits? && pass, do: [:pass | &1], else: &1))
-      |> then(&if(benefits? && credit > 0, do: [:certificate | &1], else: &1))
-      |> then(
-        &if(money? && actual_money? && kind in [:cash, :reserve, :link],
-          do: [kind | &1],
-          else: &1
-        )
-      )
-
-    due = max(0, booking.price_minor - paid - credit)
-
-    state =
-      cond do
-        booking.price_minor == 0 -> :free
-        !money? && actual_money? -> nil
-        !benefits? && (pass || credit > 0) -> nil
-        refund > 0 && paid == 0 -> :refunded
-        refund > 0 -> :refund_partial
-        pass || due == 0 -> :paid
-        paid > 0 || credit > 0 -> :partial
-        status == :review -> :review
-        booking.payment_hold || status == :pending -> :pending
-        booking.status in Balance.payable_statuses() -> :unpaid
-        true -> nil
-      end
-
-    if state || methods != [], do: %{state: state, methods: methods}
   end
 
   # A pre-v18 booking may still reference the original card from another branch.
@@ -511,7 +411,7 @@ defmodule Ritmica.Scheduling.Journal do
             where:
               b.organization_id == ^org and
                 b.customer_id in subquery(Customers.person_ids(org, customer_id)),
-            left_join: visit in Visit,
+            left_join: visit in subquery(Payments.visit_statuses()),
             on: visit.booking_id == b.id and visit.organization_id == b.organization_id,
             order_by: [desc: b.starts_at, desc: b.id],
             select:
@@ -625,48 +525,6 @@ defmodule Ritmica.Scheduling.Journal do
       {:page, page} ->
         result = Ritmica.ListPage.read(order_by(query, [e], desc: e.id), page, opts)
         {:ok, Map.update!(result, :rows, visible)}
-    end
-  end
-
-  @doc false
-  def note_target(member, id, opts \\ [])
-
-  def note_target(member, id, opts) when is_integer(id),
-    do: Access.found(Repo.one(from(b in scoped_bookings(member), where: b.id == ^id), opts))
-
-  def note_target(_, _, _), do: {:error, :not_found}
-
-  @doc false
-  def benefit_booking_branches(member, entries) do
-    ids = for %{booking_id: id} <- entries, is_integer(id), do: id
-
-    member
-    |> scoped_bookings()
-    |> where([b], b.id in ^ids)
-    |> select([b], {b.id, b.branch_id})
-    |> Repo.all()
-    |> Map.new()
-  end
-
-  @doc false
-  def scoped_bookings(%Membership{} = member) do
-    branches = from(b in Access.branches(member), select: b.id)
-
-    query =
-      from(b in Booking,
-        left_join: s in Session,
-        on: s.id == b.session_id,
-        where: b.organization_id == ^member.organization_id and b.branch_id in subquery(branches)
-      )
-
-    if Ritmica.Permissions.own_only?(member) do
-      performers = from(p in Scope.performers(member), select: p.id)
-
-      from([b, s] in query,
-        where: coalesce(s.performer_id, b.performer_id) in subquery(performers)
-      )
-    else
-      query
     end
   end
 
@@ -788,7 +646,7 @@ defmodule Ritmica.Scheduling.Journal do
         by_category(q, id)
 
       {:payment_status, value}, q ->
-        payment_filter(q, value)
+        Payments.payment_filter(q, value)
 
       {:attendance, value}, q ->
         from(b in q,
@@ -811,62 +669,5 @@ defmodule Ritmica.Scheduling.Journal do
       )
 
     from(entry in query, where: entry.service_id in subquery(ids))
-  end
-
-  defp payment_filter(query, status) do
-    query = from(b in query, as: :journal_booking)
-
-    shares =
-      from(s in Share,
-        join: a in Attempt,
-        on: a.id == s.attempt_id and a.organization_id == s.organization_id,
-        where: s.active and s.booking_id == parent_as(:journal_booking).id
-      )
-
-    received = from([_, a] in shares, where: a.status == :succeeded, select: 1)
-    processing = from([_, a] in shares, where: a.status in [:pending, :review], select: 1)
-
-    pass =
-      from(v in Visit,
-        where:
-          v.booking_id == parent_as(:journal_booking).id and
-            v.status in ^Balance.covering_pass_statuses(),
-        select: 1
-      )
-
-    certificate =
-      from(e in CertificateEntry,
-        where: e.booking_id == parent_as(:journal_booking).id,
-        having:
-          sum(e.delta_minor) < 0 and
-            0 - sum(e.delta_minor) >= parent_as(:journal_booking).price_minor,
-        select: 1
-      )
-
-    covered =
-      dynamic(
-        [b],
-        (b.status != :cancelled and b.price_minor == 0) or exists(subquery(received)) or
-          exists(subquery(pass)) or exists(subquery(certificate))
-      )
-
-    pending = dynamic(exists(subquery(processing)))
-
-    case status do
-      :paid ->
-        where(query, ^covered)
-
-      :pending ->
-        where(query, ^dynamic(not (^covered) and ^pending))
-
-      :unpaid ->
-        where(
-          query,
-          ^dynamic(
-            [b],
-            b.status in ^Balance.payable_statuses() and not (^covered) and not (^pending)
-          )
-        )
-    end
   end
 end
