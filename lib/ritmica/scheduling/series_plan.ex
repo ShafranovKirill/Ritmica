@@ -1,5 +1,5 @@
 defmodule Ritmica.Scheduling.SeriesPlan do
-  @moduledoc "Calendar calculations for the individual visit editor and booking command."
+  @moduledoc "Local recurrence planning shared by group and individual booking commands and editors."
   alias Ritmica.LocalTime
 
   # The booking command accepts 104 visits, including the original.
@@ -159,11 +159,21 @@ defmodule Ritmica.Scheduling.SeriesPlan do
     if length(dates) in 1..@max_repeats, do: {:ok, dates}, else: {:error, :invalid_series}
   end
 
-  defp starts(branch, dates, time) do
+  def weekly(branch, %Date{} = first_day, %Time{} = time, count, step)
+      when is_integer(count) and count in 1..104 and is_integer(step) and step in 1..52 do
+    dates = for index <- 0..(count - 1), do: Date.add(first_day, index * step * 7)
+    starts(branch, dates, time, :weekly)
+  end
+
+  def weekly(_, _, _, _, _), do: {:error, :invalid_recurrence}
+
+  defp starts(branch, dates, time, mode \\ :individual) do
     results =
       Enum.map(dates, fn date ->
         candidates =
-          if date.year in 1900..9999, do: LocalTime.local_times(date, time, branch), else: []
+          if mode == :weekly or date.year in 1900..9999,
+            do: LocalTime.local_times(date, time, branch),
+            else: []
 
         {date, candidates}
       end)

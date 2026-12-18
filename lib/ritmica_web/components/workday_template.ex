@@ -1,4 +1,4 @@
-defmodule Ritmica.Scheduling.WorkdayTemplate do
+defmodule RitmicaWeb.WorkdayTemplate do
   @moduledoc false
 
   def defaults do

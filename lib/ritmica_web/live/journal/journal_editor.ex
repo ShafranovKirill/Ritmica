@@ -8,7 +8,7 @@ defmodule RitmicaWeb.JournalEditor do
   alias Ritmica.{Bookings, Scheduling, Workplace}
 
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.{JournalSync, Recurrence, SeriesPlan}
+  alias Ritmica.Scheduling.{JournalSync, SeriesPlan}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
@@ -372,7 +372,7 @@ defmodule RitmicaWeb.JournalEditor do
   defp repeat_preview(ctx, form) do
     with {:ok, recurrence} <- recurrence(form),
          {:ok, starts} <-
-           Recurrence.weekly(
+           SeriesPlan.weekly(
              ctx.branch,
              recurrence.first_day,
              recurrence.time,

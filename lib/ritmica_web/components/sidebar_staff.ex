@@ -3,7 +3,8 @@ defmodule RitmicaWeb.SidebarStaff do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   alias Ritmica.{Scheduling}
-  alias Ritmica.Scheduling.{Calendar, OnlineHours, WorkdayTemplate}
+  alias Ritmica.Scheduling.WorkdayView
+  alias RitmicaWeb.WorkdayTemplate
   alias RitmicaWeb.StaffScheduleDialog
 
   @modes %{
@@ -181,9 +182,7 @@ defmodule RitmicaWeb.SidebarStaff do
          {:ok, day} <- parse_date(date),
          {:ok, day} <- editor_date(a, mode, day),
          {:ok, rules} <- Scheduling.list_rules(a.actor, a.org, a.branch.id, pid) do
-      effective = Calendar.effective_rules(rules, day)
       month = Date.beginning_of_month(day)
-      shifts = intervals(effective, :shift)
 
       plan =
         if plan_editor?(a) && mode in [:edit, :add_day, :add, :remove, :cancel] do
@@ -193,20 +192,10 @@ defmodule RitmicaWeb.SidebarStaff do
       selected = if plan && mode not in [:add, :remove], do: MapSet.new([day]), else: MapSet.new()
       impact_days = if plan, do: selected, else: [day]
 
-      breaks =
-        cond do
-          mode in [:add, :add_day] -> []
-          plan -> effective |> Enum.reject(& &1.class_series_id) |> intervals(:break)
-          true -> intervals(effective, :break)
-        end
-
       {:ok, {windows, occupied}} =
         Ritmica.Scheduling.schedule_impact(a.actor, a.org, a.branch.id, pid, impact_days)
 
-      slots =
-        if mode == :online,
-          do: OnlineHours.working_minutes(a.branch, day, rules, windows),
-          else: []
+      {shifts, breaks, slots} = WorkdayView.editor(a.branch, day, rules, windows, mode, plan)
 
       configured = if mode == :online, do: Ritmica.Scheduling.online_hours(a.branch, pid, day)
 
@@ -789,7 +778,7 @@ defmodule RitmicaWeb.SidebarStaff do
       not Date.before?(date, today) and
         (a.mode != :remove ||
            Enum.any?(a.plan_rules, fn {_performer, rules} ->
-             Calendar.working(a.branch, date, rules) != []
+             WorkdayView.working?(a.branch, date, rules)
            end))
     end)
   end
@@ -876,7 +865,7 @@ defmodule RitmicaWeb.SidebarStaff do
        ) do
     a.selected == MapSet.new([day]) and Map.keys(a.plan_rules) == [person] and
       not Date.before?(day, local_today(a.branch)) and
-      Calendar.working(a.branch, day, a.rules) != []
+      WorkdayView.working?(a.branch, day, a.rules)
   end
 
   defp deletable_shift?(_), do: false
@@ -940,14 +929,6 @@ defmodule RitmicaWeb.SidebarStaff do
     end)
   end
 
-  defp intervals(rules, kind) do
-    for %{kind: ^kind, starts_at: from, ends_at: to} <- rules,
-        do: %{
-          "from" => Elixir.Calendar.strftime(from, "%H:%M"),
-          "to" => Elixir.Calendar.strftime(to, "%H:%M")
-        }
-  end
-
   defp online_range([]), do: @empty_interval
 
   defp online_range(slots) do
@@ -966,7 +947,7 @@ defmodule RitmicaWeb.SidebarStaff do
 
   defp working_days(branch, rules, month) do
     for date <- Date.range(month, Date.end_of_month(month)),
-        Calendar.working(branch, date, rules) != [],
+        WorkdayView.working?(branch, date, rules),
         into: MapSet.new(),
         do: date
   end

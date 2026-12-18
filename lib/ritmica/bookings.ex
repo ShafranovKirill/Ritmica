@@ -28,7 +28,7 @@ defmodule Ritmica.Bookings do
     AttendanceCorrection,
     BookingTransition,
     Reschedule,
-    Recurrence,
+    SeriesPlan,
     Scope
   }
 
@@ -299,7 +299,7 @@ defmodule Ritmica.Bookings do
   end
 
   defp weekly_starts(branch, %{first_day: day, time: time, count: count} = recurrence),
-    do: Recurrence.weekly(branch, day, time, count, Map.get(recurrence, :every_weeks, 1))
+    do: SeriesPlan.weekly(branch, day, time, count, Map.get(recurrence, :every_weeks, 1))
 
   defp weekly_starts(_, _), do: {:error, :invalid_recurrence}
 

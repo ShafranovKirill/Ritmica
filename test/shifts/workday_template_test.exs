@@ -6,7 +6,8 @@ defmodule Ritmica.WorkdayTemplateTest do
   import Ritmica.WorkplaceFixtures
 
   alias Ritmica.{Bookings, Catalog, Organizations, Scheduling}
-  alias Ritmica.Scheduling.{Calendar, Groups, WorkdayTemplate}
+  alias Ritmica.Scheduling.{Calendar, Groups}
+  alias RitmicaWeb.WorkdayTemplate
 
   @endpoint RitmicaWeb.Endpoint
 

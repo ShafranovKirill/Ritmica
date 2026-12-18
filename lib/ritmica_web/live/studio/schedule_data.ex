@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, WorkdaySummary}
+  alias Ritmica.Scheduling.WorkdayView
   alias RitmicaWeb.AdminFields
 
   defp localized_months(),
@@ -24,7 +24,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
     ]
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, WorkdaySummary}
+  alias Ritmica.Scheduling.WorkdayView
   alias RitmicaWeb.AdminFields
 
   defp localized_months_of_date(),
@@ -111,40 +111,18 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
 
         cells =
           for person <- filtered, day <- days, into: %{} do
-            {left, right} = Ritmica.Organizations.BranchTime.bounds(day, branch)
+            key = {person.id, day}
 
-            exceptions =
-              Enum.filter(
-                Map.get(by_person, person.id, []),
-                &(DateTime.before?(&1.starts_at, right) and DateTime.after?(&1.ends_at, left))
-              )
-
-            person_rules = Map.get(rules, person.id, [])
-            intervals = Calendar.working(branch, day, person_rules, exceptions)
-
-            manual_intervals =
-              if mode == :actual and Ritmica.WindowAccess.calculated?(org),
-                do: Calendar.manual_session_intervals(branch, day, person_rules),
-                else: []
-
-            actual =
-              actual_cell(
-                mode,
-                facts[{person.id, day}],
-                intervals,
-                exceptions,
-                {left, right},
-                manual_intervals
-              )
-
-            {{person.id, day},
-             %{
-               intervals: intervals,
-               minutes: minutes(intervals),
-               exceptions: exceptions != [],
-               plan: plan_kind(person_rules, day, intervals),
-               actual: actual
-             }}
+            {key,
+             WorkdayView.cell(
+               branch,
+               day,
+               Map.get(rules, person.id, []),
+               Map.get(by_person, person.id, []),
+               mode,
+               facts[key],
+               org
+             )}
           end
 
         {:ok,
@@ -191,22 +169,6 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
 
   defp schedule_facts(:actual, actor, org, branch, people, dates),
     do: Ritmica.Scheduling.work_schedule_facts(actor, org, branch, people, dates)
-
-  defp actual_cell(:plan, _, _, _, _, _), do: nil
-
-  defp actual_cell(:actual, facts, intervals, windows, bounds, manual_intervals),
-    do: WorkdaySummary.actual(facts, intervals, windows, bounds, manual_intervals)
-
-  defp plan_kind(rules, day, intervals) do
-    effective = Calendar.effective_rules(rules, day)
-
-    cond do
-      Enum.any?(effective, &(&1.kind == :closed)) -> :off
-      Enum.any?(effective, &(&1.day == day && &1.kind == :shift)) -> :dated
-      Enum.any?(effective, &(&1.kind == :shift)) or intervals != [] -> :weekly
-      true -> :none
-    end
-  end
 
   defp filter_activity(people, days, cells, :plan, %{availability: value})
        when value in ["with", "without"] do
@@ -376,8 +338,4 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
   end
 
   defp search_name(name, _), do: String.downcase(name)
-
-  def minutes(intervals) do
-    Enum.reduce(intervals, 0, fn {from, to}, sum -> sum + div(to - from, 60_000_000) end)
-  end
 end

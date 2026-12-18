@@ -10,7 +10,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
 
   alias Ritmica.Workplace
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.Recurrence
+  alias Ritmica.Scheduling.SeriesPlan
   alias RitmicaWeb.GroupsLive
 
   @impl true
@@ -247,7 +247,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   end
 
   defp dates(branch, %{"mode" => "weekly"} = input, time) do
-    Recurrence.weekly(
+    SeriesPlan.weekly(
       branch,
       parse_day(input["day"]),
       time,

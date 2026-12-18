@@ -305,7 +305,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
   end
 
   defp plan_count_error(raw, limit) do
-    unless Ritmica.Scheduling.WorkdayTemplate.valid_count?(raw, limit),
+    unless RitmicaWeb.WorkdayTemplate.valid_count?(raw, limit),
       do: gettext("Укажите число от 1 до %{limit}.", limit: limit)
   end
 

@@ -53,7 +53,7 @@
           id={"editor-schedule-rule-#{rule.id}"}
           context={@context}
           save={&save_rule(@context.actor, &2.id, @data, rule, &1)}
-          validate={&Rule.changeset(rule, &1)}
+          validate={&WorkdayView.validate_rule(rule, &1)}
         >
           <.schedule_fields rule={rule} day={nil} values={values} errors={errors} />
         </.editor>
@@ -65,7 +65,7 @@
           id="editor-schedule-rule-new"
           context={@context}
           save={&save_rule(@context.actor, &2.id, @data, nil, &1)}
-          validate={&Rule.changeset(%Rule{}, &1)}
+          validate={&WorkdayView.validate_rule(nil, &1)}
         >
           <.schedule_fields rule={nil} day={@data.day} values={values} errors={errors} />
         </.editor>

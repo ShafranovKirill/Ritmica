@@ -11,7 +11,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   alias Ritmica.Scheduling.Occupancy
   alias Ritmica.Scheduling.Offers
   alias Ritmica.Scheduling.Projection
-  alias Ritmica.Scheduling.Recurrence
+  alias Ritmica.Scheduling.SeriesPlan
   alias Ritmica.Scheduling.Rule
   alias Ritmica.Scheduling.Scope
   alias Ritmica.Scheduling.Series
@@ -382,7 +382,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
          } = attrs
        ) do
     with {:ok, starts} <-
-           Recurrence.weekly(branch, day, time, count, Map.get(weekly, :every_weeks, 1)) do
+           SeriesPlan.weekly(branch, day, time, count, Map.get(weekly, :every_weeks, 1)) do
       {:ok,
        Enum.map(
          starts,

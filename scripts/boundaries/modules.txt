@@ -372,16 +372,15 @@ Visits Ritmica.Scheduling.Directory.Performer performers -
 Visits Ritmica.Scheduling.Directory.Service services -
 Visits Ritmica.Scheduling.GroupScheduleCopy - -
 Visits Ritmica.Scheduling.Groups - -
-Visits Ritmica.Scheduling.JournalSync - session_revision/2,visit_topic/2
+Visits Ritmica.Scheduling.JournalSync - session_revision/2,visit_topic/2,visible_personal_window?/4
 Visits Ritmica.Scheduling.Journal - -
 Visits Ritmica.Scheduling.Offers - -
 Visits Ritmica.Scheduling.PersonalSlots - -
 Visits Ritmica.Scheduling.PostSlots - collect/3
 Visits Ritmica.Scheduling.PublicSessions - branches_with_sessions/4,online/2,selected_session/2,session_rows/7
-Visits Ritmica.Scheduling.Recurrence - -
 Visits Ritmica.Scheduling.Reschedule - -
 Visits Ritmica.Scheduling.SaveJournalEntry - -
-Visits Ritmica.Scheduling.SeriesPlan - apply_template/2,request_for_start/4,requests/3,selected_weekdays/2,space_field/2
+Visits Ritmica.Scheduling.SeriesPlan - apply_template/2,request_for_start/4,requests/3,selected_weekdays/2,space_field/2,weekly/5
 Visits Ritmica.Scheduling.AttendanceFacts - attendance/2,attended/3,completed_groups/4,course_names/1,courses/2,funnel_visits/2,group_capacity/3,group_changes/1,group_starts/3,marks/3,public_origins/1,recorded/3,replacement_sales/1,with_trainer/3
 Visits Ritmica.Scheduling.ReportFacts - branch/2,branches/1,cohort/3,first_day/1,personal_intervals/4,personal_scope/2,visits/2,sessions/2,staff_visits/4,customer_history/1,group_vacancies/3,attended_during/3,attended_before?/2,nightly_branch/2,nightly_ids/1
 Visits Ritmica.Scheduling.Series class_series -
@@ -392,8 +391,8 @@ Visits Ritmica.Scheduling.Windows - -
 Visits Ritmica.Scheduling.Windows.WindowConflicts - -
 Visits Ritmica.Scheduling.WorkSchedule - -
 Visits Ritmica.Scheduling.WorkScheduleFacts - -
-Visits Ritmica.Scheduling.WorkdaySummary - actual/5
-Visits Ritmica.Scheduling.WorkdayTemplate - -
+Visits Ritmica.Scheduling.WorkdaySummary - -
+Visits Ritmica.Scheduling.WorkdayView - cell/7,editor/6,working?/3,validate_rule/2
 Visits Ritmica.Scheduling.Workdays - -
 Visits Ritmica.ShiftCancellations - confirm/5,confirm_code/7,preview/5,preview_session/4,process/1,progress/3,request_code/6,session_closing?/1,session_operation/3
 Visits Ritmica.ShiftCancellations.Execution - -
@@ -575,6 +574,7 @@ Web RitmicaWeb.WorkScheduleEntry - -
 Web RitmicaWeb.WorkScheduleLive - -
 Web RitmicaWeb.WorkScheduleLive.ScheduleData - -
 Web RitmicaWeb.WorkScheduleLive.SchedulePaths - -
+Web RitmicaWeb.WorkdayTemplate - -
 Web RitmicaWeb.WorkplaceAuth - -
 Web RitmicaWeb.WorkplaceController - -
 Web RitmicaWeb.WorkplaceControls - -

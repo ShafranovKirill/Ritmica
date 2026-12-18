@@ -7,7 +7,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
   alias Ritmica.{Access, Catalog, Scheduling, ShiftCancellations}
-  alias Ritmica.Scheduling.Rule
+  alias Ritmica.Scheduling.WorkdayView
   alias RitmicaWeb.StudioLive
 
   @impl true
@@ -268,7 +268,7 @@ defmodule RitmicaWeb.StudioLive.ScheduleSection do
   defp hour(nil), do: nil
   defp hour(value), do: value
 
-  defp relevant?(%Rule{kind: :skip_break}, _day), do: false
+  defp relevant?(%{kind: :skip_break}, _day), do: false
   defp relevant?(rule, day), do: rule.day == day or rule.weekday == Date.day_of_week(day)
 
   defp money(minor), do: RitmicaWeb.Values.decimal(minor, ",")

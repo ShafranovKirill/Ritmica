@@ -3,7 +3,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   import Phoenix.Component
   alias Ritmica.CalendarFeed
   alias Ritmica.Catalog
-  alias Ritmica.Scheduling.Calendar, as: ScheduleCalendar
+  alias Ritmica.Scheduling.JournalSync
   alias RitmicaWeb.GroupsLive
   alias RitmicaWeb.JournalCalendarData
   alias RitmicaWeb.SpaceCalendar
@@ -368,10 +368,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         {:ok,
          Enum.filter(
            rows,
-           &(&1.remaining == 1 && !&1.session.cancelled_at &&
-               (spaces_mode ||
-                  (is_nil(&1.session.attendance_closed_at) &&
-                     ScheduleCalendar.in_booking_window?(&1.session.starts_at, branch, now))))
+           &JournalSync.visible_personal_window?(&1, branch, now, spaces_mode)
          )}
       end
     else
