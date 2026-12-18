@@ -17,11 +17,9 @@ defmodule Ritmica.Bookings do
     Customers,
     OrganizationStorage,
     Payments,
-    Repo,
     Scheduling
   }
 
-  alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Membership
 
   alias Ritmica.Command
@@ -297,10 +295,7 @@ defmodule Ritmica.Bookings do
   defp resolve_customer({:customer, _} = scope, org, id, _), do: Scope.customer(scope, org, id)
 
   defp resolve_customer(:guest, org, attrs, branch) do
-    %Customer{organization_id: org, branch_id: branch.id}
-    |> Customer.changeset(attrs, [:name, :phone])
-    |> Ecto.Changeset.validate_required([:phone])
-    |> Repo.insert()
+    Customers.create_guest(org, branch.id, attrs)
   end
 
   defp weekly_starts(branch, %{first_day: day, time: time, count: count} = recurrence),

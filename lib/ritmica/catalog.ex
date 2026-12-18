@@ -576,7 +576,7 @@ defmodule Ritmica.Catalog do
 
         query =
           if service.owner_branch_id,
-            do: Ritmica.LoyaltyScope.available(query, service.owner_branch_id),
+            do: Ritmica.Catalog.ProductScope.available(query, service.owner_branch_id),
             else: from(t in query, where: is_nil(t.owner_branch_id))
 
         if Enum.sort(ids) == Enum.sort(Repo.all(query, opts)) and

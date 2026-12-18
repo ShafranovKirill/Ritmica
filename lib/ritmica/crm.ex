@@ -8,7 +8,7 @@ defmodule Ritmica.CRM do
   alias Ritmica.CRM.{BonusEntry, Category, Discount, Segment}
   alias Ritmica.Scheduling.{Booking, Journal}
 
-  @stages ~w(new contacted booked retained lost)
+  @stages Ritmica.CRM.Audience.stages()
 
   def categories(actor, org) do
     Access.run_in_block(actor, org, :crm, :crm, fn _ ->
@@ -62,9 +62,7 @@ defmodule Ritmica.CRM do
   def delete_category(actor, org, id) when is_integer(id) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       with {:ok, category} <- category_for_write(org, id) do
-        from(c in Customers.Customer, where: c.organization_id == ^org and c.category_id == ^id)
-        |> Repo.update_all(set: [category_id: nil])
-
+        Customers.clear_category(org, id)
         Repo.delete(category)
       end
     end)
@@ -226,7 +224,10 @@ defmodule Ritmica.CRM do
     with_segment(actor, org, segment_id, fn member, segment, query ->
       if name in [nil, ""] or valid_text?(name, 160) do
         total = Repo.aggregate(query, :count)
-        filtered = if name in [nil, ""], do: query, else: matching_name(query, name)
+
+        filtered =
+          if name in [nil, ""], do: query, else: Ritmica.CRM.Audience.matching_name(query, name)
+
         page = Customers.customer_page(filtered, member, limit, after_id, sort)
         {:ok, Map.merge(page, %{filters: segment.criteria, total: total})}
       else
@@ -247,55 +248,7 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  defp matching_name(q, name) do
-    text =
-      name
-      |> String.replace("\\", "\\\\")
-      |> String.replace("%", "\\%")
-      |> String.replace("_", "\\_")
-
-    from(c in q, where: ilike(c.name, ^("%" <> text <> "%")))
-  end
-
-  @doc false
-  def audience(member, criteria) when is_map(criteria) do
-    query = from(c in Customers.scoped_customers(member), as: :audience, order_by: c.id)
-
-    Enum.reduce_while(criteria, {:ok, query}, fn
-      {"name", name}, {:ok, q} ->
-        if valid_text?(name, 160) do
-          {:cont, {:ok, matching_name(q, name)}}
-        else
-          {:halt, {:error, :invalid_criteria}}
-        end
-
-      {"tag", tag}, {:ok, q} when is_binary(tag) ->
-        {:cont, {:ok, from(c in q, where: ^tag in c.tags)}}
-
-      {"stage", stage}, {:ok, q} when stage in @stages ->
-        {:cont, {:ok, from(c in q, where: c.stage == ^stage)}}
-
-      {"category_id", id}, {:ok, q}
-      when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 ->
-        {:cont, {:ok, from(c in q, where: c.category_id == ^id)}}
-
-      {"branch_id", id}, {:ok, q}
-      when is_integer(id) and id > 0 and id <= 9_223_372_036_854_775_807 ->
-        {:cont, {:ok, from(c in q, where: c.branch_id == ^id)}}
-
-      {key, value}, {:ok, q}
-      when key in ~w(last_visit_from last_visit_until turnover pass_status marketing_consent visit_state inactive_days) ->
-        case Ritmica.CRM.AudienceFilters.apply(q, member, key, value) do
-          {:ok, filtered} -> {:cont, {:ok, filtered}}
-          error -> {:halt, error}
-        end
-
-      _, _ ->
-        {:halt, {:error, :invalid_criteria}}
-    end)
-  end
-
-  def audience(_, _), do: {:error, :invalid_criteria}
+  defdelegate audience(member, criteria), to: Ritmica.CRM.Audience
 
   def discounts(actor, org, criteria, sort, page) do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
@@ -557,14 +510,7 @@ defmodule Ritmica.CRM do
   end
 
   @doc false
-  def valid_text?(value, max) when is_binary(value),
-    do:
-      byte_size(value) in 1..(max * 4) and String.valid?(value) and
-        String.trim(value) != "" and not String.contains?(value, <<0>>) and
-        String.length(value) <= max
-
-  def valid_text?(_, _), do: false
-
+  defdelegate valid_text?(value, max), to: Ritmica.TextValidation
   @doc false
   def staff_manager(%{role: role}) when role in [:owner, :admin], do: :ok
   def staff_manager(_), do: {:error, :forbidden}

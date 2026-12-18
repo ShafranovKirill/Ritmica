@@ -8,6 +8,52 @@ defmodule Ritmica.Customers do
   alias Ritmica.Identity.{Account, Membership}
   alias Ritmica.Organizations.Branch
 
+  def create_guest(org, branch, attrs) do
+    %Customer{organization_id: org, branch_id: branch}
+    |> Customer.changeset(attrs, [:name, :phone])
+    |> validate_required([:phone])
+    |> Repo.insert()
+  end
+
+  def clear_category(org, id) do
+    from(c in Customer, where: c.organization_id == ^org and c.category_id == ^id)
+    |> Repo.update_all(set: [category_id: nil])
+  end
+
+  def with_marketing_consent(query) do
+    latest = latest_marketing_consent() |> select([c], c.granted)
+    where(query, subquery(latest) == true)
+  end
+
+  defp latest_marketing_consent do
+    from(c in Consent,
+      where:
+        c.organization_id == parent_as(:audience).organization_id and
+          c.customer_id == parent_as(:audience).id and c.purpose == "marketing",
+      order_by: [desc: c.id],
+      limit: 1
+    )
+  end
+
+  def marketing_contacts(query) do
+    from(c in query,
+      join: root in Customer,
+      on: root.id == c.person_id and root.organization_id == c.organization_id,
+      left_lateral_join:
+        consent in subquery(select(latest_marketing_consent(), [c], %{granted: c.granted})),
+      on: true,
+      limit: 1001,
+      select: {c, root.account_id, consent.granted}
+    )
+    |> Repo.all()
+  end
+
+  def lock_marketing_contact(org, id) do
+    local = lock_contact(org, id)
+    root = Repo.get_by!(Customer, organization_id: org, id: local.person_id)
+    %{local | account_id: root.account_id}
+  end
+
   def create(actor, organization_id, branch_id, attrs) do
     with_storage(actor, organization_id, :create_customer, fn opts, membership ->
       with :ok <- staff_manager(membership),

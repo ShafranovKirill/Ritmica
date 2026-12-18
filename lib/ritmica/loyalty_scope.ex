@@ -7,28 +7,8 @@ defmodule Ritmica.LoyaltyScope do
   alias Ritmica.Catalog.{Service, Shared}
   alias Ritmica.Organizations.Branch
 
-  def directory(query, b) do
-    from(t in query,
-      where:
-        t.owner_branch_id == ^b or
-          (is_nil(t.owner_branch_id) and
-             (not is_nil(t.disabled_branch_ids) or t.branch_ids == [] or ^b in t.branch_ids)),
-      select_merge: %{
-        branch_visible: is_nil(t.disabled_branch_ids) or ^b not in t.disabled_branch_ids
-      }
-    )
-  end
-
-  def available(query, b) do
-    from(t in query,
-      where:
-        (t.owner_branch_id == ^b and
-           (is_nil(t.disabled_branch_ids) or ^b not in t.disabled_branch_ids)) or
-          (is_nil(t.owner_branch_id) and
-             ((is_nil(t.disabled_branch_ids) and (t.branch_ids == [] or ^b in t.branch_ids)) or
-                ^b not in t.disabled_branch_ids))
-    )
-  end
+  defdelegate directory(query, b), to: Ritmica.Catalog.ProductScope
+  defdelegate available(query, b), to: Ritmica.Catalog.ProductScope
 
   def check_pass(org, branch, %{benefit_type_id: id}) when is_integer(id) do
     case Repo.one(

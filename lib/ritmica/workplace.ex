@@ -45,21 +45,7 @@ defmodule Ritmica.Workplace do
     end
   end
 
-  defmodule Session do
-    @moduledoc false
-    use Ecto.Schema
-
-    @primary_key {:digest, :binary, autogenerate: false}
-    @schema_prefix "public"
-    schema "workplace_sessions" do
-      field(:operator_digest, :binary, redact: true)
-      field(:organization_id, :id)
-      field(:account_id, :id)
-      field(:purpose, :string)
-      field(:expires_at, :utc_datetime_usec)
-      field(:revoked_at, :utc_datetime_usec)
-    end
-  end
+  alias Ritmica.Workplace.Session
 
   @purposes ~w(staff operator)
   @challenge_seconds 600
@@ -437,7 +423,7 @@ defmodule Ritmica.Workplace do
     with true <- Crypto.configured?(),
          %Credential{address: address} <- Repo.get(Credential, actor),
          true <- eligible?(actor, "staff") do
-      purpose = confirmation_purpose(actor, scope)
+      purpose = Ritmica.Workplace.Confirmation.purpose(actor, scope)
       issue_for(address, purpose, browser, ip, actor)
     else
       _ -> {:error, :strong_confirmation_required}
@@ -451,7 +437,7 @@ defmodule Ritmica.Workplace do
       when is_integer(actor) and is_binary(browser) and byte_size(browser) == 43 and
              is_binary(code) and byte_size(code) == 6 do
     if Crypto.configured?() do
-      verify_challenge(confirmation_purpose(actor, scope), browser, id, code)
+      verify_challenge(Ritmica.Workplace.Confirmation.purpose(actor, scope), browser, id, code)
     else
       {:error, :invalid_code}
     end
@@ -459,36 +445,13 @@ defmodule Ritmica.Workplace do
 
   def confirm_code(_, _, _, _, _), do: {:error, :invalid_code}
 
-  @doc false
-  def confirmed?(actor, scope, proof) when is_binary(proof) and byte_size(proof) <= 1_024 do
-    purpose = confirmation_purpose(actor, scope)
-
-    match?(
-      {:ok, {^actor, ^purpose}},
-      Ritmica.Signing.verify("workplace operation", proof, max_age: 300)
-    )
-  end
-
-  def confirmed?(_, _, _), do: false
-
-  defp confirmation_purpose(actor, scope) do
-    value = :erlang.term_to_binary({actor, scope}, [:deterministic])
-    "confirm:" <> Base.url_encode64(:crypto.hash(:sha256, value), padding: false)
-  end
+  defdelegate confirmed?(actor, scope, proof), to: Ritmica.Workplace.Confirmation
 
   def authenticate(token, purpose)
       when purpose in @purposes and is_binary(token) and byte_size(token) == 43 do
     digest = session_digest(token)
-    now = DateTime.utc_now()
 
-    query =
-      from(s in Session,
-        where:
-          s.digest == ^digest and s.purpose == ^purpose and
-            is_nil(s.revoked_at) and s.expires_at > ^now
-      )
-
-    case Repo.one(query) do
+    case Ritmica.Workplace.SessionQuery.active(digest, purpose) do
       %Session{operator_digest: parent, account_id: actor} = session when not is_nil(parent) ->
         if operator_visit(actor), do: {:ok, session}, else: {:error, :unauthenticated}
 

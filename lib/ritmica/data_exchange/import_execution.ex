@@ -15,9 +15,13 @@ defmodule Ritmica.DataExchange.ImportExecution do
 
     case loaded do
       {:ok, %{result: %{"status" => "pending"}} = file} ->
-        case Spreadsheet.read_rows(file.kind, file.content) do
-          {:ok, rows} -> process_rows(file, rows)
-          {:error, _} -> finish(file, "invalid_workbook")
+        if is_binary(file.content) and :crypto.hash(:sha256, file.content) == file.fingerprint do
+          case Spreadsheet.read_rows(file.kind, file.content) do
+            {:ok, rows} -> process_rows(file, rows)
+            {:error, _} -> finish(file, "invalid_workbook")
+          end
+        else
+          {:cancel, :stale_import}
         end
 
       {:ok, _} ->
@@ -46,6 +50,9 @@ defmodule Ritmica.DataExchange.ImportExecution do
       :ok ->
         if length(remaining) > length(batch), do: {:snooze, 1}, else: finish(file, "complete")
 
+      {:error, :stale_import} ->
+        {:cancel, :stale_import}
+
       {:error, reason} when reason in [:forbidden, :not_found] ->
         {:cancel, :import_access_revoked}
 
@@ -56,9 +63,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
 
   defp process_row(file, number, row) do
     result =
-      authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
-        current = lock_file(file.id)
-
+      with_current(file, fn current ->
         if Map.has_key?(current.result["rows"], number) do
           {:ok, nil}
         else
@@ -75,9 +80,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
         :ok
 
       {:error, {:row, reason}} ->
-        authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
-          current = lock_file(file.id)
-
+        with_current(file, fn current ->
           if Map.has_key?(current.result["rows"], number),
             do: {:ok, nil},
             else: save_row(current, number, %{"error" => reason})
@@ -94,25 +97,61 @@ defmodule Ritmica.DataExchange.ImportExecution do
   end
 
   defp finish(file, status) do
-    authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
-      file = lock_file(file.id)
+    with_current(file, fn file ->
       Repo.update(change(file, result: Map.put(file.result, "status", status), content: nil))
     end)
-    |> unwrap()
+    |> case do
+      {:error, :stale_import} -> {:cancel, :stale_import}
+      result -> unwrap(result)
+    end
   end
 
-  defp lock_file(id),
-    do: Repo.one!(from(f in DataExchange, where: f.id == ^id, lock: "FOR NO KEY UPDATE"))
+  defp with_current(file, fun) do
+    authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
+      case lock_file(file) do
+        nil ->
+          {:error, :stale_import}
+
+        %{result: %{"status" => "pending"}} = current when current.content == file.content ->
+          fun.(current)
+
+        %{result: %{"status" => "pending"}} ->
+          {:error, :stale_import}
+
+        _ ->
+          {:ok, nil}
+      end
+    end)
+  end
+
+  defp lock_file(file) do
+    Repo.one(
+      from(f in DataExchange,
+        where:
+          f.id == ^file.id and f.organization_id == ^file.organization_id and
+            f.actor_id == ^file.actor_id and f.branch_id == ^file.branch_id and
+            f.kind == ^file.kind and
+            f.operation == :import and f.fingerprint == ^file.fingerprint,
+        lock: "FOR NO KEY UPDATE"
+      )
+    )
+  end
 
   defp unwrap({:ok, _}), do: :ok
   defp unwrap(error), do: error
 
-  defp apply_row(%{kind: :customers} = file, _, {:ok, [name, phone]}) do
+  defp apply_row(%{kind: :customers} = file, number, {:ok, [name, phone]}) do
     with {:ok, customer} <-
-           Customers.create(file.actor_id, file.organization_id, file.branch_id, %{
-             name: name,
-             phone: phone
-           }) do
+           Customers.create(
+             file.actor_id,
+             file.organization_id,
+             file.branch_id,
+             %{
+               name: name,
+               phone: phone
+             },
+             "xlsx-#{file.id}-#{number}"
+           ) do
       {:ok, customer.id}
     end
   end

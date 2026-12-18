@@ -3,8 +3,8 @@ defmodule Ritmica.Analytics do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo, Reports}
-  alias Ritmica.Analytics.{Attribution, Connection, Cost, Delivery, Import, Yandex}
+  alias Ritmica.{Access, Audit, Repo, ReportMetrics}
+  alias Ritmica.Analytics.{Attribution, Connection, Delivery, Import, Yandex}
   alias Ritmica.Scheduling.{Booking, Event}
 
   @goal_kinds ~w(confirmed completed cancelled no_show)
@@ -317,7 +317,7 @@ defmodule Ritmica.Analytics do
       :manage,
       :advertising,
       fn _ ->
-        with {:ok, _} <- Reports.validate_period(start, stop),
+        with {:ok, _} <- ReportMetrics.validate_period(start, stop),
              true <- Date.diff(stop, start) < 31,
              {:ok, %Connection{direct_login: login} = connection} when is_binary(login) <-
                Access.found(Repo.get_by(Connection, organization_id: org, active: true)),
@@ -399,7 +399,7 @@ defmodule Ritmica.Analytics do
   def report(actor, org, connection_id, %Date{} = start, %Date{} = stop)
       when is_integer(connection_id) do
     Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
-      with {:ok, days} <- Reports.validate_period(start, stop),
+      with {:ok, days} <- ReportMetrics.validate_period(start, stop),
            {:ok, connection} <-
              Access.found(Repo.get_by(Connection, organization_id: org, id: connection_id)) do
         {:ok, campaign_report(connection, days)}
@@ -410,7 +410,7 @@ defmodule Ritmica.Analytics do
   def conversions(actor, org, connection_id, start, stop, before_id, direction \\ :desc)
       when direction in [:asc, :desc] do
     Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
-      with {:ok, days} <- Reports.validate_period(start, stop),
+      with {:ok, days} <- ReportMetrics.validate_period(start, stop),
            {:ok, connection} <-
              Access.found(Repo.get_by(Connection, organization_id: org, id: connection_id)) do
         {left, _} = Ritmica.Scheduling.Calendar.bounds(days.first, connection)
@@ -468,70 +468,7 @@ defmodule Ritmica.Analytics do
         select: %{booking_id: a.booking_id, campaign_ref: a.campaign_ref, tags: a.tags}
       )
 
-    costs =
-      Repo.all(
-        from(c in Cost,
-          where:
-            c.connection_id == ^connection.id and
-              c.organization_id == ^connection.organization_id and c.day >= ^days.first and
-              c.day <= ^days.last,
-          group_by: c.campaign_ref,
-          select: {c.campaign_ref, sum(c.amount_minor)}
-        )
-      )
-      |> Map.new(fn {id, amount} -> {id, Reports.minor_integer(amount)} end)
-
-    acquired =
-      Repo.all(
-        from(a in subquery(roots),
-          group_by: a.campaign_ref,
-          select: {a.campaign_ref, count(a.booking_id, :distinct)}
-        )
-      )
-      |> Map.new()
-
-    rows =
-      for campaign <- Enum.uniq(Map.keys(costs) ++ Map.keys(acquired)) |> Enum.sort() do
-        cohort =
-          if is_nil(campaign),
-            do: from(a in subquery(roots), where: is_nil(a.campaign_ref)),
-            else: from(a in subquery(roots), where: a.campaign_ref == ^campaign)
-
-        bookings =
-          from(a in Attribution,
-            join: root in subquery(cohort),
-            on: a.origin_booking_id == root.booking_id,
-            join: b in Booking,
-            on: b.id == a.booking_id and b.organization_id == a.organization_id,
-            where:
-              a.connection_id == ^connection.id and
-                a.organization_id == ^connection.organization_id
-          )
-
-        attended =
-          Repo.one(
-            from([_, _, b] in bookings,
-              where: b.status == :completed,
-              select: count(b.id, :distinct)
-            )
-          )
-
-        revenue = Reports.revenue(from([_, _, b] in bookings, distinct: true, select: b.id))
-        count = Map.get(acquired, campaign, 0)
-        spend = Map.get(costs, campaign)
-        net = get_in(revenue, [connection.currency, :net_minor]) || 0
-
-        %{
-          campaign_id: campaign,
-          campaign_name: campaign_name(connection.id, campaign),
-          confirmed: count,
-          attended: attended,
-          spend_minor: spend,
-          revenue: revenue,
-          cpa_minor: spend && Reports.ratio(spend, count),
-          roas: spend && Reports.ratio(net, spend)
-        }
-      end
+    rows = Ritmica.Analytics.CampaignReport.rows(connection, roots, days)
 
     sources =
       Repo.all(
@@ -554,19 +491,6 @@ defmodule Ritmica.Analytics do
       campaigns: rows,
       sources: sources
     }
-  end
-
-  defp campaign_name(_, nil), do: nil
-
-  defp campaign_name(connection_id, campaign) do
-    Repo.one(
-      from(c in Cost,
-        where: c.connection_id == ^connection_id and c.campaign_ref == ^campaign,
-        order_by: [desc: c.day],
-        limit: 1,
-        select: c.campaign_name
-      )
-    )
   end
 
   @doc false

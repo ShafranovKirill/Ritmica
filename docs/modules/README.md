@@ -20,6 +20,8 @@ Ritmica — приложение Elixir/Phoenix. При изменении би�
 
 [Переходы визита, расчёта и доставки](../../development/modularity/09-report.md) описывают порядок блокировок и повторов. Внутренние шаги BookingAllocation, BookingScope и BookingTransition вызываются только внутри Visits. Платёжные команды получают снимки через [VisitFacts](../../lib/ritmica/visit_facts.ex), журнал читает пакетные данные через Payments. Внешние потребители используют фасады Bookings, Scheduling, ShiftCancellations, Payments и Notifications.
 
+[Карта пяти экранов и бюджеты SQL](../../development/modularity/11-report.md) связывает маршруты кабинета с модулями чтения. Для сегментов используйте CRM, для запуска и повтора рассылки — Campaigns. Согласие и привязку контакта проверяет Customers. [Расчёт по кампаниям](../../lib/ritmica/analytics/campaign_report.ex) вызывается через Analytics.report/5 после проверки доступа. Данные визитов предоставляет VisitFacts, суммы платежей и возвратов группирует [Payments.Revenue](../../lib/ritmica/payments/revenue.ex).
+
 ## Роли и область доступа
 
 | Роль | Где действует | Что разрешено | Запись в PostgreSQL |

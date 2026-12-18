@@ -14,6 +14,26 @@ try {
   await page.locator("button[value=skip]").click();
   await page.waitForURL("**/panel/companies/**");
 
+  const admin = await browser.newPage({ baseURL: "http://localhost:4000" });
+  await admin.context().addCookies([{
+    url: "http://localhost:4000", name: "_ritmica_work", value: process.env.OPERATOR_COOKIE
+  }]);
+  for (const width of [1440, 390]) {
+    for (const [tab, url, title] of [
+      [admin, "/admin", "Компании"],
+      [page, process.env.LOCATION + "/work-schedule", "График работы"],
+      [page, process.env.LOCATION + "/journal?day=2026-12-18&grouping=spaces", "Расписание"],
+    ]) {
+      await tab.setViewportSize({ width, height: 800 });
+      await tab.goto(url);
+      await tab.locator(".phx-connected").first().waitFor();
+      await tab.locator("h1").filter({ hasText: title }).first().waitFor({ state: "attached" });
+      await tab.keyboard.press("Tab");
+      await tab.locator(":focus-visible").first().waitFor();
+      assert.equal(new URL(tab.url()).pathname, url.split("?")[0]);
+    }
+  }
+  await admin.close();
   await page.goto(process.env.SEGMENTS);
   await page.locator(".phx-connected").first().waitFor();
   for (const width of [1440, 840, 390]) {

@@ -2,6 +2,8 @@ defmodule Ritmica.Browser.WorkplaceTest do
   use Ritmica.DataCase, async: false
   alias RitmicaWeb.{FinanceLive, GrowthLive}
 
+  import Phoenix.ConnTest
+  @endpoint RitmicaWeb.Endpoint
   @moduletag :browser
   @moduletag timeout: 90_000
 
@@ -14,10 +16,19 @@ defmodule Ritmica.Browser.WorkplaceTest do
     {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, o, [:crm, :passes_and_gift_cards])
     {:ok, _} = Ritmica.Workplace.provision_staff_password(s.owner.id, o, email, password)
 
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    operator =
+      Ritmica.WorkplaceFixtures.work_conn(s.operator, "browser-op@example.test", "operator")
+
+    cookie = get(operator, "/admin").resp_cookies["_ritmica_work"].value
+
     {output, status} =
       System.cmd("node", ["test/browser/workplace.mjs"],
         stderr_to_stdout: true,
         env: [
+          {"LOCATION", "/panel/companies/#{o}/locations/#{b}"},
+          {"OPERATOR_COOKIE", cookie},
           {"TEST_EMAIL", email},
           {"TEST_PASSWORD", password},
           {"SEGMENTS", GrowthLive.path(o, :segments, b)},

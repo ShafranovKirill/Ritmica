@@ -2,10 +2,9 @@ defmodule Ritmica.CRM.AudienceFilters do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Blocks, Permissions, Reports}
-  alias Ritmica.Customers.Consent
+  alias Ritmica.{Blocks, Permissions, VisitFacts}
+
   alias Ritmica.Payments.{Pass, Queries}
-  alias Ritmica.Scheduling.Journal
 
   def apply(query, member, "pass_status", value) when value in ~w(active ended never) do
     if Permissions.available?(member, :finance) and
@@ -54,7 +53,7 @@ defmodule Ritmica.CRM.AudienceFilters do
       when bound in ~w(last_visit_from last_visit_until) and is_binary(value) do
     with {:ok, date} <- Date.from_iso8601(value) do
       last =
-        from(b in Reports.attended(Journal.scoped_bookings(member)),
+        from(b in VisitFacts.attended(VisitFacts.scoped_bookings(member)),
           join: branch in Ritmica.Organizations.Branch,
           on: branch.id == b.branch_id,
           where: b.customer_id == parent_as(:audience).id,
@@ -76,23 +75,15 @@ defmodule Ritmica.CRM.AudienceFilters do
   end
 
   def apply(query, _, "marketing_consent", true) do
-    latest =
-      from(c in Consent,
-        where:
-          c.organization_id == parent_as(:audience).organization_id and
-            c.customer_id == parent_as(:audience).id and c.purpose == "marketing",
-        order_by: [desc: c.id],
-        limit: 1,
-        select: c.granted
-      )
-
-    {:ok, where(query, subquery(latest) == true)}
+    {:ok, Ritmica.Customers.with_marketing_consent(query)}
   end
 
   def apply(query, member, "visit_state", state)
       when state in ~w(never once repeat upcoming no_upcoming) do
     bookings =
-      from(b in Journal.scoped_bookings(member), where: b.customer_id == parent_as(:audience).id)
+      from(b in VisitFacts.scoped_bookings(member),
+        where: b.customer_id == parent_as(:audience).id
+      )
 
     now = DateTime.utc_now()
 
@@ -101,11 +92,11 @@ defmodule Ritmica.CRM.AudienceFilters do
         where: b.starts_at > ^now and b.status == :confirmed and b.attendance != :arrived
       )
 
-    visits = from(b in Reports.attended(bookings), select: count(b.id))
+    visits = from(b in VisitFacts.attended(bookings), select: count(b.id))
 
     result =
       case state do
-        "never" -> where(query, not exists(subquery(Reports.attended(bookings))))
+        "never" -> where(query, not exists(subquery(VisitFacts.attended(bookings))))
         "once" -> where(query, subquery(visits) == 1)
         "repeat" -> where(query, subquery(visits) >= 2)
         "upcoming" -> where(query, exists(subquery(upcoming)))
@@ -119,7 +110,7 @@ defmodule Ritmica.CRM.AudienceFilters do
     cutoff = DateTime.add(DateTime.utc_now(), -days, :day)
 
     last =
-      from(b in Reports.attended(Journal.scoped_bookings(member)),
+      from(b in VisitFacts.attended(VisitFacts.scoped_bookings(member)),
         where: b.customer_id == parent_as(:audience).id,
         select: max(b.starts_at)
       )

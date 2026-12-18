@@ -1,0 +1,264 @@
+defmodule RitmicaWeb.GrowthLive.SectionData do
+  @moduledoc false
+  alias RitmicaWeb.GrowthLive.{Advertising, CampaignRegistry, Conversions}
+  import RitmicaWeb.GrowthLive.SegmentForm
+  use Gettext, backend: Ritmica.Gettext
+  import RitmicaWeb.AdminFields, only: [id: 1]
+  alias Ritmica.{Catalog, CRM, Organizations}
+
+  def localized_crm(),
+    do: [
+      categories: gettext("Категории"),
+      segments: gettext("Сегменты"),
+      funnel: gettext("Воронка"),
+      loyalty: gettext("Персональные скидки"),
+      bonuses: gettext("Бонусы клиентов"),
+      campaigns: gettext("Кампании")
+    ]
+
+  defp localized_advertising(),
+    do: [
+      connections: gettext("Подключения"),
+      sources: gettext("Источники и расходы"),
+      conversions: gettext("Конверсии")
+    ]
+
+  def read_crm_sections(%{role: role, enabled_blocks: blocks} = org)
+      when role in [:owner, :admin] do
+    if :crm in blocks and Ritmica.Permissions.available?(org, :crm),
+      do:
+        Enum.reject(localized_crm(), &(role != :owner and elem(&1, 0) in [:loyalty, :campaigns])),
+      else: []
+  end
+
+  def read_crm_sections(_), do: []
+
+  def read_advertising_sections(%{role: :owner, enabled_blocks: blocks}) do
+    if :advertising in blocks, do: localized_advertising(), else: []
+  end
+
+  def read_advertising_sections(_), do: []
+
+  def load(%{actor: actor, params: params, live_action: area}) do
+    org_id = id(params["org"])
+
+    with {:ok, orgs} <- Organizations.list_for_account(actor),
+         %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
+         sections =
+           if(area == :crm, do: read_crm_sections(org), else: read_advertising_sections(org)),
+         {section, title} <- Enum.find(sections, &(to_string(elem(&1, 0)) == params["section"])),
+         {:ok, branches} <- Organizations.list_branches(actor, org.id),
+         {:ok, branch} <- select_branch(branches, params["branch"]),
+         {:ok, content} <- content(section, actor, org, branch, params) do
+      {:ok,
+       Map.merge(content, %{
+         org: org,
+         branch: branch,
+         branches: branches,
+         section: section,
+         title: title
+       })}
+    else
+      nil -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  defp select_branch(branches, raw) do
+    if raw do
+      case Enum.find(branches, &(&1.id == id(raw))) do
+        nil -> {:error, :forbidden}
+        branch -> {:ok, branch}
+      end
+    else
+      {:ok, List.first(branches)}
+    end
+  end
+
+  defp content(:categories, actor, org, _, %{"category_id" => raw} = params) do
+    search = if params["add"] == "1", do: String.trim(params["name"] || "")
+
+    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
+         category when is_integer(category) <- id(raw),
+         {:ok, data} <-
+           CRM.category_members(
+             actor,
+             org.id,
+             category,
+             params["members_page"],
+             if(search != "", do: search)
+           ) do
+      {:ok, Map.merge(data, %{search: search, categories: categories})}
+    else
+      nil -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp content(:categories, actor, org, _, params) do
+    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
+         do: {:ok, %{categories: categories}}
+  end
+
+  defp content(:segments, actor, org, _, params) do
+    with {:ok, categories} <- CRM.categories(actor, org.id),
+         {:ok, segments} <- CRM.segments(actor, org.id),
+         templates =
+           Enum.reject(templates(org), fn t -> Enum.any?(segments, &(&1.name == t.name)) end),
+         entries = segments ++ templates,
+         selected = Enum.find(entries, &(to_string(&1.id) == params["segment"])),
+         {:ok, rows, filters, next, total} <- segment_rows(actor, org.id, selected, params) do
+      {:ok,
+       %{
+         categories: categories,
+         segments: entries,
+         selected: selected,
+         rows: rows,
+         total: total,
+         fields: segment_fields(filters),
+         next: next
+       }}
+    end
+  end
+
+  defp content(:funnel, actor, org, %{id: branch}, params) do
+    options = %{
+      name: params["name"],
+      stage: params["stage"],
+      page: id(params["page"]) || 1,
+      order: RitmicaWeb.FilterBar.customer_order(params["sort"])
+    }
+
+    CRM.funnel(actor, org.id, branch, options)
+  end
+
+  defp content(:funnel, _, _, nil, _), do: {:error, :not_found}
+
+  defp content(:bonuses, actor, org, %{id: branch}, params) do
+    CRM.bonus_balances(
+      actor,
+      org.id,
+      branch,
+      params["name"],
+      id(params["after"]) || 0,
+      RitmicaWeb.FilterBar.customer_order(params["sort"])
+    )
+  end
+
+  defp content(:bonuses, _, _, nil, _), do: {:error, :not_found}
+
+  defp content(:loyalty, actor, org, branch, params) do
+    filter = if branch, do: %{"branch_id" => branch.id}, else: %{}
+
+    filter =
+      if params["name"] not in [nil, ""],
+        do: Map.put(filter, "name", params["name"]),
+        else: filter
+
+    with {:ok, page} <- CRM.discounts(actor, org.id, filter, params["sort"], params["page"]),
+         {:ok, services} <- Catalog.list_services(actor, org.id),
+         {:ok, rows} <-
+           if(params["new"] == "1", do: CRM.search(actor, org.id, filter), else: {:ok, []}) do
+      selected = Enum.find(page.rows, fn {rule, _} -> rule.id == id(params["discount"]) end)
+
+      with {:ok, categories} <-
+             if(params["new"] == "1", do: Catalog.list_categories(actor, org.id), else: {:ok, []}) do
+        items = Enum.map(services, &Map.take(&1, [:id, :name, :category_id]))
+
+        {:ok,
+         %{
+           rows: rows,
+           services: items,
+           discounts: page,
+           discount: selected,
+           categories: categories
+         }}
+      end
+    end
+  end
+
+  defp content(:campaigns, actor, org, _, params),
+    do: CampaignRegistry.load(actor, org, params)
+
+  defp content(:conversions, actor, org, branch, params),
+    do: Conversions.load(actor, org, branch, params)
+
+  defp content(section, actor, org, branch, params) when section in [:connections, :sources],
+    do: Advertising.load(section, actor, org, branch, params)
+
+  defp segment_rows(_, _, nil, %{"segment" => _}), do: {:error, :not_found}
+  defp segment_rows(_, _, nil, _), do: {:ok, [], %{}, nil, nil}
+
+  defp segment_rows(_, _, %{id: key} = segment, _) when is_binary(key),
+    do: {:ok, [], segment.criteria, nil, nil}
+
+  defp segment_rows(actor, org, segment, params) do
+    with {:ok, page} <-
+           CRM.segment_members(
+             actor,
+             org,
+             segment.id,
+             Ritmica.ListPage.size(),
+             id(params["after"]) || 0,
+             RitmicaWeb.FilterBar.customer_order(params["sort"]),
+             params["name"]
+           ) do
+      {:ok, page.rows, page.filters, page.next, page.total}
+    end
+  end
+
+  defp template(key, name, description, criteria) do
+    %{
+      id: key,
+      name: name,
+      description: description,
+      criteria: criteria,
+      enabled: false,
+      calculated_at: nil
+    }
+  end
+
+  def templates(org) do
+    visits = [
+      template(
+        "never",
+        gettext("Ещё не посещали"),
+        gettext("У клиента нет ни одного отмеченного посещения."),
+        %{"visit_state" => "never"}
+      ),
+      template(
+        "once",
+        gettext("Были один раз"),
+        gettext("Клиент пришёл на одно занятие и пока не вернулся."),
+        %{"visit_state" => "once"}
+      ),
+      template(
+        "inactive",
+        gettext("Не были 30 дней и не записаны"),
+        gettext("С последнего посещения прошло не менее 30 дней. Предстоящих записей нет."),
+        %{"inactive_days" => 30, "visit_state" => "no_upcoming"}
+      )
+    ]
+
+    if :passes_and_gift_cards in org.enabled_blocks and
+         Ritmica.Permissions.available?(org, :finance) do
+      [
+        template(
+          "ended",
+          gettext("Абонемент закончился"),
+          gettext("Раньше у клиента был абонемент, сейчас действующих нет."),
+          %{"pass_status" => "ended"}
+        ),
+        template(
+          "active",
+          gettext("Есть абонемент, нет записи"),
+          gettext("Остались доступные занятия по абонементу, но нет предстоящей записи."),
+          %{"pass_status" => "active", "visit_state" => "no_upcoming"}
+        )
+        | visits
+      ]
+    else
+      visits
+    end
+  end
+end

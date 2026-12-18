@@ -23,6 +23,10 @@ defmodule Ritmica.Counterparties do
     end
   end
 
+  def profile_values(%__MODULE__{} = profile) do
+    Map.new(__schema__(:fields), fn key -> {Atom.to_string(key), Map.fetch!(profile, key)} end)
+  end
+
   def directory(actor), do: directory(actor, :all)
   def directory_page(actor, page), do: directory_page(actor, page, %{})
 

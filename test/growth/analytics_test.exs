@@ -1,5 +1,13 @@
 defmodule Ritmica.AnalyticsTest do
   use Ritmica.DataCase, async: false
+
+  defp measure_report(fun) do
+    {result, _, qs} = Ritmica.QueryProbe.capture(fun, self())
+    assert length(qs) <= 15
+    assert fun.() == result
+    result
+  end
+
   import Ritmica.SchedulingFixtures
   import Ecto.Query
 
@@ -176,7 +184,9 @@ defmodule Ritmica.AnalyticsTest do
                 %{spend_minor: 800, cpa_minor: nil}
               ]
             }} =
-             Analytics.report(a.s.owner.id, a.s.org.id, a.connection.id, date, date)
+             measure_report(fn ->
+               Analytics.report(a.s.owner.id, a.s.org.id, a.connection.id, date, date)
+             end)
 
     assert Decimal.equal?(cpa, 12_300)
 
@@ -212,7 +222,9 @@ defmodule Ritmica.AnalyticsTest do
     assert :ok = job(:import_id, retry)
 
     assert {:ok, %{campaigns: [%{spend_minor: 10_000, cpa_minor: cpa}]}} =
-             Analytics.report(a.s.owner.id, a.s.org.id, a.connection.id, date, date)
+             measure_report(fn ->
+               Analytics.report(a.s.owner.id, a.s.org.id, a.connection.id, date, date)
+             end)
 
     assert Decimal.equal?(cpa, 10_000)
 
@@ -223,6 +235,37 @@ defmodule Ritmica.AnalyticsTest do
 
     assert {:error, :block_disabled} =
              Analytics.import_costs(a.s.owner.id, a.s.org.id, date, date)
+  end
+
+  test "campaign batches preserve order, empty buckets and the untagged tail" do
+    a = setup_studio("batch-refs", 44)
+    refs = Enum.to_list(1..250) ++ [nil]
+
+    day = ~D[2026-12-18]
+
+    Repo.insert_all(
+      Analytics.Cost,
+      for ref <- 1..250 do
+        %{
+          organization_id: a.s.org.id,
+          connection_id: a.connection.id,
+          day: day,
+          campaign_ref: ref,
+          amount_minor: 100
+        }
+      end
+    )
+
+    roots =
+      from(c in Analytics.Cost,
+        where: c.connection_id == ^a.connection.id and c.campaign_ref == 1,
+        select: %{booking_id: c.id, campaign_ref: type(^nil, :integer)}
+      )
+
+    rows = Analytics.CampaignReport.rows(a.connection, roots, Date.range(day, day))
+    assert %{confirmed: 1, spend_minor: nil} = List.last(rows)
+    assert Enum.map(rows, & &1.campaign_id) == refs
+    assert Enum.all?(rows, &(&1.revenue == %{} and &1.attended == 0))
   end
 
   defp setup_studio(slug, counter) do

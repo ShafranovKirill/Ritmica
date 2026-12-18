@@ -6,7 +6,7 @@ defmodule Ritmica.Campaigns do
   alias Ritmica.{Access, Audit, CRM, Customers, Notifications, Repo}
   alias Ritmica.Campaigns.{Campaign, Recipient}
   alias Ritmica.CRM.Segment
-  alias Ritmica.Customers.Consent
+  import Ritmica.Campaigns.Audience
   alias Ritmica.Notifications.Rule
 
   def list(actor, org) do
@@ -54,48 +54,6 @@ defmodule Ritmica.Campaigns do
         error -> error
       end
     end)
-  end
-
-  defp audience_preview(query, channel) do
-    latest =
-      from(c in Consent,
-        where:
-          c.organization_id == parent_as(:audience).organization_id and
-            c.customer_id == parent_as(:audience).id and c.purpose == "marketing",
-        order_by: [desc: c.id],
-        limit: 1,
-        select: %{granted: c.granted}
-      )
-
-    selected =
-      from(c in query,
-        join: root in Ritmica.Customers.Customer,
-        on: root.id == c.person_id and root.organization_id == c.organization_id,
-        left_lateral_join: consent in subquery(latest),
-        on: true,
-        limit: 1001,
-        select: {c, root.account_id, consent.granted}
-      )
-
-    rows =
-      for {local, account, granted} <- Repo.all(selected),
-          customer = %{local | account_id: account},
-          do: {customer.id, exclusion(customer, channel, granted == true)}
-
-    %{
-      rows: rows,
-      counts: Enum.frequencies_by(rows, &elem(&1, 1)),
-      fingerprint: :crypto.hash(:sha256, :erlang.term_to_binary(rows))
-    }
-  end
-
-  defp exclusion(customer, channel, granted) do
-    cond do
-      !granted -> "consent"
-      channel == :sms and is_nil(customer.phone) -> "destination"
-      channel == :push and is_nil(customer.account_id) -> "destination"
-      true -> nil
-    end
   end
 
   def start(actor, org, key, segment_id, channel, body, fingerprint \\ nil)
@@ -225,7 +183,7 @@ defmodule Ritmica.Campaigns do
             )
           )
 
-        enqueue(org, ids)
+        Ritmica.Campaigns.Worker.enqueue(org, ids)
       end
     end)
   end
@@ -267,22 +225,15 @@ defmodule Ritmica.Campaigns do
                  end),
                  returning: [:id, :status]
                ),
-             {:ok, _} <- enqueue(org, for(row <- rows, row.status == :pending, do: row.id)),
+             {:ok, _} <-
+               Ritmica.Campaigns.Worker.enqueue(
+                 org,
+                 for(row <- rows, row.status == :pending, do: row.id)
+               ),
              {:ok, _} <- Audit.record(actor, org, "campaign.started", campaign.id) do
           {:ok, campaign.id}
         end
     end
-  end
-
-  defp enqueue(org, ids) do
-    Enum.reduce_while(ids, {:ok, 0}, fn id, {:ok, count} ->
-      args = Ritmica.OrganizationJobs.args(org, :recipient_id, id)
-
-      case args |> Ritmica.Campaigns.Worker.new() |> Oban.insert() do
-        {:ok, _} -> {:cont, {:ok, count + 1}}
-        error -> {:halt, error}
-      end
-    end)
   end
 
   def process(org, id) do
@@ -320,15 +271,7 @@ defmodule Ritmica.Campaigns do
   defp deliver(%Recipient{status: :sending} = row) do
     campaign = Repo.get_by!(Campaign, organization_id: row.organization_id, id: row.campaign_id)
     organization = Ritmica.Blocks.lock_organization(row.organization_id, "FOR SHARE")
-    local = Customers.lock_contact(row.organization_id, row.customer_id)
-
-    root =
-      Repo.get_by!(Ritmica.Customers.Customer,
-        organization_id: row.organization_id,
-        id: local.person_id
-      )
-
-    customer = %{local | account_id: root.account_id}
+    customer = Customers.lock_marketing_contact(row.organization_id, row.customer_id)
 
     reason =
       if :crm in organization.enabled_blocks && enabled?(row.organization_id, campaign.channel),
@@ -416,6 +359,17 @@ defmodule Ritmica.Campaigns do
 
   defmodule Worker do
     use Oban.Worker, queue: :notifications, unique: [period: :infinity, states: :incomplete]
+
+    def enqueue(org, ids) do
+      Enum.reduce_while(ids, {:ok, 0}, fn id, {:ok, count} ->
+        args = Ritmica.OrganizationJobs.args(org, :recipient_id, id)
+
+        case args |> new() |> Oban.insert() do
+          {:ok, _} -> {:cont, {:ok, count + 1}}
+          error -> {:halt, error}
+        end
+      end)
+    end
 
     @impl Oban.Worker
     def timeout(_), do: :timer.seconds(15)

@@ -11,8 +11,8 @@ Visits Access Catalog Core Customers Delivery Identity Organizations VisitData M
 Setup Access Catalog Core Identity Organizations Visits
 Publication Access Setup Catalog Core Identity Money Organizations Visits
 Public Access Catalog Core Customers Identity Money Publication Visits
-Growth Access Core Customers Delivery
-Reports Access Core Customers Growth Identity Visits
+Growth Access Core Customers Delivery Catalog VisitData Money
+Reports Access Core Customers Growth Identity Visits VisitData Money
 Operations Access Setup Catalog Core Identity Organizations Visits
 Web Access Setup Catalog Core Customers Delivery Growth Identity Money Operations Organizations Public Publication Reports Visits
 Bootstrap Core

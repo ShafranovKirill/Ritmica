@@ -98,6 +98,34 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Spaces" and op == "validate_settings/3" and source != "Catalog" ->
         false
 
+      b == "Ritmica.Payments.Revenue" and source not in ~w(Growth Reports) ->
+        false
+
+      b == "Ritmica.Catalog.ProductScope" and source != "Growth" ->
+        false
+
+      b == "Ritmica.VisitFacts" and op == "campaign_visits/1" and
+          a != "Ritmica.Analytics.CampaignReport" ->
+        false
+
+      source in ~w(Growth Reports) and target in ~w(VisitData Money) and
+          b not in ~w(Ritmica.VisitFacts Ritmica.Payments.Revenue) ->
+        false
+
+      source in ~w(Growth Reports) and b == "Ritmica.VisitFacts" and
+          op not in ~w(ref counted/1 attended/1 scoped_bookings/1 campaign_visits/1) ->
+        false
+
+      source == "Growth" and target == "Catalog" and b != "Ritmica.Catalog.ProductScope" ->
+        false
+
+      b == "Ritmica.Customers" and op == "create_guest/3" and a != "Ritmica.Bookings" ->
+        false
+
+      b == "Ritmica.Customers" and source != "Growth" and
+          op in ~w(clear_category/2 with_marketing_consent/1 marketing_contacts/1 lock_marketing_contact/2) ->
+        false
+
       source == "Web" and b == "Ritmica.Access" and
           op in ~w(lock_organization/1 for_account/4 for_account_locked/5 for_account_in_block/5 for_account_in_block/6 run/4 run_locked/5 run_in_block/5 run_in_block/6 run_operator/2) ->
         false

@@ -1,8 +1,7 @@
 defmodule Ritmica.CRM.Funnel do
   @moduledoc "Cumulative milestones for customers of one branch. Never changes manual CRM stages."
   import Ecto.Query
-  alias Ritmica.{Access, CRM, Repo, Reports}
-  alias Ritmica.Scheduling.Journal
+  alias Ritmica.{Access, CRM, Repo, VisitFacts}
 
   @size 30
 
@@ -78,7 +77,7 @@ defmodule Ritmica.CRM.Funnel do
     now = DateTime.utc_now()
 
     bookings =
-      from(b in Reports.counted(Journal.scoped_bookings(member)),
+      from(b in VisitFacts.counted(VisitFacts.scoped_bookings(member)),
         where: b.branch_id == ^branch and b.status != :cancelled,
         group_by: b.customer_id,
         select: %{

@@ -3,7 +3,7 @@ defmodule Ritmica.Payroll do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, CRM, Reports, Repo}
+  alias Ritmica.{Access, Audit, TextValidation, Reports, Repo}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Payroll.Rule
 
@@ -244,7 +244,7 @@ defmodule Ritmica.Payroll do
       Enum.reduce_while(adjustments, {:ok, base, []}, fn
         %{kind: kind, amount_minor: amount, reason: reason}, {:ok, acc, rows}
         when kind in [:bonus, :penalty] and is_integer(amount) and amount in 1..@max_minor ->
-          if CRM.valid_text?(reason, 200) do
+          if TextValidation.valid_text?(reason, 200) do
             row = %{"kind" => Atom.to_string(kind), "amount_minor" => amount, "reason" => reason}
             delta = if kind == :bonus, do: amount, else: -amount
             {:cont, {:ok, acc + delta, [row | rows]}}

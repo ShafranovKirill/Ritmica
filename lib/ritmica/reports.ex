@@ -73,11 +73,7 @@ defmodule Ritmica.Reports do
   defdelegate cash_journal(actor, org, start, stop, time_zone), to: Finance
 
   @doc false
-  def validate_period(%Date{} = start, %Date{} = stop) do
-    if Date.diff(stop, start) in 0..365,
-      do: {:ok, Date.range(start, stop)},
-      else: {:error, :invalid_period}
-  end
+  defdelegate validate_period(start, stop), to: Ritmica.ReportMetrics
 
   defp branch_report(branch, days) do
     {left, right} = bounds(days, branch)
@@ -110,22 +106,8 @@ defmodule Ritmica.Reports do
     )
   end
 
-  def counted(query) do
-    from(b in query,
-      as: :visit,
-      where:
-        not b.payment_hold and
-          not exists(
-            from(child in Booking, where: child.rescheduled_from_id == parent_as(:visit).id)
-          )
-    )
-  end
-
-  def attended(query) do
-    from(b in counted(query),
-      where: b.attendance == :arrived and b.status in [:confirmed, :completed]
-    )
-  end
+  defdelegate counted(query), to: Ritmica.VisitFacts
+  defdelegate attended(query), to: Ritmica.VisitFacts
 
   defdelegate revenue(booking_ids), to: Finance
 
@@ -307,9 +289,7 @@ defmodule Ritmica.Reports do
   defdelegate minor_integer(amount), to: Finance
 
   @doc false
-  def ratio(_, 0), do: nil
-  def ratio(top, bottom), do: Decimal.div(Decimal.new(top), Decimal.new(bottom))
-
+  defdelegate ratio(top, bottom), to: Ritmica.ReportMetrics
   defdelegate create_board(actor, org, name), to: Ritmica.Reports.Boards, as: :create
 
   defdelegate select_board_preset(actor, org, id, preset),

@@ -1,5 +1,8 @@
 defmodule RitmicaWeb.OperatorLive do
   @moduledoc false
+  import RitmicaWeb.OperatorLive.DraftForm
+  import RitmicaWeb.OperatorLive.RegistryPaths
+  import RitmicaWeb.OperatorLive.RegistryData
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
@@ -7,26 +10,6 @@ defmodule RitmicaWeb.OperatorLive do
   alias RitmicaWeb.{AdminFields, CounterpartyFields}
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
-
-  defp localized_contact_fields(),
-    do: [
-      {"contact_name", gettext("Ответственное лицо"), "text"},
-      {"phone", gettext("Рабочий телефон"), "tel"},
-      {"email", gettext("Почта"), "email"},
-      {"position", gettext("Должность"), "text"},
-      {"secondary_contact", gettext("Дополнительный контакт"), "text"},
-      {"preferred_channel", gettext("Предпочтительный канал"), "select"},
-      {"internal_note", gettext("Заметка"), "textarea"}
-    ]
-
-  defp localized_cabinet_fields(),
-    do: [
-      {"owner_name", gettext("Имя владельца"), "text"},
-      {"owner_email", gettext("Почта для входа"), "email"},
-      {"branch_name", gettext("Название локации"), "text"},
-      {"time_zone", gettext("Часовой пояс"), "text"},
-      {"branch_address", gettext("Адрес"), "text"}
-    ]
 
   defp localized_blocks(),
     do: [
@@ -657,33 +640,6 @@ defmodule RitmicaWeb.OperatorLive do
     end)
   end
 
-  defp draft_values(draft, params) do
-    case min(draft.step, 3) do
-      1 ->
-        Map.take(params, ["name" | field_names(localized_contact_fields())])
-
-      2 ->
-        Map.take(params, field_names(localized_cabinet_fields()))
-
-      3 ->
-        %{
-          "blocks" => Map.get(params, "blocks", []),
-          "subdomain" =>
-            Map.get(
-              params,
-              "subdomain",
-              draft.data["subdomain"] || SiteAddresses.suggest_subdomain(draft.data["name"])
-            )
-        }
-    end
-  end
-
-  defp initial_draft_values(%{step: step, organization_id: nil, data: data}) when step >= 3 do
-    Map.put_new_lazy(data, "subdomain", fn -> SiteAddresses.suggest_subdomain(data["name"]) end)
-  end
-
-  defp initial_draft_values(draft), do: draft.data
-
   defp draft_errors({:error, {:subdomain, reason}}),
     do: %{"subdomain" => SiteAddresses.error_message(reason)}
 
@@ -693,8 +649,6 @@ defmodule RitmicaWeb.OperatorLive do
     do: SiteAddresses.suggest_subdomain(draft.data["name"])
 
   defp suggest_correction(_, _), do: nil
-
-  defp field_names(fields), do: Enum.map(fields, &elem(&1, 0))
 
   defp assign_owner_access_form(socket, params) do
     assign(socket,
@@ -716,149 +670,10 @@ defmodule RitmicaWeb.OperatorLive do
     end
   end
 
-  defp load(actor, :integrations, _) do
-    with {:ok, states} <- Ritmica.PlatformIntegrations.connection_states(actor),
-         do: {:ok, %{states: states}}
-  end
-
-  defp load(actor, :organizations, params) do
-    with {:ok, page} <- Organizations.operator_page(actor, search_term(params), params["page"]),
-         {:ok, parties} <-
-           if(params["owner_setup"] == "1", do: Counterparties.directory(actor), else: {:ok, []}),
-         do: {:ok, %{orgs: page.rows, page: page, parties: parties}}
-  end
-
-  defp load(actor, :counterparties, params) do
-    filters = counterparty_filters(params)
-
-    with {:ok, page} <- Counterparties.directory_page(actor, params["page"], filters),
-         {:ok, orgs} <- Counterparties.organization_options(actor) do
-      {:ok,
-       %{
-         parties: page.rows,
-         page: page,
-         filter_orgs: orgs,
-         filters: filters,
-         values: %{"owner_kind" => "individual"}
-       }}
-    end
-  end
-
-  defp load(actor, :counterparty, %{"id" => raw} = params) do
-    with {:ok, id} <- id_param(raw),
-         {:ok, party} <- Counterparties.lookup(actor, id),
-         {:ok, directory} <- load(actor, :counterparties, params) do
-      values =
-        Map.new(Ritmica.Counterparties.__schema__(:fields), fn key ->
-          {Atom.to_string(key), Map.fetch!(party.profile, key)}
-        end)
-
-      tab = counterparty_tab(params)
-
-      {:ok,
-       Map.merge(directory, %{
-         party: party,
-         tab: tab,
-         editing: tab != "organizations" && params["edit"] == "1",
-         orgs: unassigned(directory.filter_orgs, party.organizations),
-         values: Map.put(values, "name", party.name)
-       })}
-    end
-  end
-
-  defp load(actor, :draft, %{"id" => id}) do
-    with {:ok, id} <- id_param(id),
-         {:ok, draft} <- Ritmica.Organizations.onboarding(actor, id),
-         do: {:ok, %{draft: draft, values: initial_draft_values(draft)}}
-  end
-
-  defp load(actor, :organization, %{"id" => raw} = params) do
-    with id when is_integer(id) <- AdminFields.id(raw),
-         {:ok, org} <- Organizations.get_for_operator(actor, id),
-         {:ok, organizations} <- Organizations.list_for_operator(actor),
-         {:ok, settings} <- Ritmica.Organizations.owner_details(actor, id),
-         {:ok, parties} <-
-           if(params["tab"] in ["owners", "add_owner"],
-             do: Counterparties.directory(actor),
-             else: {:ok, []}
-           ),
-         {:ok, [summary]} <- Organizations.operator_registry(actor, id),
-         {:ok, page} <-
-           Organizations.branch_page(actor, id, params["page"], AdminFields.id(params["branch"])),
-         {:ok, invite} <- Identity.owner_invitation(actor, id),
-         {:ok, addresses} <- Ritmica.SiteAddresses.list(actor, id) do
-      card =
-        case Organizations.get_onboarding_card(actor, id) do
-          {:ok, card} -> card
-          {:error, :not_found} -> nil
-        end
-
-      values =
-        Map.new(localized_contact_fields(), fn {key, _, _} ->
-          {key, card && Map.fetch!(card, String.to_existing_atom(key))}
-        end)
-
-      owner_setup? = !summary.owner_access && !match?(%{accepted: true}, invite)
-      requested_tab = organization_tab(params)
-
-      tab =
-        if org.mode == :master && requested_tab in ["branches", "new_branch"],
-          do: "profile",
-          else: requested_tab
-
-      primary = Enum.find(addresses, & &1.primary)
-
-      permanent = Enum.find(addresses, & &1.permanent)
-
-      target =
-        Enum.find(
-          addresses,
-          &(&1.host == "#{org.requested_site_slug}.#{Ritmica.SiteAddresses.public_domain()}")
-        )
-
-      address = target || primary || List.last(addresses)
-
-      {:ok,
-       %{
-         organization: org,
-         organizations: Enum.sort_by(organizations, &{String.downcase(&1.name), &1.id}),
-         editing: tab == "profile" && params["edit"] == "1",
-         summary: summary,
-         settings: settings,
-         parties: unassigned(parties, settings.owners),
-         address: address,
-         primary: primary,
-         permanent: permanent,
-         branches: page.rows,
-         page: page,
-         branch: page.selected,
-         invitation: invite,
-         owner_setup?: owner_setup?,
-         values: Map.put(values, "name", org.name),
-         card: card,
-         card_revision: if(card, do: Ritmica.Revision.of(card), else: "new"),
-         tab: if(tab == "access" && !owner_setup?, do: "owners", else: tab)
-       }}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp organization_tab(%{"tab" => tab})
-       when tab in ~w(contacts access owners add_owner blocks domain branches new_branch profile site),
-       do: tab
-
-  defp organization_tab(_), do: "profile"
-
   defp active_section(tab) when tab in ~w(owners add_owner access), do: "owners"
   defp active_section("new_branch"), do: "branches"
   defp active_section(tab) when tab in ~w(contacts domain), do: "site"
   defp active_section(tab), do: tab
-
-  defp unassigned(rows, assigned) do
-    ids = MapSet.new(assigned, & &1.id)
-    Enum.reject(rows, &MapSet.member?(ids, &1.id))
-  end
 
   defp editor_outcome(socket, result, id) do
     event = if match?({:ok, _}, result), do: "editor:saved", else: "editor:invalid"
@@ -924,15 +739,6 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp error_text(_), do: gettext("Проверьте данные операции.")
 
-  defp id_param(value) when is_binary(value) and byte_size(value) <= 19 do
-    case Integer.parse(value) do
-      {id, ""} when id in 1..9_223_372_036_854_775_807 -> {:ok, id}
-      _ -> {:error, :invalid_input}
-    end
-  end
-
-  defp id_param(_), do: {:error, :invalid_input}
-
   defp delivery_status("pending"), do: gettext("В очереди")
   defp delivery_status("sending"), do: gettext("В обработке")
   defp delivery_status("accepted"), do: gettext("Письмо передано почтовому провайдеру")
@@ -955,54 +761,6 @@ defmodule RitmicaWeb.OperatorLive do
       else: gettext("Проверьте адрес почты")
   end
 
-  defp registry_link(base, params) do
-    case search_term(%{"q" => params["return_q"]}) do
-      "" -> base
-      term -> with_query(base, %{"q" => term})
-    end
-  end
-
-  defp registry_context(params) do
-    case search_term(params) do
-      "" -> %{}
-      term -> %{"return_q" => term}
-    end
-  end
-
-  defp branch_path(org, branch, params),
-    do:
-      with_query(
-        "/admin/companies/#{org}",
-        Map.merge(Map.take(params, ["return_q"]), %{"tab" => "branches", "branch" => branch})
-      )
-
-  defp organization_tab(id, tab, params) do
-    query = params |> Map.take(["return_q"]) |> Map.put("tab", tab)
-    with_query("/admin/companies/#{id}", query)
-  end
-
-  defp organization_edit_path(id, params) do
-    query = params |> Map.take(["return_q"]) |> Map.merge(%{"tab" => "profile", "edit" => "1"})
-    with_query("/admin/companies/#{id}", query)
-  end
-
-  defp counterparties_path(params, query \\ %{}) do
-    with_query("/admin/counterparties", Map.merge(counterparties_list_params(params), query))
-  end
-
-  defp counterparty_path(id, params, query \\ %{}) do
-    origin = if params["from"] in ~w(edit view), do: %{"from" => params["from"]}, else: %{}
-
-    with_query(
-      "/admin/counterparties/#{id}",
-      params |> counterparties_list_params() |> Map.merge(origin) |> Map.merge(query)
-    )
-  end
-
-  defp counterparty_tab(params) do
-    if params["tab"] in ~w(business organizations), do: params["tab"], else: "data"
-  end
-
   defp counterparty_trigger(id, params) do
     action = if params["from"] in ~w(edit view), do: params["from"], else: "open"
     "#{action}-counterparty-#{id}"
@@ -1019,40 +777,6 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp counterparty_tab_params(params), do: %{"tab" => counterparty_tab(params)}
-
-  defp counterparty_filters(params) do
-    organization =
-      case params["organization"] do
-        "unassigned" ->
-          "unassigned"
-
-        raw ->
-          case id_param(raw) do
-            {:ok, id} -> to_string(id)
-            _ -> ""
-          end
-      end
-
-    %{"q" => search_term(params), "organization" => organization}
-  end
-
-  defp counterparties_list_params(params) do
-    filters =
-      params
-      |> counterparty_filters()
-      |> Map.reject(fn {_, value} -> value == "" end)
-
-    case Ritmica.ListPage.number(params["page"]) do
-      1 -> filters
-      page -> Map.put(filters, "page", page)
-    end
-  end
-
-  defp with_query(base, query) when map_size(query) == 0, do: base
-  defp with_query(base, query), do: base <> "?" <> URI.encode_query(query)
-
-  defp search_term(%{"q" => term}) when is_binary(term), do: String.slice(term, 0, 160)
-  defp search_term(_), do: ""
 
   defp step_name(step),
     do:

@@ -19,6 +19,36 @@ defmodule Ritmica.ArchitecturePerformanceTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "active workplace screens keep hidden histories and campaigns unloaded" do
+    s = studio("screen-budget")
+    o = s.org.id
+    b = s.branch.id
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, o, [:payments, :passes_and_gift_cards, :crm])
+
+    conn = staff_conn(s.owner, "screens@example.test")
+    op = work_conn(s.operator, "screens-op@example.test", "operator")
+    root = "/panel/companies/#{o}/locations/#{b}"
+
+    for {c, path, title, budget} <- [
+          {conn, root <> "/journal?day=2026-12-18&grouping=spaces", "Расписание", 206},
+          {conn, root <> "/work-schedule", "График работы", 94},
+          {op, "/admin", "Компании", 18},
+          {conn, FinanceLive.path(o, :passes, b), "Выданные абонементы", 128},
+          {conn, RitmicaWeb.GrowthLive.path(o, :categories, b), "Категории", 92}
+        ] do
+      {{:ok, v, _}, _, qs} = QueryProbe.capture(fn -> live(c, path) end)
+      assert has_element?(v, "h1", title)
+      assert length(qs) <= budget
+
+      refute Enum.any?(
+               qs,
+               &(QueryProbe.source(&1) in ~w(pass_entries campaign_recipients campaigns customer_segments))
+             )
+    end
+  end
+
   test "operator and payroll directories enforce access and stable page boundaries" do
     alias Ritmica.{Payroll, Counterparties}
     s = studio("page-directories")

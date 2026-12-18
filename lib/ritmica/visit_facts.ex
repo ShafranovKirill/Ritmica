@@ -5,6 +5,23 @@ defmodule Ritmica.VisitFacts do
   alias Ritmica.Identity.Membership
   alias Ritmica.Scheduling.{Booking, Scope, Session}
 
+  def counted(query) do
+    from(b in query,
+      as: :visit,
+      where:
+        not b.payment_hold and
+          not exists(
+            from(child in Booking, where: child.rescheduled_from_id == parent_as(:visit).id)
+          )
+    )
+  end
+
+  def attended(query) do
+    from(b in counted(query),
+      where: b.attendance == :arrived and b.status in [:confirmed, :completed]
+    )
+  end
+
   def lock_for_payment(member, ids) do
     visible = from(b in scoped_bookings(member), select: b.id)
 
@@ -44,6 +61,13 @@ defmodule Ritmica.VisitFacts do
   end
 
   def booking!(id), do: Repo.get!(Booking, id)
+
+  def campaign_visits(org),
+    do:
+      from(b in Booking,
+        where: b.organization_id == ^org,
+        select: %{id: b.id, organization_id: b.organization_id, status: b.status}
+      )
 
   def bookings do
     from(b in Booking,

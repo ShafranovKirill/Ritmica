@@ -13,6 +13,7 @@ Catalog Ritmica.Catalog.BranchSettings - -
 Catalog Ritmica.Catalog.Category service_categories -
 Catalog Ritmica.Catalog.Offering offerings -
 Catalog Ritmica.Catalog.Performer performers -
+Catalog Ritmica.Catalog.ProductScope - available/2,directory/2
 Catalog Ritmica.Catalog.ScheduleOffers - -
 Catalog Ritmica.Catalog.Service services -
 Catalog Ritmica.Catalog.ServiceChange - -
@@ -43,13 +44,15 @@ Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_cont
 Core Ritmica.OrganizationVersions - files/1,history!/1
 Core Ritmica.PublicURL - base_url/0
 Core Ritmica.Repo - __adapter__/0,aggregate/2,aggregate/3,aggregate/4,all/1,all/2,all_by/2,all_by/3,check_revision/2,checked_out?/0,checkout/1,checkout/2,child_spec/1,config/0,default_options/1,delete!/1,delete!/2,delete/1,delete/2,delete_all/1,delete_all/2,disconnect_all/1,disconnect_all/2,exists?/1,exists?/2,explain/2,explain/3,get!/2,get!/3,get/2,get/3,get_by!/2,get_by!/3,get_by/2,get_by/3,get_dynamic_repo/0,in_transaction?/0,insert!/1,insert!/2,insert/1,insert/2,insert_all/2,insert_all/3,insert_or_update!/1,insert_or_update!/2,insert_or_update/1,insert_or_update/2,load/2,one!/1,one!/2,one/1,one/2,organization_id/0,organization_prefix/0,preload/2,preload/3,prepare_query/3,prepare_transaction/2,put_dynamic_repo/1,query!/1,query!/2,query!/3,query/1,query/2,query/3,query_many!/1,query_many!/2,query_many!/3,query_many/1,query_many/2,query_many/3,reload!/1,reload!/2,reload/1,reload/2,revision/1,rollback/1,start_link/0,start_link/1,stop/0,stop/1,stream/1,stream/2,studio_id/0,to_sql/2,to_sql/3,transact/1,transact/2,transaction/1,transaction/2,update!/1,update!/2,update/1,update/2,update_all/2,update_all/3,with_organization/2
+Core Ritmica.ReportMetrics - ratio/2,validate_period/2
 Core Ritmica.Revision - check/2,of/1
 Core Ritmica.Signing - mac/1,sign/2,verify/3
+Core Ritmica.TextValidation - valid_text?/2
 Customers Inspect.Ritmica.Counterparties - -
 Customers Inspect.Ritmica.Customers.Customer - -
 Customers Inspect.Ritmica.Notes.Note - -
-Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3
-Customers Ritmica.Customers - candidates/4,consent_granted?/2,consent_page/4,create/4,create/5,create_for_entry/5,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,person_ids/2,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_selection/5
+Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3,profile_values/1
+Customers Ritmica.Customers - candidates/4,clear_category/2,consent_granted?/2,consent_page/4,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
 Customers Ritmica.Customers.Consent customer_consents -
 Customers Ritmica.Customers.Customer customers -
 Customers Ritmica.Customers.Phone - -
@@ -85,6 +88,7 @@ Growth Inspect.Ritmica.Analytics.Connection - -
 Growth Inspect.Ritmica.Campaigns.Campaign - -
 Growth Ritmica.Analytics - activity/3,adapter/0,capture/2,configure/3,connections/2,conversions/6,conversions/7,disconnect/2,disconnect/3,import_costs/4,import_costs/5,pin_context/2,public_context/3,record/1,report/5,save_goals/4
 Growth Ritmica.Analytics.Attribution booking_attributions -
+Growth Ritmica.Analytics.CampaignReport - -
 Growth Ritmica.Analytics.Connection analytics_connections -
 Growth Ritmica.Analytics.Cost direct_costs -
 Growth Ritmica.Analytics.Delivery analytics_deliveries -
@@ -92,6 +96,7 @@ Growth Ritmica.Analytics.Import direct_imports -
 Growth Ritmica.Analytics.Worker - -
 Growth Ritmica.Analytics.Yandex - -
 Growth Ritmica.CRM - assign_category/5,audience/2,award/5,bonus_balance/3,bonus_balances/5,bonus_balances/6,bonus_page/4,categories/2,category_members/5,category_page/3,classify/5,create_segment/6,delete_category/3,discounts/5,funnel/4,move_stage/4,price/6,price/7,save_category/3,save_segment/4,search/3,search_page/5,segment_members/3,segment_members/5,segment_members/6,segment_members/7,segments/2,set_discount/8,set_tags/4,staff_manager/1,tags/3,update_segment/4,valid_text?/2,visit_bonus/4,write_category/5
+Growth Ritmica.CRM.Audience - -
 Growth Ritmica.CRM.AudienceFilters - -
 Growth Ritmica.CRM.BonusEntry customer_bonus_entries -
 Growth Ritmica.CRM.Category customer_categories -
@@ -101,6 +106,7 @@ Growth Ritmica.CRM.Nightly - -
 Growth Ritmica.CRM.Segment customer_segments -
 Growth Ritmica.CRM.Segments - -
 Growth Ritmica.Campaigns - list/2,page/3,preview/5,process/2,results/3,results/6,results/7,resume/3,start/6,start/7,summary/3
+Growth Ritmica.Campaigns.Audience - -
 Growth Ritmica.Campaigns.Campaign campaigns -
 Growth Ritmica.Campaigns.Recipient campaign_recipients -
 Growth Ritmica.Campaigns.Worker - -
@@ -154,8 +160,10 @@ Identity Ritmica.Identity.StaffDismissal - -
 Identity Ritmica.Identity.Team - -
 Identity Ritmica.Workplace - access_topic/1,audit_actor/1,authenticate/2,blocks_topic/1,challenge_current?/1,confirm_code/5,confirm_recovery_code/4,confirmed?/3,enter_organization/2,find_or_provision/2,finish_initial_password/2,finish_recovery/5,initial_password?/1,invitation_current?/1,invitation_recipient/3,issue/4,issue_confirmation/4,operator_visit/1,password_login/3,provision_address/2,provision_staff_password/4,random_token/0,reset_password/5,revoke/1,session_topic/1,staff_login_settings/3,update_staff_credentials/5,update_staff_credentials/6,verify/4
 Identity Ritmica.Workplace.Challenge workplace_challenges -
+Identity Ritmica.Workplace.Confirmation - -
 Identity Ritmica.Workplace.Credential workplace_credentials -
 Identity Ritmica.Workplace.Session workplace_sessions -
+Identity Ritmica.Workplace.SessionQuery - -
 Mix Mix.Tasks.Ritmica.Gen.Studio - -
 Money Inspect.Ritmica.Payments.Attempt - -
 Money Inspect.Ritmica.Payments.Receipt - -
@@ -190,6 +198,7 @@ Money Ritmica.Payments.Queries - -
 Money Ritmica.Payments.Receipt payment_receipts -
 Money Ritmica.Payments.Refund payment_refunds -
 Money Ritmica.Payments.Refunds - -
+Money Ritmica.Payments.Revenue - amounts/1,by_visit/2,grouped_visits/1,minor_integer/1,revenue/1,with_revenue/1
 Money Ritmica.Payments.Route payment_routes -
 Money Ritmica.Payments.Settings - -
 Money Ritmica.Payments.Settings.StoreRoute payment_store_routes -
@@ -325,7 +334,7 @@ VisitData Ritmica.Scheduling.Rule schedule_rules -
 VisitData Ritmica.Scheduling.Scope - -
 VisitData Ritmica.Scheduling.Session class_sessions -
 VisitData Ritmica.Scheduling.Window journal_windows -
-VisitData Ritmica.VisitFacts - benefit_booking_branches/2,booking!/1,bookings/0,completed_ids/6,finish_hold/2,local_date/2,lock_for_payment/2,note_target/2,refund_event/5,scoped_bookings/1
+VisitData Ritmica.VisitFacts - attended/1,benefit_booking_branches/2,booking!/1,bookings/0,campaign_visits/1,completed_ids/6,counted/1,finish_hold/2,local_date/2,lock_for_payment/2,note_target/2,refund_event/5,scoped_bookings/1
 Visits Inspect.Ritmica.Payments.ShiftCancellation - -
 Visits Inspect.Ritmica.Waitlist.Invitation - -
 Visits Ritmica.Bookings - book/5,book_for_customer/5,book_for_customer_with_pass/6,book_published_guest/4,book_weekly/6,book_with_pass/6,booking_categories/2,booking_templates/3,cancel/5,cancel_on_customer_request/5,cancel_own/5,cancel_reservation/5,cancel_session/5,cancel_shift_item/2,change_comment/6,complete/5,correct/8,create_booking_category/3,create_visits/5,mark_attendance/6,no_show/5,preview_correction/5,public_book/4,public_for_account/5,public_for_account/6,reschedule/5,reschedule_own/5,reservation/4,reservations/6,save_booking_template/4,save_journal_entry/7,staff_reschedule/6,staff_transition/8,undo_comment/6,update_visit/7,visit/3
@@ -413,9 +422,12 @@ Web RitmicaWeb.EntityTrail - -
 Web RitmicaWeb.ErrorJSON - -
 Web RitmicaWeb.FilterBar - -
 Web RitmicaWeb.FinanceLive - -
+Web RitmicaWeb.FinanceLive.BenefitForm - -
 Web RitmicaWeb.FinanceLive.Issue - -
 Web RitmicaWeb.FinanceLive.Ledger - -
 Web RitmicaWeb.FinanceLive.RefundForm - -
+Web RitmicaWeb.FinanceLive.SectionData - -
+Web RitmicaWeb.FinanceLive.TransactionForm - -
 Web RitmicaWeb.FormController - -
 Web RitmicaWeb.GroupsLive - -
 Web RitmicaWeb.GroupsLive.CopyEditor - -
@@ -440,7 +452,10 @@ Web RitmicaWeb.GrowthLive.CampaignComposer - -
 Web RitmicaWeb.GrowthLive.CampaignRegistry - -
 Web RitmicaWeb.GrowthLive.Conversions - -
 Web RitmicaWeb.GrowthLive.CustomerOverlay - -
+Web RitmicaWeb.GrowthLive.DiscountForm - -
 Web RitmicaWeb.GrowthLive.Fields - -
+Web RitmicaWeb.GrowthLive.SectionData - -
+Web RitmicaWeb.GrowthLive.SegmentForm - -
 Web RitmicaWeb.HealthController - -
 Web RitmicaWeb.History - -
 Web RitmicaWeb.JournalBooking - -
@@ -473,6 +488,9 @@ Web RitmicaWeb.OperationsLive.RegistryFilters - -
 Web RitmicaWeb.OperatorBusinessProfile - -
 Web RitmicaWeb.OperatorIntegrationFields - -
 Web RitmicaWeb.OperatorLive - -
+Web RitmicaWeb.OperatorLive.DraftForm - -
+Web RitmicaWeb.OperatorLive.RegistryData - -
+Web RitmicaWeb.OperatorLive.RegistryPaths - -
 Web RitmicaWeb.OrderGrip - -
 Web RitmicaWeb.PageTrail - -
 Web RitmicaWeb.Pagination - -
@@ -543,11 +561,14 @@ Web RitmicaWeb.WindowEditor - -
 Web RitmicaWeb.WorkScheduleActivities - -
 Web RitmicaWeb.WorkScheduleEntry - -
 Web RitmicaWeb.WorkScheduleLive - -
+Web RitmicaWeb.WorkScheduleLive.ScheduleData - -
+Web RitmicaWeb.WorkScheduleLive.SchedulePaths - -
 Web RitmicaWeb.WorkplaceAuth - -
 Web RitmicaWeb.WorkplaceController - -
 Web RitmicaWeb.WorkplaceControls - -
 Web RitmicaWeb.WorkplaceLayout - -
 Web RitmicaWeb.WorkplaceLive - -
+Web RitmicaWeb.WorkplaceLive.JournalData - -
 Web RitmicaWeb.WorkplaceLive.JournalDay - -
 Web RitmicaWeb.WorkplaceLive.JournalFilters - -
 Web RitmicaWeb.WorkplacePickerLive - -
