@@ -68,7 +68,7 @@
     </RitmicaWeb.AdminFields.create_dialog>
   <% end %>
   <RitmicaWeb.AdminFields.create_dialog :if={@params["add_performer"] == "1"} id="performer-create-dialog" title={gettext("Добавить сотрудника")} trigger="add_performer-trigger" close_path={StudioNavigation.dialog_path(@data,@params)}>
-      <.live_component module={StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
+      <.live_component module={RitmicaWeb.StudioLive.StaffEditor} id={"staff-create-#{@context.scope}"} form_id="editor-performer-new" context={@context} data={@data} person={nil} member={nil} name="" pending={nil} />
   </RitmicaWeb.AdminFields.create_dialog>
 </section>
 
