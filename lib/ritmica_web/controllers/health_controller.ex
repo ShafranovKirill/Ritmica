@@ -14,9 +14,9 @@ defmodule RitmicaWeb.HealthController do
   end
 
   def ready(conn, _params) do
-    case Ritmica.readiness() do
-      :ok -> json(conn, %{status: "ready"})
-      :error -> conn |> put_status(:service_unavailable) |> json(%{status: "unavailable"})
+    case Ritmica.Operations.Readiness.status() do
+      :ready -> json(conn, %{status: "ready"})
+      :unavailable -> conn |> put_status(:service_unavailable) |> json(%{status: "unavailable"})
     end
   end
 end

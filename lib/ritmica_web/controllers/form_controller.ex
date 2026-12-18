@@ -114,7 +114,10 @@ defmodule RitmicaWeb.FormController do
       when form_type in ~w(classic custom) and type in ~w(service performer) do
     with {:ok, id} <- Ecto.Type.cast(:id, params["id"]),
          {:ok, branch} <- Ecto.Type.cast(:id, params["branch_id"]) do
-      Ritmica.Catalog.PublicOffers.catalog_detail(catalog, type, id, branch)
+      with {:ok, item, text} <-
+             Ritmica.Catalog.PublicOffers.catalog_detail(catalog, type, id, branch) do
+        {:ok, Map.put(item, :description_html, RitmicaWeb.StaffDescription.html(text))}
+      end
     else
       _ -> {:error, :invalid_selection}
     end

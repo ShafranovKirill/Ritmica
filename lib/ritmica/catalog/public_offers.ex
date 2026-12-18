@@ -48,24 +48,11 @@ defmodule Ritmica.Catalog.PublicOffers do
             from(s in Ritmica.Catalog.Service, where: s.id == ^result.id, select: s.photo_data)
           )
 
-        {:ok,
-         result
-         |> Map.drop([:public_description_html])
-         |> Map.merge(%{
-           photo_data: photo,
-           description_html:
-             Ritmica.Catalog.StaffDescription.html(
-               result[:public_description_html] || result.public_description
-             )
-         })}
+        item = result |> Map.delete(:public_description_html) |> Map.put(:photo_data, photo)
+        {:ok, item, result[:public_description_html] || result.public_description}
 
       field == :performer && result ->
-        {:ok,
-         Map.put(
-           result,
-           :description_html,
-           Ritmica.Catalog.StaffDescription.html(result.public_description)
-         )}
+        {:ok, result, result.public_description}
 
       true ->
         Ritmica.Access.found(result)

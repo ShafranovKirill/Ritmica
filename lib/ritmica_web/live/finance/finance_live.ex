@@ -177,7 +177,7 @@ defmodule RitmicaWeb.FinanceLive do
              actor: actor,
              params: %{"edit" => key} = params,
              data:
-               %{section: :types, branch: %{id: branch}, selected: %BenefitTypes.Type{} = item} =
+               %{section: :types, branch: %{id: branch}, selected: %{id: _} = item} =
                  data
            }
          } = socket
@@ -185,12 +185,11 @@ defmodule RitmicaWeb.FinanceLive do
        when state in ["true", "false"] do
     with true <- item.id == id(key),
          {:ok, _} <-
-           Ritmica.LoyaltyScope.visibility(
+           Ritmica.LoyaltyScope.benefit_visibility(
              actor,
              data.org.id,
              branch,
-             BenefitTypes.Type,
-             item.id,
+             item,
              state == "true"
            ) do
       socket |> put_flash(:info, gettext("Сохранено.")) |> push_patch(to: towards(data, params))

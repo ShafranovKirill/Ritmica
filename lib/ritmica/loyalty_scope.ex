@@ -150,6 +150,16 @@ defmodule Ritmica.LoyaltyScope do
 
   defp dependencies(_, _, _), do: :ok
 
+  def benefit_visibility(actor, org, b, %Type{id: id}, visible),
+    do: visibility(actor, org, b, Type, id, visible)
+
+  def benefit_visibility(_, _, _, _, _), do: {:error, :invalid_input}
+
+  def promotion_visibility(actor, org, b, %Promotions{id: id}, visible),
+    do: visibility(actor, org, b, Promotions, id, visible)
+
+  def promotion_visibility(_, _, _, _, _), do: {:error, :invalid_input}
+
   def visibility(actor, org, b, schema, id, visible)
       when schema in [Type, Promotions] and is_boolean(visible) and is_integer(id) do
     block = if schema == Type, do: :passes_and_gift_cards, else: :crm

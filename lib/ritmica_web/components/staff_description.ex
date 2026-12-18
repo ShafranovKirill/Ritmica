@@ -1,4 +1,4 @@
-defmodule Ritmica.Catalog.StaffDescription do
+defmodule RitmicaWeb.StaffDescription do
   @moduledoc "Renders staff biographies using only the supported editor nodes and marks."
   import Phoenix.HTML, only: [html_escape: 1, safe_to_string: 1]
 

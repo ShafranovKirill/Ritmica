@@ -358,7 +358,7 @@
                 <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
                 <h3>{service.name}</h3>
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
-                <p :if={!Ritmica.Catalog.Service.online_allowed?(service.payment_modes)} role="alert">
+                <p :if={!MapSet.member?(@data.online_service_ids, service.id)} role="alert">
                   {gettext("Для обязательной предоплаты выберите «Онлайн» в способах оплаты.")}
                   <.link class="underline" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
                 </p>

@@ -399,14 +399,19 @@ defmodule Ritmica.Payments.Settings do
     Ritmica.Access.for_account_in_block(actor, org, :manage, :payments, fn context, _ ->
       prefix = OrganizationStorage.prefix(context)
 
+      services = Repo.all(Catalog.checkout_services(org, :list), prefix: prefix)
+
+      online_ids =
+        for service <- services,
+            Catalog.online_allowed?(service.payment_modes),
+            into: MapSet.new(),
+            do: service.id
+
       {:ok,
        %{
          stores: store_rows(org, prefix),
-         services:
-           Repo.all(
-             Catalog.checkout_services(org, :list),
-             prefix: prefix
-           ),
+         services: services,
+         online_service_ids: online_ids,
          policies: Repo.all(from(p in Policy, where: p.organization_id == ^org), prefix: prefix)
        }}
     end)

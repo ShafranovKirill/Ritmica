@@ -1,6 +1,7 @@
 defmodule Ritmica.StaffDescriptionTest do
   use ExUnit.Case, async: true
-  alias Ritmica.Catalog.{Performer, StaffDescription}
+  alias Ritmica.Catalog.Performer
+  alias RitmicaWeb.StaffDescription
 
   test "legacy text and formatted text are escaped, only safe links survive" do
     assert StaffDescription.html("<test>\nNext") == "&lt;test&gt;<br>Next"

@@ -56,7 +56,7 @@
             <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа")}</dd></div>
             <div><dt>{gettext("Локации")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
             <div><dt>{gettext("Специализация")}</dt><dd>{info_value(@profile.person && @profile.person.specialization)}</dd></div>
-            <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
+            <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(RitmicaWeb.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
           </dl>
         </SaladUI.Card.card>
         <.live_component :if={@tab == "notes"} module={RitmicaWeb.EntityNotes} id={"staff-notes-#{@profile.person.id}"}

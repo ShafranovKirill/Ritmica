@@ -23,7 +23,6 @@ Catalog Ritmica.Catalog.Service services -
 Catalog Ritmica.Catalog.ServiceChange - -
 Catalog Ritmica.Catalog.ServiceStaff - -
 Catalog Ritmica.Catalog.Shared - -
-Catalog Ritmica.Catalog.StaffDescription - -
 Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,discard_pending/1,fail/2,fetch_pending/2,invalidate_legacy/2,original_url/3,original_url/4,process/1,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
 Catalog Ritmica.Media.Asset media_assets -
 Catalog Ritmica.Media.Backfill - -
@@ -120,8 +119,8 @@ Growth Ritmica.Campaigns.Audience - -
 Growth Ritmica.Campaigns.Campaign campaigns -
 Growth Ritmica.Campaigns.Recipient campaign_recipients -
 Growth Ritmica.Campaigns.Worker - -
-Growth Ritmica.LoyaltyScope - available/2,check_pass/3,directory/2,prepare/6,record/5,visibility/6
-Growth Ritmica.Promotions promotions best/2,list/3,save/6
+Growth Ritmica.LoyaltyScope - available/2,check_pass/3,directory/2,prepare/6,record/5,benefit_visibility/5,promotion_visibility/5
+Growth Ritmica.Promotions promotions best/2,list/3,preview/2,save/6
 Identity Inspect.Ritmica.ClientLogin.Attempt - -
 Identity Inspect.Ritmica.ClientLogin.AttemptRoute - -
 Identity Inspect.Ritmica.ClientLogin.Credential - -
@@ -229,6 +228,7 @@ Money Ritmica.Registries.Finance - -
 Money Ritmica.ServiceCheckout - save_service/6
 Operations Inspect.Ritmica.Undo - -
 Operations Ritmica - -
+Operations Ritmica.Operations.Readiness - status/0
 Operations Ritmica.Operations - measure_availability/5,snapshot/0,snapshot/1
 Operations Ritmica.OrganizationCleanup - -
 Operations Ritmica.OrganizationMigrator - -
@@ -562,6 +562,7 @@ Web RitmicaWeb.SiteLive.SiteReview - -
 Web RitmicaWeb.SpaceCalendar - -
 Web RitmicaWeb.SpaceField - -
 Web RitmicaWeb.StaffAvatar - -
+Web RitmicaWeb.StaffDescription - -
 Web RitmicaWeb.StaffPersonnelEditor - -
 Web RitmicaWeb.StaffPhotoController - -
 Web RitmicaWeb.StaffProfileLive - -

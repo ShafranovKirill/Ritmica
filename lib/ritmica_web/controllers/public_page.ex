@@ -382,7 +382,7 @@ defmodule RitmicaWeb.PublicPage do
           <li :for={branch <- @branches}>
             {branch.name}
             <p :if={branch.address}>{branch.address}</p>
-            <div :if={Map.get(branch, :description)}>{Phoenix.HTML.raw(Ritmica.Catalog.StaffDescription.html(branch.description))}</div>
+            <div :if={Map.get(branch, :description)}>{Phoenix.HTML.raw(RitmicaWeb.StaffDescription.html(branch.description))}</div>
             <p :for={field <- [:landmarks, :directions]} :if={Map.get(branch, field)}>{Map.get(branch, field)}</p>
             <a :if={map_link(branch)} href={map_link(branch)} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a>
             <img :for={photo <- Map.get(branch, :media) || []} src={photo["data"]} loading="lazy"

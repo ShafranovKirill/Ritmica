@@ -36,7 +36,7 @@
     trigger={if item, do: "edit-promotion-#{item.id}", else: "add_promotion-trigger"} close_path={StudioLive.dialog_path(@data, @params)}>
     <%= if limited do %>
       <.editor :let={{values, _}} id="promotion-availability" context={@context}
-        save={fn params, org -> Ritmica.LoyaltyScope.visibility(@context.actor, org.id, owner, Ritmica.Promotions, item.id, params["visible"] == "true") end}>
+        save={fn params, org -> Ritmica.LoyaltyScope.promotion_visibility(@context.actor, org.id, owner, item, params["visible"] == "true") end}>
         <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h3>{item.name}</h3>
           <RitmicaWeb.SharedItem.setting name="visible" label={gettext("Действует в локации «%{name}»", name: @data.branch.name)}
@@ -45,7 +45,7 @@
       </.editor>
     <% else %>
       <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Ritmica.Revision.of(item)}
-        validate={&Ritmica.Promotions.changeset(item || %Ritmica.Promotions{}, &1)}
+        validate={&Ritmica.Promotions.preview(item, &1)}
         save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, [])}>
         <% shared = Map.get(values, "shared", to_string(!!(item && !item.owner_branch_id))) == "true" %>
         <SaladUI.Card.card class="work-card admin-card admin-stack">

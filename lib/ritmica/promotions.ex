@@ -18,6 +18,9 @@ defmodule Ritmica.Promotions do
     timestamps(type: :utc_datetime_usec)
   end
 
+  def preview(record, attrs),
+    do: changeset(record || %__MODULE__{}, attrs)
+
   def changeset(record, attrs) do
     record
     |> cast(attrs, [:name, :percent, :active])
