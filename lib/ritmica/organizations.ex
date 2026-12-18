@@ -7,6 +7,9 @@ defmodule Ritmica.Organizations do
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Directory, OnboardingCard}
 
+  def validate_branch(nil, attrs), do: Directory.new_branch(attrs, %{})
+  def validate_branch(branch, attrs), do: Directory.change_branch(branch, attrs)
+
   defdelegate create(actor, key, attrs, first_branch), to: Ritmica.Organizations.Creation
 
   defdelegate provision_empty(actor, key, attrs, owner_details),
@@ -403,6 +406,20 @@ defmodule Ritmica.Organizations do
            Audit.record(actor, organization.id, "catalog.visibility_updated", organization.id) do
       {:ok, organization}
     end
+  end
+
+  defdelegate block_keys(), to: Directory
+
+  def validate_draft(draft, values) do
+    Ritmica.Organizations.Onboarding.validate_wizard(
+      Map.merge(draft.data, values),
+      min(draft.step, 3),
+      :next
+    )
+  end
+
+  def provision_owner(actor, key, params) do
+    Ritmica.Organizations.OwnerSetup.provision(actor, key, params, params["password"] || "")
   end
 
   defdelegate start_onboarding(actor), to: Ritmica.Organizations.Onboarding, as: :start

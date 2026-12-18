@@ -45,7 +45,7 @@ defmodule RitmicaWeb.JournalCalendarData do
        %{
          editSpaces: Ritmica.Permissions.available?(org, :book),
          now: local(DateTime.utc_now(), branch.time_zone, "%Y-%m-%dT%H:%M"),
-         openingHours: Ritmica.Organizations.Branch.opening_hours(branch),
+         openingHours: Ritmica.Organizations.LocationDetails.opening_hours(branch),
          windowsMode: filters[:windows_mode],
          editWindows: Ritmica.WindowAccess.can_open?(org),
          editClosures: Ritmica.WindowAccess.can_edit?(org),

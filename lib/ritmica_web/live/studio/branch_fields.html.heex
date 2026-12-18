@@ -33,7 +33,7 @@
 
     </div>
   </SaladUI.Card.card>
-  <% hours = @values["opening_hours"] || Branch.opening_hours(@branch || %Branch{}) %>
+  <% hours = @values["opening_hours"] || LocationDetails.opening_hours(@branch) %>
   <RitmicaWeb.Disclosure.section id={"branch-hours-#{key}"} class="work-card branch-settings-card">
     <:title><strong>{gettext("Рабочее время")}</strong><span class="work-hint">{gettext("Рабочих дней: %{count} из 7", count: Enum.count(hours, fn {_day, row} -> is_map(row) && row["enabled"] == "true" end))}</span><span :if={@errors["opening_hours"]} class="branch-hours-error">{gettext("Проверьте часы работы")}</span></:title>
     <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />

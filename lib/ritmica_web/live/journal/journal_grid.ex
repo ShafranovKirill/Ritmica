@@ -168,7 +168,7 @@ defmodule RitmicaWeb.JournalGrid do
 
   def calendar(assigns) do
     ~H"""
-    <% closed_day = @view == "day" && is_nil(Ritmica.Organizations.Branch.hours_on(@branch, @day)) %>
+    <% closed_day = @view == "day" && is_nil(Ritmica.Organizations.LocationDetails.hours_on(@branch, @day)) %>
     <p :if={closed_day} class="work-hint">{gettext("Локация закрыта в этот день")}</p>
     <p :if={@windows_mode && @calendar_data && !@calendar_data.editWindows} class="work-hint">
       {gettext("Расписание доступно только для просмотра.")}

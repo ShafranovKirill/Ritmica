@@ -4,7 +4,6 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   use Phoenix.LiveView, log: false
   import RitmicaWeb.WorkplaceScope
   alias Ritmica.{Organizations, Identity}
-  alias Ritmica.Organizations.OwnerSetup
   alias RitmicaWeb.WorkplaceLayout
 
   @impl true
@@ -97,7 +96,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
       _ ->
         {:error,
          Ecto.Changeset.add_error(
-           Ecto.Changeset.change(%OwnerSetup{}),
+           Ecto.Changeset.change({%{}, %{logo_url: :string}}),
            :logo_url,
            "invalid image"
          )}

@@ -3,7 +3,7 @@ defmodule RitmicaWeb.WindowEditor do
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Organizations.BranchTime, as: Calendar
   alias Ritmica.WindowAccess
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Organizations.LocationDetails
   alias RitmicaWeb.AdminFields
 
   @impl true
@@ -14,7 +14,7 @@ defmodule RitmicaWeb.WindowEditor do
       {:ok, socket}
     else
       selected = List.first(assigns.selection) || %{}
-      {opens, closes} = Branch.default_window(assigns.branch, assigns.day)
+      {opens, closes} = LocationDetails.default_window(assigns.branch, assigns.day)
 
       start =
         selected[:starts] || assigns.params["starts"] || "#{assigns.day}T#{opens}:00"
@@ -188,7 +188,7 @@ defmodule RitmicaWeb.WindowEditor do
         draft =
           if socket.assigns.selection == [] &&
                date != Date.from_iso8601!(socket.assigns.draft["date"]) do
-            {from, to} = Branch.default_window(socket.assigns.branch, date)
+            {from, to} = LocationDetails.default_window(socket.assigns.branch, date)
             Map.merge(draft, %{"start" => from, "end" => to})
           else
             draft
@@ -495,7 +495,7 @@ defmodule RitmicaWeb.WindowEditor do
   defp within_branch_hours(a, day, left, right) do
     local = fn time -> time |> DateTime.shift_zone!(a.branch.time_zone) |> DateTime.to_naive() end
 
-    with {opens, closes} <- Branch.window_bounds(a.branch, day),
+    with {opens, closes} <- LocationDetails.window_bounds(a.branch, day),
          true <- NaiveDateTime.compare(local.(left), opens) != :lt,
          true <- NaiveDateTime.compare(local.(right), closes) != :gt do
       :ok
@@ -664,7 +664,8 @@ defmodule RitmicaWeb.WindowEditor do
 
     assigns =
       assign(assigns,
-        hours: Branch.hours_on(assigns.branch, Date.from_iso8601!(assigns.draft["date"])),
+        hours:
+          LocationDetails.hours_on(assigns.branch, Date.from_iso8601!(assigns.draft["date"])),
         available_count: Enum.count(assigns.plan || [], &is_nil(&1.conflict)),
         choose_type: choose_type?(assigns),
         batch: batch,

@@ -28,7 +28,7 @@ defmodule Ritmica.Organizations.BranchTime do
   end
 
   def branch_hours(branch, day) do
-    case Ritmica.Organizations.Branch.hours_on(branch, day) do
+    case Ritmica.Organizations.LocationDetails.hours_on(branch, day) do
       nil ->
         []
 

@@ -85,7 +85,7 @@ defmodule RitmicaWeb.JournalWindows do
       <strong aria-live="polite">{@branch.name} · {gettext("Выбрано")} {length(@window_selection)}</strong>
       <RitmicaWeb.Disclosure.section :if={@active_performers != []} id="window-manual-entry">
         <:title>{gettext("Выбрать интервал по времени")}</:title>
-        <% {opens, closes} = Ritmica.Organizations.Branch.default_window(@branch, @day) %>
+        <% {opens, closes} = Ritmica.Organizations.LocationDetails.default_window(@branch, @day) %>
         <form id="window-manual-form" phx-submit="window-add-selection" class="work-stack">
           <RitmicaWeb.AdminFields.field
             type="select"

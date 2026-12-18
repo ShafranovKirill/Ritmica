@@ -396,9 +396,14 @@ defmodule RitmicaWeb.PublicPage do
 
   defp map_link(branch) do
     cond do
-      Ritmica.Organizations.Branch.map_provider(Map.get(branch, :map_url)) -> branch.map_url
-      branch.address -> "https://yandex.ru/maps/?" <> URI.encode_query(%{text: branch.address})
-      true -> nil
+      Ritmica.Organizations.LocationDetails.map_provider(Map.get(branch, :map_url)) ->
+        branch.map_url
+
+      branch.address ->
+        "https://yandex.ru/maps/?" <> URI.encode_query(%{text: branch.address})
+
+      true ->
+        nil
     end
   end
 

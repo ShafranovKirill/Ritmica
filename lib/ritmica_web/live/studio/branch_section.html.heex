@@ -105,7 +105,7 @@
       button={gettext("Создать локацию")}
       context={@context}
       save={&create_branch(@context.actor, &2.id, &1)}
-      validate={&Branch.changeset(%Branch{}, &1)}
+      validate={&Organizations.validate_branch(nil, &1)}
     >
       <.branch_fields context={@context} branch={nil} values={values} errors={errors}
         default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />

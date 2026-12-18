@@ -2,7 +2,7 @@ defmodule RitmicaWeb.WeeklyHours do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Organizations.LocationDetails
   alias RitmicaWeb.{AdminFields, WorkplaceControls}
 
   attr(:id, :string, required: true)
@@ -32,7 +32,7 @@ defmodule RitmicaWeb.WeeklyHours do
         <% prefix = @name <> "[#{day}]" %>
         <% id = @id <> "-#{day}" %>
         <% enabled = row["enabled"] in [true, "true"] %>
-        <% error = @errors[day] || if(enabled && !Branch.valid_interval?(row["from"], row["to"]), do: @error) %>
+        <% error = @errors[day] || if(enabled && !LocationDetails.valid_interval?(row["from"], row["to"]), do: @error) %>
         <SaladUI.Label.label class="service-toggle branch-day-toggle">
           <WorkplaceControls.checkbox id={id <> "-enabled"} role="switch" value="true" name={prefix <> "[enabled]"} checked={enabled} />
           <span>{label}</span>

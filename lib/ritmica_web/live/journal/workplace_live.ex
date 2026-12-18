@@ -203,7 +203,10 @@ defmodule RitmicaWeb.WorkplaceLive do
          {:ok, right} <- NaiveDateTime.from_iso8601(date <> "T" <> to <> ":00"),
          true <- NaiveDateTime.compare(left, right) == :lt,
          {opens, closes} <-
-           Ritmica.Organizations.Branch.window_bounds(a.branch, NaiveDateTime.to_date(left)),
+           Ritmica.Organizations.LocationDetails.window_bounds(
+             a.branch,
+             NaiveDateTime.to_date(left)
+           ),
          true <-
            NaiveDateTime.compare(left, opens) != :lt and
              NaiveDateTime.compare(right, closes) != :gt do
@@ -348,7 +351,10 @@ defmodule RitmicaWeb.WorkplaceLive do
          true <- Enum.any?(a.performers, &(&1.id == id)),
          {:ok, time} <- NaiveDateTime.from_iso8601(starts),
          {opens, closes} <-
-           Ritmica.Organizations.Branch.window_bounds(a.branch, NaiveDateTime.to_date(time)),
+           Ritmica.Organizations.LocationDetails.window_bounds(
+             a.branch,
+             NaiveDateTime.to_date(time)
+           ),
          true <-
            NaiveDateTime.compare(time, opens) != :lt and
              NaiveDateTime.compare(time, closes) == :lt do

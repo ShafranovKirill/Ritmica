@@ -9,7 +9,6 @@ defmodule RitmicaWeb.OperatorLive do
   alias Ritmica.{Counterparties, Identity, Organizations, SiteAddresses, Workplace}
   alias RitmicaWeb.{AdminFields, CounterpartyFields}
   import AdminFields, only: [field: 1]
-  alias Ritmica.Organizations.{Onboarding, Organization}
 
   defp localized_blocks(),
     do: [
@@ -61,7 +60,7 @@ defmodule RitmicaWeb.OperatorLive do
        plan: nil,
        blocks:
          Enum.map(
-           Organization.block_keys(),
+           Organizations.block_keys(),
            &{to_string(&1), Keyword.fetch!(localized_blocks(), &1)}
          ),
        finish_key: Workplace.random_token()
@@ -215,10 +214,9 @@ defmodule RitmicaWeb.OperatorLive do
          params,
          %{assigns: %{live_action: :organizations, actor: actor}} = socket
        ) do
-    setup = Ritmica.Organizations.OwnerSetup
     key = socket.assigns.finish_key
 
-    case setup.provision(actor, key, params, params["password"] || "") do
+    case Organizations.provision_owner(actor, key, params) do
       {:ok, id} ->
         {:noreply, push_navigate(socket, to: organization_edit_path(id, %{}))}
 
@@ -277,7 +275,7 @@ defmodule RitmicaWeb.OperatorLive do
 
   defp command("validate-draft", params, %{assigns: %{data: %{draft: draft}}} = socket) do
     values = draft_values(draft, params)
-    result = Onboarding.validate_wizard(Map.merge(draft.data, values), min(draft.step, 3), :next)
+    result = Organizations.validate_draft(draft, values)
 
     {:noreply,
      assign(socket,
@@ -438,7 +436,7 @@ defmodule RitmicaWeb.OperatorLive do
     socket = assign(socket, branch_values: params)
 
     if event == "validate-branch" do
-      changes = Ritmica.Organizations.Branch.changeset(%Ritmica.Organizations.Branch{}, attrs)
+      changes = Organizations.validate_branch(nil, attrs)
       {:noreply, assign(socket, errors: AdminFields.errors({:error, changes}))}
     else
       case add_branch(actor, org.id, attrs) do

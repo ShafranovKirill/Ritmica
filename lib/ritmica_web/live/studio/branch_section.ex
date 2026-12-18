@@ -7,7 +7,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
 
   import RitmicaWeb.AdminFields, only: [field: 1]
   alias Ritmica.{Organizations, SiteAddresses}
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Organizations.LocationDetails
   alias RitmicaWeb.StudioLive.SpaceEditor
 
   embed_templates("branch_section.html")
@@ -57,7 +57,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   end
 
   defp validate_profile(branch, params) do
-    profile = Branch.changeset(branch, params)
+    profile = Organizations.validate_branch(branch, params)
 
     if Map.has_key?(params, "path") do
       Enum.reduce(SiteAddresses.branch_path_changeset(params["path"]).errors, profile, fn

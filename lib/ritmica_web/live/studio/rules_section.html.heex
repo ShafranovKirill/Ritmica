@@ -5,7 +5,7 @@
     id={"editor-#{@data.section}-#{branch.id}"} undo_kind={:branch} undo_id={branch.id}
     context={@context}
     save={&save_booking_rules(@context.actor, &2.id, branch.id, @data.section, &1)}
-    validate={&Branch.changeset(branch, &1)}
+    validate={&Organizations.validate_branch(branch, &1)}
   >
     <div :for={{key, label, type} <- rule_fields(@data.section)} class="work-field">
       <.field

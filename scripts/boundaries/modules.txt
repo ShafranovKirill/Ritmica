@@ -239,6 +239,7 @@ Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
 Organizations Ritmica.Organizations.Directory - allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
+Organizations Ritmica.Organizations.LocationDetails - default_window/2,hours_on/2,map_provider/1,opening_hours/1,valid_interval?/2,window_bounds/2
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2
 Organizations Ritmica.ReservationFacts - performer_visits/3,upcoming/4,used_elsewhere?/3
@@ -321,7 +322,7 @@ Reports Ritmica.Reports.VisitCohorts - -
 Setup Inspect.Ritmica.Organizations.Onboarding - -
 Setup Inspect.Ritmica.Organizations.OnboardingCard - -
 Setup Inspect.Ritmica.Organizations.OwnerSetup - -
-Setup Ritmica.Organizations - branch_page/4,branches_for_operator/2,create/4,create_branch/3,create_branch_for_operator/3,fingerprint/1,finish_setup/4,finish_wizard/5,get_branch/3,get_branch/4,get_for_operator/2,get_onboarding_card/2,list_branches/2,list_branches/3,list_for_account/1,list_for_operator/1,lock/1,name_changeset/2,onboarding/2,operator_contact_changeset/3,operator_page/3,operator_registry/1,operator_registry/2,owner_details/2,owner_setup/2,preview_blocks/3,provision_empty/4,put_onboarding_card/3,save_owner_setup/4,save_wizard/6,set_blocks/3,set_blocks/4,set_catalog_public/3,set_form_visibility/3,setup_progress/2,start_onboarding/1,toggle_block/4,update_branch/4,update_name/3,update_operator_profile/5,workplace_branches/1
+Setup Ritmica.Organizations - branch_page/4,branches_for_operator/2,create/4,create_branch/3,create_branch_for_operator/3,fingerprint/1,finish_setup/4,finish_wizard/5,get_branch/3,get_branch/4,get_for_operator/2,get_onboarding_card/2,list_branches/2,list_branches/3,list_for_account/1,list_for_operator/1,lock/1,name_changeset/2,onboarding/2,operator_contact_changeset/3,operator_page/3,operator_registry/1,operator_registry/2,owner_details/2,owner_setup/2,preview_blocks/3,provision_empty/4,put_onboarding_card/3,save_owner_setup/4,save_wizard/6,set_blocks/3,set_blocks/4,set_catalog_public/3,set_form_visibility/3,setup_progress/2,start_onboarding/1,toggle_block/4,update_branch/4,update_name/3,update_operator_profile/5,workplace_branches/1,validate_branch/2,block_keys/0,validate_draft/2,provision_owner/3
 Setup Ritmica.Organizations.BranchSetup - -
 Setup Ritmica.Organizations.Onboarding onboarding_drafts -
 Setup Ritmica.Organizations.OnboardingCard onboarding_cards -
