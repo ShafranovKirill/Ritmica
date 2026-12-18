@@ -20,6 +20,11 @@
   --shadow-dialog: rgb(0 0 0 / 24%);
   --backdrop: rgb(0 0 0 / 48%);
   --backdrop-subtle: rgb(0 0 0 / 12%);
+  /* Image overlays need the same contrast in both workplace themes. */
+  --photo-crop-line: #fff;
+  --photo-crop-contrast: #000;
+  --photo-crop-grid: rgb(255 255 255 / 55%);
+  --photo-crop-shade: rgb(0 0 0 / 52%);
   --calendar-aqua: #9bded7;
   --calendar-blue: #9fbff3;
   --calendar-green: #94d4ae;

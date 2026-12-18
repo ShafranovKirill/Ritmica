@@ -566,15 +566,15 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .staff-photo-crop-body { display:grid; gap:.75rem; }
 .staff-photo-stage { position:relative; justify-self:center; width:min(100%,30rem,calc(53dvh * var(--photo-ratio,1))); aspect-ratio:var(--photo-ratio,1); }
 .staff-photo-stage cropper-canvas { width:100%; height:100%; min-width:0; min-height:0; background:var(--hover); border-radius:.35rem; }
-.staff-photo-stage cropper-selection { box-shadow:0 0 0 1px rgba(0,0,0,.6); }
-.staff-photo-stage cropper-selection:focus-visible { outline:2px solid #fff; outline-offset:2px; box-shadow:0 0 0 4px rgba(0,0,0,.8); }
+.staff-photo-stage cropper-selection { box-shadow:0 0 0 1px color-mix(in srgb, var(--photo-crop-contrast) 60%, transparent); }
+.staff-photo-stage cropper-selection:focus-visible { outline:2px solid var(--photo-crop-line); outline-offset:2px; box-shadow:0 0 0 4px color-mix(in srgb, var(--photo-crop-contrast) 80%, transparent); }
 /* Scale the corner hit areas on a small frame, leaving its center draggable. */
 .staff-photo-stage cropper-handle[action$="-resize"] { width:min(30px,40%); height:min(30px,40%); }
 .staff-photo-stage cropper-handle[action="nw-resize"] { top:0; left:0; transform:translate(-50%,-50%); }
 .staff-photo-stage cropper-handle[action="ne-resize"] { top:0; right:0; transform:translate(50%,-50%); }
 .staff-photo-stage cropper-handle[action="sw-resize"] { bottom:0; left:0; transform:translate(-50%,50%); }
 .staff-photo-stage cropper-handle[action="se-resize"] { bottom:0; right:0; transform:translate(50%,50%); }
-.staff-crop-corner { position:absolute; width:min(12px,40%); height:min(12px,40%); box-sizing:border-box; pointer-events:none; border:0 solid #fff; filter:drop-shadow(0 1px 1px rgba(0,0,0,.7)); }
+.staff-crop-corner { position:absolute; width:min(12px,40%); height:min(12px,40%); box-sizing:border-box; pointer-events:none; border:0 solid var(--photo-crop-line); filter:drop-shadow(0 1px 1px color-mix(in srgb, var(--photo-crop-contrast) 70%, transparent)); }
 .staff-crop-corner-nw { top:0; left:0; border-top-width:2px; border-left-width:2px; }
 .staff-crop-corner-ne { top:0; right:0; border-top-width:2px; border-right-width:2px; }
 .staff-crop-corner-sw { bottom:0; left:0; border-bottom-width:2px; border-left-width:2px; }

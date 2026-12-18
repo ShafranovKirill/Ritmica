@@ -5,9 +5,9 @@ const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const template = `
   <cropper-canvas>
     <cropper-image style="left:0;top:0" initial-fit="contain"></cropper-image>
-    <cropper-shade theme-color="rgba(0,0,0,.52)" hidden></cropper-shade>
-    <cropper-selection aspect-ratio="1" movable resizable precise outlined theme-color="#fff">
-      <cropper-grid covered theme-color="rgba(255,255,255,.55)"></cropper-grid>
+    <cropper-shade theme-color="var(--photo-crop-shade)" hidden></cropper-shade>
+    <cropper-selection aspect-ratio="1" movable resizable precise outlined theme-color="var(--photo-crop-line)">
+      <cropper-grid covered theme-color="var(--photo-crop-grid)"></cropper-grid>
       <cropper-handle action="move" plain></cropper-handle>
       <cropper-handle action="nw-resize" theme-color="transparent"></cropper-handle>
       <cropper-handle action="ne-resize" theme-color="transparent"></cropper-handle>

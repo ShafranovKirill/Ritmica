@@ -4,7 +4,7 @@ defmodule Ritmica.MediaProcessingTest do
 
   import Ecto.Query
 
-  alias Ritmica.{Catalog, Media, TestMediaStorage}
+  alias Ritmica.{Audit, Catalog, Media, TestMediaStorage}
   alias Ritmica.Media.{Asset, Backfill, Presets, Processor, Prune, Worker}
 
   @crop %{"x" => 0.5, "y" => 0, "width" => 0.5, "height" => 1, "rotation" => 0}
@@ -260,6 +260,13 @@ defmodule Ritmica.MediaProcessingTest do
     assert row.thumbnail_data == "/panel/companies/#{org}/staff/#{person.id}/photos/#{id}/admin"
     assert row.photo_data == "/panel/companies/#{org}/staff/#{person.id}/photos/#{id}/client"
     assert {:ok, ^bytes} = TestMediaStorage.get(ready.source_key)
+
+    # The published photo is a business change to the performer. Media rows
+    # track the technical lifecycle, while the audit records only masked fields.
+    filters = %{subject_type: "performer", subject: person.id, action: "performer.updated"}
+    assert {:ok, %{rows: [audit]}} = Audit.overview(actor, org, filters, nil)
+    assert audit.initiator == "system"
+    assert audit.changes == %{"photo_data" => %{}, "thumbnail_data" => %{}}
 
     assert {:ok, %{source_key: key}} =
              Media.recrop(actor, org, person.id, %{@crop | "x" => 0} |> Map.put("asset_id", id))
