@@ -13,6 +13,11 @@ defmodule Ritmica.BoundariesTest do
     names: names
   } do
     for edges <- [
+          [{"Ritmica.Scheduling.Event", "Ritmica.Analytics.Conversions", "configure/3"}],
+          [{"Ritmica.ClientLogin.Session", "Ritmica.Analytics.Conversions", "record/1"}],
+          [{"Ritmica.Analytics", "Ritmica.Analytics.Connection", "ref"}],
+          [{"Ritmica.Reports.Advertising", "Ritmica.Analytics.Connection", "ref"}],
+          [{"Ritmica.Analytics.Worker", "Ritmica.Scheduling.Booking", "ref"}],
           [{"RitmicaWeb.OperatorLive", "Ritmica.ClientLogin", "with_version/3"}],
           [{"RitmicaWeb.OperatorLive", "Ritmica.Publication", "form_reference/1"}],
           [{"RitmicaWeb.OperatorLive", "Ritmica.Scheduling.CustomerSchedule", "week/4"}],

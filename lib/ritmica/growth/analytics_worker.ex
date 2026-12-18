@@ -7,9 +7,11 @@ defmodule Ritmica.Analytics.Worker do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Analytics, OrganizationJobs, Repo}
+  alias Ritmica.{OrganizationJobs, Repo}
   alias Ritmica.Analytics.{Attribution, Connection, Cost, Delivery, Import}
-  alias Ritmica.Scheduling.Event
+  alias Ritmica.Notifications.Sources.{Booking, Consent, Customer, Event}
+
+  defp adapter, do: Application.get_env(:ritmica, :analytics_adapter, Ritmica.Analytics.Yandex)
 
   @impl Oban.Worker
   def timeout(_), do: :timer.seconds(35)
@@ -79,7 +81,7 @@ defmodule Ritmica.Analytics.Worker do
     event = Repo.get_by!(Event, organization_id: row.organization_id, id: row.event_id)
 
     booking =
-      Repo.get_by!(Ritmica.Scheduling.Booking,
+      Repo.get_by!(Booking,
         organization_id: row.organization_id,
         id: event.booking_id
       )
@@ -106,7 +108,7 @@ defmodule Ritmica.Analytics.Worker do
         comment: comment(row)
       }
 
-      case Analytics.adapter().upload(connection, conversion) do
+      case adapter().upload(connection, conversion) do
         {:ok, external_id} -> accept(row, external_id)
         {:error, :rejected} -> save(row, :failed, :ok)
         {:error, :not_configured} -> save(row, :failed, :ok)
@@ -120,15 +122,33 @@ defmodule Ritmica.Analytics.Worker do
   defp send_conversion(_), do: {:ok, :ok}
 
   defp permitted?(booking) do
-    customer = Ritmica.Customers.lock_contact(booking.organization_id, booking.customer_id)
-    Ritmica.Customers.consent_granted?(customer, "analytics")
+    org = booking.organization_id
+    customer = booking.customer_id
+
+    Repo.one!(
+      from(c in Customer,
+        where: c.organization_id == ^org and c.id == ^customer,
+        lock: "FOR NO KEY UPDATE",
+        select: c.id
+      )
+    )
+
+    Repo.one(
+      from(c in Consent,
+        where:
+          c.organization_id == ^org and c.customer_id == ^customer and c.purpose == "analytics",
+        order_by: [desc: c.id],
+        limit: 1,
+        select: c.granted
+      )
+    ) == true
   end
 
   defp lookup(%Delivery{status: :unknown} = row) do
     connection =
       Repo.get_by!(Connection, organization_id: row.organization_id, id: row.connection_id)
 
-    case Analytics.adapter().find_upload(connection, comment(row)) do
+    case adapter().find_upload(connection, comment(row)) do
       {:ok, external_id} -> accept(row, external_id)
       _ -> if stale?(row), do: {:ok, :ok}, else: {:ok, {:snooze, 300}}
     end
@@ -140,7 +160,7 @@ defmodule Ritmica.Analytics.Worker do
     connection =
       Repo.get_by!(Connection, organization_id: row.organization_id, id: row.connection_id)
 
-    case Analytics.adapter().status(connection, row.upload_id) do
+    case adapter().status(connection, row.upload_id) do
       :processed -> save(row, :processed, :ok)
       :failed -> save(row, :failed, :ok)
       _ -> if stale?(row), do: save(row, :unknown, :ok), else: {:ok, {:snooze, 300}}
@@ -190,7 +210,7 @@ defmodule Ritmica.Analytics.Worker do
         save(job, :superseded, :ok)
 
       true ->
-        case Analytics.adapter().costs(connection, job) do
+        case adapter().costs(connection, job) do
           {:ok, rows} ->
             store_costs(job, rows)
 
@@ -263,7 +283,7 @@ defmodule Ritmica.Analytics.Worker do
     within?(day, job.starts_on, job.ends_on) and is_integer(amount) and
       amount in 0..9_223_372_036_854_775_807 and
       is_integer(id) and id in 1..9_223_372_036_854_775_807 and
-      (is_nil(name) or Ritmica.CRM.valid_text?(name, 255))
+      (is_nil(name) or Ritmica.TextValidation.valid_text?(name, 255))
   end
 
   defp valid_row?(_, _), do: false

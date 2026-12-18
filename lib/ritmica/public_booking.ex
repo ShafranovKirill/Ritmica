@@ -3,7 +3,7 @@ defmodule Ritmica.PublicBooking do
 
   alias Ritmica.{
     Access,
-    Analytics,
+    Analytics.Context,
     Bookings,
     ClientLogin,
     EmailContacts,
@@ -346,7 +346,7 @@ defmodule Ritmica.PublicBooking do
                booking_content["form_type"] == "custom" and is_map(booking_content["conditional"]),
              answers = Map.get(attrs, "consents", %{}),
              tracking =
-               Analytics.public_context(
+               Context.public_context(
                  content,
                  campaign(content, attrs),
                  if(!conditional_path or (is_map(answers) and answers["analytics"] == true),

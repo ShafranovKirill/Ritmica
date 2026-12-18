@@ -78,6 +78,16 @@ defmodule BoundaryPolicy do
 
   defp revenue_reader?(_, _), do: false
 
+  defp conversion_access?("Ritmica.Scheduling.Event", op), do: op in ~w(ref record/1)
+  defp conversion_access?("Ritmica.Scheduling.BookingAllocation", op), do: op in ~w(ref capture/2)
+  defp conversion_access?("Ritmica.ClientLogin.Session", op), do: op in ~w(ref pin_context/2)
+
+  defp conversion_access?("Ritmica.Analytics", op),
+    do:
+      op in ~w(ref configure/3 save_goals/4 connections/2 disconnect/3 import_costs/5 activity/3 conversions/7)
+
+  defp conversion_access?(_, _), do: false
+
   defp provider_operation?("Ritmica.Analytics.Yandex", op), do: op in ~w(ref get/2 post_json/3)
   defp provider_operation?("Ritmica.Channels.SMSAero", op), do: op in ~w(ref post/3 basic/2)
 
@@ -101,6 +111,9 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Analytics.Conversions" and not conversion_access?(a, op) ->
+        false
+
       b == "Ritmica.Catalog" and op in ~w(customer_performer_ids/1) and
           a not in ~w(Ritmica.Customers) ->
         false

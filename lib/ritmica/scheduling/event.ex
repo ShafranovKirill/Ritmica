@@ -3,7 +3,8 @@ defmodule Ritmica.Scheduling.Event do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Analytics, Notifications, Repo}
+  alias Ritmica.{Notifications, Repo}
+  alias Ritmica.Analytics.Conversions
 
   schema "booking_events" do
     field(:organization_id, :id)
@@ -74,7 +75,7 @@ defmodule Ritmica.Scheduling.Event do
              }
            }),
          {:ok, _} <- Notifications.record(event, booking),
-         do: Analytics.record(event)
+         do: Conversions.record(event)
   end
 
   def record_reschedule(original, replacement, identity) do
@@ -130,7 +131,7 @@ defmodule Ritmica.Scheduling.Event do
              refund_amount_minor: refund_amount_minor
            }),
          {:ok, _} <- Notifications.record(event, booking) do
-      Analytics.record(event)
+      Conversions.record(event)
     end
   end
 

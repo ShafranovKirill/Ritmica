@@ -3,7 +3,7 @@ defmodule Ritmica.Operations do
   import Ecto.Query
 
   alias Ritmica.{Repo, Scheduling}
-  alias Ritmica.Analytics.{Delivery, Import}
+  alias Ritmica.Operations.{Delivery, Import}
   alias Ritmica.Campaigns.Recipient
   alias Ritmica.Payments.{Attempt, Receipt, Refund}
 

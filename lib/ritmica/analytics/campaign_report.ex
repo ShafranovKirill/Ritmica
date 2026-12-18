@@ -2,7 +2,7 @@ defmodule Ritmica.Analytics.CampaignReport do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.Repo
-  alias Ritmica.Analytics.{Attribution, Cost}
+  alias Ritmica.Analytics.Facts.{Attribution, Cost}
 
   @page_size 250
 

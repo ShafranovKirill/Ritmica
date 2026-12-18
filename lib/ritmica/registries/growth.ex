@@ -1,7 +1,7 @@
 defmodule Ritmica.Registries.Growth do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.Analytics.Connection
+  alias Ritmica.Registries.Growth.Connection
   alias Ritmica.Campaigns.Campaign
   alias Ritmica.CRM.Segment
 

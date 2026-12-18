@@ -3,7 +3,8 @@ defmodule Ritmica.ClientLogin.Session do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Analytics, Repo}
+  alias Ritmica.{Access, Repo}
+  alias Ritmica.Analytics.{Context, Conversions}
   alias Ritmica.Tokens
   alias Ritmica.ClientLogin.{Attempt, Flow}
   alias Ritmica.Identity.Account
@@ -35,7 +36,7 @@ defmodule Ritmica.ClientLogin.Session do
                      else: selection
                    ),
                  attribution:
-                   Analytics.pin_context(org.id, Analytics.public_context(content, attrs, nil)),
+                   Conversions.pin_context(org.id, Context.public_context(content, attrs, nil)),
                  expires_at: expires_in(@flow_seconds)
                }) do
           {:ok, Map.put(summary(flow), :token, token)}

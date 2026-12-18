@@ -105,7 +105,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
              terms,
              context
            ),
-         {:ok, _} <- Ritmica.Analytics.capture(booking, context[:attribution]) do
+         {:ok, _} <- Ritmica.Analytics.Conversions.capture(booking, context[:attribution]) do
       {:ok, booking, terms.occupancy}
     end
   end

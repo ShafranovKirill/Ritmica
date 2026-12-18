@@ -2,7 +2,7 @@ defmodule Ritmica.Reports.Advertising do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.{Access, Blocks, Repo}
-  alias Ritmica.Analytics.{Attribution, Connection, Cost, Import}
+  alias Ritmica.Reports.Advertising.{Attribution, Connection, Cost, Import}
   alias Ritmica.Reports.CardRows
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.AttendanceFacts
@@ -201,7 +201,7 @@ defmodule Ritmica.Reports.Advertising do
           where:
             a.organization_id == ^c.organization_id and a.connection_id == ^c.id and
               a.booking_id in ^bookings,
-          select: {a.booking_id, a.tags, a.yclid, a.campaign_ref}
+          select: {a.booking_id, a.tags, not is_nil(a.yclid), a.campaign_ref}
         )
       )
       |> Map.new(fn {id, t, y, r} -> {id, channel(t, y, r)} end)
@@ -351,7 +351,7 @@ defmodule Ritmica.Reports.Advertising do
               v.branch_id in ^ids and root.branch_id in ^ids,
           select:
             {person.person_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attendance,
-             v.status, a.tags, a.yclid, a.campaign_ref}
+             v.status, a.tags, not is_nil(a.yclid), a.campaign_ref}
         )
       )
 
