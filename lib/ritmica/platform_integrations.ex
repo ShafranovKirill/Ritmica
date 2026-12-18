@@ -8,11 +8,38 @@ defmodule Ritmica.PlatformIntegrations do
   @schema_prefix "public"
   schema "platform_integrations" do
     field(:payload, :binary, redact: true)
+    field(:settings_revision, :binary_id)
+
+    field(:check_status, Ecto.Enum,
+      values: [
+        :ok,
+        :credentials_unavailable,
+        :invalid_settings,
+        :ip_denied,
+        :rejected,
+        :provider_unavailable
+      ]
+    )
+
+    field(:checked_at, :utc_datetime_usec)
   end
 
   def status(actor) do
     Access.run_operator(actor, fn ->
       {:ok, Repo.all(from(i in __MODULE__, select: i.provider))}
+    end)
+  end
+
+  def connection_states(actor) do
+    Access.run_operator(actor, fn ->
+      rows =
+        Repo.all(
+          from(i in __MODULE__,
+            select: {i.provider, map(i, [:check_status, :checked_at])}
+          )
+        )
+
+      {:ok, Map.new(rows)}
     end)
   end
 
@@ -28,11 +55,17 @@ defmodule Ritmica.PlatformIntegrations do
         lock_provider(provider)
         previous = Repo.get(__MODULE__, provider, log: false)
         payload = Crypto.seal("platform:" <> provider, Jason.encode!(values))
-        row = %__MODULE__{provider: provider, payload: payload}
+
+        row = %__MODULE__{
+          provider: provider,
+          payload: payload,
+          settings_revision: Ecto.UUID.generate()
+        }
 
         with {:ok, saved} <-
                Repo.insert(row,
-                 on_conflict: {:replace, [:payload]},
+                 on_conflict:
+                   {:replace, [:payload, :settings_revision, :check_status, :checked_at]},
                  conflict_target: :provider,
                  log: false
                ),
@@ -90,23 +123,69 @@ defmodule Ritmica.PlatformIntegrations do
   defp restore_credentials(current, nil), do: Repo.delete(current, log: false)
 
   defp restore_credentials(current, previous) do
-    current |> Ecto.Changeset.change(payload: previous.payload) |> Repo.update(log: false)
+    current
+    |> Ecto.Changeset.change(
+      payload: previous.payload,
+      settings_revision: Ecto.UUID.generate(),
+      check_status: previous.check_status,
+      checked_at: previous.checked_at
+    )
+    |> Repo.update(log: false)
   end
 
   def check_connection(actor, provider, params) when provider in ["regru", "dadata"] do
-    with :ok <- Access.operator(actor),
-         {:ok, values} <- credentials_for_check(provider, params),
-         :ok <- validate_credentials(values, provider) do
-      check_provider(provider, values)
-    end
-  end
-
-  defp credentials_for_check(provider, params) do
     values = Map.take(params, credential_keys(provider))
 
     if Enum.all?(values, fn {_, value} -> is_binary(value) and String.trim(value) == "" end),
-      do: credentials(provider),
-      else: {:ok, values}
+      do: check_saved_connection(actor, provider),
+      else: check_draft_connection(actor, provider, params)
+  end
+
+  def check_draft_connection(actor, provider, params) when provider in ["regru", "dadata"] do
+    values = Map.take(params, credential_keys(provider))
+
+    with :ok <- Access.operator(actor),
+         :ok <- validate_credentials(values, provider),
+         do: check_provider(provider, values)
+  end
+
+  def check_saved_connection(actor, provider) when provider in ["regru", "dadata"] do
+    with :ok <- Access.operator(actor),
+         %__MODULE__{} = row <- Repo.get(__MODULE__, provider, log: false) do
+      result =
+        with {:ok, values} <- decode_credentials(row),
+             :ok <- validate_credentials(values, provider) do
+          check_provider(provider, values)
+        end
+
+      # A slow check must not mark settings saved or restored by another operator as working.
+      Access.run_operator(actor, fn ->
+        lock_provider(provider)
+
+        query =
+          from(i in __MODULE__,
+            where: i.provider == ^provider and i.settings_revision == ^row.settings_revision
+          )
+
+        status =
+          case result do
+            :ok -> :ok
+            {:error, reason} -> reason
+          end
+
+        case Repo.update_all(query, set: [check_status: status, checked_at: DateTime.utc_now()]) do
+          {1, _} -> {:ok, result}
+          {0, _} -> {:error, :stale_settings}
+        end
+      end)
+      |> case do
+        {:ok, result} -> result
+        {:error, _} = error -> error
+      end
+    else
+      nil -> {:error, :credentials_unavailable}
+      {:error, _} = error -> error
+    end
   end
 
   defp credential_keys("regru"), do: ~w(username password)
@@ -168,13 +247,19 @@ defmodule Ritmica.PlatformIntegrations do
     do: Repo.exists?(from(i in __MODULE__, where: i.provider == ^provider))
 
   def credentials(provider) do
-    with %__MODULE__{payload: payload} <- Repo.get(__MODULE__, provider, log: false),
-         {:ok, json} <- Crypto.open("platform:" <> provider, payload) do
-      Jason.decode(json)
+    decode_credentials(Repo.get(__MODULE__, provider, log: false))
+  end
+
+  defp decode_credentials(%__MODULE__{provider: provider, payload: payload}) do
+    with {:ok, json} <- Crypto.open("platform:" <> provider, payload),
+         {:ok, values} when is_map(values) <- Jason.decode(json) do
+      {:ok, values}
     else
       _ -> {:error, :credentials_unavailable}
     end
   end
+
+  defp decode_credentials(_), do: {:error, :credentials_unavailable}
 
   def suggest(query) when is_binary(query) and byte_size(query) in 5..510 do
     with {:ok, %{"token" => token}} <- credentials("dadata"),

@@ -64,7 +64,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
 
     case result do
       {:ok, _} ->
-        send(self(), :business_settings_saved)
+        send(self(), {:business_settings_saved, a.data.organization.id})
         {:noreply, socket}
 
       error ->
@@ -142,7 +142,10 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
         <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.logo} class="work-sr-only" /></SaladUI.Label.label>
         <div :for={entry <- @uploads.logo.entries} class="admin-actions"><.live_img_preview :if={entry.valid?} entry={entry} width="80" /><p :if={!entry.valid?} role="alert">{gettext("Выберите PNG, JPEG или WebP до 5 МБ.")}</p><SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="cancel-logo" phx-target={@myself} phx-value-ref={entry.ref}>{gettext("Убрать файл")}</SaladUI.Button.button></div>
         <p :if={@errors["logo_url"]} role="alert">{@errors["logo_url"]}</p>
-        <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить профиль")}</SaladUI.Button.button>
+        <div class="admin-actions">
+          <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить профиль")}</SaladUI.Button.button>
+          <.link patch={@cancel} class="work-button work-outline">{gettext("Отмена")}</.link>
+        </div>
       </form>
     </section>
     """

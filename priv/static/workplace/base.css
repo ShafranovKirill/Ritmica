@@ -93,10 +93,10 @@ html.work-page-loading .work-loading, .phx-submit-loading .report-loading { disp
 @keyframes work-loading-spin { to { transform:rotate(1turn); } }
 @media (prefers-reduced-motion:reduce) { .work-spinner { animation:none; } }
 .work-badge { display: inline-flex; align-items: center; width: fit-content; border: 1px solid var(--border); border-radius: 2rem; padding: .15rem .58rem; color: var(--muted); background: var(--background); font-size: .78rem; font-weight: 650; line-height: 1.4; }
-.work-badge[data-status="arrived"], .work-badge[data-status="completed"] { background: var(--success-surface); border-color: var(--success-border); color: var(--success); }
+.work-badge[data-status="arrived"], .work-badge[data-status="completed"], .work-badge[data-status="integration-connected"] { background: var(--success-surface); border-color: var(--success-border); color: var(--success); }
 .work-badge[data-status="acknowledged"] { background: var(--accent); border-color: var(--border); color: var(--primary-hover); }
-.work-badge[data-status="payment_hold"] { background: var(--warning-surface); border-color: var(--warning-border); color: var(--warning); }
-.work-badge[data-status="no_show"], .work-badge[data-status="cancelled"] { background: var(--error-surface); border-color: var(--error-border); color: var(--error); }
+.work-badge[data-status="payment_hold"], .work-badge[data-status="integration-unchecked"] { background: var(--warning-surface); border-color: var(--warning-border); color: var(--warning); }
+.work-badge[data-status="no_show"], .work-badge[data-status="cancelled"], .work-badge[data-status="integration-error"] { background: var(--error-surface); border-color: var(--error-border); color: var(--error); }
 
 .work-picker { display: grid; gap: .8rem; max-width: 44rem; margin-top: 1.25rem; }
 .work-choice-list { list-style: none; margin: 0; padding: 0; overflow: hidden; max-width: 44rem; }

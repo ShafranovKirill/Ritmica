@@ -17,13 +17,15 @@ defmodule RitmicaWeb.AdminFields do
   attr(:sidebar, :boolean, default: true)
   attr(:heading_id, :string, default: nil)
   slot(:action)
+  slot(:title_content)
 
   def page_header(assigns) do
     ~H"""
     <header class="admin-heading admin-page-heading">
       <div class="work-page-title">
         <RitmicaWeb.WorkplaceSidebar.rail_toggle :if={@sidebar} />
-        <h1 id={@heading_id}>{@title}</h1>
+        <h1 id={@heading_id} class={@title_content != [] && "work-sr-only"}>{@title}</h1>
+        {render_slot(@title_content)}
         <span id="branch-panel-header"></span>
       </div>
       <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>

@@ -6,6 +6,7 @@ defmodule RitmicaWeb.SelectField do
   attr(:id, :string, required: true)
   attr(:name, :string, required: true)
   attr(:label, :string, required: true)
+  attr(:hide_label, :boolean, default: false)
   attr(:options, :list, default: [])
   attr(:staff, :list, default: [])
   attr(:value, :any, default: nil)
@@ -40,7 +41,7 @@ defmodule RitmicaWeb.SelectField do
 
     ~H"""
     <div class="work-field">
-      <span id={@id <> "-label"}>{@label}</span>
+      <span id={@id <> "-label"} class={@hide_label && "work-sr-only"}>{@label}</span>
       <SaladUI.Select.select :let={builder} id={@id} name={@name} value={@value} default-value={@value}
         label={@selected_label} class="work-filter-select" phx-hook="FilterSelect"
         data-field-name={@name} data-journal-time={if @journal_time, do: "true"}
