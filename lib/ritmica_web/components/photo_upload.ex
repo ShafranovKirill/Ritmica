@@ -11,7 +11,7 @@ defmodule RitmicaWeb.PhotoUpload do
   attr(:status, :map, required: true)
 
   def photo_upload(assigns) do
-    {:ok, preset} = Ritmica.Media.Presets.fetch(assigns.preset)
+    preset = Ritmica.Media.upload_limits(assigns.preset)
     assigns = assign(assigns, :spec, preset)
 
     ~H"""

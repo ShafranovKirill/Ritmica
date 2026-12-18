@@ -276,9 +276,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             {:customers, "customer_exchange", gettext("Обмен клиентами с Excel"), :clients,
              %{"exchange" => "1"}}
           ],
-          Ritmica.Permissions.available?(org, :exchange),
-          Ritmica.DataExchange.Policy.authorize_kind(org, kind) == :ok,
-          kind != :customers or Ritmica.Permissions.available?(org, :customers),
+          Ritmica.DataExchange.visible?(org, kind),
           do: {key, label, OperationsLive.path(org.id, section, branch.id, params)}
 
     {_, payroll} = ReportWorkspace.navigation_sections(org)

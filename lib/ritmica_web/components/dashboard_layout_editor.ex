@@ -3,7 +3,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias Ritmica.Reports.{BranchOverviewLayout, DashboardLayout}
+  alias Ritmica.Reports.LayoutOptions
   alias RitmicaWeb.WorkplaceControls
 
   @impl true
@@ -12,9 +12,9 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
 
     available =
       if branch do
-        Enum.filter(BranchOverviewLayout.default().widgets, &(&1 in assigns.available_widgets))
+        LayoutOptions.available_branch_widgets(assigns.available_widgets)
       else
-        DashboardLayout.catalog(:widgets)
+        LayoutOptions.catalog(:widgets)
       end
 
     scope = {assigns.actor, assigns.org_id, branch, available}
@@ -103,7 +103,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   def handle_event("reset", _, %{assigns: %{branch_id: id} = a} = socket) when not is_nil(id),
     do: draft(socket, %{widgets: a.available})
 
-  def handle_event("reset", _, socket), do: draft(socket, DashboardLayout.default())
+  def handle_event("reset", _, socket), do: draft(socket, LayoutOptions.default())
 
   def handle_event("save", _, %{assigns: a} = socket) do
     case save_layout(a) do
@@ -172,7 +172,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   end
 
   defp catalog(:widgets, a), do: a.available
-  defp catalog(:shortcuts, %{branch_id: nil}), do: DashboardLayout.catalog(:shortcuts)
+  defp catalog(:shortcuts, %{branch_id: nil}), do: LayoutOptions.catalog(:shortcuts)
   defp catalog(:shortcuts, _), do: []
 
   defp title(nil), do: gettext("Настроить сводку")

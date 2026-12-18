@@ -4,14 +4,7 @@ defmodule Ritmica.Reports.DashboardLayout do
   alias Ritmica.{Access, Workplace}
   alias Ritmica.Reports.PersonalLayoutStore
 
-  @widgets ~w(metrics statuses shortcuts branches)
-  @shortcuts ~w(records customers team analytics)
-  @default %{
-    widgets: @widgets,
-    shortcuts: ~w(records customers analytics),
-    compact_widgets: ~w(statuses shortcuts)
-  }
-
+  alias Ritmica.Reports.LayoutOptions
   @primary_key false
   schema "dashboard_layouts" do
     field(:account_id, :id, primary_key: true)
@@ -21,9 +14,8 @@ defmodule Ritmica.Reports.DashboardLayout do
     field(:compact_widgets, {:array, :string})
   end
 
-  def default, do: @default
-  def catalog(:widgets), do: @widgets
-  def catalog(:shortcuts), do: @shortcuts
+  defdelegate default(), to: LayoutOptions
+  defdelegate catalog(key), to: LayoutOptions
 
   def read(actor, org) do
     scoped(actor, org, fn account ->
@@ -60,8 +52,8 @@ defmodule Ritmica.Reports.DashboardLayout do
       "shortcuts" in widgets and shortcuts == [] ->
         {:error, :empty_shortcuts}
 
-      invalid?(widgets, @widgets) or invalid?(shortcuts, @shortcuts) or
-          invalid?(compact, @widgets) ->
+      invalid?(widgets, catalog(:widgets)) or invalid?(shortcuts, catalog(:shortcuts)) or
+          invalid?(compact, catalog(:widgets)) ->
         {:error, :invalid_layout}
 
       true ->

@@ -24,7 +24,7 @@ Catalog Ritmica.Catalog.ServiceChange - -
 Catalog Ritmica.Catalog.ServiceStaff - -
 Catalog Ritmica.Catalog.Shared - -
 Catalog Ritmica.Catalog.StaffDescription - -
-Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,discard_pending/1,fail/2,fetch_pending/2,invalidate_legacy/2,original_url/3,original_url/4,process/1,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3
+Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,discard_pending/1,fail/2,fetch_pending/2,invalidate_legacy/2,original_url/3,original_url/4,process/1,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
 Catalog Ritmica.Media.Asset media_assets -
 Catalog Ritmica.Media.Backfill - -
 Catalog Ritmica.Media.ImageHeader - -
@@ -81,7 +81,7 @@ Delivery Ritmica.Mail.Expiry - -
 Delivery Ritmica.Mail.Postbox - -
 Delivery Ritmica.Mail.SystemDelivery notification_deliveries -
 Delivery Ritmica.Mail.Worker - -
-Delivery Ritmica.Notifications - campaign_channel_available?/2,configure/5,configure/6,configure_channels/5,delegate/4,delivery_overview/3,delivery_status/3,dispatch/2,email_transport_status/2,list_deliveries/2,list_rules/2,process/2,record/2,send/2,status/3
+Delivery Ritmica.Notifications - campaign_channel_available?/2,configure/5,configure/6,configure_channels/5,delegate/4,delivery_overview/3,delivery_status/3,dispatch/2,transport_status/2,list_deliveries/2,list_rules/2,process/2,record/2,send/2,status/3
 Delivery Ritmica.Notifications.Adapter - -
 Delivery Ritmica.Notifications.Delivery notification_deliveries -
 Delivery Ritmica.Notifications.DeliveryAttempt - -
@@ -306,7 +306,7 @@ Publication Ritmica.Publication.Version publication_versions -
 Publication Ritmica.Publication.Versions - -
 Reports Inspect.Ritmica.DataExchange - -
 Reports Inspect.Ritmica.Reports.Exports - -
-Reports Ritmica.DataExchange data_exchange_files download/3,import_file/5,import_result/3,import_result/5,permitted?/4,prepare_export/4,process/2,workbook/2,workbook/3
+Reports Ritmica.DataExchange data_exchange_files download/3,import_file/5,import_result/3,import_result/5,permitted?/4,prepare_export/4,process/2,visible?/2,workbook/2,workbook/3
 Reports Ritmica.DataExchange.Import - -
 Reports Ritmica.DataExchange.ImportExecution - -
 Reports Ritmica.DataExchange.Policy - -
@@ -323,6 +323,8 @@ Reports Ritmica.Reports.BranchOverviewLayout branch_overview_layouts -
 Reports Ritmica.Reports.CardQuery - -
 Reports Ritmica.Reports.CardRows - -
 Reports Ritmica.Reports.Catalog - -
+Reports Ritmica.Reports.CardSelection - add/2,available/2,card/1
+Reports Ritmica.Reports.LayoutOptions - available_branch_widgets/1,catalog/1,default/0
 Reports Ritmica.Reports.CustomerActivity - -
 Reports Ritmica.Reports.DailyFacts - -
 Reports Ritmica.Reports.DashboardLayout dashboard_layouts -

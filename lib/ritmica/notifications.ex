@@ -20,7 +20,7 @@ defmodule Ritmica.Notifications do
   defdelegate delegate(actor, org, admin, enabled), to: Rules
   defdelegate configure(actor, org, event, channel, enabled, lead_minutes \\ 1440), to: Rules
   defdelegate configure_channels(actor, org, event, attrs, lead), to: Rules
-  defdelegate email_transport_status(actor, org), to: Rules
+  defdelegate transport_status(actor, org), to: Rules
   defdelegate list_rules(actor, org), to: Rules
   defdelegate list_deliveries(actor, org), to: DeliveryQueries
   defdelegate delivery_overview(actor, org, filters), to: DeliveryQueries

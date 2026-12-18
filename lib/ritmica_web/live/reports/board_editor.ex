@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.ReportBoardEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.Reports.Catalog
+  alias Ritmica.Reports.CardSelection
   alias RitmicaWeb.AdminFields
 
   @impl true
@@ -245,9 +245,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
   defp edit("add", %{"number" => raw}, cards, _) do
     n = AdminFields.id(raw)
 
-    if Catalog.get(n) && !Enum.any?(cards, &(&1["number"] == n)),
-      do: {:ok, cards ++ [%{"number" => n, "width" => "full", "hidden" => false}]},
-      else: :error
+    CardSelection.add(cards, n)
   end
 
   defp edit("drop", %{"item" => item, "target" => target}, cards, _) do
@@ -330,17 +328,17 @@ defmodule RitmicaWeb.ReportBoardEditor do
       </form>
       <div :if={@view && @view.role != :viewer} class="admin-actions">
         <SaladUI.Button.button :for={row <- @view.board.cards} :if={row["hidden"]} type="button" class="work-button work-outline" variant="outline"
-          phx-click="hide" phx-target={@myself} phx-value-number={row["number"]}>{gettext("Вернуть")} · {Catalog.get(row["number"]).name}</SaladUI.Button.button>
+          phx-click="hide" phx-target={@myself} phx-value-number={row["number"]}>{gettext("Вернуть")} · {CardSelection.card(row["number"]).name}</SaladUI.Button.button>
       </div>
       <form :if={@view && @view.role != :viewer} class="admin-actions" phx-submit="add" phx-target={@myself}>
         <AdminFields.field id={@id <> "-number"} name="number" type="select" label={gettext("Отчёт")}
-          options={for c <- Catalog.search(@query), !Enum.any?(@view.board.cards, &(&1["number"] == c.number)), do: {"#{c.number}. #{c.name}", c.number}} />
+          options={for {name, number} <- CardSelection.available(@query,@view.board.cards), do: {"#{number}. #{name}", number}} />
         <SaladUI.Button.button class="work-button work-outline" variant="outline">{gettext("Добавить отчёт")}</SaladUI.Button.button>
       </form>
       <div :if={@view} id={@id <> "-cards"} phx-hook="DashboardOrder" phx-target={@myself} data-kind="cards" class="order-list report-board-grid">
         <SaladUI.Card.card :for={{row, result} <- @cards} id={"report-placement-#{row["number"]}"} class="order-card work-card admin-card admin-stack"
           data-width={row["width"]} data-enabled={to_string(@view.role != :viewer)} data-layout-item={row["number"]}>
-          <% card = Catalog.get(row["number"]) %>
+          <% card = CardSelection.card(row["number"]) %>
           <header class="admin-heading"><h3>{card.number}. {card.name}</h3>
             <RitmicaWeb.OrderGrip.grip :if={@view.role != :viewer} label={gettext("Переместить %{name}", name: card.name)} data-layout-grip />
           </header>

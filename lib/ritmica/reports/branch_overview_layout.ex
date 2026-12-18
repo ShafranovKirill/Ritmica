@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.BranchOverviewLayout do
   alias Ritmica.{Access, Workplace}
   alias Ritmica.Reports.PersonalLayoutStore
 
-  @widgets ~w(metrics visits groups waitlist)
+  alias Ritmica.Reports.LayoutOptions
 
   @primary_key false
   schema "branch_overview_layouts" do
@@ -14,7 +14,7 @@ defmodule Ritmica.Reports.BranchOverviewLayout do
     field(:widgets, {:array, :string})
   end
 
-  def default, do: %{widgets: @widgets}
+  def default, do: %{widgets: LayoutOptions.catalog(:branch)}
 
   def read(actor, org, branch) do
     scoped(actor, org, branch, &PersonalLayoutStore.read(__MODULE__, &1, default()))
@@ -27,7 +27,7 @@ defmodule Ritmica.Reports.BranchOverviewLayout do
           {:error, :empty_widgets}
 
         %{widgets: widgets} when is_list(widgets) and map_size(layout) == 1 ->
-          if widgets -- @widgets == [],
+          if widgets -- LayoutOptions.catalog(:branch) == [],
             do: PersonalLayoutStore.save(__MODULE__, key, default(), expected, layout),
             else: {:error, :invalid_layout}
 

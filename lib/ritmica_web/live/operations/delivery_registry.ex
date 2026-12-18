@@ -6,7 +6,6 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
   alias Ritmica.{Notifications, Waitlist}
-  alias Ritmica.Channels.SMSAero
   alias RitmicaWeb.OperationsLive
 
   defp localized_events(),
@@ -54,7 +53,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
       |> Map.reject(fn {_, value} -> is_nil(value) end)
 
     with {:ok, rules} <- Notifications.list_rules(actor, org.id),
-         {:ok, transport} <- Notifications.email_transport_status(actor, org.id),
+         {:ok, transport} <- Notifications.transport_status(actor, org.id),
          {:ok, deliveries} <-
            page(:delivery, actor, org.id, branch.id, filters, params["before_delivery"]),
          {:ok, wait_sms} <-
@@ -80,8 +79,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
          delivery_next: next(deliveries, wait_sms, params["before_wait"]),
          delivery_detail: detail,
          events: events,
-         email_transport: transport,
-         sms?: SMSAero.configured?(org.id)
+         email_transport: transport.email,
+         sms?: transport.sms?
        }}
     end
   end

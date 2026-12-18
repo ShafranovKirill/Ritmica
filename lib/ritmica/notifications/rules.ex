@@ -91,8 +91,14 @@ defmodule Ritmica.Notifications.Rules do
     )
   end
 
-  def email_transport_status(actor, org) do
-    manage(actor, org, fn -> {:ok, Ritmica.Mail.Postbox.configuration()} end)
+  def transport_status(actor, org) do
+    manage(actor, org, fn ->
+      {:ok,
+       %{
+         email: Ritmica.Mail.Postbox.configuration(),
+         sms?: Ritmica.Channels.SMSAero.configured?(org)
+       }}
+    end)
   end
 
   def list_rules(actor, org) do

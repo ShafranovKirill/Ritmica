@@ -24,6 +24,11 @@ defmodule Ritmica.DataExchange do
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
+  def visible?(member, kind) when kind in [:visits, :customers] do
+    Ritmica.Permissions.available?(member, :exchange) and authorize_kind(member, kind) == :ok and
+      (kind != :customers or Ritmica.Permissions.available?(member, :customers))
+  end
+
   def permitted?(actor, org, branch, kind) when kind in @kinds,
     do: authorize(actor, org, branch, kind, fn _, _ -> {:ok, true} end) == {:ok, true}
 

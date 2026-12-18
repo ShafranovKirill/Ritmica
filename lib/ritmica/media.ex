@@ -10,6 +10,11 @@ defmodule Ritmica.Media do
 
   @preset "employee_photo"
 
+  def upload_limits(:employee_photo) do
+    {:ok, preset} = Presets.fetch(:employee_photo)
+    Map.take(preset, [:formats, :max_bytes])
+  end
+
   def start_upload(actor, org, performer_id, attrs) when is_map(attrs) do
     with {:ok, preset} <- Presets.fetch(@preset),
          {:ok, mime_type, size} <- validate_source(attrs, preset),
