@@ -127,7 +127,7 @@ defmodule Ritmica.SiteAddresses do
 
   def change_subdomain(actor, org, label) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Access.lock_organization(org),
+      with {:ok, organization} <- Ritmica.Organizations.Directory.lock_company(org),
            {:ok, address} <- claim(actor, org, :subdomain, label),
            {:ok, _} <-
              Repo.update(change(organization, requested_site_slug: normalize_label(label))) do
@@ -139,7 +139,7 @@ defmodule Ritmica.SiteAddresses do
   def claim(actor, org, kind, requested)
       when kind in [:subdomain, :custom] and is_binary(requested) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Access.lock_organization(org),
+      with {:ok, organization} <- Ritmica.Organizations.Directory.lock_company(org),
            :ok <- allow_address_kind(org, kind),
            :ok <- online(organization),
            {:ok, host} <- host(kind, requested),
@@ -173,7 +173,7 @@ defmodule Ritmica.SiteAddresses do
            Access.run_operator(actor, fn -> get(org, id) end),
          {:ok, states} <- check(address) do
       Access.run_operator(actor, fn ->
-        with {:ok, organization} <- Access.lock_organization(org),
+        with {:ok, organization} <- Ritmica.Organizations.Directory.lock_company(org),
              :ok <- online(organization),
              {:ok, current} <- get(org, id),
              true <- current.updated_at == address.updated_at,
@@ -201,7 +201,7 @@ defmodule Ritmica.SiteAddresses do
 
   def set_primary(actor, org, id, expected \\ :any) when is_integer(id) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Access.lock_organization(org),
+      with {:ok, organization} <- Ritmica.Organizations.Directory.lock_company(org),
            :ok <- online(organization),
            {:ok, address} <- get(org, id),
            true <- ready?(address),
@@ -414,40 +414,9 @@ defmodule Ritmica.SiteAddresses do
     branch_path(organization_id, branch_id)
   end
 
-  def branch_path(organization_id, branch_id) do
-    query =
-      from(p in "organization_branch_paths",
-        prefix: "platform",
-        where: p.organization_id == ^organization_id and p.branch_id == ^branch_id,
-        select: p.path
-      )
-
-    Repo.one(query)
-  end
-
-  def branch_url(organization_id, branch_id) do
-    with path when is_binary(path) <- branch_path(organization_id, branch_id),
-         %__MODULE__{host: host} <- permanent(organization_id) do
-      local? = Application.get_env(:ritmica, :local_site_addresses, false)
-      scheme = if local?, do: "http", else: "https"
-      port = if local?, do: ":4000", else: ""
-      "#{scheme}://#{host}#{port}/#{path}"
-    end
-  end
-
-  def known_branch_path?(organization_slug, path)
-      when is_binary(organization_slug) and is_binary(path) do
-    path = String.trim_leading(path, "/")
-
-    Repo.exists?(
-      from(p in "organization_branch_paths",
-        prefix: "platform",
-        join: org in Organization,
-        on: org.id == p.organization_id,
-        where: org.slug == ^organization_slug and p.path == ^path
-      )
-    )
-  end
+  defdelegate branch_path(org, branch), to: Ritmica.Access.Forms
+  defdelegate branch_url(org, branch), to: Ritmica.Access.Forms
+  defdelegate known_branch_path?(slug, path), to: Ritmica.Access.Forms
 
   def branch_paths_for(organization_id) when is_integer(organization_id) do
     Repo.all(

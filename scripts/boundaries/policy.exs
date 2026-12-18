@@ -78,6 +78,30 @@ defmodule BoundaryPolicy do
 
   defp revenue_reader?(_, _), do: false
 
+  defp form_access?("Ritmica.Publication.PublishedForm", op),
+    do:
+      op in ~w(ref active/2 allow_display/3 allow_public/1 current/2 permanent_path/2 primary_form_id/1 public_organization/1 published?/1 published_versions/1 reference/1 required?/1 return_to/4 scoped_path/3 with_version/2)
+
+  defp form_access?("Ritmica.Publication.IndividualScenario", op), do: op in ~w(ref scope_link/2)
+  defp form_access?("Ritmica.Publication.IndividualSettings", op), do: op in ~w(ref scenario/1)
+  defp form_access?("Ritmica.Publication.BookingOptions", op), do: op in ~w(ref branch?/2)
+
+  defp form_access?("Ritmica.SiteAddresses", op),
+    do: op in ~w(ref branch_path/2 branch_url/2 known_branch_path?/2)
+
+  defp form_access?("Ritmica.SiteAddresses.PermanentCheck", op), do: op in ~w(ref published?/1)
+  defp form_access?("Ritmica.Organizations.Directory", op), do: op in ~w(ref allow_public/1)
+
+  defp form_access?("Ritmica.ClientLogin.Session", op),
+    do:
+      op in ~w(ref default_page/1 public_organization/1 active/2 branch_url/2 reference/1 return_to/4 with_version/2)
+
+  defp form_access?("Ritmica.ClientLogin.Attempts", op), do: op in ~w(ref return_to/4)
+  defp form_access?("Ritmica.ClientLogin", op), do: op in ~w(ref reference/1)
+  defp form_access?("Ritmica.EmailIdentity", op), do: op in ~w(ref return_to/4)
+  defp form_access?("Ritmica.Scheduling.BookingScope", op), do: op in ~w(ref required?/1)
+  defp form_access?(_, _), do: false
+
   defp conversion_access?("Ritmica.Scheduling.Event", op), do: op in ~w(ref record/1)
   defp conversion_access?("Ritmica.Scheduling.BookingAllocation", op), do: op in ~w(ref capture/2)
   defp conversion_access?("Ritmica.ClientLogin.Session", op), do: op in ~w(ref pin_context/2)
@@ -111,6 +135,34 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Access.Forms" and source != "Access" and not form_access?(a, op) ->
+        false
+
+      b == "Ritmica.URLOrigin" and
+          a not in ~w(Ritmica.Access.Forms Ritmica.Publication.FormOrigin) ->
+        false
+
+      b == "Ritmica.BlockKeys" and
+          a not in ~w(Ritmica.Blocks Ritmica.Access.Company Ritmica.Organizations.Organization) ->
+        false
+
+      b in ~w(Ritmica.ClientLogin.Session Ritmica.ClientLogin.Attempts) and source != "Identity" and
+          a != "Ritmica.ClientLogin" ->
+        false
+
+      b == "Ritmica.ClientLogin.ProviderGateway" and source != "Identity" and
+          a not in ~w(Ritmica.ClientLogin Ritmica.Publication.ConditionalPaths Ritmica.Publication.PublishedForm) ->
+        false
+
+      b == "Ritmica.Organizations" and op in ~w(publication_company/1 set_primary_form/2) and
+          a != "Ritmica.Publication" ->
+        false
+
+      b == "Ritmica.Organizations.Directory" and
+        op in ~w(lock_company/1 publication_company/1 set_primary_form/2) and
+          a not in ~w(Ritmica.Organizations Ritmica.SiteAddresses) ->
+        false
+
       b == "Ritmica.Identity.OwnerGrants" and a != "Ritmica.Counterparties" ->
         false
 

@@ -4,7 +4,7 @@ defmodule Ritmica.Publication do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Audit, Catalog, OrganizationStorage, Organizations, Repo, SiteAddresses}
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Publication.Sources.Branch
 
   alias Ritmica.Publication.{
     ConditionalPaths,
@@ -19,14 +19,14 @@ defmodule Ritmica.Publication do
 
   def review_organization(actor, org) do
     with {:ok, member} <- Access.authorize(actor, org, :manage),
-         {:ok, organization} <- Access.found(Repo.get(Organizations.Organization, org)) do
+         {:ok, organization} <- Access.found(Organizations.publication_company(org)) do
       {:ok, member, organization}
     end
   end
 
   def editor_organization(actor, org) do
     with {:ok, member} <- Access.authorize(actor, org, :publication),
-         {:ok, organization} <- Access.found(Repo.get(Organizations.Organization, org)) do
+         {:ok, organization} <- Access.found(Organizations.publication_company(org)) do
       permissions =
         Map.take(member, [
           :role,
@@ -150,7 +150,7 @@ defmodule Ritmica.Publication do
       :online_booking,
       fn context, member ->
         Repo.with_organization(context, fn ->
-          organization = Repo.get!(Ritmica.Organizations.Organization, org)
+          organization = Organizations.publication_company(org)
           branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
           address = ready_address(org)
 
@@ -806,13 +806,7 @@ defmodule Ritmica.Publication do
 
   defp update_primary_form(organization_id, form_id) do
     if Repo.organization_prefix() == "public" do
-      case Repo.get(Ritmica.Organizations.Organization, organization_id) do
-        nil ->
-          {:error, :not_found}
-
-        organization ->
-          Repo.update(change(organization, primary_form_id: form_id))
-      end
+      Organizations.set_primary_form(organization_id, form_id)
     else
       {count, _} =
         Repo.update_all(

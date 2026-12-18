@@ -3,7 +3,8 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   import Ecto.Query
 
-  alias Ritmica.{Access, Publication, Repo}
+  alias Ritmica.{Access, Repo}
+  alias Ritmica.Access.Forms
   alias Ritmica.Scheduling.{Booking, Journal, Offers, PersonalSlots, Scope, Session}
 
   def lock_booking(scope, org, id) do
@@ -35,7 +36,7 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   def admission(:guest, org) do
     with :ok <- Scope.allow_public(org),
-         false <- Publication.required?(org) do
+         false <- Forms.required?(org) do
       :ok
     else
       true -> {:error, :contact_required}

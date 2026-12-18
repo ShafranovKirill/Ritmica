@@ -6,10 +6,10 @@ defmodule Ritmica.Blocks do
   """
   import Ecto.Query
 
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.Access.Company, as: Organization
   alias Ritmica.Repo
 
-  @keys Organization.block_keys()
+  @keys Ritmica.BlockKeys.block_keys()
 
   def with_enabled(organization_id, block, fun)
       when block in @keys and is_integer(organization_id) do

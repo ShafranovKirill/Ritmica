@@ -19,12 +19,7 @@ defmodule Ritmica.Publication.IndividualScenario do
     Map.take(scenario["branch_locations"] || %{}, keys)
   end
 
-  def scope_link(content, key) do
-    case get_in(active(content) || %{}, ["links", key]) do
-      nil -> {:error, :not_found}
-      link -> {:ok, Map.merge(content, %{"target_link" => link, "target_key" => key})}
-    end
-  end
+  defdelegate scope_link(content, key), to: Ritmica.Access.Forms
 
   def public_content(content) do
     content = Map.drop(content, ~w(target_link target_key))

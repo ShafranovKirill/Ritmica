@@ -361,7 +361,9 @@ defmodule Ritmica.Organizations do
   end
 
   @doc false
-  defdelegate lock(organization_id), to: Access, as: :lock_organization
+  defdelegate lock(organization_id), to: Directory, as: :lock_company
+  defdelegate publication_company(id), to: Directory
+  defdelegate set_primary_form(id, form_id), to: Directory
 
   defdelegate fingerprint(fields), to: Directory
 

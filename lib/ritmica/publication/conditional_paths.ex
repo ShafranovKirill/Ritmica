@@ -3,7 +3,8 @@ defmodule Ritmica.Publication.ConditionalPaths do
 
   alias Ritmica.Scheduling.PublicSessions
 
-  alias Ritmica.{ClientLogin, Payments}
+  alias Ritmica.Payments
+  alias Ritmica.ClientLogin.ProviderGateway
   alias Ritmica.Publication.{ContactLinks, BookingOptions, PublishedForm}
   defdelegate error_message(reason), to: Ritmica.Publication.PathMessages
   defdelegate session_rows(org, branch, first, last, offers, now, phone), to: PublicSessions
@@ -45,7 +46,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
         {:error, :booking_login_unavailable}
 
       Enum.any?(content["fields"], &(&1["key"] == "email" and &1["required"] == true)) and
-          not ClientLogin.configured?(org.id, "email") ->
+          not ProviderGateway.configured?(org.id, "email") ->
         {:error, :booking_email_unavailable}
 
       pass_mode(content) != "standard" and :passes_and_gift_cards not in org.enabled_blocks ->

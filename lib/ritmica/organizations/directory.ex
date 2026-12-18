@@ -66,15 +66,7 @@ defmodule Ritmica.Organizations.Directory do
 
   def public_organization(_), do: {:error, :not_found}
 
-  def allow_public(organization_id) do
-    case Ritmica.Blocks.lock_organization(organization_id, "FOR SHARE") do
-      %Organization{catalog_public: true, enabled_blocks: blocks} ->
-        if :online_booking in blocks, do: :ok, else: {:error, :block_disabled}
-
-      _ ->
-        {:error, :not_found}
-    end
-  end
+  defdelegate allow_public(id), to: Ritmica.Access.Forms
 
   def schedule_branch(scope, organization_id, id, mode, opts)
 
@@ -136,5 +128,20 @@ defmodule Ritmica.Organizations.Directory do
         description: b.description
       }
     )
+  end
+
+  def lock_company(id) when is_integer(id),
+    do:
+      Access.found(
+        Repo.one(from(o in Organization, where: o.id == ^id, lock: "FOR NO KEY UPDATE"))
+      )
+
+  def lock_company(_), do: {:error, :not_found}
+
+  def publication_company(id), do: Repo.get(Organization, id)
+
+  def set_primary_form(id, form_id) do
+    with {:ok, company} <- Access.found(publication_company(id)),
+         do: Repo.update(Ecto.Changeset.change(company, primary_form_id: form_id))
   end
 end

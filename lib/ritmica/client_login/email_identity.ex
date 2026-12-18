@@ -3,7 +3,8 @@ defmodule Ritmica.EmailIdentity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
+  alias Ritmica.ClientLogin.Session
+  alias Ritmica.{EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
   alias Ritmica.ClientLogin.Credential
   alias Ritmica.Identity.Account
 
@@ -96,7 +97,7 @@ defmodule Ritmica.EmailIdentity do
            %EmailCredential{} <- credential_for(account.id),
            {:ok, account} <- revoke_other_sessions(account),
            {:ok, _} <- audit(flow, account.id, nil, "email_recover", "completed") do
-        ClientLogin.rotate_client_session(flow, account, "booking")
+        Session.rotate_client_session(flow, account, "booking")
       else
         nil -> {:error, :not_found}
         error -> error
@@ -113,7 +114,7 @@ defmodule Ritmica.EmailIdentity do
            {:ok, _} <- Repo.update(change(credential, revoked_at: DateTime.utc_now())),
            {:ok, account} <- revoke_other_sessions(account),
            {:ok, _} <- audit(flow, account.id, credential.version, "email_revoke", "completed") do
-        ClientLogin.rotate_client_session(flow, account, "booking", flow.authentication_method)
+        Session.rotate_client_session(flow, account, "booking", flow.authentication_method)
       else
         false -> {:error, :recent_authentication_required}
         nil -> {:error, :not_found}
@@ -141,7 +142,7 @@ defmodule Ritmica.EmailIdentity do
            {:ok, account} <- revoke_other_sessions(account),
            {:ok, _} <-
              audit(flow, account.id, credential.version, "client_method_remove", "completed") do
-        ClientLogin.rotate_client_session(flow, account, "booking")
+        Session.rotate_client_session(flow, account, "booking")
       else
         {:error, _} = error -> error
         _ -> {:error, :not_found}
@@ -320,7 +321,7 @@ defmodule Ritmica.EmailIdentity do
       with {:ok, account} <- Identity.create_account(%{name: "Клиент"}),
            {:ok, _} <- put_address(account.id, normalized, original),
            {:ok, _} <- audit(flow, account.id, id, "email_register", "completed") do
-        ClientLogin.rotate_client_session(flow, account, "booking")
+        Session.rotate_client_session(flow, account, "booking")
       end
     end
   end
@@ -348,8 +349,8 @@ defmodule Ritmica.EmailIdentity do
            credential_for(account_id),
          {:ok, _} <- audit(flow, account.id, id, @purposes[purpose], "authenticated") do
       if purpose == "recover",
-        do: ClientLogin.rotate_client_session(flow, account, "email_recovery"),
-        else: ClientLogin.rotate_client_session(flow, account, "booking")
+        do: Session.rotate_client_session(flow, account, "email_recovery"),
+        else: Session.rotate_client_session(flow, account, "booking")
     else
       _ -> {:error, :invalid_code}
     end
@@ -386,7 +387,7 @@ defmodule Ritmica.EmailIdentity do
          {:ok, _} <- Repo.delete(operation),
          :ok <- notify_addresses(old.address, original, operation.operation),
          {:ok, _} <- audit(flow, account.id, operation.operation, "email_change", "completed") do
-      ClientLogin.rotate_client_session(flow, account, "booking")
+      Session.rotate_client_session(flow, account, "booking")
     else
       result when result in [nil, false] -> {:error, :invalid_code}
       {:error, :email_change_failed} -> {:ok, {:rejected, :email_change_failed}}
@@ -611,13 +612,13 @@ defmodule Ritmica.EmailIdentity do
 
   defp with_enabled(form, token, mode, fun) do
     result =
-      ClientLogin.with_flow(
+      Session.with_flow(
         form,
         token,
         fn flow, organization, content ->
           if content["email_login"] == true do
             with {:ok, page, _} <- Ritmica.ClientLogin.Session.active_form(flow) do
-              alias Ritmica.Publication.PublishedForm
+              alias Ritmica.Access.Forms, as: PublishedForm
 
               case PublishedForm.return_to(organization.slug, content, flow.return_to, page) do
                 {:ok, _} ->

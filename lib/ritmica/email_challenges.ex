@@ -115,7 +115,7 @@ defmodule Ritmica.EmailChallenges do
 
   @doc false
   def audit_rate_limit({:error, {:rate_limited, _}} = result, form, token, purpose) do
-    Ritmica.ClientLogin.with_flow(form, token, fn flow, _, _ ->
+    Ritmica.ClientLogin.Session.with_flow(form, token, fn flow, _, _ ->
       EmailAudit.record(flow.account_id, flow.organization_id, nil, purpose, "rate_limited")
     end)
 

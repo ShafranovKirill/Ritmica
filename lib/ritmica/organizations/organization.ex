@@ -4,16 +4,7 @@ defmodule Ritmica.Organizations.Organization do
 
   @reserved_slugs ~w(admin api app assets auth cdn dashboard health mail operator panel ritmica static status support www)
 
-  @block_keys [
-    :online_booking,
-    :group_classes,
-    :payments,
-    :passes_and_gift_cards,
-    :crm,
-    :advertising,
-    :reports_and_payroll
-  ]
-
+  @block_keys Ritmica.BlockKeys.block_keys()
   def block_keys, do: @block_keys
   def reserved_slug?(name), do: name in @reserved_slugs
 

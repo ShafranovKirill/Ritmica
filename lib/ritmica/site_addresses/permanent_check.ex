@@ -4,7 +4,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   import Ecto.Query
 
   alias Ritmica.{Access, OrganizationStorage, Repo, SiteAddresses, Workplace}
-  alias Ritmica.Publication.PublishedForm
+  alias Ritmica.Access.Forms, as: PublishedForm
   alias Ritmica.Organizations.Organization
   alias Ritmica.SiteAddresses.{DNSVerifier, RegRu}
 

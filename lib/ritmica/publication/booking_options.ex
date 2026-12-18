@@ -75,6 +75,5 @@ defmodule Ritmica.Publication.BookingOptions do
     }
   end
 
-  def branch?(%{"branch_ids" => [_ | _] = ids}, id), do: id in ids
-  def branch?(_, _), do: true
+  defdelegate branch?(content, id), to: Ritmica.Access.Forms
 end

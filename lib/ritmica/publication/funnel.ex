@@ -4,7 +4,7 @@ defmodule Ritmica.Publication.Funnel do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Publication.{Page, PublishedForm}
-  alias Ritmica.Scheduling.{Booking, Event}
+  alias Ritmica.Publication.Sources.{Booking, Event}
 
   @salt "public-booking-funnel-v1"
   @max_age 3_600

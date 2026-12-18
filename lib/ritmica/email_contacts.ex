@@ -35,7 +35,8 @@ defmodule Ritmica.EmailContacts do
 
   import Ecto.Query
 
-  alias Ritmica.{ClientLogin, EmailAudit, EmailChallenges, EmailIdentity, Repo}
+  alias Ritmica.ClientLogin.Session
+  alias Ritmica.{EmailAudit, EmailChallenges, EmailIdentity, Repo}
 
   defmodule Customer do
     @moduledoc "Lock the customer identity before changing service email preferences."
@@ -230,7 +231,7 @@ defmodule Ritmica.EmailContacts do
   defdelegate for_booking(booking), to: Ritmica.Mail.Recipient
 
   defp with_email_flow(slug, token, callback) do
-    ClientLogin.with_flow(slug, token, fn flow, _, _ ->
+    Session.with_flow(slug, token, fn flow, _, _ ->
       with :ok <- lock_current_account(flow), do: callback.(flow)
     end)
   end

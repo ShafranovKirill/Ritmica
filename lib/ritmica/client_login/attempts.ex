@@ -106,7 +106,7 @@ defmodule Ritmica.ClientLogin.Attempts do
              :ok <- allowed(provider, version.content),
              {:ok, %{return_to: url} = result} <-
                check_attempt(flow, organization, attempt, proof) do
-          alias Ritmica.Publication.PublishedForm
+          alias Ritmica.Access.Forms, as: PublishedForm
 
           path =
             Ritmica.ClientLogin.Session.branch_url(

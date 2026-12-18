@@ -34,8 +34,7 @@ defmodule Ritmica.Publication.IndividualSettings do
     }
   end
 
-  def active(%{"form_type" => "custom", "individual" => %{} = scenario}), do: scenario
-  def active(_), do: nil
+  defdelegate active(content), to: Ritmica.Access.Forms, as: :scenario
 
   def valid?(nil), do: true
 
