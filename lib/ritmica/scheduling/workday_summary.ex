@@ -1,13 +1,12 @@
 defmodule Ritmica.Scheduling.WorkdaySummary do
   @moduledoc "Combine occupied intervals and daily closures without loading the schedule."
-  alias Ritmica.Scheduling.Window
 
   def actual(facts, intervals, windows, {day_start, day_end}, manual_intervals) do
     left = DateTime.to_unix(day_start, :microsecond)
     right = DateTime.to_unix(day_end, :microsecond)
 
     closures =
-      for %Window{kind: :closed, starts_at: from, ends_at: to} <- windows do
+      for %{kind: :closed, starts_at: from, ends_at: to} <- windows do
         {max(left, DateTime.to_unix(from, :microsecond)),
          min(right, DateTime.to_unix(to, :microsecond))}
       end
