@@ -513,3 +513,34 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   .operator-entry-status { max-width:8rem; }
   .operator-draft-row { flex-wrap:wrap; }
 }
+
+#operator-screen .admin-page-heading:has(.operator-organization-picker) .work-page-title { flex: 1 1 11rem; }
+#operator-screen .operator-organization-picker {
+  flex: 1;
+  min-width: 0;
+  max-width: 26rem;
+}
+#operator-screen .operator-organization-picker .work-filter-select-trigger {
+  min-height: var(--header-action-height);
+  font-size: clamp(1rem, 2vw, 1.16rem);
+  font-weight: 620;
+}
+#operator-screen .operator-section-heading { min-height: 0; }
+#operator-screen .operator-section-heading h2 { margin: 0; }
+#operator-screen #operator-organizations .table-entity-link,
+#operator-screen #operator-owners .table-entity-link,
+#operator-screen #operator-branches .table-entity-link {
+  font-weight: 600;
+}
+.operator-module-settings .admin-row { padding-block: .9rem; }
+.operator-module-toggle {
+  width: 100%;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.operator-module-toggle strong { font-weight: 600; }
+@media (max-width: 600px) {
+  #operator-screen .admin-page-heading:has(.operator-organization-picker) .work-page-title { flex-basis: 100%; }
+  #operator-screen .operator-organization-picker { max-width: none; }
+  #operator-screen .operator-organization-picker .work-filter-select-trigger { min-height: 2.8rem; }
+}

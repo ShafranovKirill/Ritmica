@@ -223,10 +223,11 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "#work-sidebar-nav a[href$='/journal']")
   end
 
-  test "operator edits an organization in the dialog and returns to its updated overview" do
+  test "operator edits service contacts and returns to the updated site tab" do
     s = studio("operator-profile")
     conn = work_conn(s.operator, "operator-profile@example.test", "operator")
     {:ok, view, _} = live(conn, "/operator/organizations/#{s.org.id}")
+    view |> element(".admin-tabs a", "Сайт и запись") |> render_click()
     view |> element("#operator-edit-organization") |> render_click()
     assert has_element?(view, "dialog #operator-contacts")
     form(view, "#operator-contacts", %{name: "Название", email: "wrong"}) |> render_submit()
@@ -1038,7 +1039,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     operator = operator()
     conn = work_conn(operator, "operator-stage02@example.test", "operator")
     assert {:ok, view, _} = live(conn, "/operator")
-    refute has_element?(view, "#operator-organizations h2", "Студия на Неве")
+    refute has_element?(view, "#operator-organizations td", "Студия на Неве")
 
     assert has_element?(view, "#connect-owner")
     {:ok, old_draft} = Ritmica.Organizations.Onboarding.start(operator.id)
@@ -1139,8 +1140,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert [] == all_enqueued(worker: Ritmica.SiteAddresses.RegRu)
 
     assert {:ok, registry, _} = live(conn, "/operator?q=#{URI.encode_www_form("СТУДИЯ НА НЕВЕ")}")
-    assert has_element?(registry, "#operator-organizations h2", "Студия на Неве")
-    assert has_element?(registry, "#operator-organizations [role=article] a", "Настройки")
+    assert has_element?(registry, "#operator-organizations td", "Студия на Неве")
+    assert has_element?(registry, "#operator-organizations a", "Открыть")
 
     assert {:ok, %{position: "Управляющая"}} =
              Ritmica.Organizations.get_onboarding_card(operator.id, org)

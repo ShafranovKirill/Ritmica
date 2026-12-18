@@ -30,11 +30,11 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       attrs = %{"name" => "Студия", "phone" => "+74951234567", "email" => "office@example.test"}
       refute has_element?(editor, "#operator-business-profile [name=tax_id]")
 
-      assert form(editor, "#operator-business-profile", attrs) |> render_submit() =~
-               "Сохранить профиль"
-
-      title = if @mode == "master", do: "Настройки мастера", else: "Настройки организации"
-      assert has_element?(editor, ".admin-tabs [aria-current=page]", title)
+      form(editor, "#operator-business-profile", attrs) |> render_submit()
+      assert_patch(editor)
+      assert has_element?(editor, "#organization-profile dd", "office@example.test")
+      refute has_element?(editor, "#operator-business-profile")
+      assert has_element?(editor, ".admin-tabs [aria-current=page]", "Основные данные")
       refute has_element?(editor, "h2", "Дальнейшая настройка")
       refute has_element?(editor, "h2", "Режим работы")
 
@@ -123,8 +123,14 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       if @mode == "master" do
         assert length(branches) == 1
 
+        editor |> element("#edit-operator-profile") |> render_click()
+        refute has_element?(editor, "#operator-business-profile [name=mode]")
+
         form(editor, "#operator-business-profile", Map.put(attrs, "time_zone", "Asia/Omsk"))
         |> render_submit()
+
+        assert_patch(editor)
+        assert has_element?(editor, "#organization-profile dd", "Asia/Omsk")
 
         assert {:ok, [%{time_zone: "Asia/Omsk"}]} =
                  Ritmica.Organizations.branches_for_operator(op.id, org)
@@ -135,19 +141,34 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       {:ok, overview, _} = live(conn, "/operator/organizations/#{org}")
       {:ok, registry, _} = live(conn, "/operator")
       label = if @mode == "master", do: "Мастер", else: "Организация"
-      assert has_element?(registry, "#org-#{org} + span", label)
+      assert has_element?(registry, "#org-#{org} td", label)
+      assert has_element?(registry, "#org-#{org} a", "Открыть")
+      assert has_element?(registry, "#org-#{org} button", "Войти")
+
+      assert has_element?(
+               overview,
+               "#operator-organization-picker [data-value='#{org}'][aria-selected=true]"
+             )
+
+      assert has_element?(overview, "#edit-operator-profile")
+      refute has_element?(overview, "#operator-business-profile")
+      overview |> element("#edit-operator-profile") |> render_click()
+      overview |> element("#operator-business-profile a", "Отмена") |> render_click()
+      refute has_element?(overview, "#operator-business-profile")
       branch_selector = ".admin-tabs a[href*='tab=branches']"
       assert has_element?(overview, branch_selector) == (@mode == "pro")
-      assert has_element?(overview, "#organization-overview h2", "Филиалы") == (@mode == "pro")
+      refute has_element?(overview, ".admin-tabs a", "Обзор")
+      assert has_element?(overview, ".admin-tabs a", "Сайт и запись")
 
       if @mode == "master" do
         {:ok, bookmark, _} = live(conn, "/operator/organizations/#{org}?tab=new_branch")
         refute has_element?(bookmark, "#operator-create-branch")
-        assert has_element?(bookmark, ".admin-tabs [aria-current=page]", "Настройки мастера")
+        assert has_element?(bookmark, ".admin-tabs [aria-current=page]", "Основные данные")
       end
 
+      overview |> element(".admin-tabs a", "Владельцы") |> render_click()
       refute render(overview) =~ "0123456789"
-      assert render(overview) =~ "Анна"
+      assert has_element?(overview, "#operator-owners td", "Анна")
     end
   end
 
@@ -229,6 +250,27 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     assert {:ok, [_]} = Ritmica.Organizations.list_for_account(previous)
     {:ok, org, _} = live(conn, "/operator/organizations/#{second}?tab=owners")
     assert has_element?(org, ".admin-tabs a[aria-current=page]", "Владельцы")
+
+    {:ok, first_view, _} =
+      org
+      |> render_change("switch-organization", %{"organization" => to_string(first)})
+      |> follow_redirect(conn, "/operator/organizations/#{first}?tab=owners")
+
+    assert has_element?(first_view, "h1", "Первая")
+
+    assert has_element?(
+             first_view,
+             "#operator-organization-picker [data-value='#{first}'][aria-selected=true]"
+           )
+
+    assert has_element?(first_view, "#operator-owners td", "Анна")
+
+    {:ok, org, _} =
+      first_view
+      |> render_change("switch-organization", %{"organization" => to_string(second)})
+      |> follow_redirect(conn, "/operator/organizations/#{second}?tab=owners")
+
+    assert has_element?(org, "h1", "Вторая")
     assert Repo.get!(OwnerSetup, second).counterparty_id == previous
     org |> element("button[phx-value-counterparty='#{previous}']") |> render_click()
     assert {:ok, []} = Ritmica.Organizations.list_for_account(previous)

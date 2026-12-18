@@ -256,7 +256,7 @@ with sync_playwright() as playwright:
 
     operator = context.new_page()
     sign_in(operator, "operator", "stage4-operator@example.test")
-    operator.goto(f"{platform}/operator/organizations/{org}")
+    operator.goto(f"{platform}/operator/organizations/{org}?tab=site")
     operator.locator("#operator-change-domain").click()
     operator.locator("#operator-domain input[name=host]").fill("moved")
     operator.locator("#operator-domain button").click()
