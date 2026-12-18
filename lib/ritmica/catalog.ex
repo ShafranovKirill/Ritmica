@@ -29,7 +29,14 @@ defmodule Ritmica.Catalog do
       with {:ok, performer} <- lock_record(Performer, organization_id, performer_id, opts),
            :ok <- active_performer(performer),
            :ok <- Repo.check_revision(performer, expected) do
-        performer |> Performer.changeset(attrs) |> Repo.update()
+        changeset = Performer.changeset(performer, attrs)
+
+        with {:ok, updated} <- Repo.update(changeset) do
+          if Map.has_key?(changeset.changes, :photo_data),
+            do: Ritmica.Media.invalidate_legacy(organization_id, performer_id)
+
+          {:ok, updated}
+        end
       end
     end)
   end
@@ -927,7 +934,10 @@ defmodule Ritmica.Catalog do
                 }
               ),
             performer:
-              map(performer, [:id, :name, :public_description, :specialization, :position]),
+              merge(
+                map(performer, [:id, :name, :public_description, :specialization, :position]),
+                %{photo_available: not is_nil(performer.thumbnail_data)}
+              ),
             duration_minutes: coalesce(offer.duration_minutes, service.duration_minutes),
             performer_visible:
               is_nil(performer.dismissed_at) and not performer.dismissed and
@@ -1032,6 +1042,9 @@ defmodule Ritmica.Catalog do
       case schema do
         Service ->
           from(s in query, select_merge: %{photo_data: s.photo_data}) |> Service.with_details()
+
+        Performer ->
+          from(p in query, select_merge: %{photo_data: p.photo_data})
 
         Category ->
           Category.with_details(query)

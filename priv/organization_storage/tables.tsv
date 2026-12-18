@@ -57,6 +57,7 @@ memberships	platform	global
 notes	studio	direct
 notification_deliveries	split	delivery
 notification_rules	studio	direct
+media_assets	infrastructure	global
 oban_jobs	infrastructure	global
 oban_peers	infrastructure	global
 offerings	studio	direct

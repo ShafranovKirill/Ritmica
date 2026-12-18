@@ -1,0 +1,346 @@
+defmodule Ritmica.MediaProcessingTest do
+  use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
+
+  import Ecto.Query
+
+  alias Ritmica.{Catalog, Media, TestMediaStorage}
+  alias Ritmica.Media.{Asset, Backfill, Presets, Processor, Prune, Worker}
+
+  @crop %{"x" => 0.5, "y" => 0, "width" => 0.5, "height" => 1, "rotation" => 0}
+
+  setup do
+    original = Application.get_env(:ritmica, :media_storage)
+    start_supervised!(TestMediaStorage)
+    Application.put_env(:ritmica, :media_storage, TestMediaStorage)
+
+    on_exit(fn ->
+      if original,
+        do: Application.put_env(:ritmica, :media_storage, original),
+        else: Application.delete_env(:ritmica, :media_storage)
+    end)
+  end
+
+  test "presets produce budgeted square WebP with the chosen crop and no upscaling" do
+    {:ok, preset} = Presets.fetch(:employee_photo)
+    bytes = image(240, 120)
+
+    assert {:ok, %{variants: %{admin: admin, client: client}}} =
+             Processor.process(bytes, "image/png", @crop, preset)
+
+    for variant <- [admin, client] do
+      assert <<"RIFF", _::32, "WEBP", _::binary>> = variant
+      assert dimensions(variant) == "120 120"
+      assert blue?(variant)
+    end
+
+    large = image(2600, 1300)
+
+    assert {:ok, %{variants: %{admin: admin, client: client}}} =
+             Processor.process(large, "image/png", @crop, preset)
+
+    assert dimensions(client) == "1200 1200"
+    assert dimensions(admin) == "160 160"
+    assert byte_size(client) <= 1_000_000
+    assert byte_size(admin) <= 30_000
+
+    rotated = %{"x" => 0, "y" => 0.5, "width" => 1, "height" => 0.5, "rotation" => 90}
+
+    assert {:ok, %{variants: %{admin: admin}}} =
+             Processor.process(bytes, "image/png", rotated, preset)
+
+    assert blue?(admin)
+
+    assert {:error, :invalid_crop} =
+             Processor.process(bytes, "image/png", Map.put(@crop, "width", 0.1), preset)
+
+    assert {:error, :invalid_image} = Processor.process(bytes, "image/jpeg", @crop, preset)
+  end
+
+  test "a staged upload seals immutable original, atomically attaches and publishes in a studio schema" do
+    s = provisioned_business("photo-studio")
+    actor = s.owner.id
+    org = s.org.id
+    bytes = image()
+    other = account("Other")
+
+    assert {:error, :forbidden} = Media.start_upload(other.id, org, nil, attrs(bytes))
+
+    assert {:error, :too_large} =
+             Media.start_upload(actor, org, nil, %{attrs(bytes) | size: 10_000_001})
+
+    assert {:ok, upload} = Media.start_upload(actor, org, nil, attrs(bytes))
+    assert :ok = TestMediaStorage.put_uploaded(upload.url, bytes <> "extra", "image/png")
+    assert {:error, :upload_changed} = Media.confirm_upload(actor, org, nil, upload.id)
+    assert :ok = TestMediaStorage.put_uploaded(upload.url, bytes, "image/png")
+    assert {:ok, %{status: :uploaded} = sealed} = Media.confirm_upload(actor, org, nil, upload.id)
+
+    # Repeating the still-valid staging PUT cannot replace the sealed original.
+    assert :ok = TestMediaStorage.put_uploaded(upload.url, "replacement", "image/png")
+    assert {:ok, ^bytes} = TestMediaStorage.get(sealed.source_key)
+
+    assert {:ok, person} = Catalog.create_performer(actor, org, %{name: "Trainer"})
+    revision = person.updated_at
+    assert {:ok, %{active: nil, pending: nil}} = Media.status(actor, org, person.id)
+    assert {:ok, %{status: :pending}} = Media.attach_upload(actor, org, person.id, upload.id)
+    assert_enqueued(worker: Worker, args: %{org: org, id: upload.id})
+    assert {:ok, %{active: nil, pending: %{id: id}}} = Media.status(actor, org, person.id)
+    assert id == upload.id
+
+    assert :ok = perform_job(Worker, %{org: org, id: upload.id})
+    assert :ok = perform_job(Worker, %{org: org, id: upload.id})
+
+    assert {:ok, %{active: %{id: ^id, status: :ready} = ready, pending: nil}} =
+             Media.status(actor, org, person.id)
+
+    assert {:ok, %{url: "https://storage.example/read/" <> _, asset_id: ^id, bytes: size}} =
+             Media.active_variant(org, person.id, :admin)
+
+    assert size <= 30_000
+
+    assert {:ok, "https://storage.example/read/" <> _} =
+             Media.original_url(actor, org, person.id, id)
+
+    assert {:error, :not_found} = Media.active_variant(org + 100_000, person.id, :admin)
+
+    assert {:ok, row} = Catalog.performer_profile(actor, org, person.id)
+    assert row.updated_at == revision
+    assert row.thumbnail_data == "/panel/companies/#{org}/staff/#{person.id}/photos/#{id}/admin"
+    assert row.photo_data == "/panel/companies/#{org}/staff/#{person.id}/photos/#{id}/client"
+    assert {:ok, ^bytes} = TestMediaStorage.get(ready.source_key)
+
+    assert {:ok, %{source_key: key}} =
+             Media.recrop(actor, org, person.id, %{@crop | "x" => 0} |> Map.put("asset_id", id))
+
+    assert key == ready.source_key
+    assert {:ok, %{active: %{id: ^id}, pending: recrop}} = Media.status(actor, org, person.id)
+    assert :ok = perform_job(Worker, %{org: org, id: recrop.id})
+
+    assert {:error, :stale_editor} =
+             Media.recrop(actor, org, person.id, Map.put(@crop, "asset_id", id))
+
+    assert {:ok, %{active: %{id: new_id, variants: variants}, pending: nil}} =
+             Media.status(actor, org, person.id)
+
+    assert new_id == recrop.id and new_id != id
+    assert {:ok, cropped} = TestMediaStorage.get(variants["admin"]["key"])
+    refute blue?(cropped)
+    assert Repo.get!(Asset, id).status == :retired
+
+    # Cleanup can remove a retired variant but must retain an original used by its recrop.
+    Repo.update_all(from(a in Asset, where: a.id == ^id),
+      set: [updated_at: DateTime.add(DateTime.utc_now(), -8 * 86_400)]
+    )
+
+    assert :ok = perform_job(Prune, %{})
+    refute Repo.get(Asset, id)
+    assert {:error, :not_found} = TestMediaStorage.get(ready.variants["admin"]["key"])
+    assert {:ok, ^bytes} = TestMediaStorage.get(ready.source_key)
+  end
+
+  test "confirmation shares a transaction deadline and retires an ambiguous copy" do
+    s = provisioned_business("photo-confirm-timeout")
+    actor = s.owner.id
+    org = s.org.id
+    bytes = image()
+
+    assert {:ok, upload} = Media.start_upload(actor, org, nil, attrs(bytes))
+    assert :ok = TestMediaStorage.put_uploaded(upload.url, bytes, "image/png")
+
+    TestMediaStorage.intercept_bounded_requests(fn action, timeout, perform ->
+      send(self(), {action, timeout})
+      Process.sleep(15)
+      perform.()
+    end)
+
+    assert {:ok, %{status: :uploaded}} = Media.confirm_upload(actor, org, nil, upload.id)
+    assert_received {:head, first_budget}
+    assert_received {:copy, second_budget}
+    assert_received {:head, third_budget}
+    assert first_budget in 1..8_000
+    assert third_budget < second_budget and second_budget < first_budget
+
+    assert {:error, :storage_timeout} =
+             Media.Storage.head("expired", Media.Storage.deadline(0))
+
+    refute_received {:head, _}
+
+    assert {:ok, next} = Media.start_upload(actor, org, nil, attrs(bytes))
+    assert :ok = TestMediaStorage.put_uploaded(next.url, bytes, "image/png")
+
+    TestMediaStorage.intercept_bounded_requests(fn
+      :copy, _timeout, perform ->
+        # The server may finish a COPY even if the request times out.
+        :ok = perform.()
+        {:error, :storage_unavailable}
+
+      _, _, perform ->
+        perform.()
+    end)
+
+    assert {:error, :storage_unavailable} = Media.confirm_upload(actor, org, nil, next.id)
+    assert %Asset{status: :superseded, source_key: source} = Repo.get!(Asset, next.id)
+
+    assert :ok = TestMediaStorage.put_uploaded(next.url, "replacement", "image/png")
+    assert {:error, :invalid_upload} = Media.confirm_upload(actor, org, nil, next.id)
+    assert {:ok, ^bytes} = TestMediaStorage.get(source)
+  end
+
+  test "a stalled S3 request respects the remaining HTTP budget" do
+    {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}])
+    {:ok, {_, port}} = :inet.sockname(listener)
+    caller = self()
+
+    {:ok, server} =
+      Task.start(fn ->
+        with {:ok, socket} <- :gen_tcp.accept(listener, 2_000),
+             {:ok, _request} <- :gen_tcp.recv(socket, 0, 2_000) do
+          send(caller, :storage_request_received)
+
+          receive do
+            :stop -> :ok
+          after
+            2_000 -> :ok
+          end
+
+          :gen_tcp.close(socket)
+        end
+      end)
+
+    original = Application.get_env(:ritmica, :media_s3)
+    endpoint = "http://127.0.0.1:#{port}"
+
+    Application.put_env(:ritmica, :media_storage, Media.S3)
+
+    Application.put_env(:ritmica, :media_s3, %{
+      bucket: "timeout-test",
+      region: "us-east-1",
+      endpoint: endpoint,
+      browser_endpoint: endpoint,
+      access_key_id: "test",
+      secret_access_key: "test",
+      security_token: nil,
+      virtual_host: false
+    })
+
+    try do
+      started_at = System.monotonic_time(:millisecond)
+
+      assert {:error, reason} = Media.Storage.head("stalled", Media.Storage.deadline(250))
+      assert reason in [:storage_timeout, :storage_unavailable]
+      assert System.monotonic_time(:millisecond) - started_at < 1_000
+      assert_received :storage_request_received
+    after
+      send(server, :stop)
+      :gen_tcp.close(listener)
+
+      if original,
+        do: Application.put_env(:ritmica, :media_s3, original),
+        else: Application.delete_env(:ritmica, :media_s3)
+    end
+  end
+
+  test "failed and superseded jobs preserve the previously active photo" do
+    s = business(operator(), "photo-race")
+    actor = s.owner.id
+    org = s.org.id
+    {:ok, person} = Catalog.create_performer(actor, org, %{name: "Trainer"})
+    first = stage(actor, org, person.id, image())
+    assert :ok = perform_job(Worker, %{org: org, id: first.id})
+
+    second = stage(actor, org, person.id, "invalid image")
+    assert :ok = perform_job(Worker, %{org: org, id: second.id})
+
+    assert {:ok, %{active: %{id: id}, pending: %{id: failed, status: :failed}}} =
+             Media.status(actor, org, person.id)
+
+    assert id == first.id and failed == second.id
+    assert {:ok, %{status: :pending}} = Media.retry(actor, org, person.id, failed)
+
+    third = stage(actor, org, person.id, image(220, 110))
+    assert :ok = perform_job(Worker, %{org: org, id: second.id})
+    assert Repo.get!(Asset, second.id).status == :superseded
+
+    assert {:ok, %{active: %{id: ^id}, pending: %{id: third_id}}} =
+             Media.status(actor, org, person.id)
+
+    assert third_id == third.id
+    assert :ok = perform_job(Worker, %{org: org, id: third.id})
+    assert {:ok, %{active: %{id: ^third_id}, pending: nil}} = Media.status(actor, org, person.id)
+  end
+
+  test "legacy photographs backfill losslessly without replacing existing pictures before ready" do
+    s = provisioned_business("legacy-photos")
+    org = s.org.id
+    actor = s.owner.id
+    bytes = image()
+    legacy = "data:image/png;base64," <> Base.encode64(bytes)
+    {:ok, person} = Catalog.create_performer(actor, org, %{name: "Trainer", photo_data: legacy})
+
+    assert :ok = perform_job(Backfill, %{org: org})
+    assert :ok = perform_job(Backfill, %{org: org})
+    assert {:ok, %{active: nil, pending: pending}} = Media.status(actor, org, person.id)
+    assert Repo.aggregate(from(a in Asset, where: a.organization_id == ^org), :count) == 1
+    assert {:ok, %{photo_data: ^legacy}} = Catalog.performer_profile(actor, org, person.id)
+
+    assert :ok = perform_job(Worker, %{org: org, id: pending.id})
+    assert {:ok, %{active: active, pending: nil}} = Media.status(actor, org, person.id)
+    assert {:ok, ^bytes} = TestMediaStorage.get(active.source_key)
+    assert active.crop["width"] == 0.5
+
+    assert :ok = perform_job(Backfill, %{org: org})
+    assert Repo.aggregate(from(a in Asset, where: a.organization_id == ^org), :count) == 1
+
+    # Legacy API writes supersede an S3 version and retain their old compatibility behavior.
+    assert {:ok, _} = Catalog.update_performer(actor, org, person.id, %{photo_data: nil})
+    assert {:ok, %{active: nil, pending: nil}} = Media.status(actor, org, person.id)
+  end
+
+  defp attrs(bytes), do: %{mime_type: "image/png", size: byte_size(bytes), crop: @crop}
+
+  defp stage(actor, org, performer_id, bytes) do
+    {:ok, upload} = Media.start_upload(actor, org, performer_id, attrs(bytes))
+    :ok = TestMediaStorage.put_uploaded(upload.url, bytes, "image/png")
+    {:ok, _} = Media.confirm_upload(actor, org, performer_id, upload.id)
+    {:ok, asset} = Media.attach_upload(actor, org, performer_id, upload.id)
+    asset
+  end
+
+  defp image(width \\ 240, height \\ 120) do
+    {bytes, 0} =
+      System.cmd("convert", [
+        "-size",
+        "#{width}x#{height}",
+        "xc:red",
+        "-fill",
+        "blue",
+        "-draw",
+        "rectangle #{div(width, 2)},0 #{width - 1},#{height - 1}",
+        "PNG:-"
+      ])
+
+    bytes
+  end
+
+  defp dimensions(bytes) do
+    image_command(bytes, ["-format", "%w %h", "info:"])
+  end
+
+  defp blue?(bytes) do
+    pixel = image_command(bytes, ["-format", "%[fx:p{10,10}.b]", "info:"])
+    {blue, _} = Float.parse(pixel)
+    blue > 0.8
+  end
+
+  defp image_command(bytes, args) do
+    file = Path.join(System.tmp_dir!(), Ecto.UUID.generate() <> ".webp")
+    File.write!(file, bytes)
+
+    try do
+      {output, 0} = System.cmd("convert", [file | args])
+      output
+    after
+      File.rm(file)
+    end
+  end
+end
