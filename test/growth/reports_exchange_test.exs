@@ -115,7 +115,7 @@ defmodule Ritmica.ReportsExchangeTest do
     {:ok, bytes} = DataExchange.workbook(:customers, [["First", "+79990001122"]])
     {:ok, other} = DataExchange.workbook(:customers, [["Second", "+79990001133"]])
     {:ok, id} = DataExchange.import_file(s.owner.id, s.org.id, s.branch.id, :customers, bytes)
-    file = Repo.get!(DataExchange, id)
+    file = Repo.get!(DataExchange.Record, id)
     Repo.update!(Ecto.Changeset.change(file, content: other))
     assert [job] = all_enqueued(worker: DataExchange.Worker)
     assert {:cancel, :stale_import} = DataExchange.Worker.perform(job)

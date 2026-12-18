@@ -1,6 +1,6 @@
 defmodule Ritmica.DataExchange do
   @moduledoc "Branch-scoped XLSX exchange with restartable row results and audited downloads."
-  use Ecto.Schema
+  alias Ritmica.DataExchange.Record, as: ExchangeRecord
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Customers, OrganizationStorage, Repo}
@@ -10,19 +10,7 @@ defmodule Ritmica.DataExchange do
   import Ritmica.DataExchange.Policy, only: [authorize: 5, authorize_kind: 2]
 
   @max_rows 1000
-  @kinds [:customers, :bookings]
-
-  schema "data_exchange_files" do
-    field(:organization_id, :id)
-    field(:branch_id, :id)
-    field(:actor_id, :id)
-    field(:kind, Ecto.Enum, values: @kinds)
-    field(:operation, Ecto.Enum, values: [:import, :export])
-    field(:fingerprint, :binary, redact: true)
-    field(:content, :binary, redact: true)
-    field(:result, :map)
-    timestamps(type: :utc_datetime_usec, updated_at: false)
-  end
+  @kinds ExchangeRecord.kinds()
 
   def visible?(member, kind) when kind in [:visits, :customers] do
     Ritmica.Permissions.available?(member, :exchange) and authorize_kind(member, kind) == :ok and
@@ -37,7 +25,7 @@ defmodule Ritmica.DataExchange do
   defdelegate workbook(kind, rows, mode \\ :import), to: Spreadsheet
 
   def import_result(actor, org, id) when is_integer(id) do
-    with {:ok, %__MODULE__{operation: :import} = file} <- owned_file(actor, org, id) do
+    with {:ok, %ExchangeRecord{operation: :import} = file} <- owned_file(actor, org, id) do
       authorize(actor, org, file.branch_id, file.kind, fn _, _ -> {:ok, file.result} end)
     else
       {:ok, _} -> {:error, :not_found}
@@ -46,7 +34,7 @@ defmodule Ritmica.DataExchange do
   end
 
   def import_result(actor, org, id, branch, kind) do
-    with {:ok, %__MODULE__{operation: :import, branch_id: ^branch, kind: ^kind} = file} <-
+    with {:ok, %ExchangeRecord{operation: :import, branch_id: ^branch, kind: ^kind} = file} <-
            owned_file(actor, org, id) do
       authorize(actor, org, branch, kind, fn _, _ -> {:ok, file.result} end)
     else
@@ -65,7 +53,7 @@ defmodule Ritmica.DataExchange do
            {:ok, bytes} <- Spreadsheet.workbook(kind, rows, :export),
            {:ok, file} <-
              Repo.insert(
-               %__MODULE__{
+               %ExchangeRecord{
                  organization_id: org,
                  branch_id: selected.id,
                  actor_id: actor,
@@ -85,9 +73,9 @@ defmodule Ritmica.DataExchange do
     Ritmica.Access.for_account(actor, org, :exchange, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
-      with %__MODULE__{} = file <-
+      with %ExchangeRecord{} = file <-
              Repo.get_by(
-               __MODULE__,
+               ExchangeRecord,
                [organization_id: org, actor_id: actor, id: id, operation: :export],
                opts
              ),
@@ -110,7 +98,7 @@ defmodule Ritmica.DataExchange do
   defp owned_file(actor, org, id) when is_integer(actor) and is_integer(org) do
     Ritmica.Access.for_account(actor, org, :exchange, fn context, _ ->
       Access.found(
-        Repo.get_by(__MODULE__, [organization_id: org, actor_id: actor, id: id],
+        Repo.get_by(ExchangeRecord, [organization_id: org, actor_id: actor, id: id],
           prefix: OrganizationStorage.prefix(context)
         )
       )
@@ -172,14 +160,4 @@ defmodule Ritmica.DataExchange do
 
   defp limit_export(rows) when length(rows) <= @max_rows, do: {:ok, rows}
   defp limit_export(_), do: {:error, :export_too_large}
-
-  defmodule Worker do
-    use Oban.Worker, queue: :analytics, unique: [period: :infinity, states: :incomplete]
-
-    @impl Oban.Worker
-    def perform(%Oban.Job{args: %{"version" => 1, "organization_id" => org, "file_id" => id}}),
-      do: Ritmica.DataExchange.ImportExecution.process(org, id)
-
-    def perform(_job), do: {:cancel, :unsupported_job}
-  end
 end

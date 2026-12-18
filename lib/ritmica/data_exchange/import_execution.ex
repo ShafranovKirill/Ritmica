@@ -1,16 +1,17 @@
 defmodule Ritmica.DataExchange.ImportExecution do
   @moduledoc false
+  alias Ritmica.DataExchange.Record, as: ExchangeRecord
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Bookings, Customers, DataExchange, OrganizationJobs, Repo}
+  alias Ritmica.{Bookings, Customers, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Spreadsheet
   import Ritmica.DataExchange.Policy, only: [authorize: 5]
 
   def process(org, id) do
     loaded =
       OrganizationJobs.transaction(org, fn ->
-        {:ok, Repo.get_by(DataExchange, id: id, organization_id: org, operation: :import)}
+        {:ok, Repo.get_by(ExchangeRecord, id: id, organization_id: org, operation: :import)}
       end)
 
     case loaded do
@@ -126,7 +127,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
 
   defp lock_file(file) do
     Repo.one(
-      from(f in DataExchange,
+      from(f in ExchangeRecord,
         where:
           f.id == ^file.id and f.organization_id == ^file.organization_id and
             f.actor_id == ^file.actor_id and f.branch_id == ^file.branch_id and

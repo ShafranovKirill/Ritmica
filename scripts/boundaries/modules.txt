@@ -45,7 +45,7 @@ Catalog Ritmica.Catalog.Service services -
 Catalog Ritmica.Catalog.ServiceChange - -
 Catalog Ritmica.Catalog.ServiceStaff - -
 Catalog Ritmica.Catalog.Shared - -
-Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,discard_pending/1,fail/2,fetch_pending/2,invalidate_legacy/2,original_url/3,original_url/4,process/1,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
+Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,invalidate_legacy/2,original_url/3,original_url/4,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
 Catalog Ritmica.Media.Asset media_assets -
 Catalog Ritmica.Media.Backfill - -
 Catalog Ritmica.Media.ImageHeader - -
@@ -329,9 +329,10 @@ Publication Ritmica.Publication.PublishedForm - -
 Publication Ritmica.Publication.Release - -
 Publication Ritmica.Publication.Version publication_versions -
 Publication Ritmica.Publication.Versions - -
-Reports Inspect.Ritmica.DataExchange - -
+Reports Inspect.Ritmica.DataExchange.Record - -
+Reports Ritmica.DataExchange.Record data_exchange_files -
 Reports Inspect.Ritmica.Reports.Exports - -
-Reports Ritmica.DataExchange data_exchange_files download/3,import_file/5,import_result/3,import_result/5,permitted?/4,prepare_export/4,process/2,visible?/2,workbook/2,workbook/3
+Reports Ritmica.DataExchange - download/3,import_file/5,import_result/3,import_result/5,permitted?/4,prepare_export/4,process/2,visible?/2,workbook/2,workbook/3
 Reports Ritmica.DataExchange.Import - -
 Reports Ritmica.DataExchange.ImportExecution - -
 Reports Ritmica.DataExchange.Policy - -
@@ -667,3 +668,5 @@ Visits Ritmica.Registries.Sources.Audit audit_events -
 Visits Ritmica.Registries.Sources.DataExchange data_exchange_files -
 Visits Ritmica.Registries.Sources.Delivery notification_deliveries -
 Visits Ritmica.Registries.Sources.Rule notification_rules -
+Catalog Ritmica.Media.AssetAccess - -
+Catalog Ritmica.Media.Processing - -

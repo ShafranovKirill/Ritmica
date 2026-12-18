@@ -1,12 +1,13 @@
 defmodule Ritmica.DataExchange.Import do
   @moduledoc false
+  alias Ritmica.DataExchange.Record, as: ExchangeRecord
 
-  alias Ritmica.{Audit, DataExchange, OrganizationJobs, Repo}
+  alias Ritmica.{Audit, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Worker
   import Ritmica.DataExchange.Policy, only: [authorize: 5]
 
   @max_file 2_000_000
-  @kinds [:customers, :bookings]
+  @kinds ExchangeRecord.kinds()
 
   def import_file(actor, org, branch, kind, bytes)
       when kind in @kinds and is_binary(bytes) and byte_size(bytes) in 1..@max_file do
@@ -32,7 +33,7 @@ defmodule Ritmica.DataExchange.Import do
   def import_file(_, _, _, _, _), do: {:error, :invalid_workbook}
 
   defp get_or_create_import(actor, key, bytes) do
-    case Repo.get_by(DataExchange, key) do
+    case Repo.get_by(ExchangeRecord, key) do
       nil ->
         attrs =
           Map.new(key)
@@ -43,14 +44,14 @@ defmodule Ritmica.DataExchange.Import do
             inserted_at: DateTime.utc_now()
           })
 
-        case Repo.insert_all(DataExchange, [attrs], on_conflict: :nothing, returning: true) do
+        case Repo.insert_all(ExchangeRecord, [attrs], on_conflict: :nothing, returning: true) do
           {1, [file]} ->
             with {:ok, _} <-
                    Audit.record(actor, file.organization_id, "xlsx.import_started", file.id),
                  do: {:ok, file}
 
           {0, _} ->
-            {:ok, Repo.get_by!(DataExchange, key)}
+            {:ok, Repo.get_by!(ExchangeRecord, key)}
         end
 
       file ->

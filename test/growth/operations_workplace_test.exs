@@ -501,8 +501,8 @@ defmodule Ritmica.OperationsWorkplaceTest do
     upload_workbook(view, bytes)
     render_submit(element(view, "#import-workbook"))
     assert_patch(view, operation_path)
-    assert Repo.aggregate(DataExchange, :count) == 1
-    assert Repo.get!(DataExchange, operation).branch_id == s.branch.id
+    assert Repo.aggregate(DataExchange.Record, :count) == 1
+    assert Repo.get!(DataExchange.Record, operation).branch_id == s.branch.id
     assert length(all_enqueued(worker: DataExchange.Worker)) == 1
     render_click(element(view, "button", "Подготовить файл"))
 
