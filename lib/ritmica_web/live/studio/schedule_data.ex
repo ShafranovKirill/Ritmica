@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
+  alias Ritmica.Scheduling.{Calendar, Window, WorkScheduleFacts}
   alias RitmicaWeb.AdminFields
 
   defp localized_months(),
@@ -24,7 +24,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
     ]
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, Window, Windows, WorkScheduleFacts}
+  alias Ritmica.Scheduling.{Calendar, Window, WorkScheduleFacts}
   alias RitmicaWeb.AdminFields
 
   defp localized_months_of_date(),
@@ -123,7 +123,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
             intervals = Calendar.working(branch, day, person_rules, exceptions)
 
             manual_intervals =
-              if mode == :actual and Windows.calculated?(org),
+              if mode == :actual and Ritmica.WindowAccess.calculated?(org),
                 do: Calendar.manual_session_intervals(branch, day, person_rules),
                 else: []
 

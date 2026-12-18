@@ -233,7 +233,7 @@ defmodule RitmicaWeb.JournalWindows do
                   {"following", gettext("Это и следующие")}
                 ]
               }
-              :if={Ritmica.Scheduling.Windows.can_edit?(@organization)}
+              :if={Ritmica.WindowAccess.can_edit?(@organization)}
               class="work-button work-outline"
               variant="outline"
               phx-click="window-existing"
@@ -243,7 +243,7 @@ defmodule RitmicaWeb.JournalWindows do
               {label}
             </SaladUI.Button.button>
             <SaladUI.Button.button
-              :if={Ritmica.Scheduling.Windows.can_edit?(@organization)}
+              :if={Ritmica.WindowAccess.can_edit?(@organization)}
               class="work-button work-outline"
               variant="outline"
               phx-click="window-remove"
@@ -272,9 +272,9 @@ defmodule RitmicaWeb.JournalWindows do
     <div
       :if={
         @windows_mode && !@window_selecting && @active_performers != [] &&
-          (Ritmica.Scheduling.Windows.can_edit?(@organization) ||
+          (Ritmica.WindowAccess.can_edit?(@organization) ||
              (RitmicaWeb.GroupsLive.enabled?(@organization) &&
-                Ritmica.Scheduling.Windows.can_place_groups?(@organization)))
+                Ritmica.WindowAccess.can_place_groups?(@organization)))
       }
       class="window-create"
     >
@@ -285,7 +285,7 @@ defmodule RitmicaWeb.JournalWindows do
         aria-controls="window-create-menu"
         {%{popovertarget: "window-create-menu"}}
       >
-        {if Ritmica.Scheduling.Windows.calculated?(@organization),
+        {if Ritmica.WindowAccess.calculated?(@organization),
           do: gettext("Действия с планом"),
           else: gettext("Добавить окно")} <.journal_icon name="chevron-down" />
       </SaladUI.Button.button>
@@ -298,7 +298,7 @@ defmodule RitmicaWeb.JournalWindows do
       >
         <.link
           :if={
-            Ritmica.Scheduling.Windows.calculated?(@organization) &&
+            Ritmica.WindowAccess.calculated?(@organization) &&
               Ritmica.Permissions.available?(@organization, :edit_schedule)
           }
           class="journal-action"
@@ -307,7 +307,7 @@ defmodule RitmicaWeb.JournalWindows do
           {gettext("Редактировать смену")}
         </.link>
         <.link
-          :if={Ritmica.Scheduling.Windows.can_edit?(@organization)}
+          :if={Ritmica.WindowAccess.can_edit?(@organization)}
           class="journal-action"
           patch={
             journal_path(@organization.id, @branch.id, Map.merge(@query, %{"window" => "1", "kind" => "closed"}))
@@ -317,8 +317,8 @@ defmodule RitmicaWeb.JournalWindows do
         </.link>
         <.link
           :if={
-            Ritmica.Scheduling.Windows.calculated?(@organization) && RitmicaWeb.GroupsLive.enabled?(@organization) &&
-              Ritmica.Scheduling.Windows.can_place_groups?(@organization)
+            Ritmica.WindowAccess.calculated?(@organization) && RitmicaWeb.GroupsLive.enabled?(@organization) &&
+              Ritmica.WindowAccess.can_place_groups?(@organization)
           }
           class="journal-action"
           patch={
@@ -328,7 +328,7 @@ defmodule RitmicaWeb.JournalWindows do
           {gettext("Групповое занятие")}
         </.link>
         <SaladUI.Button.button
-          :if={!Ritmica.Scheduling.Windows.calculated?(@organization)}
+          :if={!Ritmica.WindowAccess.calculated?(@organization)}
           variant="outline"
           type="button"
           class="journal-action"
@@ -338,7 +338,7 @@ defmodule RitmicaWeb.JournalWindows do
           {gettext("Одно окно")}
         </SaladUI.Button.button>
         <SaladUI.Button.button
-          :if={Ritmica.Scheduling.Windows.can_open?(@organization)}
+          :if={Ritmica.WindowAccess.can_open?(@organization)}
           variant="outline"
           type="button"
           class="journal-action"
@@ -401,7 +401,7 @@ defmodule RitmicaWeb.JournalWindows do
     </.link>
     <RitmicaWeb.Disclosure.section
       :if={
-        @windows_mode && Ritmica.Scheduling.Windows.calculated?(@organization) && @calendar_data &&
+        @windows_mode && Ritmica.WindowAccess.calculated?(@organization) && @calendar_data &&
           @view != "list"
       }
       id="schedule-summary"

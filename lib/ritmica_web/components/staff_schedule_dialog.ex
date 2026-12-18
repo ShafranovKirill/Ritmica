@@ -163,7 +163,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
     <section :if={@windows != []}>
       <strong>{gettext("Ручные окна на выбранные даты")}</strong>
       <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}<span :if={Map.get(w, :person_name)}> · {w.person_name}</span></li></ul>
-      <% pro_schedule = Ritmica.Scheduling.Windows.calculated?(@access) %>
+      <% pro_schedule = Ritmica.WindowAccess.calculated?(@access) %>
       <.link :if={@person && (pro_schedule || RitmicaWeb.JournalPaths.windows_enabled?())}
         navigate={RitmicaWeb.JournalPaths.schedule_exceptions(@access, @branch.id, @day, @person.id)}
         class="work-button work-outline">

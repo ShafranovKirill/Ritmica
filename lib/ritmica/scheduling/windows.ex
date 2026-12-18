@@ -16,17 +16,10 @@ defmodule Ritmica.Scheduling.Windows do
     Window
   }
 
-  def can_edit?(member),
-    do:
-      Permissions.available?(
-        member,
-        if(Permissions.own_only?(member), do: :edit_own_windows, else: :edit_schedule)
-      )
-
-  def calculated?(%{managed_schedule: true, mode: :pro}), do: true
-  def calculated?(_), do: false
-
-  def can_open?(member), do: can_edit?(member) and not calculated?(member)
+  defdelegate can_edit?(member), to: Ritmica.WindowAccess
+  defdelegate calculated?(member), to: Ritmica.WindowAccess
+  defdelegate can_open?(member), to: Ritmica.WindowAccess
+  defdelegate can_place_groups?(member), to: Ritmica.WindowAccess
 
   def journal_services(actor, org, branch_id) do
     Access.run(actor, org, :journal, fn member ->
@@ -41,11 +34,6 @@ defmodule Ritmica.Scheduling.Windows do
       end
     end)
   end
-
-  def can_place_groups?(member),
-    do:
-      member.role in [:owner, :admin] and not Permissions.own_only?(member) and
-        Permissions.available?(member, :edit_groups)
 
   def preview(actor, org, branch, items),
     do:

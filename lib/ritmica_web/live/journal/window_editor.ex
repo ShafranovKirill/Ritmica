@@ -2,7 +2,7 @@ defmodule RitmicaWeb.WindowEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.Windows
+  alias Ritmica.WindowAccess
   alias Ritmica.Organizations.Branch
   alias RitmicaWeb.AdminFields
 
@@ -38,10 +38,17 @@ defmodule RitmicaWeb.WindowEditor do
         "space_id" => "",
         "kind" =>
           cond do
-            selected[:kind] -> to_string(selected.kind)
-            assigns.params["kind"] == "closed" && Windows.can_edit?(assigns.org) -> "closed"
-            assigns.params["kind"] == "group" or not Windows.can_open?(assigns.org) -> "group"
-            true -> "open"
+            selected[:kind] ->
+              to_string(selected.kind)
+
+            assigns.params["kind"] == "closed" && WindowAccess.can_edit?(assigns.org) ->
+              "closed"
+
+            assigns.params["kind"] == "group" or not WindowAccess.can_open?(assigns.org) ->
+              "group"
+
+            true ->
+              "open"
           end,
         "services" =>
           Enum.map(
@@ -116,9 +123,9 @@ defmodule RitmicaWeb.WindowEditor do
   end
 
   defp choose_type?(a) do
-    Windows.can_open?(a.org) && a.params["kind"] != "closed" &&
+    WindowAccess.can_open?(a.org) && a.params["kind"] != "closed" &&
       RitmicaWeb.GroupsLive.enabled?(a.org) &&
-      Windows.can_place_groups?(a.org) && is_nil(a.params["group_series"]) &&
+      WindowAccess.can_place_groups?(a.org) && is_nil(a.params["group_series"]) &&
       !Enum.any?(a.selection, & &1[:source_id])
   end
 

@@ -23,7 +23,7 @@ defmodule RitmicaWeb.JournalPaths do
     params = %{"day" => day, "staff" => to_string(person)}
 
     params =
-      if Ritmica.Scheduling.Windows.calculated?(org),
+      if Ritmica.WindowAccess.calculated?(org),
         do: params,
         else: Map.put(params, "mode", "windows")
 

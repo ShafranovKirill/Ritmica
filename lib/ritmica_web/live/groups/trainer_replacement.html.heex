@@ -3,7 +3,7 @@
   <%= if @data do %>
     <% single = single_session(assigns) %>
     <SaladUI.Card.card
-      :if={Ritmica.Scheduling.Windows.can_place_groups?(@data.org) &&
+      :if={Ritmica.WindowAccess.can_place_groups?(@data.org) &&
         (single || (is_nil(@params["replace_session"]) && Enum.any?(@data.details.dates, &upcoming?(&1.session))))}
       class="work-card admin-card admin-stack"
     >

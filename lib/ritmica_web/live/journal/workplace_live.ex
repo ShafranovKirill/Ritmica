@@ -196,7 +196,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       ) do
     a = socket.assigns
 
-    with true <- a.window_selecting and Ritmica.Scheduling.Windows.can_edit?(a.organization),
+    with true <- a.window_selecting and Ritmica.WindowAccess.can_edit?(a.organization),
          {:ok, id} <- id_param(person),
          true <- Enum.any?(a.performers, &(&1.id == id)),
          {:ok, left} <- NaiveDateTime.from_iso8601(date <> "T" <> from <> ":00"),

@@ -18,12 +18,12 @@ defmodule RitmicaWeb.GroupsLive do
   def manager?(%{role: role}), do: role in [:owner, :admin]
   def manager?(_), do: false
 
-  def pro_schedule?(org), do: Ritmica.Scheduling.Windows.calculated?(org)
+  def pro_schedule?(org), do: Ritmica.WindowAccess.calculated?(org)
 
   def can_schedule?(org),
     do:
       pro_schedule?(org) && enabled?(org) &&
-        Ritmica.Scheduling.Windows.can_place_groups?(org)
+        Ritmica.WindowAccess.can_place_groups?(org)
 
   def personal?(org),
     do: pro_schedule?(org) && Ritmica.Permissions.available?(org, :journal)

@@ -203,7 +203,7 @@
             </RitmicaWeb.AdminFields.create_dialog>
           </div>
             <% first_window = List.first(@window_selection) || %{} %>
-            <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.Scheduling.Windows.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.Scheduling.Windows.can_place_groups?(@organization)))}
+            <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.WindowAccess.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.WindowAccess.can_place_groups?(@organization)))}
               module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}-#{first_window[:source_id]}-#{first_window[:source_revision]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
               selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={journal_path(@organization.id,@branch.id, params)} />
           <JournalGrid.templates windows_mode={@windows_mode} organization={@organization} pro_schedule={pro_schedule} />

@@ -14,8 +14,8 @@ defmodule RitmicaWeb.JournalGrid do
     ~H"""
     <template
       :if={
-        (@windows_mode && Ritmica.Scheduling.Windows.can_open?(@organization)) ||
-          (@pro_schedule && Ritmica.Scheduling.Windows.can_edit?(@organization))
+        (@windows_mode && Ritmica.WindowAccess.can_open?(@organization)) ||
+          (@pro_schedule && Ritmica.WindowAccess.can_edit?(@organization))
       }
       id="journal-manual-window-trigger"
     >
@@ -330,7 +330,7 @@ defmodule RitmicaWeb.JournalGrid do
           branch={@branch}
           day={date}
           closure_path={
-            if @pro_schedule && Ritmica.Scheduling.Windows.can_edit?(@organization),
+            if @pro_schedule && Ritmica.WindowAccess.can_edit?(@organization),
               do:
                 journal_path(
                   @organization.id,

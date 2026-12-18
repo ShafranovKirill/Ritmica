@@ -225,7 +225,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
     with series when is_integer(series) <- id(raw),
          {:ok, details} <- Ritmica.Scheduling.group_series(actor, org.id, branch.id, series, kind) do
       tools =
-        if kind == :group && Ritmica.Scheduling.Windows.can_place_groups?(org) do
+        if kind == :group && Ritmica.WindowAccess.can_place_groups?(org) do
           case catalog(actor, data) do
             {:ok, result} -> result
             _ -> nil

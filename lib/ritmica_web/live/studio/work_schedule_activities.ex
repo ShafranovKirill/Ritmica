@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   use Phoenix.Component
 
   alias Ritmica.Permissions
-  alias Ritmica.Scheduling.Windows
+  alias Ritmica.WindowAccess
   alias RitmicaWeb.{GroupsLive, ScheduleDrawer}
 
   def interval_label({from, to}, branch) do
@@ -146,7 +146,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   end
 
   defp replacement_editor(%{source: :group, id: id}, data, base, trigger) do
-    if Windows.can_place_groups?(data.org) and Permissions.available?(data.org, :catalog) and
+    if WindowAccess.can_place_groups?(data.org) and Permissions.available?(data.org, :catalog) and
          Permissions.available?(data.org, :journal) do
       ScheduleDrawer.path(base, :group, id, %{"record_edit" => "1", "record_focus" => trigger})
     end

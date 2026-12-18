@@ -3,6 +3,7 @@ Access Ritmica.Audit audit_events detail/4,history/4,history/5,history/6,list_fo
 Access Ritmica.Audit.Registry - -
 Access Ritmica.Blocks - enabled?/2,lock_organization/2,with_enabled/3
 Access Ritmica.Permissions - allowed?/3,apply_flags/2,available?/2,base_role/1,base_role/2,checked?/3,custom_key/1,custom_name/2,data_scope/2,default?/2,editable_roles/0,editable_roles/1,features/1,flags/1,groups/1,organization_actions/0,own_only?/1,profile/1,scope_actions/2,stored_profile/1,valid?/2
+Access Ritmica.WindowAccess - calculated?/1,can_edit?/1,can_open?/1,can_place_groups?/1
 Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
