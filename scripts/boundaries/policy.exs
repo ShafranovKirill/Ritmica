@@ -161,7 +161,7 @@ defmodule BoundaryPolicy do
         false
 
       b == "Ritmica.ClientLogin.ProviderGateway" and source != "Identity" and
-          a not in ~w(Ritmica.ClientLogin Ritmica.Publication.ConditionalPaths Ritmica.Publication.PublishedForm) ->
+          a not in ~w(Ritmica.ClientLogin Ritmica.Publication.ConditionalPaths Ritmica.Publication.LoginMethods) ->
         false
 
       b == "Ritmica.Organizations" and op in ~w(publication_company/1 set_primary_form/2) and
@@ -170,14 +170,16 @@ defmodule BoundaryPolicy do
 
       b == "Ritmica.Organizations.Directory" and
         op in ~w(lock_company/1 publication_company/1 set_primary_form/2) and
-          a not in ~w(Ritmica.Organizations Ritmica.SiteAddresses) ->
+        a not in ~w(Ritmica.Organizations Ritmica.SiteAddresses) and
+          not (op == "lock_company/1" and
+                   a in ~w(Ritmica.Organizations.Settings Ritmica.Organizations.OwnerSetup Ritmica.SiteAddresses.Address)) ->
         false
 
       b == "Ritmica.Identity.OwnerGrants" and a != "Ritmica.Counterparties" ->
         false
 
       b == "Ritmica.OrganizationCleanup" and
-          a not in ~w(Ritmica.Undo.Prune Ritmica.Publication.Media) ->
+          a not in ~w(Ritmica.Undo.Prune Ritmica.Publication.MediaPrune) ->
         false
 
       b == "Ritmica.DataExchange.Policy" and
@@ -196,7 +198,7 @@ defmodule BoundaryPolicy do
         false
 
       b == "Ritmica.Organizations.Rename" and
-          a not in ~w(Ritmica.Organizations Ritmica.Organizations.UndoProfile) ->
+          a not in ~w(Ritmica.Organizations Ritmica.Organizations.UndoProfile Ritmica.Organizations.Settings Ritmica.Organizations.OwnerSetup) ->
         false
 
       b == "Ritmica.Undo.Receipt" and a != b and
@@ -403,7 +405,11 @@ defmodule BoundaryPolicy do
         op in ~w(checkout_services/2 sync_service_flag/4 online_allowed?/1) and source != "Money" ->
         false
 
-      b == "Ritmica.Catalog" and op == "save_service/7" and a != "Ritmica.ServiceCheckout" ->
+      b == "Ritmica.Catalog.ServiceStaff" and
+          a != "RitmicaWeb.StudioLive.CatalogSection.CatalogRead" ->
+        false
+
+      b == "Ritmica.Catalog.ServiceChange" and a != "Ritmica.ServiceCheckout" ->
         false
 
       b == "Ritmica.Payments" and source != "Visits" and

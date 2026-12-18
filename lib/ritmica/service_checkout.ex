@@ -1,7 +1,7 @@
 defmodule Ritmica.ServiceCheckout do
   @moduledoc "Synchronize checkout settings before the service transaction commits."
   def save_service(actor, org, previous, attrs, scope, rows) do
-    Ritmica.Catalog.save_service(actor, org, previous, attrs, scope, rows, fn service ->
+    Ritmica.Catalog.ServiceChange.save(actor, org, previous, attrs, scope, rows, fn service ->
       sync_prepayment(actor, org, previous, service)
     end)
   end

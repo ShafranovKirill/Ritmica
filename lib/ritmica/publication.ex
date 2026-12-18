@@ -42,46 +42,8 @@ defmodule Ritmica.Publication do
     end
   end
 
-  defmodule Page do
-    use Ecto.Schema
-
-    schema "publications" do
-      field(:organization_id, :id)
-      field(:slug, :string, default: "form")
-      field(:name, :string, default: "Основная форма")
-      # The original database column records the permanent /form address.
-      field(:default_path, :boolean, source: :legacy, default: true)
-      field(:archived_at, :utc_datetime_usec)
-      field(:schema_version, :integer, default: 1)
-      field(:draft, :map)
-      field(:version_id, :id)
-      field(:revision, :integer, default: 1)
-      field(:ready_revision, :integer)
-      field(:ready_by, :id)
-      field(:ready_at, :utc_datetime_usec)
-      field(:ready_source, :string)
-      field(:ready_reason, :string, redact: true)
-      field(:draft_by, :id)
-      field(:draft_at, :utc_datetime_usec)
-    end
-  end
-
-  defmodule Version do
-    use Ecto.Schema
-
-    schema "publication_versions" do
-      field(:organization_id, :id)
-      field(:form_id, :id)
-      field(:number, :integer)
-      field(:schema_version, :integer, default: 1)
-      field(:content, :map)
-      field(:draft_revision, :integer)
-      field(:release_key, :string, redact: true)
-      field(:release_actor_id, :id)
-      field(:release_url, :string)
-      timestamps(type: :utc_datetime_usec, updated_at: false)
-    end
-  end
+  alias Ritmica.Publication.{Page, Version}
+  import Ritmica.Publication.EditorScope, only: [find_page: 2, get_page: 2, online: 1, manage: 3]
 
   def defaults, do: Draft.defaults()
 
@@ -251,16 +213,6 @@ defmodule Ritmica.Publication do
     Repo.all(
       from(p in Page, where: p.organization_id == ^org and is_nil(p.archived_at), order_by: p.id)
     )
-  end
-
-  defp find_page(org, nil), do: Repo.get_by(Page, organization_id: org, default_path: true)
-  defp find_page(org, id), do: Repo.get_by(Page, organization_id: org, id: id)
-
-  defp get_page(org, id) do
-    case find_page(org, id) do
-      %Page{archived_at: nil} = page -> {:ok, page}
-      _ -> {:error, :not_found}
-    end
   end
 
   def save_draft(actor, org, attrs, revision \\ nil),
@@ -493,10 +445,6 @@ defmodule Ritmica.Publication do
   end
 
   defp ready_source(_, _, _), do: {:error, :owner_approval_required}
-
-  defp online(%{enabled_blocks: blocks}) do
-    if :online_booking in blocks, do: :ok, else: {:error, :block_disabled}
-  end
 
   defp result(organization, page) do
     address = ready_address(organization.id)
@@ -772,23 +720,6 @@ defmodule Ritmica.Publication do
 
   defdelegate origin_of(url), to: Ritmica.Publication.FormOrigin
   defdelegate available_login_methods(org, content), to: PublishedForm
-
-  defp manage(actor, org, fun) do
-    callback = fn context ->
-      Repo.with_organization(context, fn ->
-        with {:ok, organization} <- Organizations.lock(org) do
-          source = if Access.operator(actor) == :ok, do: :operator, else: :staff
-          Audit.with_source(source, actor, fn -> fun.(organization) end)
-        end
-      end)
-    end
-
-    if Access.operator(actor) == :ok do
-      OrganizationStorage.for_organization(org, callback)
-    else
-      Ritmica.Access.for_account(actor, org, :manage, fn context, _ -> callback.(context) end)
-    end
-  end
 
   defp activate(actor, organization, page, version) do
     org = organization.id

@@ -11,7 +11,6 @@ defmodule Ritmica.Organizations.Onboarding do
     EmailChallenges,
     Identity,
     OrganizationStorage,
-    Organizations,
     Repo,
     SiteAddresses
   }
@@ -215,7 +214,7 @@ defmodule Ritmica.Organizations.Onboarding do
       method = if is_nil(password), do: :invitation, else: :password
 
       {:ok, data,
-       Organizations.fingerprint(
+       Directory.fingerprint(
          if mode == :pro, do: {host, data, method}, else: {host, data, method, mode}
        )}
     end
@@ -224,7 +223,7 @@ defmodule Ritmica.Organizations.Onboarding do
   defp create_workspace(actor, draft, data, key, password, hash) do
     with {:ok, blocks} <- parse_blocks(data["blocks"]),
          {:ok, org} <-
-           Organizations.create(
+           Ritmica.Organizations.Creation.create(
              actor,
              "onboarding:#{draft.id}",
              %{
@@ -239,8 +238,9 @@ defmodule Ritmica.Organizations.Onboarding do
            Directory.default_branch!(org.id,
              prefix: OrganizationStorage.studio_prefix(org.id)
            ),
-         {:ok, _} <- Organizations.put_onboarding_card(actor, org.id, contact_attrs(data)),
-         {:ok, _} <- Organizations.set_blocks(actor, org.id, blocks),
+         {:ok, _} <-
+           Ritmica.Organizations.Settings.put_onboarding_card(actor, org.id, contact_attrs(data)),
+         {:ok, _} <- Ritmica.Organizations.Settings.set_blocks(actor, org.id, blocks),
          {:ok, invitation_id} <- setup_owner(actor, org.id, data, password),
          {:ok, finished} <-
            Repo.update(

@@ -1070,15 +1070,7 @@ defmodule Ritmica.Catalog do
     to: Assignments,
     as: :preview
 
-  defdelegate save_service(actor, org, previous, attrs, scope, rows, sync_prepayment),
-    to: Ritmica.Catalog.ServiceChange,
-    as: :save
-
   defdelegate assignments(actor, org, kind), to: Ritmica.Catalog.Assignments, as: :list
-
-  defdelegate network_terms(actor, org, service_id),
-    to: Ritmica.Catalog.ServiceStaff,
-    as: :network_terms
 
   def customer_performer_ids(%Access{role: :performer} = member) do
     from(p in Ritmica.Catalog.ScheduleStaff.performers(member),

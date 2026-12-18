@@ -5,18 +5,15 @@ defmodule Ritmica.Publication.Media do
 
   alias Ritmica.{
     Access,
-    OrganizationCleanup,
-    Organizations,
-    OrganizationStorage,
-    Publication,
     Repo
   }
 
-  alias Ritmica.Publication.{MediaPrune, Page, PublishedForm, Version}
+  alias Ritmica.Publication.{EditorScope, PublishedForm, Version}
   alias Ritmica.Media.ImageVariants
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @kinds ~w(background cover logo)
+  def kinds, do: @kinds
   @variants %{"480" => :small, "960" => :medium, "1600" => :large, "band" => :band}
 
   schema "booking_media" do
@@ -35,11 +32,11 @@ defmodule Ritmica.Publication.Media do
   defdelegate staff_thumbnail(photo), to: ImageVariants
 
   def upload(actor, org, form, kind, data) when kind in @kinds do
-    with {:ok, _} <- Publication.preview(actor, org, form),
+    with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
          {:ok, variants} <- ImageVariants.process(kind, data) do
       Ritmica.OrganizationStorage.run(org, fn ->
         Ritmica.Audit.with_source(:account, actor, fn ->
-          with {:ok, _} <- Publication.preview(actor, org, form),
+          with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
                {:ok, asset} <-
                  Repo.insert(
                    struct!(
@@ -123,7 +120,7 @@ defmodule Ritmica.Publication.Media do
     with {:ok, id} <- Ecto.UUID.cast(id),
          {:ok, field} <- Map.fetch(@variants, variant) do
       Ritmica.OrganizationStorage.run(org, fn ->
-        with {:ok, _} <- Publication.preview(actor, org, form),
+        with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
              do: bytes(form, id, field)
       end)
     else
@@ -147,7 +144,7 @@ defmodule Ritmica.Publication.Media do
     end
   end
 
-  defp published_reference?(form, id) do
+  def published_reference?(form, id) do
     Repo.exists?(
       from(v in Version,
         where: v.form_id == ^form,
@@ -174,80 +171,5 @@ defmodule Ritmica.Publication.Media do
         )
       )
     )
-  end
-
-  def prune do
-    now = DateTime.utc_now()
-    unattached = DateTime.add(now, -1, :day)
-    attached = DateTime.add(now, -30, :day)
-
-    query =
-      from(m in __MODULE__,
-        join: p in Page,
-        on: p.id == m.form_id,
-        where:
-          (is_nil(m.attached_at) and m.inserted_at < ^unattached) or m.attached_at < ^attached,
-        select: {p.organization_id, p.id, m.id}
-      )
-
-    legacy =
-      if OrganizationStorage.legacy_routes?(),
-        do: Enum.group_by(Repo.all(query), &elem(&1, 0)),
-        else: %{}
-
-    studios =
-      Repo.all(
-        from(r in "organization_routes",
-          prefix: "platform",
-          where: r.source == "studio",
-          select: {r.organization_id, :studio}
-        )
-      )
-
-    OrganizationCleanup.run(
-      MediaPrune,
-      Enum.concat(legacy, studios),
-      fn
-        org, :studio ->
-          with {:ok, rows} <-
-                 OrganizationStorage.run(org, fn ->
-                   {:ok, Repo.all(from([_, p] in query, where: p.organization_id == ^org))}
-                 end),
-               do: prune_candidates(org, rows, unattached, attached)
-
-        org, rows ->
-          prune_candidates(org, rows, unattached, attached)
-      end
-    )
-  end
-
-  defp prune_candidates(org, candidates, unattached, attached) do
-    Enum.reduce_while(candidates, {:ok, :done}, fn {^org, form, id}, _ ->
-      result =
-        OrganizationStorage.run(org, fn ->
-          with {:ok, _} <- Organizations.lock(org) do
-            draft = Repo.one(from(p in Page, where: p.id == ^form, select: p.draft))
-            referenced = Enum.any?(@kinds, &(get_in(draft, ["theme", "media", &1, "id"]) == id))
-
-            unless referenced || published_reference?(form, id) do
-              Repo.delete_all(
-                from(m in __MODULE__,
-                  where: m.id == ^id,
-                  where:
-                    (is_nil(m.attached_at) and m.inserted_at < ^unattached) or
-                      m.attached_at < ^attached
-                )
-              )
-            end
-
-            {:ok, :done}
-          end
-        end)
-
-      case result do
-        {:ok, _} -> {:cont, result}
-        {:error, _} -> {:halt, result}
-      end
-    end)
   end
 end

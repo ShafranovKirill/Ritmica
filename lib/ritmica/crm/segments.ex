@@ -21,8 +21,8 @@ defmodule Ritmica.CRM.Segments do
   end
 
   defp write(member, segment, name, description, criteria) do
-    with true <- CRM.valid_text?(name, 100) and map_size(criteria) > 0,
-         {:ok, _} <- CRM.audience(member, criteria) do
+    with true <- Ritmica.TextValidation.valid_text?(name, 100) and map_size(criteria) > 0,
+         {:ok, _} <- CRM.Audience.audience(member, criteria) do
       segment
       |> change(
         name: String.trim(name),
@@ -65,7 +65,7 @@ defmodule Ritmica.CRM.Segments do
   defp apply_action(_, %{enabled: false}, :refresh), do: {:error, :disabled}
 
   defp apply_action(member, segment, action) when action in [:enable, :refresh] do
-    with {:ok, query} <- CRM.audience(member, segment.criteria) do
+    with {:ok, query} <- CRM.Audience.audience(member, segment.criteria) do
       org = segment.organization_id
       id = segment.id
 

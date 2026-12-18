@@ -45,7 +45,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
       service_id = id(params["service"])
 
       with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
-           {:ok, terms} <- Ritmica.Catalog.network_terms(actor, org, service_id) do
+           {:ok, terms} <- Ritmica.Catalog.ServiceStaff.network_terms(actor, org, service_id) do
         Enum.reduce_while(branches, {:ok, []}, fn branch, {:ok, rows} ->
           case Catalog.branch_performers(actor, org, branch.id) do
             {:ok, people} ->

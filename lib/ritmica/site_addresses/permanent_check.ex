@@ -3,16 +3,16 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   use Oban.Worker, queue: :default, max_attempts: 6
   import Ecto.Query
 
-  alias Ritmica.{Access, OrganizationStorage, Repo, SiteAddresses, Workplace}
+  alias Ritmica.{Access, OrganizationStorage, Repo, Workplace}
   alias Ritmica.Access.Forms, as: PublishedForm
   alias Ritmica.Organizations.Organization
-  alias Ritmica.SiteAddresses.{DNSVerifier, RegRu}
+  alias Ritmica.SiteAddresses.{Address, DNSVerifier, RegRu}
 
   @active ~w(available scheduled executing retryable)
   @probe_path "/.well-known/ritmica-address"
   @proof_header "x-ritmica-address-proof"
 
-  def provider_mode, do: Application.get_env(:ritmica, :permanent_address_mode, :disabled)
+  defdelegate provider_mode(), to: Address
 
   def enqueue_initial(actor, address) do
     with {:ok, _} <- RegRu.enqueue(actor, address), do: enqueue(address)
@@ -20,7 +20,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
 
   def summary(actor, org, scope) do
     authorized(actor, org, scope, fn ->
-      with {:ok, address} <- Access.found(SiteAddresses.permanent(org)),
+      with {:ok, address} <- Access.found(Address.permanent(org)),
            %Organization{} = organization <- Repo.get(Organization, org) do
         state = job(address)
         booking = :online_booking in organization.enabled_blocks
@@ -48,7 +48,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
     authorized(actor, org, scope, fn ->
       address =
         Repo.one(
-          from(a in SiteAddresses,
+          from(a in Address,
             where: a.organization_id == ^org and a.permanent,
             lock: "FOR UPDATE"
           )
@@ -123,10 +123,10 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
         max_attempts: max,
         args: %{"address_id" => id}
       }) do
-    address = Repo.get(SiteAddresses, id)
+    address = Repo.get(Address, id)
 
     query =
-      from(a in SiteAddresses, where: a.id == ^id and a.permanent and a.check_job_id == ^job_id)
+      from(a in Address, where: a.id == ^id and a.permanent and a.check_job_id == ^job_id)
 
     {claimed, _} =
       from(a in query, where: a.check_attempt < ^attempt)
@@ -177,7 +177,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   end
 
   def probe(host, nonce) when is_binary(nonce) and byte_size(nonce) == 43 do
-    case Repo.get_by(SiteAddresses, host: host, permanent: true) do
+    case Repo.get_by(Address, host: host, permanent: true) do
       nil -> :error
       address -> {:ok, proof(address, nonce)}
     end

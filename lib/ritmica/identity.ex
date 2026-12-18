@@ -589,23 +589,7 @@ defmodule Ritmica.Identity do
   end
 
   @doc false
-  def owns_organizations?(actor, ids) do
-    ids = Enum.uniq(ids)
-
-    owned =
-      Repo.all(
-        from(m in Membership,
-          where:
-            m.account_id == ^actor and m.organization_id in ^ids and m.role == :owner and
-              is_nil(m.revoked_at),
-          order_by: m.organization_id,
-          select: m.organization_id,
-          lock: "FOR SHARE"
-        )
-      )
-
-    length(owned) == length(ids)
-  end
+  defdelegate owns_organizations?(actor, ids), to: Ritmica.Identity.Ownership
 
   def set_bulk_cancellation_access(actor, organization_id, membership_id, granted)
       when is_integer(membership_id) and is_boolean(granted) do

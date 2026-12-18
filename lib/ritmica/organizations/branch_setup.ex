@@ -89,7 +89,7 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp space_drafts(attrs), do: Map.get(attrs, :spaces, Map.get(attrs, "spaces"))
 
   defp require_branch_address(changeset, %{mode: :pro, id: org}) do
-    if Ritmica.Organizations.OwnerSetup.managed?(org),
+    if Directory.managed?(org),
       do: Ecto.Changeset.validate_required(changeset, :address),
       else: changeset
   end
@@ -97,7 +97,13 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp require_branch_address(changeset, _), do: changeset
 
   defp branch_setup_allowed(org, first?) do
-    case Repo.get(Ritmica.Organizations.OwnerSetup, org.id, prefix: "public") do
+    case Repo.one(
+           from(p in Ritmica.Organizations.OwnerLinks,
+             where: p.organization_id == ^org.id,
+             select: %{setup_step: p.setup_step}
+           ),
+           prefix: "public"
+         ) do
       %{setup_step: :profile} ->
         {:error, :setup_incomplete}
 

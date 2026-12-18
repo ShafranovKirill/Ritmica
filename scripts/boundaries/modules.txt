@@ -33,7 +33,7 @@ Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
 Catalog Inspect.Ritmica.StaffPersonnel - -
-Catalog Ritmica.Catalog - assign_performer/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,week_offers/4
+Catalog Ritmica.Catalog - assign_performer/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,move_branch_category/5,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,week_offers/4
 Catalog Ritmica.Catalog.Assignments - -
 Catalog Ritmica.Catalog.BranchScope - -
 Catalog Ritmica.Catalog.BranchSettings - -
@@ -45,8 +45,8 @@ Catalog Ritmica.Catalog.ProductScope - available/2,directory/2
 Catalog Ritmica.Catalog.PublicOffers - catalog_detail/4,compact_catalog/1
 Catalog Ritmica.Catalog.ScheduleOffers - -
 Catalog Ritmica.Catalog.Service services -
-Catalog Ritmica.Catalog.ServiceChange - -
-Catalog Ritmica.Catalog.ServiceStaff - -
+Catalog Ritmica.Catalog.ServiceChange - save/7
+Catalog Ritmica.Catalog.ServiceStaff - network_terms/3
 Catalog Ritmica.Catalog.Shared - -
 Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,invalidate_legacy/2,original_url/3,original_url/4,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
 Catalog Ritmica.Media.Asset media_assets -
@@ -270,7 +270,8 @@ Access Ritmica.Undo.Receipt undo_receipts consume/4,issue/7,organization/2,prune
 Catalog Ritmica.Catalog.UndoCategory - compensate/1,snapshot/4,validate_result/5
 Organizations Ritmica.Organizations.UndoProfile - compensate/1,snapshot/4,validate_result/5
 Organizations Inspect.Ritmica.Organizations.Organization - -
-Organizations Inspect.Ritmica.SiteAddresses - -
+Organizations Inspect.Ritmica.SiteAddresses.Address - -
+Organizations Ritmica.SiteAddresses.Address site_addresses -
 Organizations Ritmica.BranchPanel branch_panel_preferences read/4,update/5
 Organizations Ritmica.Catalog.Gallery - prepare/2
 Organizations Ritmica.Catalog.Photo - valid_data_url?/1
@@ -288,7 +289,7 @@ Organizations Ritmica.ReservationFacts.BookingReservations booking_reservations 
 Organizations Ritmica.ReservationFacts.Occupancy performer_occupancies -
 Organizations Ritmica.ReservationFacts.Session class_sessions -
 Organizations Ritmica.SiteAddresses.Host - canonical_host?/1,dns_mode/0
-Organizations Ritmica.SiteAddresses site_addresses branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
+Organizations Ritmica.SiteAddresses - branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
 Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
 Organizations Ritmica.SiteAddresses.RegRu - -
@@ -811,3 +812,7 @@ Access Ritmica.Access.Forms.Version publication_versions -
 Access Ritmica.Access.Forms.Address site_addresses -
 Core Ritmica.URLOrigin - normalize_origin/1,origin_of/1,safe_url?/1
 Access Ritmica.Access.Forms - active/2,allow_display/3,allow_public/1,branch?/2,branch_path/2,branch_url/2,current/2,default_page/1,known_branch_path?/2,permanent_path/2,primary_form_id/1,public_organization/1,published?/1,published_versions/1,reference/1,required?/1,return_to/4,scenario/1,scope_link/2,scoped_path/3,with_version/2
+Identity Ritmica.Identity.Ownership - -
+Publication Ritmica.Publication.LoginMethods - -
+Setup Ritmica.Organizations.Settings - -
+Publication Ritmica.Publication.EditorScope - -

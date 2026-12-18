@@ -206,11 +206,11 @@ defmodule Ritmica.FoundationConcurrencyTest do
 
     # Release permanent addresses only when removing synthetic test rows.
     Repo.transaction(fn ->
-      addresses = Repo.all(from(a in SiteAddresses, where: a.organization_id in ^ids))
+      addresses = Repo.all(from(a in SiteAddresses.Address, where: a.organization_id in ^ids))
       job_ids = Enum.map(addresses, & &1.check_job_id)
       Repo.delete_all(from(j in Oban.Job, where: j.id in ^job_ids))
       Repo.query!("ALTER TABLE public.site_addresses DISABLE TRIGGER protect_permanent_address")
-      Repo.delete_all(from(a in SiteAddresses, where: a.organization_id in ^ids))
+      Repo.delete_all(from(a in SiteAddresses.Address, where: a.organization_id in ^ids))
       Repo.query!("ALTER TABLE public.site_addresses ENABLE TRIGGER protect_permanent_address")
     end)
 

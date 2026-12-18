@@ -5,7 +5,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
 
   alias Ritmica.Payments
   alias Ritmica.ClientLogin.ProviderGateway
-  alias Ritmica.Publication.{ContactLinks, BookingOptions, PublishedForm}
+  alias Ritmica.Publication.{ContactLinks, BookingOptions, LoginMethods}
   defdelegate error_message(reason), to: Ritmica.Publication.PathMessages
   defdelegate session_rows(org, branch, first, last, offers, now, phone), to: PublicSessions
 
@@ -29,7 +29,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
   end
 
   def release(org, %{"form_type" => "custom", "conditional" => %{}} = content, offers) do
-    methods = PublishedForm.available_login_methods(org.id, content)
+    methods = LoginMethods.available_login_methods(org.id, content)
 
     cond do
       group?(content) and :group_classes not in org.enabled_blocks ->

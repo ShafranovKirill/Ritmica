@@ -116,7 +116,7 @@ defmodule Ritmica.BookingAppearanceTest do
     Repo.update!(Ecto.Changeset.change(Repo.get!(Media, keep), attached_at: old))
     Repo.update!(Ecto.Changeset.change(Repo.get!(Media, abandon), inserted_at: old))
 
-    Media.prune()
+    Ritmica.Publication.MediaPrune.perform(%Oban.Job{})
 
     assert Repo.get(Media, keep)
     assert Repo.get(Media, recent)

@@ -4,7 +4,7 @@ defmodule Ritmica.EmailIdentity do
   import Ecto.Query
 
   alias Ritmica.ClientLogin.Session
-  alias Ritmica.{EmailAudit, EmailChallenges, Identity, Mail, OrganizationJobs, Repo}
+  alias Ritmica.{EmailAudit, EmailChallenges, Mail, OrganizationJobs, Repo}
   alias Ritmica.ClientLogin.Credential
   alias Ritmica.Identity.Account
 
@@ -318,7 +318,7 @@ defmodule Ritmica.EmailIdentity do
       with {:ok, _} <- audit(flow, nil, id, "email_register", "conflict"),
            do: {:ok, {:rejected, :invalid_code}}
     else
-      with {:ok, account} <- Identity.create_account(%{name: "Клиент"}),
+      with {:ok, account} <- Ritmica.Identity.Accounts.create_account(%{name: "Клиент"}),
            {:ok, _} <- put_address(account.id, normalized, original),
            {:ok, _} <- audit(flow, account.id, id, "email_register", "completed") do
         Session.rotate_client_session(flow, account, "booking")

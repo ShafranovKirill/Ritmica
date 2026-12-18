@@ -88,7 +88,7 @@ defmodule Ritmica.Publication.PublishedForm do
          version_number: version.number,
          url: form_url(org, page, content, branch_id),
          session: PublicSessions.selected_session(org.id, selection),
-         login_methods: login_methods(content),
+         login_methods: Ritmica.Publication.LoginMethods.login_methods(content),
          frame_ancestors: content["origins"]
        })}
     end
@@ -276,19 +276,7 @@ defmodule Ritmica.Publication.PublishedForm do
 
   defp put_branding(config), do: config
 
-  defp login_methods(content) do
-    guest = if content["contact_required"], do: [], else: ["guest"]
-    telegram = if content["telegram"], do: ["telegram"], else: []
-    email = if content["email_login"], do: ["email"], else: []
-    guest ++ Enum.filter(~w(vk call sms), &(content[&1] != false)) ++ telegram ++ email
-  end
-
-  def available_login_methods(org, content) do
-    Enum.filter(login_methods(content), fn
-      "guest" -> true
-      method -> Ritmica.ClientLogin.ProviderGateway.configured?(org, method)
-    end)
-  end
+  defdelegate available_login_methods(org, content), to: Ritmica.Publication.LoginMethods
 
   defp preselection_time(_, nil), do: {:ok, nil}
 

@@ -86,7 +86,7 @@ defmodule Ritmica.Workplace do
             {:ok, account_id}
 
           nil ->
-            with {:ok, account} <- Ritmica.Identity.create_account(%{name: name}),
+            with {:ok, account} <- Ritmica.Identity.Accounts.create_account(%{name: name}),
                  {:ok, _} <- provision_address(account.id, address),
                  do: {:ok, account.id}
         end
@@ -198,7 +198,7 @@ defmodule Ritmica.Workplace do
           actor != account_id and !operator and role != :owner and
             not is_nil(credential.provisioning_org_id) and
             Enum.all?(memberships, fn {_, role} -> role != :owner end) and
-            Ritmica.Identity.owns_organizations?(actor, [
+            Ritmica.Identity.Ownership.owns_organizations?(actor, [
               credential.provisioning_org_id | Enum.map(memberships, &elem(&1, 0))
             ])
 
@@ -471,7 +471,8 @@ defmodule Ritmica.Workplace do
       Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, ^parent} <- authenticate(token, "operator"),
              {:ok, _} <- Access.found(Repo.get(Ritmica.Identity.Sources.Company, org)),
-             {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор платформы"}),
+             {:ok, actor} <-
+               Ritmica.Identity.Accounts.create_account(%{name: "Администратор платформы"}),
              visit = random_token(),
              {:ok, _} <-
                Repo.insert(%Session{

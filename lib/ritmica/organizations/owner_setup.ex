@@ -3,7 +3,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   use Ecto.Schema
   import Ecto.Query
   import Ecto.Changeset
-  alias Ritmica.{Access, Audit, Catalog, EmailChallenges, Identity, Organizations, Repo}
+  alias Ritmica.{Access, Audit, Catalog, EmailChallenges, Identity, Repo}
   alias Ritmica.Organizations.{Directory, SetupSources}
 
   @schema_prefix "public"
@@ -49,13 +49,13 @@ defmodule Ritmica.Organizations.OwnerSetup do
       with {:ok, {email, owner_name, existing}} <- provision_contact(attrs),
            slug =
              "studio-" <>
-               (Organizations.fingerprint({actor, key})
+               (Directory.fingerprint({actor, key})
                 |> Base.encode16(case: :lower)
                 |> binary_part(0, 20)),
            owner_details =
              if(attrs["owner_name"] || existing, do: {email, owner_name}, else: email),
            {:ok, org} <-
-             Organizations.provision_empty(
+             Ritmica.Organizations.Creation.provision_empty(
                actor,
                key,
                %{name: attrs["name"], slug: slug, mode: mode},
@@ -156,7 +156,9 @@ defmodule Ritmica.Organizations.OwnerSetup do
                  |> put_change(:setup_revision, revision + 1)
                  |> Repo.update(),
                {:ok, _} <-
-                 business |> Organizations.name_changeset(%{name: saved.name}) |> Repo.update(),
+                 business
+                 |> Ritmica.Organizations.Rename.name_changeset(%{name: saved.name})
+                 |> Repo.update(),
                :ok <- save_master_zone(business, p, attrs),
                do: {:ok, saved}
       end
@@ -190,7 +192,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   defp operator_change(actor, org, fun) do
     Access.run_operator(actor, fn ->
       Ritmica.OrganizationStorage.run(org, fn ->
-        with {:ok, business} <- Organizations.lock(org),
+        with {:ok, business} <- Directory.lock_company(org),
              %__MODULE__{} = p <-
                Repo.one(
                  from(p in __MODULE__, where: p.organization_id == ^org, lock: "FOR UPDATE")
@@ -221,7 +223,8 @@ defmodule Ritmica.Organizations.OwnerSetup do
                    |> profile_changeset(attrs)
                    |> put_change(:setup_revision, revision + 1)
                    |> Repo.update(),
-                 {:ok, _} <- Organizations.update_name(actor, org, %{name: saved.name}),
+                 {:ok, _} <-
+                   Ritmica.Organizations.Settings.update_name(actor, org, %{name: saved.name}),
                  {:ok, _} <- Audit.record(actor, org, "organization.profile_updated", org),
                  do: {:ok, saved}
         end
@@ -288,7 +291,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
       # Hash the submitted fields independently of the stored profile for exact replay.
       hash =
-        Organizations.fingerprint(
+        Directory.fingerprint(
           {organization.mode, Map.take(attrs, Enum.map(fields, &Atom.to_string/1)),
            attrs["time_zone"]}
         )
@@ -310,7 +313,8 @@ defmodule Ritmica.Organizations.OwnerSetup do
                    setup_fingerprint: hash
                  )
                  |> Repo.update(),
-               {:ok, _} <- Organizations.update_name(actor, org, %{name: updated.name}),
+               {:ok, _} <-
+                 Ritmica.Organizations.Settings.update_name(actor, org, %{name: updated.name}),
                :ok <- workspace(organization.mode, actor, org, updated.name, attrs["time_zone"]),
                {:ok, _} <- Audit.record(actor, org, "owner_setup.completed", org),
                do: {:ok, updated}
@@ -401,7 +405,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
   defp workspace(:master, actor, org, name, zone) do
     with {:ok, b} <-
-           Organizations.create_branch(actor, org, %{
+           Ritmica.Organizations.BranchSetup.create_branch(actor, org, %{
              name: name,
              time_zone: zone || "Europe/Moscow"
            }),

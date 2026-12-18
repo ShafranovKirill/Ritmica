@@ -7,7 +7,7 @@ defmodule Ritmica.CRM.Funnel do
 
   def load(actor, org, branch, params) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      with {:ok, customers} <- CRM.audience(member, %{"branch_id" => branch}),
+      with {:ok, customers} <- CRM.Audience.audience(member, %{"branch_id" => branch}),
            {:ok, matches} <- matching_ids(member, params.name) do
         query = milestones(customers, member, branch)
 
@@ -68,7 +68,7 @@ defmodule Ritmica.CRM.Funnel do
   defp matching_ids(_, name) when name in [nil, ""], do: {:ok, nil}
 
   defp matching_ids(member, name) do
-    with {:ok, query} <- CRM.audience(member, %{"name" => name}) do
+    with {:ok, query} <- CRM.Audience.audience(member, %{"name" => name}) do
       {:ok, from(c in exclude(query, :order_by), select: c.id)}
     end
   end

@@ -8,10 +8,11 @@ defmodule Ritmica.SiteAddresses.RegRu do
       states: [:available, :scheduled, :executing, :retryable]
     ]
 
-  alias Ritmica.{PlatformIntegrations, SiteAddresses, Repo}
+  alias Ritmica.{PlatformIntegrations, Repo}
+  alias Ritmica.SiteAddresses.Address
 
   def enqueue(actor, %{kind: :subdomain, permanent: true, id: id}) do
-    if Ritmica.SiteAddresses.PermanentCheck.provider_mode() == :individual_cname,
+    if Address.provider_mode() == :individual_cname,
       do: Oban.insert(new(%{actor: actor, address_id: id})),
       else: {:ok, :no_provisioning}
   end
@@ -28,9 +29,9 @@ defmodule Ritmica.SiteAddresses.RegRu do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"actor" => actor, "address_id" => id}}) do
-    case Repo.get(SiteAddresses, id) do
+    case Repo.get(Address, id) do
       %{permanent: true} = address ->
-        if Ritmica.SiteAddresses.PermanentCheck.provider_mode() == :individual_cname do
+        if Address.provider_mode() == :individual_cname do
           case ensure_record(address) do
             {:error, :dns_conflict} -> {:cancel, :dns_conflict}
             result -> result
@@ -53,9 +54,9 @@ defmodule Ritmica.SiteAddresses.RegRu do
            Ritmica.Organizations.Registry.get_for_operator(actor, address.organization_id),
          true <- :online_booking in organization.enabled_blocks,
          :ok <- ensure_record(address),
-         {:ok, verified} <- SiteAddresses.verify(actor, address.organization_id, address.id),
+         {:ok, verified} <- Address.verify(actor, address.organization_id, address.id),
          true <- verified.dns == :verified and verified.https == :verified do
-      case SiteAddresses.set_primary(
+      case Address.set_primary(
              actor,
              address.organization_id,
              address.id,
@@ -71,7 +72,7 @@ defmodule Ritmica.SiteAddresses.RegRu do
   end
 
   defp ensure_record(address) do
-    zone = SiteAddresses.public_domain()
+    zone = Address.public_domain()
 
     with [label, ^zone] <- String.split(address.host, ".", parts: 2),
          target when is_binary(target) and target != "" <-
