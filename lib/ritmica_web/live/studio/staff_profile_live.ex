@@ -169,7 +169,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         Map.take(a.params, ~w(team_q team_role team_branch team_status))
       )
 
-  defp team_path(a), do: "/admin/organizations/#{a.org.id}/branches/#{a.branch.id}/work-schedule"
+  defp team_path(a), do: "/panel/companies/#{a.org.id}/locations/#{a.branch.id}/work-schedule"
 
   defp sidebar_performers(_, _, :network), do: {:ok, []}
   defp sidebar_performers(actor, org, id), do: Catalog.branch_performers(actor, org, id)
@@ -215,7 +215,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         params
       )
     else
-      "/admin/organizations/#{assigns.org.id}/branches/#{assigns.branch.id}/staff/#{id}?" <>
+      "/panel/companies/#{assigns.org.id}/locations/#{assigns.branch.id}/staff/#{id}?" <>
         Plug.Conn.Query.encode(params)
     end
   end

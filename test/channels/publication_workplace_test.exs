@@ -15,7 +15,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     public!(s)
     org = s.org.id
     conn = work_conn(s.operator, "address-operator@example.test", "operator")
-    {:ok, view, _} = live(conn, "/operator/organizations/#{org}/site/editor")
+    {:ok, view, _} = live(conn, "/admin/companies/#{org}/site/editor")
     refute has_element?(view, "#publication-editor")
     refute has_element?(view, "a", "Формы и оформление")
     view |> element("#operator-change-domain") |> render_click()
@@ -26,11 +26,11 @@ defmodule Ritmica.PublicationWorkplaceTest do
     render_submit(form(view, "#operator-domain", %{host: "new-address"}))
     assert render(view) =~ "new-address.ritmica.local"
     owner = staff_conn(s.owner, "address-owner@example.test")
-    {:ok, editor, _} = live(owner, "/admin/organizations/#{org}/online-booking?tab=address")
+    {:ok, editor, _} = live(owner, "/panel/companies/#{org}/online-booking?tab=address")
     assert render(editor) =~ "new-address.ritmica.local"
 
     for {section, label} <- [{"site", "Сайт"}, {"app", "Приложение"}] do
-      path = "/admin/organizations/#{org}/network/channels/#{section}"
+      path = "/panel/companies/#{org}/network/channels/#{section}"
 
       assert has_element?(
                editor,
@@ -64,8 +64,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
            ]},
           {2,
            [
-             {"service_first", "branch", "Выберите филиал", "Вторая студия"},
-             {"performer_first", "branch", "Выберите филиал", "Вторая студия"}
+             {"service_first", "branch", "Выберите локацию", "Вторая студия"},
+             {"performer_first", "branch", "Выберите локацию", "Вторая студия"}
            ]}
         ] do
       if branches == 2 do
@@ -79,7 +79,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
         {:ok, draft} = Publication.preview(s.owner.id, org)
 
-        preview_path = "/admin/organizations/#{org}/booking-preview/#{draft.id}"
+        preview_path = "/panel/companies/#{org}/booking-preview/#{draft.id}"
         preview = get(owner, preview_path)
         assert html_response(preview, 200) =~ ~s(data-first-step="#{step}")
         assert preview.resp_body =~ "Предпросмотр"
@@ -107,7 +107,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     owner = staff_conn(s.owner, "live-preview@example.test")
     outsider = staff_conn(other.owner, "outside-preview@example.test")
-    path = "/admin/organizations/#{s.org.id}/booking-preview/#{page.id}"
+    path = "/panel/companies/#{s.org.id}/booking-preview/#{page.id}"
     scope = {s.owner.id, s.org.id, page.id, :staff}
     content = put_in(page.content, ["theme", "name"], "Только в редакторе")
     token = EditorPreview.put(scope, content)
@@ -168,7 +168,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
       config = if type == "custom", do: Map.put(config, "individual", scenario), else: config
 
       {:ok, draft} = Publication.save_draft(s.owner.id, org, draft.id, config, draft.revision)
-      preview_url = "/admin/organizations/#{org}/booking-preview/#{draft.id}"
+      preview_url = "/panel/companies/#{org}/booking-preview/#{draft.id}"
       preview = html_response(get(owner, preview_url), 200)
 
       {:ok, _} = Publication.mark_ready(s.owner.id, org, draft.id, draft.revision, nil)
@@ -205,7 +205,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     shift(s, trainer)
 
     owner = staff_conn(s.owner, "site-owner@example.test")
-    editor = "/admin/organizations/#{org}/online-booking"
+    editor = "/panel/companies/#{org}/online-booking"
     site = editor <> "/release"
 
     {:ok, owner_view, _} = live(owner, editor)
@@ -237,7 +237,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, _} = Publication.mark_ready(s.owner.id, org, 3)
     assert render_click(release_view, "review", %{}) =~ "Студия B"
     {:ok, draft} = Publication.preview(s.owner.id, org)
-    review = "/admin/organizations/#{org}/booking-preview/#{draft.id}?revision=3"
+    review = "/panel/companies/#{org}/booking-preview/#{draft.id}?revision=3"
     assert has_element?(release_view, ~s(#site-reviewed iframe[src="#{review}"]))
     assert html_response(get(owner, review), 200) =~ ~s(data-first-step="classic")
     assert html_response(get(owner, review), 200) =~ "booking-page-classic"
@@ -312,7 +312,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     grant(s.owner, s.org, staff, :performer, [s.branch])
     {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, org, trainer.id, staff.id)
     staff = staff_conn(staff, "site-trainer@example.test")
-    journal = "/admin/organizations/#{org}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+    journal = "/panel/companies/#{org}/locations/#{s.branch.id}/journal?day=#{s.day}&view=list"
     assert {:ok, _, journal_html} = live(staff, journal)
     assert journal_html =~ "Расписание"
     assert journal_html =~ "Публичный клиент"
@@ -339,7 +339,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     second_branch = add_branch(s, "Сокол")
     performer(s)
     performer(s, "Сотрудник Сокола", second_branch)
-    editor = "/admin/organizations/#{org}/online-booking"
+    editor = "/panel/companies/#{org}/online-booking"
     owner = staff_conn(s.owner, "forms-owner@example.test")
     {:ok, view, html} = live(owner, editor)
     assert html =~ "Какую форму записи создать?"

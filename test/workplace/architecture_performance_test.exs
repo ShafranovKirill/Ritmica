@@ -451,14 +451,14 @@ defmodule Ritmica.ArchitecturePerformanceTest do
       set: [expires_at: DateTime.add(DateTime.utc_now(), -60)]
     )
 
-    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} =
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} =
              render_submit(form, %{"name" => "Denied"})
 
     assert {:ok, client} = Customers.get(s.owner.id, s.org.id, s.customer.id)
     assert client.name == s.customer.name
 
     for v <- views do
-      assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = render_click(v, "retry", %{})
+      assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = render_click(v, "retry", %{})
     end
   end
 
@@ -491,8 +491,8 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     render_patch(v, card <> "&q=Changed")
     assert has_element?(v, row, "Changed")
     {:ok, _} = Ritmica.Identity.revoke_member(s.owner.id, s.org.id, actor.id)
-    assert_redirect(v, "/admin/sign-in")
-    assert {:error, {_, %{to: "/admin/sign-in"}}} = live(conn, card)
+    assert_redirect(v, "/panel/sign-in")
+    assert {:error, {_, %{to: "/panel/sign-in"}}} = live(conn, card)
   end
 
   @tag timeout: 600_000
@@ -663,7 +663,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     assert has_element?(f, "#finance-row-#{s.pass.id}")
     stop(f)
 
-    groups = "/admin/organizations/#{org}/branches/#{b}/groups?day=#{s.day}"
+    groups = "/panel/companies/#{org}/locations/#{b}/groups?day=#{s.day}"
     {:ok, g, _} = live(s.conn, groups)
     QueryProbe.measure(:series, fn -> render_patch(g, groups <> "&series=#{s.series.id}") end)
 
@@ -712,7 +712,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     if Process.alive?(g.pid), do: stop(g)
 
     {:ok, editor, _} =
-      live(s.conn, "/admin/organizations/#{org}/network/services?service=#{s.service.id}")
+      live(s.conn, "/panel/companies/#{org}/network/services?service=#{s.service.id}")
 
     name = "Service #{i}"
 

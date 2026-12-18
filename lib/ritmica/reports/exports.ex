@@ -157,7 +157,7 @@ defmodule Ritmica.Reports.Exports do
       ["Период", Date.to_iso8601(r.first), Date.to_iso8601(r.last)],
       ["Состояние", to_string(r.state)],
       ["Методика", r.card.method],
-      ["Граница ночного расчёта по филиалам", Jason.encode!(r[:nightly_cutoffs] || %{})],
+      ["Граница ночного расчёта по локациям", Jason.encode!(r[:nightly_cutoffs] || %{})],
       ["Характер значения", if(r[:estimate], do: "Оценка", else: "Расчёт")],
       ["Фильтры", Jason.encode!(r.filters)],
       ["Часовые пояса", Jason.encode!(r.zones)],
@@ -174,7 +174,7 @@ defmodule Ritmica.Reports.Exports do
         "Единица",
         "Значение",
         "Знаменатель",
-        "Филиал",
+        "Локация",
         "Дата UTC",
         "ID",
         "Примечание"

@@ -36,7 +36,7 @@ defmodule Ritmica.PermanentAddressCardLiveTest do
     address: address
   } do
     operator_conn = work_conn(s.operator, "address-operator@example.test", "operator")
-    {:ok, operator, _} = live(operator_conn, "/operator/organizations/#{s.org.id}")
+    {:ok, operator, _} = live(operator_conn, "/admin/companies/#{s.org.id}")
     operator |> element(".admin-tabs a", "Сайт и запись") |> render_click()
     operator |> element("#operator-change-domain") |> render_click()
     {owner, _, _} = open_owner(s)
@@ -149,7 +149,7 @@ defmodule Ritmica.PermanentAddressCardLiveTest do
 
   defp open_owner(s) do
     conn = staff_conn(s.owner, "address-owner@example.test")
-    path = "/admin/organizations/#{s.org.id}/network/branches"
+    path = "/panel/companies/#{s.org.id}/network/locations"
     {:ok, view, _} = live(conn, path)
     {view, conn, path}
   end

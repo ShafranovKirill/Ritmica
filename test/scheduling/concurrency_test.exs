@@ -52,7 +52,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     write = fn fun -> Task.async(fn -> unboxed(fun) end) |> Task.await() end
 
     path = fn b ->
-      "/admin/organizations/#{org}/branches/#{b}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
+      "/panel/companies/#{org}/locations/#{b}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
     end
 
     {:ok, windows, _} = live(conn, path.(s.branch.id))
@@ -99,7 +99,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     refute has_element?(windows, ".window-starts span", "10:00")
     assert_receive :window_refresh
     refute_receive :window_refresh, 100
-    visit = "/admin/organizations/#{org}/visits/#{id}?day=#{s.day}"
+    visit = "/panel/companies/#{org}/visits/#{id}?day=#{s.day}"
     {:ok, first, _} = live(conn, visit)
     {:ok, second, _} = live(session.(), visit)
     render_change(element(first, "#visit-comment-#{id}"), %{"comment" => "Черновик"})

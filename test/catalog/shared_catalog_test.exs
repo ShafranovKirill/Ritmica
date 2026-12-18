@@ -94,7 +94,7 @@ defmodule Ritmica.SharedCatalogTest do
     view |> element("#edit-category-#{c.id}") |> render_click()
     form_id = "#editor-category-#{c.id}"
     view |> form(form_id, %{shared: true}) |> render_submit()
-    assert has_element?(view, form_id <> " [role=status]", "Других филиалов сейчас — 1")
+    assert has_element?(view, form_id <> " [role=status]", "Других локаций сейчас — 1")
     view |> form(form_id) |> render_submit()
     assert has_element?(view, "#category-#{c.id} .work-badge", "Общая")
 

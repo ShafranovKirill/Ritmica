@@ -302,7 +302,7 @@ defmodule RitmicaWeb.JournalWindows do
               Ritmica.Permissions.available?(@organization, :edit_schedule)
           }
           class="journal-action"
-          navigate={"/admin/organizations/#{@organization.id}/branches/#{@branch.id}/work-schedule?#{URI.encode_query(%{"date" => @day, "journal" => URI.encode_query(Map.take(@query, RitmicaWeb.JournalPaths.filter_keys()))})}"}
+          navigate={"/panel/companies/#{@organization.id}/locations/#{@branch.id}/work-schedule?#{URI.encode_query(%{"date" => @day, "journal" => URI.encode_query(Map.take(@query, RitmicaWeb.JournalPaths.filter_keys()))})}"}
         >
           {gettext("Редактировать смену")}
         </.link>

@@ -193,7 +193,7 @@ defmodule RitmicaWeb.BookingPreviewController do
     |> put_root_layout(false)
   end
 
-  defp role(conn), do: if(hd(conn.path_info) == "operator", do: :operator, else: :staff)
+  defp role(conn), do: if(hd(conn.path_info) == "admin", do: :operator, else: :staff)
 
   defp actor_scope(conn, params) do
     purpose = Atom.to_string(role(conn))
@@ -228,7 +228,7 @@ defmodule RitmicaWeb.BookingPreviewController do
   defp positive_id(_), do: {:error, :not_found}
 
   defp private_path(conn, org, form),
-    do: "/#{hd(conn.path_info)}/organizations/#{org}/booking-media/#{form}"
+    do: "/#{hd(conn.path_info)}/companies/#{org}/booking-media/#{form}"
 
   defp send_media(conn, {:ok, bytes}),
     do: conn |> put_resp_content_type("image/webp", nil) |> send_resp(200, bytes)

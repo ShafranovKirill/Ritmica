@@ -118,7 +118,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
 
     assert {:ok, _, second_html} = live(conn, StudioLive.path(org, "services", second.id))
     assert second_html =~ "Общий пилатес"
-    assert second_html =~ "Отключить в этом филиале"
+    assert second_html =~ "Отключить в этой локации"
     assert Repo.reload!(b_offer) == b_offer
 
     {:ok, [a_id]} =
@@ -200,7 +200,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     {:ok, view, _} = live(conn, NetworkWorkspace.path(org, :services, nil))
     render_click(element(view, "#edit-service-#{s.service.id}"))
     editor = "#editor-service-#{s.service.id}"
-    params = %{"branch_ids" => [to_string(b.id)], "name" => "Только во втором филиале"}
+    params = %{"branch_ids" => [to_string(b.id)], "name" => "Только во втором локации"}
 
     assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
     assert has_element?(view, "#{editor} a[href*='/visits/#{visit}']")
@@ -371,7 +371,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     second_conn = staff_conn(second_owner, "workspace-revoked-owner@example.test")
     assert {:ok, revoked, _} = live(second_conn, path)
     assert {:ok, _} = Identity.revoke_member(owner, org, second_owner.id)
-    assert_redirect(revoked, "/admin/sign-in")
+    assert_redirect(revoked, "/panel/sign-in")
 
     assert {:error, :forbidden} =
              Catalog.update_service(

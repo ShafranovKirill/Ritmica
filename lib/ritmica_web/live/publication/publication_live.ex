@@ -48,7 +48,7 @@ defmodule RitmicaWeb.PublicationLive do
   def enabled?(_), do: false
 
   def path(org, branch \\ nil) do
-    path = "/admin/organizations/#{org}/online-booking"
+    path = "/panel/companies/#{org}/online-booking"
     if branch, do: path <> "?branch=#{branch}", else: path
   end
 
@@ -276,7 +276,7 @@ defmodule RitmicaWeb.PublicationLive do
         assign(socket, creation_error: gettext("Этот адрес формы уже используется."))
 
       _ ->
-        assign(socket, creation_error: gettext("Проверьте название, адрес, тип и филиалы формы."))
+        assign(socket, creation_error: gettext("Проверьте название, адрес, тип и локации формы."))
     end
   end
 
@@ -466,12 +466,12 @@ defmodule RitmicaWeb.PublicationLive do
         |> Enum.filter(&(&1.id in ids))
         |> Enum.map_join(", ", & &1.name)
         |> case do
-          "" -> gettext("Филиалы недоступны")
+          "" -> gettext("Локации недоступны")
           names -> names
         end
 
       _ ->
-        gettext("Все филиалы")
+        gettext("Все локации")
     end
   end
 
@@ -587,7 +587,7 @@ defmodule RitmicaWeb.PublicationLive do
     %{
       "opened" => gettext("Открытие"),
       "booking_kind" => gettext("Вид записи"),
-      "branch" => gettext("Филиал"),
+      "branch" => gettext("Локация"),
       "service" => gettext("Услуга"),
       "performer" => gettext("Специалист"),
       "time" => gettext("Время"),

@@ -13,7 +13,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
   def service_branches(assigns) do
     ~H"""
     <section class="service-branch-section" aria-labelledby="service-branch-title">
-      <h3 id="service-branch-title">{gettext("Филиалы")}</h3>
+      <h3 id="service-branch-title">{gettext("Локации")}</h3>
       <input type="hidden" name="branch_ids[]" value="" />
       <div class="service-branch-options">
         <SaladUI.Label.label :for={branch <- @branches} class="service-toggle">
@@ -46,7 +46,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
   def withdrawal_review(assigns) do
     ~H"""
     <section class="admin-stack">
-      <strong>{gettext("Подтвердите снятие услуги с выбранных филиалов")}</strong>
+      <strong>{gettext("Подтвердите снятие услуги с выбранных локаций")}</strong>
       <p class="work-hint">{gettext("Новые записи станут недоступны. Уже созданные визиты и занятия сохранятся.")}</p>
       <p :if={@rows != []}>{gettext("Предстоящие записи и занятия, требующие внимания")}</p>
       <ul :if={@rows != []}>

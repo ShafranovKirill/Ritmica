@@ -102,7 +102,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   defp first_workspace(actor, %{id: org, mode: :master}) do
     case Organizations.list_branches(actor, org) do
       {:ok, [branch | _]} -> RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
-      _ -> "/admin/organizations/#{org}"
+      _ -> "/panel/companies/#{org}"
     end
   end
 

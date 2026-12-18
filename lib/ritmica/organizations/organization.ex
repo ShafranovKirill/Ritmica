@@ -2,7 +2,7 @@ defmodule Ritmica.Organizations.Organization do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @reserved_slugs ~w(admin api app assets auth cdn dashboard health mail operator ritmica static status support www)
+  @reserved_slugs ~w(admin api app assets auth cdn dashboard health mail operator panel ritmica static status support www)
 
   @block_keys [
     :online_booking,

@@ -64,7 +64,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       <div :if={@reviewed} role="status" class="admin-stack">
         <input type="hidden" name="confirmation" value={@reviewed.token} />
         <%= if Map.has_key?(@reviewed,:shared) do %>
-          <p>{if @reviewed.shared, do: gettext("Позиция станет общей для текущих и новых филиалов. Других филиалов сейчас — %{count}.",count: @reviewed.count), else: gettext("Позиция останется только здесь. Других филиалов, которые потеряют доступ, — %{count}.",count: @reviewed.count)}</p>
+          <p>{if @reviewed.shared, do: gettext("Позиция станет общей для текущих и новых локаций. Других локаций сейчас — %{count}.",count: @reviewed.count), else: gettext("Позиция останется только здесь. Других локаций, которые потеряют доступ, — %{count}.",count: @reviewed.count)}</p>
         <% else %>
           {render_slot(@review_details, @reviewed.rows)}
         <% end %>

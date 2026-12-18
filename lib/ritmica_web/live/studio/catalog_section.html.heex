@@ -21,7 +21,7 @@
       <RitmicaWeb.FilterBar.select id="studio-service-filters-category"
         name="category"
         label={gettext("Категория")}
-        options={[{gettext("Все категории"), ""} | Enum.map(@data.categories, fn c -> {Enum.join(Enum.reject([c.name, %{"group" => gettext("Групповые"), "individual" => gettext("Персональные")}[c.format], if(c.owner_branch_id, do: gettext("В филиале"), else: gettext("В организации"))], &is_nil/1), " · "), c.id} end)]}
+        options={[{gettext("Все категории"), ""} | Enum.map(@data.categories, fn c -> {Enum.join(Enum.reject([c.name, %{"group" => gettext("Групповые"), "individual" => gettext("Персональные")}[c.format], if(c.owner_branch_id, do: gettext("В локации"), else: gettext("В компании"))], &is_nil/1), " · "), c.id} end)]}
         value={@data.category}
       />
     </RitmicaWeb.FilterBar.panel>
@@ -43,7 +43,7 @@
               <span :if={service.unified} class="work-hint">{money(service.price_min_minor)} ₽</span>
               <span :if={!network && !service.owner_branch_id && !service.unified} class="work-hint">{gettext("Из сети")}</span>
               <span class="work-hint">{if category = categories[service.category_id], do: category.name, else: gettext("Без категории")} {service.duration_minutes} {gettext("мин")}</span>
-              <span :if={!network && match?(%{branch_visible: false}, categories[service.category_id])} class="work-hint">{gettext("Категория скрыта в филиале")}</span>
+              <span :if={!network && match?(%{branch_visible: false}, categories[service.category_id])} class="work-hint">{gettext("Категория скрыта в локации")}</span>
               <span :for={{branch_name, names} <- service_space_summary(@data, service)} class="work-hint">
                 {if network, do: branch_name <> " · "}{if names == [], do: gettext("Для проведения занятия выберите пространство"), else: Enum.join(names, ", ")}
               </span>
@@ -67,7 +67,7 @@
       :if={!network && item.unified && item.branch_visible && @data.performers != [] &&
         !match?(%{branch_visible: false}, service(@data.categories,item.category_id))}
       class="admin-detail" id={"shared-assignments-#{item.id}"}>
-      <:title>{gettext("Исполнители в филиале")} · {item.name}</:title>
+      <:title>{gettext("Исполнители в локации")} · {item.name}</:title>
       <% offers = Map.new(for offer <- @data.offerings, offer.service_id == item.id, do: {offer.performer_id,offer}) %>
       <.editor :let={{values,_errors}} id={"shared-staff-#{item.id}"} context={@context}
         save={&save_shared_assignment(@context.actor,@data,item,offers,&1,online,&2.id)}
@@ -106,7 +106,7 @@
           </div>
           <%= if network do %>
             <div :for={branch <- @data.branches} :if={branch.id in Map.get(@data.assignments,item.id,[]) && Enum.any?(@data.working_branches,&(&1.id == branch.id)) && Ritmica.Permissions.available?(@data.org,:catalog)}>
-              <dt>{gettext("Филиал")}</dt>
+              <dt>{gettext("Локация")}</dt>
               <dd><.link class="table-entity-link" navigate={StudioLive.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link></dd>
             </div>
           <% else %>
@@ -153,11 +153,11 @@
     </RitmicaWeb.AdminFields.create_dialog>
   </div>
 
-  <p :if={!network && !@data.branch} class="work-hint">{gettext("Добавьте филиал в организации, чтобы настроить цены и доступность услуг.")}</p>
+  <p :if={!network && !@data.branch} class="work-hint">{gettext("Добавьте локацию в компании, чтобы настроить цены и доступность услуг.")}</p>
   <SaladUI.Card.card :if={!network && @data.branch && @data.local_services != []} class="work-card admin-card admin-stack">
     <h2>{gettext("Назначения и цены:")} {@data.branch.name}</h2>
     <p :if={!Enum.any?(@data.offerings, &service(@data.local_services, &1.service_id))} class="work-hint">
-      {gettext("В филиале пока нет назначенных услуг.")}
+      {gettext("В локации пока нет назначенных услуг.")}
     </p>
     <RitmicaWeb.Disclosure.section
       :for={offering <- @data.offerings}
@@ -185,7 +185,7 @@
           category: if(shared.category_id, do: row_name(@data.categories, shared.category_id), else: gettext("Без категории")), minutes: shared.duration_minutes)}
       </p>
       <p class="work-hint">
-        {gettext("В этом филиале, %{minutes} мин.", minutes: offering.duration_minutes || shared.duration_minutes)}
+        {gettext("В этой локации, %{minutes} мин.", minutes: offering.duration_minutes || shared.duration_minutes)}
       </p>
       <.editor
         :let={{values, errors}}
@@ -244,7 +244,7 @@
       navigate={NetworkWorkspace.path(@data.org.id, :team, @data.branch.id)}
       class="work-button work-outline"
     >
-      {gettext("Назначить исполнителя в филиал")}
+      {gettext("Назначить исполнителя в локацию")}
     </.link>
   </SaladUI.Card.card>
 </section>

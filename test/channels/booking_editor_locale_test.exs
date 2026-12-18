@@ -10,12 +10,12 @@ defmodule Ritmica.BookingEditorLocaleTest do
   test "the English editor localizes appointment statuses, durations, panels and recurrence" do
     s = studio("editor-locale")
     shift(s, performer(s))
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{s.day}"
 
     conn =
       s.owner
       |> staff_conn("editor-locale@example.test")
-      |> post("/admin/language", %{"locale" => "en", "return_to" => path})
+      |> post("/panel/language", %{"locale" => "en", "return_to" => path})
       |> recycle()
 
     assert {:ok, view, _} = live(conn, path)

@@ -8,7 +8,7 @@
         <SaladUI.Table.table_row>
           <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
           <SaladUI.Table.table_head>{gettext("Скидка")}</SaladUI.Table.table_head>
-          <SaladUI.Table.table_head>{gettext("В этом филиале")}</SaladUI.Table.table_head>
+          <SaladUI.Table.table_head>{gettext("В этой локации")}</SaladUI.Table.table_head>
           <SaladUI.Table.table_head class="loyalty-actions-col">{gettext("Действия")}</SaladUI.Table.table_head>
         </SaladUI.Table.table_row>
       </SaladUI.Table.table_header>
@@ -18,7 +18,7 @@
             {item.name} <RitmicaWeb.SharedItem.badge :if={!item.owner_branch_id} />
           </SaladUI.Table.table_cell>
           <SaladUI.Table.table_cell data-label={gettext("Скидка")}>{item.percent}%</SaladUI.Table.table_cell>
-          <SaladUI.Table.table_cell data-label={gettext("В этом филиале")}>
+          <SaladUI.Table.table_cell data-label={gettext("В этой локации")}>
             <RitmicaWeb.SharedItem.loyalty_status kind="promotion" item={item} />
           </SaladUI.Table.table_cell>
           <SaladUI.Table.table_cell class="loyalty-actions-col">
@@ -39,7 +39,7 @@
         save={fn params, org -> Ritmica.LoyaltyScope.visibility(@context.actor, org.id, owner, Ritmica.Promotions, item.id, params["visible"] == "true") end}>
         <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h3>{item.name}</h3>
-          <RitmicaWeb.SharedItem.setting name="visible" label={gettext("Действует в филиале «%{name}»", name: @data.branch.name)}
+          <RitmicaWeb.SharedItem.setting name="visible" label={gettext("Действует в локации «%{name}»", name: @data.branch.name)}
             checked={Map.get(values, "visible", to_string(item.branch_visible)) == "true"} />
         </SaladUI.Card.card>
       </.editor>
@@ -58,8 +58,8 @@
           <RitmicaWeb.SharedItem.setting name="active" label={if shared, do: gettext("Акция действует в сети"), else: gettext("Акция действует")}
             checked={Map.get(values,"active",if(item, do: item.active, else: true)) in [true,"true"]} />
           <RitmicaWeb.SharedItem.setting :if={Ritmica.Permissions.available?(@data.org,:shared_promotions)}
-            name="shared" checked={shared} label={gettext("Общая для всех филиалов")} hint={gettext("Размер скидки будет одинаковым во всех филиалах.")} />
-          <RitmicaWeb.SharedItem.setting :if={shared} name="branch_enabled" label={gettext("Доступна в филиале «%{name}»", name: @data.branch.name)}
+            name="shared" checked={shared} label={gettext("Общая для всех локаций")} hint={gettext("Размер скидки будет одинаковым во всех локациях.")} />
+          <RitmicaWeb.SharedItem.setting :if={shared} name="branch_enabled" label={gettext("Доступна в локации «%{name}»", name: @data.branch.name)}
             hint={gettext("Для применения скидки акция должна действовать в сети.")}
             checked={Map.get(values, "branch_enabled", to_string(!item || item.branch_visible)) == "true"} />
         </SaladUI.Card.card>

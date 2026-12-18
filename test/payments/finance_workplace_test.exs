@@ -80,7 +80,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
            ]
 
     assert {:ok, history, _} =
-             live(conn, "/admin/organizations/#{s.org.id}/visits/#{booking}?tab=history")
+             live(conn, "/panel/companies/#{s.org.id}/visits/#{booking}?tab=history")
 
     for event <- refunds do
       assert has_element?(history, "#visit-event-#{event.id}", "Возврат №#{refund_id} · 125,05 ₽")
@@ -184,14 +184,14 @@ defmodule Ritmica.FinanceWorkplaceTest do
     settings_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, :settings, branch.id)
     assert {:ok, settings, _} = live(conn, settings_path)
     refute has_element?(settings, "#editor-organization-new")
-    assert has_element?(settings, "main nav h2", "Организация")
+    assert has_element?(settings, "main nav h2", "Компания")
     profile_path = RitmicaWeb.NetworkWorkspace.path(s.org.id, "settings/profile", branch.id)
 
     assert {:ok, profile, _} =
              settings
              |> element(
                "main nav a[href='#{profile_path}']",
-               "Профиль организации"
+               "Профиль компании"
              )
              |> render_click()
              |> follow_redirect(conn)
@@ -222,7 +222,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     refute has_element?(crm, "article a", "Выданные абонементы")
     assert has_element?(crm, "main a", "Баланс клиента")
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
-    assert {:error, {:live_redirect, %{to: "/admin"}}} = live(conn, path)
+    assert {:error, {:live_redirect, %{to: "/panel"}}} = live(conn, path)
   end
 
   test "cash sale posts once and a gift issues a separate certificate without a cash entry" do
@@ -373,7 +373,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
                selection(s, moment(s, ~T[13:00:00]), trainer)
              ])
 
-    assert {:ok, pass_ui, _} = live(conn, "/admin/organizations/#{org}/visits/#{pass_visit}")
+    assert {:ok, pass_ui, _} = live(conn, "/panel/companies/#{org}/visits/#{pass_visit}")
     assert has_element?(pass_ui, ".saved-visit-switcher input[value=payment]")
     assert has_element?(pass_ui, "#visit-finance", "К оплате")
     desk = account("Restricted desk")
@@ -382,7 +382,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert {:ok, restricted, _} =
              live(
                staff_conn(desk, "no-finance@example.test"),
-               "/admin/organizations/#{org}/visits/#{pass_visit}"
+               "/panel/companies/#{org}/visits/#{pass_visit}"
              )
 
     assert has_element?(restricted, "#visit-sheet")
@@ -402,13 +402,13 @@ defmodule Ritmica.FinanceWorkplaceTest do
                combine: true
              })
 
-    assert {:ok, card_ui, _} = live(conn, "/admin/organizations/#{org}/visits/#{card_visit}")
+    assert {:ok, card_ui, _} = live(conn, "/panel/companies/#{org}/visits/#{card_visit}")
 
     assert card_ui
            |> form("#visit-finance-certificate", values: %{credit: "400,00"})
            |> render_submit() =~ "Зачёт сертификата"
 
-    journal = "/admin/organizations/#{org}/branches/#{branch}/journal?view=list&day=#{s.day}"
+    journal = "/panel/companies/#{org}/locations/#{branch}/journal?view=list&day=#{s.day}"
     assert {:ok, _, paid_html} = live(conn, journal <> "&payment_status=paid")
     assert paid_html =~ "/visits/#{pass_visit}"
     refute paid_html =~ "/visits/#{card_visit}"
@@ -528,7 +528,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert denied =~ "Нет доступа"
     refute denied =~ "Возврат на месте"
-    branch2 = add_branch(s, "Соседний филиал")
+    branch2 = add_branch(s, "Соседний локация")
     cash_path = FinanceLive.path(org, :cash, branch, %{"source" => "cash", "after" => cash.id})
     assert {:ok, ledger, _} = live(conn, cash_path)
     render_click(element(ledger, "#finance-row-#{refund.id}"))
@@ -546,11 +546,11 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert stores_html =~ "Проверить и сохранить"
 
     assert {:ok, _, old_page} =
-             live(operator_conn, "/operator/organizations/#{org}/payment-stores")
+             live(operator_conn, "/admin/companies/#{org}/payment-stores")
 
     refute old_page =~ "finance-register-store"
-    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, stores)
-    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(operator_conn, cash_path)
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = live(operator_conn, stores)
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = live(operator_conn, cash_path)
   end
 
   defmodule ShopInfo do

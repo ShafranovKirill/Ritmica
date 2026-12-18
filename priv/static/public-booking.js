@@ -546,7 +546,7 @@ import {positionMenu} from "./workplace/select-menu.js";
   function classicSelection(step) {
     const back = step === "options" ? classicWeek : calendarBack;
     const rows = [
-      branch && summaryRow("Филиал", [branch.name, branch.address].filter(Boolean).join(" · ")),
+      branch && summaryRow("Локация", [branch.name, branch.address].filter(Boolean).join(" · ")),
       service && step !== "service" && summaryRow("Услуга", serviceName(service),
         !locked.service_id && (() => classicServices(back)), "Изменить услугу"),
       performer && step !== "performer" && summaryRow("Специалист", performer.name,
@@ -571,7 +571,7 @@ import {positionMenu} from "./workplace/select-menu.js";
         node("p", {role: "status"}, [t("Расписание сейчас недоступно.")]), previous);
     }
 
-    show("branch", t("Выберите филиал"), rows.length ? rows.map(row =>
+    show("branch", t("Выберите локацию"), rows.length ? rows.map(row =>
       choice(row.name, row.address, "pin", () => {
         branch = row;
         date = today(row.time_zone);
@@ -890,7 +890,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       individualNext();
     };
     if (!rows.length) {
-      return show("branch", t("Выберите филиал"), node("p", {role: "status"},
+      return show("branch", t("Выберите локацию"), node("p", {role: "status"},
         [t("Сейчас нет услуг для онлайн-записи.")]), back);
     }
 
@@ -909,9 +909,9 @@ import {positionMenu} from "./workplace/select-menu.js";
       choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" "), "pin", () => select(row)));
     const map = hasMap && branchView === "map" && branchMap(rows, select, () => {
       toggleTo("list");
-      setStatus(t("Не удалось загрузить карту. Выберите филиал из списка."));
+      setStatus(t("Не удалось загрузить карту. Выберите локацию из списка."));
     });
-    show("branch", t("Выберите филиал"), [toggle, ...(map ? [map] : list)], back);
+    show("branch", t("Выберите локацию"), [toggle, ...(map ? [map] : list)], back);
   }
 
   function branchMap(rows, select, fallback) {
@@ -1159,7 +1159,7 @@ import {positionMenu} from "./workplace/select-menu.js";
       service: () => classicServices(classicHome),
       performer: () => classicPerformers(classicHome, !!service)
     }[step] || classicHome;
-    show("branch", t("Выберите филиал"), rows.map(row =>
+    show("branch", t("Выберите локацию"), rows.map(row =>
       choice(row.name, [row.address, row.time_zone].filter(Boolean).join(" "), "pin", () => {
         const changed = branch && branch.id !== row.id;
         if (branch?.id === row.id && step) return back();

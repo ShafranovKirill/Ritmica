@@ -86,7 +86,7 @@ defmodule RitmicaWeb.BranchPanelUI do
         <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" trigger_class="work-nav-item branch-panel-heading">
           <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="users-round" /></span><span class="work-nav-label">{gettext("Сотрудники")}</span></:title>
           <div class="work-nav-children">
-            <p :if={@panel.staff == []} class="branch-panel-empty">{gettext("В филиале пока нет сотрудников.")}</p>
+            <p :if={@panel.staff == []} class="branch-panel-empty">{gettext("В локации пока нет сотрудников.")}</p>
             <.link :for={person <- @panel.staff} class="branch-panel-person"
               navigate={@panel.staff_journal <> "?" <> URI.encode_query(%{"view" => "week", "staff" => person.id})}>{person.name}</.link>
           </div>

@@ -1,5 +1,5 @@
 <div class="admin-stack">
-  <p :if={@data.content.performers == []} class="work-empty">{gettext("В филиале пока нет сотрудников для расчёта.")}</p>
+  <p :if={@data.content.performers == []} class="work-empty">{gettext("В локации пока нет сотрудников для расчёта.")}</p>
   <form :if={@data.content.performers != []} id="payroll-calculation" phx-change="edit-payroll"
     phx-submit="calculate" class="payroll-workspace">
     <% draft = calculation_draft(@state, @data.filters) %>

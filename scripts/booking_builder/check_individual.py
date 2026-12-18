@@ -19,7 +19,7 @@ address = urlparse(args.origin)
 if address.scheme != "http" or address.hostname not in {"127.0.0.1", "localhost"}:
     parser.error("Use a local acceptance server.")
 data = json.loads((args.work / "fixture.json").read_text())
-editor = args.origin + f"/admin/organizations/{data['org']}/online-booking"
+editor = args.origin + f"/panel/companies/{data['org']}/online-booking"
 public = args.origin + f"/public/{data['slug']}/f/"
 
 
@@ -54,7 +54,7 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(str(error)))
     mail = args.work / "owner-code"
     mail.unlink(missing_ok=True)
-    page.goto(args.origin + "/admin/register")
+    page.goto(args.origin + "/panel/register")
     page.get_by_label("Почта").fill("stage5-owner@example.test")
     button(page, "Получить код").click()
     expect(page.get_by_label("Код подтверждения")).to_be_visible()
@@ -65,7 +65,7 @@ with sync_playwright() as playwright:
     page.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
     page.get_by_role("button", name="Далее", exact=True).click()
     page.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
-    page.locator("form[action='/admin/verify'] button").first.click()
+    page.locator("form[action='/panel/verify'] button").first.click()
 
     page.goto(editor + f"?form={data['form']}")
     expect(page.locator(".phx-connected")).to_be_visible()

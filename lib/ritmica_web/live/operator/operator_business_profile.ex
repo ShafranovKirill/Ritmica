@@ -7,11 +7,11 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
   def mode_options,
     do: [
       {gettext("Мастер · Работаю один, открываю время сам"), "master"},
-      {gettext("Организация · Команда, расписание по сменам"), "pro"}
+      {gettext("Компания · Команда, расписание по сменам"), "pro"}
     ]
 
   def mode_label(:master), do: gettext("Мастер")
-  def mode_label(:pro), do: gettext("Организация")
+  def mode_label(:pro), do: gettext("Компания")
 
   @impl true
   def mount(socket),
@@ -127,18 +127,18 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
     <section id={@id} class="admin-stack admin-editor">
       <p :if={@error} class="work-alert" role="alert">{@error}</p>
       <form id="operator-business-profile" phx-change="change" phx-submit="save" phx-target={@myself} class="work-card admin-card admin-stack" novalidate>
-        <h2>{if @data.organization.mode == :master, do: gettext("Данные мастера"), else: gettext("Данные организации")}</h2>
-        <AdminFields.field name="name" label={if @data.organization.mode == :master, do: gettext("Название кабинета мастера"), else: gettext("Название организации")} required value={@values["name"]} error={@errors["name"]} />
+        <h2>{if @data.organization.mode == :master, do: gettext("Данные мастера"), else: gettext("Данные компании")}</h2>
+        <AdminFields.field name="name" label={if @data.organization.mode == :master, do: gettext("Название кабинета мастера"), else: gettext("Название компании")} required value={@values["name"]} error={@errors["name"]} />
         <div class="staff-editor-fields operator-profile-contacts">
           <div>
             <AdminFields.field name="phone" type="tel" label={gettext("Рабочий телефон")} value={@values["phone"]} error={@errors["phone"]} />
           </div>
           <div>
-            <AdminFields.field name="email" type="email" label={if @data.organization.mode == :master, do: gettext("Контактная почта мастера"), else: gettext("Контактная почта организации")} value={@values["email"]} error={@errors["email"]} />
+            <AdminFields.field name="email" type="email" label={if @data.organization.mode == :master, do: gettext("Контактная почта мастера"), else: gettext("Контактная почта компании")} value={@values["email"]} error={@errors["email"]} />
           </div>
         </div>
         <.live_component :if={@profile.setup_owner_id && @data.organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="operator-master-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
-        <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={if @data.organization.mode == :master, do: gettext("Логотип мастера"), else: gettext("Логотип организации")} width="80" />
+        <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={if @data.organization.mode == :master, do: gettext("Логотип мастера"), else: gettext("Логотип компании")} width="80" />
         <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.logo} class="work-sr-only" /></SaladUI.Label.label>
         <div :for={entry <- @uploads.logo.entries} class="admin-actions"><.live_img_preview :if={entry.valid?} entry={entry} width="80" /><p :if={!entry.valid?} role="alert">{gettext("Выберите PNG, JPEG или WebP до 5 МБ.")}</p><SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="cancel-logo" phx-target={@myself} phx-value-ref={entry.ref}>{gettext("Убрать файл")}</SaladUI.Button.button></div>
         <p :if={@errors["logo_url"]} role="alert">{@errors["logo_url"]}</p>

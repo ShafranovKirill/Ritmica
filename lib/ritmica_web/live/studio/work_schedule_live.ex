@@ -193,7 +193,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           data: nil,
           error:
             gettext(
-              "Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."
+              "Для работы нужна активная карточка сотрудника в доступной вам локации. Обратитесь к владельцу компании."
             )
         )
 
@@ -542,7 +542,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
       end)
       |> URI.encode_query()
 
-    base = "/admin/organizations/#{data.org.id}/branches/#{data.branch.id}/work-schedule"
+    base = "/panel/companies/#{data.org.id}/locations/#{data.branch.id}/work-schedule"
     if query == "", do: base, else: base <> "?" <> query
   end
 
@@ -725,7 +725,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   defp profile_path(data, person),
-    do: "/admin/organizations/#{data.org.id}/branches/#{data.branch.id}/staff/#{person.id}"
+    do: "/panel/companies/#{data.org.id}/locations/#{data.branch.id}/staff/#{person.id}"
 
   defp staff_selection(%{filters: %{staff: []}}), do: gettext("Все сотрудники")
 

@@ -10,17 +10,17 @@ defmodule Ritmica.MasterProAcceptanceTest do
 
   defp setup_business(mode) do
     op = operator()
-    attrs = %{"mode" => mode, "email" => "acceptance@example.test", "name" => "Организация"}
+    attrs = %{"mode" => mode, "email" => "acceptance@example.test", "name" => "Компания"}
     {:ok, id} = OwnerSetup.provision(op.id, "acceptance", attrs, "Acceptance-test-1234")
     actor = Repo.get!(OwnerSetup, id).setup_owner_id
 
     {:ok, _} =
-      OwnerSetup.finish(actor, id, 2, %{"name" => "Организация", "owner_kind" => "individual"})
+      OwnerSetup.finish(actor, id, 2, %{"name" => "Компания", "owner_kind" => "individual"})
 
     if mode == "pro" do
       {:ok, _} =
         Organizations.create_branch(actor, id, %{
-          name: "Филиал",
+          name: "Локация",
           address: "Садовая 1",
           time_zone: "Asia/Yekaterinburg"
         })

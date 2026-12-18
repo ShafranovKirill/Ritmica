@@ -15,7 +15,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     s = studio("missing-parent")
     org = s.org.id
     conn = staff_conn(s.owner, "missing-parent@example.test")
-    source = "/admin/organizations/#{org}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    source = "/panel/companies/#{org}/locations/#{s.branch.id}/journal?day=#{s.day}"
     trail = EntityTrail.push(s.owner.id, org, source, %{})
     card = OperationsLive.path(org, :clients, s.branch.id, Map.put(trail, "client", 999_999_999))
     assert {:error, {:live_redirect, %{to: ^source}}} = live(conn, card)
@@ -78,7 +78,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
                OperationsLive.path(s.org.id, :clients, alternate.id, %{"client" => hidden.id})
              )
 
-    assert denied =~ "Выберите доступный филиал"
+    assert denied =~ "Выберите доступную локацию"
     refute denied =~ hidden.name
     refute denied =~ hidden.phone
 
@@ -543,14 +543,14 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert html =~ "Начать импорт"
 
     {:ok, _view, html} = live(conn, OperationsLive.path(s.org.id, :visit_exchange, other.id))
-    assert html =~ "Выберите доступный филиал."
+    assert html =~ "Выберите доступную локацию."
     refute html =~ "Начать импорт"
 
     assert {:error, :forbidden} =
              DataExchange.prepare_export(admin.id, s.org.id, s.branch.id, :customers)
 
     {:ok, export} = DataExchange.prepare_export(s.owner.id, s.org.id, s.branch.id, :customers)
-    assert conn |> get("/admin/organizations/#{s.org.id}/exports/#{export}") |> response(404)
+    assert conn |> get("/panel/companies/#{s.org.id}/exports/#{export}") |> response(404)
   end
 
   test "free-window preview rejects a selected time that was booked elsewhere" do

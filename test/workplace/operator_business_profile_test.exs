@@ -12,7 +12,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     test "operator provisions, completes and reopens #{@mode} business settings" do
       op = operator()
       conn = work_conn(op, "platform@example.test", "operator")
-      {:ok, view, _} = live(conn, "/operator?owner_setup=1")
+      {:ok, view, _} = live(conn, "/admin?owner_setup=1")
 
       {:error, {:live_redirect, %{to: path}}} =
         view
@@ -49,7 +49,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       p = Repo.get!(OwnerSetup, org)
       assert p.email == "office@example.test"
       assert p.setup_step == :complete
-      {:ok, party, _} = live(conn, "/operator/counterparties/#{p.counterparty_id}")
+      {:ok, party, _} = live(conn, "/admin/counterparties/#{p.counterparty_id}")
 
       refute has_element?(party, "#counterparty-form")
 
@@ -74,7 +74,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       }
 
       form(party, "#counterparty-form", basic) |> render_submit()
-      assert_patch(party, "/operator/counterparties/#{p.counterparty_id}?tab=data")
+      assert_patch(party, "/admin/counterparties/#{p.counterparty_id}?tab=data")
       assert has_element?(party, "#counterparty-drawer [data-toast-message]", "Сохранено.")
       refute has_element?(party, "#counterparty-form")
       assert has_element?(party, "#counterparty-drawer dd", "Де Соуза Анна Мария")
@@ -105,12 +105,12 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       )
       |> render_submit()
 
-      assert_patch(party, "/operator/counterparties/#{p.counterparty_id}?tab=business")
+      assert_patch(party, "/admin/counterparties/#{p.counterparty_id}?tab=business")
       assert has_element?(party, "#counterparty-drawer [data-toast-message]", "Сохранено.")
 
       assert has_element?(party, "#counterparty-drawer dd", "ООО Студия")
       refute has_element?(party, "#counterparty-form")
-      {:ok, reopened, _} = live(conn, "/operator/counterparties/#{p.counterparty_id}")
+      {:ok, reopened, _} = live(conn, "/admin/counterparties/#{p.counterparty_id}")
       assert has_element?(reopened, "#counterparty-drawer dd", "Де Соуза Анна Мария")
       refute has_element?(editor, "#operator-business-profile [name=mode]")
 
@@ -138,9 +138,9 @@ defmodule Ritmica.OperatorBusinessProfileTest do
         assert branches == []
       end
 
-      {:ok, overview, _} = live(conn, "/operator/organizations/#{org}")
-      {:ok, registry, _} = live(conn, "/operator")
-      label = if @mode == "master", do: "Мастер", else: "Организация"
+      {:ok, overview, _} = live(conn, "/admin/companies/#{org}")
+      {:ok, registry, _} = live(conn, "/admin")
+      label = if @mode == "master", do: "Мастер", else: "Компания"
       assert has_element?(overview, "#organization-profile .work-hint", label)
       assert has_element?(registry, "#org-#{org} a.table-entity-link", "Студия")
 
@@ -152,7 +152,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
 
       assert has_element?(
                registry,
-               "#settings-organization-#{org}[aria-label='Настройки организации «Студия»'][title='Настройки организации «Студия»']"
+               "#settings-organization-#{org}[aria-label='Настройки компании «Студия»'][title='Настройки компании «Студия»']"
              )
 
       refute has_element?(registry, "#org-#{org} td:nth-child(3)")
@@ -176,7 +176,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       assert has_element?(overview, ".admin-tabs a", "Сайт и запись")
 
       if @mode == "master" do
-        {:ok, bookmark, _} = live(conn, "/operator/organizations/#{org}?tab=new_branch")
+        {:ok, bookmark, _} = live(conn, "/admin/companies/#{org}?tab=new_branch")
         refute has_element?(bookmark, "#operator-create-branch")
         assert has_element?(bookmark, ".admin-tabs [aria-current=page]", "Основные данные")
       end
@@ -190,7 +190,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
   test "existing credentials grant access to two organizations from either card" do
     op = operator()
     conn = work_conn(op, "platform@example.test", "operator")
-    {:ok, new, _} = live(conn, "/operator/counterparties?new=1")
+    {:ok, new, _} = live(conn, "/admin/counterparties?new=1")
 
     form(new, "#counterparty-form", %{
       name: "Анна",
@@ -222,7 +222,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       )
 
     previous = Repo.get!(OwnerSetup, second).counterparty_id
-    {:ok, directory, _} = live(conn, "/operator/counterparties")
+    {:ok, directory, _} = live(conn, "/admin/counterparties")
     assert has_element?(directory, "#counterparty-#{id} td", "Первая")
     refute has_element?(directory, "#counterparty-#{id} td", "Физлицо")
     refute has_element?(directory, "#counterparty-#{id} td", "existing@example.test")
@@ -241,7 +241,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
 
     refute has_element?(party, "#counterparty-form")
     assert has_element?(party, "#operator-counterparties")
-    party |> element("#counterparty-drawer .detail-tabs a", "Организации") |> render_click()
+    party |> element("#counterparty-drawer .detail-tabs a", "Компании") |> render_click()
     refute has_element?(party, "#counterparty-form")
     party |> element("#add-organization") |> render_click()
 
@@ -254,7 +254,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     assert has_element?(
              party,
              "#counterparty-drawer [data-toast-message]",
-             "Организация добавлена."
+             "Компания добавлена."
            )
 
     assert has_element?(party, ".admin-row", "Вторая")
@@ -263,13 +263,13 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     assert {:ok, orgs} = Ritmica.Organizations.list_for_account(id)
     assert Enum.sort(Enum.map(orgs, & &1.id)) == Enum.sort([first, second])
     assert {:ok, [_]} = Ritmica.Organizations.list_for_account(previous)
-    {:ok, org, _} = live(conn, "/operator/organizations/#{second}?tab=owners")
+    {:ok, org, _} = live(conn, "/admin/companies/#{second}?tab=owners")
     assert has_element?(org, ".admin-tabs a[aria-current=page]", "Владельцы")
 
     {:ok, first_view, _} =
       org
       |> render_change("switch-organization", %{"organization" => to_string(first)})
-      |> follow_redirect(conn, "/operator/organizations/#{first}?tab=owners")
+      |> follow_redirect(conn, "/admin/companies/#{first}?tab=owners")
 
     assert has_element?(first_view, "h1", "Первая")
 
@@ -283,7 +283,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     {:ok, org, _} =
       first_view
       |> render_change("switch-organization", %{"organization" => to_string(second)})
-      |> follow_redirect(conn, "/operator/organizations/#{second}?tab=owners")
+      |> follow_redirect(conn, "/admin/companies/#{second}?tab=owners")
 
     assert has_element?(org, "h1", "Вторая")
     assert Repo.get!(OwnerSetup, second).counterparty_id == previous
@@ -325,8 +325,8 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       end
 
     selected = List.last(parties)
-    list_path = "/operator/counterparties?page=2"
-    path = "/operator/counterparties/#{selected.id}?page=2"
+    list_path = "/admin/counterparties?page=2"
+    path = "/admin/counterparties/#{selected.id}?page=2"
     {:ok, view, _} = live(conn, list_path)
     refute has_element?(view, "#counterparty-drawer")
     assert has_element?(view, "#operator-counterparties tbody tr", selected.name)
@@ -350,24 +350,24 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     assert_patch(view, list_path)
     refute has_element?(view, "#counterparty-drawer")
 
-    {:ok, bookmark, _} = live(conn, "/operator/counterparties/#{selected.id}")
+    {:ok, bookmark, _} = live(conn, "/admin/counterparties/#{selected.id}")
     refute has_element?(bookmark, "#open-counterparty-#{selected.id}")
     assert has_element?(bookmark, "#counterparty-drawer[data-return-focus-fallback='new-party']")
     assert has_element?(bookmark, "#counterparty-drawer dd", selected.name)
     refute has_element?(bookmark, "#counterparty-form")
     bookmark |> element("#counterparty-drawer [data-group-close]") |> render_click()
-    assert_patch(bookmark, "/operator/counterparties")
+    assert_patch(bookmark, "/admin/counterparties")
 
     for query <- ["page[]=2", "page[x]=2"] do
-      {:ok, malformed, _} = live(conn, "/operator/counterparties?#{query}")
-      assert has_element?(malformed, "#new-party[href='/operator/counterparties?new=1']")
+      {:ok, malformed, _} = live(conn, "/admin/counterparties?#{query}")
+      assert has_element?(malformed, "#new-party[href='/admin/counterparties?new=1']")
 
       {:ok, malformed_bookmark, _} =
-        live(conn, "/operator/counterparties/#{selected.id}?#{query}")
+        live(conn, "/admin/counterparties/#{selected.id}?#{query}")
 
       assert has_element?(
                malformed_bookmark,
-               "#counterparty-drawer [data-group-close][href='/operator/counterparties']"
+               "#counterparty-drawer [data-group-close][href='/admin/counterparties']"
              )
     end
   end
@@ -401,7 +401,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
 
     {:ok, _} = Ritmica.Counterparties.assign_owner(op.id, org_id, first.id)
 
-    {:ok, directory, _} = live(conn, "/operator/counterparties")
+    {:ok, directory, _} = live(conn, "/admin/counterparties")
     assert has_element?(directory, "#operator-counterparties th", "Действия")
     refute has_element?(directory, "#operator-counterparties th", "Статус")
 

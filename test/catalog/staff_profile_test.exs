@@ -29,7 +29,7 @@ defmodule Ritmica.StaffProfileTest do
     conn = staff_conn(studio.owner, "profile@example.test")
 
     path =
-      "/admin/organizations/#{studio.org.id}/network/team/#{person.id}?branch=#{studio.branch.id}"
+      "/panel/companies/#{studio.org.id}/network/team/#{person.id}?branch=#{studio.branch.id}"
 
     assert {:ok, view, _} = live(conn, path)
     assert has_element?(view, "main", studio.branch.name)
@@ -65,7 +65,7 @@ defmodule Ritmica.StaffProfileTest do
       })
 
     conn = staff_conn(studio.owner, "profile-bio@example.test")
-    path = "/admin/organizations/#{studio.org.id}/network/team/#{person.id}"
+    path = "/panel/companies/#{studio.org.id}/network/team/#{person.id}"
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, ".staff-extra dd", "Тренер")
     assert has_element?(view, ".staff-extra dd", "Пилатес")
@@ -109,14 +109,14 @@ defmodule Ritmica.StaffProfileTest do
                {:performer, person.id}
              )
 
-    path = "/admin/organizations/#{studio.org.id}/network/team"
+    path = "/panel/companies/#{studio.org.id}/network/team"
     assert {:ok, archived, _} = live(conn, "#{path}/#{person.id}")
     assert has_element?(archived, ".staff-profile-header", "Уволен")
     assert has_element?(archived, ".staff-profile-tabs a", "Записи")
     refute has_element?(archived, ".staff-profile-tabs a", "Расписание")
     member = grant(studio.owner, studio.org, account("Участник"), :admin, [studio.branch])
     assert {:ok, member_view, _} = live(conn, "#{path}/members/#{member.id}")
-    assert has_element?(member_view, ".staff-profile-header", "Управляющий")
+    assert has_element?(member_view, ".staff-profile-header", "Администратор")
     assert has_element?(member_view, "main", studio.branch.name)
 
     for {label, index} <-
@@ -125,7 +125,7 @@ defmodule Ritmica.StaffProfileTest do
               "Имя сотрудника",
               "Должность",
               "Роль в кабинете",
-              "Филиалы",
+              "Локации",
               "Специализация",
               "Описание для онлайн-записи"
             ],
@@ -146,7 +146,7 @@ defmodule Ritmica.StaffProfileTest do
     person = performer(studio, "Галина")
     member = grant(studio.owner, studio.org, account("Специалист"), :admin, [studio.branch])
     conn = staff_conn(studio.owner, "assign-role@example.test")
-    path = "/admin/organizations/#{studio.org.id}/network/team"
+    path = "/panel/companies/#{studio.org.id}/network/team"
 
     {:ok, settings} = Ritmica.Identity.role_settings(studio.org.created_by_id, studio.org.id)
 
@@ -182,14 +182,14 @@ defmodule Ritmica.StaffProfileTest do
     admin = account("Administrator")
     grant(studio.owner, studio.org, admin, :admin, [studio.branch])
     conn = staff_conn(admin, "profile-admin@example.test")
-    path = "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}/staff/#{person.id}"
+    path = "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/staff/#{person.id}"
 
     assert {:ok, _, html} = live(conn, path)
     assert html =~ "Анна Демо"
     refute html =~ "staff-profile-form"
 
     assert {:ok, denied, _} =
-             live(conn, "/admin/organizations/#{studio.org.id}/network/team/#{person.id}")
+             live(conn, "/panel/companies/#{studio.org.id}/network/team/#{person.id}")
 
     assert has_element?(denied, "[role=alert]", "Сотрудник недоступен")
 

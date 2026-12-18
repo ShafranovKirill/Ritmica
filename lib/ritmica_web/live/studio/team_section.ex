@@ -181,9 +181,12 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
   embed_templates("roles.html")
 
-  defp role_description(:owner), do: gettext("Полный доступ к организации и управлению правами.")
-  defp role_description(:admin), do: gettext("Управление работой назначенных филиалов.")
-  defp role_description(:reception), do: gettext("Работа с клиентами, записями и расписанием.")
+  defp role_description(:owner), do: gettext("Полный доступ к компании и управлению правами.")
+  defp role_description(:admin), do: gettext("Управление работой назначенных локаций.")
+
+  defp role_description(:reception),
+    do: gettext("Профиль администратора для работы с клиентами, записями и расписанием.")
+
   defp role_description(:performer), do: gettext("Работа со своими визитами и занятиями.")
 
   defp role_template(value) do
@@ -300,7 +303,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   def revoke_access(assigns) do
     ~H"""
     <.editor :if={@member.account_id != @context.actor} :let={_} id={"revoke-member-#{@member.id}"} context={@context} track_changes={false} danger save={fn _,org -> Identity.revoke_member(@context.actor,org.id,@member.account_id) end} button={gettext("Отозвать доступ")}>
-      <p>{gettext("Отзыв закроет сотруднику доступ к организации.")}</p>
+      <p>{gettext("Отзыв закроет сотруднику доступ к компании.")}</p>
     </.editor>
     """
   end

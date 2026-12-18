@@ -20,7 +20,7 @@ defmodule RitmicaWeb.Router do
     plug(:put_root_layout, html: {RitmicaWeb.WorkplaceLayout, :root})
   end
 
-  scope "/admin", RitmicaWeb do
+  scope "/panel", RitmicaWeb do
     pipe_through(:workplace_browser)
     get("/sign-in", WorkplaceController, :sign_in)
     get("/register", WorkplaceController, :recover)
@@ -38,97 +38,93 @@ defmodule RitmicaWeb.Router do
     post("/invitation/dismiss", WorkplaceController, :dismiss_invitation)
 
     get(
-      "/organizations/:org/branches/:branch/staff/:id/avatar",
+      "/companies/:org/locations/:branch/staff/:id/avatar",
       WorkplaceController,
       :staff_avatar
     )
 
-    get("/organizations/:org/report-exports/:id", WorkplaceController, :report_download,
-      log: false
-    )
+    get("/companies/:org/report-exports/:id", WorkplaceController, :report_download, log: false)
 
-    get("/organizations/:org/exports/:id", WorkplaceController, :download, log: false)
+    get("/companies/:org/exports/:id", WorkplaceController, :download, log: false)
 
-    get("/organizations/:org/network/:kind/export", WorkplaceController, :network_export,
-      log: false
-    )
+    get("/companies/:org/network/:kind/export", WorkplaceController, :network_export, log: false)
 
-    get("/organizations/:org/booking-preview/:form", BookingPreviewController, :show)
-    get("/organizations/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
+    get("/companies/:org/booking-preview/:form", BookingPreviewController, :show)
+    get("/companies/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
 
     get(
-      "/organizations/:org/booking-preview/:form/availability",
+      "/companies/:org/booking-preview/:form/availability",
       BookingPreviewController,
       :availability
     )
 
-    get("/organizations/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
+    get("/companies/:org/booking-media/:form/:asset/:size", BookingPreviewController, :media)
 
     live_session :staff, on_mount: {RitmicaWeb.WorkplaceAuth, :staff} do
       live("/", WorkplacePickerLive, :entry)
-      live("/organizations/:org", WorkplacePickerLive, :branches)
-      live("/organizations/:org/network", StudioLive, :network_entry)
-      live("/organizations/:org/network/overview", ReportsLive, :network_overview)
-      live("/organizations/:org/network/analytics/network", ReportsLive, :network_analytics)
-      live("/organizations/:org/network/analytics/staff", ReportsLive, :staff_analytics)
-      live("/organizations/:org/network/records", NetworkRecordsLive, :records)
-      live("/organizations/:org/network/customers", NetworkRecordsLive, :customers)
-      live("/organizations/:org/network/customer-history", NetworkRecordsLive, :customer_history)
-      live("/organizations/:org/network/branches", StudioLive, :network_branches)
-      live("/organizations/:org/network/settings/payments", StoresLive, :stores)
-      live("/organizations/:org/network/advertising/:section", GrowthLive, :advertising)
-      live("/organizations/:org/network/channels/site", StudioLive, :channel_site)
-      live("/organizations/:org/network/channels/app", StudioLive, :channel_app)
-      live("/organizations/:org/network/settings/profile", StudioLive, :network_profile)
-      live("/organizations/:org/network/settings", StudioLive, :network_settings)
+      live("/companies/:org", WorkplacePickerLive, :branches)
+      live("/companies/:org/network", StudioLive, :network_entry)
+      live("/companies/:org/network/overview", ReportsLive, :network_overview)
+      live("/companies/:org/network/analytics/network", ReportsLive, :network_analytics)
+      live("/companies/:org/network/analytics/staff", ReportsLive, :staff_analytics)
+      live("/companies/:org/network/records", NetworkRecordsLive, :records)
+      live("/companies/:org/network/customers", NetworkRecordsLive, :customers)
+      live("/companies/:org/network/customer-history", NetworkRecordsLive, :customer_history)
+      live("/companies/:org/network/locations", StudioLive, :network_branches)
+      live("/companies/:org/network/settings/payments", StoresLive, :stores)
+      live("/companies/:org/network/advertising/:section", GrowthLive, :advertising)
+      live("/companies/:org/network/channels/site", StudioLive, :channel_site)
+      live("/companies/:org/network/channels/app", StudioLive, :channel_app)
+      live("/companies/:org/network/settings/profile", StudioLive, :network_profile)
+      live("/companies/:org/network/settings", StudioLive, :network_settings)
 
       live(
-        "/organizations/:org/network/services/categories",
+        "/companies/:org/network/services/categories",
         StudioLive,
         :network_service_categories
       )
 
-      live("/organizations/:org/network/services", StudioLive, :network_services)
-      live("/organizations/:org/network/team", StudioLive, :network_team)
-      live("/organizations/:org/network/team/roles", StudioLive, :network_roles)
-      live("/organizations/:org/network/team/members/:member", StaffProfileLive, :network_member)
-      live("/organizations/:org/network/team/:performer", StaffProfileLive, :network_profile)
-      live("/organizations/:org/network/payments", StudioLive, :network_payments)
-      live("/organizations/:org/network/payroll_rules", PayrollLive, :payroll_rules)
-      live("/organizations/:org/network/loyalty/promotions", StudioLive, :network_promotions)
-      live("/organizations/:org/network/loyalty/:kind", FinanceLive, :network_catalog)
-      live("/organizations/:org/loyalty", LoyaltyLive, :index)
-      live("/organizations/:org/crm/:section", GrowthLive, :crm)
-      live("/organizations/:org/advertising/:section", GrowthLive, :advertising)
-      live("/organizations/:org/reports/payroll_calculation", PayrollLive, :payroll_calculation)
-      live("/organizations/:org/reports/payroll_rules", PayrollLive, :payroll_rules)
-      live("/organizations/:org/reports/payroll_history", PayrollLive, :payroll_history)
-      live("/organizations/:org/reports/:section", ReportsLive, :reports)
-      live("/organizations/:org/finance/:section", FinanceLive, :finance)
-      live("/organizations/:id/online-booking/release", SiteLive, :release)
-      live("/organizations/:org/online-booking/availability", StudioLive, :online_availability)
-      live("/organizations/:org/online-booking", PublicationLive, :staff)
-      live("/organizations/:org/settings", StudioLive, :settings_index)
-      live("/organizations/:org/settings/service", OperationsLive, :settings_service)
-      live("/organizations/:org/settings/:section", StudioLive, :settings)
-      live("/organizations/:org/operations/:section", OperationsLive, :operations)
-      live("/organizations/:org/branches/:branch/staff/:performer", StaffProfileLive, :profile)
-      live("/organizations/:org/branches/:branch/work-schedule", WorkScheduleLive, :work_schedule)
-      live("/organizations/:org/branches/:branch/groups", GroupsLive, :groups)
+      live("/companies/:org/network/services", StudioLive, :network_services)
+      live("/companies/:org/network/team", StudioLive, :network_team)
+      live("/companies/:org/network/team/roles", StudioLive, :network_roles)
+      live("/companies/:org/network/team/members/:member", StaffProfileLive, :network_member)
+      live("/companies/:org/network/team/:performer", StaffProfileLive, :network_profile)
+      live("/companies/:org/network/payments", StudioLive, :network_payments)
+      live("/companies/:org/network/payroll_rules", PayrollLive, :payroll_rules)
+      live("/companies/:org/network/loyalty/promotions", StudioLive, :network_promotions)
+      live("/companies/:org/network/loyalty/:kind", FinanceLive, :network_catalog)
+      live("/companies/:org/loyalty", LoyaltyLive, :index)
+      live("/companies/:org/crm/:section", GrowthLive, :crm)
+      live("/companies/:org/advertising/:section", GrowthLive, :advertising)
+      live("/companies/:org/reports/payroll_calculation", PayrollLive, :payroll_calculation)
+      live("/companies/:org/reports/payroll_rules", PayrollLive, :payroll_rules)
+      live("/companies/:org/reports/payroll_history", PayrollLive, :payroll_history)
+      live("/companies/:org/reports/:section", ReportsLive, :reports)
+      live("/companies/:org/finance/:section", FinanceLive, :finance)
+      live("/companies/:id/online-booking/release", SiteLive, :release)
+      live("/companies/:org/online-booking/availability", StudioLive, :online_availability)
+      live("/companies/:org/online-booking", PublicationLive, :staff)
+      live("/companies/:org/settings", StudioLive, :settings_index)
+      live("/companies/:org/settings/service", OperationsLive, :settings_service)
+      live("/companies/:org/settings/:section", StudioLive, :settings)
+      live("/companies/:org/operations/:section", OperationsLive, :operations)
+      live("/companies/:org/locations/:branch/staff/:performer", StaffProfileLive, :profile)
+      live("/companies/:org/locations/:branch/work-schedule", WorkScheduleLive, :work_schedule)
+      live("/companies/:org/locations/:branch/groups", GroupsLive, :groups)
 
       live(
-        "/organizations/:org/branches/:branch/personal-schedule",
+        "/companies/:org/locations/:branch/personal-schedule",
         GroupsLive,
         :personal_schedule
       )
 
-      live("/organizations/:org/branches/:branch/journal", WorkplaceLive, :journal)
-      live("/organizations/:org/branches/:branch/day-overview", DayOverviewLive, :overview)
-      live("/organizations/:org/visits/:id", WorkplaceLive, :visit)
+      live("/companies/:org/locations/:branch/journal", WorkplaceLive, :journal)
+      live("/companies/:org/locations/:branch/day-overview", DayOverviewLive, :overview)
+      live("/companies/:org/visits/:id", WorkplaceLive, :visit)
     end
   end
 
-  scope "/operator", RitmicaWeb do
+  scope "/admin", RitmicaWeb do
     pipe_through(:workplace_browser)
     get("/sign-in", WorkplaceController, :sign_in)
     get("/register", WorkplaceController, :recover)
@@ -140,7 +136,7 @@ defmodule RitmicaWeb.Router do
     post("/language", WorkplaceController, :language)
     post("/sign-out", WorkplaceController, :sign_out)
 
-    post("/organizations/:org/enter", WorkplaceController, :enter_organization)
+    post("/companies/:org/enter", WorkplaceController, :enter_organization)
     post("/return", WorkplaceController, :leave_organization)
 
     live_session :operator, on_mount: {RitmicaWeb.WorkplaceAuth, :operator} do
@@ -149,11 +145,21 @@ defmodule RitmicaWeb.Router do
       live("/counterparties/:id", OperatorLive, :counterparty)
       live("/integrations", OperatorLive, :integrations)
       live("/drafts/:id", OperatorLive, :draft)
-      live("/organizations/:id", OperatorLive, :organization)
-      live("/organizations/:id/payment-stores", OperatorLive, :organization)
-      live("/organizations/:id/site", OperatorLive, :organization)
-      live("/organizations/:id/site/editor", OperatorLive, :organization)
+      live("/companies/:id", OperatorLive, :organization)
+      live("/companies/:id/payment-stores", OperatorLive, :organization)
+      live("/companies/:id/site", OperatorLive, :organization)
+      live("/companies/:id/site/editor", OperatorLive, :organization)
     end
+  end
+
+  # Old GET links whose paths do not overlap platform administration.
+  scope "/", RitmicaWeb do
+    pipe_through(:workplace_browser)
+    get("/operator", WorkplaceController, :legacy_admin, log: false)
+    get("/operator/*path", WorkplaceController, :legacy_admin, log: false)
+    get("/admin/organizations/*path", WorkplaceController, :legacy_panel, log: false)
+    get("/admin/invite", WorkplaceController, :legacy_panel, log: false)
+    get("/admin/initial-password", WorkplaceController, :legacy_panel, log: false)
   end
 
   get(
@@ -182,6 +188,7 @@ defmodule RitmicaWeb.Router do
         "/form",
         "/public/:slug/f/:form_slug",
         "/f/:form_slug",
+        "/_ritmica_public_location/:branch_path",
         "/:branch_path"
       ],
       prefix <- [base <> "/l/:booking_link", base] do

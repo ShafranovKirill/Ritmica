@@ -53,15 +53,15 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   def sidebar_contents(assigns) do
     assigns =
       assigns
-      |> assign(:home, if(assigns.operator, do: "/operator", else: "/admin"))
+      |> assign(:home, if(assigns.operator, do: "/admin", else: "/panel"))
       |> assign(
         :workspace_name,
         if(assigns.network && assigns.organization,
-          do: gettext("Организация, %{name}", name: assigns.organization.name),
+          do: gettext("Компания, %{name}", name: assigns.organization.name),
           else:
             if(assigns.branch,
-              do: gettext("Филиал, %{name}", name: assigns.branch.name),
-              else: gettext("Выбор филиала")
+              do: gettext("Локация, %{name}", name: assigns.branch.name),
+              else: gettext("Выбор локации")
             )
         )
       )
@@ -108,30 +108,30 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </SaladUI.Button.button>
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
-        aria-label={gettext("Организации и филиалы")}>
+        aria-label={gettext("Компании и локации")}>
         <div data-workspace-panel="branches">
           <div class="work-organization-summary">
             <h2 class="work-organization-name">{@organization.name}</h2>
             <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
-              data-workspace-show="organizations" aria-label={gettext("Сменить организацию")}>
+              data-workspace-show="organizations" aria-label={gettext("Сменить компанию")}>
               <.icon name="refresh-cw" /><span>{gettext("Сменить")}</span>
             </SaladUI.Button.button>
           </div>
           <div class="work-branch-group">
             <div :if={Map.get(@organization,:mode) != :master} class="work-branch-heading">
-              <h2>{gettext("Филиалы")}</h2>
+              <h2>{gettext("Локации")}</h2>
               <.link :if={Ritmica.Permissions.available?(@organization, :manage_branches)} id="sidebar-add-branch"
-                data-visit-exit aria-haspopup="dialog" aria-label={gettext("Добавить филиал")}
+                data-visit-exit aria-haspopup="dialog" aria-label={gettext("Добавить локацию")}
                 navigate={StudioLive.network_path(@organization.id, @branch && @branch.id, %{"add_branch" => "1", "branch_trigger" => "sidebar"})}>
                 <span aria-hidden="true">+</span>{gettext("Добавить")}
               </.link>
             </div>
-            <nav aria-label={if Map.get(@organization,:mode) == :master, do: gettext("Рабочий кабинет"), else: gettext("Филиалы")}>
+            <nav aria-label={if Map.get(@organization,:mode) == :master, do: gettext("Панель управления"), else: gettext("Локации")}>
               <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id, @journal_context)} navigate={target}
                 data-visit-exit
                 data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
-                <span>{if Map.get(@organization,:mode) == :master, do: gettext("Рабочий кабинет"), else: item.name}</span>
+                <span>{if Map.get(@organization,:mode) == :master, do: gettext("Панель управления"), else: item.name}</span>
                 <span :if={!@network && @branch && @branch.id == item.id} aria-hidden="true">✓</span>
               </.link>
             </nav>
@@ -139,12 +139,12 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </div>
         <div :if={@choices.others != []} class="work-branch-group" data-workspace-panel="organizations" hidden>
           <div class="work-branch-heading">
-            <h2>{gettext("Организации")}</h2>
+            <h2>{gettext("Компании")}</h2>
             <button type="button" data-workspace-show="branches">
               <.icon name="arrow-left" />{gettext("Назад")}
             </button>
           </div>
-          <nav aria-label={gettext("Организации")}>
+          <nav aria-label={gettext("Компании")}>
             <button type="button" class="work-nav-item" data-workspace-show="branches"
               data-workspace-organization={@organization.id} aria-current="true">
               <span>{@organization.name}</span><span aria-hidden="true">✓</span>
@@ -158,9 +158,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </.link>
           </nav>
         </div>
-        <form :if={@operator_visit} action="/operator/return" method="post" class="work-operator-return">
+        <form :if={@operator_visit} action="/admin/return" method="post" class="work-operator-return">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Панель администратора Ritmica")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Панель администратора платформы")}</SaladUI.Button.button>
         </form>
       </div>
       <div class="work-sidebar-scroll">
@@ -295,7 +295,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     reports =
       if NetworkWorkspace.reports?(org),
         do: [
-          {"network_analytics", gettext("Аналитика организации"),
+          {"network_analytics", gettext("Аналитика компании"),
            NetworkWorkspace.path(org.id, :network_analytics, branch.id)},
           {"staff_analytics", gettext("Аналитика сотрудников"),
            NetworkWorkspace.path(org.id, :staff_analytics, branch.id)}
@@ -372,7 +372,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   end
 
   defp organization_target(org, [branch | _]),
-    do: WorkplaceScope.branch_entry_path(org, branch.id) || "/admin/organizations/#{org.id}"
+    do: WorkplaceScope.branch_entry_path(org, branch.id) || "/panel/companies/#{org.id}"
 
   defp organization_target(%{role: :owner} = org, []),
     do: NetworkWorkspace.landing(org, nil)

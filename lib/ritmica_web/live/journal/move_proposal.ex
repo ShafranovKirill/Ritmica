@@ -20,7 +20,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
           preview_booking_drop(assigns, raw, performer, wall, target)
       end
     else
-      _ -> {:error, gettext("Выберите доступное пространство филиала.")}
+      _ -> {:error, gettext("Выберите доступное пространство локации.")}
     end
   end
 

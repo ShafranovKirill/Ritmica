@@ -43,7 +43,7 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
     <%= for {provider, title, _logo, description} <- @providers, @params["configure"] == provider do %>
       <RitmicaWeb.EntityDrawer.drawer id={"integration-drawer-" <> provider} trigger={"configure-" <> provider}
         actor={@actor} token={@token} target={nil} title={title} caption={gettext("Интеграция")}
-        close="/operator/integrations" tab={tab(@params)}
+        close="/admin/integrations" tab={tab(@params)}
         tabs={[{"status", gettext("Состояние")}, {"settings", gettext("Настройки")}]}
         path={fn tab -> path(provider, tab) end}>
         <:summary>
@@ -153,7 +153,7 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
   def tab(_), do: "settings"
 
   defp path(provider, tab),
-    do: "/operator/integrations?" <> URI.encode_query(%{configure: provider, tab: tab})
+    do: "/admin/integrations?" <> URI.encode_query(%{configure: provider, tab: tab})
 
   defp checked_at(%{checked_at: %DateTime{} = time}),
     do: RitmicaWeb.Values.local(time, "Europe/Moscow", "%d.%m.%Y %H:%M:%S") <> " МСК"

@@ -16,21 +16,21 @@
   </RitmicaWeb.FilterBar.form>
   <div class="admin-actions">
     <.link
-      navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/work-schedule?date=#{@data.day}"}
+      navigate={"/panel/companies/#{@data.org.id}/locations/#{@data.branch.id}/work-schedule?date=#{@data.day}"}
       class="work-inline-link"
     >
-      {gettext("График работы филиала")}
+      {gettext("График работы локации")}
     </.link>
     <.link
       :if={@data.performer}
-      navigate={"/admin/organizations/#{@data.org.id}/branches/#{@data.branch.id}/staff/#{@data.performer.id}"}
+      navigate={"/panel/companies/#{@data.org.id}/locations/#{@data.branch.id}/staff/#{@data.performer.id}"}
       class="work-inline-link"
     >
       {gettext("Карточка сотрудника")}
     </.link>
   </div>
   <p :if={!@data.performer} class="work-card admin-card">
-    {gettext("В филиале пока нет назначенных исполнителей.")}
+    {gettext("В локации пока нет назначенных исполнителей.")}
   </p>
 
   <div :if={@data.performer} class="admin-columns">
@@ -84,7 +84,7 @@
         :if={!Enum.any?(@data.offerings, &(&1.performer_id == @data.performer.id))}
         class="work-hint"
       >
-        {gettext("Сначала назначьте исполнителю услугу в этом филиале.")}
+        {gettext("Сначала назначьте исполнителю услугу в этой локации.")}
       </p>
       <form
         :if={Enum.any?(@data.offerings, &(&1.performer_id == @data.performer.id))}
@@ -139,7 +139,7 @@
     <div :if={@preview.summary["bookings"] != []} class="admin-actions">
       <.link
         :for={visit <- @preview.summary["bookings"]}
-        navigate={"/admin/organizations/#{@data.org.id}/visits/#{visit}?day=#{@data.day}"}
+        navigate={"/panel/companies/#{@data.org.id}/visits/#{visit}?day=#{@data.day}"}
         class="work-inline-link"
       >
         {gettext("Запись №")}{visit}
@@ -196,7 +196,7 @@
   <SaladUI.Card.card :if={@data.progress} class="work-card admin-card admin-stack">
     <h2>{gettext("Ход операции №")}{@data.progress.cancellation.id}</h2>
     <p>
-      {@data.progress.cancellation.day} {gettext(" Оператор №")}{@data.progress.cancellation.actor_id}
+      {@data.progress.cancellation.day} {gettext(" Инициатор №")}{@data.progress.cancellation.actor_id}
     </p>
     <p>
       {if @data.progress.cancellation.status == :done,

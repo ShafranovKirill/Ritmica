@@ -197,7 +197,7 @@ defmodule Ritmica.Spaces.Availability do
     reason =
       cond do
         is_nil(branch) ->
-          "Филиал недоступен"
+          "Локация недоступна"
 
         row.service_id not in Map.get(context.services, row.branch_id, []) or options == [] ->
           "Нет подходящих пространств для этой услуги"

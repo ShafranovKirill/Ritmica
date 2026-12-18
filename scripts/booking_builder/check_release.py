@@ -78,7 +78,7 @@ def config(view):
 
 
 def embed_code(page, form, mode):
-    page.goto(f"{platform}/admin/organizations/{org}/online-booking?form={form}&tab=links")
+    page.goto(f"{platform}/panel/companies/{org}/online-booking?form={form}&tab=links")
     expect(page.locator(".phx-connected")).to_be_visible()
     choose(page, "embed", mode)
     field = page.locator("#publication-code")
@@ -109,7 +109,7 @@ with sync_playwright() as playwright:
     )
     context.set_default_timeout(10000)
     studio = context.new_page()
-    sign_in(studio, "admin", "stage4-owner@example.test")
+    sign_in(studio, "panel", "stage4-owner@example.test")
     snippets = [
         embed_code(studio, classic["id"], "modal"),
         embed_code(studio, classes["id"], "modal"),
@@ -238,7 +238,7 @@ with sync_playwright() as playwright:
     expect(widget_body(parent, 0).locator("#public-booking")).to_have_count(0)
     expect(parent.get_by_role("link", name="Открыть форму записи").first).to_have_attribute("href", line + "/f/classic")
 
-    studio.goto(f"{platform}/admin/organizations/{org}/online-booking/release?form={classic['id']}")
+    studio.goto(f"{platform}/panel/companies/{org}/online-booking/release?form={classic['id']}")
     expect(studio.locator(".phx-connected")).to_be_visible()
     studio.locator(f"[phx-click=version-preview][phx-value-id='{classic['versions']['A']}']").click()
     studio.get_by_role("button", name="Вернуть эту версию").click()
@@ -255,8 +255,8 @@ with sync_playwright() as playwright:
     assert config(widget_body(parent, 0))["version"] == classic["versions"]["A"]
 
     operator = context.new_page()
-    sign_in(operator, "operator", "stage4-operator@example.test")
-    operator.goto(f"{platform}/operator/organizations/{org}?tab=site")
+    sign_in(operator, "admin", "stage4-operator@example.test")
+    operator.goto(f"{platform}/admin/companies/{org}?tab=site")
     operator.locator("#operator-change-domain").click()
     operator.locator("#operator-domain input[name=host]").fill("moved")
     operator.locator("#operator-domain button").click()

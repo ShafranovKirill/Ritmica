@@ -267,14 +267,14 @@ defmodule RitmicaWeb.JournalHeader do
     <div :if={@organization.role == :performer} class="journal-performer-tools">
       <nav
         :if={length(@branches) > 1}
-        aria-label={gettext("Выбор филиала")}
+        aria-label={gettext("Выбор локации")}
         class="journal-preference-list"
       >
         <.link
           :for={branch <- @branches}
           data-confirm={
             if @window_selection != [] and branch.id != @branch.id,
-              do: gettext("Отбросить выбранные окна и сменить филиал?")
+              do: gettext("Отбросить выбранные окна и сменить локацию?")
           }
           patch={journal_path(@organization.id, branch.id, @query)}
           aria-current={if @branch.id == branch.id, do: "page"}

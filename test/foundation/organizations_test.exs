@@ -86,7 +86,7 @@ defmodule Ritmica.OrganizationsTest do
              Identity.create_role(
                s.org.created_by_id,
                s.org.id,
-               "Администратор Ritmica",
+               "Администратор платформы",
                :admin,
                %{},
                :any
@@ -376,8 +376,15 @@ defmodule Ritmica.OrganizationsTest do
                branch
              )
 
-    assert {:error, %Ecto.Changeset{errors: [slug: _]}} =
-             Organizations.create(operator.id, "reserved", %{attrs | slug: "admin"}, branch)
+    for slug <- ["admin", "panel", "operator"] do
+      assert {:error, %Ecto.Changeset{errors: [slug: _]}} =
+               Organizations.create(
+                 operator.id,
+                 "reserved-#{slug}",
+                 %{attrs | slug: slug},
+                 branch
+               )
+    end
 
     assert {:error, %Ecto.Changeset{errors: [time_zone: _]}} =
              Organizations.create(operator.id, "bad-zone", attrs, %{

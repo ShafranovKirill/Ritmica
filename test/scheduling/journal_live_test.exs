@@ -16,7 +16,7 @@ defmodule Ritmica.JournalLiveTest do
     trainer = performer(s)
     shift(s, trainer)
     conn = staff_conn(s.owner, "today-navigation@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
     today = DateTime.now!(s.branch.time_zone) |> DateTime.to_date()
 
     for {query, label} <- [
@@ -38,7 +38,7 @@ defmodule Ritmica.JournalLiveTest do
     shift(s, performer(s))
     other = add_branch(s)
     conn = staff_conn(s.owner, "branch-context@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
 
     {:ok, view, _} =
       live(
@@ -47,7 +47,7 @@ defmodule Ritmica.JournalLiveTest do
       )
 
     target =
-      "/admin/organizations/#{s.org.id}/branches/#{other.id}/journal?day=#{s.day}&mode=windows&view=day"
+      "/panel/companies/#{s.org.id}/locations/#{other.id}/journal?day=#{s.day}&mode=windows&view=day"
 
     assert has_element?(view, "a[data-workspace-option='#{other.id}'][href='#{target}']")
     refute has_element?(view, "#work-journal[data-journal-scroll]")
@@ -100,7 +100,7 @@ defmodule Ritmica.JournalLiveTest do
 
     booking_id = to_string(booking.id)
     conn = staff_conn(s.owner, "journal-grid-without-summary@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
 
     {:ok, view, _} = live(conn, path)
 
@@ -147,7 +147,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "window-service-filters@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?mode=windows&day=#{s.day}&window_service=#{s.service.id}"
 
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#window-service-filter input[value='#{s.service.id}'][checked]")
@@ -168,7 +168,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "selected-windows@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
 
     {:ok, view, _} = live(conn, path)
     view |> element("#window-create-menu [phx-click=window-select]") |> render_click()
@@ -311,7 +311,7 @@ defmodule Ritmica.JournalLiveTest do
                  Visit.change_comment(s.owner.id, s.org.id, id, revision, "seed-comment", comment)
 
         journal =
-          "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+          "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&view=list"
 
         {id, journal, OrganizationStorage.studio_prefix(s.org.id)}
       end
@@ -508,7 +508,7 @@ defmodule Ritmica.JournalLiveTest do
              ])
 
     day = Date.to_iso8601(s.day)
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
     journal = "#{base}?day=#{day}&performer=#{trainer.id}&view=week"
     conn = staff_conn(first, "first-desk@example.test")
     assert {:ok, view, _} = live(conn, journal)
@@ -516,7 +516,7 @@ defmodule Ritmica.JournalLiveTest do
     refute has_element?(view, "[role=combobox][aria-controls*=payment_status]")
 
     visit =
-      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
+      "/panel/companies/#{s.org.id}/visits/#{id}?day=#{day}&performer=#{trainer.id}&view=week"
 
     assert view |> element("#open-visit-#{id}") |> render_click() =~ "Комментарий к записи"
     assert_patch(view, visit)
@@ -588,7 +588,7 @@ defmodule Ritmica.JournalLiveTest do
              ])
 
     conn = staff_conn(s.owner, "comment-undo@example.test")
-    path = "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{Date.to_iso8601(s.day)}"
+    path = "/panel/companies/#{s.org.id}/visits/#{id}?day=#{Date.to_iso8601(s.day)}"
     assert {:ok, view, _} = live(conn, path)
     assert {:ok, %{revision: revision}} = Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, id)
 
@@ -680,7 +680,7 @@ defmodule Ritmica.JournalLiveTest do
     assert :ok = Phoenix.PubSub.subscribe(Ritmica.PubSub, Visit.topic(org, id))
 
     conn = staff_conn(s.owner, "journal-correction@example.test")
-    assert {:ok, view, _} = live(conn, "/admin/organizations/#{org}/visits/#{id}")
+    assert {:ok, view, _} = live(conn, "/panel/companies/#{org}/visits/#{id}")
 
     editor = "#visit-actions-#{id}"
     render_click(element(view, "#{editor} button", "Исправить результат"))
@@ -720,7 +720,7 @@ defmodule Ritmica.JournalLiveTest do
              )
 
     conn = staff_conn(s.owner, "journal-category-order@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{s.day}"
     {:ok, view, _} = live(conn, path)
 
     assert view
@@ -758,7 +758,7 @@ defmodule Ritmica.JournalLiveTest do
     offer(%{s | service: group}, staff, s.branch)
 
     conn = staff_conn(s.owner, "journal-group-service@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{s.day}"
     {:ok, view, _} = live(conn, path)
 
     refute has_element?(view, "#appointment input[name='entry[service]'][value='#{group.id}']")
@@ -769,7 +769,7 @@ defmodule Ritmica.JournalLiveTest do
     s = studio("booking-quick-customer")
     staff = performer(s)
     shift(s, staff)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{s.day}"
     conn = staff_conn(s.owner, "quick-customer@example.test")
     {:ok, view, _} = live(conn, path)
 
@@ -833,7 +833,7 @@ defmodule Ritmica.JournalLiveTest do
                selection(s, moment(s, ~T[10:00:00]), trainer)
              ])
 
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
 
     {:ok, view, _} =
       live(
@@ -855,7 +855,7 @@ defmodule Ritmica.JournalLiveTest do
   test "list keeps the day and employee selection and switches back to their weekly journal" do
     s = studio("journal-list-staff")
     trainer = performer(s)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
     {:ok, view, _} = live(staff_conn(s.owner, "list-staff@example.test"), path)
     choices = ".journal-settings nav[aria-label='Вид расписания']"
     assert has_element?(view, choices <> " a[aria-current=page]", "Журнал")
@@ -882,7 +882,7 @@ defmodule Ritmica.JournalLiveTest do
     trainer = performer(s, "Анна Белова")
     other = performer(s, "Олег Смирнов")
     day = Date.add(Date.beginning_of_week(s.day), 4)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
 
     conn = staff_conn(s.owner, "weekly-employee@example.test")
     {:ok, view, _} = live(conn, "#{path}?day=#{day}")
@@ -972,7 +972,7 @@ defmodule Ritmica.JournalLiveTest do
     grant(s.owner, s.org, second, :admin, [s.branch])
 
     day = Date.to_iso8601(s.day)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
     journal = "#{path}?day=#{day}&staff=#{trainer.id}&view=week"
     {:ok, a, _} = live(staff_conn(first, "stage3-a@example.test"), journal)
     {:ok, b, _} = live(staff_conn(second, "stage3-b@example.test"), journal)
@@ -1018,7 +1018,7 @@ defmodule Ritmica.JournalLiveTest do
 
     render_patch(
       a,
-      "/admin/organizations/#{s.org.id}/visits/#{id}?day=#{day}&staff=#{trainer.id}&view=week"
+      "/panel/companies/#{s.org.id}/visits/#{id}?day=#{day}&staff=#{trainer.id}&view=week"
     )
 
     editor = "#visit-actions-#{id}"
@@ -1058,7 +1058,7 @@ defmodule Ritmica.JournalLiveTest do
     trainer = performer(s)
     shift(s, trainer)
     conn = staff_conn(s.owner, "journal-replay@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?new=1&day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?new=1&day=#{s.day}"
     {:ok, first, _} = live(conn, path)
 
     key =
@@ -1109,7 +1109,7 @@ defmodule Ritmica.JournalLiveTest do
                selection(s, moment(s, ~T[10:00:00]), from)
              ])
 
-    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
     {:ok, view, _} = live(staff_conn(s.owner, "drag-owner@example.test"), journal)
 
     drop = %{
@@ -1195,7 +1195,7 @@ defmodule Ritmica.JournalLiveTest do
   test "journal starts with staff columns and switches only in settings without losing the day" do
     s = studio("journal-columns")
     conn = staff_conn(s.owner, "journal-columns@example.test")
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
     {:ok, view, _} = live(conn, path)
     choices = ".journal-topline .journal-settings .journal-grouping"
     assert has_element?(view, choices <> " a[aria-current]", "По сотрудникам")
@@ -1214,7 +1214,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "journal-colors@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces&scale=10"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces&scale=10"
 
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, ".journal-settings #journal-color [role=combobox]")
@@ -1250,7 +1250,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "space-drop@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
 
     {:ok, view, _} = live(conn, path)
 
@@ -1329,7 +1329,7 @@ defmodule Ritmica.JournalLiveTest do
       ])
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&grouping=spaces"
 
     {:ok, view, _} = live(staff_conn(s.owner, "group-space-drop@example.test"), path)
 
@@ -1390,7 +1390,7 @@ defmodule Ritmica.JournalLiveTest do
     trainer = performer(s)
     shift(s, trainer)
     day = Date.to_iso8601(s.day)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{day}&view=day"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{day}&view=day"
     {:ok, view, _} = live(staff_conn(s.owner, "slot-break@example.test"), path)
 
     render_hook(view, "calendar-new", %{
@@ -1468,7 +1468,7 @@ defmodule Ritmica.JournalLiveTest do
                selection(s, moment(s, ~T[10:00:00]), trainer)
              ])
 
-    visit_path = "/admin/organizations/#{s.org.id}/visits/#{id}"
+    visit_path = "/panel/companies/#{s.org.id}/visits/#{id}"
     {:ok, hidden, _} = live(staff_conn(visitor, "stage3-hidden@example.test"), visit_path)
     refute has_element?(hidden, "#visit-sheet")
 
@@ -1515,7 +1515,7 @@ defmodule Ritmica.JournalLiveTest do
     s = studio("journal-branch-hours")
     performer(s)
     conn = staff_conn(s.owner, "hours-owner@example.test")
-    path = "/admin/organizations/#{s.org.id}/settings/branches?branch=#{s.branch.id}"
+    path = "/panel/companies/#{s.org.id}/settings/locations?branch=#{s.branch.id}"
     weekday = to_string(Date.day_of_week(s.day))
     legacy = %{"days" => [weekday], "from" => "12:35", "to" => "13:00"}
 
@@ -1547,7 +1547,7 @@ defmodule Ritmica.JournalLiveTest do
     assert {:ok, %{opening_hours: ^hours}} =
              Ritmica.Organizations.get_branch(s.owner.id, s.org.id, s.branch.id)
 
-    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows"
+    journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?mode=windows"
     {:ok, view, _} = live(conn, journal <> "&day=#{s.day}&window=1")
     assert has_element?(view, "#window-editor [name='w[start]'][value='12:35']")
     assert has_element?(view, "#window-editor [name='w[end]'][value='13:00']")
@@ -1557,7 +1557,7 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(early, "#window-editor [name='w[start]'][value='08:00']")
 
     {:ok, closed, _} = live(conn, journal <> "&day=#{Date.add(s.day, 1)}")
-    assert has_element?(closed, ".work-hint", "Филиал закрыт в этот день")
+    assert has_element?(closed, ".work-hint", "Локация закрыта в этот день")
     refute has_element?(closed, "#journal-calendar")
   end
 
@@ -1566,7 +1566,7 @@ defmodule Ritmica.JournalLiveTest do
     conn = staff_conn(s.owner, "issue-owner@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal")
+      live(conn, "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal")
 
     refute has_element?(view, "#journal-sale-menu")
     view |> element("#journal-new-booking", "Добавить запись") |> render_click()

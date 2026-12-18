@@ -105,7 +105,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
         </p>
         <p :if={@editable and !@summary_only and Enum.any?(@options, & &1.all_services)}
           class="work-hint">
-          {gettext("Если снять отметку у пространства с режимом «Все услуги», оно перейдёт в режим «Только выбранные» и сохранит остальные услуги филиала.")}
+          {gettext("Если снять отметку у пространства с режимом «Все услуги», оно перейдёт в режим «Только выбранные» и сохранит остальные услуги локации.")}
         </p>
       </div>
     </fieldset>

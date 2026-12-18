@@ -13,7 +13,7 @@ defmodule RitmicaWeb.EntityNavigationTest do
 
     for {kind, field} <- Ritmica.Notes.target_fields() do
       assert field in Ritmica.Notes.Note.__schema__(:fields)
-      assert TableLinks.link(@org, 3, kind, 3) =~ "/admin/organizations/7/"
+      assert TableLinks.link(@org, 3, kind, 3) =~ "/panel/companies/7/"
       refute TableLinks.link(@org, 3, kind, nil)
       refute TableLinks.link(@org, 4, kind, 4)
     end
@@ -23,7 +23,7 @@ defmodule RitmicaWeb.EntityNavigationTest do
 
   test "bounded, private, actor and organization scoped return" do
     root =
-      "/admin/organizations/7/operations/clients?branch=3&client=5&q=private&token=secret&tab=products"
+      "/panel/companies/7/operations/clients?branch=3&client=5&q=private&token=secret&tab=products"
 
     params = Enum.reduce(1..12, %{}, fn _, p -> EntityTrail.push(1, 7, root, p) end)
     refute params["via"] =~ "private"
@@ -59,13 +59,20 @@ defmodule RitmicaWeb.EntityNavigationTest do
 
   test "legacy links are rebuilt, rejected outside the local namespace or when malformed" do
     alias RitmicaWeb.EntityDrawer
-    path = "/admin/organizations/7/branches/3/groups?record=12&record_kind=group"
+    path = "/panel/companies/7/locations/3/groups?record=12&record_kind=group"
     assert EntityDrawer.return_path(7, path <> "&body=private", :schedule) == path
+
+    assert EntityDrawer.return_path(
+             7,
+             "/admin/organizations/7/branches/3/groups?record=12&record_kind=group",
+             :schedule
+           ) == path
+
     refute EntityDrawer.return_path(7, path, :customer)
     refute EntityDrawer.return_path(8, path, :schedule)
     refute EntityDrawer.return_path(7, path <> "&record_kind=other", :schedule)
     refute EntityDrawer.return_path(7, path <> "&day=%0D%0A", :schedule)
-    refute EntityDrawer.return_path(7, "//remote.example/branches/3/groups?record=12", :schedule)
+    refute EntityDrawer.return_path(7, "//remote.example/locations/3/groups?record=12", :schedule)
 
     assert EntityTrail.editor_parent(%{"from_card" => "1", "edit_branch" => "3"}) == %{
              "branch_info" => 3

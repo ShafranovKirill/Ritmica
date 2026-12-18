@@ -110,6 +110,6 @@ defmodule RitmicaWeb.WorkplaceAuth do
     {:cont, assign(socket, :work_blocks_topic, topic)}
   end
 
-  def prefix("staff"), do: "/admin"
-  def prefix("operator"), do: "/operator"
+  def prefix("staff"), do: "/panel"
+  def prefix("operator"), do: "/admin"
 end

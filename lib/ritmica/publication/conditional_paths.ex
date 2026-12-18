@@ -117,7 +117,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
   end
 
   def error_message(:booking_group_catalog_empty),
-    do: gettext("Опубликуйте услуги и специалистов для филиалов этой формы.")
+    do: gettext("Опубликуйте услуги и специалистов для локаций этой формы.")
 
   def error_message(:booking_phone_contact_required),
     do: gettext("Укажите публичный телефон в разделе «Главная и контакты».")

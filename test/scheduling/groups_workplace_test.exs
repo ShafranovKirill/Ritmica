@@ -32,7 +32,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
         ])
 
       target = Date.add(s.day, 7)
-      path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups?day=#{s.day}"
+      path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/groups?day=#{s.day}"
       conn = staff_conn(s.owner, "weekly-#{@scope}@example.test")
       {:ok, view, _} = live(conn, path)
       trigger = if @scope == :row, do: "#copy-row-#{first.id}", else: "#copy-day-#{s.day}"
@@ -95,7 +95,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
       Ritmica.Scheduling.Windows.apply(s.owner.id, s.org.id, s.branch.id, [row], plan, "rollback")
 
     conn = staff_conn(s.owner, "windows-rollback@example.test")
-    base = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
+    base = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"
     {:ok, grid, _} = live(conn, base <> "/journal?mode=windows&day=#{s.day}")
     refute has_element?(grid, "#window-open")
     {:ok, groups, _} = live(conn, base <> "/groups?create=1&day=#{s.day}")
@@ -113,7 +113,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     shift(s, substitute)
     assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
     conn = staff_conn(s.owner, "series-stage05@example.test")
-    groups = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups"
+    groups = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/groups"
 
     assert {:ok, view, html} = live(conn, "#{groups}?day=#{s.day}")
     assert html =~ "На эту неделю занятий нет."
@@ -203,7 +203,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     refute has_element?(view, ".schedule-history [data-subject='#{second.id}']")
 
     journal =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&view=list"
 
     assert {:ok, calendar, _} = live(conn, journal)
     assert has_element?(calendar, "#open-group-#{first.id}")
@@ -266,7 +266,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     email = "participants-stage05@example.test"
     conn = staff_conn(s.owner, email)
-    groups = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups"
+    groups = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/groups"
     card = "#{groups}?day=#{s.day}&session=#{first.id}"
     assert {:ok, view, _} = live(conn, card)
 
@@ -300,13 +300,13 @@ defmodule Ritmica.GroupsWorkplaceTest do
              render_click(element(view, "#schedule-participant-visit-#{a}"))
 
     # Compare the same paid booking across all four return adapters.
-    origin = "/admin/organizations/#{s.org.id}"
+    origin = "/panel/companies/#{s.org.id}"
     visit_base = origin <> "/visits/#{a}"
 
     snapshots =
       for {path, back} <- [
             {visit_path, card},
-            {visit_base <> "?day=#{s.day}", "/branches/#{s.branch.id}/journal?"},
+            {visit_base <> "?day=#{s.day}", "/locations/#{s.branch.id}/journal?"},
             {visit_base <> "?from_client=#{s.customer.id}", "/operations/clients?"},
             {visit_base <> "?from_conversion=1&conversion_branch=#{s.branch.id}",
              "/network/advertising/conversions?"}
@@ -454,7 +454,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     Repo.update!(Ecto.Changeset.change(Repo.get!(Booking, held), payment_hold: true))
 
     path =
-      "/admin/organizations/#{org}/branches/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
+      "/panel/companies/#{org}/locations/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
 
     conn = staff_conn(s.owner, "session-payment-access@example.test")
     {:ok, view, _} = live(conn, path)
@@ -531,7 +531,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     conn = staff_conn(s.owner, "session-new-client@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}&view=list"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}&view=list"
 
     {:ok, view, _} = live(conn, path)
     assert render_click(view, "calendar-open", %{"id" => "group-#{session.id}"}) =~ "Занято 0 / 2"
@@ -614,7 +614,7 @@ defmodule Ritmica.GroupsWorkplaceTest do
     conn = staff_conn(s.owner, "session-register-rollback@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/groups?day=#{s.day}&session=#{session.id}"
 
     {:ok, view, _} = live(conn, path)
     render_click(element(view, "#schedule-add-client"))

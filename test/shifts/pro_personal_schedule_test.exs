@@ -45,7 +45,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     person = performer(s)
     shift(s, person)
 
-    %{s: s, p: person, base: "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"}
+    %{s: s, p: person, base: "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"}
   end
 
   test "Pro schedule groups the journal and the personal workspace in both sidebar modes",

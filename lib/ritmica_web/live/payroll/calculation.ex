@@ -219,7 +219,7 @@ defmodule RitmicaWeb.PayrollLive.Calculation do
     do: %{"currency" => gettext("Укажите трёхбуквенный код валюты, например RUB.")}
 
   defp payroll_errors(:invalid_performer),
-    do: %{"performer" => gettext("Выберите сотрудника филиала.")}
+    do: %{"performer" => gettext("Выберите сотрудника локации.")}
 
   defp payroll_errors(:invalid_rule), do: %{"rule" => message(:invalid_rule)}
   defp payroll_errors(_), do: %{}

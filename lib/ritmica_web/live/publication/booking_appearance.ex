@@ -188,7 +188,7 @@ defmodule RitmicaWeb.BookingAppearance do
             <:option value="" label={gettext("Обычный вход")} />
             <:option :for={key <- Enum.sort(Map.keys(@target_links))} value={key} selected={@options["target"] == key} label={key} />
           </RitmicaWeb.SelectField.select>
-        <RitmicaWeb.SelectField.select :for={{param, field, label} <- [{"branch_id", :branch, gettext("Филиал")}, {"service_id", :service, gettext("Услуга")}, {"performer_id", :performer, gettext("Специалист")}]} id={"booking-appearance-param-#{param}"} name={param} label={label}>
+        <RitmicaWeb.SelectField.select :for={{param, field, label} <- [{"branch_id", :branch, gettext("Локация")}, {"service_id", :service, gettext("Услуга")}, {"performer_id", :performer, gettext("Специалист")}]} id={"booking-appearance-param-#{param}"} name={param} label={label}>
             <:option value="" label={gettext("Выбор в форме")} />
             <:option :for={entry <- @offers |> Enum.map(&Map.fetch!(&1, field)) |> Enum.uniq_by(& &1.id)} value={entry.id} selected={@options[param] == to_string(entry.id)} label={entry.name} />
           </RitmicaWeb.SelectField.select>
@@ -215,8 +215,8 @@ defmodule RitmicaWeb.BookingAppearance do
   def media_path(role, data),
     do: "#{base_path(role, data.org.id)}/booking-media/#{data.form_id}"
 
-  defp base_path(:operator, org), do: "/operator/organizations/#{org}"
-  defp base_path(:staff, org), do: "/admin/organizations/#{org}"
+  defp base_path(:operator, org), do: "/admin/companies/#{org}"
+  defp base_path(:staff, org), do: "/panel/companies/#{org}"
 
   def error(:too_large), do: gettext("Файл больше 12 МиБ.")
   def error(:too_small), do: gettext("Минимальный размер 640 × 360.")

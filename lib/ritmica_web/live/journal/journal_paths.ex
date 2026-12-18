@@ -11,7 +11,7 @@ defmodule RitmicaWeb.JournalPaths do
   def journal_path(org, branch, params),
     do:
       path(
-        "/admin/organizations/#{org}/branches/#{branch}/journal",
+        "/panel/companies/#{org}/locations/#{branch}/journal",
         params,
         @journal_params ++ @new_params
       )
@@ -33,7 +33,7 @@ defmodule RitmicaWeb.JournalPaths do
   def visit_path(org, id, params),
     do:
       path(
-        "/admin/organizations/#{org}/visits/#{id}",
+        "/panel/companies/#{org}/visits/#{id}",
         params,
         [
           "tab",

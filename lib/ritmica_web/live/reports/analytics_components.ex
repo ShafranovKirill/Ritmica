@@ -406,7 +406,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_header>
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Локация")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Занято, мин")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Рабочее время, мин")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
@@ -415,7 +415,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- @data.content.detail.rows}>
             <SaladUI.Table.table_head {%{scope: "row"}}>{row.day}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Занято, мин")}>{row.occupied_minutes}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Рабочее время, мин")}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(Reports.ratio(row.occupied_minutes, row.scheduled_minutes))}</SaladUI.Table.table_cell>
@@ -457,7 +457,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визит")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Клиент")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Время")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Локация")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Статус")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Источник")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head :if={@filters.detail == :revenue} {%{scope: "col"}}>{gettext("Получено, возвращено, итог")}</SaladUI.Table.table_head>
@@ -477,7 +477,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell data-label={gettext("Клиент")}><RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer_name || "—"} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Время")}>{local(row.starts_at, branch(@data, row.branch_id))}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Статус")}>{status_label(row.status)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Источник")}>{source_label(row.source)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Получено, возвращено, итог")} :if={@filters.detail == :revenue}>
@@ -537,7 +537,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Занятие")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Время")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Локация")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тренер")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Мест")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Явка")}</SaladUI.Table.table_head>
@@ -562,7 +562,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
               <span :if={:group_classes not in @data.org.enabled_blocks || !TableLinks.working?(@data.org,branch.id)}>{row.course}</span>
             </SaladUI.Table.table_head>
             <SaladUI.Table.table_cell data-label={gettext("Время")}>{local(row.starts_at, branch)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Филиал")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Тренер")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={row.branch_id} id={row.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Мест")}>{row.seats || "—"}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Явка")}>{row.visits}</SaladUI.Table.table_cell>

@@ -79,7 +79,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, view, _} =
       network
-      |> element(~s(#work-sidebar-nav [aria-label="Организация"] a), "Реестр записей")
+      |> element(~s(#work-sidebar-nav [aria-label="Компания"] a), "Реестр записей")
       |> render_click()
       |> follow_redirect(conn)
 
@@ -141,7 +141,7 @@ defmodule Ritmica.NetworkRecordsTest do
     assert has_element?(card, "#customer-card")
     assert has_element?(card, "#customer-card .ops-items li", "East · Архивный кабинет")
     assert has_element?(card, ~s(#customer-card a[href*="client=#{east_customer.id}"]))
-    assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям организации")
+    assert has_element?(card, ~s(a[href="#{page_two}"]), "К записям компании")
 
     {:ok, visit, _} =
       view
@@ -151,10 +151,10 @@ defmodule Ritmica.NetworkRecordsTest do
 
     assert has_element?(visit, "#visit-sheet", east_customer.name)
     assert has_element?(visit, "#visit-sheet", second.name)
-    assert has_element?(visit, ~s(a[href="#{page_two}"]), "К записям организации")
+    assert has_element?(visit, ~s(a[href="#{page_two}"]), "К записям компании")
 
     {:ok, returned, _} =
-      visit |> element("a", "К записям организации") |> render_click() |> follow_redirect(conn)
+      visit |> element("a", "К записям компании") |> render_click() |> follow_redirect(conn)
 
     assert has_element?(returned, "#network-records-#{east_visit}")
     assert has_element?(returned, ~s(input[name="starts_on"][value="#{date}"]))
@@ -209,7 +209,7 @@ defmodule Ritmica.NetworkRecordsTest do
     {:ok, legacy, _} = live(conn, NetworkWorkspace.path(org, :customers, nil, filters))
     assert has_element?(legacy, "#network-register-count", "2")
     assert has_element?(legacy, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
-    assert has_element?(legacy, "#work-sidebar-nav a[href$='/branches/#{s.branch.id}/journal']")
+    assert has_element?(legacy, "#work-sidebar-nav a[href$='/locations/#{s.branch.id}/journal']")
     customers_path = NetworkWorkspace.path(org, :customers, s.branch.id)
     assert has_element?(legacy, "#work-sidebar-nav a[href='#{customers_path}']")
 
@@ -232,17 +232,17 @@ defmodule Ritmica.NetworkRecordsTest do
            )
 
     card |> element("#customer-card a", "Контакты и согласия") |> render_click()
-    assert has_element?(card, "#customer-card a", "К клиентам организации")
+    assert has_element?(card, "#customer-card a", "К клиентам компании")
 
     {:ok, returned, _} =
       card
-      |> element("#customer-card a", "К клиентам организации")
+      |> element("#customer-card a", "К клиентам компании")
       |> render_click()
       |> follow_redirect(conn)
 
     assert has_element?(returned, ~s(input[name="customer_phone"][value="#{s.customer.phone}"]))
 
-    export = "/admin/organizations/#{org}/network/customers/export?" <> URI.encode_query(filters)
+    export = "/panel/companies/#{org}/network/customers/export?" <> URI.encode_query(filters)
     bytes = conn |> get(export) |> response(200)
     assert {:ok, workbook} = XlsxReader.open(bytes, source: :binary)
     assert {:ok, [header | rows]} = XlsxReader.sheet(workbook, "Ritmica", type_conversion: false)
@@ -396,11 +396,11 @@ defmodule Ritmica.NetworkRecordsTest do
 
     assert has_element?(
              history,
-             ~s(#work-sidebar-nav .is-active [aria-label="Организация"] .work-nav-children a[aria-current=page]),
+             ~s(#work-sidebar-nav .is-active [aria-label="Компания"] .work-nav-children a[aria-current=page]),
              "Клиенты"
            )
 
-    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Организация"] details[open]))
+    assert has_element?(history, ~s(#work-sidebar-nav [aria-label="Компания"] details[open]))
 
     refute has_element?(history, "#network-customer_history-#{main_id}")
     assert has_element?(history, "#network-customer_history-#{east_id}", "East")
@@ -460,7 +460,7 @@ defmodule Ritmica.NetworkRecordsTest do
 
     {:ok, back_to_customers, _} =
       returned
-      |> element("a", "К клиентам организации")
+      |> element("a", "К клиентам компании")
       |> render_click()
       |> follow_redirect(conn)
 

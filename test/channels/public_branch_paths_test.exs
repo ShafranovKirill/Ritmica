@@ -119,10 +119,36 @@ defmodule Ritmica.PublicBranchPathsTest do
       |> get("/#{closed_path}")
 
     assert html_response(closed, 200) =~ "не принимает новые записи"
-    refute html_response(closed, 200) =~ "Выбрать другой филиал"
+    refute html_response(closed, 200) =~ "Выбрать другую локацию"
 
     assert {:error, :not_found} =
              SiteAddresses.resolve_branch_path(studio.org.id, "not-a-known-location")
+  end
+
+  test "panel is reserved for new location paths and old published links still work" do
+    alias Ritmica.{Publication, Repo, SiteAddresses}
+
+    refute SiteAddresses.branch_path_changeset("panel").valid?
+    studio = studio("legacy-panel-path")
+    public!(studio)
+    performer(studio)
+    assert {:ok, _} = Publication.save_draft(studio.owner.id, studio.org.id, %{})
+    assert {:ok, _} = publish_site(studio.operator, studio.owner, studio.org)
+
+    # Simulate an existing published location address valid before the new panel route.
+    assert %{num_rows: 1} =
+             Repo.query!(
+               "UPDATE platform.organization_branch_paths SET path = 'panel' WHERE organization_id = $1 AND branch_id = $2",
+               [studio.org.id, studio.branch.id]
+             )
+
+    assert SiteAddresses.branch_path(studio.org.id, studio.branch.id) == "panel"
+
+    host = studio.org.slug <> "." <> SiteAddresses.public_domain()
+    result = request(host, "/panel") |> json_response(200)
+    assert result["data"]["preselection"]["branch_id"] == studio.branch.id
+    assert response(request(host, "/panel/sign-in"), 404)
+    assert response(request(host, "/_ritmica_public_location/panel"), 404)
   end
 
   defp request(host, path) do

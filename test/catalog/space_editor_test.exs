@@ -11,7 +11,7 @@ defmodule Ritmica.SpaceEditorTest do
   test "the counter opens the same editor, preserves drafts on error and saves in displayed order" do
     s = provisioned_business("space-editor")
     conn = staff_conn(s.owner, "space-editor@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/branches")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/locations")
     trigger = "#spaces-trigger-#{s.branch.id}"
     assert has_element?(view, trigger, "1 пространство")
     render_click(element(view, trigger))
@@ -44,7 +44,7 @@ defmodule Ritmica.SpaceEditorTest do
   test "leaving the creation dialog discards all space drafts" do
     s = provisioned_business("discard-spaces")
     conn = staff_conn(s.owner, "discard-spaces@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/branches")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/locations")
     render_click(element(view, "#add_branch-trigger"))
     render_click(element(view, "#add-space"))
     assert length(keys(view)) == 2

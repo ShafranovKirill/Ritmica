@@ -509,7 +509,7 @@ defmodule Ritmica.Workplace do
       Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, ^parent} <- authenticate(token, "operator"),
              {:ok, _} <- Access.found(Repo.get(Ritmica.Organizations.Organization, org)),
-             {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор Ritmica"}),
+             {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор платформы"}),
              visit = random_token(),
              {:ok, _} <-
                Repo.insert(%Session{
@@ -587,7 +587,7 @@ defmodule Ritmica.Workplace do
         url =
           RitmicaWeb.Endpoint.url()
           |> URI.parse()
-          |> Map.put(:path, "/admin/invite")
+          |> Map.put(:path, "/panel/invite")
           |> URI.append_query(URI.encode_query(%{token: token}))
           |> URI.to_string()
 

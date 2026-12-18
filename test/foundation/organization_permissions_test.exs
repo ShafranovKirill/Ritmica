@@ -197,7 +197,7 @@ defmodule Ritmica.OrganizationPermissionsTest do
   test "delegated screens recheck grants and restrict journal links", s do
     Ritmica.WorkplaceFixtures.capture_workplace_mail()
     conn = Ritmica.WorkplaceFixtures.staff_conn(%{id: s.actor}, "delegated@example.test")
-    path = "/admin/organizations/#{s.org}/network/"
+    path = "/panel/companies/#{s.org}/network/"
     set(s, %{"network_reports" => true})
     overview = path <> "overview?branch=#{s.a}"
 
@@ -211,7 +211,7 @@ defmodule Ritmica.OrganizationPermissionsTest do
 
     assert has_element?(
              view,
-             ~s|#work-sidebar-nav [aria-label="Организация"] a:only-child|,
+             ~s|#work-sidebar-nav [aria-label="Компания"] a:only-child|,
              "Сводная аналитика"
            )
 
@@ -235,10 +235,10 @@ defmodule Ritmica.OrganizationPermissionsTest do
 
     assert has_element?(
              view,
-             "#work-sidebar-nav a[href='/admin/organizations/#{s.org}/branches/#{s.a}/journal']"
+             "#work-sidebar-nav a[href='/panel/companies/#{s.org}/locations/#{s.a}/journal']"
            )
 
-    refute has_element?(view, "#report-network a[href*='/branches/#{s.c}/journal']")
+    refute has_element?(view, "#report-network a[href*='/locations/#{s.c}/journal']")
 
     assert {:error, :forbidden} =
              Reports.Analytics.read(
@@ -251,7 +251,7 @@ defmodule Ritmica.OrganizationPermissionsTest do
              )
 
     {:ok, analytics, _} = live(conn, path <> "analytics/network?branch=#{s.a}")
-    refute has_element?(analytics, "main a[href*='/branches/#{s.c}/journal']")
+    refute has_element?(analytics, "main a[href*='/locations/#{s.c}/journal']")
     set(s, %{"network_customers" => true, "view_contacts" => false})
     send(view.pid, :workplace_access_changed)
     refute has_element?(view, "#report-network")
@@ -260,7 +260,7 @@ defmodule Ritmica.OrganizationPermissionsTest do
 
     assert has_element?(
              customers,
-             ~s|#work-sidebar-nav [aria-label="Организация"] a:only-child|,
+             ~s|#work-sidebar-nav [aria-label="Компания"] a:only-child|,
              "Клиенты"
            )
 
@@ -269,9 +269,9 @@ defmodule Ritmica.OrganizationPermissionsTest do
     refute has_element?(customers, ".branch-quick-panel a[href*='/network/overview']")
     render_click(element(customers, "#work-account-menu button[phx-value-enabled=false]"))
     set(s, %{"manage_branches" => true})
-    {:ok, branches, _} = live(conn, path <> "branches?branch=#{s.a}&edit_branch=#{s.c}")
+    {:ok, branches, _} = live(conn, path <> "locations?branch=#{s.a}&edit_branch=#{s.c}")
     assert has_element?(branches, "#editor-branch-#{s.c}")
-    refute has_element?(branches, ~s|#work-sidebar-nav [aria-label="Организация"]|)
+    refute has_element?(branches, ~s|#work-sidebar-nav [aria-label="Компания"]|)
     assert has_element?(branches, "#sidebar-add-branch")
     set(s, %{"edit_organization" => true})
     {:ok, profile, _} = live(conn, path <> "settings/profile?branch=#{s.a}")

@@ -108,34 +108,34 @@ defmodule Ritmica.AdminAccessMatrixTest do
   end
 
   defp working_routes(s) do
-    root = "/admin/organizations/#{s.org.id}"
+    root = "/panel/companies/#{s.org.id}"
 
     [
       "#{root}/operations/clients?branch=#{s.branch.id}&client=#{s.customer.id}",
-      "#{root}/branches/#{s.branch.id}/journal?day=#{s.day}",
+      "#{root}/locations/#{s.branch.id}/journal?day=#{s.day}",
       "#{root}/reports/branch_report?branch=#{s.branch.id}",
-      "#{root}/settings/branches?branch=#{s.branch.id}"
+      "#{root}/settings/locations?branch=#{s.branch.id}"
     ]
   end
 
   defp signed_out_routes(conn, s) do
     for path <- working_routes(s) do
-      assert redirected_to(get(conn, path)) == "/admin/sign-in"
+      assert redirected_to(get(conn, path)) == "/panel/sign-in"
     end
 
-    root = "/admin/organizations/#{s.org.id}"
+    root = "/panel/companies/#{s.org.id}"
 
     for path <- [
           "#{root}/operations/clients?branch=#{s.branch.id}&client=#{s.customer.id}&tab=edit",
           "#{root}/visits/#{s.visit}",
-          "#{root}/settings/branches?branch=#{s.branch.id}"
+          "#{root}/settings/locations?branch=#{s.branch.id}"
         ] do
-      assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(conn, path)
+      assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = live(conn, path)
     end
   end
 
   defp cross_studio_routes(conn, s) do
-    root = "/admin/organizations/#{s.org.id}"
+    root = "/panel/companies/#{s.org.id}"
     [client, journal, report, settings] = working_routes(s)
 
     for {path, denial} <- [
@@ -143,7 +143,7 @@ defmodule Ritmica.AdminAccessMatrixTest do
           {client <> "&tab=edit", "Операция недоступна для вашей роли."},
           {journal, "Объект недоступен. Возможно, ваши права изменились."},
           {"#{root}/visits/#{s.visit}", "Объект недоступен. Возможно, ваши права изменились."},
-          {report, "Раздел или филиал недоступен."},
+          {report, "Раздел или локация недоступны."},
           {settings, "Нет доступа к разделу или операции."}
         ] do
       html = html_response(get(conn, path), 200)
@@ -406,7 +406,7 @@ defmodule Ritmica.AdminAccessMatrixTest do
              Identity.create_role(
                a.operator.id,
                a.org.id,
-               "Управляющий филиалом",
+               "Управляющий локацией",
                :admin,
                %{},
                :any

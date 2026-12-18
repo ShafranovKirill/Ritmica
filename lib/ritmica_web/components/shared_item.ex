@@ -20,9 +20,9 @@ defmodule RitmicaWeb.SharedItem do
     <div class="admin-stack">
       <SaladUI.Label.label class="service-toggle">
         <RitmicaWeb.WorkplaceControls.checkbox name={@name} value="true" checked={@checked} />
-        {if @masculine, do: gettext("Общий для всех филиалов"), else: gettext("Общая для всех филиалов")}
+        {if @masculine, do: gettext("Общий для всех локаций"), else: gettext("Общая для всех локаций")}
       </SaladUI.Label.label>
-      <span :if={@existing && @checked} class="work-hint">{gettext("Изменения действуют во всей организации. Отключения в филиалах сохранятся.")}</span>
+      <span :if={@existing && @checked} class="work-hint">{gettext("Изменения действуют во всей компании. Отключения в локациях сохранятся.")}</span>
     </div>
     """
   end
@@ -73,8 +73,8 @@ defmodule RitmicaWeb.SharedItem do
   def visibility(assigns) do
     label =
       if assigns.item.branch_visible,
-        do: gettext("Отключить в этом филиале"),
-        else: gettext("Включить в этом филиале")
+        do: gettext("Отключить в этой локации"),
+        else: gettext("Включить в этой локации")
 
     assigns = assign(assigns, :label, label)
 

@@ -44,7 +44,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     %{
       studio: studio,
       trainer: trainer,
-      base: "/admin/organizations/#{studio.org.id}/branches/#{studio.branch.id}"
+      base: "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}"
     }
   end
 

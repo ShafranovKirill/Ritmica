@@ -26,7 +26,7 @@ export function installEntityFocus() {
   let current = key(new URL(location.href));
   document.addEventListener("click", event => {
     const link = event.target.closest("a[data-phx-link]");
-    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || !location.pathname.startsWith("/admin/organizations/")) return;
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || !location.pathname.startsWith("/panel/companies/")) return;
     const next = key(new URL(link.href));
     if (next === current || link.closest("#staff-profile-screen .admin-page-heading, .work-visit-tabs") || link.matches("[data-group-close],[data-close-visit],.schedule-drawer-back")) return;
     const entry = {source: current, next, id: link.id, x: scrollX, y: scrollY,

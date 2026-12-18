@@ -5,7 +5,7 @@
         <use href="/work-assets/vendor/lucide.svg#building-2" />
       </svg>
     </span>
-    <h2>{gettext("Профиль организации")}</h2>
+    <h2>{gettext("Профиль компании")}</h2>
   </header>
   <div class="studio-organization-profile-body">
     <.editor
@@ -17,7 +17,7 @@
     >
       <.field
         name="name"
-        label={gettext("Название организации")}
+        label={gettext("Название компании")}
         value={Map.get(values, "name", @data.org.name)}
         error={errors["name"]}
         maxlength="160"
@@ -30,7 +30,7 @@
 <section :if={@mode != :network_profile} class={if @mode == :settings, do: "branch-settings-page", else: "admin-columns"}>
   <SaladUI.Card.card :if={@mode != :settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
-    <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных филиалов.")}</p>
+    <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных локаций.")}</p>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
       <li :for={branch <- @data.branches}>
         <div class="branch-directory-name"><strong><.link id={"open-branch-#{branch.id}"} class="table-entity-link" aria-haspopup="dialog"
@@ -42,7 +42,7 @@
         </div>
         <div class="admin-actions">
           <RitmicaWeb.DataTable.action :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} icon="calendar-days" label={gettext("Перейти")} />
-          <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки филиала")} />
+          <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioLive.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки локации")} />
         </div>
       </li>
     </ul>
@@ -51,11 +51,11 @@
     <%= if item = Enum.find(@data.branches,&(to_string(&1.id) == @params["branch_info"])) do %>
       <% info = RitmicaWeb.StudioLive.dialog_path(@data,@params,"branch_info",item.id) %>
       <RitmicaWeb.EntityDrawer.drawer id="branch-info" trigger={"open-branch-#{item.id}"} title={item.name}
-        caption={gettext("Филиал")} close={RitmicaWeb.StudioLive.dialog_path(@data,@params)}
+        caption={gettext("Локация")} close={RitmicaWeb.StudioLive.dialog_path(@data,@params)}
         actor={@context.actor} token={@context.token} org={@data.org} zone={item.time_zone} target={{:branch,item.id}}
         tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
         <:actions>
-          <.link patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки филиала")}</.link>
+          <.link patch={RitmicaWeb.StudioLive.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки локации")}</.link>
         </:actions>
         <dl class="entity-facts">
           <div><dt>{gettext("Адрес")}</dt><dd>{Map.get(item,:address) || gettext("Не указан")}</dd></div>
@@ -81,7 +81,7 @@
     >
       <.branch_fields context={@context} branch={branch} space_data={@data} values={values} errors={errors} default_zone={nil} />
       <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
-        <:title><strong>{gettext("Слаг филиала")}</strong><span class="work-hint">/{public_path.path}</span></:title>
+        <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
         <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
           <.field name="path" label={gettext("Слаг")} value={Map.get(values, "path", public_path.path)}
             error={errors["path"]} maxlength="63" required />
@@ -96,13 +96,13 @@
 
   </.profile_container>
   <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large}
-    title={gettext("Добавить филиал")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
+    title={gettext("Добавить локацию")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
     close_path={RitmicaWeb.StudioLive.dialog_path(@data, @params)}>
     <.editor
       :let={{values, errors}}
       id="editor-branch-new"
       undo_kind={:branch}
-      button={gettext("Создать филиал")}
+      button={gettext("Создать локацию")}
       context={@context}
       save={&create_branch(@context.actor, &2.id, &1)}
       validate={&Branch.changeset(%Branch{}, &1)}

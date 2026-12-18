@@ -435,15 +435,15 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       <RitmicaWeb.RichDescription.editor id={@id <> "-description-" <> to_string(@person && @person.id)}
         name="public_description" label={gettext("Описание для онлайн-записи")}
         value={@values["public_description"]} error={@errors["public_description"]} />
-      <.branches name="branch_ids" label={gettext("Филиалы")} branches={@data.branches} selected={@values["branch_ids"]}/>
+      <.branches name="branch_ids" label={gettext("Локации")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
         options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>
       <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} {gettext("Ожидает принятия")} {@pending.recipient}</p>
-      <p :if={@member && @member.role == :owner}>{role_label(:owner)} {gettext("Вся организация")}</p>
+      <p :if={@member && @member.role == :owner}>{role_label(:owner)} {gettext("Вся компания")}</p>
       <div :if={!@pending && @values["role"] != "none"} class="admin-stack">
-        <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к филиалам")} value={@values["scope"]}
-          options={[{gettext("Выбранные филиалы"),"selected"},{gettext("Вся организация"),"organization"},{gettext("Другие филиалы"),"custom"}]}/>
-        <.branches :if={@values["role"] != "owner" && @values["scope"] == "custom"} name="grant_ids" label={gettext("Филиалы для доступа в кабинет")} branches={@data.branches} selected={@values["grant_ids"]}/>
+        <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к локациям")} value={@values["scope"]}
+          options={[{gettext("Выбранные локации"),"selected"},{gettext("Вся компания"),"organization"},{gettext("Другие локации"),"custom"}]}/>
+        <.branches :if={@values["role"] != "owner" && @values["scope"] == "custom"} name="grant_ids" label={gettext("Локации для доступа в кабинет")} branches={@data.branches} selected={@values["grant_ids"]}/>
         <div :if={@login.editable} class="staff-editor-fields">
           <.field name="email" label={gettext("Почта для входа")} type="email" value={@values["email"]} required autocomplete="off" error={@errors["email"] || @errors["address"]}/>
           <.field :if={@member && @values["role"] != "owner"} name="password" label={gettext("Новый пароль")} type="password" autocomplete="new-password" maxlength="512" error={@errors["password"]}/>
@@ -453,7 +453,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} {@login.email}</p>
       </div>
       <div :if={@review} class="admin-stack" role="status">
-        <p>{gettext("Подтвердите снятие сотрудника с выбранных филиалов. Уже созданные записи сохранятся.")}</p>
+        <p>{gettext("Подтвердите снятие сотрудника с выбранных локаций. Уже созданные записи сохранятся.")}</p>
         <ul><li :for={row <- @review.rows}>
           <% branch = Enum.find(@data.branches, &(&1.id == row.branch_id)) %>
           <% local = DateTime.shift_zone!(row.starts_at, branch.time_zone) %>

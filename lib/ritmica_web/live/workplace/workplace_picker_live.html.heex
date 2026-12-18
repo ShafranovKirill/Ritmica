@@ -4,8 +4,8 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header title={cond do
         @setup -> gettext("Начало работы")
-        @live_action == :branches -> gettext("Филиалы")
-        true -> gettext("Рабочий кабинет")
+        @live_action == :branches -> gettext("Локации")
+        true -> gettext("Панель управления")
       end} />
       <main class="work-main" id="work-main">
       <RitmicaWeb.WorkplaceControls.loading />
@@ -13,7 +13,7 @@
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>
           {gettext("Объект недоступен. Возможно, ваши права изменились.")}
-          <.link navigate="/admin" class="work-button work-outline">{gettext("В рабочий кабинет")}</.link>
+          <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         <% else %>
           {gettext("Не удалось загрузить данные кабинета.")}
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
@@ -26,15 +26,15 @@
             authenticated={true}
           />
           <p :if={!@invitation} class="work-empty work-card">
-            {gettext("У вас пока нет доступных организаций или филиалов. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
+            {gettext("У вас пока нет доступных компаний или локаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
           </p>
         </section>
 
         <SaladUI.Card.card :if={@setup} class="work-card admin-card admin-editor admin-stack">
-          <h2>{gettext("Данные организации")}</h2>
+          <h2>{gettext("Данные компании")}</h2>
           <form id="owner-setup" phx-change="profile-change" phx-submit="owner-setup" class="admin-stack">
             <div :if={@setup.setup_step == :profile} class="admin-stack">
-              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название организации")},{"phone",gettext("Рабочий телефон организации")},{"email",gettext("Контактная почта организации")}]} name={key} label={label} type={case key do
+              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название компании")},{"phone",gettext("Рабочий телефон компании")},{"email",gettext("Контактная почта компании")}]} name={key} label={label} type={case key do
                 "phone" -> "tel"
                 "email" -> "email"
                 _ -> "text"
@@ -52,10 +52,10 @@
           </form>
         </SaladUI.Card.card>
         <section :if={@live_action == :branches && @organization && !@error && !@setup}>
-          <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioLive.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать филиал")}</.link>
-          <p :if={@branches == [] && @organization.role != :owner} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступном вам филиале. Обратитесь к владельцу организации."), else: gettext("Нет доступных филиалов. Обратитесь к администратору.")}</p>
+          <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioLive.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать локацию")}</.link>
+          <p :if={@branches == [] && @organization.role != :owner} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступной вам локации. Обратитесь к владельцу компании."), else: gettext("Нет доступных локаций. Обратитесь к администратору.")}</p>
           <p :if={@branches != [] && @entries == []} class="work-card work-empty">
-            {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу организации.")}
+            {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу компании.")}
           </p>
           <ul :if={@entries != []} class="work-card work-choice-list">
             <li :for={{branch, path} <- @entries}>

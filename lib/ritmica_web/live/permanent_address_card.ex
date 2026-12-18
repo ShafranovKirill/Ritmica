@@ -63,7 +63,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
   defp reason("route_pending"), do: gettext("Публичный сервер пока не отвечает.")
 
   defp reason("route_mismatch"),
-    do: gettext("Публичный сервер не подтвердил привязку к этой организации.")
+    do: gettext("Публичный сервер не подтвердил привязку к этой компании.")
 
   defp reason(_), do: nil
 

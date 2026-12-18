@@ -19,7 +19,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     second_owner = account("Second owner")
     grant(s.owner, s.org, second_owner, :owner)
     category_id = s.service.category_id
-    path = "/admin/organizations/#{s.org.id}/network/services/categories"
+    path = "/panel/companies/#{s.org.id}/network/services/categories"
     first_conn = staff_conn(s.owner, "category-first@example.test")
     second_conn = staff_conn(second_owner, "category-second@example.test")
     {:ok, first, _} = live(first_conn, path)
@@ -52,7 +52,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("category-delete")
     {:ok, category} = Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{name: "Временная"})
     conn = staff_conn(s.owner, "category-delete@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/services/categories")
 
     render_click(element(view, "#delete-category-#{category.id}"))
     assert has_element?(view, "#category-delete-dialog", "Временная")
@@ -106,7 +106,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "category-undo-toast@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+      live(conn, "/panel/companies/#{s.org.id}/network/services/categories")
 
     render_click(element(view, "#add_category-trigger"))
     render_submit(form(view, "#editor-category-new", %{name: "Временная категория"}))
@@ -130,7 +130,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "category-edit-undo-toast@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+      live(conn, "/panel/companies/#{s.org.id}/network/services/categories")
 
     render_click(element(view, "#edit-category-#{category.id}"))
     render_submit(form(view, "#editor-category-#{category.id}", %{name: "Второе название"}))
@@ -147,7 +147,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "slug-profile@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/settings/branches?branch=#{s.branch.id}")
+      live(conn, "/panel/companies/#{s.org.id}/settings/locations?branch=#{s.branch.id}")
 
     form_id = "#editor-branch-#{s.branch.id}"
     slug = fn -> Ritmica.SiteAddresses.branch_path(s.org.id, s.branch.id) end
@@ -175,21 +175,21 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("branch-undo-toast")
     conn = staff_conn(s.owner, "branch-undo-toast@example.test")
 
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/branches")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/locations")
     render_click(element(view, "#add_branch-trigger"))
 
     render_submit(
       form(view, "#editor-branch-new", %{
-        name: "Временный филиал",
+        name: "Временная локация",
         address: "Невский, 5",
         time_zone: "Europe/Moscow"
       })
     )
 
-    assert has_element?(view, ".studio-branch-list strong", "Временный филиал")
+    assert has_element?(view, ".studio-branch-list strong", "Временная локация")
     render_click(element(view, "[phx-click=undo-studio]"))
 
-    refute has_element?(view, ".studio-branch-list strong", "Временный филиал")
+    refute has_element?(view, ".studio-branch-list strong", "Временная локация")
     assert has_element?(view, "[role=status]", "Действие отменено.")
   end
 
@@ -198,7 +198,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     original_name = s.org.name
     conn = staff_conn(s.owner, "organization-name-undo-toast@example.test")
 
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/settings/profile")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/settings/profile")
 
     render_submit(form(view, "#editor-organization-new", %{name: "Временное название"}))
     assert has_element?(view, "input[name=name][value='Временное название']")
@@ -218,7 +218,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     {:ok, view, _} =
       live(
         conn,
-        "/admin/organizations/#{s.org.id}/online-booking/availability?branch=#{s.branch.id}"
+        "/panel/companies/#{s.org.id}/online-booking/availability?branch=#{s.branch.id}"
       )
 
     render_submit(
@@ -237,7 +237,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "category-undo-navigation@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/services/categories")
+      live(conn, "/panel/companies/#{s.org.id}/network/services/categories")
 
     render_click(element(view, "#add_category-trigger"))
     render_submit(form(view, "#editor-category-new", %{name: "Временная категория"}))
@@ -266,7 +266,7 @@ defmodule Ritmica.StudioWorkplaceTest do
       })
 
     conn = staff_conn(s.owner, "prepayment-editor@example.test")
-    root = "/admin/organizations/#{s.org.id}"
+    root = "/panel/companies/#{s.org.id}"
     path = "#{root}/network/services?service=#{s.service.id}"
     {:ok, view, _} = live(conn, path)
     editor = "#editor-service-#{s.service.id}"
@@ -300,7 +300,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     person = performer(s)
     key = "#{s.branch.id}-#{person.id}"
     conn = staff_conn(s.owner, "service-tabs@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/services?add_service=1")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/services?add_service=1")
     form_id = "#editor-service-new"
     assert has_element?(view, "dialog [role=tab]", "Расширенные настройки")
 
@@ -373,7 +373,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              )
 
     {:ok, edit, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/services?service=#{service.id}")
+      live(conn, "/panel/companies/#{s.org.id}/network/services?service=#{service.id}")
 
     editor = "#editor-service-#{service.id}"
     assert has_element?(edit, ".service-team-action [data-remove-service-staff='#{key}']")
@@ -417,7 +417,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "legacy-service-duration@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/services?service=#{service.id}")
+      live(conn, "/panel/companies/#{s.org.id}/network/services?service=#{service.id}")
 
     assert has_element?(view, "input[name=duration_part][value='7'][checked]")
     refute has_element?(view, "input[name=duration_part][value='8']")
@@ -431,7 +431,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     grant(s.owner, s.org, admin, :admin, [s.branch])
     conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-editor@example.test")
 
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/team/roles")
     view |> element("#edit_role-admin") |> render_click()
     assert has_element?(view, "#role-dialog")
 
@@ -474,7 +474,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-scope-owner@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/roles?edit_role=admin")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/roles?edit_role=admin")
 
     render_change(element(view, "#editor-role-admin"), %{
       "policy_for" => "admin",
@@ -566,8 +566,8 @@ defmodule Ritmica.StudioWorkplaceTest do
   test "operators create a named role from a template and edit its permissions" do
     s = studio("role-templates")
     conn = Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-templates@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team/roles")
-    assert has_element?(view, "li", "Координатор записи")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/team/roles")
+    assert has_element?(view, "li", "Администратор (запись и клиенты)")
     view |> element("#add_role-trigger") |> render_click()
     editor = "#editor-role-new"
     assert has_element?(view, editor <> " input[name=journal][checked]")
@@ -603,7 +603,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     zoe = performer(s, "Зоя", second)
     other = performer(s, "Борис")
     conn = staff_conn(s.owner, "directory-owner@example.test")
-    path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    path = "/panel/companies/#{s.org.id}/network/team?branch=#{s.branch.id}"
     {:ok, view, _} = live(conn, path)
 
     refute has_element?(view, "#team-sort")
@@ -628,7 +628,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(
              view,
              row <>
-               " a[href='/admin/organizations/#{s.org.id}/settings/branches?branch=#{second.id}']",
+               " a[href='/panel/companies/#{s.org.id}/settings/locations?branch=#{second.id}']",
              second.name
            )
 
@@ -666,7 +666,7 @@ defmodule Ritmica.StudioWorkplaceTest do
       ])
 
     conn = staff_conn(s.owner, "dismiss-conflict@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/team")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/team")
 
     render_click(element(view, "#open-performer-#{person.id}"))
     assert has_element?(view, "#staff-info", person.name)
@@ -691,10 +691,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("profile-role")
     person = performer(s)
     conn = staff_conn(s.owner, "assigner@example.test")
-    team_path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    team_path = "/panel/companies/#{s.org.id}/network/team?branch=#{s.branch.id}"
 
     {:ok, team, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/#{person.id}?action=edit")
 
     team |> form("#editor-performer-#{person.id}", %{"role" => "admin"}) |> render_change()
 
@@ -707,7 +707,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert render(team) =~ "Ожидает принятия"
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "#team-performer-#{person.id}", "Управляющий")
+    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
     refute has_element?(team, "a", "Назначить роль")
 
     job =
@@ -723,13 +723,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, %{role: :admin}} = Identity.accept_invitation(actor, token)
     assert {:ok, [%{account_id: ^actor}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
     {:ok, team, _} = live(conn, team_path)
-    assert has_element?(team, "#team-performer-#{person.id}", "Управляющий")
+    assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
   end
 
   test "one employee form saves profile, work branches and login atomically" do
     s = studio("staff-editor-atomic")
     conn = staff_conn(s.owner, "staff-editor-owner@example.test")
-    path = "/admin/organizations/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    path = "/panel/companies/#{s.org.id}/network/team?branch=#{s.branch.id}"
     {:ok, view, _} = live(conn, path)
     render_click(element(view, "#add_performer-trigger"))
     editor = "#editor-performer-new"
@@ -768,7 +768,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert account == person.account_id
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/#{person.id}?action=edit")
 
     edit = "#editor-performer-#{person.id}"
     assert has_element?(view, edit <> " input[name=email][value='staff-editor-new@example.test']")
@@ -810,7 +810,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     conn = staff_conn(s.owner, "staff-branch-editor@example.test")
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/#{person.id}?action=edit")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/#{person.id}?action=edit")
 
     editor = "#editor-performer-#{person.id}"
     # Model normal browser submission when every checkbox is unchecked.
@@ -845,7 +845,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     edit = "#editor-access-#{member.id}"
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/members/#{member.id}?action=edit")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/members/#{member.id}?action=edit")
 
     render_submit(form(view, edit, %{"password" => "Replaced-staff-password!"}))
     refute has_element?(view, edit)
@@ -859,7 +859,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              )
 
     {:ok, view, _} =
-      live(conn, "/admin/organizations/#{s.org.id}/network/team/members/#{member.id}?action=edit")
+      live(conn, "/panel/companies/#{s.org.id}/network/team/members/#{member.id}?action=edit")
 
     render_change(form(view, edit, %{"role" => "performer"}))
     render_change(form(view, edit, %{"profile_id" => to_string(person.id)}))
@@ -940,7 +940,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     s = studio("overlapping-workdays")
     person = performer(s)
     original = shift(s, person)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
     conn = staff_conn(s.owner, "overlap-workdays@example.test")
 
     views =
@@ -1003,7 +1003,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     person = performer(s)
     day = Date.beginning_of_month(s.day)
     next = Date.add(day, 1)
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
     {:ok, view, _} = live(staff_conn(s.owner, "workdays@example.test"), "#{path}?day=#{day}")
 
     view |> element("#journal-staff-#{person.id}-#{day}-add") |> render_click()
@@ -1096,7 +1096,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert [exception] = Enum.filter(rules, &(&1.kind == :skip_break))
 
     path =
-      "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}&performer=#{trainer.id}"
+      "/panel/companies/#{s.org.id}/settings/schedule?day=#{s.day}&performer=#{trainer.id}"
 
     assert {:ok, view, _} = live(staff_conn(s.owner, "cancelled-break@example.test"), path)
     assert has_element?(view, "#detail-rule-#{recurring_break.id}", "Перерыв")
@@ -1108,9 +1108,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     org = s.org.id
     branch = s.branch.id
     conn = staff_conn(s.owner, "settings-stage02@example.test")
-    root = "/admin/organizations/#{org}/settings"
+    root = "/panel/companies/#{org}/settings"
 
-    network_team = "/admin/organizations/#{org}/network/team?branch=#{branch}"
+    network_team = "/panel/companies/#{org}/network/team?branch=#{branch}"
 
     assert {:error, {:live_redirect, %{to: ^network_team}}} =
              live(conn, "#{root}/team?branch=#{branch}")
@@ -1124,7 +1124,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [trainer]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
     {:ok, team, _} =
-      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+      live(conn, "/panel/companies/#{org}/network/team/#{trainer.id}?action=edit")
 
     assignment = "#editor-performer-#{trainer.id}"
     team |> form(assignment, %{"branch_ids" => [to_string(branch)]}) |> render_submit()
@@ -1144,21 +1144,21 @@ defmodule Ritmica.StudioWorkplaceTest do
     {:ok, roles, _} =
       live(
         Ritmica.WorkplaceFixtures.operator_visit_conn(s, "role-visit@example.test"),
-        "/admin/organizations/#{org}/network/team/roles?branch=#{branch}"
+        "/panel/companies/#{org}/network/team/roles?branch=#{branch}"
       )
 
     refute has_element?(roles, "#invite_staff-trigger")
     refute render(roles) =~ "Назначения ролей"
 
     {:ok, team, _} =
-      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+      live(conn, "/panel/companies/#{org}/network/team/#{trainer.id}?action=edit")
 
     team |> form(assignment, %{"role" => "performer"}) |> render_change()
     team |> form(assignment, invitation) |> render_submit()
     assert render(team) =~ "Ожидает принятия"
 
     {:ok, team, _} =
-      live(conn, "/admin/organizations/#{org}/network/team/#{trainer.id}?action=edit")
+      live(conn, "/panel/companies/#{org}/network/team/#{trainer.id}?action=edit")
 
     refute has_element?(team, assignment <> " input[name=email]")
 
@@ -1187,7 +1187,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [%{account_id: ^linked}]} = Ritmica.Catalog.list_performers(s.owner.id, org)
 
     assert {:ok, categories_view, _} =
-             live(conn, "/admin/organizations/#{org}/network/services/categories")
+             live(conn, "/panel/companies/#{org}/network/services/categories")
 
     refute has_element?(categories_view, "dialog")
     render_click(element(categories_view, "#add_category-trigger"))
@@ -1219,10 +1219,10 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, [^first | _]} = Ritmica.Catalog.list_categories(s.owner.id, org)
     visibility = "#visibility-category-#{category.id}"
     render_click(element(local_categories, visibility))
-    assert has_element?(local_categories, visibility, "Включить в этом филиале")
+    assert has_element?(local_categories, visibility, "Включить в этой локации")
     render_click(element(local_categories, visibility))
-    assert has_element?(local_categories, visibility, "Отключить в этом филиале")
-    assert {:ok, service_view, _} = live(conn, "/admin/organizations/#{org}/network/services")
+    assert has_element?(local_categories, visibility, "Отключить в этой локации")
+    assert {:ok, service_view, _} = live(conn, "/panel/companies/#{org}/network/services")
 
     assert has_element?(
              service_view,
@@ -1273,9 +1273,9 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(services, "#editor-offering-new")
     visibility = "#visibility-service-#{s.service.id}"
     render_click(element(services, visibility))
-    assert has_element?(services, visibility, "Включить в этом филиале")
+    assert has_element?(services, visibility, "Включить в этой локации")
     render_click(element(services, visibility))
-    assert has_element?(services, visibility, "Отключить в этом филиале")
+    assert has_element?(services, visibility, "Отключить в этой локации")
 
     render_click(element(service_view, "#edit-service-#{s.service.id}"))
     key = "#{branch}-#{trainer.id}"
@@ -1305,7 +1305,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     another = studio("stage02-scope")
 
     assert {:ok, blocked, html} =
-             live(conn, "/admin/organizations/#{another.org.id}/settings/team")
+             live(conn, "/panel/companies/#{another.org.id}/settings/team")
 
     assert html =~ "Нет доступа"
     refute has_element?(blocked, "form#editor-performer-new")
@@ -1331,7 +1331,7 @@ defmodule Ritmica.StudioWorkplaceTest do
         offer(%{s | service: local_service}, trainer, s.branch)
       end
 
-    root = "/admin/organizations/#{s.org.id}/settings/services"
+    root = "/panel/companies/#{s.org.id}/settings/services"
     {:ok, view, _} = live(staff_conn(s.owner, "offer-isolation@example.test"), root)
 
     shared = Repo.get_by!(Ritmica.Catalog.Offering, service_id: s.service.id)
@@ -1382,7 +1382,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     branch = add_branch(s)
     admin = account("Desk")
     grant(s.owner, s.org, admin, :admin, [branch])
-    root = "/admin/organizations/#{s.org.id}/settings"
+    root = "/panel/companies/#{s.org.id}/settings"
     query = "?branch=#{branch.id}"
     owner_conn = staff_conn(s.owner, "directory-owner@example.test")
     admin_conn = staff_conn(admin, "directory-admin@example.test")
@@ -1406,7 +1406,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, directory, _} =
              services |> element(sidebar_link) |> render_click() |> follow_redirect(owner_conn)
 
-    assert has_element?(directory, ~s(main nav a[href="#{root}/branches#{query}"]))
+    assert has_element?(directory, ~s(main nav a[href="#{root}/locations#{query}"]))
 
     assert {:ok, history, _} =
              directory
@@ -1433,7 +1433,7 @@ defmodule Ritmica.StudioWorkplaceTest do
       {:ok, entry, _} = live(owner_conn, root <> query)
 
       selector =
-        ~s(main nav a[href="/admin/organizations/#{s.org.id}/network/#{section}#{query}"])
+        ~s(main nav a[href="/panel/companies/#{s.org.id}/network/#{section}#{query}"])
 
       assert {:ok, team, _} =
                entry |> element(selector) |> render_click() |> follow_redirect(owner_conn)
@@ -1445,13 +1445,13 @@ defmodule Ritmica.StudioWorkplaceTest do
       refute has_element?(directory, ~s(main nav a[href="#{root}/#{section}#{query}"]))
     end
 
-    for label <- ["Касса и платежи", "Онлайн-запись", "Управление организацией"] do
+    for label <- ["Касса и платежи", "Онлайн-запись", "Управление компанией"] do
       refute has_element?(directory, "main a", label)
     end
 
     assert {:ok, rules, _} =
              directory
-             |> element(~s(main nav a[href="#{root}/branches#{query}"]))
+             |> element(~s(main nav a[href="#{root}/locations#{query}"]))
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1463,13 +1463,13 @@ defmodule Ritmica.StudioWorkplaceTest do
              |> render_click()
              |> follow_redirect(owner_conn)
 
-    assert has_element?(returned, "main nav", "Мой филиал")
+    assert has_element?(returned, "main nav", "Моя локация")
     refute has_element?(returned, back_link)
 
     assert {:ok, limited, _} = live(admin_conn, root <> query)
     refute has_element?(limited, ~s(main nav a[href="#{root}/schedule#{query}"]))
     refute has_element?(limited, "main nav a:nth-of-type(2)")
-    refute has_element?(limited, "main h2", "Мой филиал")
+    refute has_element?(limited, "main h2", "Моя локация")
     refute has_element?(limited, "main a[href*='/network/team']")
   end
 
@@ -1480,19 +1480,19 @@ defmodule Ritmica.StudioWorkplaceTest do
     admin = account("Desk")
     grant(s.owner, s.org, admin, :admin, [s.branch])
 
-    settings = "/admin/organizations/#{s.org.id}/settings"
-    visible = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}"
-    hidden = "/admin/organizations/#{s.org.id}/branches/#{second.id}"
+    settings = "/panel/companies/#{s.org.id}/settings"
+    visible = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"
+    hidden = "/panel/companies/#{s.org.id}/locations/#{second.id}"
     owner_conn = staff_conn(s.owner, "settings-owner-draft@example.test")
     admin_conn = staff_conn(admin, "settings-admin-draft@example.test")
 
-    assert {:ok, view, _} = live(owner_conn, settings <> "/branches")
+    assert {:ok, view, _} = live(owner_conn, settings <> "/locations")
     branch_form = "#editor-branch-#{s.branch.id}"
 
     view |> form(branch_form, %{"name" => "Незавершённый черновик"}) |> render_change()
     assert has_element?(view, branch_form <> " input[name=name][value='Незавершённый черновик']")
     assert render_patch(view, settings <> "/services") =~ "Услуги"
-    assert render_patch(view, settings <> "/branches") =~ "Настройки филиала"
+    assert render_patch(view, settings <> "/locations") =~ "Настройки локации"
     refute has_element?(view, "#editor-organization-new")
     refute has_element?(view, "#editor-branch-#{second.id}")
     assert has_element?(view, branch_form <> " input[name=name][value='Main']")
@@ -1533,18 +1533,18 @@ defmodule Ritmica.StudioWorkplaceTest do
         no_show_refund_percent: 0
       })
 
-    path = "/admin/organizations/#{org}/online-booking/availability?branch=#{s.branch.id}"
+    path = "/panel/companies/#{org}/online-booking/availability?branch=#{s.branch.id}"
 
     conn = staff_conn(s.owner, "payment-rules@example.test")
 
     assert {:error, {:live_redirect, %{to: ^path}}} =
-             live(conn, "/admin/organizations/#{org}/settings/rules?branch=#{s.branch.id}")
+             live(conn, "/panel/companies/#{org}/settings/rules?branch=#{s.branch.id}")
 
     assert {:ok, local, _} = live(conn, path)
     selector = "#editor-payment-policy-#{policy.id}"
     refute has_element?(local, selector)
 
-    refute has_element?(local, "main a", "Управлять правилами оплаты в организации")
+    refute has_element?(local, "main a", "Управлять правилами оплаты в компании")
 
     assert has_element?(
              local,
@@ -1554,7 +1554,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(local, "#booking_horizon_days-hint-#{s.branch.id}", "только сегодня")
 
     assert {:ok, view, _} =
-             live(conn, "/admin/organizations/#{org}/network/payments?branch=#{s.branch.id}")
+             live(conn, "/panel/companies/#{org}/network/payments?branch=#{s.branch.id}")
 
     refute has_element?(local, "input[name=cancellation_notice_minutes]")
     refute has_element?(view, "input[name=booking_step_minutes]")
@@ -1585,7 +1585,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     email = "shift-stage02@example.test"
     conn = staff_conn(s.owner, email)
-    path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/settings/schedule?day=#{s.day}"
     assert {:ok, view, _} = live(conn, path)
     assert render_click(element(view, "[phx-click=preview-shift]")) =~ "Индивидуальные визиты 1"
     preview_url = assert_patch(view)

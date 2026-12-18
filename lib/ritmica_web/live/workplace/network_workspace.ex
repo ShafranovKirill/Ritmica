@@ -35,10 +35,12 @@ defmodule RitmicaWeb.NetworkWorkspace do
         :customer_history -> "customer-history"
         :network_analytics -> "analytics/network"
         :staff_analytics -> "analytics/staff"
+        :branches -> "locations"
+        "branches" -> "locations"
         _ -> section
       end
 
-    base = "/admin/organizations/#{org}/network/#{segment}"
+    base = "/panel/companies/#{org}/network/#{segment}"
     query = if branch, do: Map.put(params, "branch", branch), else: params
     if query == %{}, do: base, else: base <> "?" <> Plug.Conn.Query.encode(query)
   end

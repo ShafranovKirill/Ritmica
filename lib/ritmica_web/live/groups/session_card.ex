@@ -735,7 +735,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
           else: ctx
       end)
 
-    "/admin/organizations/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
+    "/panel/companies/#{data.org.id}/visits/#{id}?" <> URI.encode_query(context)
   end
 
   defp current_session(data, params, base, extra \\ %{})

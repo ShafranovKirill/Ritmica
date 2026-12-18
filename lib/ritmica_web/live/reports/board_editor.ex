@@ -337,7 +337,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
             <RitmicaWeb.OrderGrip.grip :if={@view.role != :viewer} label={gettext("Переместить %{name}", name: card.name)} data-layout-grip />
           </header>
           <p>{card.question}</p><small>{@first} – {@last}</small>
-          <p :if={row["filters"]} class="work-hint">{gettext("Свой фильтр филиала")} · {Enum.map_join(row["filters"]["branch_ids"] || [], ", ", fn id -> Enum.find_value(@branches, "—", &(&1.id == id && &1.name)) end)}</p>
+          <p :if={row["filters"]} class="work-hint">{gettext("Свой фильтр локации")} · {Enum.map_join(row["filters"]["branch_ids"] || [], ", ", fn id -> Enum.find_value(@branches, "—", &(&1.id == id && &1.name)) end)}</p>
           <%= case result do %>
             <% {:ok, report} -> %>
               <p>{state_label(report.state)}</p>
@@ -366,7 +366,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
               </RitmicaWeb.Disclosure.section>
               <SaladUI.Button.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} variant="outline" type="button" class="work-button work-outline"
                 phx-click="export" phx-target={@myself} phx-value-number={card.number}>{gettext("Подготовить Excel")}</SaladUI.Button.button>
-              <a :if={@exports[card.number]} href={"/admin/organizations/#{@org}/report-exports/#{@exports[card.number]}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
+              <a :if={@exports[card.number]} href={"/panel/companies/#{@org}/report-exports/#{@exports[card.number]}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
               <p :for={goal <- report.goals}>{gettext("Цель")} · {series_label(goal.goal["series"])} · {goal.goal["target"]} {unit_label(goal.goal["unit"])} · {if Map.has_key?(goal, :progress), do: "#{round(goal.progress * 100)}%", else: gettext("Нет сопоставимого значения за период цели")}</p>
               <RitmicaWeb.Disclosure.section :if={@view.role != :viewer && report.totals != []} id={"report-goals-#{card.number}"}>
                 <:title>{gettext("Задать цель")}</:title>
@@ -386,7 +386,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
             <:title>{gettext("Действия с карточкой")}</:title>
             <form class="admin-stack" phx-submit="configure" phx-target={@myself}>
               <input type="hidden" name="number" value={card.number} />
-              <AdminFields.field id={"card-branch-#{card.number}"} name="branch" type="select" label={gettext("Филиал")} value={List.first(get_in(row, ["filters", "branch_ids"]) || [])}
+              <AdminFields.field id={"card-branch-#{card.number}"} name="branch" type="select" label={gettext("Локация")} value={List.first(get_in(row, ["filters", "branch_ids"]) || [])}
                 options={[{gettext("Фильтры страницы"), ""} | AdminFields.options(@branches)]} />
               <AdminFields.field id={"card-width-#{card.number}"} name="width" type="select" label={gettext("Ширина")} value={row["width"]}
                 options={[{"⅓", "1/3"}, {"½", "1/2"}, {"⅔", "2/3"}, {gettext("Полная"), "full"}]} />
@@ -409,7 +409,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
   defp state_label(:immature_cohort), do: gettext("Период наблюдения ещё не завершён")
   defp state_label(:no_paid_analogues), do: gettext("Нет сопоставимых оплаченных визитов")
   defp state_label(:external_source_required), do: gettext("Требуется внешний источник")
-  defp state_label(:not_applicable), do: gettext("Неприменимо к модели организации")
+  defp state_label(:not_applicable), do: gettext("Неприменимо к модели компании")
   defp state_label(:events_required), do: gettext("Требуется сбор событий")
   defp state_label(:method_pending), do: gettext("Методика ожидает согласования")
   defp state_label(_), do: gettext("Нет данных для расчёта")

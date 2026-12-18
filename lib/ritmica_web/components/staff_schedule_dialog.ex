@@ -143,7 +143,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         <SaladUI.Button.button id="staff-plan-add-person" type="button" variant="outline" class="work-button work-outline staff-plan-add"
           aria-label={gettext("Добавить сотрудников")} aria-controls="staff-plan-available"
           {%{popovertarget: "staff-plan-available"}}>{gettext("+ Добавить")}</SaladUI.Button.button>
-        <div id="staff-plan-available" popover="auto" class="staff-plan-people-list" role="group" aria-label={gettext("Сотрудники филиала")}>
+        <div id="staff-plan-available" popover="auto" class="staff-plan-people-list" role="group" aria-label={gettext("Сотрудники локации")}>
           <SaladUI.Button.button :for={person <- @available} id={"staff-plan-pick-#{person.id}"} type="button" variant="outline" class="work-button work-outline"
             phx-click="plan_person" phx-target={@target} phx-value-id={person.id} aria-pressed={to_string(MapSet.member?(@selected, person.id))}>
             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />

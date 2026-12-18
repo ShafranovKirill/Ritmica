@@ -12,7 +12,7 @@
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
     <nav :if={network_report?(section)} class="admin-tabs" aria-label={gettext("Сводная аналитика")}>
-      <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика организации"),staff_analytics: gettext("Сотрудники")]}
+      <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика компании"),staff_analytics: gettext("Сотрудники")]}
         navigate={path(@data.org.id,key,@data.branch && @data.branch.id,navigation_params(section,key,@params))}
         aria-current={if key == section, do: "page"}>{label}</.link>
     </nav>
@@ -52,14 +52,14 @@
       <div :if={!detail} class="admin-stack">
         <AnalyticsComponents.overview data={@data} params={@params} compact={compact} />
         <SaladUI.Card.card :if={network} class="work-card admin-card admin-stack">
-          <h2>{gettext("По филиалам")}</h2>
+          <h2>{gettext("По локациям")}</h2>
           <div class="report-table">
             <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="branch-report-rows" rows={@data.content.branches}
-              orders={[{"branch", gettext("По филиалу"), &String.downcase(label_branch(@data, &1.branch_id))}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>
+              orders={[{"branch", gettext("По локации"), &String.downcase(label_branch(@data, &1.branch_id))}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>
               <RitmicaWeb.DataTable.table id="report-network">
                 <SaladUI.Table.table_header>
                   <SaladUI.Table.table_row>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Филиал")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Локация")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Визиты")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Отмены")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Загрузка")}</SaladUI.Table.table_head>
@@ -84,7 +84,7 @@
                 </SaladUI.Table.table_body>
                 <tfoot>
                   <SaladUI.Table.table_row>
-                    <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным филиалам")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head {%{scope: "row"}}>{gettext("Итого по выбранным локациям")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_cell data-label={gettext("Визиты")}>{total_visits(report)}</SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{Map.get(report.visits, :cancelled, 0)}</SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell data-label={gettext("Загрузка")}>{percent(report.utilization)}</SaladUI.Table.table_cell>

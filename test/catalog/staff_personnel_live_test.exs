@@ -19,7 +19,7 @@ defmodule Ritmica.StaffPersonnelLiveTest do
     conn = staff_conn(former_owner, "personnel-revoked-owner@example.test")
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/staff/#{person.id}?tab=personnel"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/staff/#{person.id}?tab=personnel"
 
     {:ok, owner, _} = live(owner_conn, url)
     owner |> element(".staff-section-heading button", "Изменить") |> render_click()
@@ -42,12 +42,12 @@ defmodule Ritmica.StaffPersonnelLiveTest do
 
     assert {:ok, _} = Ritmica.Identity.revoke_member(s.owner.id, s.org.id, former_owner.id)
 
-    assert {:error, {:live_redirect, %{to: "/admin"}}} =
+    assert {:error, {:live_redirect, %{to: "/panel"}}} =
              view
              |> form("form[phx-submit=save]", personnel: %{passport: "Вымышленная замена 202"})
              |> render_submit()
 
-    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(conn, url)
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = live(conn, url)
     html = conn |> get(url) |> html_response(302)
     refute html =~ "Вымышленный документ 101"
     refute html =~ "Вымышленная замена 202"
@@ -65,7 +65,7 @@ defmodule Ritmica.StaffPersonnelLiveTest do
     conn = staff_conn(s.owner, "owner-personnel@example.test")
 
     url =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/staff/#{person.id}?tab=personnel"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/staff/#{person.id}?tab=personnel"
 
     {:ok, view, _} = live(conn, url)
     view |> element(".staff-section-heading button", "Изменить") |> render_click()

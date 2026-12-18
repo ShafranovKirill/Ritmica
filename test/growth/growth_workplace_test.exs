@@ -438,7 +438,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
 
     assert {:ok, network, _} =
-             live(conn, "/admin/organizations/#{org}/network/channels/site?branch=#{branch}")
+             live(conn, "/panel/companies/#{org}/network/channels/site?branch=#{branch}")
 
     assert {:ok, settings, _} =
              network
@@ -462,7 +462,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert has_element?(campaigns, ~s(#work-sidebar-nav [aria-label="Продвижение"]))
 
     assert {:ok, legacy, _} =
-             live(conn, "/admin/organizations/#{org}/advertising/connections?branch=#{branch}")
+             live(conn, "/panel/companies/#{org}/advertising/connections?branch=#{branch}")
 
     assert has_element?(legacy, "#growth-connection")
 
@@ -608,7 +608,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, _} =
              Ritmica.Bookings.complete(actor, org, "growth-complete", discounted, "visited")
 
-    assert {:ok, receipt, html} = live(conn, "/admin/organizations/#{org}/visits/#{discounted}")
+    assert {:ok, receipt, html} = live(conn, "/panel/companies/#{org}/visits/#{discounted}")
     assert html =~ "Постоянным (10%)"
 
     assert render_submit(

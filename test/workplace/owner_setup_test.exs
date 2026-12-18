@@ -76,8 +76,8 @@ defmodule Ritmica.OwnerSetupTest do
 
         assert {:ok, %{default: true}} =
                  Organizations.create_branch(owner, org, %{
-                   name: "Филиал",
-                   address: "Адрес филиала",
+                   name: "Локация",
+                   address: "Адрес локации",
                    time_zone: "Europe/Moscow"
                  })
       else

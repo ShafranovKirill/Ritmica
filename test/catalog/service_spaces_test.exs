@@ -101,7 +101,7 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
     _ = create_service(s, "Unrelated") |> then(&assign(s, &1))
 
     conn = staff_conn(s.owner, "space-copy-owner@example.test")
-    {:ok, view, _} = live(conn, "/admin/organizations/#{s.org.id}/network/services")
+    {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/services")
     view |> element("#copy-service-#{original.id}") |> render_click()
     form_id = "#editor-service-copy-#{original.id}"
     assert has_element?(view, form_id <> " legend", "Пространства")

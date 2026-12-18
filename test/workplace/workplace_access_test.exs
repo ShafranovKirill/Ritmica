@@ -44,9 +44,9 @@ defmodule Ritmica.WorkplaceAccessTest do
         []
       )
 
-    login = post(conn, "/admin/sign-in", %{email: email, password: password})
-    assert redirected_to(login) == "/admin/initial-password"
-    assert_redirect(view, "/admin/sign-in")
+    login = post(conn, "/panel/sign-in", %{email: email, password: password})
+    assert redirected_to(login) == "/panel/initial-password"
+    assert_redirect(view, "/panel/sign-in")
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
     {:ok, denied, _} = live(recycle(login), path)
     refute has_element?(denied, "#customer-editor")
@@ -105,7 +105,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     {s, store, trainer} = payment_studio("yookassa")
     pending_payment(s, store, trainer, "first-obligation", ~T[10:00:00])
-    path = "/operator/organizations/#{s.org.id}?tab=blocks"
+    path = "/admin/companies/#{s.org.id}?tab=blocks"
     conn = work_conn(s.operator, "operator-stale-block-plan@example.test", "operator")
     {:ok, view, _} = live(conn, path)
 
@@ -151,15 +151,15 @@ defmodule Ritmica.WorkplaceAccessTest do
     second_branch = add_branch(s)
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
     other = studio("outside-visit")
-    path = "/operator/organizations/#{s.org.id}/enter"
-    assert redirected_to(post(build_conn(), path)) == "/operator/sign-in"
+    path = "/admin/companies/#{s.org.id}/enter"
+    assert redirected_to(post(build_conn(), path)) == "/admin/sign-in"
     conn = work_conn(s.operator, "visit-operator@example.test", "operator")
     parent = Plug.Conn.get_session(conn, "workplace_operator")
     entered = post(conn, path)
     token = Plug.Conn.get_session(entered, "workplace_staff")
 
     assert redirected_to(entered) ==
-             "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+             "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
 
     assert {:ok, %{account_id: actor}} = Workplace.authenticate(token, "staff")
     assert {:ok, [%{id: id}]} = Organizations.list_for_account(actor)
@@ -169,8 +169,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert Workplace.audit_actor(actor) == s.operator.id
     assert {:ok, journal, _} = live(recycle(entered), redirected_to(entered))
     assert has_element?(journal, "#work-journal")
-    {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
-    assert has_element?(view, "#work-branch-menu form[action='/operator/return'] button")
+    {:ok, view, _} = live(recycle(entered), "/panel/companies/#{id}/network/locations")
+    assert has_element?(view, "#work-branch-menu form[action='/admin/return'] button")
 
     assert has_element?(
              view,
@@ -180,7 +180,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert length(Organizations.workplace_branches(actor)) == 2
 
-    assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
+    assert redirected_to(post(recycle(entered), "/admin/return")) == "/admin"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
 
     shortcut =
@@ -189,7 +189,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert redirected_to(shortcut) ==
              RitmicaWeb.NetworkWorkspace.path(id, :services, second_branch.id)
 
-    post(recycle(shortcut), "/operator/return")
+    post(recycle(shortcut), "/admin/return")
     assert {:ok, second} = Workplace.enter_organization(parent, id)
     Workplace.revoke(parent)
     assert {:error, :unauthenticated} = Workplace.authenticate(second, "staff")
@@ -212,10 +212,10 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     conn = staff_conn(admin, "reports-entry@example.test")
     path = RitmicaWeb.ReportWorkspace.path(s.org.id, :branch_report, s.branch.id)
-    assert {:error, {:live_redirect, %{to: ^path}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^path}}} = live(conn, "/panel")
 
     assert {:error, {:live_redirect, %{to: ^path}}} =
-             live(conn, "/admin/organizations/#{s.org.id}/network")
+             live(conn, "/panel/companies/#{s.org.id}/network")
 
     assert {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#work-sidebar-nav a[href='#{path}']")
@@ -226,7 +226,7 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "operator edits service contacts and returns to the updated site tab" do
     s = studio("operator-profile")
     conn = work_conn(s.operator, "operator-profile@example.test", "operator")
-    {:ok, view, _} = live(conn, "/operator/organizations/#{s.org.id}")
+    {:ok, view, _} = live(conn, "/admin/companies/#{s.org.id}")
     view |> element(".admin-tabs a", "Сайт и запись") |> render_click()
     view |> element("#operator-edit-organization") |> render_click()
     assert has_element?(view, "dialog #operator-contacts")
@@ -243,9 +243,9 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "operator creates and opens a branch and changes one organization module" do
     s = studio("operator-branches")
     conn = work_conn(s.operator, "operator-branches@example.test", "operator")
-    path = "/operator/organizations/#{s.org.id}"
+    path = "/admin/companies/#{s.org.id}"
     {:ok, view, _} = live(conn, path)
-    view |> element(".admin-tabs a", "Филиалы") |> render_click()
+    view |> element(".admin-tabs a", "Локации") |> render_click()
     view |> element("#add-operator-branch") |> render_click()
 
     assert render_submit(
@@ -254,20 +254,20 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     view
     |> form("#operator-create-branch", %{
-      name: "Второй филиал",
+      name: "Вторая локация",
       address: "Садовая 2",
       time_zone: "Europe/Moscow"
     })
     |> render_submit()
 
-    assert has_element?(view, "h2", "Второй филиал")
+    assert has_element?(view, "h2", "Вторая локация")
     assert has_element?(view, "dd", "Садовая 2")
-    assert has_element?(view, "a", "Открыть расписание филиала")
+    assert has_element?(view, "a", "Открыть расписание локации")
     view |> element("ritmica-toast button[phx-click=undo-operator-branch]") |> render_click()
 
     refute Repo.get_by(Ritmica.Organizations.Branch,
              organization_id: s.org.id,
-             name: "Второй филиал"
+             name: "Вторая локация"
            )
 
     assert has_element?(view, "ritmica-toast", "Действие отменено.")
@@ -290,7 +290,7 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "operator can undo saving new integration credentials directly from the toast" do
     actor = operator()
     conn = work_conn(actor, "integration-toast@example.test", "operator")
-    {:ok, view, _} = live(conn, "/operator/integrations?configure=dadata")
+    {:ok, view, _} = live(conn, "/admin/integrations?configure=dadata")
     view |> form("#integration-dadata", %{"token" => "local-token"}) |> render_submit()
     assert Ritmica.PlatformIntegrations.configured?("dadata")
     view |> element("ritmica-toast button[phx-click=undo-integration]") |> render_click()
@@ -351,7 +351,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              Workplace.reset_password("staff", browser, id, code, password)
 
     assert {:error, :invalid_login} = Workplace.password_login(email, password, "operator")
-    denied = post(build_conn(), "/admin/sign-in", %{"email" => email, "password" => "wrong"})
+    denied = post(build_conn(), "/panel/sign-in", %{"email" => email, "password" => "wrong"})
     assert html_response(denied, 401) =~ "Не удалось войти. Проверьте адрес почты и пароль."
     assert {:ok, token} = Workplace.password_login(email, password, "staff")
     assert {:ok, _} = Workplace.authenticate(token, "staff")
@@ -371,12 +371,12 @@ defmodule Ritmica.WorkplaceAccessTest do
     password = "violet-horse-test-password"
     assert {:ok, _} = Workplace.provision_staff_password(s.owner.id, s.org.id, email, password)
 
-    login = post(build_conn(), "/admin/sign-in", %{email: email, password: password})
-    assert redirected_to(login) == "/admin/initial-password"
-    conn = post(recycle(login), "/admin/initial-password", %{choice: "skip"})
-    assert redirected_to(conn) == "/admin"
+    login = post(build_conn(), "/panel/sign-in", %{email: email, password: password})
+    assert redirected_to(login) == "/panel/initial-password"
+    conn = post(recycle(login), "/panel/initial-password", %{choice: "skip"})
+    assert redirected_to(conn) == "/panel"
 
-    path = "/admin/organizations/#{s.org.id}/settings/schedule?day=#{s.day}"
+    path = "/panel/companies/#{s.org.id}/settings/schedule?day=#{s.day}"
     assert {:ok, view, _} = live(recycle(conn), path)
     assert render_click(element(view, "[phx-click=preview-shift]")) =~ "Индивидуальные визиты 1"
     assert_patch(view)
@@ -412,13 +412,13 @@ defmodule Ritmica.WorkplaceAccessTest do
     end)
 
     for contact <- [email, phone] do
-      start = get(build_conn(), "/admin/password")
+      start = get(build_conn(), "/panel/password")
       assert html_response(start, 200) =~ "Телефон или почта"
-      challenge = post(recycle(start), "/admin/password", %{email: contact})
+      challenge = post(recycle(start), "/panel/password", %{email: contact})
       html = html_response(challenge, 200)
       assert html =~ "Введите код подтверждения"
       refute html =~ "autocomplete=\"new-password\""
-      blocked = post(recycle(challenge), "/admin/verify", %{password: "a test only password"})
+      blocked = post(recycle(challenge), "/panel/verify", %{password: "a test only password"})
       assert html_response(blocked, 422) =~ "Запросите новый код"
 
       message =
@@ -433,15 +433,15 @@ defmodule Ritmica.WorkplaceAccessTest do
         end
 
       [code] = Regex.run(~r/\b\d{6}\b/, message)
-      proof = post(recycle(challenge), "/admin/confirm-code", %{code: code})
+      proof = post(recycle(challenge), "/panel/confirm-code", %{code: code})
       assert html_response(proof, 200) =~ "autocomplete=\"new-password\""
-      assert html_response(post(recycle(challenge), "/admin/confirm-code", %{code: code}), 422)
+      assert html_response(post(recycle(challenge), "/panel/confirm-code", %{code: code}), 422)
       password = "test only password " <> contact
 
-      assert redirected_to(post(recycle(proof), "/admin/verify", %{password: password})) ==
-               "/admin"
+      assert redirected_to(post(recycle(proof), "/panel/verify", %{password: password})) ==
+               "/panel"
 
-      assert html_response(post(recycle(proof), "/admin/verify", %{password: password}), 422)
+      assert html_response(post(recycle(proof), "/panel/verify", %{password: password}), 422)
       assert {:ok, _} = Workplace.password_login(email, password, "staff")
     end
   end
@@ -471,19 +471,19 @@ defmodule Ritmica.WorkplaceAccessTest do
       assert {:error, _} = create.("replacement password")
       assert member.role == :admin
       assert [] == all_enqueued(worker: Mail.Worker)
-      conn = post(build_conn(), "/admin/sign-in", %{email: email, password: initial})
-      assert redirected_to(conn) == "/admin/initial-password"
+      conn = post(build_conn(), "/panel/sign-in", %{email: email, password: initial})
+      assert redirected_to(conn) == "/panel/initial-password"
 
-      assert html_response(get(recycle(conn), "/admin/initial-password"), 200) =~
+      assert html_response(get(recycle(conn), "/panel/initial-password"), 200) =~
                "Оставить текущий пароль"
 
       params = if choice == "skip", do: %{choice: "skip"}, else: %{password: changed}
-      assert redirected_to(post(recycle(conn), "/admin/initial-password", params)) == "/admin"
+      assert redirected_to(post(recycle(conn), "/panel/initial-password", params)) == "/panel"
       password = if choice == "skip", do: initial, else: changed
 
       assert redirected_to(
-               post(build_conn(), "/admin/sign-in", %{email: email, password: password})
-             ) == "/admin"
+               post(build_conn(), "/panel/sign-in", %{email: email, password: password})
+             ) == "/panel"
 
       if choice == "change",
         do: assert({:error, :invalid_login} = Workplace.password_login(email, initial, "staff"))
@@ -635,8 +635,8 @@ defmodule Ritmica.WorkplaceAccessTest do
              ])
 
     org = studio.org.id
-    path = "/admin/organizations/#{org}/visits/#{id}"
-    assert redirected_to(get(build_conn(), path)) == "/admin/sign-in"
+    path = "/panel/companies/#{org}/visits/#{id}"
+    assert redirected_to(get(build_conn(), path)) == "/panel/sign-in"
 
     admin = account("Desk")
     grant(studio.owner, studio.org, admin, :admin, [studio.branch])
@@ -680,14 +680,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert latest == revision + 1
 
     assert {:ok, _} = Identity.revoke_member(studio.owner.id, org, admin.id)
-    assert_redirect(view, "/admin/sign-in")
+    assert_redirect(view, "/panel/sign-in")
   end
 
   test "account language applies to HTTP pages, connected settings and calendar messages" do
     s = studio("language-switch")
-    path = "/admin/organizations/#{s.org.id}/settings?branch=#{s.branch.id}"
+    path = "/panel/companies/#{s.org.id}/settings?branch=#{s.branch.id}"
     conn = staff_conn(s.owner, "language-owner@example.test")
-    english = post(conn, "/admin/language", %{"locale" => "en", "return_to" => path})
+    english = post(conn, "/panel/language", %{"locale" => "en", "return_to" => path})
     assert redirected_to(english) == path
 
     page = english |> recycle() |> get(path)
@@ -702,18 +702,18 @@ defmodule Ritmica.WorkplaceAccessTest do
              "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
-    assert has_element?(settings, "main nav a", "Branch settings")
+    assert has_element?(settings, "main nav a", "Location settings")
 
     assert {:ok, rules, _} =
              settings
-             |> element("main nav a", "Branch settings")
+             |> element("main nav a", "Location settings")
              |> render_click()
              |> follow_redirect(page)
 
     assert has_element?(rules, "main a", "Back to settings")
-    assert has_element?(rules, "h1", "Branch settings")
+    assert has_element?(rules, "h1", "Location settings")
 
-    russian = post(recycle(page), "/admin/language", %{"locale" => "ru", "return_to" => path})
+    russian = post(recycle(page), "/panel/language", %{"locale" => "ru", "return_to" => path})
     assert {:ok, settings, _} = live(recycle(russian), path)
     assert has_element?(settings, "h1", "Настройки")
 
@@ -725,8 +725,8 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   test "operator language retains the search and accepts supported locales only" do
     conn = work_conn(operator(), "language-operator@example.test", "operator")
-    path = "/operator?q=studio"
-    english = post(conn, "/operator/language", %{"locale" => "en", "return_to" => path})
+    path = "/admin?q=studio"
+    english = post(conn, "/admin/language", %{"locale" => "en", "return_to" => path})
     assert redirected_to(english) == path
     assert {:ok, view, _} = live(recycle(english), path)
     assert has_element?(view, "#work-account-menu", "Sign out")
@@ -737,7 +737,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              "#work-account-menu button[name=locale][value=en][aria-pressed=true]"
            )
 
-    assert response(post(conn, "/operator/language", %{"locale" => "unknown"}), 400) == ""
+    assert response(post(conn, "/admin/language", %{"locale" => "unknown"}), 400) == ""
   end
 
   test "branch quick panel seeds five favorites, supports removal, and adds from a section header" do
@@ -754,7 +754,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(view, "button[phx-value-enabled=true][aria-pressed=true]")
 
     journal =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?staff=#{person.id}&view=week"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?staff=#{person.id}&view=week"
 
     assert has_element?(view, ".branch-panel-person[href='#{journal}']", person.name)
 
@@ -801,7 +801,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     branch = add_branch(s, "West")
     assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
 
-    journal = "/admin/organizations/#{s.org.id}/branches/#{branch.id}/journal"
+    journal = "/panel/companies/#{s.org.id}/locations/#{branch.id}/journal"
     clients = OperationsLive.path(s.org.id, :clients, branch.id)
     settings = StudioLive.path(s.org.id, :settings_index, branch.id)
     groups = GroupsLive.path(s.org.id, branch.id)
@@ -818,7 +818,7 @@ defmodule Ritmica.WorkplaceAccessTest do
       end
 
       assert has_element?(view, "#work-branch-menu a[href*='add_branch=1']", "Добавить")
-      assert has_element?(view, "#work-account-menu form[action='/admin/sign-out']")
+      assert has_element?(view, "#work-account-menu form[action='/panel/sign-out']")
       assert has_element?(view, ".work-branch-trigger", branch.name)
 
       assert has_element?(
@@ -866,9 +866,9 @@ defmodule Ritmica.WorkplaceAccessTest do
     grant(s.owner, s.org, user, :performer, [s.branch])
     conn = staff_conn(user, "only-performer@example.test")
 
-    path = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    picker = "/admin/organizations/#{s.org.id}"
-    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/admin")
+    path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
+    picker = "/panel/companies/#{s.org.id}"
+    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/panel")
     assert {:ok, _, picker_html} = live(conn, picker)
     assert picker_html =~ "Для работы нужна активная карточка сотрудника"
     assert {:ok, view, html} = live(conn, path)
@@ -900,36 +900,36 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "an owner opens a single branch directly and switches organizations from the sidebar" do
     s = studio("owner-entry")
     conn = staff_conn(s.owner, "owner-entry@example.test")
-    organization = "/admin/organizations/#{s.org.id}"
+    organization = "/panel/companies/#{s.org.id}"
     overview = "#{organization}/network/overview?branch=#{s.branch.id}"
 
-    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
+    journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/panel")
 
     second = add_branch(s, "Another branch")
-    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/panel")
     assert {:ok, _, html} = live(conn, organization)
     assert html =~ s.branch.name
     assert html =~ second.name
 
     other = business(s.operator, "second-owner-entry", s.owner)
     other_second = add_branch(other)
-    other_journal = "/admin/organizations/#{other.org.id}/branches/#{other.branch.id}/journal"
+    other_journal = "/panel/companies/#{other.org.id}/locations/#{other.branch.id}/journal"
 
     other_second_journal =
-      "/admin/organizations/#{other.org.id}/branches/#{other_second.id}/journal"
+      "/panel/companies/#{other.org.id}/locations/#{other_second.id}/journal"
 
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
-    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/panel")
     assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "#{organization}/network")
 
-    second_journal = "/admin/organizations/#{s.org.id}/branches/#{second.id}/journal"
+    second_journal = "/panel/companies/#{s.org.id}/locations/#{second.id}/journal"
 
     assert {:error, {:live_redirect, %{to: ^second_journal}}} =
              live(conn, "#{organization}/network?branch=#{second.id}")
 
     assert {:ok, network, _} = live(conn, overview)
-    refute has_element?(network, "#work-branch-menu a", "К организациям")
+    refute has_element?(network, "#work-branch-menu a", "К компаниям")
 
     selector = "#work-branch-menu a[data-workspace-organization='#{other.org.id}']"
     assert has_element?(network, "#{selector}[href='#{other_journal}']")
@@ -953,8 +953,33 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert_redirect(network, other_journal)
   end
 
+  test "new admin and panel entry points use separate sign-ins and old GET links redirect" do
+    assert {:error, {:redirect, %{to: "/admin/sign-in"}}} = live(build_conn(), "/admin")
+    assert {:error, {:redirect, %{to: "/panel/sign-in"}}} = live(build_conn(), "/panel")
+
+    assert html_response(get(build_conn(), "/admin/sign-in"), 200) =~
+             "Вход администратора платформы"
+
+    assert html_response(get(build_conn(), "/panel/sign-in"), 200) =~ "Вход в панель управления"
+
+    for path <- ["/%61dmin/sign-in", "/%70anel/sign-in", "/%6fperator/sign-in"] do
+      assert response(get(build_conn(), path), 404)
+    end
+
+    for {old, target} <- [
+          {"/operator", "/admin"},
+          {"/operator/sign-in", "/admin/sign-in"},
+          {"/operator/organizations/1?tab=owners", "/admin/companies/1?tab=owners"},
+          {"/admin/organizations/1/branches/2/journal?day=2026-12-18",
+           "/panel/companies/1/locations/2/journal?day=2026-12-18"},
+          {"/admin/invite?token=abc", "/panel/invite?token=abc"}
+        ] do
+      assert redirected_to(get(build_conn(), old)) == target
+    end
+  end
+
   test "register links open only the requested recovery form without sending mail" do
-    for area <- ["admin", "operator"] do
+    for area <- ["admin", "panel"] do
       html = get(build_conn(), "/#{area}/register") |> html_response(200)
       page = LazyHTML.from_fragment(html)
 
@@ -982,9 +1007,9 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert {:ok, token} = Workplace.password_login(email, password, "staff")
     conn = Plug.Test.init_test_session(build_conn(), %{"workplace_staff" => token})
-    {:ok, view, _} = live(conn, "/admin/organizations/#{org}")
+    {:ok, view, _} = live(conn, "/panel/companies/#{org}")
 
-    target = "/admin/organizations/#{org}/network/branches?add_branch=1"
+    target = "/panel/companies/#{org}/network/locations?add_branch=1"
 
     assert {:error, {:live_redirect, %{to: ^target}}} =
              view |> form("#owner-setup", %{"name" => "Моя студия"}) |> render_submit()
@@ -1001,14 +1026,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, %{token: token}} =
              Identity.invite(s.owner.id, s.org.id, target.id, :admin, [s.branch.id])
 
-    guest = get(build_conn(), "/admin/invite", %{"token" => token})
-    assert redirected_to(guest) == "/admin"
+    guest = get(build_conn(), "/panel/invite", %{"token" => token})
+    assert redirected_to(guest) == "/panel"
     assert Plug.Conn.get_session(guest, "workplace_invite") == token
-    assert html_response(get(guest, "/admin/sign-in"), 200) =~ "Приглашение"
-    assert html_response(get(guest, "/admin/sign-in"), 200) =~ s.branch.name
+    assert html_response(get(guest, "/panel/sign-in"), 200) =~ "Приглашение"
+    assert html_response(get(guest, "/panel/sign-in"), 200) =~ s.branch.name
 
     wrong_conn = staff_conn(wrong, "other-invite@example.test", %{"workplace_invite" => token})
-    assert {:ok, view, html} = live(wrong_conn, "/admin")
+    assert {:ok, view, html} = live(wrong_conn, "/panel")
     assert html =~ "Сменить аккаунт"
 
     refute has_element?(
@@ -1018,17 +1043,17 @@ defmodule Ritmica.WorkplaceAccessTest do
            )
 
     target_conn = staff_conn(target, "invited-desk@example.test", %{"workplace_invite" => token})
-    assert {:ok, _, html} = live(target_conn, "/admin")
+    assert {:ok, _, html} = live(target_conn, "/panel")
     assert html =~ "Принять приглашение"
-    journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
-    reopened = get(target_conn, "/admin/invite", %{"token" => token})
-    assert redirected_to(reopened) == "/admin"
-    accepted = post(recycle(reopened), "/admin/invitation")
+    journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
+    reopened = get(target_conn, "/panel/invite", %{"token" => token})
+    assert redirected_to(reopened) == "/panel"
+    accepted = post(recycle(reopened), "/panel/invitation")
     assert redirected_to(accepted) == journal
     refute Plug.Conn.get_session(accepted, "workplace_invite")
-    assert {:ok, _, html} = live(target_conn, "/admin")
+    assert {:ok, _, html} = live(target_conn, "/panel")
     assert html =~ "Открыть кабинет"
-    assert redirected_to(post(target_conn, "/admin/invitation")) == journal
+    assert redirected_to(post(target_conn, "/panel/invitation")) == journal
     assert {:ok, members} = Identity.list_memberships(s.owner.id, s.org.id)
     assert [_] = Enum.filter(members, &(&1.account_id == target.id))
     assert {:ok, [branch]} = Organizations.list_branches(target.id, s.org.id)
@@ -1038,12 +1063,12 @@ defmodule Ritmica.WorkplaceAccessTest do
   test "operator resumes the contacts wizard and a repeated creation yields one studio" do
     operator = operator()
     conn = work_conn(operator, "operator-stage02@example.test", "operator")
-    assert {:ok, view, _} = live(conn, "/operator")
+    assert {:ok, view, _} = live(conn, "/admin")
     refute has_element?(view, "#operator-organizations td", "Студия на Неве")
 
     assert has_element?(view, "#connect-owner")
     {:ok, old_draft} = Ritmica.Organizations.Onboarding.start(operator.id)
-    draft_url = "/operator/drafts/#{old_draft.id}"
+    draft_url = "/admin/drafts/#{old_draft.id}"
 
     assert {:ok, draft, _} = live(conn, draft_url)
 
@@ -1060,8 +1085,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     }
 
     assert render_submit(draft, "save", contacts) =~ "Почта для входа"
-    assert {:ok, list, _} = live(conn, "/operator?tab=drafts")
-    assert has_element?(list, "h1", "Организации")
+    assert {:ok, list, _} = live(conn, "/admin?tab=drafts")
+    assert has_element?(list, "h1", "Компании")
     refute has_element?(list, "a[href*='tab=drafts']")
     assert {:ok, resumed, html} = live(conn, draft_url)
     assert html =~ "Почта для входа"
@@ -1071,7 +1096,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              "direction" => "next",
              "owner_name" => "Владелец",
              "owner_email" => "owner-stage02@example.test",
-             "branch_name" => "Первый филиал",
+             "branch_name" => "Первая локация",
              "time_zone" => "Europe/Moscow"
            }) =~ "Создать кабинет"
 
@@ -1100,14 +1125,14 @@ defmodule Ritmica.WorkplaceAccessTest do
     |> render_submit()
 
     assert has_element?(resumed, "#onboarding-step-3 input[name=subdomain][aria-invalid=true]")
-    assert has_element?(resumed, "#onboarding-step-3 strong", "Первый филиал")
+    assert has_element?(resumed, "#onboarding-step-3 strong", "Первая локация")
     draft_id = draft_url |> String.split("/") |> List.last() |> String.to_integer()
 
     assert {:ok, %{organization_id: nil, step: 3, data: saved}} =
              Organizations.Onboarding.get(operator.id, draft_id)
 
     assert saved["email"] == "office-stage02@example.test"
-    assert saved["branch_name"] == "Первый филиал"
+    assert saved["branch_name"] == "Первая локация"
     assert saved["contact_name"] == "Руководитель"
 
     resumed
@@ -1139,12 +1164,12 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert [] == all_enqueued(worker: Ritmica.SiteAddresses.RegRu)
 
-    assert {:ok, registry, _} = live(conn, "/operator?q=#{URI.encode_www_form("СТУДИЯ НА НЕВЕ")}")
+    assert {:ok, registry, _} = live(conn, "/admin?q=#{URI.encode_www_form("СТУДИЯ НА НЕВЕ")}")
     assert has_element?(registry, "#operator-organizations td", "Студия на Неве")
 
     assert has_element?(
              registry,
-             "#operator-organizations a[aria-label='Настройки организации «Студия на Неве»']"
+             "#operator-organizations a[aria-label='Настройки компании «Студия на Неве»']"
            )
 
     assert {:ok, %{position: "Управляющая"}} =
@@ -1152,7 +1177,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert {:ok, %{id: invitation, accepted: false}} = Identity.owner_invitation(operator.id, org)
 
-    assert {:ok, access, html} = live(conn, "/operator/organizations/#{org}?tab=access")
+    assert {:ok, access, html} = live(conn, "/admin/companies/#{org}?tab=access")
     assert html =~ "Ожидает принятия"
     refute html =~ "owner-stage02@example.test"
 
@@ -1180,13 +1205,13 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     {:ok, draft} =
       Onboarding.save_wizard(operator.id, draft.id, draft.revision, 2, :next, %{
-        "branch_name" => "Первый филиал",
+        "branch_name" => "Первая локация",
         "time_zone" => "Europe/Moscow",
         "owner_name" => "Владелец",
         "owner_email" => email
       })
 
-    {:ok, view, _} = live(conn, "/operator/drafts/#{draft.id}")
+    {:ok, view, _} = live(conn, "/admin/drafts/#{draft.id}")
     render_change(form(view, "#onboarding-step-3", %{"access_method" => "password"}))
 
     request = %{
@@ -1212,7 +1237,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, %{account_id: owner}} = Workplace.authenticate(token, "staff")
     assert {:ok, %{role: :owner}} = Ritmica.Access.authorize(owner, org, :manage)
 
-    assert {:ok, access, _} = live(conn, "/operator/organizations/#{org}?tab=access")
+    assert {:ok, access, _} = live(conn, "/admin/companies/#{org}?tab=access")
     assert has_element?(access, ".admin-tabs a[aria-current=page]", "Владельцы")
     refute has_element?(access, "#operator-invite")
   end
@@ -1229,7 +1254,7 @@ defmodule Ritmica.WorkplaceAccessTest do
         %{name: "Студия", time_zone: "Europe/Moscow"}
       )
 
-    {:ok, access, _} = live(conn, "/operator/organizations/#{org.id}?tab=access")
+    {:ok, access, _} = live(conn, "/admin/companies/#{org.id}?tab=access")
     render_change(form(access, "#operator-invite", %{"access_method" => "password"}))
 
     render_submit(

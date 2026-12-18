@@ -41,7 +41,7 @@ defmodule Ritmica.MasterProWorkplaceTest do
     {:ok, view, _} =
       live(
         staff_conn(s.owner, "board-view@example.test"),
-        "/admin/organizations/#{org}/network/analytics/network"
+        "/panel/companies/#{org}/network/analytics/network"
       )
 
     assert has_element?(view, "#report-placement-4", "1 500 ₽")
@@ -76,7 +76,7 @@ defmodule Ritmica.MasterProWorkplaceTest do
     conn = staff_conn(employee, "pro-filter@example.test")
 
     path =
-      "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
+      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?mode=windows&day=#{s.day}"
 
     {:ok, view, _} = live(conn, path)
     refute has_element?(view, ".journal-mode")

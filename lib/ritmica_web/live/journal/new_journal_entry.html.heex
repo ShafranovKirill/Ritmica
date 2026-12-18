@@ -91,7 +91,7 @@
               </RitmicaWeb.Disclosure.section>
             </div>
             <label><RitmicaWeb.WorkplaceControls.checkbox name="entry[confirmation]" value="true" checked={@form["confirmation"] == "true"} /> {gettext("Подтверждение записи")}</label>
-            <small>{gettext("Канал подтверждения определяется настройками уведомлений филиала.")}</small>
+            <small>{gettext("Канал подтверждения определяется настройками уведомлений локации.")}</small>
             <strong>{gettext("Напоминание перед визитом")}</strong>
             <.field type="select" label={gettext("Почта")} name="entry[mail_hours]" value={@form["mail_hours"]} options={hour_options()} />
             <.field type="select" label={gettext("Другие каналы")} name="entry[other_hours]" value={@form["other_hours"]} options={hour_options()} />

@@ -13,7 +13,7 @@
         primary_path={if discounts?, do: GrowthLive.path(@org.id, :loyalty, @branch.id), else: clients}
         secondary_label={gettext("Баланс клиента")} secondary_path={if discounts?, do: clients} />
       <.tool_card :if={:crm in @org.enabled_blocks && Ritmica.Permissions.available?(@org, :edit_branch)} title={gettext("Акции")}
-        description={gettext("Скидки на услуги, действующие в этом филиале.")} primary_label={gettext("Открыть акции")}
+        description={gettext("Скидки на услуги, действующие в этой локации.")} primary_label={gettext("Открыть акции")}
         primary_path={RitmicaWeb.StudioLive.path(@org.id,"promotions",@branch.id)} />
       <%= if FinanceLive.benefit_sections(@org) != [] do %>
         <% certificates = FinanceLive.path(@org.id, :certificates, @branch.id) %>

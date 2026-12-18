@@ -118,7 +118,7 @@ defmodule RitmicaDemo.Fixtures do
         Repo.query!("SELECT pg_advisory_xact_lock(98323015)")
 
         unless Repo.exists?(Identity.Account) do
-          {:ok, operator} = Identity.provision_operator("Администратор Ritmica")
+          {:ok, operator} = Identity.provision_operator("Администратор платформы")
 
           {:ok, _} =
             Workplace.provision_staff_password(operator.id, nil, "owner@example.test", @password)
@@ -1509,4 +1509,4 @@ Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
 Application.put_env(:ritmica, :demo_home, true)
 {:ok, _} = Application.ensure_all_started(:ritmica)
 {:ok, :ready} = RitmicaDemo.Fixtures.prepare()
-IO.puts("Демо готово: http://127.0.0.1:4000/operator")
+IO.puts("Демо готово: http://127.0.0.1:4000/admin")

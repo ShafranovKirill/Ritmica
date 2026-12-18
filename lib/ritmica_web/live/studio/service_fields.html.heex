@@ -187,7 +187,7 @@
     </div>
     <RitmicaWeb.Disclosure.section :if={@v["service_type"] != "group"} id={@id <> "-booking-policy"} open={!!@errors["booking_policy"]}>
       <:title>{gettext("Когда можно записаться")}</:title>
-      <p class="work-hint">{gettext("Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила филиала.")}</p>
+      <p class="work-hint">{gettext("Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила локации.")}</p>
       <div class="service-field-grid">
         <div :for={{key, label, min, hint} <- [
           {"booking_step_minutes", gettext("Шаг, мин"), 1, gettext("Интервал между предложенными началами визита.")},

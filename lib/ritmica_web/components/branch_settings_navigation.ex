@@ -10,16 +10,16 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     payments = network.(:payments)
 
     [
-      {gettext("Мой филиал"), "building-2",
+      {gettext("Моя локация"), "building-2",
        [
-         {"branches", gettext("Настройки филиала"), StudioLive.path(org.id, "branches", bid),
+         {"branches", gettext("Настройки локации"), StudioLive.path(org.id, "branches", bid),
           org.mode != :master && StudioLive.allowed_section?(org, "branches", :settings)}
        ]},
-      {gettext("Организация"), "building-2",
+      {gettext("Компания"), "building-2",
        [
-         {:network_profile, gettext("Профиль организации"), network.("settings/profile"),
+         {:network_profile, gettext("Профиль компании"), network.("settings/profile"),
           StudioLive.allowed_section?(org, "profile", :network_profile)},
-         {:network_branches, gettext("Филиалы"), network.(:branches),
+         {:network_branches, gettext("Локации"), network.(:branches),
           org.mode != :master && StudioLive.allowed_section?(org, "branches", :network_branches)}
        ]},
       {gettext("Команда"), "users-round",

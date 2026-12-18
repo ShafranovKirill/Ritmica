@@ -14,19 +14,18 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
 
   def nav_groups(%{operator: true}) do
     [
-      {"building-2", gettext("Организации"),
-       [{:organizations, gettext("Организации"), "/operator"}]},
+      {"building-2", gettext("Компании"), [{:organizations, gettext("Компании"), "/admin"}]},
       {"book-user", gettext("Контрагенты"),
-       [{:counterparties, gettext("Контрагенты"), "/operator/counterparties"}]},
+       [{:counterparties, gettext("Контрагенты"), "/admin/counterparties"}]},
       {"plug", gettext("Интеграции"),
-       [{:integrations, gettext("Интеграции"), "/operator/integrations"}]}
+       [{:integrations, gettext("Интеграции"), "/admin/integrations"}]}
     ]
   end
 
   def nav_groups(%{organization: nil}) do
     [
-      {"layout-dashboard", gettext("Рабочий кабинет"),
-       [{:entry, gettext("Рабочий кабинет"), "/admin"}]}
+      {"layout-dashboard", gettext("Панель управления"),
+       [{:entry, gettext("Панель управления"), "/panel"}]}
     ]
   end
 
@@ -82,7 +81,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       if branch && (org.role in [:owner, :admin] || own_only) do
         [
           {:work_schedule, gettext("График работы"),
-           "/admin/organizations/#{org.id}/branches/#{bid}/work-schedule"}
+           "/panel/companies/#{org.id}/locations/#{bid}/work-schedule"}
         ]
       else
         []
@@ -130,7 +129,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
            org.id,
            bid
          )},
-      {"building-2", gettext("Организация"), summaries(org, bid)},
+      {"building-2", gettext("Компания"), summaries(org, bid)},
       {"settings", gettext("Настройки"), settings}
     ]
     |> Enum.map(fn {icon, title, links} ->
@@ -284,6 +283,6 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     Enum.map(sections, fn {key, label} -> {key, label, FinanceLive.path(org, key, branch)} end)
   end
 
-  def journal(org, nil), do: "/admin/organizations/#{org.id}"
-  def journal(org, branch), do: "/admin/organizations/#{org.id}/branches/#{branch.id}/journal"
+  def journal(org, nil), do: "/panel/companies/#{org.id}"
+  def journal(org, branch), do: "/panel/companies/#{org.id}/locations/#{branch.id}/journal"
 end

@@ -53,7 +53,7 @@ defmodule Ritmica.PublicBookingFormsTest do
 
     forwarded = put_req_header(site("unregistered.ritmica.local"), "x-forwarded-host", old_host)
     assert response(get(forwarded, "/public/#{s.org.slug}/form"), 404)
-    assert response(get(site(new_host), "/operator/sign-in"), 404)
+    assert response(get(site(new_host), "/admin/sign-in"), 404)
   end
 
   test "root, named routes and old URLs keep independent form histories and booking scopes" do
@@ -159,7 +159,7 @@ defmodule Ritmica.PublicBookingFormsTest do
 
     html = site(host) |> put_req_header("accept", "text/html") |> get("/")
     root = html_response(html, 200)
-    assert root =~ "Выберите филиал"
+    assert root =~ "Выберите локацию"
     assert root =~ "Сокол"
 
     for location <- Ritmica.SiteAddresses.branch_paths_for(org) do

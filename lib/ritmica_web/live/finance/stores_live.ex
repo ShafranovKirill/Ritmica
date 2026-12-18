@@ -7,7 +7,7 @@ defmodule RitmicaWeb.StoresLive do
   import RitmicaWeb.FinanceLive, only: [message: 1]
   alias Ritmica.{Organizations, Payments}
 
-  def path(org), do: "/admin/organizations/#{org}/network/settings/payments"
+  def path(org), do: "/panel/companies/#{org}/network/settings/payments"
 
   def path(org, nil), do: path(org)
   def path(org, bid), do: path(org) <> "?branch=#{bid}"

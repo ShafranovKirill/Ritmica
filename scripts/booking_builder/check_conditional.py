@@ -35,7 +35,7 @@ def contacts(page, phone):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     owner = browser.new_page(viewport={"width": 390, "height": 844})
-    owner.goto(args.origin + "/admin/register")
+    owner.goto(args.origin + "/panel/register")
     owner.get_by_label("Почта").fill("stage6-owner@example.test")
     owner.get_by_role("button", name="Получить код").click()
     expect(owner.get_by_label("Код подтверждения")).to_be_visible()
@@ -47,9 +47,9 @@ with sync_playwright() as playwright:
     owner.get_by_label("Код подтверждения").fill(re.search(r"\b\d{6}\b", mail.read_text()).group())
     owner.get_by_role("button", name="Далее", exact=True).click()
     owner.get_by_label("Новый пароль").fill(secrets.token_urlsafe(24))
-    owner.locator("form[action='/admin/verify'] button").first.click()
-    owner.wait_for_url(re.compile(r".*/admin(?!/verify).*"))
-    preview_path = f"/admin/organizations/{fixture['org']}/booking-preview/{fixture['payment']['id']}"
+    owner.locator("form[action='/panel/verify'] button").first.click()
+    owner.wait_for_url(re.compile(r".*/panel(?!/verify).*"))
+    preview_path = f"/panel/companies/{fixture['org']}/booking-preview/{fixture['payment']['id']}"
     owner.goto(args.origin + preview_path + "?example=payment&revision=2")
     expect(owner.get_by_text("Предпросмотр без создания записи")).to_be_visible()
     group(owner, "Пилатес с предоплатой", "11:00")

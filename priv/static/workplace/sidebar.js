@@ -222,7 +222,7 @@ export const workspaceSwitcher = {
       if (this.el.dataset.journalDay) sessionStorage.setItem(dateKey, this.el.dataset.journalDay);
       const day = sessionStorage.getItem(dateKey);
       if (day && !this.el.dataset.journalDay && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
-        const journal = "/admin/organizations/" + org + "/branches/" + branch + "/journal";
+        const journal = "/panel/companies/" + org + "/locations/" + branch + "/journal";
         for (const link of this.el.querySelectorAll("a[href]")) {
           if (link.pathname === journal && !link.search) link.search = "?day=" + day;
         }
