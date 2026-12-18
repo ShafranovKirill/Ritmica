@@ -4,11 +4,12 @@ defmodule Ritmica.Scheduling.BookingEditor do
   import Ecto.Changeset, only: [change: 2]
   alias Ritmica.{Access, Bookings, Repo}
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     Booking,
     BookingScope,
     BookingTransition,
-    Command,
     Event,
     Reschedule,
     Visit

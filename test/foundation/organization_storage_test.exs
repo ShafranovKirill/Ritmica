@@ -51,6 +51,124 @@ defmodule Ritmica.OrganizationStorageTest do
     def status(:sms, _, "fixture-delivery"), do: :delivered
   end
 
+  test "legacy workplace confirmation binds the actor and company to the operation" do
+    scope = {:manage, 12}
+    digest = :crypto.hash(:sha256, :erlang.term_to_binary({7, scope}, [:deterministic]))
+    purpose = "confirm:" <> Base.url_encode64(digest, padding: false)
+
+    sign = fn age ->
+      Phoenix.Token.sign(RitmicaWeb.Endpoint, "workplace operation", {7, purpose},
+        signed_at: System.system_time(:second) - age
+      )
+    end
+
+    token = sign.(250)
+    assert Ritmica.Workplace.confirmed?(7, scope, token)
+    refute Ritmica.Workplace.confirmed?(7, {:manage, 13}, token)
+    refute Ritmica.Workplace.confirmed?(8, scope, token)
+    refute Ritmica.Workplace.confirmed?(7, scope, sign.(301))
+    assert Ritmica.BaseURL.get() == RitmicaWeb.Endpoint.url()
+
+    assert Ritmica.Signing.mac("waitlist") ==
+             :crypto.mac(:hmac, :sha256, RitmicaWeb.Endpoint.config(:secret_key_base), "waitlist")
+  end
+
+  test "endpoint offer signatures retain purpose, lifetime and selection" do
+    alias Ritmica.Publication.OfferQuote
+    form = %{form_id: 1, version_id: 2}
+    payload = {1, 2, {3, :session, 4}, %{currency: "RUB"}}
+
+    sign = fn salt, age ->
+      Phoenix.Token.sign(RitmicaWeb.Endpoint, salt, payload,
+        signed_at: System.system_time(:second) - age
+      )
+    end
+
+    salt = "classic booking offer"
+    request = %{branch_id: 3, session_id: 4, offer_token: sign.(salt, 850)}
+    assert {:ok, %{currency: "RUB"}} = OfferQuote.validate(form, request, true)
+    assert {:error, :offer_changed} = OfferQuote.validate(%{form | form_id: 5}, request, true)
+
+    for token <- [sign.(salt, 901), sign.("visit correction", 1)] do
+      assert {:error, :offer_changed} =
+               OfferQuote.validate(form, %{request | offer_token: token}, true)
+    end
+
+    token = OfferQuote.sign(1, 2, 3, %{session_id: 4, currency: "RUB"})
+    assert {:ok, ^payload} = Phoenix.Token.verify(RitmicaWeb.Endpoint, salt, token, max_age: 900)
+  end
+
+  test "job contexts unwind and old command results replay only in their own studio" do
+    alias Ritmica.Command
+    op = operator()
+    first = business(op, "legacy-command")
+    second = business(op, "other-command")
+    payload = {42, [1], nil}
+    assert is_nil(Repo.organization_id())
+
+    assert {:error, :organization_required} = OrganizationStorage.run(nil, fn -> flunk() end)
+
+    assert {:ok, nil} =
+             Ritmica.OrganizationJobs.transaction(nil, fn -> {:ok, Repo.organization_id()} end)
+
+    for {studio, id} <- [{first, 12}, {second, 13}] do
+      org = studio.org.id
+
+      assert {:ok, [^id]} =
+               Ritmica.OrganizationJobs.transaction(org, fn ->
+                 assert org == Repo.organization_id()
+                 other = if org == first.org.id, do: second.org.id, else: first.org.id
+
+                 assert_raise ArgumentError, fn ->
+                   Repo.with_organization(
+                     %OrganizationStorage{organization_id: other, source: :legacy},
+                     fn -> flunk() end
+                   )
+                 end
+
+                 assert_raise RuntimeError, fn ->
+                   Repo.with_organization(
+                     %OrganizationStorage{organization_id: org, source: :legacy},
+                     fn -> raise "stop" end
+                   )
+                 end
+
+                 assert org == Repo.organization_id()
+
+                 Repo.insert!(%Command{
+                   organization_id: org,
+                   operation: "payment",
+                   key: "same",
+                   fingerprint:
+                     :crypto.hash(:sha256, :erlang.term_to_binary(payload, [:deterministic])),
+                   result: %{"booking_ids" => [id]}
+                 })
+
+                 run = fn data ->
+                   Command.run(
+                     org,
+                     "payment",
+                     "same",
+                     data,
+                     fn -> flunk("executed twice") end,
+                     &{:ok, &1}
+                   )
+                 end
+
+                 assert {:error, :idempotency_conflict} = run.({42, [2], nil})
+                 run.(payload)
+               end)
+
+      assert is_nil(Repo.organization_prefix())
+    end
+
+    assert_raise RuntimeError, fn ->
+      OrganizationStorage.run(first.org.id, fn -> raise "stop" end)
+    end
+
+    assert is_nil(Repo.organization_id())
+  end
+
   test "branch entry point preserves legacy storage and isolates identical local IDs" do
     operator = operator()
     first = business(operator, "storage-one")
@@ -70,8 +188,8 @@ defmodule Ritmica.OrganizationStorageTest do
     assert {:error, :organization_required} = Organizations.list_branches(first.owner.id, nil)
 
     assert {:ok, member_id} =
-             OrganizationStorage.for_account(first.owner.id, first.org.id, :member, fn context,
-                                                                                       member ->
+             Ritmica.Access.for_account(first.owner.id, first.org.id, :member, fn context,
+                                                                                  member ->
                shared = OrganizationStorage.shared_prefix()
 
                branch =

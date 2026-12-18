@@ -38,8 +38,7 @@ defmodule Ritmica.Publication.Funnel do
           true -> "direct"
         end
 
-      Phoenix.Token.sign(
-        RitmicaWeb.Endpoint,
+      Ritmica.Signing.sign(
         @salt,
         {form.form_id, form.version, policy, Ecto.UUID.generate(), source, link_key}
       )
@@ -145,7 +144,7 @@ defmodule Ritmica.Publication.Funnel do
   defp verify(token, page, version) when is_binary(token) and byte_size(token) <= 1024 do
     with policy when is_binary(policy) <- consent_version(version.content),
          {:ok, {form_id, version_id, ^policy, journey, source, link_key}} <-
-           Phoenix.Token.verify(RitmicaWeb.Endpoint, @salt, token, max_age: @max_age),
+           Ritmica.Signing.verify(@salt, token, max_age: @max_age),
          true <-
            form_id == page.id and version_id == version.id and
              (version.content["target_key"] || "") == link_key do

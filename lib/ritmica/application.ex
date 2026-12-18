@@ -6,6 +6,9 @@ defmodule Ritmica.Application do
   def start(_type, _args) do
     :ok = Ritmica.Media.Processor.configure()
 
+    Application.put_env(:ritmica, :signing_config, &RitmicaWeb.Endpoint.config/1)
+    Application.put_env(:ritmica, :base_url, &RitmicaWeb.Endpoint.url/0)
+
     children = [
       TwMerge.Cache,
       Ritmica.Repo,

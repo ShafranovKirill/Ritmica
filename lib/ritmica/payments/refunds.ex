@@ -18,7 +18,8 @@ defmodule Ritmica.Payments.Refunds do
     YooKassa
   }
 
-  alias Ritmica.Scheduling.{Booking, Command, Event, Journal}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Event, Journal}
 
   def decide(actor, org, key, booking_id, amount, reason)
       when is_integer(amount) and amount >= 0 and is_binary(reason) do

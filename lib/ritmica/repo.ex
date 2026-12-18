@@ -21,7 +21,7 @@ defmodule Ritmica.Repo do
     prefix = Ritmica.OrganizationStorage.prefix(context)
     previous = Process.get({__MODULE__, :organization_context})
 
-    if not in_transaction?() or organization_prefix() not in [nil, prefix] do
+    if not in_transaction?() or previous not in [nil, {context.organization_id, prefix}] do
       raise ArgumentError, "organization prefix requires its own transaction scope"
     end
 
@@ -125,15 +125,6 @@ defmodule Ritmica.Repo do
   defp write_prefix(table, _) when table in @shared_tables, do: "public"
   defp write_prefix(table, studio) when is_binary(table), do: studio
 
-  @doc false
-  def revision(record), do: DateTime.to_iso8601(record.updated_at)
-
-  @doc false
-  def check_revision(_, :any), do: :ok
-  def check_revision(nil, :new), do: :ok
-  def check_revision(nil, _), do: {:error, :stale_editor}
-
-  def check_revision(record, expected) do
-    if revision(record) == expected, do: :ok, else: {:error, :stale_editor}
-  end
+  defdelegate revision(record), to: Ritmica.Revision, as: :of
+  defdelegate check_revision(record, expected), to: Ritmica.Revision, as: :check
 end

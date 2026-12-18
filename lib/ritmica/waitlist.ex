@@ -72,7 +72,7 @@ defmodule Ritmica.Waitlist do
   def add(actor, org, %{"branch_id" => branch} = attrs, key) do
     manage(actor, org, fn member ->
       with {:ok, _} <- Access.branch(member, branch) do
-        Ritmica.Scheduling.Command.run(
+        Ritmica.Command.run(
           org,
           "wait_entry_add",
           key,
@@ -485,7 +485,7 @@ defmodule Ritmica.Waitlist do
   end
 
   defp digest(data),
-    do: :crypto.mac(:hmac, :sha256, RitmicaWeb.Endpoint.config(:secret_key_base), data)
+    do: Ritmica.Signing.mac(data)
 
   defp invitation_url(organization, token),
     do: Publication.permanent_url(organization.slug) <> "?invite=" <> token

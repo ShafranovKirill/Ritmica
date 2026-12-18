@@ -44,7 +44,7 @@
         </SaladUI.Card.card>
       </.editor>
     <% else %>
-      <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Repo.revision(item)}
+      <.editor :let={{values, errors}} id="promotion-form" context={@context} revision={item && Ritmica.Revision.of(item)}
         validate={&Ritmica.Promotions.changeset(item || %Ritmica.Promotions{}, &1)}
         save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, [])}>
         <% shared = Map.get(values, "shared", to_string(!!(item && !item.owner_branch_id))) == "true" %>

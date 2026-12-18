@@ -5,12 +5,13 @@ defmodule Ritmica.Scheduling.BookingReservations do
   alias Ritmica.{Access, OrganizationStorage, Repo}
   alias Ritmica.Catalog.Service
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     BookingAllocation,
     BookingEditor,
     BookingScope,
     Calendar,
-    Command,
     Occupancy,
     Projection,
     Scope
@@ -168,7 +169,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
     do: from(r in __MODULE__, where: is_nil(r.cancelled_at) and is_nil(r.converted_booking_id))
 
   def list(actor, org, branch_id, day, days, filters) do
-    OrganizationStorage.for_account(actor, org, :journal, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :journal, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- Access.branch(member, branch_id, opts) do

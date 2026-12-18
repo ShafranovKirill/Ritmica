@@ -8,6 +8,57 @@ defmodule Ritmica.FoundationConcurrencyTest do
   alias Ritmica.{Identity, OrganizationStorage, Organizations, Repo, SiteAddresses}
   alias Ritmica.Organizations.Organization
 
+  test "one transaction executes and its competitor replays the committed result" do
+    {op, recipient} = unboxed(fn -> {operator(), account()} end)
+    on_exit(fn -> unboxed(fn -> clean_up(op.id, recipient.id) end) end)
+
+    {:ok, org} =
+      unboxed(fn ->
+        Organizations.create(op.id, "race", %{name: "Race", slug: "race-#{op.id}"}, %{
+          name: "Main",
+          time_zone: "Europe/Moscow"
+        })
+      end)
+
+    parent = self()
+
+    results =
+      concurrent(fn ->
+        OrganizationStorage.run(org.id, fn ->
+          Ritmica.Command.run(
+            org.id,
+            "race",
+            "same",
+            %{a: 1},
+            fn ->
+              send(parent, :executed)
+              {:ok, [17]}
+            end,
+            fn ids ->
+              send(parent, :replayed)
+              {:ok, ids}
+            end
+          )
+        end)
+      end)
+
+    assert [{:ok, [17]}, {:ok, [17]}] = results
+    assert_received :executed
+    assert_received :replayed
+
+    unboxed(fn ->
+      assert {:ok, %{"booking_ids" => [17]}} =
+               OrganizationStorage.run(org.id, fn ->
+                 {:ok,
+                  Repo.get_by!(Ritmica.Command,
+                    organization_id: org.id,
+                    operation: "race",
+                    key: "same"
+                  ).result}
+               end)
+    end)
+  end
+
   test "concurrent onboarding retries and invitation acceptance commit once" do
     {operator, recipient} = unboxed(fn -> {operator(), account()} end)
     on_exit(fn -> unboxed(fn -> clean_up(operator.id, recipient.id) end) end)

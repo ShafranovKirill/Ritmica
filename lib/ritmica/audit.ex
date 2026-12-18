@@ -107,7 +107,7 @@ defmodule Ritmica.Audit do
   end
 
   def list_for_organization(actor, organization_id) do
-    OrganizationStorage.for_account(actor, organization_id, :manage, fn context, _ ->
+    Ritmica.Access.for_account(actor, organization_id, :manage, fn context, _ ->
       {:ok,
        Repo.all(
          from(event in __MODULE__,
@@ -157,7 +157,7 @@ defmodule Ritmica.Audit do
     do: read_page(actor, org, filters, before, offset)
 
   defp read_page(actor, org, filters, before, offset) do
-    OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :manage, fn context, _ ->
       # Comment undo also emits a booking event; keep its legacy detail URL accessible.
       audit = from(e in audit_rows(org), where: e.action != "visit.comment_undo")
       visits = visit_rows(org)
@@ -206,7 +206,7 @@ defmodule Ritmica.Audit do
   end
 
   def detail(actor, org, source, id) when source in ["audit", "visit"] do
-    OrganizationStorage.for_account(actor, org, :manage, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :manage, fn context, _ ->
       rows = if source == "audit", do: audit_rows(org), else: visit_rows(org)
 
       opts = [prefix: OrganizationStorage.prefix(context)]

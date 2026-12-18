@@ -30,7 +30,7 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
     Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with {:ok, _} <- Scope.branch(member, org, branch),
            true <- Windows.can_place_groups?(member) do
-        Ritmica.Scheduling.Command.run(
+        Ritmica.Command.run(
           org,
           "group_schedule_copy",
           key,

@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.StaffPersonnelEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.{Repo, StaffPersonnel}
+  alias Ritmica.StaffPersonnel
   alias RitmicaWeb.{AdminFields, WorkplaceScope}
 
   @impl true
@@ -28,7 +28,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
          values: Map.from_struct(record),
          errors: %{},
          notice: nil,
-         revision: if(record.id, do: Repo.revision(record), else: :new)
+         revision: if(record.id, do: Ritmica.Revision.of(record), else: :new)
        )}
     else
       _ -> denied(socket)

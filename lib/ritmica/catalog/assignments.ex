@@ -157,7 +157,7 @@ defmodule Ritmica.Catalog.Assignments do
   defp permission(:performer), do: :manage
 
   def assign_performer(actor, org, branch_id, performer_id) do
-    Ritmica.OrganizationStorage.for_account(actor, org, :manage, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :manage, fn context, member ->
       opts = [prefix: Ritmica.OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- lock_branch(member, branch_id, opts),

@@ -28,12 +28,13 @@ defmodule Ritmica.Bookings do
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Membership
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     AttendanceCorrection,
     BookingTransition,
     Reschedule,
     Booking,
-    Command,
     Event,
     Occupancy,
     Projection,

@@ -13,7 +13,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     import Ritmica.AdminPaymentFixtures
     import Oban.Testing, only: [all_enqueued: 2]
     alias Ritmica.Payments.{Refund, Worker}
-    alias Ritmica.Scheduling.Command
+    alias Ritmica.Command
     alias RitmicaWeb.FinanceLive
 
     previous = Application.get_env(:ritmica, :payment_adapters)

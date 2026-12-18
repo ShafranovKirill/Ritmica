@@ -627,7 +627,7 @@ defmodule Ritmica.Catalog do
 
   def put_offering(actor, org, branch, performer, service, attrs)
       when is_integer(branch) and is_integer(performer) and is_integer(service) do
-    OrganizationStorage.for_account(actor, org, :manage, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :manage, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       offering = %Offering{
@@ -792,7 +792,7 @@ defmodule Ritmica.Catalog do
   end
 
   defp with_branch_offerings(actor, organization_id, branch_id, callback) do
-    OrganizationStorage.for_account(actor, organization_id, :catalog, fn context, membership ->
+    Ritmica.Access.for_account(actor, organization_id, :catalog, fn context, membership ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- Access.branch(membership, branch_id, opts) do
@@ -1018,7 +1018,7 @@ defmodule Ritmica.Catalog do
   defp save(actor, organization_id, type, insert_or_update) do
     permission = if type in [:category, :service], do: :network_catalog, else: :manage
 
-    OrganizationStorage.for_account(actor, organization_id, permission, fn context, _ ->
+    Ritmica.Access.for_account(actor, organization_id, permission, fn context, _ ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with {:ok, record} <- insert_or_update.(opts),

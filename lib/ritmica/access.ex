@@ -6,18 +6,82 @@ defmodule Ritmica.Access do
   alias Ritmica.Organizations.Branch
   alias Ritmica.{OrganizationStorage, Repo}
 
+  @doc "Locks the route before membership and business rows, then checks the account's rights."
+  def for_account(account_id, organization_id, action, callback)
+      when is_integer(organization_id) and organization_id > 0 do
+    with_account(account_id, organization_id, action, nil, callback)
+  end
+
+  def for_account(_, _, _, _), do: {:error, :organization_required}
+
+  @doc "Checks a block under the organization lock before taking the membership lock."
+  def for_account_in_block(
+        account_id,
+        organization_id,
+        action,
+        block,
+        callback,
+        lock \\ "FOR SHARE"
+      )
+
+  def for_account_in_block(account_id, organization_id, action, block, callback, lock)
+      when is_integer(organization_id) and organization_id > 0 do
+    with_account(account_id, organization_id, action, {:block, block, lock}, callback)
+  end
+
+  def for_account_in_block(_, _, _, _, _, _), do: {:error, :organization_required}
+
+  def for_account_locked(account_id, organization_id, action, lock, callback)
+      when is_integer(organization_id) and organization_id > 0 do
+    with_account(account_id, organization_id, action, {:lock, lock}, callback)
+  end
+
+  def for_account_locked(_, _, _, _, _), do: {:error, :organization_required}
+
+  defp with_account(account_id, organization_id, action, requirement, callback) do
+    Repo.transact(fn ->
+      with {:ok, context} <- OrganizationStorage.lock_context(organization_id),
+           :ok <- check_organization(organization_id, requirement),
+           {:ok, member} <-
+             authorize(account_id, organization_id, action, OrganizationStorage.prefix(context)) do
+        Ritmica.Audit.with_source(:staff, account_id, fn -> callback.(context, member) end)
+      else
+        {:error, :not_found} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
+  def lock_organization(organization_id) when is_integer(organization_id),
+    do: found(Ritmica.Blocks.lock_organization(organization_id, "FOR NO KEY UPDATE"))
+
+  def lock_organization(_), do: {:error, :not_found}
+
+  defp check_organization(_, nil), do: :ok
+
+  defp check_organization(organization_id, {:lock, lock}) do
+    case Ritmica.Blocks.lock_organization(organization_id, lock) do
+      nil -> {:error, :not_found}
+      _organization -> :ok
+    end
+  end
+
+  defp check_organization(organization_id, {:block, block, lock}) do
+    Ritmica.Blocks.check_enabled(organization_id, block, lock)
+  end
+
   def run(account_id, organization_id, action, fun) do
-    OrganizationStorage.for_account(account_id, organization_id, action, scoped(fun))
+    for_account(account_id, organization_id, action, scoped(fun))
     |> access_result()
   end
 
   def run_locked(account_id, organization_id, action, lock, fun) do
-    OrganizationStorage.for_account_locked(account_id, organization_id, action, lock, scoped(fun))
+    for_account_locked(account_id, organization_id, action, lock, scoped(fun))
     |> access_result()
   end
 
   def run_in_block(account_id, organization_id, action, block, fun, lock \\ "FOR SHARE") do
-    OrganizationStorage.for_account_in_block(
+    for_account_in_block(
       account_id,
       organization_id,
       action,
@@ -71,29 +135,7 @@ defmodule Ritmica.Access do
     with {member, policies} <-
            Repo.one(query, prefix: "public") || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
-      effective = Ritmica.Permissions.apply_flags(member, policies)
-      # Only the membership passed to this operation receives the wider query scope.
-      scoped =
-        cond do
-          action in [
-            :network_reports,
-            :network_customers,
-            :network_records,
-            :network_catalog,
-            :shared_promotions,
-            :shared_benefits,
-            :manage_branches
-          ] ->
-            %{effective | organization_scope: true}
-
-          action == :branch_settings and
-              Ritmica.Permissions.available?(effective, :manage_branches) ->
-            %{effective | organization_scope: true}
-
-          true ->
-            effective
-        end
-
+      scoped = Ritmica.Permissions.for_action(member, policies, action)
       authorize_profile(scoped, action, local_prefix)
     else
       _ -> {:error, :forbidden}

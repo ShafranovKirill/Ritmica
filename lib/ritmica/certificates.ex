@@ -7,7 +7,8 @@ defmodule Ritmica.Certificates do
   alias Ritmica.Catalog.Service
   alias Ritmica.Organizations.Branch
   alias Ritmica.Payments.{Certificate, CertificateEntry, Refunds}
-  alias Ritmica.Scheduling.{Booking, Command, Journal}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Journal}
 
   def issue(actor, org, key, customer_id, nominal, currency, attrs),
     do: create(:issue, actor, org, key, customer_id, nominal, currency, attrs)

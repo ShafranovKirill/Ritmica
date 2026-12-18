@@ -51,7 +51,7 @@ defmodule Ritmica.DataExchange do
   end
 
   def prepare_export(actor, org, branch, kind) when kind in @kinds do
-    OrganizationStorage.for_account(actor, org, :exchange, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :exchange, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with :ok <- authorize_kind(member, kind),
@@ -77,7 +77,7 @@ defmodule Ritmica.DataExchange do
   end
 
   def download(actor, org, id) when is_integer(id) do
-    OrganizationStorage.for_account(actor, org, :exchange, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :exchange, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with %__MODULE__{} = file <-
@@ -103,7 +103,7 @@ defmodule Ritmica.DataExchange do
   end
 
   defp owned_file(actor, org, id) when is_integer(actor) and is_integer(org) do
-    OrganizationStorage.for_account(actor, org, :exchange, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :exchange, fn context, _ ->
       Access.found(
         Repo.get_by(__MODULE__, [organization_id: org, actor_id: actor, id: id],
           prefix: OrganizationStorage.prefix(context)

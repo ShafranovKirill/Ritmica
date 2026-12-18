@@ -30,7 +30,7 @@ defmodule Ritmica.Customers do
       with :ok <- staff_manager(member),
            {:ok, _} <- Access.branch(member, branch, opts),
            {:ok, [id]} <-
-             Ritmica.Scheduling.Command.run(
+             Ritmica.Command.run(
                org,
                "customer_create",
                key,
@@ -76,7 +76,7 @@ defmodule Ritmica.Customers do
            {:ok, _} <- scoped_customer(member, id, opts),
            :ok <- allow_contact_change(member, attrs),
            {:ok, [_]} <-
-             Ritmica.Scheduling.Command.run(
+             Ritmica.Command.run(
                org,
                "customer_update",
                key,
@@ -594,13 +594,13 @@ defmodule Ritmica.Customers do
   end
 
   defp with_storage(actor, org, action, fun) do
-    OrganizationStorage.for_account(actor, org, action, fn context, member ->
+    Ritmica.Access.for_account(actor, org, action, fn context, member ->
       fun.([prefix: OrganizationStorage.prefix(context)], member)
     end)
   end
 
   defp with_locked_storage(actor, org, action, fun) do
-    OrganizationStorage.for_account_locked(actor, org, action, "FOR SHARE", fn context, member ->
+    Ritmica.Access.for_account_locked(actor, org, action, "FOR SHARE", fn context, member ->
       fun.([prefix: OrganizationStorage.prefix(context)], member)
     end)
   end

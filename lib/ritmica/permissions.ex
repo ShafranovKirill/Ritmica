@@ -189,6 +189,31 @@ defmodule Ritmica.Permissions do
   def checked?(role, policies, key),
     do: Map.get(Map.get(policies, to_string(role), %{}), to_string(key), default?(role, key))
 
+  @doc false
+  def for_action(member, policies, action) do
+    effective = apply_flags(member, policies)
+    # Only the membership passed to this operation receives the wider query scope.
+    cond do
+      action in [
+        :network_reports,
+        :network_customers,
+        :network_records,
+        :network_catalog,
+        :shared_promotions,
+        :shared_benefits,
+        :manage_branches
+      ] ->
+        %{effective | organization_scope: true}
+
+      action == :branch_settings and
+          available?(effective, :manage_branches) ->
+        %{effective | organization_scope: true}
+
+      true ->
+        effective
+    end
+  end
+
   def available?(member, key), do: allowed?(member, Map.get(member, :role_policies, %{}), key)
   def flags(role) when role in [:admin, :reception], do: @flags
   def flags(:performer), do: Keyword.take(@flags, [:view_contacts])

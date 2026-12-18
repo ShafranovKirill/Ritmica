@@ -14,14 +14,19 @@ defmodule Ritmica.Blocks do
   def with_enabled(organization_id, block, fun)
       when block in @keys and is_integer(organization_id) do
     Ritmica.OrganizationStorage.run(organization_id, fn ->
-      case lock_organization(organization_id, "FOR SHARE") do
-        %Organization{enabled_blocks: blocks} ->
-          if block in blocks, do: fun.(), else: {:error, :block_disabled}
-
-        nil ->
-          {:error, :not_found}
-      end
+      with :ok <- check_enabled(organization_id, block, "FOR SHARE"), do: fun.()
     end)
+  end
+
+  @doc false
+  def check_enabled(organization_id, block, lock) do
+    case lock_organization(organization_id, lock) do
+      %Organization{enabled_blocks: blocks} ->
+        if block in blocks, do: :ok, else: {:error, :block_disabled}
+
+      nil ->
+        {:error, :not_found}
+    end
   end
 
   @doc false

@@ -19,7 +19,7 @@
   </header>
   <div :for={r <- @staff} hidden>
     <% prefix = "staff[#{r.key}]" %>
-    <% revision = get_in(@values, ["staff", r.key, "revision"]) || if(r.offer, do: Ritmica.Repo.revision(r.offer), else: "new") %>
+    <% revision = get_in(@values, ["staff", r.key, "revision"]) || if(r.offer, do: Ritmica.Revision.of(r.offer), else: "new") %>
     <% selected = cond do
       r in @rows -> "true"
       get_in(@values, ["staff", r.key, "selected"]) == "removed" -> "removed"

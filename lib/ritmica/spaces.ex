@@ -17,7 +17,7 @@ defmodule Ritmica.Spaces do
   end
 
   def list_spaces(actor, org, branch, opts \\ []) do
-    OrganizationStorage.for_account(
+    Ritmica.Access.for_account(
       actor,
       org,
       if(opts[:include_archived], do: :branch_settings, else: :member),

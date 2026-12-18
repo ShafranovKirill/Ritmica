@@ -71,7 +71,7 @@
       <% offers = Map.new(for offer <- @data.offerings, offer.service_id == item.id, do: {offer.performer_id,offer}) %>
       <.editor :let={{values,_errors}} id={"shared-staff-#{item.id}"} context={@context}
         save={&save_shared_assignment(@context.actor,@data,item,offers,&1,online,&2.id)}
-        revision={Repo.revision(item)}>
+        revision={Ritmica.Revision.of(item)}>
         <% performer = id(values["performer_id"]) || hd(@data.performers).id %>
         <% offer = offers[performer] %>
         <.field type="select" id={"shared-performer-#{item.id}"} name="performer_id"
@@ -143,7 +143,7 @@
       <% data = if copy, do: copy_data(@data), else: @data %>
       <.editor :let={{values, errors}} id={"editor-service-#{editor_key}"}
         context={@context} save={&save_service(@context.actor, &2.id, service, &1, data)}
-        validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Repo.revision(service)}>
+        validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Ritmica.Revision.of(service)}>
         <ServiceEditor.fields id={"service-fields-#{editor_key}"} service={source} copy={copy}
           data={data} values={values} errors={errors} />
         <:review_details :let={rows}>
@@ -189,7 +189,7 @@
       </p>
       <.editor
         :let={{values, errors}}
-        revision={Repo.revision(offering)}
+        revision={Ritmica.Revision.of(offering)}
         id={"editor-offering-#{offering.id}"}
         context={@context}
         save={fn params, _org -> save_offering(@context.actor, @data, offering, params, online) end}

@@ -5,7 +5,7 @@ defmodule Ritmica.BenefitTypes do
 
   alias Ritmica.LoyaltyScope
   alias Ritmica.{Access, Certificates, Customers, Passes, Payments, Repo}
-  alias Ritmica.Scheduling.Command
+  alias Ritmica.Command
 
   defmodule Type do
     @moduledoc false

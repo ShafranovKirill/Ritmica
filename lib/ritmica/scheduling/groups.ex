@@ -16,7 +16,8 @@ defmodule Ritmica.Scheduling.Groups do
   alias Ritmica.Catalog.{Category, Performer, Service}
   alias Ritmica.Spaces.{Availability, Space}
   alias Ritmica.Customers.Customer
-  alias Ritmica.Scheduling.{Booking, Calendar, Command, Journal, Scope, Series, Session}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Calendar, Journal, Scope, Series, Session}
 
   def upcoming(actor, org, branch_id, day, now) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->

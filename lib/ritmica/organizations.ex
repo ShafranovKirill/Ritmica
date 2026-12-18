@@ -3,7 +3,7 @@ defmodule Ritmica.Organizations do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo, SiteAddresses, Spaces}
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo, SiteAddresses, Spaces}
   alias Ritmica.Identity.Membership
   alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
 
@@ -350,8 +350,8 @@ defmodule Ritmica.Organizations do
     end
 
     if block,
-      do: OrganizationStorage.for_account_in_block(actor, organization_id, action, block, read),
-      else: OrganizationStorage.for_account(actor, organization_id, action, read)
+      do: Ritmica.Access.for_account_in_block(actor, organization_id, action, block, read),
+      else: Ritmica.Access.for_account(actor, organization_id, action, read)
   end
 
   def workplace_branches(actor) do
@@ -365,7 +365,7 @@ defmodule Ritmica.Organizations do
 
   def get_branch(actor, organization_id, branch_id, action \\ :member)
       when action in [:member, :branch_settings] do
-    OrganizationStorage.for_account(actor, organization_id, action, fn context, membership ->
+    Ritmica.Access.for_account(actor, organization_id, action, fn context, membership ->
       branch_profile(membership, branch_id)
       |> Repo.one(prefix: OrganizationStorage.prefix(context))
       |> Access.found()
@@ -373,7 +373,7 @@ defmodule Ritmica.Organizations do
   end
 
   def create_branch(actor, organization_id, attrs) do
-    OrganizationStorage.for_account(actor, organization_id, :manage_branches, fn context, _ ->
+    Ritmica.Access.for_account(actor, organization_id, :manage_branches, fn context, _ ->
       Repo.with_organization(context, fn -> insert_branch(actor, organization_id, attrs) end)
     end)
   end
@@ -475,8 +475,7 @@ defmodule Ritmica.Organizations do
   end
 
   def update_branch(actor, organization_id, branch_id, attrs) do
-    OrganizationStorage.for_account(actor, organization_id, :branch_settings, fn context,
-                                                                                 membership ->
+    Ritmica.Access.for_account(actor, organization_id, :branch_settings, fn context, membership ->
       prefix = OrganizationStorage.prefix(context)
 
       query =
@@ -722,10 +721,7 @@ defmodule Ritmica.Organizations do
   end
 
   @doc false
-  def lock(organization_id) when is_integer(organization_id),
-    do: Access.found(Blocks.lock_organization(organization_id, "FOR NO KEY UPDATE"))
-
-  def lock(_), do: {:error, :not_found}
+  defdelegate lock(organization_id), to: Access, as: :lock_organization
 
   def fingerprint(fields),
     do: :crypto.hash(:sha256, :erlang.term_to_binary(fields, [:deterministic]))

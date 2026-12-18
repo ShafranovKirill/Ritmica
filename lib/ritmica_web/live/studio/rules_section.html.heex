@@ -46,7 +46,7 @@
         :let={{values, errors}}
         id={"editor-payment-policy-#{policy.id}"}
         context={@context}
-        revision={Repo.revision(policy)}
+        revision={Ritmica.Revision.of(policy)}
         save={&Payments.update_cancellation_policy(@context.actor, &2.id, policy.id, &1, &1["revision"])}
         validate={&Payments.cancellation_changeset(policy, &1)}
       >

@@ -5,3 +5,5 @@
 Команда берёт маршрут FOR SHARE до членства и бизнес-строк. Мигратор блокирует маршрут эксклюзивно. В отдельном процессе заново выбери компанию. Не полагайся на локальный ID или состояние предыдущего соединения. Для фото сверь компанию, исполнителя и активный ресурс в [Media](../lib/ritmica/media.ex) после [проверки доступа](security.md).
 
 В ritmica_test проверь [создание новой компании](../test/foundation/organization_provisioning_test.exs), [обновление существующей и повтор миграции](../test/foundation/organization_migrator_test.exs), [совпадающие ID и фоновые задания](../test/foundation/organization_storage_test.exs). При изменении схемы проверь также чистую установку и переход с предыдущей версии на одноразовой базе. Демо для этого запрещено.
+
+В кабинете входы с явным контекстом находятся в [Access](../lib/ritmica/access.ex) — for_account, for_account_locked и for_account_in_block. Для доверенной компании используй OrganizationStorage.run/2. Даже две компании в public нельзя вкладывать в один контекст. [Матрица входов и проверка очистки](../development/modularity/07-report.md).

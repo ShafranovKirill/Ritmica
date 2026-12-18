@@ -28,8 +28,10 @@ Ritmica.Application Ritmica.Media.Processor configure/0 12 startup
 Ritmica.Application Ritmica.Media.Processor ref 12 startup
 Ritmica.Application Ritmica.Publication.EditorPreview ref 12 startup
 Ritmica.Application Ritmica.Publication.PublicCache ref 12 startup
+Ritmica.Application RitmicaWeb.Endpoint config/1 12 startup
 Ritmica.Application RitmicaWeb.Endpoint config_change/2 12 startup
 Ritmica.Application RitmicaWeb.Endpoint ref 12 startup
+Ritmica.Application RitmicaWeb.Endpoint url/0 12 startup
 Ritmica.Audit Ritmica.Customers.Customer ref 11 schema
 Ritmica.Audit Ritmica.DataExchange ref 11 reverse
 Ritmica.Audit Ritmica.Identity.Account ref 7 schema
@@ -61,8 +63,6 @@ Ritmica.BenefitTypes Ritmica.LoyaltyScope directory/2 11 reverse
 Ritmica.BenefitTypes Ritmica.LoyaltyScope prepare/6 11 reverse
 Ritmica.BenefitTypes Ritmica.LoyaltyScope record/5 11 reverse
 Ritmica.BenefitTypes Ritmica.LoyaltyScope ref 11 reverse
-Ritmica.BenefitTypes Ritmica.Scheduling.Command ref 9 schema
-Ritmica.BenefitTypes Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Blocks Ritmica.Organizations.Organization __schema__/1 8 schema
 Ritmica.Blocks Ritmica.Organizations.Organization block_keys/0 8 schema
 Ritmica.Blocks Ritmica.Organizations.Organization ref 8 schema
@@ -170,8 +170,6 @@ Ritmica.Certificates Ritmica.Organizations.OwnerSetup ref 8 schema
 Ritmica.Certificates Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Certificates Ritmica.Scheduling.Calendar local_date/2 9 internal
 Ritmica.Certificates Ritmica.Scheduling.Calendar ref 9 type-or-module
-Ritmica.Certificates Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Certificates Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Certificates Ritmica.Scheduling.Journal note_target/2 9 internal
 Ritmica.Certificates Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.ClientLogin.AttemptRoute Ritmica.Channels.Tokens hash/1 9 internal
@@ -238,8 +236,6 @@ Ritmica.Customers Ritmica.Identity.Account __schema__/1 7 schema
 Ritmica.Customers Ritmica.Identity.Account ref 7 schema
 Ritmica.Customers Ritmica.Identity.Membership ref 7 schema
 Ritmica.Customers Ritmica.Organizations.Branch ref 8 schema
-Ritmica.Customers Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Customers Ritmica.Scheduling.Command run/7 9 schema
 Ritmica.Customers Ritmica.Scheduling.Scope performers/1 9 internal
 Ritmica.Customers Ritmica.Scheduling.Scope ref 9 type-or-module
 Ritmica.DataExchange Ritmica.Scheduling.Journal ref 9 type-or-module
@@ -268,9 +264,6 @@ Ritmica.HistoryAuthors Ritmica.Identity.Account ref 7 schema
 Ritmica.HistoryAuthors Ritmica.Identity.Membership __schema__/1 7 schema
 Ritmica.HistoryAuthors Ritmica.Identity.Membership ref 7 schema
 Ritmica.Identity Ritmica.Catalog.Performer ref 8 schema
-Ritmica.Identity Ritmica.Mail.SystemDelivery ref 9 schema
-Ritmica.Identity Ritmica.Organizations lock/1 8 reverse
-Ritmica.Identity Ritmica.Organizations ref 8 reverse
 Ritmica.Identity Ritmica.Organizations.Branch __schema__/1 8 schema
 Ritmica.Identity Ritmica.Organizations.Branch ref 8 schema
 Ritmica.Identity Ritmica.Organizations.Organization ref 8 schema
@@ -284,6 +277,7 @@ Ritmica.Identity.StaffDismissal Ritmica.Scheduling.BookingReservations __schema_
 Ritmica.Identity.StaffDismissal Ritmica.Scheduling.BookingReservations ref 9 schema
 Ritmica.Identity.StaffDismissal Ritmica.Scheduling.Session __schema__/1 9 schema
 Ritmica.Identity.StaffDismissal Ritmica.Scheduling.Session ref 9 schema
+Ritmica.Identity.Team Ritmica.Mail.SystemDelivery ref 9 schema
 Ritmica.LoyaltyScope Ritmica.BenefitTypes.Type ref 9 schema
 Ritmica.LoyaltyScope Ritmica.Catalog.Service __schema__/1 8 schema
 Ritmica.LoyaltyScope Ritmica.Catalog.Service ref 8 schema
@@ -325,8 +319,6 @@ Ritmica.Notes Ritmica.Payments.BenefitCard ref 9 type-or-module
 Ritmica.Notes Ritmica.Payments.BenefitCard scoped/3 9 internal
 Ritmica.Notes Ritmica.Scheduling note_target/3 9 reverse
 Ritmica.Notes Ritmica.Scheduling ref 9 reverse
-Ritmica.Notes Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Notes Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Notes Ritmica.Scheduling.Journal note_target/2 9 internal
 Ritmica.Notes Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.Notifications.DeliveryAttempt Ritmica.Customers consent_granted?/2 11 reverse
@@ -358,13 +350,6 @@ Ritmica.Operations Ritmica.Payments.Attempt __schema__/1 9 schema
 Ritmica.Operations Ritmica.Payments.Attempt ref 9 schema
 Ritmica.Operations Ritmica.Payments.Receipt ref 9 schema
 Ritmica.Operations Ritmica.Payments.Refund ref 9 schema
-Ritmica.OrganizationStorage Ritmica.Access authorize/4 7 reverse
-Ritmica.OrganizationStorage Ritmica.Access found/1 7 reverse
-Ritmica.OrganizationStorage Ritmica.Access ref 7 reverse
-Ritmica.OrganizationStorage Ritmica.Audit ref 7 reverse
-Ritmica.OrganizationStorage Ritmica.Audit with_source/3 7 reverse
-Ritmica.OrganizationStorage Ritmica.Blocks lock_organization/2 7 reverse
-Ritmica.OrganizationStorage Ritmica.Blocks ref 7 reverse
 Ritmica.OrganizationStorage Ritmica.OrganizationMigrator ref 11 type-or-module
 Ritmica.OrganizationStorage Ritmica.OrganizationMigrator supported?/1 11 internal
 Ritmica.Organizations Ritmica.Catalog.Shared inherit_branch/1 8 internal
@@ -427,8 +412,6 @@ Ritmica.Passes Ritmica.Customers.Customer ref 11 schema
 Ritmica.Passes Ritmica.LoyaltyScope check_pass/3 11 reverse
 Ritmica.Passes Ritmica.LoyaltyScope ref 11 reverse
 Ritmica.Passes Ritmica.Scheduling.Booking ref 9 schema
-Ritmica.Passes Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Passes Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Passes Ritmica.Scheduling.Journal note_target/2 9 internal
 Ritmica.Passes Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.Payments Ritmica.Catalog.Service online_allowed?/1 8 schema
@@ -445,8 +428,6 @@ Ritmica.Payments Ritmica.Publication.PublishedForm permanent_path/2 5 internal
 Ritmica.Payments Ritmica.Publication.PublishedForm ref 5 type-or-module
 Ritmica.Payments Ritmica.Publication.Version ref 5 schema
 Ritmica.Payments Ritmica.Scheduling.Booking ref 9 schema
-Ritmica.Payments Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Payments Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Payments Ritmica.Scheduling.Journal note_target/2 9 internal
 Ritmica.Payments Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.Payments.BenefitCard Ritmica.Identity.Account ref 7 schema
@@ -463,8 +444,6 @@ Ritmica.Payments.Queries Ritmica.Scheduling.Journal ref 9 type-or-module
 Ritmica.Payments.Queries Ritmica.Scheduling.Journal scoped_bookings/1 9 internal
 Ritmica.Payments.Refunds Ritmica.Scheduling.Booking __schema__/1 9 schema
 Ritmica.Payments.Refunds Ritmica.Scheduling.Booking ref 9 schema
-Ritmica.Payments.Refunds Ritmica.Scheduling.Command ref 9 schema
-Ritmica.Payments.Refunds Ritmica.Scheduling.Command run/6 9 schema
 Ritmica.Payments.Refunds Ritmica.Scheduling.Event record/7 9 schema
 Ritmica.Payments.Refunds Ritmica.Scheduling.Event ref 9 schema
 Ritmica.Payments.Refunds Ritmica.Scheduling.Journal note_target/2 9 internal
@@ -567,7 +546,6 @@ Ritmica.Publication.ConditionalPaths Ritmica.Scheduling.Session ref 9 schema
 Ritmica.Publication.ConditionalPaths Ritmica.Scheduling.Session with_seat_count/1 9 schema
 Ritmica.Publication.Funnel Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Publication.Funnel Ritmica.Scheduling.Event ref 9 schema
-Ritmica.Publication.Funnel RitmicaWeb.Endpoint ref 7 signing
 Ritmica.Publication.Media Ritmica.Media.ImageMagick dimensions/2 8 internal
 Ritmica.Publication.Media Ritmica.Media.ImageMagick format/1 8 internal
 Ritmica.Publication.Media Ritmica.Media.ImageMagick ref 8 type-or-module
@@ -575,7 +553,6 @@ Ritmica.Publication.Media Ritmica.Media.ImageMagick run/2 8 internal
 Ritmica.Publication.Media Ritmica.Media.ImageMagick temporary_directory/0 8 internal
 Ritmica.Publication.Media Ritmica.OrganizationCleanup ref 11 type-or-module
 Ritmica.Publication.Media Ritmica.OrganizationCleanup run/3 11 internal
-Ritmica.Publication.OfferQuote RitmicaWeb.Endpoint ref 7 signing
 Ritmica.Publication.PublishedForm Ritmica.Catalog.Service __schema__/1 8 schema
 Ritmica.Publication.PublishedForm Ritmica.Catalog.Service ref 8 schema
 Ritmica.Publication.PublishedForm Ritmica.Catalog.StaffDescription html/1 8 internal
@@ -802,7 +779,6 @@ Ritmica.Scheduling.AttendanceCorrection Ritmica.Payments.Refunds correction_stat
 Ritmica.Scheduling.AttendanceCorrection Ritmica.Payments.Refunds ref 9 type-or-module
 Ritmica.Scheduling.AttendanceCorrection Ritmica.Spaces.Availability check/3 8 internal
 Ritmica.Scheduling.AttendanceCorrection Ritmica.Spaces.Availability ref 8 type-or-module
-Ritmica.Scheduling.AttendanceCorrection RitmicaWeb.Endpoint ref 7 signing
 Ritmica.Scheduling.AttendanceSheet Ritmica.CRM ref 11 reverse
 Ritmica.Scheduling.AttendanceSheet Ritmica.CRM staff_manager/1 11 reverse
 Ritmica.Scheduling.Booking Ritmica.Spaces.Space ref 8 schema
@@ -1063,8 +1039,6 @@ Ritmica.Waitlist Ritmica.Customers.Customer ref 11 schema
 Ritmica.Waitlist Ritmica.Publication current/1 5 reverse
 Ritmica.Waitlist Ritmica.Publication permanent_url/1 5 reverse
 Ritmica.Waitlist Ritmica.Publication ref 5 reverse
-Ritmica.Waitlist RitmicaWeb.Endpoint config/1 7 signing
-Ritmica.Waitlist RitmicaWeb.Endpoint ref 7 signing
 Ritmica.Workplace Ritmica.Channels.SMSAero ref 9 type-or-module
 Ritmica.Workplace Ritmica.Customers.Phone normalize/1 11 internal
 Ritmica.Workplace Ritmica.Customers.Phone ref 11 type-or-module
@@ -1074,8 +1048,6 @@ Ritmica.Workplace Ritmica.Mail.Crypto ref 9 type-or-module
 Ritmica.Workplace Ritmica.Organizations list_for_account/1 8 reverse
 Ritmica.Workplace Ritmica.Organizations ref 8 reverse
 Ritmica.Workplace Ritmica.Organizations.Organization ref 8 schema
-Ritmica.Workplace RitmicaWeb.Endpoint ref 7 signing
-Ritmica.Workplace RitmicaWeb.Endpoint url/0 7 origin
 RitmicaWeb.AnalyticsComponents Ritmica.Reports.Analytics local_time/2 11 internal
 RitmicaWeb.AnalyticsComponents Ritmica.Reports.Analytics ref 11 type-or-module
 RitmicaWeb.BookingPreviewController Ritmica.Publication.IndividualScenario locations/2 5 internal
@@ -1105,8 +1077,6 @@ RitmicaWeb.Endpoint Ritmica.Publication.PublishedForm ref 5 type-or-module
 RitmicaWeb.FinanceLive Ritmica.BenefitTypes.Type ref 9 schema
 RitmicaWeb.FinanceLive Ritmica.Catalog.Service online_allowed?/1 8 schema
 RitmicaWeb.FinanceLive Ritmica.Catalog.Service ref 8 schema
-RitmicaWeb.FinanceLive Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.FinanceLive Ritmica.Repo revision/1 7 revision
 RitmicaWeb.FinanceLive Ritmica.Scheduling.Calendar bounds/2 9 internal
 RitmicaWeb.FinanceLive Ritmica.Scheduling.Calendar local_date/2 9 internal
 RitmicaWeb.FinanceLive Ritmica.Scheduling.Calendar ref 9 type-or-module
@@ -1203,8 +1173,6 @@ RitmicaWeb.OperatorLive Ritmica.Organizations.Onboarding validate_wizard/3 8 sch
 RitmicaWeb.OperatorLive Ritmica.Organizations.Organization block_keys/0 8 schema
 RitmicaWeb.OperatorLive Ritmica.Organizations.Organization ref 8 schema
 RitmicaWeb.OperatorLive Ritmica.Organizations.OwnerSetup ref 8 schema
-RitmicaWeb.OperatorLive Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.OperatorLive Ritmica.Repo revision/1 7 revision
 RitmicaWeb.PhotoGallery Ritmica.Catalog.Photo ref 8 type-or-module
 RitmicaWeb.PhotoGallery Ritmica.Catalog.Photo valid_data_url?/1 8 internal
 RitmicaWeb.PhotoUpload Ritmica.Media.Presets fetch/1 8 internal
@@ -1282,8 +1250,6 @@ RitmicaWeb.SiteLive Ritmica.Publication.IndividualScenario ref 5 type-or-module
 RitmicaWeb.SiteLive Ritmica.Publication.IndividualScenario release_error/0 5 internal
 RitmicaWeb.SpaceField Ritmica.Spaces.Availability compatible/2 8 internal
 RitmicaWeb.SpaceField Ritmica.Spaces.Availability ref 8 type-or-module
-RitmicaWeb.StaffPersonnelEditor Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StaffPersonnelEditor Ritmica.Repo revision/1 7 revision
 RitmicaWeb.StaffProfileLive Ritmica.Catalog.StaffDescription html/1 8 internal
 RitmicaWeb.StaffProfileLive Ritmica.Catalog.StaffDescription ref 8 type-or-module
 RitmicaWeb.StaffScheduleDialog Ritmica.Scheduling.Windows calculated?/1 9 internal
@@ -1302,24 +1268,14 @@ RitmicaWeb.StudioLive.CatalogSection Ritmica.Catalog.Offering ref 8 schema
 RitmicaWeb.StudioLive.CatalogSection Ritmica.Catalog.Service changeset/2 8 schema
 RitmicaWeb.StudioLive.CatalogSection Ritmica.Catalog.Service ref 8 schema
 RitmicaWeb.StudioLive.CatalogSection Ritmica.Promotions changeset/2 11 reverse
-RitmicaWeb.StudioLive.CatalogSection Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StudioLive.CatalogSection Ritmica.Repo revision/1 7 revision
 RitmicaWeb.StudioLive.CatalogSection.CatalogForm Ritmica.Catalog.Category ref 8 schema
 RitmicaWeb.StudioLive.RulesSection Ritmica.Organizations.Branch changeset/2 8 schema
 RitmicaWeb.StudioLive.RulesSection Ritmica.Organizations.Branch ref 8 schema
-RitmicaWeb.StudioLive.RulesSection Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StudioLive.RulesSection Ritmica.Repo revision/1 7 revision
 RitmicaWeb.StudioLive.ScheduleSection Ritmica.Scheduling.Calendar local_date/2 9 internal
 RitmicaWeb.StudioLive.ScheduleSection Ritmica.Scheduling.Calendar ref 9 type-or-module
 RitmicaWeb.StudioLive.ScheduleSection Ritmica.Scheduling.Rule changeset/2 9 schema
 RitmicaWeb.StudioLive.ScheduleSection Ritmica.Scheduling.Rule ref 9 schema
 RitmicaWeb.StudioLive.ServiceEditor Ritmica.Catalog.Service ref 8 schema
-RitmicaWeb.StudioLive.ServiceEditor Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StudioLive.ServiceEditor Ritmica.Repo revision/1 7 revision
-RitmicaWeb.StudioLive.SpaceEditor Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StudioLive.SpaceEditor Ritmica.Repo revision/1 7 revision
-RitmicaWeb.StudioLive.StaffEditor Ritmica.Repo ref 7 repo-reference
-RitmicaWeb.StudioLive.StaffEditor Ritmica.Repo revision/1 7 revision
 RitmicaWeb.WaitlistPanel Ritmica.Scheduling.Calendar local_date/2 9 internal
 RitmicaWeb.WaitlistPanel Ritmica.Scheduling.Calendar ref 9 type-or-module
 RitmicaWeb.WeeklyHours Ritmica.Organizations.Branch ref 8 schema

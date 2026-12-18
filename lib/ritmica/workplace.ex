@@ -465,7 +465,7 @@ defmodule Ritmica.Workplace do
 
     match?(
       {:ok, {^actor, ^purpose}},
-      Phoenix.Token.verify(RitmicaWeb.Endpoint, "workplace operation", proof, max_age: 300)
+      Ritmica.Signing.verify("workplace operation", proof, max_age: 300)
     )
   end
 
@@ -585,7 +585,7 @@ defmodule Ritmica.Workplace do
     case Repo.get(Credential, invitation.account_id) do
       %Credential{address: address} ->
         url =
-          RitmicaWeb.Endpoint.url()
+          Ritmica.BaseURL.get()
           |> URI.parse()
           |> Map.put(:path, "/panel/invite")
           |> URI.append_query(URI.encode_query(%{token: token}))
@@ -828,8 +828,7 @@ defmodule Ritmica.Workplace do
 
   defp accept_challenge(%Challenge{purpose: "confirm:" <> _} = challenge, _) do
     {:ok,
-     Phoenix.Token.sign(
-       RitmicaWeb.Endpoint,
+     Ritmica.Signing.sign(
        "workplace operation",
        {challenge.account_id, challenge.purpose}
      )}

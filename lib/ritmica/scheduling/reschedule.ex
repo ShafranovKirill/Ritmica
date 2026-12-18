@@ -19,7 +19,8 @@ defmodule Ritmica.Scheduling.Reschedule do
 
   alias Ritmica.{Access, Certificates, Passes, Repo}
   alias Ritmica.Payments.Refunds
-  alias Ritmica.Scheduling.{Booking, Command, Event}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Event}
 
   def reschedule(actor, org, key, booking_id, request) do
     Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->

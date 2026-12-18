@@ -7,7 +7,8 @@ defmodule Ritmica.Scheduling.Visit do
   alias Ritmica.Catalog.Performer
   alias Ritmica.Organizations.Branch
   alias Ritmica.Customers.Customer
-  alias Ritmica.Scheduling.{Booking, Command, Event, Journal}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Event, Journal}
 
   def get(actor, org, id) when is_integer(id) do
     Access.run(actor, org, :journal, fn member ->

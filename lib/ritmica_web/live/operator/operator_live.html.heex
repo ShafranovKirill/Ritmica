@@ -493,7 +493,7 @@
         title={gettext("Редактировать компанию")} trigger="operator-edit-organization"
         close_path={organization_tab(@data.organization.id, "site", @params)}>
         <form id="operator-contacts" phx-change="validate-contacts" phx-submit="contacts" data-admin-editor class="admin-stack">
-          <input type="hidden" name="revision" value={Ritmica.Repo.revision(@data.organization)} />
+          <input type="hidden" name="revision" value={Ritmica.Revision.of(@data.organization)} />
           <input type="hidden" name="card_revision" value={@data.card_revision} />
           <.field name="name" label={gettext("Название компании")} value={@values["name"]} required maxlength="160" error={@errors["name"]} />
           <.contact_fields values={@values} errors={@errors} />

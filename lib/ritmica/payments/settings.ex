@@ -27,7 +27,7 @@ defmodule Ritmica.Payments.Settings do
   @write "FOR NO KEY UPDATE"
 
   defp manage_stores(actor, org, fun) do
-    OrganizationStorage.for_account_in_block(
+    Ritmica.Access.for_account_in_block(
       actor,
       org,
       :payment_stores,
@@ -295,7 +295,7 @@ defmodule Ritmica.Payments.Settings do
   end
 
   defp with_policy_storage(actor, org, callback) do
-    OrganizationStorage.for_account_locked(actor, org, :manage, @write, fn context, _ ->
+    Ritmica.Access.for_account_locked(actor, org, :manage, @write, fn context, _ ->
       callback.(prefix: OrganizationStorage.prefix(context))
     end)
   end
@@ -407,7 +407,7 @@ defmodule Ritmica.Payments.Settings do
   end
 
   def checkout_settings(actor, org) do
-    OrganizationStorage.for_account_in_block(actor, org, :manage, :payments, fn context, _ ->
+    Ritmica.Access.for_account_in_block(actor, org, :manage, :payments, fn context, _ ->
       prefix = OrganizationStorage.prefix(context)
 
       {:ok,

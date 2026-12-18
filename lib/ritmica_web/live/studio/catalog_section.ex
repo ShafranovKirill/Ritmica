@@ -7,7 +7,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1, id: 1]
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
-  alias Ritmica.{Catalog, Repo}
+  alias Ritmica.Catalog
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
   alias StudioLive.{AssignmentEditor, ServiceEditor}
   alias Ritmica.Catalog.{Category, Offering, Service}
@@ -78,7 +78,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         performer,
         item.id,
         %{public: params["public"] == "true", service_revision: params["revision"]},
-        if(offer, do: Repo.revision(offer), else: :new),
+        if(offer, do: Ritmica.Revision.of(offer), else: :new),
         online
       )
     else

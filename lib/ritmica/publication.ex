@@ -160,7 +160,7 @@ defmodule Ritmica.Publication do
   end
 
   def published_links(actor, org) do
-    OrganizationStorage.for_account_in_block(
+    Ritmica.Access.for_account_in_block(
       actor,
       org,
       :publication,
@@ -202,7 +202,7 @@ defmodule Ritmica.Publication do
   end
 
   def branch_paths(actor, org) do
-    OrganizationStorage.for_account(actor, org, :branch_settings, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :branch_settings, fn context, member ->
       Repo.with_organization(context, fn ->
         prefix = OrganizationStorage.prefix(context)
         branches = Repo.all(Access.branches(member), prefix: prefix)
@@ -233,7 +233,7 @@ defmodule Ritmica.Publication do
 
   def update_branch_path(actor, org, branch_id, path)
       when is_integer(branch_id) and is_binary(path) do
-    OrganizationStorage.for_account_locked(
+    Ritmica.Access.for_account_locked(
       actor,
       org,
       :edit_branch,
@@ -871,7 +871,7 @@ defmodule Ritmica.Publication do
     if Access.operator(actor) == :ok do
       OrganizationStorage.for_organization(org, callback)
     else
-      OrganizationStorage.for_account(actor, org, :manage, fn context, _ -> callback.(context) end)
+      Ritmica.Access.for_account(actor, org, :manage, fn context, _ -> callback.(context) end)
     end
   end
 

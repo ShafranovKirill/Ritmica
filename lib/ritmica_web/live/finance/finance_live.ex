@@ -623,7 +623,7 @@ defmodule RitmicaWeb.FinanceLive do
           end
 
         values = %{
-          "revision" => Ritmica.Repo.revision(item),
+          "revision" => Ritmica.Revision.of(item),
           "branch_enabled" => to_string(item.branch_visible),
           "name" => item.name,
           "currency" => item.currency,

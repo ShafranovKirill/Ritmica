@@ -7,7 +7,8 @@ defmodule Ritmica.Passes do
   alias Ritmica.Catalog.Service
   alias Ritmica.Customers.Customer
   alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Worker}
-  alias Ritmica.Scheduling.{Booking, Command, Journal}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Journal}
 
   def issue(actor, org, key, customer_id, attrs) do
     Payments.managed(actor, org, fn member ->

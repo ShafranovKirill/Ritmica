@@ -42,7 +42,7 @@ defmodule BoundaryPolicy do
         true
 
       source == "Web" and b == "Ritmica.Access" and
-          op in ~w(run/4 run_locked/5 run_in_block/5 run_in_block/6 run_operator/2) ->
+          op in ~w(lock_organization/1 for_account/4 for_account_locked/5 for_account_in_block/5 for_account_in_block/6 run/4 run_locked/5 run_in_block/5 run_in_block/6 run_operator/2) ->
         false
 
       source == "Web" and b == "Ritmica.Customers" and
@@ -53,7 +53,8 @@ defmodule BoundaryPolicy do
           op in ~w(active_variant/3 active_variant/4 client_photo/2) ->
         false
 
-      source == "Web" and target == "Core" and b not in ~w(Ritmica.ListPage Ritmica.Gettext) ->
+      source == "Web" and target == "Core" and
+          b not in ~w(Ritmica.ListPage Ritmica.Gettext Ritmica.Revision) ->
         false
 
       target not in Map.fetch!(policy.owners, source) ->

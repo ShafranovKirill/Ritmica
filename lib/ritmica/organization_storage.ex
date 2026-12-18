@@ -2,90 +2,29 @@ defmodule Ritmica.OrganizationStorage do
   @moduledoc """
   Resolves the organization route inside the transaction that uses it.
 
-  Entry points pass an authenticated account or an org ID resolved from a trusted
-  job or external binding. A context is local to the supplied callback.
+  Access locks the route before checking membership. Trusted jobs and public
+  bindings resolve the organization before calling run/2. A context is local
+  to the supplied callback.
   """
 
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo}
+  alias Ritmica.Repo
 
   @opaque t :: %__MODULE__{organization_id: pos_integer(), source: :legacy | :studio}
   @enforce_keys [:organization_id, :source]
   defstruct [:organization_id, :source]
 
-  @doc "Locks the route before membership and business rows, then checks the account's rights."
-  def for_account(account_id, organization_id, action, callback)
-      when is_integer(organization_id) and organization_id > 0 do
-    with_account(account_id, organization_id, action, nil, callback)
-  end
-
-  def for_account(_, _, _, _), do: {:error, :organization_required}
-
-  @doc "Checks a block under the organization lock before taking the membership lock."
-  def for_account_in_block(
-        account_id,
-        organization_id,
-        action,
-        block,
-        callback,
-        lock \\ "FOR SHARE"
-      )
-
-  def for_account_in_block(account_id, organization_id, action, block, callback, lock)
-      when is_integer(organization_id) and organization_id > 0 do
-    with_account(account_id, organization_id, action, {:block, block, lock}, callback)
-  end
-
-  def for_account_in_block(_, _, _, _, _, _), do: {:error, :organization_required}
-
-  def for_account_locked(account_id, organization_id, action, lock, callback)
-      when is_integer(organization_id) and organization_id > 0 do
-    with_account(account_id, organization_id, action, {:lock, lock}, callback)
-  end
-
-  def for_account_locked(_, _, _, _, _), do: {:error, :organization_required}
-
-  defp with_account(account_id, organization_id, action, requirement, callback) do
-    Repo.transact(fn ->
-      with {:ok, route} <- lock_route(organization_id, :command),
-           {:ok, context} <- active_context(route),
-           :ok <- check_organization(organization_id, requirement),
-           {:ok, member} <-
-             Access.authorize(account_id, organization_id, action, prefix(context)) do
-        Audit.with_source(:staff, account_id, fn -> callback.(context, member) end)
-      else
-        {:error, :not_found} -> {:error, :forbidden}
-        error -> error
-      end
-    end)
-  end
-
-  defp check_organization(_, nil), do: :ok
-
-  defp check_organization(organization_id, {:lock, lock}) do
-    case Ritmica.Blocks.lock_organization(organization_id, lock) do
-      nil -> {:error, :not_found}
-      _organization -> :ok
-    end
-  end
-
-  defp check_organization(organization_id, {:block, block, lock}) do
-    case Ritmica.Blocks.lock_organization(organization_id, lock) do
-      %{enabled_blocks: blocks} when is_list(blocks) ->
-        if block in blocks, do: :ok, else: {:error, :block_disabled}
-
-      nil ->
-        {:error, :not_found}
-    end
+  @doc "Resolve the route inside the caller's transaction before taking any business locks."
+  def lock_context(org) do
+    with {:ok, route} <- lock_route(org, :command), do: active_context(route)
   end
 
   @doc "Runs a command for an organization already verified by a trusted entry point."
   def for_organization(organization_id, callback)
       when is_integer(organization_id) and organization_id > 0 do
     Repo.transact(fn ->
-      with {:ok, route} <- lock_route(organization_id, :command),
-           {:ok, context} <- active_context(route) do
+      with {:ok, context} <- lock_context(organization_id) do
         callback.(context)
       end
     end)
@@ -119,7 +58,10 @@ defmodule Ritmica.OrganizationStorage do
         :transition -> lock(query, "FOR NO KEY UPDATE")
       end
 
-    Access.found(Repo.one(locked))
+    case Repo.one(locked) do
+      nil -> {:error, :not_found}
+      route -> {:ok, route}
+    end
   end
 
   @doc "Returns the explicitly selected Ecto query/insert prefix."

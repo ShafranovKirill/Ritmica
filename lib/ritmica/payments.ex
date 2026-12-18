@@ -4,7 +4,8 @@ defmodule Ritmica.Payments do
   import Ritmica.Payments.Queries, only: [view: 1]
 
   alias Ritmica.{Access, Blocks, Certificates, OrganizationStorage, Passes, Publication, Repo}
-  alias Ritmica.Scheduling.{Booking, Command, Journal}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Journal}
 
   alias Ritmica.Payments.{
     Attempt,

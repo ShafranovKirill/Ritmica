@@ -90,7 +90,7 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
     Map.merge(fields, %{
       "key" => "saved-#{s.id}",
       "id" => s.id,
-      "revision" => Ritmica.Repo.revision(s),
+      "revision" => Ritmica.Revision.of(s),
       "service_ids" => Enum.map(s.service_ids, &to_string/1),
       "archived" => to_string(!is_nil(s.archived_at)),
       "weekly_hours" => s.weekly_hours,

@@ -1,8 +1,6 @@
 defmodule Ritmica.Publication.OfferQuote do
   @moduledoc false
 
-  alias RitmicaWeb.Endpoint
-
   @salt "classic booking offer"
   @max_age 900
   @terms [
@@ -18,8 +16,7 @@ defmodule Ritmica.Publication.OfferQuote do
   def sign(form, version, branch, offer) do
     selection = selection(branch, offer)
 
-    Phoenix.Token.sign(
-      Endpoint,
+    Ritmica.Signing.sign(
       @salt,
       {form, version, selection, Map.take(offer, @terms ++ @policy)}
     )
@@ -31,7 +28,7 @@ defmodule Ritmica.Publication.OfferQuote do
       when is_binary(token) and byte_size(token) <= 2048 do
     selection = selection(request.branch_id, request)
 
-    case Phoenix.Token.verify(Endpoint, @salt, token, max_age: @max_age) do
+    case Ritmica.Signing.verify(@salt, token, max_age: @max_age) do
       {:ok, {^form, ^version, ^selection, terms}} -> {:ok, terms}
       _ -> {:error, :offer_changed}
     end

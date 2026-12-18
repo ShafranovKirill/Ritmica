@@ -6,7 +6,7 @@ defmodule Ritmica.Identity do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, OrganizationStorage, Organizations, Repo, Workplace}
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
   alias Ritmica.Organizations.{Branch, Organization}
 
@@ -21,7 +21,7 @@ defmodule Ritmica.Identity do
     end
   end
 
-  def create_account(attrs), do: %Account{} |> Account.changeset(attrs) |> Repo.insert()
+  defdelegate create_account(attrs), to: Ritmica.Identity.Accounts
 
   def account_name(account_id),
     do: Repo.one(from(a in Account, where: a.id == ^account_id, select: a.name))
@@ -41,11 +41,7 @@ defmodule Ritmica.Identity do
     )
   end
 
-  def provision_operator(name) do
-    %Account{operator: true}
-    |> Account.changeset(%{name: name})
-    |> Repo.insert()
-  end
+  defdelegate provision_operator(name), to: Ritmica.Identity.Accounts
 
   def record_login(account_id, organization_id \\ nil)
 
@@ -69,51 +65,7 @@ defmodule Ritmica.Identity do
     end)
   end
 
-  def team(actor, org) do
-    Access.run(actor, org, :manage, fn _ ->
-      members =
-        Repo.all(
-          from(m in Membership,
-            join: a in Account,
-            on: a.id == m.account_id,
-            where:
-              m.organization_id == ^org and (is_nil(m.revoked_at) or not is_nil(m.dismissed_at)),
-            order_by: m.id,
-            select: {m, a.name}
-          )
-        )
-
-      grants =
-        Repo.all(
-          from(g in "membership_branches",
-            where: g.organization_id == ^org,
-            select: {g.membership_id, g.branch_id}
-          )
-        )
-        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-
-      {members, dismissed} =
-        Enum.split_with(members, fn {member, _} -> is_nil(member.dismissed_at) end)
-
-      invitation_grants =
-        Repo.all(
-          from(g in "invitation_branches",
-            where: g.organization_id == ^org,
-            select: {g.invitation_id, g.branch_id}
-          )
-        )
-        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-
-      {:ok,
-       %{
-         members: members,
-         dismissed_members: dismissed,
-         grants: grants,
-         invitation_grants: invitation_grants,
-         invitations: invitation_rows(org)
-       }}
-    end)
-  end
+  defdelegate team(actor, org), to: Ritmica.Identity.Team
 
   defp with_policy_admin(actor, org, fun) do
     operator =
@@ -124,7 +76,7 @@ defmodule Ritmica.Identity do
 
     Access.run_operator(operator, fn ->
       Ritmica.OrganizationStorage.run(org, fn ->
-        with {:ok, _} <- Organizations.lock(org), do: fun.()
+        with {:ok, _} <- Access.lock_organization(org), do: fun.()
       end)
     end)
   end
@@ -136,36 +88,7 @@ defmodule Ritmica.Identity do
 
       rows =
         Repo.all(from(m in Membership, where: m.organization_id == ^org and is_nil(m.revoked_at)))
-        |> Enum.frequencies_by(fn member ->
-          legacy =
-            member.role == :owner or
-              (member.all_branches and member.role == :admin and
-                 not Permissions.own_only?(%{member | role_policies: policies}) and
-                 Permissions.checked?(Permissions.profile(member), policies, :network_catalog))
-
-          before =
-            if member.role == :owner,
-              do: Permissions.organization_actions() ++ [:network_catalog],
-              else: if(legacy, do: [:network_catalog], else: [])
-
-          current =
-            Enum.filter(
-              Permissions.organization_actions() ++ [:network_catalog],
-              &Permissions.allowed?(member, policies, &1)
-            )
-
-          %{
-            role: Permissions.profile(member),
-            all_branches: member.all_branches,
-            before: before,
-            current: current,
-            gained: current -- before,
-            lost: before -- current,
-            review_catalog: legacy and member.role != :owner
-          }
-        end)
-        |> Enum.map(fn {row, count} -> Map.put(row, :count, count) end)
-        |> Enum.sort()
+        |> Ritmica.Identity.PermissionReport.compare(policies)
 
       {:ok, rows}
     end)
@@ -180,43 +103,23 @@ defmodule Ritmica.Identity do
     end)
   end
 
-  def owner_invitation(actor, org) do
-    Access.run_operator(actor, fn ->
-      {:ok, Enum.find(invitation_rows(org), &(&1.role == :owner))}
-    end)
-  end
+  defdelegate owner_invitation(actor, org), to: Ritmica.Identity.FirstOwner
 
   def invite_first_owner(actor, org, address, name) do
-    setup_first_owner(actor, org, fn -> invite_staff(actor, org, address, name, :owner, []) end)
+    Ritmica.Identity.FirstOwner.setup(actor, org, fn ->
+      invite_staff(actor, org, address, name, :owner, [])
+    end)
   end
 
   def create_first_owner(actor, org, address, name, password) do
-    setup_first_owner(actor, org, fn ->
+    Ritmica.Identity.FirstOwner.setup(actor, org, fn ->
       create_staff(actor, org, address, name, :owner, [], password, [])
-    end)
-  end
-
-  defp setup_first_owner(actor, org, setup) do
-    Access.run_operator(actor, fn ->
-      with {:ok, _} <- Organizations.lock(org),
-           false <-
-             Repo.exists?(
-               from(m in Membership,
-                 where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at)
-               )
-             ),
-           [] <- Enum.filter(invitation_rows(org), &(&1.role == :owner)) do
-        setup.()
-      else
-        {:error, _} = error -> error
-        _ -> {:error, :already_invited}
-      end
     end)
   end
 
   def resend_owner_invitation(actor, org, id) when is_integer(id) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            %Invitation{role: :owner, accepted_at: nil, revoked_at: nil} = invite <-
              Repo.get_by(Invitation, organization_id: org, id: id),
            :ok <- active_member_absent(org, invite.account_id) do
@@ -464,34 +367,6 @@ defmodule Ritmica.Identity do
     result
   end
 
-  defp invitation_rows(org) do
-    now = DateTime.utc_now()
-
-    Repo.all(
-      from(i in Invitation,
-        join: a in Account,
-        on: a.id == i.account_id,
-        left_join: d in Ritmica.Mail.SystemDelivery,
-        on: d.system_purpose == "workplace_invite" and d.system_key == fragment("?::text", i.id),
-        where: i.organization_id == ^org and is_nil(i.revoked_at),
-        order_by: [desc: i.id],
-        select: %{
-          id: i.id,
-          role: i.role,
-          role_profile: i.role_profile,
-          custom_role: i.custom_role,
-          performer_id: coalesce(i.studio_performer_id, i.performer_id),
-          all_branches: i.all_branches,
-          name: a.name,
-          recipient: d.email_recipient,
-          delivery: d.status,
-          accepted: not is_nil(i.accepted_at),
-          expired: i.expires_at <= ^now
-        }
-      )
-    )
-  end
-
   defp validate_invited_performer(_, _, _, nil), do: :ok
 
   defp validate_invited_performer(org, account, _role, id) when is_integer(id) do
@@ -544,7 +419,7 @@ defmodule Ritmica.Identity do
   def invite(actor, organization_id, account_id, role, branch_ids, opts)
       when is_integer(account_id) and is_list(branch_ids) do
     in_organization(organization_id, actor, fn ->
-      with {:ok, organization} <- Organizations.lock(organization_id),
+      with {:ok, organization} <- Access.lock_organization(organization_id),
            :ok <- can_invite(actor, organization_id, role),
            {:ok, base} <- assignment_base(organization, role),
            {:ok, _} <- Access.found(Repo.get(Account, account_id)),
@@ -568,7 +443,7 @@ defmodule Ritmica.Identity do
   def invite_staff(actor, org, address, name, role, branch_ids, opts \\ [])
       when is_list(branch_ids) do
     in_organization(org, actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
            :ok <- validate_scope(org, base, branch_ids, Keyword.get(opts, :all_branches, false)),
@@ -581,7 +456,7 @@ defmodule Ritmica.Identity do
 
   def create_staff(actor, org, email, name, role, branches, password, opts) do
     in_organization(org, actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            :ok <- can_invite(actor, org, role),
            {:ok, base} <- assignment_base(organization, role),
            :ok <- validate_scope(org, base, branches, Keyword.get(opts, :all_branches, false)),
@@ -680,7 +555,7 @@ defmodule Ritmica.Identity do
 
   defp accept_for_organization(actor, organization_id, query) do
     in_organization(organization_id, actor, fn ->
-      with {:ok, organization} <- Organizations.lock(organization_id),
+      with {:ok, organization} <- Access.lock_organization(organization_id),
            %Invitation{accepted_at: nil, revoked_at: nil} = invitation <- Repo.one(query),
            {:ok, base} <- assignment_base(organization, Permissions.profile(invitation)),
            true <- base == invitation.role,
@@ -757,7 +632,7 @@ defmodule Ritmica.Identity do
   def revoke_member(actor, organization_id, account_id) when is_integer(account_id) do
     result =
       in_organization(organization_id, actor, fn ->
-        with {:ok, _} <- Organizations.lock(organization_id),
+        with {:ok, _} <- Access.lock_organization(organization_id),
              {:ok, _} <- Access.authorize(actor, organization_id, :manage),
              :ok <- allow_revocation(actor, account_id),
              {:ok, membership} <- Access.found(active_membership(organization_id, account_id)),
@@ -782,7 +657,7 @@ defmodule Ritmica.Identity do
 
   def revoke_invitation(actor, organization_id, invitation_id) when is_integer(invitation_id) do
     in_organization(organization_id, actor, fn ->
-      with {:ok, _} <- Organizations.lock(organization_id),
+      with {:ok, _} <- Access.lock_organization(organization_id),
            {:ok, invitation} <-
              Access.found(
                Repo.one(
@@ -819,7 +694,7 @@ defmodule Ritmica.Identity do
   defp can_invite(actor, organization_id, _) do
     with :ok <- owner_permission(actor, organization_id) do
       if Repo.get!(Organization, organization_id).mode == :master and
-           Organizations.OwnerSetup.managed?(organization_id),
+           Ritmica.Organizations.OwnerSetup.managed?(organization_id),
          do: {:error, :mode_restricted},
          else: :ok
     end

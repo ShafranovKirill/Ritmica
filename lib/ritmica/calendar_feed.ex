@@ -18,7 +18,7 @@ defmodule Ritmica.CalendarFeed do
   end
 
   def issue(actor, org) do
-    OrganizationStorage.for_account(actor, org, :calendar, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :calendar, fn context, _ ->
       prefix = OrganizationStorage.prefix(context)
       token = Tokens.generate()
       hash = Tokens.hash(token)
@@ -39,7 +39,7 @@ defmodule Ritmica.CalendarFeed do
   end
 
   def active?(actor, org) do
-    OrganizationStorage.for_account(actor, org, :calendar, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :calendar, fn context, _ ->
       {:ok,
        Repo.exists?(from(l in Link, where: l.organization_id == ^org and l.account_id == ^actor),
          prefix: OrganizationStorage.prefix(context)
@@ -48,7 +48,7 @@ defmodule Ritmica.CalendarFeed do
   end
 
   def revoke(actor, org) do
-    OrganizationStorage.for_account(actor, org, :calendar, fn context, _ ->
+    Ritmica.Access.for_account(actor, org, :calendar, fn context, _ ->
       prefix = OrganizationStorage.prefix(context)
 
       query =

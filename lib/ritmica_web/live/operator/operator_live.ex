@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperatorLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  alias Ritmica.{Counterparties, Identity, Organizations, Repo, SiteAddresses, Workplace}
+  alias Ritmica.{Counterparties, Identity, Organizations, SiteAddresses, Workplace}
   alias RitmicaWeb.{AdminFields, CounterpartyFields}
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
@@ -836,7 +836,7 @@ defmodule RitmicaWeb.OperatorLive do
          owner_setup?: owner_setup?,
          values: Map.put(values, "name", org.name),
          card: card,
-         card_revision: if(card, do: Repo.revision(card), else: "new"),
+         card_revision: if(card, do: Ritmica.Revision.of(card), else: "new"),
          tab: if(tab == "access" && !owner_setup?, do: "owners", else: tab)
        }}
     else

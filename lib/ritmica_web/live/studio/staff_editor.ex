@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
 
   import RitmicaWeb.AdminFields, only: [field: 1]
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1, role_label: 2]
-  alias Ritmica.{Access, Catalog, Permissions, Repo, Workplace}
+  alias Ritmica.{Access, Catalog, Permissions, Workplace}
   alias Ritmica.Media
   alias RitmicaWeb.{AdminFields, StudioLive}
 
@@ -105,7 +105,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
                :performer,
                person.id,
                selected,
-               Repo.revision(person)
+               Ritmica.Revision.of(person)
              ) do
           {:ok, preview} -> {:noreply, assign(socket, review: preview, notice: nil)}
           {:error, reason} -> invalid(socket, reason)

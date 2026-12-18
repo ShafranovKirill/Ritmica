@@ -12,10 +12,11 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
   alias Ritmica.{Certificates, Passes, Payments, Repo, Scheduling}
   alias Ritmica.Payments.Refunds
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     Booking,
     Calendar,
-    Command,
     Event,
     Occupancy,
     Projection,
@@ -31,8 +32,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
       with :ok <- check_revision(booking, revision),
            {:ok, state} <- correction_state(member, booking, target) do
         token =
-          Phoenix.Token.sign(
-            RitmicaWeb.Endpoint,
+          Ritmica.Signing.sign(
             "visit correction",
             {actor, org, id, revision, target, correction_digest(state)}
           )
@@ -143,7 +143,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
     %{id: id, revision: revision} = booking
 
     with {:ok, {^actor, ^org, ^id, ^revision, ^target, digest}} <-
-           Phoenix.Token.verify(RitmicaWeb.Endpoint, "visit correction", token, max_age: 600),
+           Ritmica.Signing.verify("visit correction", token, max_age: 600),
          true <- digest == correction_digest(state) do
       :ok
     else

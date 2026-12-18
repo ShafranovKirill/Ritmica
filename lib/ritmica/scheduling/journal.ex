@@ -114,14 +114,13 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp with_storage(actor, org, fun) do
-    OrganizationStorage.for_account(actor, org, :journal, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :journal, fn context, member ->
       fun.([prefix: OrganizationStorage.prefix(context)], member)
     end)
   end
 
   defp with_payment_access(actor, org, fun) do
-    OrganizationStorage.for_account_in_block(actor, org, :journal, :payments, fn context,
-                                                                                 member ->
+    Ritmica.Access.for_account_in_block(actor, org, :journal, :payments, fn context, member ->
       if member.role == :owner or (member.role == :admin and member.refund_payments),
         do: fun.([prefix: OrganizationStorage.prefix(context)], member),
         else: {:error, :forbidden}

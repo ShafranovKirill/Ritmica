@@ -8,7 +8,6 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
   import RitmicaWeb.AdminFields, only: [field: 1]
   alias Ritmica.{Organizations, Payments}
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Repo
 
   embed_templates("rules_section.html")
 

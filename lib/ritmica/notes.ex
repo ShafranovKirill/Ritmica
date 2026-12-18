@@ -176,7 +176,7 @@ defmodule Ritmica.Notes do
     if String.valid?(body) && !String.contains?(body, <<0>>) do
       Access.run_locked(actor, org, :write_notes, "FOR SHARE", fn member ->
         with {:ok, _} <- target(member, type, id) do
-          Ritmica.Scheduling.Command.run(
+          Ritmica.Command.run(
             org,
             "#{type}_note",
             key,

@@ -17,7 +17,8 @@ defmodule Ritmica.Scheduling.BookingTransition do
   alias Ritmica.{Access, Blocks, Certificates, Passes, Repo}
   alias Ritmica.Identity.Membership
   alias Ritmica.Payments.Refunds
-  alias Ritmica.Scheduling.{Booking, Calendar, Command, Event, Occupancy, Projection, Scope}
+  alias Ritmica.Command
+  alias Ritmica.Scheduling.{Booking, Calendar, Event, Occupancy, Projection, Scope}
 
   def cancel(actor, org, key, booking_id, reason),
     do: transition(actor, org, key, booking_id, :cancelled, reason)

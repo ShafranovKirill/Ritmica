@@ -8,9 +8,10 @@ defmodule Ritmica.Scheduling do
   alias Ritmica.Identity.Membership
   alias Ritmica.Workplace.Credential
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     Calendar,
-    Command,
     Journal,
     Occupancy,
     OnlineHours,
@@ -1607,7 +1608,7 @@ defmodule Ritmica.Scheduling do
   def space_calendar(actor, org, branch, day, mode) do
     alias Ritmica.{OrganizationStorage, Spaces}
 
-    OrganizationStorage.for_account(actor, org, :journal, fn context, member ->
+    Ritmica.Access.for_account(actor, org, :journal, fn context, member ->
       with {:ok, _} <-
              Access.branch(member, branch.id, prefix: OrganizationStorage.prefix(context)) do
         Repo.with_organization(context, fn ->

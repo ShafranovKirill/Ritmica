@@ -4,9 +4,10 @@ defmodule Ritmica.Scheduling.Windows do
   import Ecto.Query
   alias Ritmica.{Access, Audit, Permissions, Repo}
 
+  alias Ritmica.Command
+
   alias Ritmica.Scheduling.{
     Calendar,
-    Command,
     Occupancy,
     Offers,
     Projection,
