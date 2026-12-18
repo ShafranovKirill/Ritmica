@@ -150,7 +150,7 @@ defmodule RitmicaWeb.JournalEditor do
     spaces = if mode in ["move", "repeat"], do: spaces(ctx), else: []
 
     default_space =
-      case Ritmica.Spaces.Availability.compatible(spaces, visit.service_id) do
+      case Ritmica.Spaces.Selection.compatible(spaces, visit.service_id) do
         [space] -> space.id
         _ -> nil
       end

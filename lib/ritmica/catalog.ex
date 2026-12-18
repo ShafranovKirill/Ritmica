@@ -199,6 +199,9 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  def save_branch_category(actor, org, branch, id, attrs, expected),
+    do: save_branch_item(actor, org, branch, Category, id, attrs, expected)
+
   def save_branch_item(actor, org, branch, schema, id, attrs, expected)
       when schema in [Category, Service] do
     Access.run_locked(actor, org, :edit_branch, "FOR NO KEY UPDATE", fn member ->

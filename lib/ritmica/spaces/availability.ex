@@ -7,14 +7,6 @@ defmodule Ritmica.Spaces.Availability do
   alias Ritmica.Organizations.BranchTime, as: Schedule
   alias Ritmica.Spaces.Space
 
-  def compatible(spaces, service) do
-    Enum.filter(spaces, fn s ->
-      is_nil(s.archived_at) and
-        (s.service_mode == :all or service in [nil, ""] or
-           Enum.any?(s.service_ids, &(to_string(&1) == to_string(service))))
-    end)
-  end
-
   def decorate([]), do: []
 
   def decorate([first | _] = rows) do
@@ -184,7 +176,7 @@ defmodule Ritmica.Spaces.Availability do
 
   defp resolve(context, row, span, busy) do
     branch = context.branches[row.branch_id]
-    options = compatible(context.spaces[row.branch_id], row.service_id)
+    options = Ritmica.Spaces.Selection.compatible(context.spaces[row.branch_id], row.service_id)
     selected = Map.get(row, :space_id)
 
     space =

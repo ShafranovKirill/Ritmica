@@ -131,7 +131,7 @@ defmodule RitmicaWeb.JournalEntryFields do
   def repeat_space_options(spaces, service_id) do
     [
       {gettext("Пространство серии"), ""}
-      | RitmicaWeb.AdminFields.options(Ritmica.Spaces.Availability.compatible(spaces, service_id))
+      | RitmicaWeb.AdminFields.options(Ritmica.Spaces.Selection.compatible(spaces, service_id))
     ]
   end
 

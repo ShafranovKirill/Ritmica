@@ -8,11 +8,12 @@ Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
 Catalog Inspect.Ritmica.StaffPersonnel - -
-Catalog Ritmica.Catalog - assign_performer/4,assigned?/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,lock_performers/4,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_item/7,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,visible_performers/1,week_offers/4
+Catalog Ritmica.Catalog - assign_performer/4,assigned?/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,lock_performers/4,move_branch_category/5,network_terms/3,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,save_service/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,visible_performers/1,week_offers/4
 Catalog Ritmica.Catalog.Assignments - -
 Catalog Ritmica.Catalog.BranchScope - -
 Catalog Ritmica.Catalog.BranchSettings - -
 Catalog Ritmica.Catalog.Category service_categories -
+Catalog Ritmica.Catalog.Editor - category_changeset/2,offering_changeset/2,service_changeset/2,service_values/1
 Catalog Ritmica.Catalog.Offering offerings -
 Catalog Ritmica.Catalog.Performer performers -
 Catalog Ritmica.Catalog.ProductScope - available/2,directory/2
@@ -253,7 +254,7 @@ Organizations Ritmica.ReservationFacts.Booking bookings -
 Organizations Ritmica.ReservationFacts.BookingReservations booking_reservations -
 Organizations Ritmica.ReservationFacts.Occupancy performer_occupancies -
 Organizations Ritmica.ReservationFacts.Session class_sessions -
-Organizations Ritmica.SiteAddresses.Host - canonical_host?/1
+Organizations Ritmica.SiteAddresses.Host - canonical_host?/1,dns_mode/0
 Organizations Ritmica.SiteAddresses site_addresses branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
 Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
@@ -261,6 +262,7 @@ Organizations Ritmica.SiteAddresses.RegRu - -
 Organizations Ritmica.Spaces - active_counts/3,assign_service/5,availability_report/2,available_services/2,check/3,check_availability/3,decorate/1,default_attrs/0,links/2,list_spaces/3,list_spaces/4,lock_branches/2,put_settings/3,put_settings/4,query/2,report/3,reservations/4,service_options/2,service_options/3,settings/3,validate_settings/3
 Organizations Ritmica.Spaces.Assignments - -
 Organizations Ritmica.Spaces.Availability - -
+Organizations Ritmica.Spaces.Selection - compatible/2
 Organizations Ritmica.Spaces.Closure branch_space_closures -
 Organizations Ritmica.Spaces.Service branch_space_services -
 Organizations Ritmica.Spaces.Settings - -

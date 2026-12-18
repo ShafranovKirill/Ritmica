@@ -17,7 +17,7 @@ defmodule Ritmica.SiteAddresses.RegRu do
   end
 
   def enqueue(actor, %{kind: :subdomain, id: id}) do
-    if enabled?() do
+    if Ritmica.SiteAddresses.Host.dns_mode() == :automatic do
       %{actor: actor, address_id: id} |> new() |> Oban.insert()
     else
       {:ok, :local}
@@ -25,7 +25,6 @@ defmodule Ritmica.SiteAddresses.RegRu do
   end
 
   def enqueue(_, _), do: {:ok, :custom}
-  def enabled?, do: Application.get_env(:ritmica, :provision_dns, false)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"actor" => actor, "address_id" => id}}) do
@@ -41,7 +40,9 @@ defmodule Ritmica.SiteAddresses.RegRu do
         end
 
       address ->
-        if enabled?(), do: provision(actor, address), else: :ok
+        if Ritmica.SiteAddresses.Host.dns_mode() == :automatic,
+          do: provision(actor, address),
+          else: :ok
     end
   end
 

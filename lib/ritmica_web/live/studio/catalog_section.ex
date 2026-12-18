@@ -10,7 +10,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   alias Ritmica.Catalog
   alias RitmicaWeb.{NetworkWorkspace, StudioLive}
   alias StudioLive.{AssignmentEditor, ServiceEditor}
-  alias Ritmica.Catalog.{Category, Offering, Service}
 
   embed_templates("catalog_section.html")
   embed_templates("categories.html")
@@ -38,20 +37,6 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         item.owner_branch_id == data.branch.id or
           (item.unified and Ritmica.Permissions.available?(data.org, :network_catalog))
   end
-
-  defp service_changeset(service, %{"category_id" => "new"} = params) do
-    category = Category.changeset(%Category{}, %{name: params["category_name"]})
-    changeset = Service.changeset(service || %Service{}, Map.delete(params, "category_id"))
-
-    errors = Keyword.delete(changeset.errors, :category_id)
-    changeset = %{changeset | errors: errors, valid?: errors == []}
-
-    Enum.reduce(category.errors, changeset, fn {:name, {message, opts}}, acc ->
-      Ecto.Changeset.add_error(acc, :category_name, message, opts)
-    end)
-  end
-
-  defp service_changeset(service, params), do: Service.changeset(service || %Service{}, params)
 
   defp editable_item(rows, key, data) do
     case service(rows, id(key)) do
@@ -130,7 +115,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         _ -> nil
       end
 
-    Offering.changeset(%Offering{}, Map.put(params, "price_minor", minor))
+    Catalog.Editor.offering_changeset(params, minor)
   end
 
   defp copy_path(data, params, service) do

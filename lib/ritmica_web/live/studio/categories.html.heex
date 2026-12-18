@@ -48,7 +48,7 @@
     close_path={StudioLive.dialog_path(@data, @params)}>
     <.editor :let={{values, errors}} id={"editor-category-#{if category, do: category.id, else: "new"}"}
       context={@context} undo_kind={if network,do: :category} undo_id={category && category.id} save={&save_category(@context.actor, &2.id, category, &1, @data)}
-      validate={&Category.changeset(category || %Category{}, &1)} revision={category && Ritmica.Revision.of(category)}>
+      validate={&Catalog.Editor.category_changeset(category, &1)} revision={category && Ritmica.Revision.of(category)}>
       <div class="category-editor">
         <RitmicaWeb.SharedItem.scope :if={!network && Ritmica.Permissions.available?(@data.org,:network_catalog)}
            checked={Map.get(values,"shared",to_string(!!(category && category.unified)))=="true"} existing={!!(category && category.unified)} />

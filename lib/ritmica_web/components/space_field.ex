@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.SpaceField do
   use Phoenix.Component
-  alias Ritmica.Spaces.Availability
+  alias Ritmica.Spaces.Selection
 
   attr(:id, :string, required: true)
   attr(:name, :string, required: true)
@@ -15,7 +15,7 @@ defmodule RitmicaWeb.SpaceField do
   attr(:error, :string, default: nil)
 
   def field(assigns) do
-    spaces = Availability.compatible(assigns.spaces, assigns.service_id)
+    spaces = Selection.compatible(assigns.spaces, assigns.service_id)
     selected = Enum.find(spaces, &(to_string(&1.id) == to_string(assigns.value)))
     stale = !selected and assigns.value not in [nil, ""]
     selected = selected || if(!stale and length(spaces) == 1, do: hd(spaces))

@@ -8,13 +8,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   embed_templates("staff_table.html")
 
   def fields(assigns) do
-    row = assigns.service || struct(Ritmica.Catalog.Service)
-
-    vals =
-      Map.merge(
-        Map.new(Map.from_struct(row), fn {k, v} -> {Atom.to_string(k), v} end),
-        assigns.values
-      )
+    vals = Map.merge(Ritmica.Catalog.Editor.service_values(assigns.service), assigns.values)
 
     vals =
       if assigns[:copy] && !Map.has_key?(assigns.values, "name"),

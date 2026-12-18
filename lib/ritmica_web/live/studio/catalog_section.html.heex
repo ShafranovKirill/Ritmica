@@ -143,7 +143,7 @@
       <% data = if copy, do: copy_data(@data), else: @data %>
       <.editor :let={{values, errors}} id={"editor-service-#{editor_key}"}
         context={@context} save={&save_service(@context.actor, &2.id, service, &1, data)}
-        validate={&service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Ritmica.Revision.of(service)}>
+        validate={&Catalog.Editor.service_changeset(service, ServiceEditor.attributes(&1))} revision={service && Ritmica.Revision.of(service)}>
         <ServiceEditor.fields id={"service-fields-#{editor_key}"} service={source} copy={copy}
           data={data} values={values} errors={errors} />
         <:review_details :let={rows}>

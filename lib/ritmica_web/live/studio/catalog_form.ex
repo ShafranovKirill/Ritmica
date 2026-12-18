@@ -3,15 +3,13 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogForm do
   alias Ritmica.Catalog
   alias RitmicaWeb.StudioLive.AssignmentEditor
   alias RitmicaWeb.StudioLive.ServiceEditor
-  alias Ritmica.Catalog.Category
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   def save_category(actor, org, category, params, %{action: :settings, branch: branch}) do
-    Catalog.save_branch_item(
+    Catalog.save_branch_category(
       actor,
       org,
       branch.id,
-      Category,
       category && category.id,
       params,
       if(category, do: params["revision"], else: :new)

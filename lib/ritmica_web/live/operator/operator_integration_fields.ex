@@ -164,7 +164,7 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
   defp check_result(reason), do: {:error, reason}
 
   defp dns_mode do
-    if Ritmica.SiteAddresses.RegRu.enabled?(),
+    if Ritmica.SiteAddresses.Host.dns_mode() == :automatic,
       do: gettext("Автоматическая настройка DNS включена."),
       else: gettext("Локальный режим. Поддомены резервируются только в базе Ritmica.")
   end
