@@ -1,0 +1,37 @@
+
+added 153 packages in 1s
+
+> build
+> tailwindcss -c tailwind.config.cjs -i utilities.css -o ../../priv/static/workplace/salad-utilities.css --minify
+
+Browserslist: caniuse-lite is outdated. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+
+Rebuilding...
+
+Done in 173ms.
+
+> build:description
+> esbuild staff-description.js --jsx=automatic --bundle --format=esm --minify --outfile=../../priv/static/vendor/staff-description.js
+
+
+  ../../priv/static/vendor/staff-description.js  779.8kb
+
+⚡ Done in 39ms
+
+> build:calendar
+> esbuild node_modules/cally/dist/cally.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/cally.js
+
+
+  ../../priv/static/vendor/cally.js  24.5kb
+
+⚡ Done in 5ms
+
+> build:cropper
+> esbuild photo-cropper.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/cropper.js
+
+
+  ../../priv/static/vendor/cropper.js  47.6kb
+
+⚡ Done in 6ms
