@@ -39,6 +39,7 @@ defmodule Ritmica.MixProject do
       {:oban, "~> 2.23"},
       {:ex_aws, "~> 2.6"},
       {:ex_aws_s3, "~> 2.6"},
+      {:image, "~> 1.3.0"},
       {:tzdata, "~> 1.1"},
       {:elixlsx, "~> 0.6.0"},
       {:xlsx_reader, "~> 0.8.12"}

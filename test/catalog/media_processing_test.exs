@@ -57,6 +57,158 @@ defmodule Ritmica.MediaProcessingTest do
     assert {:error, :invalid_image} = Processor.process(bytes, "image/jpeg", @crop, preset)
   end
 
+  test "JPEG EXIF orientation, alpha and static WebP inputs are preserved correctly" do
+    {:ok, preset} = Presets.fetch(:employee_photo)
+
+    {jpeg, 0} =
+      System.cmd("convert", [
+        "-size",
+        "240x120",
+        "xc:red",
+        "-fill",
+        "blue",
+        "-draw",
+        "rectangle 120,0 239,119",
+        "JPEG:-"
+      ])
+
+    # EXIF orientation 6 turns the horizontal source clockwise into a portrait.
+    jpeg = with_orientation(jpeg, 6)
+    crop = %{"x" => 0, "y" => 0.5, "width" => 1, "height" => 0.5, "rotation" => 0}
+
+    assert {:ok, %{variants: %{admin: admin}}} =
+             Processor.process(jpeg, "image/jpeg", crop, preset)
+
+    assert blue?(admin)
+    assert dimensions(admin) == "120 120"
+    derived = Image.from_binary!(admin)
+    assert {:error, _} = Vix.Vips.Image.header_value(derived, "exif-data")
+
+    {png, 0} =
+      System.cmd("convert", [
+        "-size",
+        "120x120",
+        "xc:none",
+        "-fill",
+        "blue",
+        "-draw",
+        "rectangle 60,0 119,119",
+        "PNG:-"
+      ])
+
+    full = %{"x" => 0, "y" => 0, "width" => 1, "height" => 1}
+
+    assert {:ok, %{variants: %{admin: alpha_webp}}} =
+             Processor.process(png, "image/png", full, preset)
+
+    assert_alpha(alpha_webp)
+
+    # The compressed WebP output is also a valid original for a subsequent upload.
+    assert {:ok, %{variants: %{admin: again}}} =
+             Processor.process(alpha_webp, "image/webp", full, preset)
+
+    assert_alpha(again)
+  end
+
+  test "all EXIF orientations and stored manual rotations crop a large JPEG in the correct direction" do
+    {:ok, preset} = Presets.fetch(:employee_photo)
+
+    {jpeg, 0} =
+      System.cmd("convert", [
+        "-size",
+        "4000x3000",
+        "xc:red",
+        "-fill",
+        "lime",
+        "-draw",
+        "rectangle 2000,0 3999,1499",
+        "-fill",
+        "blue",
+        "-draw",
+        "rectangle 0,1500 1999,2999",
+        "-fill",
+        "yellow",
+        "-draw",
+        "rectangle 2000,1500 3999,2999",
+        "JPEG:-"
+      ])
+
+    colors = [
+      {1, [255, 0, 0]},
+      {2, [0, 255, 0]},
+      {3, [255, 255, 0]},
+      {4, [0, 0, 255]},
+      {5, [255, 0, 0]},
+      {6, [0, 0, 255]},
+      {7, [255, 255, 0]},
+      {8, [0, 255, 0]}
+    ]
+
+    for {orientation, rgb} <- colors do
+      {w, h} = if orientation >= 5, do: {3000, 4000}, else: {4000, 3000}
+      crop = %{"x" => 0.1, "y" => 0.1, "width" => 2300 / w, "height" => 2300 / h}
+
+      assert {:ok, %{variants: %{client: client, admin: admin}}} =
+               Processor.process(with_orientation(jpeg, orientation), "image/jpeg", crop, preset)
+
+      assert {1200, 1200, _} = client |> Image.from_binary!() |> Image.shape()
+      assert_pixel(admin, rgb)
+    end
+
+    for {angle, w, h, rgb} <- [
+          {90, 3000, 4000, [0, 0, 255]},
+          {180, 4000, 3000, [255, 255, 0]},
+          {270, 3000, 4000, [0, 255, 0]}
+        ] do
+      crop = %{
+        "x" => 0.1,
+        "y" => 0.1,
+        "width" => 2300 / w,
+        "height" => 2300 / h,
+        "rotation" => angle
+      }
+
+      assert {:ok, %{variants: %{admin: admin}}} =
+               Processor.process(jpeg, "image/jpeg", crop, preset)
+
+      assert_pixel(admin, rgb)
+    end
+  end
+
+  test "declared dimensions, truncated input and animation are rejected" do
+    {:ok, preset} = Presets.fetch(:employee_photo)
+    full = %{"x" => 0, "y" => 0, "width" => 1, "height" => 1}
+
+    oversized_jpeg =
+      <<0xFF, 0xD8, 0xFF, 0xC0, 11::16, 8, 12_000::16, 12_000::16, 1, 1, 0x11, 0>>
+
+    assert {:error, :too_many_pixels} =
+             Processor.process(oversized_jpeg, "image/jpeg", full, preset)
+
+    truncated_jpeg = <<0xFF, 0xD8, 0xFF, 0xC0, 11::16, 8, 120::16, 120::16, 1, 1, 0x11, 0>>
+
+    assert {:error, :invalid_image} =
+             Processor.process(truncated_jpeg, "image/jpeg", full, preset)
+
+    png =
+      <<137, "PNG", 13, 10, 26, 10, 13::32, "IHDR", 50_000::32, 50_000::32, 8, 2, 0, 0, 0, 0::32,
+        0::32, "IEND", 0::32>>
+
+    assert {:error, :too_many_pixels} = Processor.process(png, "image/png", full, preset)
+
+    apng =
+      <<137, "PNG", 13, 10, 26, 10, 13::32, "IHDR", 120::32, 120::32, 8, 2, 0, 0, 0, 0::32, 8::32,
+        "acTL", 2::32, 0::32, 0::32, 0::32, "IEND", 0::32>>
+
+    assert {:error, :animated} = Processor.process(apng, "image/png", full, preset)
+
+    webp =
+      <<"RIFF", 22::little-32, "WEBP", "VP8X", 10::little-32, 2, 0::24, 119::little-24,
+        119::little-24>>
+
+    assert {:error, :animated} = Processor.process(webp, "image/webp", full, preset)
+  end
+
   test "a staged upload seals immutable original, atomically attaches and publishes in a studio schema" do
     s = provisioned_business("photo-studio")
     actor = s.owner.id
@@ -330,6 +482,28 @@ defmodule Ritmica.MediaProcessingTest do
     pixel = image_command(bytes, ["-format", "%[fx:p{10,10}.b]", "info:"])
     {blue, _} = Float.parse(pixel)
     blue > 0.8
+  end
+
+  defp assert_alpha(bytes) do
+    image = Image.from_binary!(bytes)
+    assert [_, _, _, 0] = Image.get_pixel!(image, 10, 10)
+    assert [_, _, blue, 255] = Image.get_pixel!(image, 100, 10)
+    assert blue > 200
+  end
+
+  defp assert_pixel(bytes, rgb) do
+    image = Image.from_binary!(bytes)
+    assert {160, 160, 3} = Image.shape(image)
+    actual = Image.get_pixel!(image, 10, 10)
+    assert Enum.all?(Enum.zip(actual, rgb), fn {got, expected} -> abs(got - expected) < 20 end)
+  end
+
+  defp with_orientation(<<0xFF, 0xD8, data::binary>>, orientation) do
+    exif =
+      <<"Exif", 0, 0, "II", 42::little-16, 8::little-32, 1::little-16, 0x112::little-16,
+        3::little-16, 1::little-32, orientation::little-16, 0::16, 0::little-32>>
+
+    <<0xFF, 0xD8, 0xFF, 0xE1, byte_size(exif) + 2::16, exif::binary, data::binary>>
   end
 
   defp image_command(bytes, args) do
