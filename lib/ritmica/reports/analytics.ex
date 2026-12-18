@@ -1,13 +1,14 @@
 defmodule Ritmica.Reports.Analytics do
   @moduledoc false
   import Ecto.Query
+  alias Ritmica.Reports.Summary
   alias Ritmica.Scheduling.ReportFacts
 
-  alias Ritmica.{Access, Blocks, CRM, Repo, Reports}
+  alias Ritmica.{Access, Blocks, CRM, Repo}
   alias Ritmica.Reports.{Audiences, Finance, GroupAttendance, Renewals}
   alias Ritmica.LocalTime, as: Calendar
 
-  @page_size Ritmica.ListPage.size()
+  import Ritmica.Reports.Timeline
 
   def read(actor, org, scope, start, stop, filters \\ %{}) do
     action = if match?({:branch, _}, scope), do: :reports, else: :network_reports
@@ -24,7 +25,7 @@ defmodule Ritmica.Reports.Analytics do
 
           with :ok <- CRM.staff_manager(member),
                :ok <- detail_access(action, member, filters[:detail]),
-               {:ok, days} <- Reports.validate_period(start, stop),
+               {:ok, days} <- Ritmica.ReportMetrics.validate_period(start, stop),
                {:ok, branches} <- branches(member, scope) do
             report(member, branches, days, filters)
           end
@@ -66,7 +67,7 @@ defmodule Ritmica.Reports.Analytics do
 
   defp branches(member, {:network, ids}),
     do:
-      Reports.select_branches(
+      Summary.select_branches(
         ReportFacts.branches(member),
         ids
       )
@@ -111,7 +112,7 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp popular_services(member, branches, days) do
-    visits = branches |> ReportFacts.visits(days) |> Reports.counted()
+    visits = branches |> ReportFacts.visits(days) |> Ritmica.VisitFacts.counted()
 
     Repo.all(
       from(b in visits,
@@ -134,10 +135,10 @@ defmodule Ritmica.Reports.Analytics do
   defp utilization_details(branches, days, filters) do
     rows =
       Enum.flat_map(branches, fn branch ->
-        {left, right} = Reports.bounds(days, branch)
+        {left, right} = Summary.bounds(days, branch)
 
         daily =
-          Map.new(Reports.utilization_by_day(branch, days, left, right), fn {day,
+          Map.new(Summary.utilization_by_day(branch, days, left, right), fn {day,
                                                                              {scheduled, occupied}} ->
             {day,
              %{
@@ -160,7 +161,7 @@ defmodule Ritmica.Reports.Analytics do
       |> Enum.take(page_limit())
       |> page(fn row -> {DateTime.new!(row.day, ~T[00:00:00]), row.branch_id} end)
 
-    %{detail: %{rows: visible, next: next}, totals: Reports.totals(rows)}
+    %{detail: %{rows: visible, next: next}, totals: Summary.totals(rows)}
   end
 
   defp day_cursor(row), do: {Date.to_gregorian_days(row.day), row.branch_id}
@@ -190,8 +191,8 @@ defmodule Ritmica.Reports.Analytics do
 
     %{
       branches: current,
-      totals: Reports.totals(current),
-      previous: Reports.totals(prior),
+      totals: Summary.totals(current),
+      previous: Summary.totals(prior),
       previous_days: previous,
       sources: counts(Enum.flat_map(rows, fn {_, current, _} -> current end), :sources),
       points: points(rows, days)
@@ -199,11 +200,11 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp daily(branch, days) do
-    {left, right} = Reports.bounds(days, branch)
-    cohort = Reports.cohort(branch, left, right)
+    {left, right} = Summary.bounds(days, branch)
+    cohort = ReportFacts.cohort(branch, left, right)
 
     visits =
-      from(b in Reports.counted(cohort),
+      from(b in Ritmica.VisitFacts.counted(cohort),
         select: %{
           day:
             fragment("timezone(?, ? AT TIME ZONE 'UTC')::date", ^branch.time_zone, b.starts_at),
@@ -222,7 +223,7 @@ defmodule Ritmica.Reports.Analytics do
       |> Enum.group_by(&elem(&1, 0))
 
     revenue = Finance.by_visit(cohort, branch.time_zone)
-    utilization = Reports.utilization_by_day(branch, days, left, right)
+    utilization = Summary.utilization_by_day(branch, days, left, right)
 
     Map.new(days, fn day ->
       daily_visits = Map.get(counts, day, [])
@@ -266,7 +267,7 @@ defmodule Ritmica.Reports.Analytics do
 
   defp summary(points, branch) do
     points
-    |> Reports.totals()
+    |> Summary.totals()
     |> Map.merge(%{branch_id: branch.id, time_zone: branch.time_zone})
   end
 
@@ -291,7 +292,7 @@ defmodule Ritmica.Reports.Analytics do
     |> Enum.map(fn chunk ->
       chunk
       |> Enum.flat_map(&Map.get(daily, &1, []))
-      |> Reports.totals()
+      |> Summary.totals()
       |> Map.merge(%{first: hd(chunk), last: List.last(chunk)})
     end)
   end
@@ -303,13 +304,13 @@ defmodule Ritmica.Reports.Analytics do
     query =
       case detail do
         :revenue -> Finance.with_revenue(query)
-        :cancelled -> from(b in Reports.counted(query), where: b.status == :cancelled)
-        :visits -> visit_slice(Reports.counted(query), filters)
+        :cancelled -> from(b in Ritmica.VisitFacts.counted(query), where: b.status == :cancelled)
+        :visits -> visit_slice(Ritmica.VisitFacts.counted(query), filters)
       end
 
     rows =
       from(b in timeline(query, filters),
-        limit: ^(@page_size + 1),
+        limit: ^page_limit(),
         left_join: c in subquery(Ritmica.Customers.scoped_customers(member)),
         on: c.id == b.customer_id,
         select: map(b, [:id, :branch_id, :starts_at, :status, :source]),
@@ -340,42 +341,6 @@ defmodule Ritmica.Reports.Analytics do
       end
     end)
   end
-
-  def direction(%{direction: :desc}), do: :desc
-  def direction(_), do: :asc
-
-  def timeline(query, filters, date_field \\ :starts_at, id_field \\ :id) do
-    direction = direction(filters)
-    ordered = order_by(query, ^[{direction, date_field}, {direction, id_field}])
-
-    case {filters[:cursor], direction} do
-      {{at, id}, :desc} ->
-        where(
-          ordered,
-          [r],
-          field(r, ^date_field) < ^at or
-            (field(r, ^date_field) == ^at and field(r, ^id_field) < ^id)
-        )
-
-      {{at, id}, :asc} ->
-        where(
-          ordered,
-          [r],
-          field(r, ^date_field) > ^at or
-            (field(r, ^date_field) == ^at and field(r, ^id_field) > ^id)
-        )
-
-      _ ->
-        ordered
-    end
-  end
-
-  def page(rows, cursor) do
-    {visible, extra} = Enum.split(rows, @page_size)
-    {visible, if(extra != [], do: cursor.(List.last(visible)))}
-  end
-
-  def page_limit, do: @page_size + 1
 
   def local_time(at, branch), do: DateTime.shift_zone!(at, branch.time_zone)
 

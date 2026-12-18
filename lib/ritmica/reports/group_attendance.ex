@@ -1,10 +1,11 @@
 defmodule Ritmica.Reports.GroupAttendance do
   @moduledoc false
   import Ecto.Query
+  alias Ritmica.Reports.Finance
 
-  alias Ritmica.{Repo, Reports}
+  alias Ritmica.Repo
   alias Ritmica.Catalog.Performer
-  alias Ritmica.Reports.Analytics
+  alias Ritmica.Reports.Timeline
   alias Ritmica.Scheduling.AttendanceFacts
 
   def read(member, branches, days, filters) do
@@ -81,16 +82,16 @@ defmodule Ritmica.Reports.GroupAttendance do
         }
       )
     )
-    |> Map.update!(:visits, &Reports.minor_integer/1)
-    |> Map.update!(:seats, &Reports.minor_integer/1)
+    |> Map.update!(:visits, &Finance.minor_integer/1)
+    |> Map.update!(:seats, &Finance.minor_integer/1)
   end
 
   defp details(sessions, org, filters) do
-    direction = Analytics.direction(filters)
+    direction = Timeline.direction(filters)
 
     page =
-      from(s in Analytics.timeline(sessions, filters),
-        limit: ^Analytics.page_limit()
+      from(s in Timeline.timeline(sessions, filters),
+        limit: ^Timeline.page_limit()
       )
 
     rows =
@@ -116,7 +117,7 @@ defmodule Ritmica.Reports.GroupAttendance do
         )
       )
 
-    {rows, next} = Analytics.page(rows, &{&1.starts_at, &1.id})
+    {rows, next} = Timeline.page(rows, &{&1.starts_at, &1.id})
     %{rows: rows, next: next}
   end
 end

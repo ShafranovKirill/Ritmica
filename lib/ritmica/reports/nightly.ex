@@ -7,7 +7,7 @@ defmodule Ritmica.Reports.Nightly do
 
   import Ecto.Query
   alias Ritmica.{OrganizationStorage, Repo}
-  alias Ritmica.Reports.NightlyFacts
+  alias Ritmica.Reports.DailyFacts
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.ReportFacts
 
@@ -108,7 +108,7 @@ defmodule Ritmica.Reports.Nightly do
           Date.range(first, last)
           |> Enum.chunk_every(28)
           |> Enum.reduce(%{}, fn days, visits ->
-            rows = NightlyFacts.daily(b, Date.range(hd(days), List.last(days)), at)
+            rows = DailyFacts.daily(b, Date.range(hd(days), List.last(days)), at)
 
             Repo.insert_all(
               @table,
@@ -181,7 +181,7 @@ defmodule Ritmica.Reports.Nightly do
       if Date.compare(as_of, first_live) == :lt,
         do: [],
         else:
-          NightlyFacts.visit_days(b, Date.range(first_live, as_of), now)
+          DailyFacts.visit_days(b, Date.range(first_live, as_of), now)
           |> Enum.flat_map(fn {_, f} -> f["visits"] end)
 
     returned = MapSet.new(returned)
@@ -204,7 +204,7 @@ defmodule Ritmica.Reports.Nightly do
     for {recent, p} <- Repo.all(query), not MapSet.member?(returned, p["id"]) do
       {at, _} = Calendar.bounds(recent, b)
 
-      Ritmica.Reports.CardQuery.row(p["id"], at, "contact", "customers", 1)
+      Ritmica.Reports.CardRows.row(p["id"], at, "contact", "customers", 1)
       |> Map.merge(%{
         branch_id: b.id,
         customer_id: p["id"],
@@ -308,8 +308,8 @@ defmodule Ritmica.Reports.Nightly do
           range = Date.range(first_live, finish)
 
           if number == 30,
-            do: NightlyFacts.visit_days(b, range, now),
-            else: NightlyFacts.daily(b, range, now)
+            do: DailyFacts.visit_days(b, range, now),
+            else: DailyFacts.daily(b, range, now)
         else
           []
         end

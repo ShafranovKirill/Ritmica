@@ -2,7 +2,7 @@ defmodule Ritmica.Reports.Staff do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Permissions, Repo, Reports}
+  alias Ritmica.{Access, Permissions, Repo}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Reports.{Analytics, Finance}
   alias Ritmica.Scheduling.ReportFacts
@@ -10,9 +10,12 @@ defmodule Ritmica.Reports.Staff do
   def read(actor, org, branch_ids, start, stop, performer_id) do
     Analytics.snapshot(fn ->
       Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
-        with {:ok, days} <- Reports.validate_period(start, stop),
+        with {:ok, days} <- Ritmica.ReportMetrics.validate_period(start, stop),
              {:ok, branches} <-
-               Reports.select_branches(Repo.all(Access.branches(member)), branch_ids),
+               Ritmica.Reports.Summary.select_branches(
+                 Repo.all(Access.branches(member)),
+                 branch_ids
+               ),
              performers <- performers(org),
              {:ok, selected} <- select_performers(performers, performer_id) do
           {:ok, %{performers: performers, rows: rows(org, branches, days, selected)}}
@@ -25,7 +28,7 @@ defmodule Ritmica.Reports.Staff do
     Analytics.snapshot(fn ->
       Access.run_in_block(actor, org, :personal_stats, :reports_and_payroll, fn member ->
         with true <- Permissions.own_only?(member),
-             {:ok, days} <- Reports.validate_period(start, stop),
+             {:ok, days} <- Ritmica.ReportMetrics.validate_period(start, stop),
              {:ok, branch, performer} <- ReportFacts.personal_scope(member, branch_id) do
           [row] = rows(org, [branch], days, [performer])
           {:ok, row}
@@ -73,7 +76,7 @@ defmodule Ritmica.Reports.Staff do
     cohort = ReportFacts.staff_visits(branches, days, org, ids)
 
     visits =
-      from([b, s] in Reports.counted(cohort),
+      from([b, s] in Ritmica.VisitFacts.counted(cohort),
         group_by: [b.branch_id, coalesce(s.performer_id, b.performer_id), b.status],
         select: {[b.branch_id, coalesce(s.performer_id, b.performer_id)], b.status, count()}
       )

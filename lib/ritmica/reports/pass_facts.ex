@@ -1,10 +1,10 @@
 defmodule Ritmica.Reports.PassFacts do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Repo, Reports}
+  alias Ritmica.Repo
   alias Ritmica.Customers.Customer
   alias Ritmica.Payments.{Attempt, Pass, PassEntry}
-  alias Ritmica.Reports.CardQuery
+  alias Ritmica.Reports.CardRows
 
   def customers(member, b, left, right) do
     passes =
@@ -24,7 +24,8 @@ defmodule Ritmica.Reports.PassFacts do
 
     visits =
       Repo.all(
-        from(v in Reports.attended(Reports.cohort(b, left, right)),
+        from(
+          v in Ritmica.VisitFacts.attended(Ritmica.Scheduling.ReportFacts.cohort(b, left, right)),
           select: {v.customer_id, v.id, v.starts_at}
         )
       )
@@ -39,12 +40,12 @@ defmodule Ritmica.Reports.PassFacts do
 
     visits =
       for {client, id, at} <- visits,
-          do: CardQuery.row(id, at, holder(by_client[client], at), "visits", 1)
+          do: CardRows.row(id, at, holder(by_client[client], at), "visits", 1)
 
     cash =
       for {client, id, at, currency, kind, amount, product} <- cash do
         group = if product == :package, do: "pass_holder", else: holder(by_client[client], at)
-        CardQuery.row(id, at, group, currency, if(kind == :refund, do: -amount, else: amount))
+        CardRows.row(id, at, group, currency, if(kind == :refund, do: -amount, else: amount))
       end
 
     purchases =
@@ -52,7 +53,7 @@ defmodule Ritmica.Reports.PassFacts do
           {{_, id, at, _, _}, index} <-
             history |> Enum.reject(&is_nil(elem(&1, 4))) |> Enum.with_index(),
           within?(at, left, right),
-          do: CardQuery.row(id, at, "repeat_purchase", "passes", if(index > 0, do: 1, else: 0), 1)
+          do: CardRows.row(id, at, "repeat_purchase", "passes", if(index > 0, do: 1, else: 0), 1)
 
     visits ++ cash ++ purchases
   end
@@ -109,8 +110,8 @@ defmodule Ritmica.Reports.PassFacts do
             group = "package_#{p.service || "any"}"
 
             [
-              CardQuery.row(p.id, p.issued, "#{group}_sold", "passes", 1),
-              CardQuery.row(
+              CardRows.row(p.id, p.issued, "#{group}_sold", "passes", 1),
+              CardRows.row(
                 p.id,
                 p.issued,
                 "#{group}_completed",
@@ -118,7 +119,7 @@ defmodule Ritmica.Reports.PassFacts do
                 if(p.remaining == 0, do: 1, else: 0),
                 1
               ),
-              CardQuery.row(
+              CardRows.row(
                 p.id,
                 p.issued,
                 "package_#{p.service || "any"}",
@@ -133,7 +134,7 @@ defmodule Ritmica.Reports.PassFacts do
 
         42 ->
           if within?(p.expires, left, right) and p.remaining > 0 do
-            [CardQuery.row(p.id, p.expires, "unused", "visits", p.remaining)]
+            [CardRows.row(p.id, p.expires, "unused", "visits", p.remaining)]
           else
             []
           end
@@ -145,7 +146,7 @@ defmodule Ritmica.Reports.PassFacts do
             amount = div(p.price * p.remaining, p.total)
 
             row =
-              CardQuery.row(
+              CardRows.row(
                 p.id,
                 p.expires,
                 if(estimate, do: "at_risk", else: "expired"),
@@ -156,7 +157,7 @@ defmodule Ritmica.Reports.PassFacts do
             case {estimate, rates[p.currency]} do
               {true, {lost, base}} when base > 0 ->
                 expected = div(amount * lost, base)
-                [row, CardQuery.row(p.id, p.expires, "estimated_expiry", p.currency, expected)]
+                [row, CardRows.row(p.id, p.expires, "estimated_expiry", p.currency, expected)]
 
               _ ->
                 [row]
@@ -169,7 +170,7 @@ defmodule Ritmica.Reports.PassFacts do
           issued =
             if within?(p.issued, left, right),
               do: [
-                CardQuery.row(
+                CardRows.row(
                   p.id,
                   p.issued,
                   if(p.price, do: "sold", else: "issued"),
@@ -181,7 +182,7 @@ defmodule Ritmica.Reports.PassFacts do
 
           expired =
             if within?(p.expires, left, cutoff),
-              do: [CardQuery.row(p.id, p.expires, "expired", "passes", 1)],
+              do: [CardRows.row(p.id, p.expires, "expired", "passes", 1)],
               else: []
 
           issued ++ expired
@@ -192,7 +193,7 @@ defmodule Ritmica.Reports.PassFacts do
           if (p.price && p.remaining > 0) and not DateTime.before?(at, left) and
                (is_nil(p.expires) or DateTime.after?(p.expires, at)) do
             [
-              CardQuery.row(
+              CardRows.row(
                 p.id,
                 at,
                 "pass_obligation",
@@ -210,8 +211,8 @@ defmodule Ritmica.Reports.PassFacts do
           if p.remaining > 0 and (is_nil(p.expires) or DateTime.after?(p.expires, at)) and
                not DateTime.before?(at, left) do
             [
-              CardQuery.row(p.id, at, "active", "passes", 1),
-              CardQuery.row(p.id, at, "remaining", "visits", p.remaining)
+              CardRows.row(p.id, at, "active", "passes", 1),
+              CardRows.row(p.id, at, "remaining", "visits", p.remaining)
             ]
           else
             []

@@ -2,8 +2,8 @@ defmodule Ritmica.Reports.Audiences do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Customers, Repo, Reports}
-  alias Ritmica.Reports.Analytics
+  alias Ritmica.{Customers, Repo}
+  alias Ritmica.Reports.Timeline
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.ReportFacts
 
@@ -24,7 +24,7 @@ defmodule Ritmica.Reports.Audiences do
       )
 
     cohort =
-      from(b in Reports.attended(current),
+      from(b in Ritmica.VisitFacts.attended(current),
         join: p in Ritmica.Customers.Customer,
         on: p.id == b.customer_id and p.organization_id == b.organization_id,
         group_by: p.person_id,
@@ -71,7 +71,7 @@ defmodule Ritmica.Reports.Audiences do
         )
       )
       |> Map.new(fn {returning, n, visits} ->
-        {returning, %{customers: n, visits: Reports.minor_integer(visits)}}
+        {returning, %{customers: n, visits: Ritmica.Reports.Finance.minor_integer(visits)}}
       end)
 
     %{
@@ -89,7 +89,7 @@ defmodule Ritmica.Reports.Audiences do
       from(c in subquery(classified),
         join: p in subquery(people),
         on: p.id == c.local_id,
-        limit: ^Analytics.page_limit(),
+        limit: ^Timeline.page_limit(),
         select: %{
           id: p.id,
           name: p.name,
@@ -99,10 +99,10 @@ defmodule Ritmica.Reports.Audiences do
           returning: c.returning
         }
       )
-      |> Analytics.timeline(filters, :starts_at, :local_id)
+      |> Timeline.timeline(filters, :starts_at, :local_id)
       |> Repo.all()
 
-    {rows, next} = Analytics.page(rows, &{&1.starts_at, &1.id})
+    {rows, next} = Timeline.page(rows, &{&1.starts_at, &1.id})
     %{rows: rows, next: next}
   end
 end

@@ -2,11 +2,11 @@ defmodule Ritmica.Reports.Renewals do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Repo, Reports}
+  alias Ritmica.Repo
   alias Ritmica.Customers.Customer
   alias Ritmica.Organizations.Organization
   alias Ritmica.Payments.{Pass, PassRenewals}
-  alias Ritmica.Reports.Analytics
+  alias Ritmica.Reports.Timeline
 
   def read(
         %{organization_scope: true, organization_id: org},
@@ -14,7 +14,7 @@ defmodule Ritmica.Reports.Renewals do
         days,
         %{show_renewals: true} = filters
       ) do
-    {left, right} = Reports.bounds(days, %{time_zone: "Etc/UTC"})
+    {left, right} = Ritmica.Reports.Summary.bounds(days, %{time_zone: "Etc/UTC"})
     tracking = Repo.get!(Organization, org).renewal_tracking_since
     now = DateTime.utc_now()
     mature_at = DateTime.add(now, -PassRenewals.window_days(), :day)
@@ -93,10 +93,10 @@ defmodule Ritmica.Reports.Renewals do
 
   defp details(sales, filters) do
     query =
-      from(p in subquery(sales), limit: ^Analytics.page_limit())
-      |> Analytics.timeline(filters, :expires_at)
+      from(p in subquery(sales), limit: ^Timeline.page_limit())
+      |> Timeline.timeline(filters, :expires_at)
 
-    {rows, next} = query |> Repo.all() |> Analytics.page(&{&1.expires_at, &1.id})
+    {rows, next} = query |> Repo.all() |> Timeline.page(&{&1.expires_at, &1.id})
     %{rows: rows, next: next}
   end
 end

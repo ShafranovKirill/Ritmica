@@ -307,8 +307,10 @@ Reports Ritmica.Reports.Boards.View report_board_views -
 Reports Ritmica.Reports.BookingBalances - -
 Reports Ritmica.Reports.BranchOverviewLayout branch_overview_layouts -
 Reports Ritmica.Reports.CardQuery - -
+Reports Ritmica.Reports.CardRows - -
 Reports Ritmica.Reports.Catalog - -
 Reports Ritmica.Reports.CustomerActivity - -
+Reports Ritmica.Reports.DailyFacts - -
 Reports Ritmica.Reports.DashboardLayout dashboard_layouts -
 Reports Ritmica.Reports.Exports report_exports -
 Reports Ritmica.Reports.Exports.Worker - -
@@ -320,6 +322,8 @@ Reports Ritmica.Reports.PassFacts - -
 Reports Ritmica.Reports.PersonalLayoutStore - -
 Reports Ritmica.Reports.Renewals - -
 Reports Ritmica.Reports.Staff - -
+Reports Ritmica.Reports.Summary - -
+Reports Ritmica.Reports.Timeline - -
 Reports Ritmica.Reports.VisitCohorts - -
 Setup Inspect.Ritmica.Organizations.Onboarding - -
 Setup Inspect.Ritmica.Organizations.OnboardingCard - -

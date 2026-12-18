@@ -1,8 +1,10 @@
 defmodule Ritmica.Reports.CardQuery do
   @moduledoc "Scoped rows and totals shared by report cards, drill-down and XLSX."
   import Ecto.Query
+  alias Ritmica.Reports.Summary
+  import Ritmica.Reports.CardRows
   alias Ritmica.Scheduling.{AttendanceFacts, ReportFacts}
-  alias Ritmica.{Access, Blocks, CRM, Permissions, Repo, Reports}
+  alias Ritmica.{Access, Blocks, CRM, Permissions, Repo}
   alias Ritmica.Catalog.Service
   alias Ritmica.Payments.Queries
   alias Ritmica.Reports.{Analytics, Catalog}
@@ -99,10 +101,10 @@ defmodule Ritmica.Reports.CardQuery do
   def authorize(member, number, %Date{} = first, %Date{} = last, filters) do
     with :ok <- CRM.staff_manager(member),
          %{} = card <- Catalog.get(number),
-         {:ok, days} <- Reports.validate_period(first, last),
+         {:ok, days} <- Ritmica.ReportMetrics.validate_period(first, last),
          :ok <- valid_filters(filters),
          {:ok, branches} <-
-           Reports.select_branches(
+           Summary.select_branches(
              ReportFacts.branches(member),
              Map.get(filters, "branch_ids", :all)
            ),
@@ -178,7 +180,7 @@ defmodule Ritmica.Reports.CardQuery do
   defp period(member, branches, days, n, filters) when n in @operations do
     rows =
       Enum.flat_map(branches, fn branch ->
-        {left, right} = Reports.bounds(days, branch)
+        {left, right} = Summary.bounds(days, branch)
 
         facts(n, member, branch, left, right, filters)
         |> Enum.filter(fn row ->
@@ -238,8 +240,12 @@ defmodule Ritmica.Reports.CardQuery do
   defp period(_, branches, days, 28, f) do
     visits =
       Enum.flat_map(branches, fn b ->
-        {left, right} = Reports.bounds(days, b)
-        q = Reports.cohort(b, left, right) |> Reports.attended() |> services(f, b.organization_id)
+        {left, right} = Summary.bounds(days, b)
+
+        q =
+          ReportFacts.cohort(b, left, right)
+          |> Ritmica.VisitFacts.attended()
+          |> services(f, b.organization_id)
 
         from(v in q,
           join: p in Ritmica.Customers.Customer,
@@ -293,21 +299,6 @@ defmodule Ritmica.Reports.CardQuery do
     %{rows: [], totals: [], state: state}
   end
 
-  @doc false
-  def totals(rows) do
-    Enum.reduce(rows, %{}, fn row, acc ->
-      key = {row.series, row.unit}
-
-      Map.update(acc, key, {row.value, row.denominator}, fn {v, d} ->
-        {v + row.value, if(d, do: d + row.denominator)}
-      end)
-    end)
-    |> Enum.sort()
-    |> Enum.map(fn {{series, unit}, {value, denominator}} ->
-      %{series: series, unit: unit, value: value, denominator: denominator}
-    end)
-  end
-
   defp facts(1, m, b, l, r, f),
     do: facts(4, m, b, l, r, f) ++ facts(2, m, b, l, r, f) ++ facts(3, m, b, l, r, f)
 
@@ -316,7 +307,8 @@ defmodule Ritmica.Reports.CardQuery do
     last = Ritmica.LocalTime.local_date(DateTime.add(right, -1, :microsecond), branch)
     days = Date.range(first, last)
 
-    for {day, intervals} <- Reports.personal_intervals(branch, days, left, right),
+    for {day, intervals} <-
+          ReportFacts.personal_intervals(branch, days, left, right),
         {performer, {a, b}, occupied} <- intervals,
         {hour, at, l, r} <- hour_slices(day, branch, a, b),
         is_nil(filters["hours"]) or hour in filters["hours"] do
@@ -335,7 +327,7 @@ defmodule Ritmica.Reports.CardQuery do
   end
 
   defp facts(n, _, b, left, right, f) when n in [14, 15, 55] do
-    Reports.cohort(b, left, right)
+    ReportFacts.cohort(b, left, right)
     |> services(f, b.organization_id)
     |> Ritmica.Reports.BookingBalances.read(n, DateTime.utc_now())
   end
@@ -370,8 +362,8 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(5, _, branch, left, right, f) do
     delivered =
-      Reports.cohort(branch, left, right)
-      |> Reports.attended()
+      ReportFacts.cohort(branch, left, right)
+      |> Ritmica.VisitFacts.attended()
       |> services(f, branch.organization_id)
 
     from(v in delivered,
@@ -401,7 +393,7 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(33, _, b, left, right, f) do
     individual =
-      from(v in Reports.counted(Reports.cohort(b, left, right)),
+      from(v in Ritmica.VisitFacts.counted(ReportFacts.cohort(b, left, right)),
         where: is_nil(v.session_id) and v.status in [:confirmed, :completed, :no_show],
         select: {v.id, v.starts_at, v.performer_id}
       )
@@ -467,7 +459,7 @@ defmodule Ritmica.Reports.CardQuery do
       AttendanceFacts.marks(b, left, right)
       |> Enum.map(fn {id, actor, at} -> row(id, at, "#{actor}_attendance", "events", 1) end)
 
-    cohort = Reports.cohort(b, left, right)
+    cohort = ReportFacts.cohort(b, left, right)
     actors = Repo.all(from(v in cohort, select: {v.id, v.actor_id})) |> Map.new()
 
     debts =
@@ -545,7 +537,7 @@ defmodule Ritmica.Reports.CardQuery do
 
   defp facts(44, _, b, left, right, f) do
     query =
-      from(v in Reports.counted(Reports.cohort(b, left, right)),
+      from(v in Ritmica.VisitFacts.counted(ReportFacts.cohort(b, left, right)),
         left_join: usage in Ritmica.Payments.Visit,
         on: usage.organization_id == v.organization_id and usage.booking_id == v.id,
         where:
@@ -594,8 +586,8 @@ defmodule Ritmica.Reports.CardQuery do
   end
 
   defp facts(n, _, b, left, right, f) do
-    Reports.cohort(b, left, right)
-    |> Reports.attended()
+    ReportFacts.cohort(b, left, right)
+    |> Ritmica.VisitFacts.attended()
     |> services(f, b.organization_id)
     |> select([v], {v.id, v.starts_at, v.price_minor, v.currency, v.terms, v.seats})
     |> Repo.all()
@@ -623,22 +615,6 @@ defmodule Ritmica.Reports.CardQuery do
   end
 
   # Local hour boundaries can be missing or repeated on a DST transition.
-  @doc false
-  def hour_slices(day, b, a, z) do
-    boundaries =
-      for hour <- 0..23,
-          instant <- Ritmica.LocalTime.local_times(day, Time.new!(hour, 0, 0), b),
-          do: DateTime.to_unix(instant, :microsecond)
-
-    for [left, right] <-
-          [a, z | boundaries]
-          |> Enum.filter(&(&1 >= a and &1 <= z))
-          |> Enum.uniq()
-          |> Enum.sort()
-          |> Enum.chunk_every(2, 1, :discard),
-        at = DateTime.from_unix!(left, :microsecond),
-        do: {DateTime.shift_zone!(at, b.time_zone).hour, at, left, right}
-  end
 
   defp services(q, filters, org) do
     q = if ids = filters["service_ids"], do: where(q, [v], v.service_id in ^ids), else: q
@@ -655,8 +631,4 @@ defmodule Ritmica.Reports.CardQuery do
       q
     end
   end
-
-  @doc false
-  def row(id, at, series, unit, value, denominator \\ nil),
-    do: %{id: id, at: at, series: series, unit: unit, value: value, denominator: denominator}
 end

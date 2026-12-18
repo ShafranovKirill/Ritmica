@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.Advertising do
   alias Ritmica.{Access, Blocks, Repo}
   alias Ritmica.Analytics.{Attribution, Connection, Cost, Import}
   alias Ritmica.Payments.Queries
-  alias Ritmica.Reports.CardQuery
+  alias Ritmica.Reports.CardRows
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.AttendanceFacts
 
@@ -75,7 +75,7 @@ defmodule Ritmica.Reports.Advertising do
             {at, _} = Calendar.bounds(cost.day, c),
             do:
               Map.put(
-                CardQuery.row(cost.id, at, "direct_spend", c.currency, cost.amount_minor),
+                CardRows.row(cost.id, at, "direct_spend", c.currency, cost.amount_minor),
                 :branch_id,
                 nil
               )
@@ -91,7 +91,7 @@ defmodule Ritmica.Reports.Advertising do
       end
 
     totals =
-      for t <- CardQuery.totals(rows) do
+      for t <- CardRows.totals(rows) do
         if (n in [21, 24] and t.denominator) && t.denominator < 15,
           do: Map.put(t, :comparison_note, "Мало данных для сравнения"),
           else: t
@@ -144,7 +144,7 @@ defmodule Ritmica.Reports.Advertising do
           Calendar.local_date(row.at, %{time_zone: Map.get(zones, row.branch_id, c.time_zone)})
         end)
         |> Enum.sort()
-        |> Enum.map(fn {day, items} -> %{day: day, totals: CardQuery.totals(items)} end)
+        |> Enum.map(fn {day, items} -> %{day: day, totals: CardRows.totals(items)} end)
       else
         []
       end
@@ -253,7 +253,7 @@ defmodule Ritmica.Reports.Advertising do
             end)
 
           people =
-            Map.put(CardQuery.row(booking, at, "#{source}/new", "customers", 1), :branch_id, b)
+            Map.put(CardRows.row(booking, at, "#{source}/new", "customers", 1), :branch_id, b)
 
           cond do
             n == 23 ->
@@ -261,7 +261,7 @@ defmodule Ritmica.Reports.Advertising do
                   Calendar.local_date(time, %{time_zone: zones[branch]}) in days,
                   do:
                     Map.put(
-                      CardQuery.row(
+                      CardRows.row(
                         key,
                         time,
                         "#{source}/cash",
@@ -318,7 +318,7 @@ defmodule Ritmica.Reports.Advertising do
       for {cur, value} <- money,
           do:
             Map.put(
-              CardQuery.row(booking, at, "#{source}/cash_#{window}d", cur, value, 1),
+              CardRows.row(booking, at, "#{source}/cash_#{window}d", cur, value, 1),
               :branch_id,
               b
             )
@@ -326,7 +326,7 @@ defmodule Ritmica.Reports.Advertising do
     if n == 24,
       do: [
         Map.put(
-          CardQuery.row(
+          CardRows.row(
             booking,
             at,
             "#{source}/return_#{window}d",
@@ -373,7 +373,7 @@ defmodule Ritmica.Reports.Advertising do
             ),
           do:
             {client,
-             Map.put(CardQuery.row(key, at, "#{source}/#{step}", "customers", 1), :branch_id, b)}
+             Map.put(CardRows.row(key, at, "#{source}/#{step}", "customers", 1), :branch_id, b)}
 
     rows
     |> Enum.sort_by(fn {_, row} -> {row.at, row.id} end)

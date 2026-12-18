@@ -1,9 +1,9 @@
 defmodule Ritmica.Reports.CustomerActivity do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Repo, Reports}
+  alias Ritmica.Repo
   alias Ritmica.Customers.Customer
-  alias Ritmica.Reports.{CardQuery, VisitCohorts}
+  alias Ritmica.Reports.{CardRows, VisitCohorts}
   alias Ritmica.LocalTime, as: Calendar
 
   def read(branches, days, 31, filters) do
@@ -31,7 +31,7 @@ defmodule Ritmica.Reports.CustomerActivity do
           threshold <- [7, 14, 30, 60],
           is_nil(gap) or gap > threshold do
         Map.put(
-          CardQuery.row(
+          CardRows.row(
             v.id,
             v.at,
             "after_#{threshold}d_by_90d",
@@ -48,7 +48,7 @@ defmodule Ritmica.Reports.CustomerActivity do
     rows = rows |> Enum.sort_by(&{&1.at, &1.id}) |> Enum.uniq_by(&{&1.customer_id, &1.series})
 
     totals =
-      for t <- CardQuery.totals(rows),
+      for t <- CardRows.totals(rows),
           do:
             Map.merge(t, %{
               sample_size: t.denominator,
@@ -89,7 +89,7 @@ defmodule Ritmica.Reports.CustomerActivity do
         36 -> former_instructors(clients, visits, days, zones, f)
       end
 
-    totals = CardQuery.totals(rows)
+    totals = CardRows.totals(rows)
     %{rows: rows, totals: totals, state: if(rows == [], do: :no_history, else: :available)}
   end
 
@@ -111,7 +111,7 @@ defmodule Ritmica.Reports.CustomerActivity do
       returned = Enum.any?(history, &(&1.performer != p and DateTime.after?(&1.at, departure)))
 
       Map.put(
-        CardQuery.row(
+        CardRows.row(
           last.id,
           departure,
           "performer_#{p}_returned",
@@ -128,7 +128,7 @@ defmodule Ritmica.Reports.CustomerActivity do
   defp registration(branches, days, clients) do
     rows =
       for b <- branches,
-          {l, r} = Reports.bounds(days, b),
+          {l, r} = Ritmica.Reports.Summary.bounds(days, b),
           {id, at} <-
             Repo.all(
               from(c in Customer,
@@ -142,7 +142,7 @@ defmodule Ritmica.Reports.CustomerActivity do
           step <- [0, 1, 2, 5],
           do:
             Map.put(
-              CardQuery.row(
+              CardRows.row(
                 id,
                 at,
                 "visit_#{step}",
@@ -180,7 +180,7 @@ defmodule Ritmica.Reports.CustomerActivity do
       series =
         "#{payment}/#{if next.discount, do: "discount", else: "full_price"}/#{if previous.performer == next.performer, do: "same", else: "different"}"
 
-      Map.put(CardQuery.row(next.id, next.at, series, "returns", 1), :branch_id, next.branch_id)
+      Map.put(CardRows.row(next.id, next.at, series, "returns", 1), :branch_id, next.branch_id)
     end
   end
 end

@@ -1,7 +1,7 @@
 defmodule Ritmica.Reports.VisitCohorts do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Repo, Reports}
+  alias Ritmica.Repo
   alias Ritmica.Catalog.Service
   alias Ritmica.LocalTime, as: Calendar
   alias Ritmica.Scheduling.AttendanceFacts
@@ -83,7 +83,7 @@ defmodule Ritmica.Reports.VisitCohorts do
       end)
 
     totals =
-      for total <- Reports.CardQuery.totals(rows) do
+      for total <- Ritmica.Reports.CardRows.totals(rows) do
         Map.merge(total, %{
           sample_size: total.denominator,
           comparison_note: if(total.denominator < 15, do: "Мало данных для сравнения")

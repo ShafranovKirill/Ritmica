@@ -1,14 +1,14 @@
 defmodule Ritmica.Reports.Finance do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Access, Repo, Reports}
+  alias Ritmica.{Access, Repo}
   alias Ritmica.Payments.CashEntry
   alias Ritmica.LocalTime, as: Calendar
 
   def cash_journal(actor, org, %Date{} = start, %Date{} = stop, time_zone)
       when is_binary(time_zone) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn _ ->
-      with {:ok, days} <- Reports.validate_period(start, stop),
+      with {:ok, days} <- Ritmica.ReportMetrics.validate_period(start, stop),
            true <- time_zone in Tzdata.zone_list() do
         {left, right} = bounds(days, %{time_zone: time_zone})
 
