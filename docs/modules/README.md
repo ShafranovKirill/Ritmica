@@ -4,6 +4,8 @@ Ritmica — приложение Elixir/Phoenix. При изменении би�
 
 В [отчётах](../../lib/ritmica/reports/) Summary отвечает за сводные показатели, CardRows за группировку строк, Timeline за курсоры, DailyFacts за значения одного дня. Направление вызовов идёт от отчёта к выборкам расписания. [NavigationProof](../../lib/ritmica_web/components/navigation_proof.ex) хранит правила подписи и срок действия переходов отдельно от роутера.
 
+[Настройки отчётов](../../lib/ritmica/reports/) разделены между LayoutOptions и CardSelection. CashFacts, AllocationFacts и PassLedger предоставляют выборки платежей для отдельных отчётов. Допустимые операции и получатели перечислены в [политике границ](../../scripts/boundaries/policy.exs). [StaffDescription](../../lib/ritmica_web/components/staff_description.ex) преобразует описание в безопасный HTML при выдаче. Проверка готовности находится в [Operations.Readiness](../../lib/ritmica/operations/readiness.ex).
+
 В [публикации](../../lib/ritmica/publication/) IndividualSettings и BookingOptions проверяют параметры, FormOrigin проверяет источник встраивания, Appearance задаёт кадры и лимиты. Данные для выдачи по предложениям формы готовит [PublicOffers](../../lib/ritmica/catalog/public_offers.ex). [Customers](../../lib/ritmica/customers.ex) проверяет контакты подбора. Общие правила номера находятся в [Phone](../../lib/ritmica/phone.ex). [Tokens](../../lib/ritmica/tokens.ex) выдаёт случайные токены, [SecretDigest](../../lib/ritmica/secret_digest.ex) вычисляет HMAC, [SealedPayload](../../lib/ritmica/sealed_payload.ex) шифрует и открывает данные с привязкой к назначению.
 
 | Область | Модули и ответственность |
