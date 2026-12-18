@@ -4,8 +4,8 @@ defmodule Ritmica.Certificates do
   import Ecto.Changeset, only: [change: 2]
 
   alias Ritmica.{Access, Customers, Passes, Payments, Repo}
-  alias Ritmica.Catalog.Service
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Certificates.{Profile, Service}
+  alias Ritmica.Certificates.Location, as: Branch
   alias Ritmica.Payments.{Certificate, CertificateEntry, Refunds}
   alias Ritmica.Command
   alias Ritmica.VisitFacts
@@ -76,9 +76,9 @@ defmodule Ritmica.Certificates do
   end
 
   defp certificate_brand(org, policy) do
-    case Repo.get(Ritmica.Organizations.OwnerSetup, org, prefix: "public") do
+    case Repo.get(Profile, org, prefix: "public") do
       %{logo_url: logo} ->
-        if Ritmica.Catalog.Photo.valid_data_url?(logo),
+        if Ritmica.ImageData.valid_data_url?(logo),
           do: Map.put(policy, "logo", logo),
           else: policy
 
@@ -88,7 +88,11 @@ defmodule Ritmica.Certificates do
   end
 
   defp notify_recipient(card) do
-    if Ritmica.Organizations.OwnerSetup.managed?(card.organization_id) and
+    if Repo.exists?(
+         from(p in Profile,
+           where: p.organization_id == ^card.organization_id and not is_nil(p.setup_owner_id)
+         )
+       ) and
          Ritmica.SecretDigest.configured?() do
       case Ritmica.EmailContacts.for_booking(card) do
         %{address: address, version: version} ->

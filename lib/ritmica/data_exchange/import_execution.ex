@@ -6,7 +6,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
 
   alias Ritmica.{Bookings, Customers, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Spreadsheet
-  import Ritmica.DataExchange.Policy, only: [authorize: 5]
+  alias Ritmica.DataExchange.Policy
 
   def process(org, id) do
     loaded =
@@ -108,7 +108,7 @@ defmodule Ritmica.DataExchange.ImportExecution do
   end
 
   defp with_current(file, fun) do
-    authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
+    Policy.authorize(file.actor_id, file.organization_id, file.branch_id, file.kind, fn _, _ ->
       case lock_file(file) do
         nil ->
           {:error, :stale_import}

@@ -8,7 +8,7 @@ defmodule Ritmica.Identity do
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.Identity.CompanyRoles, as: Organization
   alias Ritmica.Identity.Sources.Branch
 
   alias Ritmica.Permissions
@@ -32,7 +32,7 @@ defmodule Ritmica.Identity do
   def workplace_profile(account_id, organization_id) do
     Repo.one!(
       from(a in Account,
-        left_join: p in Ritmica.Catalog.Performer,
+        left_join: p in Ritmica.Identity.StaffLink,
         on:
           p.account_id == a.id and p.organization_id == ^organization_id and not p.archived and
             is_nil(p.dismissed_at),
@@ -372,7 +372,7 @@ defmodule Ritmica.Identity do
 
   defp validate_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
-           Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
+           Access.found(Repo.get_by(Ritmica.Identity.StaffLink, organization_id: org, id: id)),
          true <- is_nil(performer.dismissed_at) and performer.account_id in [nil, account] do
       now = DateTime.utc_now()
 
@@ -399,7 +399,7 @@ defmodule Ritmica.Identity do
 
   defp link_invited_performer(org, account, _role, id) when is_integer(id) do
     with {:ok, performer} <-
-           Access.found(Repo.get_by(Ritmica.Catalog.Performer, organization_id: org, id: id)),
+           Access.found(Repo.get_by(Ritmica.Identity.StaffLink, organization_id: org, id: id)),
          true <- is_nil(performer.dismissed_at) and performer.account_id in [nil, account],
          {:ok, _} <-
            performer
@@ -699,7 +699,11 @@ defmodule Ritmica.Identity do
   defp can_invite(actor, organization_id, _) do
     with :ok <- owner_permission(actor, organization_id) do
       if Repo.get!(Organization, organization_id).mode == :master and
-           Ritmica.Organizations.OwnerSetup.managed?(organization_id),
+           Repo.exists?(
+             from(p in Ritmica.Identity.SetupStatus,
+               where: p.organization_id == ^organization_id and not is_nil(p.setup_owner_id)
+             )
+           ),
          do: {:error, :mode_restricted},
          else: :ok
     end

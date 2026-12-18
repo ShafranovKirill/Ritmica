@@ -1,6 +1,6 @@
 defmodule Ritmica.DataExchange.Policy do
   @moduledoc false
-  alias Ritmica.{Access, CRM}
+  alias Ritmica.{Access, Permissions}
 
   def authorize(actor, org, branch, kind, fun) do
     Access.run(actor, org, :exchange, fn member ->
@@ -12,7 +12,7 @@ defmodule Ritmica.DataExchange.Policy do
   end
 
   def authorize_kind(member, kind) do
-    with :ok <- CRM.staff_manager(member) do
+    with :ok <- Permissions.staff_manager(member) do
       if kind != :customers or Access.contacts?(member), do: :ok, else: {:error, :forbidden}
     end
   end

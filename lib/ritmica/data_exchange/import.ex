@@ -4,14 +4,14 @@ defmodule Ritmica.DataExchange.Import do
 
   alias Ritmica.{Audit, OrganizationJobs, Repo}
   alias Ritmica.DataExchange.Worker
-  import Ritmica.DataExchange.Policy, only: [authorize: 5]
+  alias Ritmica.DataExchange.Policy
 
   @max_file 2_000_000
   @kinds ExchangeRecord.kinds()
 
   def import_file(actor, org, branch, kind, bytes)
       when kind in @kinds and is_binary(bytes) and byte_size(bytes) in 1..@max_file do
-    authorize(actor, org, branch, kind, fn _, selected ->
+    Policy.authorize(actor, org, branch, kind, fn _, selected ->
       hash = :crypto.hash(:sha256, bytes)
 
       key = [

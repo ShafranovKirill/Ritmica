@@ -3,7 +3,7 @@ defmodule Ritmica.Identity.StaffDismissal do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
   alias Ritmica.{Access, Audit, Repo, Workplace}
-  alias Ritmica.Catalog.Performer
+  alias Ritmica.Identity.StaffLink, as: Performer
   alias Ritmica.Identity.{Invitation, Membership}
   alias Ritmica.Identity.Sources.{Booking, BookingReservations, Session}
 

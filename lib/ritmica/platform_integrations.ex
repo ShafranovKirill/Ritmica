@@ -95,7 +95,7 @@ defmodule Ritmica.PlatformIntegrations do
 
       latest =
         Repo.one(
-          from(e in Audit,
+          from(e in Ritmica.PlatformIntegrations.SaveEvent,
             where: e.action in ^actions and is_nil(e.organization_id),
             select: max(e.id)
           )

@@ -380,7 +380,7 @@ defmodule Ritmica.Catalog do
          :count
        ) == 1 and
          not Repo.exists?(from(p in Performer, where: p.organization_id == ^org)) do
-      name = Repo.get!(Ritmica.Identity.Account, actor).name
+      name = Repo.get!(Ritmica.Catalog.Actor, actor).name
 
       with {:ok, performer} <- create_performer(actor, org, %{name: name}),
            {:ok, _} <- link_performer_account(actor, org, performer.id, actor),

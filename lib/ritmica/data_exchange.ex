@@ -7,18 +7,19 @@ defmodule Ritmica.DataExchange do
   alias Ritmica.DataExchange.{Import, ImportExecution, Spreadsheet}
   alias Ritmica.VisitFacts
   alias Ritmica.DataExchange.Space
-  import Ritmica.DataExchange.Policy, only: [authorize: 5, authorize_kind: 2]
+  alias Ritmica.DataExchange.Policy
 
   @max_rows 1000
   @kinds ExchangeRecord.kinds()
 
   def visible?(member, kind) when kind in [:visits, :customers] do
-    Ritmica.Permissions.available?(member, :exchange) and authorize_kind(member, kind) == :ok and
+    Ritmica.Permissions.available?(member, :exchange) and
+      Policy.authorize_kind(member, kind) == :ok and
       (kind != :customers or Ritmica.Permissions.available?(member, :customers))
   end
 
   def permitted?(actor, org, branch, kind) when kind in @kinds,
-    do: authorize(actor, org, branch, kind, fn _, _ -> {:ok, true} end) == {:ok, true}
+    do: Policy.authorize(actor, org, branch, kind, fn _, _ -> {:ok, true} end) == {:ok, true}
 
   defdelegate import_file(actor, org, branch, kind, bytes), to: Import
   defdelegate process(org, id), to: ImportExecution
@@ -26,7 +27,7 @@ defmodule Ritmica.DataExchange do
 
   def import_result(actor, org, id) when is_integer(id) do
     with {:ok, %ExchangeRecord{operation: :import} = file} <- owned_file(actor, org, id) do
-      authorize(actor, org, file.branch_id, file.kind, fn _, _ -> {:ok, file.result} end)
+      Policy.authorize(actor, org, file.branch_id, file.kind, fn _, _ -> {:ok, file.result} end)
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
@@ -36,7 +37,7 @@ defmodule Ritmica.DataExchange do
   def import_result(actor, org, id, branch, kind) do
     with {:ok, %ExchangeRecord{operation: :import, branch_id: ^branch, kind: ^kind} = file} <-
            owned_file(actor, org, id) do
-      authorize(actor, org, branch, kind, fn _, _ -> {:ok, file.result} end)
+      Policy.authorize(actor, org, branch, kind, fn _, _ -> {:ok, file.result} end)
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
@@ -47,7 +48,7 @@ defmodule Ritmica.DataExchange do
     Ritmica.Access.for_account(actor, org, :exchange, fn context, member ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
-      with :ok <- authorize_kind(member, kind),
+      with :ok <- Policy.authorize_kind(member, kind),
            {:ok, selected} <- Access.branch(member, branch, opts),
            {:ok, rows} <- export_rows(kind, member, selected.id, opts),
            {:ok, bytes} <- Spreadsheet.workbook(kind, rows, :export),
@@ -79,7 +80,7 @@ defmodule Ritmica.DataExchange do
                [organization_id: org, actor_id: actor, id: id, operation: :export],
                opts
              ),
-           :ok <- authorize_kind(member, file.kind),
+           :ok <- Policy.authorize_kind(member, file.kind),
            {:ok, _} <- Access.branch(member, file.branch_id, opts),
            {:ok, _} <- Audit.record(actor, org, "xlsx.export_downloaded", file.id, nil, nil, opts) do
         {:ok,

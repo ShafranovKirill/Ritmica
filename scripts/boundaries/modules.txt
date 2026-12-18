@@ -81,10 +81,10 @@ Core Ritmica.Signing - mac/1,sign/2,verify/3
 Core Ritmica.StudioHistory - versions/0
 Core Ritmica.TextValidation - valid_text?/2
 Core Ritmica.Tokens - generate/0,hash/1,valid?/1
-Customers Inspect.Ritmica.Counterparties - -
+Setup Inspect.Ritmica.Counterparties - -
 Customers Inspect.Ritmica.Customers.Customer - -
 Visits Inspect.Ritmica.Notes.Note - -
-Customers Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3,profile_values/1
+Setup Ritmica.Counterparties counterparties assign_owner/3,create/2,directory/1,directory_page/2,directory_page/3,lookup/2,organization_options/1,requisites_complete?/1,revoke/3,update/3,profile_values/1
 Customers Ritmica.Customers - booking_link/3,candidates/4,clear_category/2,consent_granted?/2,consent_page/4,contact_changeset/1,create/4,create/5,create_for_entry/5,create_guest/3,create_own/4,customer_filter/3,customer_page/5,customer_page/6,get/3,get_own/3,list_consents/3,local_link/2,lock_contact/2,lock_contact/3,lock_marketing_contact/2,marketing_contacts/1,person_ids/2,phone_criterion/1,public_contact/2,public_errors/1,record_consent/4,record_contact_consent/4,same_person?/3,scoped_customer/2,scoped_customer/3,scoped_customers/1,search/4,search/5,search/6,search/7,search_phone/3,service_consent?/3,service_email_status/3,store_public_consents/2,update/4,update/6,upsert_public_contact/4,visible_customer/2,with_entry_customer/6,with_marketing_consent/1,with_selection/5
 Customers Ritmica.Customers.Consent customer_consents -
 Customers Ritmica.Customers.Customer customers -
@@ -256,7 +256,7 @@ Access Inspect.Ritmica.Undo.Receipt - -
 Operations Ritmica - -
 Operations Ritmica.Operations.Readiness - status/0
 Operations Ritmica.Operations - measure_availability/5,snapshot/0,snapshot/1
-Operations Ritmica.OrganizationCleanup - -
+Core Ritmica.OrganizationCleanup - run/3
 Operations Ritmica.OrganizationMigrator - -
 Operations Ritmica.Release - -
 Operations Ritmica.SaveStaff - own_profile_role?/2,save/4
@@ -271,6 +271,7 @@ Organizations Inspect.Ritmica.SiteAddresses - -
 Organizations Ritmica.BranchPanel branch_panel_preferences read/4,update/5
 Organizations Ritmica.Catalog.Gallery - prepare/2
 Organizations Ritmica.Catalog.Photo - valid_data_url?/1
+Core Ritmica.ImageData - valid_data_url?/1,mime/1
 Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
@@ -340,8 +341,8 @@ Reports Inspect.Ritmica.Reports.Exports - -
 Reports Ritmica.DataExchange - download/3,import_file/5,import_result/3,import_result/5,permitted?/4,prepare_export/4,process/2,visible?/2,workbook/2,workbook/3
 Reports Ritmica.DataExchange.Import - -
 Reports Ritmica.DataExchange.ImportExecution - -
-Reports Ritmica.DataExchange.Policy - -
-Reports Ritmica.DataExchange.Spreadsheet - -
+Access Ritmica.DataExchange.Policy - authorize/5,authorize_kind/2
+Core Ritmica.DataExchange.Spreadsheet - read_rows/2,workbook/3,write/2
 Reports Ritmica.DataExchange.Worker - -
 Reports Ritmica.Reports - analytics/6,attended/1,board/3,board_card/7,boards/2,bounds/2,branch/5,branch_overview/3,cash_journal/5,create_board/3,dashboard/2,download_export/3,minor_integer/1,network/4,network/5,personal_intervals/4,personal_report/5,queue_export/6,ratio/2,revenue/1,save_board/5,save_branch_overview/5,save_dashboard/4,select_board_preset/4,select_branches/2,share_board/6,staff_report/6,today/2,today/3,totals/1,utilization_by_day/4,validate_period/2
 Reports Ritmica.Reports.Advertising - -
@@ -786,3 +787,14 @@ Operations Ritmica.Operations.Attempt payment_attempts -
 Operations Ritmica.Operations.Receipt payment_receipts -
 Operations Ritmica.Operations.Refund payment_refunds -
 Organizations Ritmica.Organizations.Rename - name_changeset/2
+Catalog Ritmica.Catalog.Actor accounts -
+Delivery Ritmica.PlatformIntegrations.SaveEvent audit_events -
+Money Ritmica.Certificates.Profile organization_profiles -
+Money Ritmica.Certificates.Location branches -
+Money Ritmica.Certificates.Service services -
+Identity Ritmica.Identity.CompanyRoles organizations -
+Identity Ritmica.Identity.SetupStatus organization_profiles -
+Identity Ritmica.Identity.StaffLink performers -
+Identity Ritmica.Identity.OwnerGrants - grant/2,rename/2,revoke/2
+Setup Ritmica.Organizations.OwnerLinks organization_profiles -
+Setup Ritmica.Organizations.SetupSources.Company organizations -

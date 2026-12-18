@@ -4,7 +4,7 @@ defmodule Ritmica.NetworkRecords do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Customers, Repo}
-  alias Ritmica.Customers.Customer
+  alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.DataExchange.{Policy, Spreadsheet}
   alias Ritmica.Scheduling.{Booking, Calendar, Journal}
   alias Ritmica.Scheduling.Directory.Space

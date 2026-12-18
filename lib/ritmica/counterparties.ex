@@ -3,8 +3,9 @@ defmodule Ritmica.Counterparties do
   import Ecto.Query
   import Ecto.Changeset
   alias Ritmica.{Access, Audit, Identity, Repo, Workplace}
-  alias Identity.{Account, Membership}
-  alias Ritmica.Organizations.{Organization, OwnerSetup}
+  alias Ritmica.Organizations.SetupSources.{Account, Membership, Credential}
+  alias Ritmica.Organizations.SetupSources.Company, as: Organization
+  alias Ritmica.Identity.OwnerGrants
 
   @schema_prefix "public"
   @primary_key {:account_id, :id, autogenerate: false}
@@ -50,7 +51,7 @@ defmodule Ritmica.Counterparties do
         from(p in __MODULE__,
           join: a in Account,
           on: a.id == p.account_id,
-          left_join: c in Workplace.Credential,
+          left_join: c in Credential,
           on: c.account_id == a.id,
           order_by: [a.name, a.id]
         )
@@ -232,7 +233,7 @@ defmodule Ritmica.Counterparties do
   def update(actor, id, attrs) do
     Access.run_operator(actor, fn ->
       with {:ok, profile} <- Access.found(Repo.get(__MODULE__, id, log: false)),
-           {:ok, _} <- Account.changeset(Repo.get!(Account, id), attrs) |> Repo.update(),
+           {:ok, _} <- OwnerGrants.rename(id, attrs),
            {:ok, saved} <- changeset(profile, attrs) |> Repo.update(log: false),
            {:ok, _} <- Audit.record(actor, nil, "counterparty.updated", id),
            do: {:ok, saved}
@@ -396,9 +397,9 @@ defmodule Ritmica.Counterparties do
       Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, _} <- Access.lock_organization(org),
              {:ok, _} <- Access.found(Repo.get(__MODULE__, id)),
-             {:ok, member} <- grant(org, id),
+             {:ok, member} <- OwnerGrants.grant(org, id),
              {:ok, _} <-
-               sync_profile(org),
+               Ritmica.Organizations.OwnerLinks.sync(org),
              {:ok, _} <- Audit.record(actor, org, "operator.counterparty_assigned", id) do
           Identity.revoke_pending_invitations(org, id)
           {:ok, member}
@@ -409,54 +410,13 @@ defmodule Ritmica.Counterparties do
 
   def assign_owner(_, _, _), do: {:error, :not_found}
 
-  defp sync_profile(org) do
-    profile = Repo.get!(OwnerSetup, org)
-
-    active =
-      Repo.all(
-        from(m in Membership,
-          where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at),
-          order_by: m.account_id,
-          select: m.account_id
-        )
-      )
-
-    changes =
-      if profile.counterparty_id && profile.counterparty_id not in active,
-        do: [counterparty_id: nil],
-        else: []
-
-    # Keep managed scheduling enabled while a pending studio waits for its next owner.
-    changes =
-      if profile.setup_step == :profile && active != [] &&
-           profile.setup_owner_id not in active do
-        Keyword.put(changes, :setup_owner_id, hd(active))
-      else
-        changes
-      end
-
-    Repo.update(change(profile, changes))
-  end
-
-  defp grant(org, id) do
-    case Repo.get_by(Membership, organization_id: org, account_id: id) do
-      nil -> Repo.insert(%Membership{organization_id: org, account_id: id, role: :owner})
-      %{role: :owner} = m -> m |> change(revoked_at: nil, dismissed_at: nil) |> Repo.update()
-      _ -> {:error, :role_conflict}
-    end
-  end
-
   def revoke(actor, org, id) when is_integer(org) and is_integer(id) do
     result =
       Access.run_operator(actor, fn ->
         Ritmica.OrganizationStorage.run(org, fn ->
           with {:ok, _} <- Access.lock_organization(org),
-               {:ok, m} <-
-                 Access.found(
-                   Repo.get_by(Membership, organization_id: org, account_id: id, role: :owner)
-                 ),
-               {:ok, _} <- m |> change(revoked_at: DateTime.utc_now()) |> Repo.update(),
-               {:ok, _} <- sync_profile(org),
+               {:ok, m} <- OwnerGrants.revoke(org, id),
+               {:ok, _} <- Ritmica.Organizations.OwnerLinks.sync(org),
                {:ok, event} <- Audit.record(actor, org, "membership.revoked", m.id) do
             Identity.revoke_pending_invitations(org, id)
             {:ok, event}

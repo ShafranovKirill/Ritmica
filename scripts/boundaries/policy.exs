@@ -111,6 +111,28 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Identity.OwnerGrants" and a != "Ritmica.Counterparties" ->
+        false
+
+      b == "Ritmica.OrganizationCleanup" and
+          a not in ~w(Ritmica.Undo.Prune Ritmica.Publication.Media) ->
+        false
+
+      b == "Ritmica.DataExchange.Policy" and
+          not (a in ~w(Ritmica.DataExchange Ritmica.DataExchange.Import Ritmica.DataExchange.ImportExecution) or
+                   (a == "Ritmica.NetworkRecords" and op in ~w(ref authorize_kind/2))) ->
+        false
+
+      b == "Ritmica.DataExchange.Spreadsheet" and
+          not ((a == "Ritmica.DataExchange" and op in ~w(ref workbook/3)) or
+                 (a == "Ritmica.DataExchange.ImportExecution" and op in ~w(ref read_rows/2)) or
+                   (a in ~w(Ritmica.NetworkRecords Ritmica.Reports.Exports) and
+                      op in ~w(ref write/2))) ->
+        false
+
+      b == "Ritmica.ImageData" and a not in ~w(Ritmica.Catalog.Photo Ritmica.Certificates) ->
+        false
+
       b == "Ritmica.Organizations.Rename" and
           a not in ~w(Ritmica.Organizations Ritmica.Organizations.UndoProfile) ->
         false
