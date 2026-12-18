@@ -22,7 +22,6 @@ defmodule Ritmica.PublicBooking do
     BookingFlow,
     BookingOptions,
     IndividualSettings,
-    LegacyTransition,
     OfferQuote,
     PublishedForm
   }
@@ -157,14 +156,14 @@ defmodule Ritmica.PublicBooking do
 
   defp availability_in_form(slug, %{"date" => date} = filters) when is_binary(date) do
     Publication.with_form(slug, fn org, _, content ->
-      previous_api = LegacyTransition.previous_api?(content)
+      previous_api = BookingOptions.previous_api?(content)
 
       with {:ok, id} <- id(filters["branch_id"]),
            {:ok, service} <- id(filters["service_id"]),
            {:ok, performer} <- performer(filters["performer_id"]),
            {:ok, date} <- Date.from_iso8601(date),
            true <-
-             PublishedForm.branch?(content, id) and
+             BookingOptions.branch?(content, id) and
                (previous_api or content["form_type"] != "custom" or
                   BookingOptions.individual?(content)) do
         scope = if content["form_type"] == "classic", do: :classic, else: :public
@@ -200,7 +199,7 @@ defmodule Ritmica.PublicBooking do
 
     with true <- (classic and view in ["week", "time"]) or not is_nil(individual),
          {:ok, branch} <- id(filters["branch_id"]),
-         true <- PublishedForm.branch?(content, branch),
+         true <- BookingOptions.branch?(content, branch),
          {:ok, service} <-
            if(classic, do: id(filters["service_id"]), else: optional_id(filters["service_id"])),
          {:ok, person} <- performer(filters["performer_id"]),
@@ -235,7 +234,7 @@ defmodule Ritmica.PublicBooking do
          {:ok, person} <- performer(filters["performer_id"]) do
       {:ok,
        for(
-         offer <- PublishedForm.limit_catalog(catalog, content).offerings,
+         offer <- BookingOptions.limit_catalog(catalog, content).offerings,
          offer.branch.id == branch,
          is_nil(service) or offer.service.id == service,
          person == :any or offer.performer.id == person,
@@ -265,7 +264,7 @@ defmodule Ritmica.PublicBooking do
 
   def preview_availability(org, content, filters) do
     with {:ok, branch} <- id(filters["branch_id"]),
-         true <- PublishedForm.branch?(content, branch),
+         true <- BookingOptions.branch?(content, branch),
          {:ok, service} <- id(filters["service_id"]),
          {:ok, person} <- performer(filters["performer_id"]),
          {:ok, date} <- optional_date(filters["date"]),
@@ -279,7 +278,7 @@ defmodule Ritmica.PublicBooking do
   defp group_week(org, slug, content, filters) do
     with true <- BookingOptions.group?(content),
          {:ok, branch_id} <- id(filters["branch_id"]),
-         true <- PublishedForm.branch?(content, branch_id),
+         true <- BookingOptions.branch?(content, branch_id),
          {:ok, branch} <- Access.found(Repo.get_by(Branch, organization_id: org, id: branch_id)),
          {:ok, first} <- optional_date(filters["date"]),
          {:ok, catalog} <- scenario_catalog(org, slug) do
@@ -458,7 +457,7 @@ defmodule Ritmica.PublicBooking do
                        )
                  )
                ),
-             true <- PublishedForm.branch?(content, branch_id) do
+             true <- BookingOptions.branch?(content, branch_id) do
           Bookings.cancel_own(scope, org.id, key, booking, reason)
         else
           _ -> {:error, :not_found}
@@ -481,7 +480,7 @@ defmodule Ritmica.PublicBooking do
                        )
                  )
                ),
-             true <- PublishedForm.branch?(content, source_branch),
+             true <- BookingOptions.branch?(content, source_branch),
              :ok <- branches_allowed(content, [request]),
              :ok <- valid_reschedule(org, booking_api_content(content, [request]), [request]) do
           Bookings.reschedule_own(scope, org.id, key, booking, request)
@@ -547,7 +546,7 @@ defmodule Ritmica.PublicBooking do
   defp booking_field_errors(result, _), do: result
 
   defp booking_api_content(content, requests) do
-    if LegacyTransition.previous_api?(content) and Enum.all?(requests, &is_nil(&1[:offer_token])),
+    if BookingOptions.previous_api?(content) and Enum.all?(requests, &is_nil(&1[:offer_token])),
       do: Map.delete(content, "form_type"),
       else: content
   end
@@ -691,7 +690,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp branches_allowed(content, requests) do
-    if Enum.all?(requests, &PublishedForm.branch?(content, &1.branch_id)),
+    if Enum.all?(requests, &BookingOptions.branch?(content, &1.branch_id)),
       do: :ok,
       else: {:error, :not_found}
   end

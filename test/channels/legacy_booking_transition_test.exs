@@ -392,7 +392,7 @@ defmodule Ritmica.LegacyBookingTransitionTest do
     content =
       Publication.defaults()
       |> Map.put("paths", ["free_order", "group_schedule"])
-      |> LegacyTransition.convert()
+      |> Ritmica.Publication.DraftUpgrade.convert()
 
     cosmetic =
       content

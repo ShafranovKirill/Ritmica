@@ -50,7 +50,7 @@ defmodule Ritmica.Publication.Versions do
             do: Repo.get(Version, page.version_id),
             else: Repo.one(from(v in history, order_by: [desc: v.number], limit: 1))
 
-        if previous && LegacyTransition.previous_api?(previous.content) &&
+        if previous && Ritmica.Publication.BookingOptions.previous_api?(previous.content) &&
              LegacyTransition.same_api?(previous.content, page.draft),
            do: {:ok, Map.put(page.draft, "legacy_booking_api", true)},
            else: {:ok, page.draft}

@@ -357,7 +357,7 @@ defmodule RitmicaWeb.PublicPage do
     assigns =
       assign(assigns,
         logo: logo_source(theme, assigns.media),
-        contact_links: Ritmica.Publication.Branding.contact_links(theme)
+        contact_links: Ritmica.Publication.ContactLinks.contact_links(theme)
       )
 
     ~H"""

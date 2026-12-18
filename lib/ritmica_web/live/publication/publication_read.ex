@@ -17,7 +17,6 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
   alias Ritmica.Publication
   alias Ritmica.SiteAddresses
   alias Ritmica.Publication.BookingOptions
-  alias Ritmica.Publication.PublishedForm
 
   def load(actor, org, :staff, branch_id, form_id) when is_integer(org) do
     with {:ok, organization} <- Publication.editor_organization(actor, org),
@@ -51,7 +50,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
         case published && Catalog.public_catalog(organization.slug) do
           {:ok, catalog} ->
             Enum.filter(catalog.offerings, fn offer ->
-              PublishedForm.branch?(published.content, offer.branch.id) &&
+              BookingOptions.branch?(published.content, offer.branch.id) &&
                 BookingOptions.allows?(published.content, offer) &&
                 (editor || (branch && offer.branch.id == branch.id))
             end)

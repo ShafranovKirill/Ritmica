@@ -4,7 +4,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
   alias Ritmica.Scheduling.PublicSessions
 
   alias Ritmica.{ClientLogin, Payments}
-  alias Ritmica.Publication.{Branding, BookingOptions, PublishedForm}
+  alias Ritmica.Publication.{ContactLinks, BookingOptions, PublishedForm}
   defdelegate error_message(reason), to: Ritmica.Publication.PathMessages
   defdelegate session_rows(org, branch, first, last, offers, now, phone), to: PublicSessions
 
@@ -68,7 +68,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
   defp phone_contact?(theme) do
     value = theme["contacts"]
 
-    not is_nil(Branding.phone_href(theme["phone"])) or
+    not is_nil(ContactLinks.phone_href(theme["phone"])) or
       (is_binary(value) and String.trim(value) != "")
   end
 

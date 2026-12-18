@@ -1,6 +1,6 @@
 defmodule Ritmica.Publication.BookingFlow do
   @moduledoc false
-  alias Ritmica.Publication.{ConditionalPaths, IndividualScenario}
+  alias Ritmica.Publication.BookingOptions
 
   def booking_type(%{"form_type" => "classic"}, [%{performer_id: id}], pass, required)
       when is_integer(id) and (is_nil(pass) or required),
@@ -9,7 +9,7 @@ defmodule Ritmica.Publication.BookingFlow do
   def booking_type(%{"form_type" => "classic"}, _, _, _), do: {:error, :invalid_selection}
 
   def booking_type(%{"form_type" => "custom"} = content, requests, pass, required) do
-    mode = ConditionalPaths.pass_mode(content)
+    mode = BookingOptions.pass_mode(content)
 
     cond do
       mode == "required" and is_nil(pass) ->
@@ -18,10 +18,10 @@ defmodule Ritmica.Publication.BookingFlow do
       mode == "standard" and not required and not is_nil(pass) ->
         {:error, :invalid_selection}
 
-      Enum.all?(requests, &Map.has_key?(&1, :session_id)) and ConditionalPaths.group?(content) ->
+      Enum.all?(requests, &Map.has_key?(&1, :session_id)) and BookingOptions.group?(content) ->
         :ok
 
-      ConditionalPaths.individual?(content) ->
+      BookingOptions.individual?(content) ->
         case requests do
           [%{performer_id: person, offer_token: token}] when is_integer(person) ->
             if is_binary(token) or is_nil(content["target_key"]),
@@ -66,7 +66,7 @@ defmodule Ritmica.Publication.BookingFlow do
   end
 
   def catalog(catalog, content) do
-    catalog = limit_catalog(catalog, content)
+    catalog = BookingOptions.limit_catalog(catalog, content)
 
     if content["form_type"] == "classic" do
       %{
@@ -77,17 +77,4 @@ defmodule Ritmica.Publication.BookingFlow do
       catalog
     end
   end
-
-  def limit_catalog(catalog, content) do
-    %{
-      catalog
-      | offerings:
-          Enum.filter(catalog.offerings, fn offer ->
-            branch?(content, offer.branch.id) and IndividualScenario.allows?(content, offer)
-          end)
-    }
-  end
-
-  def branch?(%{"branch_ids" => [_ | _] = ids}, id), do: id in ids
-  def branch?(_, _), do: true
 end

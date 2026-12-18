@@ -28,7 +28,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
   alias Ritmica.Workplace
   alias Ritmica.Publication.BookingOptions
   alias Ritmica.Publication.IndividualSettings
-  alias Ritmica.Publication.LegacyTransition
+  alias Ritmica.Publication.DraftUpgrade
   alias RitmicaWeb.PublicPage
   import RitmicaWeb.AdminFields, only: [id: 1]
 
@@ -37,7 +37,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
 
     content =
       if data.page,
-        do: LegacyTransition.convert(content),
+        do: DraftUpgrade.convert(content),
         else: Map.put(content, "form_type", "classic")
 
     theme = content["theme"]

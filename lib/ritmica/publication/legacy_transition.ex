@@ -3,61 +3,6 @@ defmodule Ritmica.Publication.LegacyTransition do
 
   alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
 
-  def convert(%{"form_type" => type} = content) when type in ~w(classic custom), do: content
-
-  def convert(content) do
-    case ConditionalPaths.kind(content) do
-      "individual" ->
-        Map.put(content, "form_type", "classic")
-
-      kind ->
-        layout = ConditionalPaths.settings(content)["group_layout"]
-
-        conditional =
-          ConditionalPaths.defaults()
-          |> Map.put("kind", kind)
-          |> Map.put("group_layout", layout)
-
-        content
-        |> Map.put("form_type", "custom")
-        |> Map.put("conditional", conditional)
-        |> Map.put("individual", individual(content))
-    end
-  end
-
-  defp individual(content) do
-    scenario = IndividualScenario.defaults()
-    booking = get_in(content, ["blocks", "booking"]) || %{}
-
-    scenario =
-      if booking["specific"], do: Map.put(scenario, "performer_mode", "hide_any"), else: scenario
-
-    case List.first(content["paths"] || []) do
-      "free_order" ->
-        scenario
-
-      "performer_first" ->
-        %{scenario | "format" => "steps", "order" => ~w(performer service time)}
-
-      "time_first" ->
-        %{scenario | "format" => "steps", "order" => ~w(time service performer)}
-
-      "preselected" ->
-        scenario = %{scenario | "format" => "steps"}
-
-        Enum.reduce(~w(service performer), scenario, fn key, acc ->
-          if id = booking[key <> "_id"] do
-            acc |> Map.put(key <> "_mode", "suggest") |> Map.put(key <> "_id", id)
-          else
-            acc
-          end
-        end)
-
-      _ ->
-        %{scenario | "format" => "steps"}
-    end
-  end
-
   def compare(org, catalog, old, target) do
     before = PublishedForm.catalog_for_content(org.id, catalog, old).offerings
     after_conversion = PublishedForm.catalog_for_content(org.id, catalog, target).offerings
@@ -88,9 +33,6 @@ defmodule Ritmica.Publication.LegacyTransition do
   defp group?(offer), do: offer.service.service_type == "group"
   defp check(errors, true, error), do: errors ++ [error]
   defp check(errors, false, _), do: errors
-
-  def previous_api?(content),
-    do: content["legacy_booking_api"] == true and is_nil(content["target_key"])
 
   def same_api?(active, draft), do: api_terms(active) == api_terms(draft)
 

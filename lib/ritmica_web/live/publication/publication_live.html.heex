@@ -486,7 +486,7 @@
             >
               <h2>{gettext("Фирменное оформление")}</h2>
               <% previous = previous_theme(@data) %>
-              <% brand_errors = Ritmica.Publication.Branding.errors(@values, previous) %>
+              <% {brand_errors, legacy_fields} = Ritmica.Publication.Branding.review(@values, previous) %>
               <div :for={{key, label, type, limit} <- [{"name", gettext("Публичное название"), "text", 100}, {"description", gettext("О студии"), "textarea", 500}]} class="admin-stack">
                 <.field
                   name={"settings[#{key}]"}
@@ -497,11 +497,11 @@
                   hint_id={"brand-#{key}-hint"}
                   data-brand-limit={limit}
                   data-brand-counter={"brand-#{key}-count"}
-                  data-brand-legacy={if Ritmica.Publication.Branding.legacy_text?(key, previous[key]), do: previous[key]}
+                  data-brand-legacy={if key in legacy_fields, do: previous[key]}
                 />
                 <small class="work-hint" id={"brand-#{key}-hint"}>
                   <span id={"brand-#{key}-count"}>{String.length(@values[key] || "")} / {limit}</span>
-                  <span :if={@values[key] == previous[key] && Ritmica.Publication.Branding.legacy_text?(key, previous[key])}>
+                  <span :if={@values[key] == previous[key] && key in legacy_fields}>
                     {gettext(" Ранее сохранённый текст превышает лимит. При изменении сократите его до")} {limit} {gettext("знаков.")}
                   </span>
                 </small>

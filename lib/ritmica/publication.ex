@@ -646,7 +646,7 @@ defmodule Ritmica.Publication do
         for page <- pages(org),
             page.version_id,
             %Version{} = source <- [Repo.get!(Version, page.version_id)] do
-          target = LegacyTransition.convert(source.content)
+          target = Ritmica.Publication.DraftUpgrade.convert(source.content)
           changed = target != source.content
 
           blockers =

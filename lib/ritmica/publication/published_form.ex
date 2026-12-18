@@ -8,8 +8,8 @@ defmodule Ritmica.Publication.PublishedForm do
   alias Ritmica.Publication.{IndividualScenario, Page, PublicCache, Version}
   alias Ritmica.Scheduling.{Scope, PublicSessions}
   alias Ritmica.Publication.BookingFlow
-  defdelegate limit_catalog(catalog, content), to: BookingFlow
-  defdelegate branch?(content, id), to: BookingFlow
+  defdelegate limit_catalog(catalog, content), to: Ritmica.Publication.BookingOptions
+  defdelegate branch?(content, id), to: Ritmica.Publication.BookingOptions
   def catalog_for_content(_org, catalog, content), do: BookingFlow.catalog(catalog, content)
 
   def current(org, selector \\ :default_path) do

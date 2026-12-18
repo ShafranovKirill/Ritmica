@@ -61,4 +61,20 @@ defmodule Ritmica.Publication.BookingOptions do
 
   defdelegate allows?(content, offer), to: IndividualScenario
   defdelegate any_exclusions(scenario, branch), to: IndividualScenario
+
+  def previous_api?(content),
+    do: content["legacy_booking_api"] == true and is_nil(content["target_key"])
+
+  def limit_catalog(catalog, content) do
+    %{
+      catalog
+      | offerings:
+          Enum.filter(catalog.offerings, fn offer ->
+            branch?(content, offer.branch.id) and IndividualScenario.allows?(content, offer)
+          end)
+    }
+  end
+
+  def branch?(%{"branch_ids" => [_ | _] = ids}, id), do: id in ids
+  def branch?(_, _), do: true
 end
