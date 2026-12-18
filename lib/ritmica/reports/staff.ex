@@ -5,7 +5,7 @@ defmodule Ritmica.Reports.Staff do
   alias Ritmica.{Access, Permissions, Repo, Reports}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Reports.{Analytics, Finance}
-  alias Ritmica.Scheduling.{Booking, Scope, Session}
+  alias Ritmica.Scheduling.ReportFacts
 
   def read(actor, org, branch_ids, start, stop, performer_id) do
     Analytics.snapshot(fn ->
@@ -26,9 +26,7 @@ defmodule Ritmica.Reports.Staff do
       Access.run_in_block(actor, org, :personal_stats, :reports_and_payroll, fn member ->
         with true <- Permissions.own_only?(member),
              {:ok, days} <- Reports.validate_period(start, stop),
-             {:ok, performer} <- linked_performer(member),
-             {:ok, branch} <- Access.branch(member, branch_id),
-             true <- Scope.assigned?(branch, performer.id) do
+             {:ok, branch, performer} <- ReportFacts.personal_scope(member, branch_id) do
           [row] = rows(org, [branch], days, [performer])
           {:ok, row}
         else
@@ -37,15 +35,6 @@ defmodule Ritmica.Reports.Staff do
         end
       end)
     end)
-  end
-
-  defp linked_performer(member) do
-    query = from(p in Scope.performers(member), select: map(p, [:id, :name]))
-
-    case Repo.one(query) do
-      nil -> {:error, :staff_profile_required}
-      performer -> {:ok, performer}
-    end
   end
 
   defp performers(org) do
@@ -81,12 +70,7 @@ defmodule Ritmica.Reports.Staff do
         )
       )
 
-    cohort =
-      from(b in Analytics.bounded(branches, days, Booking),
-        left_join: s in Session,
-        on: s.organization_id == b.organization_id and s.id == b.session_id,
-        where: b.organization_id == ^org and coalesce(s.performer_id, b.performer_id) in ^ids
-      )
+    cohort = ReportFacts.staff_visits(branches, days, org, ids)
 
     visits =
       from([b, s] in Reports.counted(cohort),

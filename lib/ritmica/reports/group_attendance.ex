@@ -5,14 +5,14 @@ defmodule Ritmica.Reports.GroupAttendance do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Reports.Analytics
-  alias Ritmica.Scheduling.{Booking, Series, Session}
+  alias Ritmica.Scheduling.{Booking, ReportFacts, Series}
 
   def read(member, branches, days, filters) do
     org = member.organization_id
     now = DateTime.utc_now()
 
     completed =
-      from(s in Analytics.bounded(branches, days, Session),
+      from(s in ReportFacts.sessions(branches, days),
         where:
           s.series_id in subquery(
             from(series in Series, where: series.kind == :group, select: series.id)

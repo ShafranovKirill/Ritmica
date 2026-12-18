@@ -1,11 +1,12 @@
 defmodule Ritmica.Reports.CardQuery do
   @moduledoc "Scoped rows and totals shared by report cards, drill-down and XLSX."
   import Ecto.Query
+  alias Ritmica.Scheduling.ReportFacts
   alias Ritmica.{Access, Blocks, CRM, Permissions, Repo, Reports}
   alias Ritmica.Catalog.Service
   alias Ritmica.Payments.Queries
   alias Ritmica.Reports.{Analytics, Catalog}
-  alias Ritmica.Scheduling.{Booking, Scope, Session}
+  alias Ritmica.Scheduling.{Booking, Session}
 
   @financial [1, 2, 4, 5, 14, 15, 29, 37, 48, 50, 52, 54, 55, 57, 60, 63]
   @operations [
@@ -103,7 +104,7 @@ defmodule Ritmica.Reports.CardQuery do
          :ok <- valid_filters(filters),
          {:ok, branches} <-
            Reports.select_branches(
-             Repo.all(Scope.with_schedule_mode(Access.branches(member))),
+             ReportFacts.branches(member),
              Map.get(filters, "branch_ids", :all)
            ),
          :ok <- money_access(member, number) do

@@ -94,6 +94,9 @@ defmodule BoundaryPolicy do
             false
         end
 
+      b == "Ritmica.Scheduling.ReportFacts" and source != "Reports" ->
+        false
+
       source == target ->
         true
 

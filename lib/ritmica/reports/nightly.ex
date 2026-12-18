@@ -10,7 +10,7 @@ defmodule Ritmica.Reports.Nightly do
   alias Ritmica.Organizations.Branch
   alias Ritmica.Reports.NightlyFacts
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.{Booking, Scope}
+  alias Ritmica.Scheduling.{ReportFacts, Scope}
 
   @table "report_nightly_facts"
   @batch 100
@@ -105,19 +105,7 @@ defmodule Ritmica.Reports.Nightly do
       first_live = Calendar.local_date(at, b)
       last = Date.add(first_live, -1)
 
-      earliest =
-        for schema <- [Booking, Ritmica.Scheduling.Session, Ritmica.Scheduling.Window],
-            at =
-              Repo.one(
-                from(v in schema,
-                  where: v.organization_id == ^b.organization_id and v.branch_id == ^b.id,
-                  select: min(v.starts_at)
-                )
-              ),
-            not is_nil(at),
-            do: Calendar.local_date(at, b)
-
-      first = Enum.min([Calendar.local_date(b.inserted_at, b) | earliest], Date)
+      first = ReportFacts.first_day(b)
 
       Repo.delete_all(base(b))
 

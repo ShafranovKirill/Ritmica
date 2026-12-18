@@ -5,15 +5,12 @@ defmodule Ritmica.Reports.Audiences do
   alias Ritmica.{Customers, Repo, Reports}
   alias Ritmica.Reports.Analytics
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.Booking
+  alias Ritmica.Scheduling.ReportFacts
 
   def read(member, branches, days, filters) do
     org = member.organization_id
 
-    eligible =
-      Reports.attended(
-        from(b in Booking, where: b.organization_id == ^org and not is_nil(b.customer_id))
-      )
+    eligible = ReportFacts.customer_history(org)
 
     prior =
       Enum.reduce(branches, dynamic(false), fn branch, ranges ->
@@ -22,7 +19,7 @@ defmodule Ritmica.Reports.Audiences do
       end)
 
     current =
-      from(b in Analytics.bounded(branches, days, Booking),
+      from(b in ReportFacts.visits(branches, days),
         where: b.organization_id == ^org and not is_nil(b.customer_id)
       )
 

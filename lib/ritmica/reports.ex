@@ -4,13 +4,13 @@ defmodule Ritmica.Reports do
 
   alias Ritmica.{Access, CRM, Repo}
   alias Ritmica.Reports.Finance
-  alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Rule, Session}
+  alias Ritmica.Scheduling.ReportFacts
 
   def branch(actor, org, id, %Date{} = start, %Date{} = stop) do
     Access.run_in_block(actor, org, :reports, :reports_and_payroll, fn member ->
       with :ok <- CRM.staff_manager(member),
            {:ok, days} <- validate_period(start, stop),
-           {:ok, branch} <- Ritmica.Scheduling.Scope.branch(member, member.organization_id, id) do
+           {:ok, branch} <- ReportFacts.branch(member, id) do
         {:ok, branch_report(branch, days)}
       end
     end)
@@ -21,7 +21,7 @@ defmodule Ritmica.Reports do
       with {:ok, days} <- validate_period(start, stop),
            {:ok, selected} <-
              select_branches(
-               Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))),
+               ReportFacts.branches(member),
                branch_ids
              ) do
         branches = Enum.map(selected, &branch_report(&1, days))
@@ -35,7 +35,7 @@ defmodule Ritmica.Reports do
       Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
         branches =
           for branch <-
-                Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))) do
+                ReportFacts.branches(member) do
             day = Ritmica.LocalTime.local_date(now, branch)
             {_, midnight} = Ritmica.LocalTime.bounds(day, branch)
 
@@ -98,13 +98,7 @@ defmodule Ritmica.Reports do
     }
   end
 
-  def cohort(branch, left, right) do
-    from(b in Booking,
-      where:
-        b.organization_id == ^branch.organization_id and b.branch_id == ^branch.id and
-          b.starts_at >= ^left and b.starts_at < ^right
-    )
-  end
+  defdelegate cohort(branch, left, right), to: ReportFacts
 
   defdelegate counted(query), to: Ritmica.VisitFacts
   defdelegate attended(query), to: Ritmica.VisitFacts
@@ -133,128 +127,7 @@ defmodule Ritmica.Reports do
     end
   end
 
-  @doc false
-  def personal_intervals(branch, days, left, right) do
-    first = Date.add(days.first, -1)
-
-    rules =
-      Repo.all(
-        from(r in Rule,
-          where:
-            r.organization_id == ^branch.organization_id and
-              r.branch_id == ^branch.id and
-              (not is_nil(r.weekday) or (r.day >= ^first and r.day <= ^days.last))
-        )
-      )
-      |> Enum.group_by(& &1.performer_id)
-
-    groups = Ritmica.Scheduling.Window.group_intervals(branch, {left, right})
-
-    # In managed studios a scheduled class reserves the instructor for the group.
-    # Legacy studios historically included class intervals in the working day.
-    group_windows =
-      if branch.schedule_mode, do: Enum.map(groups, &%{&1 | kind: :closed}), else: groups
-
-    local = Ritmica.Scheduling.Window.overlapping(branch, :all, {left, right})
-    performers = Enum.uniq(Map.keys(rules) ++ Enum.map(local, & &1.performer_id))
-
-    other_branches =
-      if branch.schedule_mode && performers != [] do
-        Repo.all(
-          from(o in Occupancy,
-            where:
-              o.organization_id == ^branch.organization_id and o.performer_id in ^performers and
-                o.branch_id != ^branch.id and o.active and o.starts_at < ^right and
-                o.ends_at > ^left,
-            select: %{
-              kind: :closed,
-              performer_id: o.performer_id,
-              starts_at: o.starts_at,
-              ends_at: o.ends_at
-            }
-          )
-        )
-      else
-        []
-      end
-
-    windows =
-      (local ++ group_windows ++ other_branches)
-      |> Enum.group_by(& &1.performer_id)
-
-    performers = (Map.keys(rules) ++ Map.keys(windows)) |> Enum.uniq()
-
-    occupied =
-      Repo.all(
-        from(o in Occupancy,
-          as: :occupancy,
-          where:
-            o.organization_id == ^branch.organization_id and
-              o.branch_id == ^branch.id and o.active and o.starts_at < ^right and
-              o.ends_at > ^left and
-              (exists(
-                 from(b in Booking,
-                   where:
-                     b.occupancy_id == parent_as(:occupancy).id and
-                       b.status in [:confirmed, :completed, :no_show] and not b.payment_hold
-                 )
-               ) or
-                 exists(
-                   from(s in Session,
-                     join: b in Booking,
-                     on: b.session_id == s.id,
-                     where:
-                       s.occupancy_id == parent_as(:occupancy).id and
-                         b.status in [:confirmed, :completed, :no_show] and
-                         not b.payment_hold
-                   )
-                 ))
-        )
-      )
-      |> Enum.reduce(%{}, fn row, acc ->
-        first_day = Ritmica.LocalTime.local_date(max_datetime(row.starts_at, left), branch)
-
-        last_day =
-          Ritmica.LocalTime.local_date(
-            DateTime.add(min_datetime(row.ends_at, right), -1, :microsecond),
-            branch
-          )
-
-        interval =
-          {DateTime.to_unix(row.starts_at, :microsecond),
-           DateTime.to_unix(row.ends_at, :microsecond)}
-
-        Enum.reduce(Date.range(first_day, last_day), acc, fn day, by_day ->
-          Map.update(by_day, {row.performer_id, day}, [interval], &[interval | &1])
-        end)
-      end)
-
-    for day <- days, into: %{} do
-      rows =
-        for performer <- performers,
-            {a, b} <-
-              Calendar.working(
-                branch,
-                day,
-                Map.get(rules, performer, []),
-                Map.get(windows, performer, [])
-              ) do
-          used =
-            for {x, y} <- Map.get(occupied, {performer, day}, []),
-                l = max(a, x),
-                r = min(b, y),
-                l < r,
-                do: {l, r}
-
-          {performer, {a, b}, used}
-        end
-
-      {day, rows}
-    end
-  end
-
-  defp min_datetime(a, b), do: if(DateTime.before?(a, b), do: a, else: b)
-  defp max_datetime(a, b), do: if(DateTime.before?(a, b), do: b, else: a)
+  defdelegate personal_intervals(branch, days, left, right), to: ReportFacts
 
   def totals(branches) do
     minutes = Enum.sum_by(branches, & &1.scheduled_minutes)

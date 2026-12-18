@@ -4,7 +4,7 @@ defmodule Ritmica.Reports.NightlyFacts do
   alias Ritmica.{Repo, Reports}
   alias Ritmica.Reports.{CardQuery, Finance, Nightly}
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.{Booking, Session}
+  alias Ritmica.Scheduling.ReportFacts
 
   def visit_days(b, days, now) do
     {l, r} = Reports.bounds(days, b)
@@ -36,28 +36,7 @@ defmodule Ritmica.Reports.NightlyFacts do
           unused >= 0,
           do: {day, [hour, "personal", DateTime.to_unix(at), unused]}
 
-    counts =
-      from(v in Reports.counted(Booking),
-        where:
-          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            not is_nil(v.session_id) and v.status in [:confirmed, :completed, :no_show],
-        group_by: v.session_id,
-        select: %{id: v.session_id, taken: sum(v.seats)}
-      )
-
-    sessions =
-      Repo.all(
-        from(s in Session,
-          left_join: c in subquery(counts),
-          on: c.id == s.id,
-          where:
-            s.organization_id == ^b.organization_id and s.branch_id == ^b.id and
-              is_nil(s.cancelled_at) and s.starts_at >= ^l and s.starts_at < ^right,
-          select:
-            {s.service_id, s.starts_at,
-             coalesce(s.attendance_capacity, s.capacity) - type(coalesce(c.taken, 0), :integer)}
-        )
-      )
+    sessions = ReportFacts.group_vacancies(b, l, right)
 
     groups =
       for {service, at, free} <- sessions,
@@ -67,12 +46,7 @@ defmodule Ritmica.Reports.NightlyFacts do
             {DateTime.to_date(local),
              [local.hour, "group_#{service}", DateTime.to_unix(at), free]}
 
-    cohort =
-      from(v in Reports.attended(Booking),
-        where:
-          v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-            v.starts_at < ^right and v.ends_at > ^l
-      )
+    cohort = ReportFacts.attended_during(b, l, right)
 
     amounts = Finance.by_visit(cohort, :booking)
 
@@ -183,13 +157,7 @@ defmodule Ritmica.Reports.NightlyFacts do
     Enum.any?(branches, fn b ->
       {_, right} = Calendar.bounds(last, b)
 
-      Repo.exists?(
-        from(v in Reports.attended(Booking),
-          where:
-            v.organization_id == ^b.organization_id and v.branch_id == ^b.id and
-              v.starts_at < ^right and v.starts_at <= ^DateTime.utc_now()
-        )
-      )
+      ReportFacts.attended_before?(b, right)
     end)
   end
 

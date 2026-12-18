@@ -1,6 +1,7 @@
 defmodule Ritmica.Reports.Analytics do
   @moduledoc false
   import Ecto.Query
+  alias Ritmica.Scheduling.ReportFacts
 
   alias Ritmica.{Access, Blocks, CRM, Repo, Reports}
   alias Ritmica.Reports.{Audiences, Finance, GroupAttendance, Renewals}
@@ -59,14 +60,14 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp branches(member, {:branch, id}) do
-    with {:ok, branch} <- Ritmica.Scheduling.Scope.branch(member, member.organization_id, id),
+    with {:ok, branch} <- ReportFacts.branch(member, id),
          do: {:ok, [branch]}
   end
 
   defp branches(member, {:network, ids}),
     do:
       Reports.select_branches(
-        Repo.all(Ritmica.Scheduling.Scope.with_schedule_mode(Access.branches(member))),
+        ReportFacts.branches(member),
         ids
       )
 
@@ -110,7 +111,7 @@ defmodule Ritmica.Reports.Analytics do
   end
 
   defp popular_services(member, branches, days) do
-    visits = branches |> bounded(days, Ritmica.Scheduling.Booking) |> Reports.counted()
+    visits = branches |> ReportFacts.visits(days) |> Reports.counted()
 
     Repo.all(
       from(b in visits,
@@ -295,24 +296,9 @@ defmodule Ritmica.Reports.Analytics do
     end)
   end
 
-  def bounded(branches, days, schema) do
-    ranges =
-      Enum.reduce(branches, dynamic(false), fn branch, ranges ->
-        {left, right} = Reports.bounds(days, branch)
-
-        dynamic(
-          [row],
-          ^ranges or
-            (row.branch_id == ^branch.id and row.starts_at >= ^left and row.starts_at < ^right)
-        )
-      end)
-
-    from(row in schema, where: ^ranges)
-  end
-
   defp details(member, branches, days, %{detail: detail} = filters)
        when detail in [:visits, :cancelled, :revenue] do
-    query = bounded(branches, days, Ritmica.Scheduling.Booking)
+    query = ReportFacts.visits(branches, days)
 
     query =
       case detail do
