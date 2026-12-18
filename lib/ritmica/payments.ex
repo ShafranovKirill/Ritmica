@@ -132,7 +132,7 @@ defmodule Ritmica.Payments do
 
       if attempt.kind == :reserve && result.status == :succeeded do
         visits =
-          Ritmica.Publication.BookingReceipt.visits(attempt.organization_id, result.booking_ids)
+          Ritmica.Scheduling.BookingReceipt.visits(attempt.organization_id, result.booking_ids)
 
         {:ok, Map.put(result, :visits, visits)}
       else

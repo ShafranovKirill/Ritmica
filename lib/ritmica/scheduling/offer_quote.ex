@@ -1,4 +1,4 @@
-defmodule Ritmica.Publication.OfferQuote do
+defmodule Ritmica.Scheduling.OfferQuote do
   @moduledoc false
 
   @salt "classic booking offer"

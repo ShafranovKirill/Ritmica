@@ -5,6 +5,7 @@ defmodule Ritmica.ClientLogin do
 
   defdelegate begin(slug, attrs), to: Session
   defdelegate status(slug, token), to: Session
+  defdelegate with_version(slug, token, fun), to: Session
   defdelegate with_flow(slug, token, callback, mode \\ :active), to: Session
   defdelegate rotate_client_session(flow, account, purpose, method \\ :email), to: Session
   defdelegate start(slug, token, provider, attrs), to: Attempts

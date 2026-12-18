@@ -5,8 +5,8 @@ defmodule Ritmica.DataExchange do
 
   alias Ritmica.{Access, Audit, Customers, OrganizationStorage, Repo}
   alias Ritmica.DataExchange.{Import, ImportExecution, Spreadsheet}
-  alias Ritmica.Scheduling.Journal
-  alias Ritmica.Spaces.Space
+  alias Ritmica.VisitFacts
+  alias Ritmica.DataExchange.Space
   import Ritmica.DataExchange.Policy, only: [authorize: 5, authorize_kind: 2]
 
   @max_rows 1000
@@ -122,7 +122,7 @@ defmodule Ritmica.DataExchange do
 
   defp export_rows(:bookings, member, branch, opts) do
     Repo.all(
-      from([b, session] in Journal.scoped_bookings(member),
+      from([b, session] in VisitFacts.scoped_bookings(member),
         left_join: space in Space,
         on:
           space.id == coalesce(session.space_id, b.space_id) and

@@ -754,6 +754,10 @@ defmodule Ritmica.Publication do
   defdelegate limit_catalog(catalog, content), to: PublishedForm
   defdelegate current(org), to: PublishedForm
   defdelegate required?(org), to: PublishedForm
+  defdelegate form_reference(form), to: PublishedForm, as: :reference
+  defdelegate with_version(form, fun), to: PublishedForm
+  defdelegate booking_journey(attrs, page, version), to: Ritmica.Publication.Funnel
+  defdelegate scenario_catalog(org, slug), to: Ritmica.Publication.PublicCache, as: :catalog
   defdelegate with_form(form, callback), to: PublishedForm
   defdelegate form(slug, mode, origin, preselection \\ %{}), to: PublishedForm
   defdelegate selection(org, offerings, raw), to: PublishedForm

@@ -502,6 +502,20 @@ defmodule Ritmica.Customers do
     end)
   end
 
+  def public_contact(org, account) when is_integer(account) do
+    Repo.one(
+      from(c in Customer,
+        where: c.organization_id == ^org and c.account_id == ^account,
+        select: %{id: c.id}
+      )
+    )
+  end
+
+  def public_errors({:error, %Ecto.Changeset{data: %Customer{}, errors: errors}}),
+    do: {:error, {:invalid_fields, Keyword.keys(errors)}}
+
+  def public_errors(result), do: result
+
   def get_own(actor, organization_id, customer_id)
       when is_integer(actor) and is_integer(organization_id) and is_integer(customer_id) do
     OrganizationStorage.run(organization_id, fn ->
@@ -635,7 +649,7 @@ defmodule Ritmica.Customers do
 
     if member.role == :performer do
       from(c in query,
-        join: p in subquery(Ritmica.Scheduling.Scope.performers(member)),
+        join: p in subquery(Ritmica.Catalog.customer_performer_ids(member)),
         on: p.organization_id == c.organization_id and p.id == c.performer_id
       )
     else

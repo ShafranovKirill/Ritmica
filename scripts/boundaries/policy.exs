@@ -101,6 +101,36 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Catalog" and op in ~w(customer_performer_ids/1) and
+          a not in ~w(Ritmica.Customers) ->
+        false
+
+      b == "Ritmica.Customers" and op in ~w(public_contact/2 public_errors/1) and
+          a not in ~w(Ritmica.PublicBooking) ->
+        false
+
+      b == "Ritmica.Scheduling.OfferQuote" and op in ~w(sign/4) and
+          a not in ~w(Ritmica.PublicBooking) ->
+        false
+
+      b == "Ritmica.Scheduling.BookingReceipt" and op in ~w(visits/2) and
+          a not in ~w(Ritmica.Payments Ritmica.Scheduling.CustomerSchedule) ->
+        false
+
+      b == "Ritmica.Scheduling.CustomerSchedule" and
+        op in ~w(week/4 history/4 own_selection/3 group_rows/2 all_groups?/2 service_accepts_pass?/2 receipt/2) and
+          a not in ~w(Ritmica.PublicBooking) ->
+        false
+
+      b == "Ritmica.Publication" and
+        op in ~w(form_reference/1 with_version/2 booking_journey/3 scenario_catalog/2) and
+          a not in ~w(Ritmica.PublicBooking) ->
+        false
+
+      b == "Ritmica.ClientLogin" and op in ~w(with_version/3) and
+          a not in ~w(Ritmica.PublicBooking) ->
+        false
+
       b == "Ritmica.Notifications" and op == "refresh_reminders/2" and
           a != "Ritmica.Scheduling.BookingEditor" ->
         false

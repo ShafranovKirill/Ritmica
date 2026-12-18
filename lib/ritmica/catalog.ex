@@ -1080,6 +1080,12 @@ defmodule Ritmica.Catalog do
     to: Ritmica.Catalog.ServiceStaff,
     as: :network_terms
 
+  def customer_performer_ids(%Access{role: :performer} = member) do
+    from(p in Assignments.performers(member),
+      select: %{id: p.id, organization_id: p.organization_id}
+    )
+  end
+
   defdelegate visible_performers(member), to: Assignments, as: :performers
   defdelegate assigned?(org, kind, id, branch), to: Assignments
   defdelegate booking_policy(branch, id, lock? \\ false), to: Service, as: :apply_policy

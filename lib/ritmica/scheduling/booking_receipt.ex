@@ -1,10 +1,9 @@
-defmodule Ritmica.Publication.BookingReceipt do
+defmodule Ritmica.Scheduling.BookingReceipt do
   @moduledoc false
 
   import Ecto.Query
 
-  alias Ritmica.Catalog.{Performer, Service}
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Scheduling.BookingReceipt.{Performer, Service, Branch}
   alias Ritmica.Repo
   alias Ritmica.Scheduling.Booking
 

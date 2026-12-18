@@ -17,7 +17,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Session
   }
 
-  alias Ritmica.Publication.OfferQuote
+  alias Ritmica.Scheduling.OfferQuote
 
   def create_all(scope, customer_id, requests, context, original_id, old_spans, funding \\ :none) do
     lock_spaces(scope, requests)

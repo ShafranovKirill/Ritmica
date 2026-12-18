@@ -74,7 +74,7 @@ defmodule Ritmica.OrganizationStorageTest do
   end
 
   test "endpoint offer signatures retain purpose, lifetime and selection" do
-    alias Ritmica.Publication.OfferQuote
+    alias Ritmica.Scheduling.OfferQuote
     form = %{form_id: 1, version_id: 2}
     payload = {1, 2, {3, :session, 4}, %{currency: "RUB"}}
 

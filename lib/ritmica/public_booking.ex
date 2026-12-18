@@ -1,8 +1,6 @@
 defmodule Ritmica.PublicBooking do
   @moduledoc "Published-form commands using the same booking engine as the staff journal."
 
-  import Ecto.Query, only: [from: 2]
-
   alias Ritmica.{
     Access,
     Analytics,
@@ -16,21 +14,16 @@ defmodule Ritmica.PublicBooking do
     Waitlist
   }
 
-  alias Ritmica.ClientLogin.Session
-
   alias Ritmica.Publication.{
     BookingFlow,
     BookingOptions,
-    IndividualSettings,
-    OfferQuote,
-    PublishedForm
+    IndividualSettings
   }
 
-  alias Ritmica.Organizations.Branch
-  alias Ritmica.Customers.Customer
+  alias Ritmica.PublicBooking.Branch
+
   alias Ritmica.LocalTime, as: Calendar
-  alias Ritmica.Scheduling.{Booking, BookingWeek, Journal}
-  alias Ritmica.Scheduling.Session, as: ClassSession
+  alias Ritmica.Scheduling.{CustomerSchedule, OfferQuote}
 
   def form(slug, mode, origin, preselection, invitation) do
     case invitation do
@@ -50,7 +43,7 @@ defmodule Ritmica.PublicBooking do
                  end),
                {:ok, branch} <-
                  Access.found(
-                   Repo.get_by(Ritmica.Organizations.Branch,
+                   Repo.get_by(Branch,
                      id: slot["branch_id"],
                      organization_id: org.id
                    )
@@ -87,7 +80,7 @@ defmodule Ritmica.PublicBooking do
   def availability(_, _), do: {:error, :invalid_selection}
 
   defp pin_requested_branch(form, filters) do
-    case PublishedForm.reference(form) do
+    case Publication.form_reference(form) do
       {_, {:branch, _, branch}, _} ->
         case Ecto.Type.cast(:id, Map.get(filters, "branch_id", branch)) do
           {:ok, ^branch} -> {:ok, Map.put(filters, "branch_id", Integer.to_string(branch))}
@@ -100,7 +93,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp availability_in_form(slug, %{"view" => "groups"} = filters) do
-    PublishedForm.with_version(slug, fn org, page, version ->
+    Publication.with_version(slug, fn org, page, version ->
       with true <- :group_classes in org.enabled_blocks do
         with {:ok, week} <- group_week(org.id, org.slug, version.content, filters) do
           branch = filters["branch_id"]
@@ -121,7 +114,7 @@ defmodule Ritmica.PublicBooking do
 
   defp availability_in_form(slug, %{"view" => view} = filters)
        when view in ["week", "time", "matches", "nearby"] do
-    PublishedForm.with_version(slug, fn org, page, version ->
+    Publication.with_version(slug, fn org, page, version ->
       with true <- BookingOptions.individual?(version.content),
            {:ok, result} <- read_week(org.id, org.slug, version.content, filters) do
         case view do
@@ -207,15 +200,20 @@ defmodule Ritmica.PublicBooking do
          {:ok, day} <- optional_date(filters["date"]),
          {:ok, time} <- option_time(view, day, filters["starts_at"]) do
       if classic do
-        BookingWeek.read(org, branch, service, person, week, day, time)
+        CustomerSchedule.week(org, branch, {service, person, week, day, time}, :classic)
       else
         with {:ok, pairs} <- allowed_pairs(org, slug, content, branch, filters) do
           if view == "nearby" do
             if individual["format"] == "menu" and individual["nearby"],
-              do: BookingWeek.nearby(org, branch, pairs),
+              do: CustomerSchedule.week(org, branch, nil, {:nearby, pairs}),
               else: {:error, :invalid_selection}
           else
-            BookingWeek.read_scoped(org, branch, service, person, week, day, time, :public, pairs)
+            CustomerSchedule.week(
+              org,
+              branch,
+              {service, person, week, day, time},
+              {:individual, pairs}
+            )
           end
         end
       end
@@ -246,7 +244,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp scenario_catalog(org, nil), do: Catalog.preview_catalog(org)
-  defp scenario_catalog(org, slug), do: Ritmica.Publication.PublicCache.catalog(org, slug)
+  defp scenario_catalog(org, slug), do: Publication.scenario_catalog(org, slug)
 
   def preview_availability(org, content, %{"view" => "groups"} = filters),
     do: group_week(org, nil, content, filters)
@@ -338,7 +336,7 @@ defmodule Ritmica.PublicBooking do
                  booking_content,
                  requests,
                  pass_id,
-                 service_accepts_pass?(org.id, requests)
+                 CustomerSchedule.service_accepts_pass?(org.id, requests)
                ),
              {:ok, _} <- group_selections(org, booking_content, requests),
              :ok <- individual_requests(org, booking_content, requests),
@@ -374,7 +372,7 @@ defmodule Ritmica.PublicBooking do
                Map.put(
                  contact,
                  :booking_journey,
-                 Ritmica.Publication.Funnel.booking_journey(attrs, page, version)
+                 Publication.booking_journey(attrs, page, version)
                ),
              contact = if(tracking, do: Map.put(contact, :attribution, tracking), else: contact),
              {:ok, ids} <-
@@ -388,7 +386,7 @@ defmodule Ritmica.PublicBooking do
                )
                |> booking_field_errors(content) do
           if receipt? && is_list(ids) do
-            {:ok, {:receipt, ids, Ritmica.Publication.BookingReceipt.visits(org.id, ids)}}
+            {:ok, CustomerSchedule.receipt(org.id, ids)}
           else
             {:ok, ids}
           end
@@ -405,7 +403,7 @@ defmodule Ritmica.PublicBooking do
         fn _, org, customer, content ->
           booking_content = booking_api_content(content, items)
 
-          with required = service_accepts_pass?(org.id, items),
+          with required = CustomerSchedule.service_accepts_pass?(org.id, items),
                true <- required or BookingOptions.pass_mode(content) != "standard",
                true <- :passes_and_gift_cards in org.enabled_blocks,
                :ok <- branches_allowed(content, items),
@@ -428,17 +426,7 @@ defmodule Ritmica.PublicBooking do
       slug,
       token,
       fn scope, org, customer, content ->
-        case Journal.own_history(scope, org.id, customer.id) do
-          {:ok, rows} ->
-            if is_list(content["branch_ids"]) and length(content["branch_ids"]) == 1 do
-              {:ok, Enum.filter(rows, &(&1.branch_id == hd(content["branch_ids"])))}
-            else
-              {:ok, rows}
-            end
-
-          error ->
-            error
-        end
+        CustomerSchedule.history(scope, org.id, customer.id, content["branch_ids"])
       end,
       allow_empty: true
     )
@@ -447,16 +435,8 @@ defmodule Ritmica.PublicBooking do
   def cancel(slug, token, key, booking, reason) do
     with {:ok, booking} <- id(booking) do
       own(slug, token, fn scope, org, customer, content ->
-        with %Booking{branch_id: branch_id} <-
-               Repo.one(
-                 from(b in Booking,
-                   where:
-                     b.organization_id == ^org.id and b.id == ^booking and
-                       b.customer_id in subquery(
-                         Ritmica.Customers.person_ids(org.id, customer.id)
-                       )
-                 )
-               ),
+        with %{branch_id: branch_id} <-
+               CustomerSchedule.own_selection(org.id, customer.id, booking),
              true <- BookingOptions.branch?(content, branch_id) do
           Bookings.cancel_own(scope, org.id, key, booking, reason)
         else
@@ -470,16 +450,8 @@ defmodule Ritmica.PublicBooking do
     with {:ok, booking} <- id(booking),
          {:ok, request} <- request(attrs) do
       own(slug, token, fn scope, org, customer, content ->
-        with %Booking{branch_id: source_branch} <-
-               Repo.one(
-                 from(b in Booking,
-                   where:
-                     b.organization_id == ^org.id and b.id == ^booking and
-                       b.customer_id in subquery(
-                         Ritmica.Customers.person_ids(org.id, customer.id)
-                       )
-                 )
-               ),
+        with %{branch_id: source_branch} <-
+               CustomerSchedule.own_selection(org.id, customer.id, booking),
              true <- BookingOptions.branch?(content, source_branch),
              :ok <- branches_allowed(content, [request]),
              :ok <- valid_reschedule(org, booking_api_content(content, [request]), [request]) do
@@ -495,18 +467,8 @@ defmodule Ritmica.PublicBooking do
     with {:ok, booking} <- id(booking) do
       own(slug, token, fn _, org, customer, content ->
         with {:ok, visit} <-
-               Access.found(
-                 Repo.one(
-                   from(b in Booking,
-                     where:
-                       b.organization_id == ^org.id and b.id == ^booking and
-                         b.customer_id in subquery(
-                           Ritmica.Customers.person_ids(org.id, customer.id)
-                         )
-                   )
-                 )
-               ),
-             {:ok, catalog} <- PublishedForm.catalog(org, content) do
+               Access.found(CustomerSchedule.own_selection(org.id, customer.id, booking)),
+             {:ok, catalog} <- Publication.published_catalog(org, content) do
           Publication.selection(org.id, catalog.offerings, %{
             "branch_id" => visit.branch_id,
             "service_id" => visit.service_id
@@ -519,7 +481,7 @@ defmodule Ritmica.PublicBooking do
   defp own(slug, token, fun, opts \\ []) do
     ClientLogin.with_flow(slug, token, fn flow, org, content ->
       if flow.authentication_method == :email or authorized?(flow, content) do
-        case Repo.get_by(Customer, organization_id: org.id, account_id: flow.account_id) do
+        case Ritmica.Customers.public_contact(org.id, flow.account_id) do
           nil -> if opts[:allow_empty], do: {:ok, []}, else: {:error, :not_found}
           customer -> fun.({:customer, flow.account_id}, org, customer, content)
         end
@@ -530,18 +492,13 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp with_context(slug, nil, fun) do
-    PublishedForm.with_version(slug, fn org, page, version -> fun.(nil, org, page, version) end)
+    Publication.with_version(slug, fn org, page, version -> fun.(nil, org, page, version) end)
   end
 
-  defp with_context(slug, token, fun), do: Session.with_version(slug, token, fun)
+  defp with_context(slug, token, fun), do: ClientLogin.with_version(slug, token, fun)
 
-  defp booking_field_errors(
-         {:error, %Ecto.Changeset{data: %Customer{}, errors: errors}},
-         %{"form_type" => form_type}
-       )
-       when form_type in ["classic", "custom"] do
-    {:error, {:invalid_fields, Keyword.keys(errors)}}
-  end
+  defp booking_field_errors(result, %{"form_type" => kind}) when kind in ["classic", "custom"],
+    do: Ritmica.Customers.public_errors(result)
 
   defp booking_field_errors(result, _), do: result
 
@@ -551,31 +508,6 @@ defmodule Ritmica.PublicBooking do
       else: content
   end
 
-  defp service_accepts_pass?(org, requests) do
-    import Ecto.Query
-    sessions = for %{session_id: id} <- requests, do: id
-    services = for %{service_id: id} <- requests, do: id
-
-    session_services =
-      from(s in ClassSession,
-        where: s.organization_id == ^org and s.id in ^sessions,
-        select: s.service_id
-      )
-
-    Repo.exists?(
-      from(s in Ritmica.Catalog.Service,
-        where:
-          s.organization_id == ^org and
-            (s.pass_required or
-               fragment(
-                 "coalesce(to_jsonb(?) -> 'payment_modes' @> '[\"pass\"]'::jsonb,false)",
-                 s
-               )) and
-            (s.id in ^services or s.id in subquery(session_services))
-      )
-    )
-  end
-
   defp group_selections(org, %{"form_type" => "custom"} = content, [%{session_id: _} | _] = items) do
     settings = BookingOptions.settings(content)
     ids = Enum.map(items, & &1.session_id)
@@ -583,22 +515,12 @@ defmodule Ritmica.PublicBooking do
     with true <- :group_classes in org.enabled_blocks,
          true <- length(items) <= settings["max_dates"] and length(ids) == length(Enum.uniq(ids)),
          {:ok, catalog} <- scenario_catalog(org.id, org.slug) do
-      import Ecto.Query
-
-      sessions =
-        Repo.all(
-          from(s in ClassSession,
-            join: series in Ritmica.Scheduling.Series,
-            on: series.id == s.series_id and series.kind == :group,
-            where: s.organization_id == ^org.id and s.id in ^ids
-          )
-        )
-
+      sessions = CustomerSchedule.group_rows(org.id, ids)
       by_id = Map.new(sessions, &{&1.id, &1})
 
       valid =
         Enum.all?(items, fn item ->
-          with %ClassSession{branch_id: branch} = session when branch == item.branch_id <-
+          with %{branch_id: branch} = session when branch == item.branch_id <-
                  by_id[item.session_id] do
             Map.get(item, :seats, 1) <= settings["max_seats"] and
               Enum.any?(
@@ -630,24 +552,11 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp group_selections(org, _, items) do
-    import Ecto.Query
     ids = items |> Enum.map(& &1[:session_id]) |> Enum.reject(&is_nil/1) |> Enum.uniq()
 
-    if ids == [] do
-      {:ok, items}
-    else
-      count =
-        Repo.aggregate(
-          from(s in ClassSession,
-            join: series in Ritmica.Scheduling.Series,
-            on: series.id == s.series_id and series.kind == :group,
-            where: s.organization_id == ^org.id and s.id in ^ids
-          ),
-          :count
-        )
-
-      if count == length(ids), do: {:ok, items}, else: {:error, :invalid_selection}
-    end
+    if ids == [] or CustomerSchedule.all_groups?(org.id, ids),
+      do: {:ok, items},
+      else: {:error, :invalid_selection}
   end
 
   defp valid_reschedule(org, %{"form_type" => "custom"} = content, [%{session_id: _}] = items) do
