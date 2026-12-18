@@ -51,28 +51,67 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       assert p.setup_step == :complete
       {:ok, party, _} = live(conn, "/operator/counterparties/#{p.counterparty_id}")
 
+      refute has_element?(party, "#counterparty-form")
+
+      assert has_element?(
+               party,
+               "#counterparty-drawer .detail-tabs [aria-current=page]",
+               "Основные данные"
+             )
+
+      party |> element("#edit-party") |> render_click()
+
       assert form(party, "#counterparty-form", %{"name" => ""}) |> render_submit() =~
                "Заполните поле"
 
       assert has_element?(party, "#counterparty-drawer [name=name][aria-invalid=true]")
+      refute has_element?(party, "#counterparty-form [name=country]")
 
-      form(party, "#counterparty-form", %{"owner_kind" => "legal_entity"}) |> render_change()
-
-      personal = %{
+      basic = %{
         "name" => "Анна",
-        "owner_kind" => "legal_entity",
-        "legal_name" => "ООО Студия",
         "director_last_name" => "Де Соуза",
         "director_first_name" => "Анна Мария"
       }
 
-      assert form(party, "#counterparty-form", personal) |> render_submit() =~ "Заполните поле"
+      form(party, "#counterparty-form", basic) |> render_submit()
+      assert_patch(party, "/operator/counterparties/#{p.counterparty_id}?tab=data")
+      assert has_element?(party, "#counterparty-drawer [data-toast-message]", "Сохранено.")
+      refute has_element?(party, "#counterparty-form")
+      assert has_element?(party, "#counterparty-drawer dd", "Де Соуза Анна Мария")
 
-      assert form(party, "#counterparty-form", Map.put(personal, "tax_id", "0123456789"))
-             |> render_submit() =~ "Сохранено"
+      party |> element("#counterparty-drawer-panel-tab-business") |> render_click()
+      party |> element("#edit-party") |> render_click()
+      refute has_element?(party, "#counterparty-drawer .detail-tabs")
+      form(party, "#counterparty-form", %{"owner_kind" => "legal_entity"}) |> render_change()
+      assert has_element?(party, "#counterparty-form [name=ogrn]")
+      assert has_element?(party, "#counterparty-form [name=kpp]")
+      refute has_element?(party, "#counterparty-form [name=ogrnip]")
+      refute has_element?(party, "#field-tax_regime [data-value=patent]")
+      refute has_element?(party, "#field-tax_regime [data-value=professional_income]")
 
+      business = %{"owner_kind" => "legal_entity", "legal_name" => "ООО Студия"}
+
+      assert form(party, "#counterparty-form", business) |> render_submit() =~ "Заполните поле"
+
+      invalid = Map.merge(business, %{"tax_id" => "0123456789", "ogrn" => "18"})
+
+      assert form(party, "#counterparty-form", invalid) |> render_submit() =~
+               "Введите 13 цифр ОГРН."
+
+      form(
+        party,
+        "#counterparty-form",
+        Map.merge(business, %{"tax_id" => "0123456789", "ogrn" => "1234567890123"})
+      )
+      |> render_submit()
+
+      assert_patch(party, "/operator/counterparties/#{p.counterparty_id}?tab=business")
+      assert has_element?(party, "#counterparty-drawer [data-toast-message]", "Сохранено.")
+
+      assert has_element?(party, "#counterparty-drawer dd", "ООО Студия")
+      refute has_element?(party, "#counterparty-form")
       {:ok, reopened, _} = live(conn, "/operator/counterparties/#{p.counterparty_id}")
-      assert has_element?(reopened, "[name=director_last_name][value='Де Соуза']")
+      assert has_element?(reopened, "#counterparty-drawer dd", "Де Соуза Анна Мария")
       refute has_element?(editor, "#operator-business-profile [name=mode]")
 
       assert {:error, :forbidden} =
@@ -149,13 +188,22 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     previous = Repo.get!(OwnerSetup, second).counterparty_id
     {:ok, directory, _} = live(conn, "/operator/counterparties")
     assert has_element?(directory, "#counterparty-#{id} td", "Первая")
-    assert has_element?(directory, "#counterparty-#{id} td", "Физлицо")
-    assert has_element?(directory, "#counterparty-#{id} td", "existing@example.test")
+    refute has_element?(directory, "#counterparty-#{id} td", "Физлицо")
+    refute has_element?(directory, "#counterparty-#{id} td", "existing@example.test")
+    assert has_element?(directory, "#view-counterparty-#{id}")
+    assert has_element?(directory, "#edit-counterparty-#{id}")
     assert has_element?(directory, "#open-counterparty-#{id}[href='#{party_path}']")
     directory |> element("#open-counterparty-#{id}") |> render_click()
     assert_patch(directory, party_path)
     party = directory
-    assert has_element?(party, "#counterparty-drawer .detail-tabs [aria-current=page]", "Данные")
+
+    assert has_element?(
+             party,
+             "#counterparty-drawer .detail-tabs [aria-current=page]",
+             "Основные данные"
+           )
+
+    refute has_element?(party, "#counterparty-form")
     assert has_element?(party, "#operator-counterparties")
     party |> element("#counterparty-drawer .detail-tabs a", "Организации") |> render_click()
     refute has_element?(party, "#counterparty-form")
@@ -248,7 +296,8 @@ defmodule Ritmica.OperatorBusinessProfileTest do
     {:ok, bookmark, _} = live(conn, "/operator/counterparties/#{selected.id}")
     refute has_element?(bookmark, "#open-counterparty-#{selected.id}")
     assert has_element?(bookmark, "#counterparty-drawer[data-return-focus-fallback='new-party']")
-    assert has_element?(bookmark, "#counterparty-form [name=name][value='#{selected.name}']")
+    assert has_element?(bookmark, "#counterparty-drawer dd", selected.name)
+    refute has_element?(bookmark, "#counterparty-form")
     bookmark |> element("#counterparty-drawer [data-group-close]") |> render_click()
     assert_patch(bookmark, "/operator/counterparties")
 
@@ -264,5 +313,123 @@ defmodule Ritmica.OperatorBusinessProfileTest do
                "#counterparty-drawer [data-group-close][href='/operator/counterparties']"
              )
     end
+  end
+
+  test "counterparty filters and explicit actions preserve directory context" do
+    op = operator()
+    conn = work_conn(op, "platform@example.test", "operator")
+    first = account("Иван Иванов")
+    other = account("Анна Соколова")
+
+    Repo.insert!(%Ritmica.Counterparties{
+      account_id: first.id,
+      owner_kind: "individual",
+      phone: "+7 (999) 111-22-33"
+    })
+
+    Repo.insert!(%Ritmica.Counterparties{account_id: other.id, owner_kind: "sole_trader"})
+
+    {:ok, org_id} =
+      OwnerSetup.provision(
+        op.id,
+        "filter-org",
+        %{
+          "mode" => "pro",
+          "name" => "Студия",
+          "owner_name" => "Владелец",
+          "email" => "filter-org@example.test"
+        },
+        "example-password-for-test"
+      )
+
+    {:ok, _} = Ritmica.Counterparties.assign_owner(op.id, org_id, first.id)
+
+    {:ok, directory, _} = live(conn, "/operator/counterparties")
+    assert has_element?(directory, "#operator-counterparties th", "Действия")
+    refute has_element?(directory, "#operator-counterparties th", "Статус")
+
+    directory
+    |> form("#counterparty-filters", %{"q" => "9991112233", "organization" => to_string(org_id)})
+    |> render_change()
+
+    list_path = assert_patch(directory)
+
+    assert URI.decode_query(URI.parse(list_path).query) == %{
+             "q" => "9991112233",
+             "organization" => to_string(org_id)
+           }
+
+    assert has_element?(directory, "#counterparty-#{first.id}")
+    refute has_element?(directory, "#counterparty-#{other.id}")
+
+    directory |> element("#view-counterparty-#{first.id}") |> render_click()
+
+    assert has_element?(
+             directory,
+             "#counterparty-drawer[data-return-focus=view-counterparty-#{first.id}]"
+           )
+
+    refute has_element?(directory, "#counterparty-form")
+    directory |> element("#counterparty-drawer [data-group-close]") |> render_click()
+    assert_patch(directory, list_path)
+
+    directory |> element("#edit-counterparty-#{first.id}") |> render_click()
+
+    assert has_element?(
+             directory,
+             "#counterparty-drawer[data-return-focus=edit-counterparty-#{first.id}]"
+           )
+
+    assert has_element?(directory, "#counterparty-form [name=phone]")
+    refute has_element?(directory, "#counterparty-drawer .detail-tabs")
+    directory |> form("#counterparty-form", %{"name" => "Несохранённое имя"}) |> render_change()
+    directory |> element("#counterparty-form a", "Отмена") |> render_click()
+    refute has_element?(directory, "#counterparty-form")
+    assert has_element?(directory, "#counterparty-drawer dd", "Иван Иванов")
+    directory |> element("#counterparty-drawer [data-group-close]") |> render_click()
+    assert_patch(directory, list_path)
+
+    directory
+    |> form("#counterparty-filters", %{"q" => "Соколова", "organization" => "unassigned"})
+    |> render_change()
+
+    assert has_element?(directory, "#counterparty-#{other.id}")
+    refute has_element?(directory, "#counterparty-#{first.id}")
+    directory |> element("#open-counterparty-#{other.id}") |> render_click()
+    directory |> element("#counterparty-drawer-panel-tab-business") |> render_click()
+    directory |> element("#edit-party") |> render_click()
+    assert has_element?(directory, "#counterparty-form [name=ogrnip]")
+    assert has_element?(directory, "#counterparty-form [name=tax_regime]")
+
+    directory
+    |> form("#counterparty-form", %{"tax_regime" => "professional_income"})
+    |> render_change()
+
+    refute has_element?(directory, "#counterparty-form [name=vat_mode]")
+
+    directory
+    |> form("#counterparty-form", %{
+      "owner_kind" => "sole_trader",
+      "tax_regime" => "professional_income",
+      "ogrnip" => "123456789012345",
+      "bank_bik" => "123456789"
+    })
+    |> render_submit()
+
+    refute has_element?(directory, "#counterparty-form")
+    assert has_element?(directory, "#counterparty-drawer dd", "123456789012345")
+    assert has_element?(directory, "#counterparty-bank-view dd", "123456789")
+
+    directory |> element("#counterparty-drawer-panel-tab-organizations") |> render_click()
+    directory |> element("#add-organization") |> render_click()
+
+    directory
+    |> form("#assign-organization", %{organization: to_string(org_id)})
+    |> render_submit()
+
+    assert has_element?(directory, "#counterparty-drawer .admin-row", "Студия")
+    refute has_element?(directory, "#counterparty-#{other.id}")
+    directory |> element("#counterparty-drawer [data-group-close]") |> render_click()
+    assert has_element?(directory, "p[role=status]", "По вашему запросу ничего не найдено.")
   end
 end

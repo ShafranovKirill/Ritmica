@@ -4,47 +4,9 @@ defmodule RitmicaWeb.OperatorLive do
   use Phoenix.LiveView, log: false
 
   alias Ritmica.{Counterparties, Identity, Organizations, Repo, SiteAddresses, Workplace}
-  alias RitmicaWeb.AdminFields
+  alias RitmicaWeb.{AdminFields, CounterpartyFields}
   import AdminFields, only: [field: 1]
   alias Ritmica.Organizations.{Onboarding, Organization}
-
-  attr(:values, :map, required: true)
-  attr(:errors, :map, required: true)
-  attr(:new, :boolean, default: false)
-  attr(:email, :string, default: nil)
-
-  defp party_form(assigns) do
-    ~H"""
-    <form id="counterparty-form" phx-change="change-party" phx-submit="save-party" class="work-card admin-card admin-stack" novalidate>
-      <h2>{gettext("Данные контрагента")}</h2>
-      <.field name="name" label={gettext("Имя в списке контрагентов")} value={@values["name"]} required error={@errors["name"]}/>
-      <.field :if={@new} name="email" type="email" label={gettext("Почта для входа")} required value={@values["email"]} error={@errors["address"] || @errors["email"] || @errors["owner_email"]}/>
-      <.field :if={@new} name="password" type="password" autocomplete="new-password" label={gettext("Начальный пароль (минимум 12 символов)")} required error={@errors["password"]}/>
-      <p :if={!@new}>{gettext("Почта для входа")} · {@email}</p>
-      <.field name="owner_kind" type="select" label={gettext("Статус контрагента")} required value={@values["owner_kind"]} error={@errors["owner_kind"]} options={counterparty_status_options()}/>
-      <div class="staff-editor-fields">
-        <.field :for={{key,label} <- [{"director_last_name",gettext("Фамилия")},{"director_first_name",gettext("Имя")},{"director_patronymic",gettext("Отчество")},{"phone",gettext("Личный телефон")},{"country",gettext("Страна")},{"tax_id",gettext("ИНН")}]} name={key} label={label} type={if key == "phone",do: "tel",else: "text"} value={@values[key]} required={key == "tax_id" && @values["owner_kind"] == "legal_entity"} error={@errors[key]}/>
-      </div>
-      <.field :if={@values["owner_kind"] == "legal_entity"} name="legal_name" label={gettext("Название юридического лица")} required value={@values["legal_name"]} error={@errors["legal_name"]}/>
-      <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-    </form>
-    """
-  end
-
-  defp counterparty_status_options do
-    [
-      {gettext("Физлицо"), "individual"},
-      {gettext("Самозанятый"), "self_employed"},
-      {gettext("ИП"), "sole_trader"},
-      {gettext("Юрлицо"), "legal_entity"}
-    ]
-  end
-
-  defp counterparty_status(kind) do
-    Enum.find_value(counterparty_status_options(), "—", fn {label, value} ->
-      if value == kind, do: label
-    end)
-  end
 
   attr(:title, :string, required: true)
   attr(:path, :string, required: true)
@@ -160,8 +122,10 @@ defmodule RitmicaWeb.OperatorLive do
     command(event, params, socket)
   end
 
-  defp command("change-party", params, socket),
-    do: {:noreply, assign(socket, values: Map.drop(params, ["password", "_target"]))}
+  defp command("change-party", params, socket) do
+    values = CounterpartyFields.update_draft(socket.assigns.values, params)
+    {:noreply, assign(socket, values: values)}
+  end
 
   defp command(
          "save-party",
@@ -182,12 +146,25 @@ defmodule RitmicaWeb.OperatorLive do
          "save-party",
          params,
          %{assigns: %{live_action: :counterparty, actor: actor, data: data}} = socket
-       ),
-       do:
-         outcome(
-           assign(socket, values: params),
-           Counterparties.update(actor, data.party.id, params)
-         )
+       ) do
+    case Counterparties.update(actor, data.party.id, params) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Сохранено."))
+         |> push_patch(
+           to:
+             counterparty_path(
+               data.party.id,
+               socket.assigns.params,
+               counterparty_tab_params(socket.assigns.params)
+             )
+         )}
+
+      error ->
+        outcome(assign(socket, values: params), error)
+    end
+  end
 
   defp command(
          event,
@@ -269,6 +246,15 @@ defmodule RitmicaWeb.OperatorLive do
        when is_binary(term) do
     query = if term == "", do: %{}, else: %{q: String.slice(term, 0, 160)}
     {:noreply, push_patch(socket, to: with_query("/operator", query), replace: true)}
+  end
+
+  defp command(
+         "filter-counterparties",
+         params,
+         %{assigns: %{live_action: :counterparties}} = socket
+       ) do
+    {:noreply,
+     push_patch(socket, to: counterparties_path(Map.drop(params, ["page"])), replace: true)}
   end
 
   defp command("validate-draft", params, %{assigns: %{data: %{draft: draft}}} = socket) do
@@ -672,25 +658,38 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp load(actor, :counterparties, params) do
-    with {:ok, page} <- Counterparties.directory_page(actor, params["page"]),
-         do: {:ok, %{parties: page.rows, page: page, values: %{"owner_kind" => "individual"}}}
+    filters = counterparty_filters(params)
+
+    with {:ok, page} <- Counterparties.directory_page(actor, params["page"], filters),
+         {:ok, orgs} <- Counterparties.organization_options(actor) do
+      {:ok,
+       %{
+         parties: page.rows,
+         page: page,
+         filter_orgs: orgs,
+         filters: filters,
+         values: %{"owner_kind" => "individual"}
+       }}
+    end
   end
 
   defp load(actor, :counterparty, %{"id" => raw} = params) do
     with {:ok, id} <- id_param(raw),
          {:ok, party} <- Counterparties.lookup(actor, id),
-         {:ok, orgs} <- Organizations.operator_registry(actor),
          {:ok, directory} <- load(actor, :counterparties, params) do
       values =
         Map.new(Ritmica.Counterparties.__schema__(:fields), fn key ->
           {Atom.to_string(key), Map.fetch!(party.profile, key)}
         end)
 
+      tab = counterparty_tab(params)
+
       {:ok,
        Map.merge(directory, %{
          party: party,
-         tab: if(params["tab"] == "organizations", do: "organizations", else: "data"),
-         orgs: unassigned(orgs, party.organizations),
+         tab: tab,
+         editing: tab != "organizations" && params["edit"] == "1",
+         orgs: unassigned(directory.filter_orgs, party.organizations),
          values: Map.put(values, "name", party.name)
        })}
     end
@@ -918,20 +917,64 @@ defmodule RitmicaWeb.OperatorLive do
   end
 
   defp counterparties_path(params, query \\ %{}) do
-    with_query("/operator/counterparties", Map.merge(counterparties_page_params(params), query))
+    with_query("/operator/counterparties", Map.merge(counterparties_list_params(params), query))
   end
 
   defp counterparty_path(id, params, query \\ %{}) do
+    origin = if params["from"] in ~w(edit view), do: %{"from" => params["from"]}, else: %{}
+
     with_query(
       "/operator/counterparties/#{id}",
-      Map.merge(counterparties_page_params(params), query)
+      params |> counterparties_list_params() |> Map.merge(origin) |> Map.merge(query)
     )
   end
 
-  defp counterparties_page_params(params) do
+  defp counterparty_tab(params) do
+    if params["tab"] in ~w(business organizations), do: params["tab"], else: "data"
+  end
+
+  defp counterparty_trigger(id, params) do
+    action = if params["from"] in ~w(edit view), do: params["from"], else: "open"
+    "#{action}-counterparty-#{id}"
+  end
+
+  defp counterparty_tabs(data) do
+    tabs = [
+      {"data", gettext("Основные данные")},
+      {"business", gettext("Бизнес-реквизиты")},
+      {"organizations", gettext("Организации")}
+    ]
+
+    if data.editing, do: [List.keyfind(tabs, data.tab, 0)], else: tabs
+  end
+
+  defp counterparty_tab_params(params), do: %{"tab" => counterparty_tab(params)}
+
+  defp counterparty_filters(params) do
+    organization =
+      case params["organization"] do
+        "unassigned" ->
+          "unassigned"
+
+        raw ->
+          case id_param(raw) do
+            {:ok, id} -> to_string(id)
+            _ -> ""
+          end
+      end
+
+    %{"q" => search_term(params), "organization" => organization}
+  end
+
+  defp counterparties_list_params(params) do
+    filters =
+      params
+      |> counterparty_filters()
+      |> Map.reject(fn {_, value} -> value == "" end)
+
     case Ritmica.ListPage.number(params["page"]) do
-      1 -> %{}
-      page -> %{"page" => page}
+      1 -> filters
+      page -> Map.put(filters, "page", page)
     end
   end
 

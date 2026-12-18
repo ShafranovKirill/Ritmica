@@ -53,6 +53,9 @@ a.table-entity-link:is(:hover, :focus-visible) { text-decoration-color: currentC
 :is(#crm-directory, #operator-counterparties) tbody tr { position: relative; }
 :is(#crm-directory, #operator-counterparties) .table-entity-link { font-weight: 600; }
 :is(#crm-directory, #operator-counterparties) .table-entity-link::after { content: ""; position: absolute; inset: 0; }
+#operator-counterparties .table-action { position: relative; }
+#operator-counterparties .counterparty-actions { width: 7rem; }
+#operator-counterparties .admin-actions { gap: .4rem; justify-content: flex-end; }
 .cursor-pagination:has(> nav:empty), .cursor-pagination:empty { display: none; }
 .table-pagination .table-page-list {
   display: flex;

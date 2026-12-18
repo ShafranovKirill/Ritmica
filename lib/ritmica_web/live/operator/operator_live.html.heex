@@ -43,54 +43,77 @@
     </p>
 
     <section :if={@live_action in [:counterparties, :counterparty] && @data} class="admin-stack">
+      <RitmicaWeb.FilterBar.form id="counterparty-filters" role="search" phx-change="filter-counterparties" phx-submit="filter-counterparties">
+        <.field name="q" label={gettext("Поиск по имени или телефону")} type="search" value={@data.filters["q"]} phx-debounce="300" />
+        <RitmicaWeb.FilterBar.select id="counterparty-organization-filter" name="organization" label={gettext("Организация")}
+          value={@data.filters["organization"]}
+          options={[{gettext("Все организации"),""}, {gettext("Без организации"),"unassigned"} | Enum.map(@data.filter_orgs,&{&1.name,to_string(&1.id)})]}/>
+        <.link :if={@data.filters["q"] != "" || @data.filters["organization"] != ""} patch="/operator/counterparties" class="work-button work-outline">{gettext("Сбросить")}</.link>
+      </RitmicaWeb.FilterBar.form>
       <SaladUI.Card.card class="work-card ops-table" aria-label={gettext("Контрагенты")} role="region">
-        <p :if={@data.parties == []} class="work-empty">{gettext("Пока нет контрагентов.")}</p>
+        <p :if={@data.parties == []} class="work-empty" role="status">{if @data.filters["q"] == "" && @data.filters["organization"] == "", do: gettext("Пока нет контрагентов."), else: gettext("По вашему запросу ничего не найдено.")}</p>
         <RitmicaWeb.DataTable.table :if={@data.parties != []} id="operator-counterparties">
           <SaladUI.Table.table_header>
             <SaladUI.Table.table_row>
               <SaladUI.Table.table_head>{gettext("Контрагент")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Статус")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Почта")}</SaladUI.Table.table_head>
               <SaladUI.Table.table_head>{gettext("Организации")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head class="counterparty-actions">{gettext("Действия")}</SaladUI.Table.table_head>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_header>
           <SaladUI.Table.table_body>
             <SaladUI.Table.table_row :for={party <- @data.parties} id={"counterparty-#{party.id}"}>
               <SaladUI.Table.table_cell data-label={gettext("Контрагент")}>
-                <.link id={"open-counterparty-#{party.id}"} patch={counterparty_path(party.id, @params)}
+                <.link id={"open-counterparty-#{party.id}"} patch={counterparty_path(party.id, Map.delete(@params,"from"))}
                   aria-haspopup="dialog" class="table-entity-link">{party.name}</.link>
               </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Статус")}>{counterparty_status(party.profile.owner_kind)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Почта")}>{party.email || "—"}</SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Организации")}>
-                {if party.organizations == [], do: "—", else: Enum.map_join(party.organizations, ", ", & &1.name)}
+                {if party.organizations == [], do: gettext("Не назначены"), else: Enum.map_join(party.organizations, ", ", & &1.name)}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Действия")} class="counterparty-actions">
+                <div class="admin-actions">
+                  <RitmicaWeb.DataTable.action id={"view-counterparty-#{party.id}"} icon="eye" label={gettext("Открыть карточку «%{name}»", name: party.name)}
+                    patch={counterparty_path(party.id,@params,%{"from"=>"view"})} aria-haspopup="dialog" />
+                  <RitmicaWeb.DataTable.action id={"edit-counterparty-#{party.id}"} icon="pencil" label={gettext("Изменить «%{name}»", name: party.name)}
+                    patch={counterparty_path(party.id,@params,%{"edit"=>"1","from"=>"edit"})} aria-haspopup="dialog" />
+                </div>
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
-        <RitmicaWeb.Pagination.bounded id="operator-parties-pages" result={@data.page} first="/operator/counterparties" />
+        <RitmicaWeb.Pagination.bounded id="operator-parties-pages" result={@data.page} first={counterparties_path(Map.delete(@params,"page"))} />
       </SaladUI.Card.card>
       <RitmicaWeb.AdminFields.create_dialog :if={@live_action == :counterparties && @params["new"] == "1"} id="new-party-dialog"
         trigger="new-party" close_path={counterparties_path(@params)} title={gettext("Создать контрагента")}>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-        <.party_form new values={@values} errors={@errors} />
+        <CounterpartyFields.form new values={@values} errors={@errors} />
       </RitmicaWeb.AdminFields.create_dialog>
     </section>
     <%= if @live_action == :counterparty && @data do %>
       <% party = @data.party %>
       <RitmicaWeb.EntityDrawer.drawer id="counterparty-drawer"
-        trigger={"open-counterparty-#{party.id}"} fallback_trigger="new-party"
+        trigger={counterparty_trigger(party.id,@params)} fallback_trigger="new-party"
         title={party.name} caption={gettext("Контрагент")}
         actor={@actor} token={@work_token} target={nil}
         close={counterparties_path(@params)}
-        tab={@data.tab} tabs={[{"data", gettext("Данные")}, {"organizations", gettext("Организации")}]}
+        focus_when={if @data.editing, do: "edit", else: "view"}
+        tab={@data.tab} tabs={counterparty_tabs(@data)}
         path={fn tab -> counterparty_path(party.id, @params, %{"tab" => tab}) end}>
+        <:summary>
+          <p class="work-hint">{CounterpartyFields.status(party.profile.owner_kind)}</p>
+          <p :if={!Counterparties.requisites_complete?(party.profile)} class="work-hint">{gettext("Реквизиты не заполнены полностью")}</p>
+        </:summary>
+        <:actions :if={@data.tab != "organizations" && !@data.editing}>
+          <.link id="edit-party" patch={counterparty_path(party.id, @params, %{"tab" => @data.tab, "edit" => "1"})}
+            class="work-button work-outline">{gettext("Изменить")}</.link>
+        </:actions>
         <:actions :if={@data.tab == "organizations"}>
           <.link id="add-organization" patch={counterparty_path(party.id, @params, %{"tab" => "organizations", "add" => "1"})}
             aria-haspopup="dialog" class="work-button work-primary">{gettext("Добавить организацию")}</.link>
         </:actions>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-        <.party_form :if={@data.tab == "data"} values={@values} errors={@errors} email={party.email} />
+        <CounterpartyFields.form :if={@data.editing} section={@data.tab} values={@values} errors={@errors}
+          cancel={counterparty_path(party.id,@params,counterparty_tab_params(@params))}/>
+        <CounterpartyFields.details :if={!@data.editing && @data.tab != "organizations"} section={@data.tab} party={party}/>
         <SaladUI.Card.card :if={@data.tab == "organizations"} class="work-card admin-card admin-stack">
           <h2>{gettext("Организации контрагента")}</h2>
           <p :if={party.organizations == []} class="work-hint">{gettext("Организации пока не назначены.")}</p>

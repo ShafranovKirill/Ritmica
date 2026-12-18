@@ -121,8 +121,10 @@
   .data-table:not(.group-schedule-table) td:has(> .table-action:only-child):last-child,
   .data-table .row-actions { justify-self: end; }
   .data-table:not(.group-schedule-table) tbody td[data-label]:has(> .work-badge:only-child)::before { display: none; }
-  #operator-counterparties tbody tr > :first-child { grid-column: 1; }
-  #operator-counterparties tbody tr > :nth-child(3) { grid-column: 1 / -1; }
+  #operator-counterparties tbody tr > :first-child { grid-column: 1; grid-row: 1; }
+  #operator-counterparties tbody tr > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  #operator-counterparties tbody tr > .counterparty-actions { grid-column: 2; grid-row: 1; width: auto; }
+  #operator-counterparties tbody tr > .counterparty-actions::before { display: none; }
   .data-table tbody tr > td.finance-number:last-child { font-weight: 600; }
   .data-table tfoot { margin-top: .6rem; font-weight: 600; }
   .ops-clients .data-table tbody tr { grid-template-areas: "client phone" "branch staff"; }
