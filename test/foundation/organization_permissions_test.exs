@@ -201,7 +201,9 @@ defmodule Ritmica.OrganizationPermissionsTest do
     set(s, %{"network_reports" => true})
     overview = path <> "overview?branch=#{s.a}"
 
-    assert {:error, {:live_redirect, %{to: ^overview}}} =
+    journal = RitmicaWeb.JournalPaths.journal_path(s.org, s.a, %{})
+
+    assert {:error, {:live_redirect, %{to: ^journal}}} =
              live(conn, RitmicaWeb.StudioLive.network_path(s.org, s.a))
 
     {:ok, view, _} = live(conn, overview)

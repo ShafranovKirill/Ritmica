@@ -112,7 +112,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
        clients ++ growth_links(crm, org.id, bid) ++ notifications},
       {"clipboard-list", gettext("Услуги"),
        if(branch && Ritmica.Permissions.available?(org, :edit_branch),
-         do: ServiceNavigation.links(org, branch),
+         do:
+           ServiceNavigation.links(org, branch) ++
+             current_shared_catalog(org, bid, assigns.section),
          else: shared_catalog(org, bid)
        )},
       {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
@@ -211,6 +213,12 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
         allowed,
         do: {key, label, NetworkWorkspace.path(org.id, section, bid)}
   end
+
+  defp current_shared_catalog(org, bid, section)
+       when section in [:network_services, :network_service_categories],
+       do: shared_catalog(org, bid)
+
+  defp current_shared_catalog(_, _, _), do: []
 
   def shared_catalog(org, bid) do
     if Ritmica.Permissions.available?(org, :network_catalog),

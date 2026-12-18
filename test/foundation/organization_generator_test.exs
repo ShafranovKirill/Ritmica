@@ -25,8 +25,17 @@ defmodule Ritmica.OrganizationGeneratorTest do
     assert before == Enum.map(files, &File.read!/1)
     assert_raise ArgumentError, fn -> OrganizationVersions.history!(files ++ [file, file]) end
 
+    previous_version = n - 1
+
+    previous_file =
+      Enum.find(files, fn path ->
+        File.read!(path) =~ "CREATE FUNCTION platform.apply_studio_v#{previous_version}("
+      end)
+
+    assert previous_file
+
     assert_raise ArgumentError, fn ->
-      OrganizationVersions.history!(Enum.drop(files, -1) ++ [file])
+      OrganizationVersions.history!(List.delete(files, previous_file) ++ [file])
     end
   end
 
