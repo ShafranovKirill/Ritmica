@@ -2,6 +2,7 @@ defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Permissions}
   alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
+  alias RitmicaWeb.WorkplaceSidebar.SidebarSections
 
   def entry_path(actor, organizations) do
     case Enum.find(organizations, &Map.get(&1, :setup_pending)) ||
@@ -43,11 +44,9 @@ defmodule RitmicaWeb.WorkplaceScope do
     end
   end
 
-  defp owner_entry_path(actor, %{id: id} = network) do
+  defp owner_entry_path(actor, %{id: id} = org) do
     case Organizations.list_branches(actor, id) do
-      {:ok, [branch]} -> JournalPaths.journal_path(id, branch.id, %{})
-      {:ok, []} -> "/admin/organizations/#{id}"
-      {:ok, [branch | _]} -> NetworkWorkspace.landing(network, branch.id)
+      {:ok, [branch | _]} -> branch_entry_path(org, branch.id)
       _ -> "/admin/organizations/#{id}"
     end
   end
@@ -70,7 +69,7 @@ defmodule RitmicaWeb.WorkplaceScope do
   end
 
   def organization_entry_path(actor, org_id) do
-    with {:ok, [%{id: branch}]} <- Organizations.list_branches(actor, org_id),
+    with {:ok, [%{id: branch} | _]} <- Organizations.list_branches(actor, org_id),
          {:ok, organizations} <- Organizations.list_for_account(actor),
          org when not is_nil(org) <- Enum.find(organizations, &(&1.id == org_id)),
          path when is_binary(path) <- branch_entry_path(org, branch) do
@@ -82,7 +81,7 @@ defmodule RitmicaWeb.WorkplaceScope do
 
   def branch_entry_path(org, branch_id, context \\ %{}) do
     cond do
-      not Permissions.own_only?(org) or Permissions.available?(org, :journal) ->
+      Permissions.available?(org, :journal) ->
         JournalPaths.journal_path(
           org.id,
           branch_id,
@@ -99,8 +98,24 @@ defmodule RitmicaWeb.WorkplaceScope do
         OperationsLive.path(org.id, :clients, branch_id)
 
       true ->
-        nil
+        other_branch_entry_path(org, branch_id)
     end
+  end
+
+  defp other_branch_entry_path(org, branch_id) do
+    SidebarSections.nav_groups(%{
+      organization: org,
+      branch: %{id: branch_id},
+      section: nil,
+      report_params: %{}
+    })
+    |> Enum.find_value(fn {_, _, links} ->
+      Enum.find_value(links, fn
+        # The overview's visit metrics require journal access.
+        {:day_overview, _, _} -> nil
+        {_, _, path} -> path
+      end)
+    end)
   end
 
   def context(socket, raw_org) do

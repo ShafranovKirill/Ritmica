@@ -151,10 +151,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             </button>
             <.link :for={{org, branches} <- @choices.others}
               navigate={organization_target(org, branches)} data-visit-exit class="work-nav-item"
-              data-network-path={if org.role == :owner, do: NetworkWorkspace.landing(org, nil)}
-              data-workspace-network={if org.role == :owner && length(branches) > 1, do: org.id}
-              data-workspace-organization={org.id}
-              data-branch-ids={Enum.map_join(branches, " ", & &1.id)}>
+              data-workspace-branch-paths={if length(branches) > 1, do: organization_branch_paths(org, branches)}
+              data-workspace-default-path={if length(branches) > 1, do: organization_target(org, branches)}
+              data-workspace-organization={org.id}>
               <span>{org.name}</span>
             </.link>
           </nav>
@@ -372,16 +371,21 @@ defmodule RitmicaWeb.WorkplaceSidebar do
     %{branches: Map.get(branches, current.id, []), others: others}
   end
 
-  defp organization_target(org, [branch]),
+  defp organization_target(org, [branch | _]),
     do: WorkplaceScope.branch_entry_path(org, branch.id) || "/admin/organizations/#{org.id}"
-
-  defp organization_target(%{role: :owner} = org, [branch | _]),
-    do: NetworkWorkspace.landing(org, branch.id)
 
   defp organization_target(%{role: :owner} = org, []),
     do: NetworkWorkspace.landing(org, nil)
 
-  defp organization_target(org, [branch | _]), do: organization_target(org, [branch])
+  defp organization_branch_paths(org, branches) do
+    paths =
+      for branch <- branches,
+          path = WorkplaceScope.branch_entry_path(org, branch.id),
+          into: %{},
+          do: {branch.id, path}
+
+    Jason.encode!(paths)
+  end
 
   defp account_footer(assigns) do
     assigns =

@@ -140,6 +140,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     picker = "/admin/organizations/#{org}"
     assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "#{picker}/network")
     assert {:ok, _, html} = live(conn, picker)
     assert html =~ "Для вашей роли не открыт ни один рабочий раздел"
   end

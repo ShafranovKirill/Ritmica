@@ -231,12 +231,10 @@ export const workspaceSwitcher = {
       }
     }
 
-    for (const link of this.el.querySelectorAll("[data-workspace-network]")) {
-      const url = new URL(link.dataset.networkPath, location.origin);
-      const last = sessionStorage.getItem(key(link.dataset.workspaceNetwork));
-      const allowed = link.dataset.branchIds.split(" ");
-      url.searchParams.set("branch", allowed.includes(last) ? last : allowed[0]);
-      link.href = url.pathname + url.search;
+    for (const link of this.el.querySelectorAll("[data-workspace-branch-paths]")) {
+      const last = sessionStorage.getItem(key(link.dataset.workspaceOrganization));
+      const paths = JSON.parse(link.dataset.workspaceBranchPaths);
+      link.href = Object.hasOwn(paths, last) ? paths[last] : link.dataset.workspaceDefaultPath;
     }
   },
 

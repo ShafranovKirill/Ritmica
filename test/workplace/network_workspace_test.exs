@@ -184,9 +184,11 @@ defmodule Ritmica.NetworkWorkspaceTest do
              "main a[href='#{JournalPaths.journal_path(b_id, b.branch.id, %{})}']"
            )
 
-    assert {:error, {_, %{to: ^directory}}} = live(conn, StudioLive.network_path(b_id, nil))
+    assert {:error, {_, %{to: ^other_journal}}} = live(conn, StudioLive.network_path(b_id, nil))
 
-    assert {:error, {_, %{to: ^directory}}} =
+    fallback = NetworkWorkspace.path(b_id, :branches, b.branch.id)
+
+    assert {:error, {_, %{to: ^fallback}}} =
              live(conn, NetworkWorkspace.path(b_id, :overview, nil))
 
     assert {:ok, denied, _} = live(conn, FinanceLive.catalog_path(b_id, "pass", nil))

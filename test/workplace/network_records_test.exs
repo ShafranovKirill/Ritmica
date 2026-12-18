@@ -206,6 +206,17 @@ defmodule Ritmica.NetworkRecordsTest do
     assert has_element?(customers, "#network-customers-#{east.id}", "East")
     refute has_element?(customers, "#network-customers-#{foreign.id}")
 
+    {:ok, legacy, _} = live(conn, NetworkWorkspace.path(org, :customers, nil, filters))
+    assert has_element?(legacy, "#network-register-count", "2")
+    assert has_element?(legacy, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
+    assert has_element?(legacy, "#work-sidebar-nav a[href$='/branches/#{s.branch.id}/journal']")
+    customers_path = NetworkWorkspace.path(org, :customers, s.branch.id)
+    assert has_element?(legacy, "#work-sidebar-nav a[href='#{customers_path}']")
+
+    {:ok, from_east, _} = live(conn, NetworkWorkspace.path(org, :customers, second.id, filters))
+    assert has_element?(from_east, "#network-register-count", "2")
+    assert has_element?(from_east, "#workplace-sidebar[data-workspace-branch='#{second.id}']")
+
     {:ok, card, _} =
       customers
       |> element("#network-customers-#{east.id} .network-register-customer a", east.name)

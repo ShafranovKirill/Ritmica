@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkplaceController do
   use Phoenix.Controller, formats: [:html]
 
   alias Ritmica.{DataExchange, Identity, NetworkRecords, Workplace}
-  alias RitmicaWeb.{WorkplaceAuth, WorkplaceLayout, WorkplaceScope}
+  alias RitmicaWeb.{NetworkWorkspace, WorkplaceAuth, WorkplaceLayout, WorkplaceScope}
 
   def language(conn, %{"locale" => locale} = params) when locale in ["ru", "en"] do
     prefix = WorkplaceAuth.prefix(purpose(conn))
@@ -192,41 +192,36 @@ defmodule RitmicaWeb.WorkplaceController do
     end
   end
 
-  defp operator_destination(org, _visit, %{"section" => section})
-       when section in ["team", "services"],
-       do: RitmicaWeb.NetworkWorkspace.path(org, section, nil)
-
-  defp operator_destination(org, visit, %{"section" => section} = params)
-       when section in ["journal", "schedule", "branch", "master_profile"] do
+  defp operator_destination(org, visit, params) do
     with {:ok, %{account_id: actor}} <- Workplace.authenticate(visit, "staff"),
-         {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org),
-         %{} = branch <-
-           if(params["branch"],
-             do: Enum.find(branches, &(to_string(&1.id) == params["branch"])),
-             else: Enum.find(branches, & &1.default)
-           ) do
-      case section do
-        "journal" ->
-          RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
-
-        "schedule" ->
-          "/admin/organizations/#{org}/branches/#{branch.id}/work-schedule"
-
-        "branch" ->
-          RitmicaWeb.StudioLive.path(org, "branches", branch.id)
-
-        "master_profile" ->
-          case Ritmica.Catalog.list_performers(actor, org) do
-            {:ok, [person]} -> "/admin/organizations/#{org}/network/team/#{person.id}"
-            _ -> RitmicaWeb.NetworkWorkspace.path(org, :team, branch.id)
-          end
-      end
+         {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org) do
+      branch = NetworkWorkspace.source(branches, params["branch"])
+      operator_section(org, actor, branch, params["section"])
     else
       _ -> "/admin/organizations/#{org}/network"
     end
   end
 
-  defp operator_destination(org, _, _), do: "/admin/organizations/#{org}/network"
+  defp operator_section(org, _, branch, section) when section in ["team", "services"],
+    do: NetworkWorkspace.path(org, section, branch && branch.id)
+
+  defp operator_section(org, _, nil, _), do: "/admin/organizations/#{org}/network"
+
+  defp operator_section(org, _, branch, "schedule"),
+    do: "/admin/organizations/#{org}/branches/#{branch.id}/work-schedule"
+
+  defp operator_section(org, _, branch, "branch"),
+    do: RitmicaWeb.StudioLive.path(org, "branches", branch.id)
+
+  defp operator_section(org, actor, branch, "master_profile") do
+    case Ritmica.Catalog.list_performers(actor, org) do
+      {:ok, [person]} -> NetworkWorkspace.path(org, "team/#{person.id}", branch.id)
+      _ -> NetworkWorkspace.path(org, :team, branch.id)
+    end
+  end
+
+  defp operator_section(org, _, branch, _),
+    do: RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
 
   def leave_organization(conn, _), do: conn |> end_visit() |> redirect(to: "/operator")
 

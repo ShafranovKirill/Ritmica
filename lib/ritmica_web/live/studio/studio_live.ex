@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Access, Organizations}
-  alias RitmicaWeb.NetworkWorkspace
+  alias RitmicaWeb.{NetworkWorkspace, WorkplaceScope}
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
   @network_sections %{
@@ -195,11 +195,18 @@ defmodule RitmicaWeb.StudioLive do
 
   defp enter(%{assigns: %{live_action: :network_entry, params: params}} = socket, data) do
     branch = NetworkWorkspace.return_context(data.branch, params)
+    entry = data.branch && WorkplaceScope.branch_entry_path(data.org, data.branch.id, params)
 
     target =
       cond do
         params["add_branch"] == "1" && data.org.mode != :master ->
           NetworkWorkspace.path(data.org.id, :branches, branch, %{"add_branch" => "1"})
+
+        entry ->
+          entry
+
+        data.branch ->
+          "/admin/organizations/#{data.org.id}"
 
         true ->
           NetworkWorkspace.landing(data.org, branch)
@@ -330,11 +337,7 @@ defmodule RitmicaWeb.StudioLive do
   defp directory_scope(_), do: :member
 
   def allowed_section?(org, "branches", :network_entry),
-    do:
-      org.role == :owner || Ritmica.Permissions.available?(org, :network_catalog) ||
-        NetworkWorkspace.reports?(org) || Ritmica.Permissions.available?(org, :network_customers) ||
-        Ritmica.Permissions.available?(org, :network_records) ||
-        allowed_section?(org, :settings_index, :settings)
+    do: Ritmica.Permissions.available?(org, :member)
 
   def allowed_section?(org, :settings_index, _),
     do: RitmicaWeb.BranchSettingsNavigation.groups(org, nil) != []

@@ -43,6 +43,8 @@ defmodule RitmicaWeb.NetworkWorkspace do
     if query == %{}, do: base, else: base <> "?" <> Plug.Conn.Query.encode(query)
   end
 
+  def source(branches, nil), do: List.first(branches)
+
   def source(branches, raw) do
     with {:ok, id} <- WorkplaceScope.id_param(raw) do
       Enum.find(branches, &(&1.id == id))

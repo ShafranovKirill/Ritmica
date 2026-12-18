@@ -148,6 +148,8 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   test "platform visit is limited to one organization and the lifetime of the operator login" do
     s = studio("operator-visit")
+    second_branch = add_branch(s)
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
     other = studio("outside-visit")
     path = "/operator/organizations/#{s.org.id}/enter"
     assert redirected_to(post(build_conn(), path)) == "/operator/sign-in"
@@ -155,13 +157,18 @@ defmodule Ritmica.WorkplaceAccessTest do
     parent = Plug.Conn.get_session(conn, "workplace_operator")
     entered = post(conn, path)
     token = Plug.Conn.get_session(entered, "workplace_staff")
-    assert redirected_to(entered) == "/admin/organizations/#{s.org.id}/network"
+
+    assert redirected_to(entered) ==
+             "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
+
     assert {:ok, %{account_id: actor}} = Workplace.authenticate(token, "staff")
     assert {:ok, [%{id: id}]} = Organizations.list_for_account(actor)
     assert id == s.org.id
     assert {:ok, _} = Ritmica.Access.authorize(actor, id, :manage)
     assert {:error, :forbidden} = Ritmica.Access.authorize(actor, other.org.id, :manage)
     assert Workplace.audit_actor(actor) == s.operator.id
+    assert {:ok, journal, _} = live(recycle(entered), redirected_to(entered))
+    assert has_element?(journal, "#work-journal")
     {:ok, view, _} = live(recycle(entered), "/admin/organizations/#{id}/network/branches")
     assert has_element?(view, "#work-branch-menu form[action='/operator/return'] button")
 
@@ -171,13 +178,49 @@ defmodule Ritmica.WorkplaceAccessTest do
              s.branch.name
            )
 
-    assert length(Organizations.workplace_branches(actor)) == 1
+    assert length(Organizations.workplace_branches(actor)) == 2
 
     assert redirected_to(post(recycle(entered), "/operator/return")) == "/operator"
     assert {:error, :unauthenticated} = Workplace.authenticate(token, "staff")
+
+    shortcut =
+      post(conn, path, %{"section" => "services", "branch" => to_string(second_branch.id)})
+
+    assert redirected_to(shortcut) ==
+             RitmicaWeb.NetworkWorkspace.path(id, :services, second_branch.id)
+
+    post(recycle(shortcut), "/operator/return")
     assert {:ok, second} = Workplace.enter_organization(parent, id)
     Workplace.revoke(parent)
     assert {:error, :unauthenticated} = Workplace.authenticate(second, "staff")
+  end
+
+  test "an administrator without a journal enters the remaining available working section" do
+    s = studio("entry-without-journal")
+    admin = account("Reports administrator")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"journal" => false, "schedule" => false, "customers" => false},
+               :any
+             )
+
+    conn = staff_conn(admin, "reports-entry@example.test")
+    path = RitmicaWeb.ReportWorkspace.path(s.org.id, :branch_report, s.branch.id)
+    assert {:error, {:live_redirect, %{to: ^path}}} = live(conn, "/admin")
+
+    assert {:error, {:live_redirect, %{to: ^path}}} =
+             live(conn, "/admin/organizations/#{s.org.id}/network")
+
+    assert {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#work-sidebar-nav a[href='#{path}']")
+    assert has_element?(view, "#work-branch-menu a[href='#{path}']")
+    refute has_element?(view, "#work-sidebar-nav a[href$='/journal']")
   end
 
   test "operator edits an organization in the dialog and returns to its updated overview" do
@@ -857,30 +900,53 @@ defmodule Ritmica.WorkplaceAccessTest do
     s = studio("owner-entry")
     conn = staff_conn(s.owner, "owner-entry@example.test")
     organization = "/admin/organizations/#{s.org.id}"
-    directory = "#{organization}/network/branches?branch=#{s.branch.id}"
     overview = "#{organization}/network/overview?branch=#{s.branch.id}"
 
     journal = "/admin/organizations/#{s.org.id}/branches/#{s.branch.id}/journal"
     assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
 
     second = add_branch(s, "Another branch")
-    assert {:error, {:live_redirect, %{to: ^directory}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
     assert {:ok, _, html} = live(conn, organization)
     assert html =~ s.branch.name
     assert html =~ second.name
 
     other = business(s.operator, "second-owner-entry", s.owner)
+    other_second = add_branch(other)
     other_journal = "/admin/organizations/#{other.org.id}/branches/#{other.branch.id}/journal"
+
+    other_second_journal =
+      "/admin/organizations/#{other.org.id}/branches/#{other_second.id}/journal"
+
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:reports_and_payroll])
-    assert {:error, {:live_redirect, %{to: ^overview}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "/admin")
+    assert {:error, {:live_redirect, %{to: ^journal}}} = live(conn, "#{organization}/network")
+
+    second_journal = "/admin/organizations/#{s.org.id}/branches/#{second.id}/journal"
+
+    assert {:error, {:live_redirect, %{to: ^second_journal}}} =
+             live(conn, "#{organization}/network?branch=#{second.id}")
+
     assert {:ok, network, _} = live(conn, overview)
     refute has_element?(network, "#work-branch-menu a", "К организациям")
 
+    selector = "#work-branch-menu a[data-workspace-organization='#{other.org.id}']"
+    assert has_element?(network, "#{selector}[href='#{other_journal}']")
+
+    [targets] =
+      network
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(selector)
+      |> LazyHTML.attribute("data-workspace-branch-paths")
+
+    assert Jason.decode!(targets) == %{
+             to_string(other.branch.id) => other_journal,
+             to_string(other_second.id) => other_second_journal
+           }
+
     network
-    |> element(
-      "#work-branch-menu a[data-workspace-organization='#{other.org.id}']",
-      other.org.name
-    )
+    |> element(selector, other.org.name)
     |> render_click()
 
     assert_redirect(network, other_journal)
