@@ -2,6 +2,7 @@ defmodule Ritmica.Audit do
   @moduledoc "Server-generated audit events. Includes transactional business changes and the existing booking event stream."
   use Ecto.Schema
   import Ecto.Query
+  alias Ritmica.Audit.Subjects
 
   alias Ritmica.{Access, OrganizationStorage, Repo}
 
@@ -22,44 +23,7 @@ defmodule Ritmica.Audit do
 
   def transact_as(kind, actor, fun), do: Repo.transact(fn -> with_source(kind, actor, fun) end)
 
-  # Scope PostgreSQL triggers to the authenticated command, including bulk writes.
-  # Restore an outer scope when commands nest inside the same transaction.
-  def with_source(kind, actor, fun)
-      when kind in [:staff, :operator, :guest, :customer, :account, :system] do
-    actual_actor =
-      if kind in [:staff, :account], do: Ritmica.Workplace.audit_actor(actor), else: actor
-
-    kind = if actual_actor != actor, do: :operator, else: kind
-
-    %{rows: [[previous_actor, previous_kind]]} =
-      Repo.query!(
-        """
-        WITH previous AS MATERIALIZED (
-          SELECT current_setting('ritmica.actor', true) AS actor,
-                 current_setting('ritmica.initiator', true) AS kind
-        )
-        SELECT actor, kind FROM previous
-        WHERE set_config('ritmica.actor',$1,true) IS NOT NULL
-          AND set_config('ritmica.initiator',$2,true) IS NOT NULL
-        """,
-        [to_string(actual_actor), to_string(kind)]
-      )
-
-    case fun.() do
-      {:error, _} = error ->
-        # A failed nested Ecto transaction can already be rollback-only.
-        # PostgreSQL restores the previous settings on rollback.
-        error
-
-      result ->
-        Repo.query!(
-          "SELECT set_config('ritmica.actor',$1,true), set_config('ritmica.initiator',$2,true)",
-          [previous_actor || "", previous_kind || ""]
-        )
-
-        result
-    end
-  end
+  defdelegate with_source(kind, actor, fun), to: Ritmica.Audit.Source
 
   @doc false
   def record(
@@ -72,7 +36,7 @@ defmodule Ritmica.Audit do
         opts \\ []
       ) do
     audit = %__MODULE__{
-      actor_id: Ritmica.Workplace.audit_actor(actor_id),
+      actor_id: Ritmica.Access.OperatorVisit.audit_actor(actor_id),
       organization_id: organization_id,
       action: action,
       subject_type: subject_type,
@@ -240,7 +204,7 @@ defmodule Ritmica.Audit do
     ids = Enum.filter(values, &is_integer/1)
 
     Repo.all(
-      from(space in Ritmica.Spaces.Space,
+      from(space in Subjects.Space,
         where: space.organization_id == ^org and space.id in ^ids,
         select: {space.id, space.name}
       ),
@@ -251,24 +215,24 @@ defmodule Ritmica.Audit do
 
   defp audit_rows(org) do
     from(e in __MODULE__,
-      left_join: a in Ritmica.Identity.Account,
+      left_join: a in Ritmica.Access.Account,
       prefix: "public",
       on: a.id == e.actor_id,
-      left_join: c in Ritmica.Customers.Customer,
+      left_join: c in Subjects.Customer,
       on:
         c.id == e.subject_id and c.organization_id == e.organization_id and
           like(e.action, "customer.%"),
-      left_join: f in Ritmica.DataExchange,
+      left_join: f in Subjects.File,
       on:
         f.id == e.subject_id and f.organization_id == e.organization_id and
           like(e.action, "xlsx.%"),
-      left_join: w in Ritmica.Waitlist.Entry,
+      left_join: w in Subjects.Entry,
       on:
         w.id == e.subject_id and w.organization_id == e.organization_id and
           like(e.action, "wait_entry.%"),
-      left_join: i in Ritmica.Waitlist.Invitation,
+      left_join: i in Subjects.Invitation,
       on: i.id == e.subject_id and e.action == "wait_invitation.created",
-      left_join: invited in Ritmica.Waitlist.Entry,
+      left_join: invited in Subjects.Entry,
       on: invited.id == i.entry_id and invited.organization_id == e.organization_id,
       where: e.organization_id == ^org,
       select: %{
@@ -296,10 +260,10 @@ defmodule Ritmica.Audit do
   end
 
   defp visit_rows(org) do
-    from(e in Ritmica.Scheduling.Event,
-      join: b in Ritmica.Scheduling.Booking,
+    from(e in Subjects.Event,
+      join: b in Subjects.Booking,
       on: b.id == e.booking_id and b.organization_id == e.organization_id,
-      left_join: a in Ritmica.Identity.Account,
+      left_join: a in Ritmica.Access.Account,
       prefix: "public",
       on: a.id == e.history_actor_id,
       where: e.organization_id == ^org,

@@ -490,40 +490,8 @@ defmodule Ritmica.Workplace do
     end
   end
 
-  def audit_actor(nil), do: nil
-
-  def audit_actor(actor) do
-    Repo.one(
-      from(s in Session,
-        join: parent in Session,
-        on: parent.digest == s.operator_digest,
-        where: s.account_id == ^actor and not is_nil(s.operator_digest),
-        select: parent.account_id
-      )
-    ) || actor
-  end
-
-  def operator_visit(actor) do
-    now = DateTime.utc_now()
-
-    Repo.one(
-      from(s in Session,
-        join: parent in Session,
-        on: parent.digest == s.operator_digest,
-        join: op in Account,
-        on: op.id == parent.account_id,
-        where:
-          s.account_id == ^actor and not is_nil(s.operator_digest) and op.operator and
-            is_nil(parent.revoked_at) and is_nil(s.revoked_at) and parent.expires_at > ^now and
-            s.expires_at > ^now,
-        select: %{
-          organization_id: s.organization_id,
-          operator_id: op.id,
-          parent_digest: parent.digest
-        }
-      )
-    )
-  end
+  defdelegate audit_actor(actor), to: Ritmica.Access.OperatorVisit
+  defdelegate operator_visit(actor), to: Ritmica.Access.OperatorVisit
 
   def revoke(token) when is_binary(token) and byte_size(token) == 43 do
     digest = Ritmica.Tokens.hash(token)

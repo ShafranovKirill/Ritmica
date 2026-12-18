@@ -1,7 +1,8 @@
 defmodule Ritmica.Audit.Registry do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Repo, Scheduling, Catalog}
+  alias Ritmica.Audit.Subjects
+  alias Ritmica.Repo
 
   alias Ritmica.OrganizationStorage
   @page_size 100
@@ -114,7 +115,7 @@ defmodule Ritmica.Audit.Registry do
 
   defp selected?(prefix, org, type, [id, key]) do
     query =
-      from(e in Ritmica.Audit,
+      from(e in Subjects.Selection,
         where:
           e.organization_id == ^org and e.subject_type == ^type and
             e.action != "visit.comment_undo"
@@ -128,7 +129,7 @@ defmodule Ritmica.Audit.Registry do
     Repo.exists?(query, prefix: prefix) or
       (type == "booking" and is_integer(id) and
          Repo.exists?(
-           from(e in Scheduling.Event,
+           from(e in Subjects.Event,
              where: e.organization_id == ^org and e.booking_id == ^id
            ),
            prefix: prefix
@@ -136,14 +137,14 @@ defmodule Ritmica.Audit.Registry do
   end
 
   @named %{
-    "class_series" => Scheduling.Series,
-    "service" => Catalog.Service,
-    "category" => Catalog.Category,
-    "performer" => Catalog.Performer,
-    "space" => Ritmica.Spaces.Space,
-    "customer" => Ritmica.Customers.Customer,
-    "benefit_type" => Ritmica.BenefitTypes.Type,
-    "branch" => Ritmica.Organizations.Branch
+    "class_series" => Subjects.Series,
+    "service" => Subjects.Service,
+    "category" => Subjects.Category,
+    "performer" => Subjects.Performer,
+    "space" => Subjects.Space,
+    "customer" => Subjects.Customer,
+    "benefit_type" => Subjects.Benefit,
+    "branch" => Subjects.Branch
   }
 
   def names(subjects, org, opts) do
@@ -160,10 +161,10 @@ defmodule Ritmica.Audit.Registry do
   end
 
   defp name_query(type, org, ids) when type in ["class_session", "booking"] do
-    schema = if type == "booking", do: Scheduling.Booking, else: Scheduling.Session
+    schema = if type == "booking", do: Subjects.Booking, else: Subjects.Session
 
     from(r in schema,
-      join: s in Catalog.Service,
+      join: s in Subjects.Service,
       on: s.organization_id == r.organization_id and s.id == r.service_id,
       where: r.organization_id == ^org and r.id in ^ids,
       select: {r.id, {s.name, r.starts_at}}

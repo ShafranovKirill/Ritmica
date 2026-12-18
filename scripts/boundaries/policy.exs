@@ -101,6 +101,10 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.Access.OperatorVisit" and
+          a not in ~w(Ritmica.Workplace Ritmica.Access Ritmica.Audit Ritmica.Audit.Source) ->
+        false
+
       b == "Ritmica.ProviderJSON" and not provider_operation?(a, op) ->
         false
 

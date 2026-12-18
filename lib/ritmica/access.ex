@@ -2,7 +2,8 @@ defmodule Ritmica.Access do
   @moduledoc "Scope checks for trusted, authenticated account IDs supplied by entry points."
   import Ecto.Query
 
-  alias Ritmica.Identity.{Account, Membership}
+  alias Ritmica.Identity.Membership
+  alias Ritmica.Access.{Account, OperatorVisit, Policy, Staff}
   alias Ritmica.Organizations.Branch
   alias Ritmica.{OrganizationStorage, Repo}
 
@@ -44,7 +45,7 @@ defmodule Ritmica.Access do
            :ok <- check_organization(organization_id, requirement),
            {:ok, member} <-
              authorize(account_id, organization_id, action, OrganizationStorage.prefix(context)) do
-        Ritmica.Audit.with_source(:staff, account_id, fn -> callback.(context, member) end)
+        Ritmica.Audit.Source.with_source(:staff, account_id, fn -> callback.(context, member) end)
       else
         {:error, :not_found} -> {:error, :forbidden}
         error -> error
@@ -100,7 +101,7 @@ defmodule Ritmica.Access do
 
   def run_operator(account_id, fun) do
     Repo.transact(fn ->
-      with :ok <- operator(account_id), do: Ritmica.Audit.with_source(:operator, account_id, fun)
+      with :ok <- operator(account_id), do: Ritmica.Audit.Source.with_source(:operator, account_id, fun)
     end)
   end
 
@@ -126,7 +127,7 @@ defmodule Ritmica.Access do
         where:
           m.account_id == ^account_id and m.organization_id == ^organization_id and
             is_nil(m.revoked_at),
-        join: org in Ritmica.Organizations.Organization,
+        join: org in Policy,
         on: org.id == m.organization_id,
         select: {m, org.role_policies},
         lock: fragment("FOR SHARE OF ?", m)
@@ -156,7 +157,7 @@ defmodule Ritmica.Access do
   defp authorize_profile(member, _, _), do: {:ok, member}
 
   defp visit_permissions(actor, org) do
-    case Ritmica.Workplace.operator_visit(actor) do
+    case OperatorVisit.operator_visit(actor) do
       %{organization_id: ^org} -> {visit_membership(actor, org), %{}}
       _ -> nil
     end
@@ -178,7 +179,7 @@ defmodule Ritmica.Access do
   def branches(%Membership{role: :performer} = member) do
     assigned =
       from(a in "performer_branches",
-        join: p in Ritmica.Catalog.Performer,
+        join: p in Staff,
         on: p.organization_id == a.organization_id and p.id == a.performer_id,
         where:
           a.organization_id == ^member.organization_id and a.active == true and
