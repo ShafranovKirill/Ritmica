@@ -72,7 +72,9 @@ Customers Ritmica.Notes - booking_notes/3,change/6,create/4,create_booking_note/
 Customers Ritmica.Notes.Note notes -
 Delivery Inspect.Ritmica.Mail.SystemDelivery - -
 Delivery Inspect.Ritmica.PlatformIntegrations - -
-Delivery Ritmica.Channels.HTTP - -
+Core Ritmica.ProviderTransport - raw_post/4,raw_post/5
+Core Ritmica.ProviderJSON - get/1,get/2,post/2,post/3,post_json/3,basic/2
+Delivery Ritmica.Channels.SMS - configured?/1,login_code/3,recovery_code/2
 Delivery Ritmica.Channels.SMSAero - -
 Delivery Ritmica.EmailAudit email_audit_events record/5
 Delivery Ritmica.Mail - cancel_challenges/1,confirm_delivery/2,deliver/5,delivery_audit/2,delivery_key/2,enqueue/6,enqueue/7,expire/1,expire/2,from_message_id/1,mask/1,message_id/1,process/1,process/2,report_delivery/3

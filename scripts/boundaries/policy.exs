@@ -78,6 +78,22 @@ defmodule BoundaryPolicy do
 
   defp revenue_reader?(_, _), do: false
 
+  defp provider_operation?("Ritmica.Analytics.Yandex", op), do: op in ~w(ref get/2 post_json/3)
+  defp provider_operation?("Ritmica.Channels.SMSAero", op), do: op in ~w(ref post/3 basic/2)
+
+  defp provider_operation?("Ritmica.Payments.YooKassa", op),
+    do: op in ~w(ref get/2 basic/2 post_json/3)
+
+  defp provider_operation?("Ritmica.ClientLogin.Providers", op),
+    do: op in ~w(ref get/1 basic/2 post/2 post/3)
+
+  defp provider_operation?("Ritmica.SiteAddresses.RegRu", op), do: op in ~w(ref post/2)
+
+  defp provider_operation?("Ritmica.PlatformIntegrations", op),
+    do: op in ~w(ref post/2 post_json/3)
+
+  defp provider_operation?(_, _), do: false
+
   def allowed?(_, {from, "Ecto.Adapters.SQL", _}), do: from == "Ritmica.Repo"
 
   def allowed?(policy, {a, b, op}) do
@@ -85,6 +101,21 @@ defmodule BoundaryPolicy do
     {target, exports} = Map.fetch!(policy.modules, b)
 
     cond do
+      b == "Ritmica.ProviderJSON" and not provider_operation?(a, op) ->
+        false
+
+      b == "Ritmica.ProviderTransport" and
+          not ((a == "Ritmica.ProviderJSON" and op in ~w(ref request/2)) or
+                   (a == "Ritmica.Analytics.Yandex" and op in ~w(ref raw_post/4 raw_post/5))) ->
+        false
+
+      b == "Ritmica.Channels.SMS" and source != "Delivery" and
+          not ((a == "Ritmica.Workplace" and op in ~w(ref recovery_code/2)) or
+                 (a == "Ritmica.ClientLogin.Providers" and
+                    op in ~w(ref login_code/3 configured?/1)) or
+                   (a == "Ritmica.Waitlist" and op in ~w(ref configured?/1))) ->
+        false
+
       # Only visit commands own the lower-level visit records together with VisitData.
       source == "Visits" and target == "VisitData" ->
         true

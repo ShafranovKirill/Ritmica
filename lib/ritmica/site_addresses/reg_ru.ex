@@ -106,7 +106,7 @@ defmodule Ritmica.SiteAddresses.RegRu do
   defp call(method, zone, credentials, fields) do
     data = Map.merge(credentials, fields) |> Map.put("domains", [%{"dname" => zone}])
 
-    http = Application.get_env(:ritmica, :reg_ru_http, Ritmica.Channels.HTTP)
+    http = Application.get_env(:ritmica, :reg_ru_http, Ritmica.ProviderJSON)
 
     with {:ok,
           %{

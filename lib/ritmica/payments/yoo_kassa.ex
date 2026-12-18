@@ -2,7 +2,7 @@ defmodule Ritmica.Payments.YooKassa do
   @moduledoc false
   @behaviour Ritmica.Payments.Provider
 
-  alias Ritmica.Channels.HTTP
+  alias Ritmica.ProviderJSON, as: HTTP
 
   @url "https://api.yookassa.ru/v3/"
   @paths %{payment: "payments", refund: "refunds", receipt: "receipts"}

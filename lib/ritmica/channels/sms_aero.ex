@@ -1,6 +1,6 @@
 defmodule Ritmica.Channels.SMSAero do
   @moduledoc false
-  alias Ritmica.Channels.HTTP
+  alias Ritmica.ProviderJSON, as: HTTP
 
   def configured?(org) do
     case settings(org) do

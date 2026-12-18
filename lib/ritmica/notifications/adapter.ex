@@ -11,7 +11,7 @@ defmodule Ritmica.Notifications.Adapter do
   def campaign_channel_available?(org, channel) do
     case adapter() do
       default when default in [__MODULE__, Ritmica.Notifications] ->
-        channel == :sms and SMSAero.configured?(org)
+        channel == :sms and Ritmica.Channels.SMS.configured?(org)
 
       custom ->
         Code.ensure_loaded?(custom) and function_exported?(custom, :send, 2)

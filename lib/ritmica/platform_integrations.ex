@@ -201,7 +201,7 @@ defmodule Ritmica.PlatformIntegrations do
   end
 
   defp check_provider("regru", %{"username" => username, "password" => password}) do
-    http = Application.get_env(:ritmica, :reg_ru_http, Ritmica.Channels.HTTP)
+    http = Application.get_env(:ritmica, :reg_ru_http, Ritmica.ProviderJSON)
 
     case http.post("https://api.reg.ru/api/regru2/get_user_id", %{
            username: username,
@@ -323,7 +323,7 @@ defmodule Ritmica.PlatformIntegrations do
   defp iana_zone(_), do: nil
 
   defp address_suggestions(query, count, token) do
-    http = Application.get_env(:ritmica, :dadata_http, Ritmica.Channels.HTTP)
+    http = Application.get_env(:ritmica, :dadata_http, Ritmica.ProviderJSON)
 
     http.post_json(
       "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address",

@@ -96,7 +96,7 @@ defmodule Ritmica.Notifications.Rules do
       {:ok,
        %{
          email: Ritmica.Mail.Postbox.configuration(),
-         sms?: Ritmica.Channels.SMSAero.configured?(org)
+         sms?: Ritmica.Channels.SMS.configured?(org)
        }}
     end)
   end

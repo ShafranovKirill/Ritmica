@@ -661,11 +661,7 @@ defmodule Ritmica.Workplace do
 
   defp send_code(_actor, id, address, code, expires_at, purpose) do
     if String.starts_with?(address, "+") and not String.contains?(address, "@") do
-      adapter = Application.get_env(:ritmica, :workplace_sms_adapter, Ritmica.Channels.SMSAero)
-
-      with {:ok, _} <-
-             adapter.send(:default, address, "Код восстановления пароля Ritmica: " <> code),
-           do: :ok
+      Ritmica.Channels.SMS.recovery_code(address, code)
     else
       send_email_code(id, address, code, expires_at, purpose)
     end

@@ -1,7 +1,8 @@
 defmodule Ritmica.ClientLogin.Providers do
   @moduledoc "Server-side CallCheck, SMS Aero, VK ID OAuth and Telegram OIDC adapters."
 
-  alias Ritmica.Channels.{HTTP, SMSAero}
+  alias Ritmica.ProviderJSON, as: HTTP
+  alias Ritmica.Channels.SMS
   alias Ritmica.Tokens
   alias Ritmica.PublicURL
 
@@ -13,7 +14,7 @@ defmodule Ritmica.ClientLogin.Providers do
   @callback verify(atom(), struct(), map(), map()) ::
               {:ok, map() | :confirmed} | {:error, atom()}
 
-  def configured?(org, :sms), do: SMSAero.configured?(org)
+  def configured?(org, :sms), do: SMS.configured?(org)
   def configured?(org, :call), do: present?(settings(org, :call), :api_id)
   def configured?(org, :vk), do: present?(settings(org, :vk), :client_id)
 
@@ -30,7 +31,7 @@ defmodule Ritmica.ClientLogin.Providers do
   end
 
   def start(:sms, org, _state, phone, code) do
-    case SMSAero.send(org.id, phone, "Код входа Ritmica: " <> code) do
+    case SMS.login_code(org.id, phone, code) do
       {:ok, id} -> {:ok, %{"id" => id}, %{action: "enter_code"}}
       error -> error
     end

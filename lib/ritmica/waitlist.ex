@@ -6,7 +6,7 @@ defmodule Ritmica.Waitlist do
   alias Ritmica.{Access, Audit, Customers, Publication, Repo, Scheduling}
   alias Ritmica.Scheduling.Directory.{Performer, Service}
   alias Ritmica.Customers.Customer
-  alias Ritmica.Channels.SMSAero
+  alias Ritmica.Channels.SMS
   alias Ritmica.Tokens
   alias Ritmica.Scheduling.{Calendar, Offers, Scope}
   alias __MODULE__.SMSWorker
@@ -409,7 +409,7 @@ defmodule Ritmica.Waitlist do
 
   defp sms_contact(member, entry) do
     with true <- Access.contacts?(member),
-         true <- SMSAero.configured?(entry.organization_id) || {:error, :channel_unavailable},
+         true <- SMS.configured?(entry.organization_id) || {:error, :channel_unavailable},
          {:ok, customer} <- Customers.scoped_customer(member, entry.customer_id),
          phone when is_binary(phone) <- customer.phone do
       {:ok, phone}

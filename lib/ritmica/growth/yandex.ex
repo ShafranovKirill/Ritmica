@@ -1,6 +1,6 @@
 defmodule Ritmica.Analytics.Yandex do
   @moduledoc false
-  alias Ritmica.Channels.HTTP
+  alias Ritmica.ProviderJSON, as: HTTP
 
   @direct "https://api.direct.yandex.com/json/v5"
   @metrica "https://api-metrika.yandex.net/management/v1/counter"
@@ -24,7 +24,12 @@ defmodule Ritmica.Analytics.Yandex do
       url = metrica(connection) <> "/upload?" <> query
 
       with {:ok, {200, _, raw}} <-
-             HTTP.raw_post(url, "multipart/form-data; boundary=" <> boundary, body, headers),
+             Ritmica.ProviderTransport.raw_post(
+               url,
+               "multipart/form-data; boundary=" <> boundary,
+               body,
+               headers
+             ),
            {:ok, %{"uploading" => %{"id" => id}}} when is_integer(id) <- Jason.decode(raw) do
         {:ok, id}
       else
@@ -92,7 +97,13 @@ defmodule Ritmica.Analytics.Yandex do
       body = Jason.encode!(report)
       options = [max_bytes: 2_000_000]
 
-      case HTTP.raw_post(url, "application/json; charset=utf-8", body, headers, options) do
+      case Ritmica.ProviderTransport.raw_post(
+             url,
+             "application/json; charset=utf-8",
+             body,
+             headers,
+             options
+           ) do
         {:ok, {200, _, body}} ->
           with {:ok, rows} <- parse_costs(body),
                {:ok, names} <- campaign_names(rows, headers) do
