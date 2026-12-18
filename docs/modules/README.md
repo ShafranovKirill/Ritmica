@@ -2,6 +2,10 @@
 
 Ritmica — приложение Elixir/Phoenix. При изменении бизнес-правила начните с публичного контекста в `lib/ritmica/`. HTTP-маршруты и контроллеры находятся в [RitmicaWeb](../../lib/ritmica_web/router.ex).
 
+В [отчётах](../../lib/ritmica/reports/) Summary отвечает за сводные показатели, CardRows за группировку строк, Timeline за курсоры, DailyFacts за значения одного дня. Направление вызовов идёт от отчёта к выборкам расписания. [NavigationProof](../../lib/ritmica_web/components/navigation_proof.ex) хранит правила подписи и срок действия переходов отдельно от роутера.
+
+В [публикации](../../lib/ritmica/publication/) IndividualSettings и BookingOptions проверяют параметры, FormOrigin проверяет источник встраивания, Appearance задаёт кадры и лимиты. Данные для выдачи по предложениям формы готовит [PublicOffers](../../lib/ritmica/catalog/public_offers.ex). [Customers](../../lib/ritmica/customers.ex) проверяет контакты подбора. Общие правила номера находятся в [Phone](../../lib/ritmica/phone.ex). [Tokens](../../lib/ritmica/tokens.ex) выдаёт случайные токены, [SecretDigest](../../lib/ritmica/secret_digest.ex) вычисляет HMAC, [SealedPayload](../../lib/ritmica/sealed_payload.ex) шифрует и открывает данные с привязкой к назначению.
+
 | Область | Модули и ответственность |
 | --- | --- |
 | Аккаунты и права | [Identity](../../lib/ritmica/identity.ex) — аккаунты и роли. [Access](../../lib/ritmica/access.ex) — проверка полномочий и области доступа. [Audit](../../lib/ritmica/audit.ex) — журнал действий. |
@@ -19,6 +23,11 @@ Ritmica — приложение Elixir/Phoenix. При изменении би�
 Публичная форма и рабочий журнал используют общий механизм записи. Правила визита ищите в `Bookings`, доступность времени и мест — в `Scheduling`, а денежные операции — в `Payments`. Внешние протоколы и шаги проверки описаны в [справочнике интеграций](../integrations/README.md).
 
 [Переходы визита, расчёта и доставки](../../development/modularity/09-report.md) описывают порядок блокировок и повторов. Внутренние шаги BookingAllocation, BookingScope и BookingTransition вызываются только внутри Visits. Платёжные команды получают снимки через [VisitFacts](../../lib/ritmica/visit_facts.ex), журнал читает пакетные данные через Payments. Внешние потребители используют фасады Bookings, Scheduling, ShiftCancellations, Payments и Notifications.
+
+В журнале [Publication.Journal](../../lib/ritmica/publication/journal.ex) выбирает опубликованные формы и пары услуги с исполнителем. [PublicSessions](../../lib/ritmica/scheduling/public_sessions.ex) передаёт выборку в [Windows](../../lib/ritmica/scheduling/windows.ex). Она выполняется внутри проверенного контекста компании после допуска к журналу и публичной записи. [WindowAccess](../../lib/ritmica/window_access.ex) проверяет права на окна, [WorkdayView](../../lib/ritmica/scheduling/workday_view.ex) строит ячейки и данные редактора, [SeriesPlan](../../lib/ritmica/scheduling/series_plan.ex) вычисляет повторы. Часы локации и ссылки на карту обрабатывает [LocationDetails](../../lib/ritmica/organizations/location_details.ex).
+
+Для отчётов [ReportFacts](../../lib/ritmica/scheduling/report_facts.ex) ограничивает выборки по локации и периоду, [AttendanceFacts](../../lib/ritmica/scheduling/attendance_facts.ex) собирает показатели посещений, отмен и групп. Ночные задачи проверяют выбранную компанию. Границы календарных дней вычисляет [LocalTime](../../lib/ritmica/local_time.ex). Декодирование и создание вариантов фотографий для каталога и форм выполняет [ImageVariants](../../lib/ritmica/media/image_variants.ex).
+
 
 [Карта пяти экранов и бюджеты SQL](../../development/modularity/11-report.md) связывает маршруты кабинета с модулями чтения. Для сегментов используйте CRM, для запуска и повтора рассылки — Campaigns. Согласие и привязку контакта проверяет Customers. [Расчёт по кампаниям](../../lib/ritmica/analytics/campaign_report.ex) вызывается через Analytics.report/5 после проверки доступа. Данные визитов предоставляет VisitFacts, суммы платежей и возвратов группирует [Payments.Revenue](../../lib/ritmica/payments/revenue.ex).
 
