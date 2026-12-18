@@ -75,26 +75,15 @@ defmodule RitmicaWeb.PhotoUpload do
           <SaladUI.Button.button type="button" class="ritmica-dialog-close" aria-label={gettext("Закрыть")} data-crop-close><span class="work-sr-only">{gettext("Закрыть")}</span></SaladUI.Button.button>
         </header>
         <div class="staff-photo-crop-body">
-          <canvas
-            width="640"
-            height="640"
-            tabindex="0"
-            data-crop-preview
-            aria-label={gettext("Квадратный кадр фотографии")}
-            aria-describedby={@id <> "-crop-hint"}
+          <div
+            class="staff-photo-stage"
+            data-crop-stage
+            data-label={gettext("Квадратный кадр фотографии")}
+            data-hint={@id <> "-crop-hint"}
           />
           <small id={@id <> "-crop-hint"} class="work-hint">
-            {gettext("Перемещайте фотографию внутри квадрата мышью, касанием или клавишами со стрелками.")}
+            {gettext("Передвигайте рамку и тяните за углы. С клавиатуры — стрелки для перемещения, плюс и минус для размера.")}
           </small>
-          <SaladUI.Label.label class="work-field">
-            <span>{gettext("Масштаб")}</span>
-            <RitmicaWeb.WorkplaceControls.input type="range" min="1" max="5" step="0.05" value="1" data-crop-zoom class="staff-photo-zoom" />
-          </SaladUI.Label.label>
-          <div class="staff-photo-actions">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-rotate="-90" aria-label={gettext("Повернуть влево")}>↶ 90°</SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-rotate="90" aria-label={gettext("Повернуть вправо")}>↷ 90°</SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-reset>{gettext("Сбросить")}</SaladUI.Button.button>
-          </div>
         </div>
         <div class="staff-photo-actions staff-photo-footer">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-close>{gettext("Отмена")}</SaladUI.Button.button>

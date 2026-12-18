@@ -1,11 +1,42 @@
-// The canvas displays the exact square sent as a normalized crop. Browser EXIF
-// orientation is applied first, followed by clockwise quarter-turns.
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+
+// Keep the full EXIF-oriented photo fixed. Only the square selection can move
+// or resize. The canvas fits the image's aspect ratio and is sized by the modal.
+const template = `
+  <cropper-canvas>
+    <cropper-image style="left:0;top:0" initial-fit="contain"></cropper-image>
+    <cropper-shade theme-color="rgba(0,0,0,.52)" hidden></cropper-shade>
+    <cropper-selection aspect-ratio="1" movable resizable precise outlined theme-color="#fff">
+      <cropper-grid covered theme-color="rgba(255,255,255,.55)"></cropper-grid>
+      <cropper-handle action="move" plain></cropper-handle>
+      <cropper-handle action="nw-resize" theme-color="transparent"></cropper-handle>
+      <cropper-handle action="ne-resize" theme-color="transparent"></cropper-handle>
+      <cropper-handle action="sw-resize" theme-color="transparent"></cropper-handle>
+      <cropper-handle action="se-resize" theme-color="transparent"></cropper-handle>
+      <span class="staff-crop-corner staff-crop-corner-nw" aria-hidden="true"></span>
+      <span class="staff-crop-corner staff-crop-corner-ne" aria-hidden="true"></span>
+      <span class="staff-crop-corner staff-crop-corner-sw" aria-hidden="true"></span>
+      <span class="staff-crop-corner staff-crop-corner-se" aria-hidden="true"></span>
+    </cropper-selection>
+  </cropper-canvas>`;
+
+// Older assets may have been manually rotated. Restore the selected part of the
+// source image in its EXIF orientation when opening the new crop editor.
+function originalFrame(crop) {
+  if (!crop) return null;
+  const {x, y, width, height, rotation} = crop;
+  switch (rotation) {
+    case 90: return {x: y, y: 1 - x - width, width: height, height: width};
+    case 180: return {x: 1 - x - width, y: 1 - y - height, width, height};
+    case 270: return {x: 1 - y - height, y: x, width: height, height: width};
+    default: return {x, y, width, height};
+  }
+}
 
 export const photoUpload = {
   mounted() {
     this.find = selector => this.el.querySelector(selector);
-    this.canvas = this.find("[data-crop-preview]");
+    this.stage = this.find("[data-crop-stage]");
     this.dialog = this.find("[data-photo-crop]");
     this.preview = this.find("[data-photo-preview]");
     this.fileInput = this.find("[data-photo-file]");
@@ -13,7 +44,6 @@ export const photoUpload = {
     this.recrop = this.find("[data-photo-recrop]");
     this.discard = this.find("[data-photo-discard]");
     this.retry = this.find("[data-photo-retry]");
-    this.zoom = this.find("[data-crop-zoom]");
     this.draft = this.find("[data-photo-draft]");
     this.controller = new AbortController();
     const on = (el, event, fn) => el.addEventListener(event, fn, {signal: this.controller.signal});
@@ -84,51 +114,13 @@ export const photoUpload = {
       this.closeCrop();
     });
     on(this.find("[data-crop-apply]"), "click", () => this.apply());
-    on(this.find("[data-crop-reset]"), "click", () => {
-      this.reset();
-      this.draw();
-    });
-    this.el.querySelectorAll("[data-crop-rotate]").forEach(button =>
-      on(button, "click", () => this.rotate(Number(button.dataset.cropRotate))));
-    on(this.zoom, "input", () => {
-      this.scale = Number(this.zoom.value);
-      this.draw();
-    });
-    on(this.canvas, "pointerdown", event => {
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-      this.canvas.focus({preventScroll: true});
-      this.canvas.setPointerCapture(event.pointerId);
-      this.drag = {x: event.clientX, y: event.clientY, id: event.pointerId};
-    });
-    on(this.canvas, "pointermove", event => {
-      if (this.drag?.id !== event.pointerId) return;
-      const factor = this.square() / this.canvas.getBoundingClientRect().width;
-      this.x -= (event.clientX - this.drag.x) * factor;
-      this.y -= (event.clientY - this.drag.y) * factor;
-      this.drag.x = event.clientX;
-      this.drag.y = event.clientY;
-      this.draw();
-    });
-    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      on(this.canvas, name, () => { this.drag = null; });
-    }
-    on(this.canvas, "keydown", event => {
-      const delta = this.square() * (event.shiftKey ? 0.2 : 0.05);
-      const offsets = {ArrowLeft: [delta, 0], ArrowRight: [-delta, 0], ArrowUp: [0, delta], ArrowDown: [0, -delta]};
-      const move = offsets[event.key];
-      if (!move) return;
-      event.preventDefault();
-      this.x += move[0];
-      this.y += move[1];
-      this.draw();
-    });
     this.sync();
   },
 
   updated() { this.sync(); },
   destroyed() {
     this.controller.abort();
-    this.bitmap?.close();
+    this.releaseCrop();
     clearTimeout(this.poll);
   },
 
@@ -191,110 +183,180 @@ export const photoUpload = {
   async openCrop(blob, crop, opener, existing = false) {
     this.error("");
     try {
-      const bitmap = await createImageBitmap(blob, {imageOrientation: "from-image"});
+      this.releaseCrop();
+      this.objectUrl = URL.createObjectURL(blob);
+      const source = new Image();
+      source.src = this.objectUrl;
+      source.alt = this.stage.dataset.label;
+      source.hidden = true;
+      const [{default: Cropper}] = await Promise.all([
+        import("../vendor/cropper.js"),
+        source.decode()
+      ]);
       if (!this.el.isConnected) {
-        bitmap.close();
+        this.releaseCrop();
         return;
       }
-      this.bitmap?.close();
-      this.bitmap = bitmap;
+
+      this.source = source;
       this.blob = blob;
       this.existing = existing;
       this.assetId = crop?.asset_id;
       this.opener = opener;
-      this.reset();
-      if (crop) {
-        this.rotation = crop.rotation || 0;
-        const {width, height} = this.dimensions();
-        const square = Math.min(crop.width * width, crop.height * height);
-        this.scale = clamp(Math.min(width, height) / square, 1, 5);
-        this.x = (crop.x + crop.width / 2) * width;
-        this.y = (crop.y + crop.height / 2) * height;
-        this.zoom.value = this.scale;
-      }
-      this.draw();
+      this.frame = originalFrame(crop);
+
+      this.stage.style.setProperty("--photo-ratio", source.naturalWidth / source.naturalHeight);
+      this.stage.append(source);
       this.dialog.showModal();
-      this.canvas.focus();
+      this.cropper = new Cropper(source, {container: this.stage, template});
+      this.cropCanvas = this.cropper.getCropperCanvas();
+      this.cropImage = this.cropper.getCropperImage();
+      this.selection = this.cropper.getCropperSelection();
+      this.selection.tabIndex = 0;
+      this.selection.setAttribute("role", "group");
+      this.selection.setAttribute("aria-label", this.stage.dataset.label);
+      this.selection.setAttribute("aria-describedby", this.stage.dataset.hint);
+      this.selection.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown ArrowLeft ArrowRight + -");
+      this.selection.addEventListener("change", event => this.selectionChanged(event));
+      this.selection.addEventListener("keydown", event => this.adjustFrame(event));
+      this.selection.addEventListener("pointerdown", () => this.selection.focus({preventScroll: true}));
+
+      await this.cropImage.$ready();
+      if (!this.selection || !this.el.isConnected) return;
+      this.layoutCrop();
+      this.cropResize = new ResizeObserver(() => this.layoutCrop());
+      this.cropResize.observe(this.stage);
+      this.selection.focus({preventScroll: true});
     } catch {
+      this.closeCrop();
       this.error(this.el.dataset.invalid);
     }
   },
 
-  closeCrop() {
-    this.dialog.close();
-    this.bitmap?.close();
-    this.bitmap = null;
+  releaseCrop() {
+    this.cropResize?.disconnect();
+    this.cropResize = null;
+    this.cropper?.destroy();
+    this.cropper = null;
+    this.cropCanvas = null;
+    this.cropImage = null;
+    this.selection = null;
+    this.source = null;
+    this.bounds = null;
+    this.frame = null;
     this.blob = null;
+    this.stage?.replaceChildren();
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = null;
+  },
+
+  closeCrop() {
+    if (this.dialog.open) this.dialog.close();
+    this.releaseCrop();
     this.opener?.focus({preventScroll: true});
   },
 
-  reset() {
-    this.rotation = 0;
-    this.scale = 1;
-    this.x = this.bitmap.width / 2;
-    this.y = this.bitmap.height / 2;
-    this.zoom.value = 1;
+  layoutCrop() {
+    if (!this.cropCanvas || !this.dialog.open) return;
+    const {naturalWidth, naturalHeight} = this.source;
+    const {width: canvasWidth, height: canvasHeight} = this.cropCanvas.getBoundingClientRect();
+    if (!canvasWidth || !canvasHeight) return;
+
+    const scale = Math.min(canvasWidth / naturalWidth, canvasHeight / naturalHeight);
+    const width = naturalWidth * scale;
+    const height = naturalHeight * scale;
+    const x = (canvasWidth - width) / 2;
+    const y = (canvasHeight - height) / 2;
+
+    // Cropper-image transforms from its center. Temporarily enable programmatic
+    // scaling when the modal is resized, then disable image gestures again.
+    this.cropImage.scalable = true;
+    this.cropImage.translatable = true;
+    this.cropImage.$setTransform(scale, 0, 0, scale,
+      (canvasWidth - naturalWidth) / 2, (canvasHeight - naturalHeight) / 2);
+    this.cropImage.scalable = false;
+    this.cropImage.translatable = false;
+
+    this.bounds = {x, y, width, height, scale};
+    this.selection.minInset = `${y}px ${x}px ${y}px ${x}px`;
+
+    const previous = this.frame;
+    const side = previous ?
+      Math.min(previous.width * width, previous.height * height) :
+      Math.min(width, height) * 0.8;
+    this.minSide = Math.min(20, side);
+    const left = previous ? x + previous.x * width : x + (width - side) / 2;
+    const top = previous ? y + previous.y * height : y + (height - side) / 2;
+    this.setFrame(left, top, side);
   },
 
-  dimensions() {
-    const turned = this.rotation % 180 !== 0;
-    return {
-      width: turned ? this.bitmap.height : this.bitmap.width,
-      height: turned ? this.bitmap.width : this.bitmap.height
+  setFrame(x, y, side) {
+    const bounds = this.bounds;
+    side = clamp(side, this.minSide, Math.min(bounds.width, bounds.height));
+    x = clamp(x, bounds.x, bounds.x + bounds.width - side);
+    y = clamp(y, bounds.y, bounds.y + bounds.height - side);
+    this.selection.$change(x, y, side, side);
+  },
+
+  selectionChanged(event) {
+    if (!this.bounds) return;
+    const {x, y, width, height} = event.detail;
+    const bounds = this.bounds;
+    const tolerance = 0.01;
+    if (width < this.minSide - tolerance || Math.abs(width - height) > tolerance ||
+        x < bounds.x - tolerance || y < bounds.y - tolerance ||
+        x + width > bounds.x + bounds.width + tolerance ||
+        y + height > bounds.y + bounds.height + tolerance) {
+      event.preventDefault();
+      return;
+    }
+
+    // Use one physical pixel size for both axes so the server always receives
+    // a true square even for very large photographs.
+    const {naturalWidth, naturalHeight} = this.source;
+    const side = Math.min(width / bounds.scale, naturalWidth, naturalHeight);
+    this.frame = {
+      x: clamp((x - bounds.x) / bounds.scale, 0, naturalWidth - side) / naturalWidth,
+      y: clamp((y - bounds.y) / bounds.scale, 0, naturalHeight - side) / naturalHeight,
+      width: side / naturalWidth,
+      height: side / naturalHeight,
+      rotation: 0
     };
   },
 
-  square() {
-    const {width, height} = this.dimensions();
-    return Math.min(width, height) / this.scale;
-  },
-
-  rotate(degrees) {
-    const {width, height} = this.dimensions();
-    [this.x, this.y] = degrees === 90 ? [height - this.y, this.x] : [this.y, width - this.x];
-    this.rotation = (this.rotation + degrees + 360) % 360;
-    this.draw();
-  },
-
-  draw() {
-    const {width, height} = this.dimensions();
-    const square = this.square();
-    this.x = clamp(this.x, square / 2, width - square / 2);
-    this.y = clamp(this.y, square / 2, height - square / 2);
-    const ctx = this.canvas.getContext("2d");
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const factor = this.canvas.width / square;
-    ctx.scale(factor, factor);
-    ctx.translate(square / 2 - this.x, square / 2 - this.y);
-    ctx.translate(width / 2, height / 2);
-    ctx.rotate(this.rotation * Math.PI / 180);
-    ctx.drawImage(this.bitmap, -this.bitmap.width / 2, -this.bitmap.height / 2);
-  },
-
-  crop() {
-    const {width, height} = this.dimensions();
-    const square = this.square();
-    return {
-      x: (this.x - square / 2) / width,
-      y: (this.y - square / 2) / height,
-      width: square / width,
-      height: square / height,
-      rotation: this.rotation
-    };
+  adjustFrame(event) {
+    if (!this.bounds) return;
+    const step = event.shiftKey ? 10 : 2;
+    const {x, y, width} = this.selection;
+    const movement = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]};
+    if (movement[event.key]) {
+      event.preventDefault();
+      this.setFrame(x + movement[event.key][0], y + movement[event.key][1], width);
+    } else if (["+", "=", "-", "_"].includes(event.key)) {
+      event.preventDefault();
+      const bounds = this.bounds;
+      const side = clamp(width * (["+", "="].includes(event.key) ? 1.1 : 0.9),
+        this.minSide, Math.min(bounds.width, bounds.height));
+      this.setFrame(x + (width - side) / 2, y + (width - side) / 2, side);
+    }
   },
 
   async apply() {
-    const crop = this.crop();
+    if (this.working || !this.frame || !this.selection) return;
+    const crop = {...this.frame};
     const existing = this.existing;
     const blob = this.blob;
-    const preview = this.canvas.toDataURL("image/webp", 0.8);
-    this.closeCrop();
+    const assetId = this.assetId;
     this.busy(true);
     this.error("");
+    const apply = this.find("[data-crop-apply]");
+    apply.disabled = true;
     try {
+      const canvas = await this.selection.$toCanvas({width: 640, height: 640});
+      const preview = canvas.toDataURL("image/webp", 0.8);
+      this.closeCrop();
       if (existing) {
-        await this.request("recrop", {crop: {...crop, asset_id: this.assetId}});
+        await this.request("recrop", {crop: {...crop, asset_id: assetId}});
       } else {
         this.status(this.el.dataset.uploading);
         const {upload} = await this.request("start", {mime_type: blob.type, size: blob.size, crop});
@@ -309,10 +371,12 @@ export const photoUpload = {
       this.setDraft(String(Date.now()));
       this.status(this.el.dataset.staged);
     } catch {
+      this.closeCrop();
       this.request("cancel-upload", {}).catch(() => {});
       this.error(this.el.dataset.error);
       this.status("");
     } finally {
+      apply.disabled = false;
       this.busy(false);
       this.sync();
       if (this.opener?.isConnected && !this.opener.hidden) this.opener.focus({preventScroll: true});

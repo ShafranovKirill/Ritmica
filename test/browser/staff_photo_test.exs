@@ -15,17 +15,13 @@ defmodule Ritmica.Browser.StaffPhotoTest do
     actual_storage? = System.get_env("RITMICA_BROWSER_MEDIA") == "1"
     if actual_storage?, do: assert(:ok == Ritmica.Media.S3.ensure_bucket())
 
-    {output, status} =
-      System.cmd("node", ["test/browser/staff_photo.mjs"],
-        stderr_to_stdout: true,
-        env: [
-          {"TEST_EMAIL", email},
-          {"TEST_PASSWORD", password},
-          {"PROFILE", "/panel/companies/#{s.org.id}/network/team/#{person.id}"}
-        ]
-      )
+    browser_env = [
+      {"TEST_EMAIL", email},
+      {"TEST_PASSWORD", password},
+      {"PROFILE", "/panel/companies/#{s.org.id}/network/team/#{person.id}"}
+    ]
 
-    assert status == 0, output
+    run_browser(browser_env)
 
     if actual_storage? do
       assert [job] = all_enqueued(worker: Ritmica.Media.Worker)
@@ -34,16 +30,52 @@ defmodule Ritmica.Browser.StaffPhotoTest do
       assert {:ok, %{active: asset, pending: nil}} =
                Ritmica.Media.status(s.owner.id, s.org.id, person.id)
 
-      assert asset.crop["rotation"] == 90
+      assert asset.crop["rotation"] == 0
+      assert asset.mime_type == "image/jpeg"
+      assert abs(asset.crop["width"] * 200 - asset.crop["height"] * 400) < 2
       assert asset.variants["admin"]["bytes"] <= 30_000
       assert asset.variants["client"]["bytes"] <= 1_000_000
 
+      run_browser(
+        browser_env ++
+          [
+            {"PHOTO_MODE", "recrop"},
+            {"EXPECTED_CROP", Jason.encode!(asset.crop)}
+          ]
+      )
+
+      assert {:ok, %{active: %{id: active_id}, pending: pending}} =
+               Ritmica.Media.status(s.owner.id, s.org.id, person.id)
+
+      assert active_id == asset.id
+      assert pending.source_key == asset.source_key
+      assert pending.crop != asset.crop
+
+      assert :ok = perform_job(Ritmica.Media.Worker, %{org: s.org.id, id: pending.id})
+
+      assert {:ok, %{active: recropped, pending: nil}} =
+               Ritmica.Media.status(s.owner.id, s.org.id, person.id)
+
+      assert recropped.source_key == asset.source_key
+      assert recropped.id == pending.id
+      assert recropped.variants["admin"]["bytes"] <= 30_000
+      assert recropped.variants["client"]["bytes"] <= 1_000_000
+
       for key <- [
             asset.staging_key,
-            asset.source_key | Enum.map(asset.variants, fn {_, variant} -> variant["key"] end)
+            asset.source_key
+            | Enum.map(asset.variants, fn {_, variant} -> variant["key"] end) ++
+                Enum.map(recropped.variants, fn {_, variant} -> variant["key"] end)
           ],
           is_binary(key),
           do: assert(:ok == Ritmica.Media.Storage.delete(key))
     end
+  end
+
+  defp run_browser(env) do
+    {output, status} =
+      System.cmd("node", ["test/browser/staff_photo.mjs"], stderr_to_stdout: true, env: env)
+
+    assert status == 0, output
   end
 end
