@@ -465,7 +465,8 @@ defmodule BoundaryPolicy do
       source == "Growth" and target == "Catalog" ->
         false
 
-      b == "Ritmica.Customers" and op == "create_guest/3" and a != "Ritmica.Bookings" ->
+      b == "Ritmica.Customers" and op == "create_guest/3" and
+          a != "Ritmica.Scheduling.BookingCreation" ->
         false
 
       b == "Ritmica.Customers" and source != "Growth" and

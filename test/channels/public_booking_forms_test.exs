@@ -11,6 +11,15 @@ defmodule Ritmica.PublicBookingFormsTest do
 
   @endpoint RitmicaWeb.Endpoint
 
+  test "public slug resolution excludes internal settings and staff role policies" do
+    %{org: org} = studio("public-company-scope")
+    slug = "  " <> String.upcase(org.slug) <> "  "
+    assert {:ok, public} = Ritmica.Access.Forms.public_organization(slug)
+    assert public == Map.take(org, [:id, :slug, :name, :enabled_blocks])
+    assert {:ok, %{id: org.id}} == Ritmica.Scheduling.public_organization(slug)
+    assert {:error, :not_found} = Ritmica.Access.Forms.public_organization(nil)
+  end
+
   test "only an address in the registry can serve a tenant and verified previous hosts retain links" do
     s = studio("old-form-host")
     public!(s)

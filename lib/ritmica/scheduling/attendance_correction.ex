@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
 
   import Ritmica.Scheduling.BookingTransition, only: [released_span: 3]
 
-  alias Ritmica.{Certificates, Passes, Payments, Repo, Scheduling}
+  alias Ritmica.{Certificates, Passes, Payments, Repo}
 
   alias Ritmica.Command
 
@@ -216,7 +216,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
        when is_integer(id) do
     case context.sessions[id] do
       %Session{cancelled_at: nil} = session ->
-        if not Ritmica.ShiftCancellations.session_closing?(id) and
+        if not Ritmica.ShiftCancellations.Closing.session_closing?(id) and
              seat_available?(session, booking.customer_id, booking.seats) do
           {:ok, [status: :confirmed, attendance: :arrived],
            [Repo.get!(Occupancy, session.occupancy_id)]}
@@ -238,7 +238,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
 
     with true <- Scope.assigned?(branch, booking.performer_id),
          true <-
-           Scheduling.fits?(
+           Ritmica.Scheduling.SeriesCommands.fits?(
              branch,
              booking.performer_id,
              span,

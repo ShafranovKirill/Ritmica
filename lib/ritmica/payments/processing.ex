@@ -4,10 +4,11 @@ defmodule Ritmica.Payments.Processing do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{OrganizationStorage, Passes, Payments, Repo}
+  alias Ritmica.{OrganizationStorage, Passes, Repo}
 
   alias Ritmica.Payments.{
     Attempt,
+    Settlement,
     Fiscal,
     Inbox,
     Providers,
@@ -21,7 +22,7 @@ defmodule Ritmica.Payments.Processing do
 
   def perform_scoped(org_id, %{"kind" => "payment", "id" => id}) do
     with {:ok, attempt} <- scoped(org_id, fn -> Repo.get!(Attempt, id) end),
-         {:ok, attempt} <- Payments.expire(attempt),
+         {:ok, attempt} <- Settlement.expire(attempt),
          do: run(:payment, attempt, attempt)
   end
 
@@ -45,7 +46,7 @@ defmodule Ritmica.Payments.Processing do
 
   def perform_scoped(org_id, %{"kind" => "expire", "id" => id}) do
     with {:ok, attempt} <- scoped(org_id, fn -> Repo.get!(Attempt, id) end) do
-      case Payments.expire(attempt) do
+      case Settlement.expire(attempt) do
         {:ok, %{released_at: nil, status: status}} when status in [:pending, :review] ->
           {:snooze, 1}
 
@@ -113,7 +114,7 @@ defmodule Ritmica.Payments.Processing do
         kind == :payment and is_nil(current.dispatched_at) and
             (current.released_at ||
                (current.expires_at && DateTime.compare(now, current.expires_at) != :lt)) ->
-          with {:ok, current} <- Payments.release(current, now),
+          with {:ok, current} <- Settlement.release(current, now),
                do: Repo.update(change(current, status: :canceled))
 
         is_nil(current.dispatched_at) ->
@@ -183,7 +184,7 @@ defmodule Ritmica.Payments.Processing do
 
   defp payload(:receipt, receipt, _), do: receipt.payload
 
-  defp settle(:payment, attempt, _, data), do: Payments.settle(attempt, data)
+  defp settle(:payment, attempt, _, data), do: Settlement.settle(attempt, data)
   defp settle(:refund, refund, attempt, data), do: Refunds.settle(refund, attempt, data)
   defp settle(:receipt, receipt, attempt, data), do: Fiscal.settle(receipt, attempt, data)
 
@@ -202,7 +203,7 @@ defmodule Ritmica.Payments.Processing do
            scoped(inbox.organization_id, fn ->
              Repo.get_by(Attempt, store_id: store.id, reference: reference)
            end) do
-      done(Payments.settle(attempt, payload))
+      done(Settlement.settle(attempt, payload))
     else
       false -> :ok
       :error -> :ok

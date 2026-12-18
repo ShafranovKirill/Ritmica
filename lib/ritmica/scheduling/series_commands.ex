@@ -726,7 +726,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
         {:error, :not_found}
 
       sessions ->
-        if Enum.any?(sessions, &Ritmica.ShiftCancellations.session_closing?(&1.id)),
+        if Enum.any?(sessions, &Ritmica.ShiftCancellations.Closing.session_closing?(&1.id)),
           do: {:error, :invalid_transition},
           else: {:ok, sessions}
     end

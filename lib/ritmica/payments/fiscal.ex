@@ -5,7 +5,7 @@ defmodule Ritmica.Payments.Fiscal do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Payments.Directory.Contact, as: Customer
-  alias Ritmica.Payments.{Attempt, Queries, Receipt, Share, Store, Transaction, Jobs, YooKassa}
+  alias Ritmica.Payments.{Attempt, Allocation, Receipt, Share, Store, Transaction, Jobs, YooKassa}
   alias Ritmica.VisitFacts
 
   def validate_settings(nil), do: {:ok, %{"mode" => "manual"}}
@@ -170,7 +170,10 @@ defmodule Ritmica.Payments.Fiscal do
   end
 
   defp mixed_certificate?(attempt) do
-    Enum.any?(Queries.shares(attempt), &(Ritmica.Certificates.credit(&1.booking_id) > 0))
+    Enum.any?(
+      Allocation.shares(attempt),
+      &(Ritmica.Payments.CertificateCredit.credit(&1.booking_id) > 0)
+    )
   end
 
   def settle(receipt, attempt, payload) do

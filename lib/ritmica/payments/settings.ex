@@ -223,7 +223,7 @@ defmodule Ritmica.Payments.Settings do
     organization_id = if is_map(org), do: org.id, else: org
 
     case OrganizationStorage.run(organization_id, fn ->
-           enabled = Payments.enabled(organization_id) == :ok
+           enabled = Payments.Transaction.enabled(organization_id) == :ok
 
            policies =
              from(p in Policy,
@@ -301,7 +301,7 @@ defmodule Ritmica.Payments.Settings do
   end
 
   defp save_policy(org, service_id, attrs, opts) do
-    with :ok <- Payments.enabled(org),
+    with :ok <- Payments.Transaction.enabled(org),
          {:ok, service} <-
            Access.found(
              Repo.get_by(
@@ -369,7 +369,7 @@ defmodule Ritmica.Payments.Settings do
 
   def stores(actor, org, :operator) do
     with_operator_store(actor, org, fn prefix ->
-      with :ok <- Payments.enabled(org), do: {:ok, store_rows(org, prefix)}
+      with :ok <- Payments.Transaction.enabled(org), do: {:ok, store_rows(org, prefix)}
     end)
   end
 

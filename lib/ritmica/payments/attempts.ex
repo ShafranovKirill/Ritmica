@@ -1,13 +1,16 @@
 defmodule Ritmica.Payments.Attempts do
   @moduledoc "Create checkout attempts, routes and durable deadlines."
   import Ecto.Query
-  alias Ritmica.{Certificates, PublicURL, Repo}
+  alias Ritmica.{PublicURL, Repo}
   alias Ritmica.Payments.{Attempt, Route, Jobs, Settings, Settlement, Allocation}
 
   def new_attempt(org, bookings, kind, store_id, actor, policies) do
     if kind in [:link, :cash] do
       bookings =
-        Enum.map(bookings, &%{&1 | price_minor: &1.price_minor - Certificates.credit(&1.id)})
+        Enum.map(
+          bookings,
+          &%{&1 | price_minor: &1.price_minor - Ritmica.Payments.CertificateCredit.credit(&1.id)}
+        )
 
       persist_attempt(org, bookings, kind, store_id, actor, policies)
     else
@@ -21,7 +24,7 @@ defmodule Ritmica.Payments.Attempts do
     customer = hd(bookings).customer_id
     positive = Enum.filter(Enum.zip(bookings, policies), fn {b, _} -> b.price_minor > 0 end)
 
-    with :ok <- Ritmica.Payments.enabled(org),
+    with :ok <- Ritmica.Payments.Transaction.enabled(org),
          true <-
            amount in 1..999_999_999_999 and
              Enum.all?(

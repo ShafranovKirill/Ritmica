@@ -5,7 +5,7 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   alias Ritmica.{Access, Repo}
   alias Ritmica.Access.Forms
-  alias Ritmica.Scheduling.{Booking, Journal, Offers, PersonalSlots, Scope, Session}
+  alias Ritmica.Scheduling.{Booking, Offers, PersonalSlots, Scope, Session}
 
   def lock_booking(scope, org, id) do
     with {:ok, booking} <- scoped_booking(scope, org, id) do
@@ -15,7 +15,7 @@ defmodule Ritmica.Scheduling.BookingScope do
     end
   end
 
-  defp scoped_booking(%Access{} = member, _, id), do: Journal.note_target(member, id)
+  defp scoped_booking(%Access{} = member, _, id), do: Ritmica.VisitFacts.note_target(member, id)
 
   defp scoped_booking({:customer, _} = scope, org, id) do
     with {:ok, booking} <- Access.found(Repo.get_by(Booking, organization_id: org, id: id)),

@@ -3,7 +3,7 @@ defmodule Ritmica.ShiftCancellations do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Payments, Repo, Scheduling, Workplace}
+  alias Ritmica.{Access, Payments, Repo, Workplace}
   alias Ritmica.Payments.{ShiftCancellation, ShiftItem}
   alias Ritmica.ShiftCancellations.{Execution, Preview}
 
@@ -98,10 +98,16 @@ defmodule Ritmica.ShiftCancellations do
 
   defp close_scope(%{session_id: nil} = row, branch, _) do
     with {:ok, _} <-
-           Scheduling.save_rule(row.actor_id, row.organization_id, branch.id, row.performer_id, %{
-             kind: :closed,
-             day: row.day
-           }),
+           Ritmica.Scheduling.Workdays.save_rule(
+             row.actor_id,
+             row.organization_id,
+             branch.id,
+             row.performer_id,
+             %{
+               kind: :closed,
+               day: row.day
+             }
+           ),
          do: :ok
   end
 
@@ -160,7 +166,7 @@ defmodule Ritmica.ShiftCancellations do
   def session_operation(actor, org, session) do
     Access.run(actor, org, :bulk, fn member ->
       with :ok <- bulk_permission(member),
-           {:ok, _} <- Scheduling.note_target(member, :session, session) do
+           {:ok, _} <- Ritmica.Scheduling.SeriesCommands.note_target(member, :session, session) do
         query =
           from(row in ShiftCancellation,
             where:

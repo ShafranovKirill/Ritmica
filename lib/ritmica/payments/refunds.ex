@@ -3,14 +3,14 @@ defmodule Ritmica.Payments.Refunds do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Payments, Repo}
+  alias Ritmica.Repo
 
   alias Ritmica.Payments.{
     Attempt,
     Decision,
     Fiscal,
     Policy,
-    Queries,
+    Allocation,
     Refund,
     Share,
     Transaction,
@@ -166,7 +166,7 @@ defmodule Ritmica.Payments.Refunds do
   end
 
   def settle_cancelled_link(%Attempt{kind: :link} = attempt) do
-    Enum.reduce_while(Queries.shares(attempt), :ok, fn share, :ok ->
+    Enum.reduce_while(Allocation.shares(attempt), :ok, fn share, :ok ->
       case Repo.get_by(Decision, share_id: share.id) do
         nil ->
           booking = VisitFacts.booking!(share.booking_id)
@@ -389,7 +389,7 @@ defmodule Ritmica.Payments.Refunds do
       )
 
     Enum.reduce_while(attempts, :ok, fn attempt, :ok ->
-      case Payments.release(attempt, DateTime.utc_now()) do
+      case Allocation.release(attempt, DateTime.utc_now()) do
         {:ok, _} -> {:cont, :ok}
         error -> {:halt, error}
       end

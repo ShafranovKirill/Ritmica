@@ -816,3 +816,7 @@ Identity Ritmica.Identity.Ownership - -
 Publication Ritmica.Publication.LoginMethods - -
 Setup Ritmica.Organizations.Settings - -
 Publication Ritmica.Publication.EditorScope - -
+Money Ritmica.Payments.CertificateCredit - -
+Visits Ritmica.ShiftCancellations.Closing - -
+Visits Ritmica.Scheduling.EditorOptions - -
+Visits Ritmica.Scheduling.BookingCreation - -

@@ -2,12 +2,12 @@ defmodule Ritmica.ShiftCancellations.Preview do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Payments, Repo, Scheduling}
+  alias Ritmica.{Access, Payments, Repo}
 
-  alias Ritmica.Payments.{ShiftItem, ShiftCancellation}
+  alias Ritmica.Payments.ShiftCancellation
   alias Ritmica.Scheduling.{Booking, Calendar, Scope, Session}
 
-  def session_closing?(id), do: Repo.exists?(from(i in ShiftItem, where: i.session_id == ^id))
+  defdelegate session_closing?(id), to: Ritmica.ShiftCancellations.Closing
 
   def preview(actor, org, branch_id, performer_id, %Date{} = day) do
     Payments.managed(actor, org, :bulk, fn member ->
@@ -42,7 +42,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
       Payments.managed(actor, org, :bulk, fn member ->
         with :ok <- bulk_permission(member),
              {:ok, %Session{cancelled_at: nil} = session} <-
-               Scheduling.note_target(member, :session, id),
+               Ritmica.Scheduling.SeriesCommands.note_target(member, :session, id),
              {:ok, branch} <- Access.branch(member, session.branch_id),
              false <- session_closing?(id),
              day = Calendar.local_date(session.starts_at, branch),

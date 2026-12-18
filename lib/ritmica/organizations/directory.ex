@@ -63,7 +63,8 @@ defmodule Ritmica.Organizations.Directory do
     do: :crypto.hash(:sha256, :erlang.term_to_binary(fields, [:deterministic]))
 
   def public_organization(slug) when is_binary(slug) do
-    Access.found(Repo.get_by(Organization, slug: Organization.normalize_slug(slug)))
+    query = from(c in Organization, select: %{id: c.id})
+    Access.found(Repo.get_by(query, slug: Organization.normalize_slug(slug)))
   end
 
   def public_organization(_), do: {:error, :not_found}

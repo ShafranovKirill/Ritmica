@@ -9,6 +9,7 @@ defmodule Ritmica.Certificates do
   alias Ritmica.Payments.{Certificate, CertificateEntry, Refunds}
   alias Ritmica.Command
   alias Ritmica.VisitFacts
+  import Ritmica.Payments.CertificateCredit, only: [credits: 1]
 
   def issue(actor, org, key, customer_id, nominal, currency, attrs),
     do: create(:issue, actor, org, key, customer_id, nominal, currency, attrs)
@@ -19,7 +20,7 @@ defmodule Ritmica.Certificates do
 
   defp create(operation, actor, org, key, customer_id, nominal, currency, attrs)
        when is_integer(nominal) and nominal in 1..999_999_999_999 and is_binary(currency) do
-    Payments.managed(actor, org, fn member ->
+    Payments.Transaction.managed(actor, org, fn member ->
       with :ok <- authorize_issue(operation, org),
            {:ok, customer} <- Customers.scoped_customer(member, customer_id),
            true <- Regex.match?(~r/\A[A-Z]{3}\z/, currency),
@@ -65,14 +66,14 @@ defmodule Ritmica.Certificates do
 
   defp authorize_issue(:sell, org) do
     if Ritmica.Blocks.enabled?(org, :passes_and_gift_cards),
-      do: Payments.enabled(org),
+      do: Payments.Transaction.enabled(org),
       else: {:error, :block_disabled}
   end
 
   defp record_payment(:issue, _), do: :ok
 
   defp record_payment(:sell, card) do
-    with {:ok, _} <- Payments.record_certificate_payment(card), do: :ok
+    with {:ok, _} <- Payments.Attempts.record_certificate_payment(card), do: :ok
   end
 
   defp certificate_brand(org, policy) do
@@ -136,7 +137,7 @@ defmodule Ritmica.Certificates do
   end
 
   def preview_policy(actor, org, attrs) do
-    Payments.managed(actor, org, fn _ -> policy(org, attrs) end)
+    Payments.Transaction.managed(actor, org, fn _ -> policy(org, attrs) end)
   end
 
   defp sale_allowed(policy, branch) do
@@ -147,7 +148,7 @@ defmodule Ritmica.Certificates do
 
   def redeem(actor, org, key, id, booking_id, amount)
       when is_integer(id) and is_integer(amount) and amount > 0 do
-    Payments.managed(actor, org, fn member ->
+    Payments.Transaction.managed(actor, org, fn member ->
       with {:ok, certificate} <-
              Access.found(Repo.get_by(Certificate, organization_id: org, id: id)),
            {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
@@ -197,9 +198,7 @@ defmodule Ritmica.Certificates do
   end
 
   @doc false
-  def credit(booking_id, opts \\ []) do
-    Enum.sum(for {_, amount} <- credits(booking_id, opts), do: amount)
-  end
+  defdelegate credit(booking_id, opts \\ []), to: Ritmica.Payments.CertificateCredit
 
   @doc false
   def move(original, replacement) do
@@ -466,18 +465,6 @@ defmodule Ritmica.Certificates do
   end
 
   defp applies?(_, _), do: false
-
-  defp credits(booking_id, opts \\ []) do
-    Repo.all(
-      from(e in CertificateEntry,
-        where: e.booking_id == ^booking_id,
-        group_by: e.certificate_id,
-        having: sum(e.delta_minor) < 0,
-        select: {e.certificate_id, type(0 - sum(e.delta_minor), :integer)}
-      ),
-      opts
-    )
-  end
 
   defp entry(card, booking, actor, operation, delta) do
     Repo.insert(%CertificateEntry{

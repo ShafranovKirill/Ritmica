@@ -62,7 +62,7 @@ jobs:
           version-type: strict
       - uses: ./.github/actions/test-deps
       - run: mix run --no-start --no-compile scripts/boundaries.exs
-      - run: mix xref graph --format cycles --fail-above 2
+      - run: mix xref graph --format cycles --fail-above 0
 
   quality:
     name: Format and compile

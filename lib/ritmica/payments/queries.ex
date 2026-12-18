@@ -327,11 +327,7 @@ defmodule Ritmica.Payments.Queries do
     )
   end
 
-  def shares(attempt) do
-    Repo.all(
-      from(s in Share, where: s.attempt_id == ^attempt.id and s.active, order_by: s.booking_id)
-    )
-  end
+  defdelegate shares(attempt), to: Ritmica.Payments.Allocation
 
   def view(attempt) do
     now = DateTime.utc_now()

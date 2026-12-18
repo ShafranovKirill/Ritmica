@@ -7,7 +7,7 @@ defmodule Ritmica.Scheduling.Visit do
   alias Ritmica.Scheduling.Directory.Performer
   alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Event, Journal}
+  alias Ritmica.Scheduling.{Booking, Event}
 
   def get(actor, org, id) when is_integer(id) do
     Access.run(actor, org, :journal, fn member ->
@@ -141,7 +141,7 @@ defmodule Ritmica.Scheduling.Visit do
 
     result =
       Access.run(actor, org, permission, fn member ->
-        query = from(b in Journal.scoped_bookings(member), where: b.id == ^id)
+        query = from(b in Ritmica.VisitFacts.scoped_bookings(member), where: b.id == ^id)
 
         with {:ok, booking} <-
                Access.found(Repo.one(from(b in query, lock: fragment("FOR UPDATE OF ?", b)))) do
@@ -214,7 +214,7 @@ defmodule Ritmica.Scheduling.Visit do
   end
 
   defp card_query(member, id) do
-    from([b, s] in Journal.scoped_bookings(member),
+    from([b, s] in Ritmica.VisitFacts.scoped_bookings(member),
       join: c in Customer,
       on: c.id == b.customer_id and c.organization_id == b.organization_id,
       join: p in Performer,
@@ -228,7 +228,7 @@ defmodule Ritmica.Scheduling.Visit do
 
   defp successor(member, id) do
     Repo.one(
-      from(b in Journal.scoped_bookings(member),
+      from(b in Ritmica.VisitFacts.scoped_bookings(member),
         where: b.rescheduled_from_id == ^id,
         order_by: [desc: b.id],
         limit: 1,

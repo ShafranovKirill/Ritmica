@@ -4,7 +4,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   import Ecto.Query
   import Ritmica.Scheduling.BookingScope, only: [identity: 1]
 
-  alias Ritmica.{Passes, Payments, Repo, Scheduling}
+  alias Ritmica.{Passes, Payments, Repo}
 
   alias Ritmica.Scheduling.{
     Booking,
@@ -146,7 +146,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
          [offer] <-
            Offers.for_service(branch, session.service_id, session.performer_id, scope, true),
          true <- Calendar.in_booking_window?(session.starts_at, branch, context.now),
-         false <- Ritmica.ShiftCancellations.session_closing?(session.id),
+         false <- Ritmica.ShiftCancellations.Closing.session_closing?(session.id),
          true <- seat_available?(session, customer_id, Map.get(request, :seats, 1)),
          :ok <- verify_group_terms(context.quoted, offer, session, branch) do
       {:ok,
@@ -271,7 +271,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
                  offer.service_id,
                  request.starts_at,
                  span
-               ) and Scheduling.fits?(branch, offer.performer_id, span),
+               ) and Ritmica.Scheduling.SeriesCommands.fits?(branch, offer.performer_id, span),
            {:ok, occupancy} <- Occupancy.reserve(branch, offer.performer_id, span) do
         {:halt,
          {:ok,
@@ -586,7 +586,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   defp normalize_request(_, _), do: {:error, :invalid_selection}
 
   defp staff_options(%Ritmica.Access{}, selection, request),
-    do: Ritmica.Scheduling.BookingEditor.options(selection, request)
+    do: Ritmica.Scheduling.EditorOptions.options(selection, request)
 
   defp staff_options(_, _, _), do: {:ok, %{}}
 

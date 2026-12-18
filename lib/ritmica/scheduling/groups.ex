@@ -8,9 +8,7 @@ defmodule Ritmica.Scheduling.Groups do
     Bookings,
     Payments,
     Permissions,
-    Repo,
-    Scheduling,
-    ShiftCancellations
+    Repo
   }
 
   alias Ritmica.Scheduling.Directory.{Category, Performer, Service}
@@ -355,8 +353,10 @@ defmodule Ritmica.Scheduling.Groups do
 
         dates = if kind == :personal, do: personal_dates(dates, member), else: dates
         sessions = Enum.map(dates, & &1.session)
-        breaks = Scheduling.group_series_breaks(series.id)
-        protection = Scheduling.group_series_protection(series, sessions, breaks)
+        breaks = Ritmica.Scheduling.SeriesCommands.group_series_breaks(series.id)
+
+        protection =
+          Ritmica.Scheduling.SeriesCommands.group_series_protection(series, sessions, breaks)
 
         {:ok,
          %{
@@ -364,7 +364,8 @@ defmodule Ritmica.Scheduling.Groups do
            service: service.name,
            dates: dates,
            breaks: breaks,
-           revision: Scheduling.group_series_revision(series, sessions, breaks),
+           revision:
+             Ritmica.Scheduling.SeriesCommands.group_series_revision(series, sessions, breaks),
            protection: protection,
            protected?: protection != nil
          }}
@@ -481,7 +482,7 @@ defmodule Ritmica.Scheduling.Groups do
            true <-
              DateTime.after?(session.starts_at, DateTime.utc_now()) and
                DateTime.after?(start, DateTime.utc_now()) and
-               not ShiftCancellations.session_closing?(id),
+               not Ritmica.ShiftCancellations.Closing.session_closing?(id),
            rows =
              Repo.all(
                from(b in Ritmica.Scheduling.Booking,
@@ -553,7 +554,9 @@ defmodule Ritmica.Scheduling.Groups do
     }
 
     if is_struct(finish, DateTime) and
-         Scheduling.valid_session_spec?(Map.put(changes, :performer_id, session.performer_id)) do
+         Ritmica.Scheduling.SeriesCommands.valid_session_spec?(
+           Map.put(changes, :performer_id, session.performer_id)
+         ) do
       {:ok, %{changes | starts_at: Calendar.utc(start), ends_at: Calendar.utc(finish)}}
     else
       {:error, :invalid_sessions}
@@ -599,7 +602,7 @@ defmodule Ritmica.Scheduling.Groups do
                          Scope.performer_allowed?(member, session.performer_id) and
                          is_nil(session.cancelled_at) and is_nil(session.attendance_closed_at) and
                          DateTime.after?(session.starts_at, now) and
-                         not ShiftCancellations.session_closing?(session.id) and
+                         not Ritmica.ShiftCancellations.Closing.session_closing?(session.id) and
                          selections[session.id].updated_at == session.updated_at
                      end),
                  rows = Enum.map(sessions, &Map.put(&1, :space_id, selections[&1.id].space_id)),
@@ -685,7 +688,7 @@ defmodule Ritmica.Scheduling.Groups do
       )
 
     not occupied and
-      Scheduling.session_time_available?(
+      Ritmica.Scheduling.SeriesCommands.session_time_available?(
         branch,
         session,
         changes.starts_at,
@@ -725,7 +728,7 @@ defmodule Ritmica.Scheduling.Groups do
              )
            ),
          true <-
-           Scheduling.session_time_available?(
+           Ritmica.Scheduling.SeriesCommands.session_time_available?(
              branch,
              session,
              start,
@@ -760,7 +763,7 @@ defmodule Ritmica.Scheduling.Groups do
     series_access(actor, org, kind, :write, fn member ->
       with :ok <- manager(member),
            {:ok, %Session{branch_id: ^branch}} <-
-             Scheduling.note_target(member, :session, session_id),
+             Ritmica.Scheduling.SeriesCommands.note_target(member, :session, session_id),
            [session] <- Session.lock_many(org, [session_id]),
            %Series{kind: ^kind} <- Repo.get(Series, session.series_id),
            true <- is_nil(session.cancelled_at),
@@ -782,7 +785,8 @@ defmodule Ritmica.Scheduling.Groups do
   def session(actor, org, branch_id, id, kind \\ :group) do
     series_access(actor, org, kind, :read, fn member ->
       with {:ok, branch} <- series_branch(member, org, branch_id, kind),
-           {:ok, %Session{branch_id: ^branch_id}} <- Scheduling.note_target(member, :session, id),
+           {:ok, %Session{branch_id: ^branch_id}} <-
+             Ritmica.Scheduling.SeriesCommands.note_target(member, :session, id),
            {session, seats} <-
              Repo.one(Session.with_seat_count(from(s in Session, where: s.id == ^id))),
            true <- Scope.performer_allowed?(member, session.performer_id),
@@ -797,7 +801,9 @@ defmodule Ritmica.Scheduling.Groups do
            trainer: trainer.name,
            remaining: session.capacity - seats,
            participants: Journal.session_participants(member, session.id),
-           closing?: is_nil(session.cancelled_at) and ShiftCancellations.session_closing?(id),
+           closing?:
+             is_nil(session.cancelled_at) and
+               Ritmica.ShiftCancellations.Closing.session_closing?(id),
            can_book?: Calendar.in_booking_window?(session.starts_at, branch, DateTime.utc_now()),
            can_cancel?: Access.bulk_cancellation?(member)
          }}
@@ -840,8 +846,21 @@ defmodule Ritmica.Scheduling.Groups do
             lock_break_performers(org, attrs)
 
             with {:ok, %{series: series, sessions: sessions}} <-
-                   Scheduling.create_series(actor, org, branch, service, attrs),
-                 :ok <- Scheduling.link_group_breaks(actor, scope, series, attrs, key),
+                   Ritmica.Scheduling.SeriesCommands.create_series(
+                     actor,
+                     org,
+                     branch,
+                     service,
+                     attrs
+                   ),
+                 :ok <-
+                   Ritmica.Scheduling.SeriesCommands.link_group_breaks(
+                     actor,
+                     scope,
+                     series,
+                     attrs,
+                     key
+                   ),
                  :ok <-
                    book_series(actor, org, branch, sessions, Map.get(attrs, :customers, []), key),
                  do: {:ok, [series.id]}
@@ -870,7 +889,7 @@ defmodule Ritmica.Scheduling.Groups do
 
             with %Service{name: name} <- Repo.get_by(Service, organization_id: org, id: service),
                  {:ok, session} <-
-                   Scheduling.create_work_schedule_session(
+                   Ritmica.Scheduling.SeriesCommands.create_work_schedule_session(
                      actor,
                      org,
                      branch,
@@ -952,7 +971,7 @@ defmodule Ritmica.Scheduling.Groups do
           {actor, branch, series, service, attrs, revision},
           fn ->
             with {:ok, %{sessions: sessions}} <-
-                   Scheduling.change_group_series(
+                   Ritmica.Scheduling.SeriesCommands.change_group_series(
                      actor,
                      org,
                      branch,
@@ -981,7 +1000,7 @@ defmodule Ritmica.Scheduling.Groups do
           {actor, branch, series, revision, kind},
           fn ->
             with {:ok, _} <-
-                   Scheduling.change_group_series(
+                   Ritmica.Scheduling.SeriesCommands.change_group_series(
                      actor,
                      org,
                      branch,
@@ -1167,14 +1186,15 @@ defmodule Ritmica.Scheduling.Groups do
   def add(actor, org, series, specs, key) do
     Access.run_in_block(actor, org, :edit_groups, :group_classes, fn member ->
       with :ok <- manager(member),
-           {:ok, _} <- Scheduling.note_target(member, :series, series) do
+           {:ok, _} <- Ritmica.Scheduling.SeriesCommands.note_target(member, :series, series) do
         Command.run(
           org,
           "add_class_dates",
           key,
           {actor, series, specs},
           fn ->
-            with {:ok, sessions} <- Scheduling.add_sessions(actor, org, series, specs),
+            with {:ok, sessions} <-
+                   Ritmica.Scheduling.SeriesCommands.add_sessions(actor, org, series, specs),
                  do: {:ok, Enum.map(sessions, & &1.id)}
           end,
           &{:ok, &1}
@@ -1185,7 +1205,7 @@ defmodule Ritmica.Scheduling.Groups do
 
   def replace(actor, org, series, selection, trainer) do
     Access.run_in_block(actor, org, :edit_groups, :group_classes, fn _ ->
-      Scheduling.replace_trainer(actor, org, series, selection, trainer)
+      Ritmica.Scheduling.SeriesCommands.replace_trainer(actor, org, series, selection, trainer)
     end)
   end
 

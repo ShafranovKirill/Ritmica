@@ -3,7 +3,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Audit, Permissions, Repo, Scheduling, ShiftCancellations}
+  alias Ritmica.{Access, Audit, Permissions, Repo}
   alias Ritmica.Scheduling.{Booking, Event, Session}
 
   def close(actor, org, id) do
@@ -14,7 +14,7 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
       :group_classes,
       fn member ->
         with :ok <- Permissions.staff_manager(member),
-             {:ok, _} <- Scheduling.note_target(member, :session, id),
+             {:ok, _} <- Ritmica.Scheduling.SeriesCommands.note_target(member, :session, id),
              [session] <- Session.lock_many(org, [id]) do
           close_session(session, actor)
         else
@@ -39,7 +39,8 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
 
         with :ok <- Permissions.staff_manager(member),
              true <- reason != "",
-             {:ok, _} <- Scheduling.note_target(member, :session, session_id),
+             {:ok, _} <-
+               Ritmica.Scheduling.SeriesCommands.note_target(member, :session, session_id),
              [%{cancelled_at: nil, attendance_closed_at: closed}] when not is_nil(closed) <-
                Session.lock_many(org, [session_id]),
              {:ok, booking} <- locked_booking(org, session_id, booking_id),
@@ -100,7 +101,8 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
     now = DateTime.utc_now()
 
     if is_nil(session.cancelled_at) and not DateTime.before?(now, session.ends_at) and
-         session.capacity > 0 and not ShiftCancellations.session_closing?(session.id) do
+         session.capacity > 0 and
+         not Ritmica.ShiftCancellations.Closing.session_closing?(session.id) do
       with {:ok, saved} <-
              Repo.update(
                change(session, attendance_closed_at: now, attendance_capacity: session.capacity)

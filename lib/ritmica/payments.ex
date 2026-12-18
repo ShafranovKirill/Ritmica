@@ -3,7 +3,7 @@ defmodule Ritmica.Payments do
   import Ecto.Query
   import Ritmica.Payments.Queries, only: [view: 1]
 
-  alias Ritmica.{Access, Blocks, Certificates, OrganizationStorage, Passes, Repo}
+  alias Ritmica.{Access, Certificates, OrganizationStorage, Passes, Repo}
   alias Ritmica.Command
   alias Ritmica.VisitFacts
 
@@ -324,15 +324,7 @@ defmodule Ritmica.Payments do
 
   defdelegate store(org, id), to: Settings
 
-  def enabled(org) do
-    case Blocks.lock_organization(org, "FOR SHARE") do
-      %{enabled_blocks: blocks} ->
-        if :payments in blocks, do: :ok, else: {:error, :block_disabled}
-
-      nil ->
-        {:error, :not_found}
-    end
-  end
+  defdelegate enabled(org), to: Transaction
 
   defdelegate managed(actor, org, action, fun), to: Transaction
   defdelegate managed(actor, org, fun), to: Transaction

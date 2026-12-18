@@ -5,8 +5,10 @@ defmodule Ritmica.Access.Forms do
   alias Ritmica.Access.Company
   alias Ritmica.Access.Forms.{Page, Version, Address}
 
-  def public_organization(slug) when is_binary(slug),
-    do: Access.found(Repo.get_by(Company, slug: slug |> String.trim() |> String.downcase()))
+  def public_organization(slug) when is_binary(slug) do
+    query = from(c in Company, select: map(c, [:id, :slug, :name, :enabled_blocks]))
+    Access.found(Repo.get_by(query, slug: slug |> String.trim() |> String.downcase()))
+  end
 
   def public_organization(_), do: {:error, :not_found}
 
@@ -136,8 +138,11 @@ defmodule Ritmica.Access.Forms do
       )
 
     case route do
-      {"studio", id} -> id
-      _ -> Repo.get!(Company, organization_id).primary_form_id
+      {"studio", id} ->
+        id
+
+      _ ->
+        Repo.get!(select(Company, [c], %{primary_form_id: c.primary_form_id}), organization_id).primary_form_id
     end
   end
 

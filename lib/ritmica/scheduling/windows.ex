@@ -186,7 +186,7 @@ defmodule Ritmica.Scheduling.Windows do
                      service_id: service_id
                    ),
                  do:
-                   Ritmica.Scheduling.add_sessions(
+                   Ritmica.Scheduling.SeriesCommands.add_sessions(
                      actor,
                      branch.organization_id,
                      series_id,
@@ -195,7 +195,7 @@ defmodule Ritmica.Scheduling.Windows do
 
           {:new, _} ->
             with {:ok, %{sessions: sessions}} <-
-                   Ritmica.Scheduling.create_series(
+                   Ritmica.Scheduling.SeriesCommands.create_series(
                      actor,
                      branch.organization_id,
                      branch.id,

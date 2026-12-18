@@ -3,14 +3,14 @@ defmodule Ritmica.Passes do
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Certificates, Customers, Payments, Repo}
+  alias Ritmica.{Access, Customers, Payments, Repo}
   alias Ritmica.Payments.Directory.Customer
   alias Ritmica.Payments.{Pass, PassEntry, PassRenewals, Refunds, Visit, Jobs}
   alias Ritmica.Command
   alias Ritmica.VisitFacts
 
   def issue(actor, org, key, customer_id, attrs) do
-    Payments.managed(actor, org, fn member ->
+    Payments.Transaction.managed(actor, org, fn member ->
       with {:ok, customer} <- Customers.scoped_customer(member, customer_id),
            {:ok, terms} <- terms(org, Map.delete(attrs, :renewed_from_id)) do
         Command.run(
@@ -50,7 +50,7 @@ defmodule Ritmica.Passes do
             fn ->
               if booking.status == :confirmed and not booking.payment_hold and
                    not covered?(booking.id) and is_nil(Refunds.allocation(booking.id)) and
-                   Certificates.credit(booking.id) == 0 do
+                   Ritmica.Payments.CertificateCredit.credit(booking.id) == 0 do
                 with :ok <- reserve(pass_id, [%{booking | actor_id: actor}]),
                      do: {:ok, [booking.id]}
               else
@@ -441,7 +441,7 @@ defmodule Ritmica.Passes do
   def consume(visit_id) do
     visit = Repo.get!(Visit, visit_id)
 
-    Payments.transact(visit.organization_id, fn ->
+    Payments.Transaction.transact(visit.organization_id, fn ->
       visit = Repo.get!(Visit, visit_id)
       booking = VisitFacts.booking!(visit.booking_id)
 

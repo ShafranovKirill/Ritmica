@@ -6,6 +6,16 @@ defmodule Ritmica.Payments.Transaction do
 
   @write "FOR NO KEY UPDATE"
 
+  def enabled(org) do
+    case Blocks.lock_organization(org, "FOR SHARE") do
+      %{enabled_blocks: blocks} ->
+        if :payments in blocks, do: :ok, else: {:error, :block_disabled}
+
+      nil ->
+        {:error, :not_found}
+    end
+  end
+
   def managed(actor, org, action \\ :finance, fun) do
     Access.run_locked(actor, org, action, @write, manager(fun))
   end

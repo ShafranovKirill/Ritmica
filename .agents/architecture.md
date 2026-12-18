@@ -18,6 +18,7 @@ Publication.publish_reviewed(actor, org, review, key)
 ```sh
 MIX_ENV=test mix deps.compile
 MIX_ENV=test mix run --no-start --no-compile scripts/boundaries.exs
+MIX_ENV=test mix xref graph --format cycles --fail-above 0
 ```
 
-Скрипт сам запускает полную компиляцию с трассировкой. Назначь новому модулю владельца в [реестре](../scripts/boundaries/modules.txt), сверь [разрешённые направления](../scripts/boundaries/owners.txt). Удаляй [исключения](../scripts/boundaries/exceptions.txt) вместе с последним использованием. Не обновляй список автоматически. [Примеры и формат](../development/modularity/02-report.md) включают различие между запросом, контекстом и вычислением версии.
+Скрипт сам запускает полную компиляцию с трассировкой. Назначь новому модулю владельца в [реестре](../scripts/boundaries/modules.txt), сверь [разрешённые направления](../scripts/boundaries/owners.txt). Держи [список исключений](../scripts/boundaries/exceptions.txt) пустым. Новая строка останавливает проверку. Для межмодульного вызова проверь операцию, владельца и получателя, добавь пример отказа. [Примеры и формат](../development/modularity/02-report.md) включают различие между запросом, контекстом и вычислением версии.
