@@ -50,7 +50,20 @@ defmodule RitmicaDemo.Fixtures do
   }
 
   alias Ritmica.Organizations.{Organization, OwnerSetup}
-  alias Ritmica.Scheduling.{Calendar, Command, Groups, Windows}
+
+  alias Ritmica.Scheduling.{
+    Booking,
+    BookingEditor,
+    Calendar,
+    Command,
+    Groups,
+    Series,
+    Session,
+    Window,
+    Windows
+  }
+
+  alias Ritmica.Spaces.Availability
   alias Ritmica.Workplace.Credential
 
   @sorella_group_price 130_000
@@ -121,10 +134,577 @@ defmodule RitmicaDemo.Fixtures do
         end
 
         expand_sorella()
+        complete_demo_profiles()
         {:ok, :ready}
       end,
       timeout: 180_000
     )
+  end
+
+  defp complete_demo_profiles do
+    for {key, _name, mode, person, _login, _status, service_name, image} <- @studios,
+        %Organization{id: org} <- [Repo.get_by(Organization, creation_key: key)],
+        %OwnerSetup{setup_owner_id: owner} <- [Repo.get(OwnerSetup, org)] do
+      {:ok, branches} = Organizations.list_branches(owner, org)
+
+      for branch <- branches,
+          details <- [demo_location(key, branch.name)],
+          details != nil do
+        {:ok, profile} = Organizations.get_branch(owner, org, branch.id, :branch_settings)
+        complete_location(owner, org, profile, details)
+        complete_future_spaces(owner, org, branch, key, service_name)
+        if mode == "master", do: refresh_master_windows(owner, org, branch)
+        ensure_future_visit(owner, org, branch)
+      end
+
+      complete_catalog(owner, org, branches, key, service_name, image)
+      complete_staff(owner, org, person, service_name, mode)
+    end
+  end
+
+  defp demo_location("ritmica-demo", "Ритмика · Движение · Центр"),
+    do:
+      {"Москва, Лесная улица, 12", "Отдельный вход со стороны Лесной улицы.",
+       [
+         {"Основной зал", "01", 8,
+          "Просторный зал с реформерами для персональных и групповых тренировок."}
+       ]}
+
+  defp demo_location("ritmica-demo", "Ритмика · Движение · Парк"),
+    do:
+      {"Москва, Парковая улица, 7", "Вход со стороны парка.",
+       [{"Основной зал", "02", 8, "Светлый зал для пилатеса и занятий с малым оборудованием."}]}
+
+  defp demo_location("sorella-space", "Sorella Space · Центр"),
+    do:
+      {"Москва, Лесная улица, 12", "Вход с улицы, ориентир — стойка администратора.",
+       [
+         {"Большой зал", "03", 15, "Зал для групповых занятий йогой, растяжкой и пилатесом."},
+         {"Зона пилатеса", "04", 6, "Общая зона с реформерами, ковриками и малым оборудованием."},
+         {"Кабинет 1", "05", 1, "Отдельный кабинет для индивидуальных тренировок и консультаций."}
+       ]}
+
+  defp demo_location("sorella-space", "Sorella Space · Парк"),
+    do:
+      {"Москва, Парковая улица, 7", "Вход напротив парковой аллеи.",
+       [
+         {"Зал у парка", "06", 15, "Зал с естественным освещением для групповых тренировок."},
+         {"Кабинет 1", "07", 1, "Камерное пространство для персональной работы с тренером."}
+       ]}
+
+  defp demo_location("anna-master", "Анна Соколова"),
+    do:
+      {"Москва, улица Покровка, 17", "Вход с улицы Покровки.",
+       [
+         {"Основной зал", "08", 1,
+          "Персональная студия мобилити с ковриками, роллами и резинками."}
+       ]}
+
+  defp demo_location("pavel-master", "Павел Миронов"),
+    do:
+      {"Москва, улица Сущёвская, 21", "Вход со стороны Сущёвской улицы.",
+       [
+         {"Основной зал", "09", 1,
+          "Персональное тренировочное пространство со свободными весами."}
+       ]}
+
+  defp demo_location(_, _), do: nil
+
+  defp complete_location(owner, org, branch, {address, directions, rooms}) do
+    {_, cover, _, description} = hd(rooms)
+
+    profile =
+      missing_fields(branch, %{
+        address: address,
+        description: description <> " Посещение по предварительной записи.",
+        landmarks: "Вход с улицы, рядом остановка общественного транспорта.",
+        directions: directions <> " После входа следуйте к тренировочному залу.",
+        map_url: "https://yandex.ru/maps/?text=" <> URI.encode_www_form(address),
+        phone:
+          case cover do
+            image when image in ["01", "02"] -> "+74955553001"
+            image when image in ["03", "06"] -> "+74955553002"
+            "08" -> "+74955552003"
+            "09" -> "+74955552004"
+          end,
+        opening_hours: demo_opening_hours(),
+        logo_data: room_photo(cover),
+        media: Enum.map(rooms, fn {_, image, _, _} -> %{"data" => room_photo(image)} end)
+      })
+
+    {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id, include_archived: true)
+
+    drafts =
+      for space <- Enum.reject(spaces, & &1.archived_at) do
+        attrs =
+          case Enum.find(rooms, &(elem(&1, 0) == space.name)) do
+            {_, image, capacity, description} ->
+              missing_fields(space, %{
+                capacity: capacity,
+                description: description,
+                photos: [%{"data" => room_photo(image)}]
+              })
+
+            nil ->
+              %{}
+          end
+
+        Map.put(attrs, :id, space.id)
+      end
+
+    attrs =
+      if Enum.any?(drafts, &(map_size(&1) > 1)),
+        do: Map.put(profile, :spaces, drafts),
+        else: profile
+
+    if attrs != %{} do
+      {:ok, _} = Organizations.update_branch(owner, org, branch.id, attrs)
+    end
+  end
+
+  defp complete_catalog(_, _, [], _, _, _), do: :ok
+
+  defp complete_catalog(owner, org, [branch | _], key, service_name, image) do
+    {:ok, categories} = Catalog.list_categories(owner, org)
+
+    for category <- categories, category.name in ["Персональные занятия", "Групповые занятия"] do
+      description =
+        if category.name == "Персональные занятия",
+          do: "Индивидуальные тренировки и консультации с инструктором.",
+          else: "Групповые занятия по расписанию с ограниченным количеством участников."
+
+      attrs = missing_fields(category, %{internal_description: description})
+      complete_catalog_item(owner, org, branch, category, attrs)
+    end
+
+    {:ok, services} = Catalog.list_services(owner, org, with_photos: true)
+
+    images =
+      if key == "sorella-space" do
+        @sorella_classes
+        |> Enum.flat_map(fn {asset, personal, group, _, _} ->
+          [{personal, asset}, {group, asset}]
+        end)
+        |> Map.new()
+      else
+        %{service_name => image, (service_name <> " в группе") => image}
+      end
+      |> Map.merge(%{
+        "Персональная консультация" => image,
+        "Персональная растяжка" => "stretching"
+      })
+
+    for service <- services, asset = images[service.name] do
+      description =
+        if service.service_type == "group",
+          do:
+            service.name <>
+              " под руководством инструктора. Нагрузка адаптируется под уровень группы.",
+          else: service.name <> " с индивидуальным подбором нагрузки, техники и темпа."
+
+      attrs =
+        missing_fields(service, %{
+          public_description: description,
+          preparation:
+            "Возьмите удобную спортивную одежду и воду. Приходите за 10 минут до начала."
+        })
+
+      attrs =
+        if service.photo_data in [nil, ""] and service.gallery in [nil, []],
+          do: Map.put(attrs, :photo_data, photo("classes/" <> asset)),
+          else: attrs
+
+      complete_catalog_item(owner, org, branch, service, attrs)
+    end
+  end
+
+  defp complete_catalog_item(_, _, _, _, attrs) when map_size(attrs) == 0, do: :ok
+
+  defp complete_catalog_item(owner, org, branch, %{unified: true} = item, attrs) do
+    {:ok, _} =
+      Catalog.save_branch_item(
+        owner,
+        org,
+        branch.id,
+        item.__struct__,
+        item.id,
+        attrs,
+        Repo.revision(item)
+      )
+  end
+
+  defp complete_catalog_item(owner, org, _, %Catalog.Category{id: id}, attrs) do
+    {:ok, _} = Catalog.update_category(owner, org, id, attrs)
+  end
+
+  defp complete_catalog_item(owner, org, _, %Catalog.Service{id: id}, attrs) do
+    {:ok, _} = Catalog.update_service(owner, org, id, attrs)
+  end
+
+  defp complete_staff(owner, org, person, service, mode) do
+    {:ok, staff} = Catalog.list_performers(owner, org, with_photos: true)
+
+    known =
+      if mode == "master",
+        do: [person],
+        else: ["Анна Киреева", "Игорь Белов", "Алёна Светлова", "Максим Смирнов"]
+
+    for trainer <- staff, trainer.name in known do
+      attrs =
+        missing_fields(trainer, %{
+          specialization: service,
+          public_description:
+            "Специализация — " <>
+              String.downcase(service) <>
+              ". Помогает освоить правильную технику и подобрать нагрузку с учётом целей клиента."
+        })
+
+      if attrs != %{} do
+        {:ok, _} = Catalog.update_performer(owner, org, trainer.id, attrs)
+      end
+    end
+  end
+
+  defp missing_fields(record, defaults) do
+    Map.filter(defaults, fn {field, _value} -> Map.get(record, field) in [nil, "", []] end)
+  end
+
+  # Older demos predate explicit spaces. Keep history and existing selections intact.
+  defp complete_future_spaces(owner, org, branch, key, service_name) do
+    migration_key = "branch-#{branch.id}-v1"
+
+    {:ok, _} =
+      OrganizationStorage.run(org, fn ->
+        Command.run(
+          org,
+          "demo_space_fill",
+          migration_key,
+          branch.id,
+          fn ->
+            backfill_demo_spaces(owner, org, branch, key, service_name)
+            {:ok, []}
+          end,
+          &{:ok, &1}
+        )
+      end)
+  end
+
+  defp backfill_demo_spaces(owner, org, branch, key, service_name) do
+    now = DateTime.utc_now()
+    {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id)
+
+    series_names =
+      if key == "sorella-space" do
+        group_names = Map.new(@sorella_classes, fn {asset, _, group, _, _} -> {asset, group} end)
+
+        [
+          "Йога и баланс в группе"
+          | for(
+              {location, staff} <- @sorella_team,
+              branch.name == "Sorella Space · " <> location,
+              {_, name, class, _, _, _} <- staff,
+              do: group_names[class] <> " · " <> name
+            )
+        ]
+      else
+        [service_name <> " в группе"]
+      end
+
+    visit_keys =
+      Enum.map(1..4, &"demo-visit-#{branch.id}-#{&1}") ++
+        if(key == "sorella-space",
+          do:
+            for(
+              {_, staff} <- @sorella_team,
+              {portrait, _, _, _, _, _} <- staff,
+              do: sorella_booking_key(portrait)
+            ),
+          else: []
+        )
+
+    {:ok, {sessions, visits}} =
+      OrganizationStorage.run(org, fn ->
+        series_ids =
+          if Ritmica.Blocks.enabled?(org, :group_classes) do
+            Repo.all(
+              from(s in Series,
+                where: s.branch_id == ^branch.id and s.kind == :group and s.name in ^series_names,
+                group_by: s.name,
+                select: min(s.id)
+              )
+            )
+          else
+            []
+          end
+
+        visit_ids =
+          Repo.all(
+            from(c in Command,
+              where: c.operation == "book" and c.key in ^visit_keys,
+              select: c.result
+            )
+          )
+          |> Enum.flat_map(&Map.get(&1, "booking_ids", []))
+
+        sessions =
+          Repo.all(
+            from(s in Session,
+              join: series in Series,
+              on: series.id == s.series_id,
+              where:
+                s.branch_id == ^branch.id and s.series_id in ^series_ids and is_nil(s.space_id) and
+                  s.updated_at == s.inserted_at and
+                  s.inserted_at < fragment("? + interval '1 minute'", series.inserted_at) and
+                  is_nil(s.cancelled_at) and is_nil(s.attendance_closed_at) and s.starts_at > ^now,
+              order_by: [s.starts_at, s.id],
+              select: {s, series.kind}
+            )
+          )
+
+        visits =
+          Repo.all(
+            from(b in Booking,
+              where:
+                b.branch_id == ^branch.id and b.id in ^visit_ids and b.revision == 1 and
+                  is_nil(b.space_id) and is_nil(b.session_id) and
+                  b.status == :confirmed and not b.payment_hold and b.starts_at > ^now,
+              order_by: [b.starts_at, b.id]
+            )
+          )
+
+        {:ok, {sessions, visits}}
+      end)
+
+    for {session, kind} <- sessions do
+      available =
+        Enum.find(spaces, fn space ->
+          {:ok, [row]} =
+            Groups.preview_existing_spaces(owner, org, branch.id, kind, [
+              %{session | space_id: space.id}
+            ])
+
+          is_nil(row.error)
+        end)
+
+      if available do
+        {:ok, _} =
+          Groups.change_spaces(
+            owner,
+            org,
+            branch.id,
+            session.series_id,
+            kind,
+            %{session.id => %{space_id: available.id, updated_at: session.updated_at}},
+            "demo-space-session-#{session.id}-#{DateTime.to_unix(session.updated_at, :microsecond)}"
+          )
+      end
+    end
+
+    for visit <- visits do
+      row = %{
+        branch_id: branch.id,
+        service_id: visit.service_id,
+        starts_at: visit.starts_at,
+        ends_at: visit.ends_at,
+        seats: visit.seats,
+        buffer_before_minutes: visit.terms["buffer_before_minutes"] || 0,
+        buffer_after_minutes: visit.terms["buffer_after_minutes"] || 0
+      }
+
+      if space = available_space(org, spaces, row, exclude_bookings: [visit.id]) do
+        request =
+          visit
+          |> Map.take([:branch_id, :service_id, :performer_id, :starts_at])
+          |> Map.put(:space_id, space.id)
+
+        {:ok, _} =
+          BookingEditor.update(
+            owner,
+            org,
+            "demo-space-visit-#{visit.id}-#{visit.revision}",
+            visit.id,
+            visit.revision,
+            visit.customer_id,
+            request
+          )
+      end
+    end
+  end
+
+  defp available_space(org, spaces, row, opts \\ []) do
+    {:ok, space} =
+      OrganizationStorage.run(org, fn ->
+        {:ok,
+         Enum.find(spaces, fn space ->
+           [reviewed] = Availability.report(org, [Map.put(row, :space_id, space.id)], opts)
+           is_nil(reviewed.error)
+         end)}
+      end)
+
+    space
+  end
+
+  defp refresh_master_windows(owner, org, branch) do
+    today = Calendar.local_date(DateTime.utc_now(), branch)
+    now = DateTime.utc_now()
+    initial_key = "demo-visit-#{branch.id}-1"
+    refresh_prefix = "demo-windows-refresh-#{branch.id}-"
+
+    {:ok, seed} =
+      OrganizationStorage.run(org, fn ->
+        future? =
+          Repo.exists?(from(w in Window, where: w.branch_id == ^branch.id and w.ends_at > ^now))
+
+        initial = Repo.get_by(Command, operation: "book", key: initial_key)
+
+        last_refresh =
+          Repo.one(
+            from(c in Command,
+              where: c.operation == "journal_windows" and like(c.key, ^(refresh_prefix <> "%")),
+              select: max(c.key)
+            )
+          )
+
+        seed =
+          case initial do
+            %{result: %{"booking_ids" => [id]}} when not future? ->
+              if sample = Repo.get(Booking, id) do
+                last_date =
+                  if last_refresh,
+                    do:
+                      last_refresh
+                      |> String.replace_prefix(refresh_prefix, "")
+                      |> Date.from_iso8601!(),
+                    else: Calendar.local_date(sample.inserted_at, branch)
+
+                if Date.diff(today, last_date) >= 14 do
+                  ids =
+                    Repo.all(
+                      from(o in Catalog.Offering,
+                        join: s in Catalog.Service,
+                        on: s.id == o.service_id,
+                        where:
+                          o.branch_id == ^branch.id and o.performer_id == ^sample.performer_id and
+                            s.service_type == "individual",
+                        select: s.id
+                      )
+                    )
+
+                  {sample.performer_id, ids}
+                end
+              end
+
+            _ ->
+              nil
+          end
+
+        {:ok, seed}
+      end)
+
+    with {performer, [_ | _] = ids} <- seed do
+      rows =
+        for offset <- 1..14, day = Date.add(today, offset) do
+          %{
+            kind: :open,
+            performer_id: performer,
+            service_ids: ids,
+            starts_at: at(branch, day, ~T[09:00:00]),
+            ends_at: at(branch, day, ~T[18:00:00])
+          }
+        end
+
+      {:ok, preview} = Windows.preview(owner, org, branch.id, rows)
+
+      if Enum.all?(preview, &is_nil(&1.conflict)) do
+        {:ok, _} =
+          Windows.apply(
+            owner,
+            org,
+            branch.id,
+            rows,
+            preview,
+            refresh_prefix <> Date.to_iso8601(today)
+          )
+      end
+    end
+  end
+
+  # Keep a sample visit in the upcoming week even when the initial seed dates are past.
+  defp ensure_future_visit(owner, org, branch) do
+    today = Calendar.local_date(DateTime.utc_now(), branch)
+    now = DateTime.utc_now()
+    key = "demo-upcoming-#{branch.id}-#{Date.to_iso8601(today)}"
+
+    {:ok, sample} =
+      OrganizationStorage.run(org, fn ->
+        future? =
+          Repo.exists?(
+            from(b in Booking,
+              where: b.branch_id == ^branch.id and b.status == :confirmed and b.starts_at > ^now
+            )
+          )
+
+        seeded? =
+          Repo.exists?(from(c in Command, where: c.operation == "book" and c.key == ^key))
+
+        ids =
+          from(c in Command,
+            where: c.operation == "book" and c.key == ^"demo-visit-#{branch.id}-1",
+            select: c.result
+          )
+          |> Repo.one()
+
+        sample =
+          case ids do
+            %{"booking_ids" => [id]} when not future? and not seeded? -> Repo.get(Booking, id)
+            _ -> nil
+          end
+
+        {:ok, sample}
+      end)
+
+    if sample do
+      {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id)
+
+      selected =
+        Enum.find_value(1..7, fn offset ->
+          {:ok, %{slots: slots}} =
+            Scheduling.availability(
+              owner,
+              org,
+              branch.id,
+              sample.service_id,
+              Date.add(today, offset),
+              sample.performer_id
+            )
+
+          Enum.find_value(slots, fn slot ->
+            row =
+              Map.merge(slot, %{
+                branch_id: branch.id,
+                service_id: sample.service_id,
+                buffer_before_minutes: sample.terms["buffer_before_minutes"] || 0,
+                buffer_after_minutes: sample.terms["buffer_after_minutes"] || 0
+              })
+
+            if space = available_space(org, spaces, row), do: {slot, space}
+          end)
+        end)
+
+      with {slot, space} <- selected do
+        {:ok, [_]} =
+          Bookings.book(owner, org, key, sample.customer_id, [
+            %{
+              branch_id: branch.id,
+              performer_id: sample.performer_id,
+              service_id: sample.service_id,
+              starts_at: slot.starts_at,
+              space_id: space.id,
+              admin_space_required: true
+            }
+          ])
+      end
+    end
   end
 
   # Only expand untouched defaults. Subsequent demo starts preserve owner edits.
@@ -599,7 +1179,8 @@ defmodule RitmicaDemo.Fixtures do
             name: name <> " · " <> place,
             address: address,
             time_zone: "Europe/Moscow",
-            phone: "+7495555300#{index}"
+            phone: "+7495555300#{index}",
+            opening_hours: demo_opening_hours()
           })
       end
     end
@@ -706,6 +1287,7 @@ defmodule RitmicaDemo.Fixtures do
   defp fill_calendar(owner, org, b, p, services, group, index, number) do
     today = Calendar.local_date(DateTime.utc_now(), b)
     days = Enum.map(1..14, &Date.add(today, &1))
+    {:ok, [room | _]} = Spaces.list_spaces(owner, org, b.id)
 
     if group do
       for weekday <- 1..7 do
@@ -723,7 +1305,12 @@ defmodule RitmicaDemo.Fixtures do
           name: group.name,
           sessions:
             Enum.map(days, fn day ->
-              %{starts_at: at(b, day, ~T[16:00:00]), performer_id: p.id, capacity: 6}
+              %{
+                starts_at: at(b, day, ~T[16:00:00]),
+                performer_id: p.id,
+                capacity: 6,
+                space_id: room.id
+              }
             end)
         })
     else
@@ -759,7 +1346,8 @@ defmodule RitmicaDemo.Fixtures do
               branch_id: b.id,
               performer_id: p.id,
               service_id: service.id,
-              starts_at: at(b, Enum.at(days, i - 1), ~T[10:00:00])
+              starts_at: at(b, Enum.at(days, i - 1), ~T[10:00:00]),
+              space_id: room.id
             }
           ])
 
@@ -768,12 +1356,16 @@ defmodule RitmicaDemo.Fixtures do
       end
 
     {:ok, [pass]} =
-      BenefitTypes.create(
+      BenefitTypes.save(
         owner,
         org,
+        b.id,
         "demo-pass-#{b.id}",
         %{name: "4 занятия · " <> b.name, kind: :pass, currency: "RUB", price_minor: 680_000},
-        %{visits: 4, service_id: hd(services).id}
+        %{visits: 4, service_id: hd(services).id},
+        [],
+        nil,
+        :new
       )
 
     {:ok, _} =
@@ -788,9 +1380,10 @@ defmodule RitmicaDemo.Fixtures do
       )
 
     {:ok, [gift]} =
-      BenefitTypes.create(
+      BenefitTypes.save(
         owner,
         org,
+        b.id,
         "demo-gift-#{b.id}",
         %{
           name: "Сертификат · " <> b.name,
@@ -798,7 +1391,10 @@ defmodule RitmicaDemo.Fixtures do
           currency: "RUB",
           nominal_minor: 300_000
         },
-        %{expires_on: nil, partial: true, combine: false}
+        %{expires_on: nil, partial: true, combine: false},
+        [],
+        nil,
+        :new
       )
 
     {:ok, _} =
@@ -819,6 +1415,23 @@ defmodule RitmicaDemo.Fixtures do
     do: File.read!(Path.join([__DIR__, "demo_assets/sorella", path <> ".webp"]))
 
   defp photo(path), do: "data:image/webp;base64," <> Base.encode64(photo_bytes(path))
+
+  defp room_photo(image) do
+    asset =
+      case image do
+        image when image in ["01", "04"] -> "reformer"
+        image when image in ["02", "05"] -> "mat-pilates"
+        "03" -> "hatha-yoga"
+        "06" -> "barre"
+        image when image in ["07", "08"] -> "stretching"
+        "09" -> "strength"
+      end
+
+    photo("classes/" <> asset)
+  end
+
+  defp demo_opening_hours,
+    do: %{"days" => ~w(1 2 3 4 5 6 7), "from" => "07:00", "to" => "22:00"}
 end
 
 Application.put_env(:ritmica, :workplace_sms_adapter, RitmicaDemo.SMS)
