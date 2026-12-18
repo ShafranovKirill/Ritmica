@@ -5,6 +5,7 @@ defmodule RitmicaWeb.EntityDrawer do
 
   attr(:id, :string, required: true)
   attr(:trigger, :string, required: true)
+  attr(:fallback_trigger, :string, default: nil)
   attr(:title, :string, required: true)
   attr(:caption, :string, required: true)
   attr(:close, :string, required: true)
@@ -12,7 +13,7 @@ defmodule RitmicaWeb.EntityDrawer do
   attr(:focus_when, :string, default: nil)
   attr(:actor, :integer, required: true)
   attr(:token, :string, required: true)
-  attr(:org, :map, required: true)
+  attr(:org, :map, default: nil)
   attr(:zone, :string, default: nil)
   attr(:target, :any, required: true)
   attr(:tab, :string, default: nil)
@@ -34,7 +35,7 @@ defmodule RitmicaWeb.EntityDrawer do
     assigns = assign(assigns, sections: tabs, active: active)
 
     ~H"""
-    <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" data-return-focus={@trigger} data-focus-when={@focus_when}
+    <RitmicaWeb.WorkplaceControls.dialog id={@id} phx-hook="GroupSheet" data-return-focus={@trigger} data-return-focus-fallback={@fallback_trigger} data-focus-when={@focus_when}
       class="work-sheet schedule-record-drawer entity-drawer" aria-labelledby={@id <> "-title"}>
       <.link patch={unless @back, do: @close} navigate={if @back, do: elem(@back,0)} replace
         data-group-close class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>

@@ -21,7 +21,7 @@ defmodule RitmicaWeb.OperatorLive do
       <.field :if={@new} name="email" type="email" label={gettext("Почта для входа")} required value={@values["email"]} error={@errors["address"] || @errors["email"] || @errors["owner_email"]}/>
       <.field :if={@new} name="password" type="password" autocomplete="new-password" label={gettext("Начальный пароль (минимум 12 символов)")} required error={@errors["password"]}/>
       <p :if={!@new}>{gettext("Почта для входа")} · {@email}</p>
-      <.field name="owner_kind" type="select" label={gettext("Статус контрагента")} required value={@values["owner_kind"]} error={@errors["owner_kind"]} options={[{gettext("Физлицо"),"individual"},{gettext("Самозанятый"),"self_employed"},{gettext("ИП"),"sole_trader"},{gettext("Юрлицо"),"legal_entity"}]}/>
+      <.field name="owner_kind" type="select" label={gettext("Статус контрагента")} required value={@values["owner_kind"]} error={@errors["owner_kind"]} options={counterparty_status_options()}/>
       <div class="staff-editor-fields">
         <.field :for={{key,label} <- [{"director_last_name",gettext("Фамилия")},{"director_first_name",gettext("Имя")},{"director_patronymic",gettext("Отчество")},{"phone",gettext("Личный телефон")},{"country",gettext("Страна")},{"tax_id",gettext("ИНН")}]} name={key} label={label} type={if key == "phone",do: "tel",else: "text"} value={@values[key]} required={key == "tax_id" && @values["owner_kind"] == "legal_entity"} error={@errors[key]}/>
       </div>
@@ -29,6 +29,21 @@ defmodule RitmicaWeb.OperatorLive do
       <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
     </form>
     """
+  end
+
+  defp counterparty_status_options do
+    [
+      {gettext("Физлицо"), "individual"},
+      {gettext("Самозанятый"), "self_employed"},
+      {gettext("ИП"), "sole_trader"},
+      {gettext("Юрлицо"), "legal_entity"}
+    ]
+  end
+
+  defp counterparty_status(kind) do
+    Enum.find_value(counterparty_status_options(), "—", fn {label, value} ->
+      if value == kind, do: label
+    end)
   end
 
   attr(:title, :string, required: true)
@@ -155,7 +170,8 @@ defmodule RitmicaWeb.OperatorLive do
        ) do
     case Counterparties.create(actor, params) do
       {:ok, party} ->
-        {:noreply, push_navigate(socket, to: "/operator/counterparties/#{party.account_id}")}
+        {:noreply,
+         push_patch(socket, to: counterparty_path(party.account_id, socket.assigns.params))}
 
       error ->
         outcome(assign(socket, values: Map.delete(params, "password")), error)
@@ -195,7 +211,9 @@ defmodule RitmicaWeb.OperatorLive do
         {:noreply,
          socket
          |> put_flash(:info, gettext("Организация добавлена."))
-         |> push_patch(to: "/operator/counterparties/#{id}?tab=organizations")}
+         |> push_patch(
+           to: counterparty_path(id, socket.assigns.params, %{"tab" => "organizations"})
+         )}
 
       {:counterparty, "assign-party", {:error, reason}} ->
         {:noreply, assign(socket, errors: %{"organization" => error_text(reason)})}
@@ -661,19 +679,20 @@ defmodule RitmicaWeb.OperatorLive do
   defp load(actor, :counterparty, %{"id" => raw} = params) do
     with {:ok, id} <- id_param(raw),
          {:ok, party} <- Counterparties.lookup(actor, id),
-         {:ok, orgs} <- Organizations.operator_registry(actor) do
+         {:ok, orgs} <- Organizations.operator_registry(actor),
+         {:ok, directory} <- load(actor, :counterparties, params) do
       values =
         Map.new(Ritmica.Counterparties.__schema__(:fields), fn key ->
           {Atom.to_string(key), Map.fetch!(party.profile, key)}
         end)
 
       {:ok,
-       %{
+       Map.merge(directory, %{
          party: party,
          tab: if(params["tab"] == "organizations", do: "organizations", else: "data"),
          orgs: unassigned(orgs, party.organizations),
          values: Map.put(values, "name", party.name)
-       }}
+       })}
     end
   end
 
@@ -896,6 +915,24 @@ defmodule RitmicaWeb.OperatorLive do
   defp organization_tab(id, tab, params) do
     query = params |> Map.take(["return_q"]) |> Map.put("tab", tab)
     with_query("/operator/organizations/#{id}", query)
+  end
+
+  defp counterparties_path(params, query \\ %{}) do
+    with_query("/operator/counterparties", Map.merge(counterparties_page_params(params), query))
+  end
+
+  defp counterparty_path(id, params, query \\ %{}) do
+    with_query(
+      "/operator/counterparties/#{id}",
+      Map.merge(counterparties_page_params(params), query)
+    )
+  end
+
+  defp counterparties_page_params(params) do
+    case Ritmica.ListPage.number(params["page"]) do
+      1 -> %{}
+      page -> %{"page" => page}
+    end
   end
 
   defp with_query(base, query) when map_size(query) == 0, do: base

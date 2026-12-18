@@ -186,9 +186,6 @@
 }
 
 .crm-directory { min-width:0; overflow:hidden; }
-#crm-directory tbody tr { position:relative; }
-#crm-directory .table-entity-link { font-weight:600; }
-#crm-directory .table-entity-link::after { content:""; position:absolute; inset:0; }
 #crm-directory small { display:block; margin-top:.25rem; }
 #crm-directory .table-action { position:relative; }
 #crm-directory .admin-actions { gap:.4rem; justify-content:flex-end; }

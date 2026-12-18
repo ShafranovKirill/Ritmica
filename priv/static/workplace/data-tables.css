@@ -50,6 +50,9 @@
 .table-page-number[aria-current=page] { font-weight:650; }
 a.table-entity-link { color: inherit; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: .2em; }
 a.table-entity-link:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+:is(#crm-directory, #operator-counterparties) tbody tr { position: relative; }
+:is(#crm-directory, #operator-counterparties) .table-entity-link { font-weight: 600; }
+:is(#crm-directory, #operator-counterparties) .table-entity-link::after { content: ""; position: absolute; inset: 0; }
 .cursor-pagination:has(> nav:empty), .cursor-pagination:empty { display: none; }
 .table-pagination .table-page-list {
   display: flex;

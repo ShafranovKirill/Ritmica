@@ -13,7 +13,10 @@ defmodule Ritmica.Identity.Account do
   def changeset(account, attrs) do
     account
     |> cast(attrs, [:name])
-    |> update_change(:name, &String.trim/1)
+    |> update_change(:name, fn
+      nil -> nil
+      name -> String.trim(name)
+    end)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
   end
