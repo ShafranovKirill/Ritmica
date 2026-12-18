@@ -1,0 +1,334 @@
+2 cycles found. Showing them in decreasing size:
+
+Cycle of length 325 (12 compile, 121 export):
+
+    lib/ritmica.ex
+    lib/ritmica/access.ex
+    lib/ritmica/analytics.ex (export)
+    lib/ritmica/audit.ex (compile)
+    lib/ritmica/audit/registry.ex
+    lib/ritmica/benefit_types.ex
+    lib/ritmica/blocks.ex
+    lib/ritmica/bookings.ex (export)
+    lib/ritmica/branch_panel.ex
+    lib/ritmica/calendar_feed.ex
+    lib/ritmica/campaigns.ex
+    lib/ritmica/catalog.ex (export)
+    lib/ritmica/catalog/assignments.ex (export)
+    lib/ritmica/catalog/branch_scope.ex
+    lib/ritmica/catalog/branch_settings.ex
+    lib/ritmica/catalog/gallery.ex
+    lib/ritmica/catalog/performer.ex
+    lib/ritmica/catalog/service.ex
+    lib/ritmica/catalog/service_change.ex
+    lib/ritmica/catalog/service_staff.ex (export)
+    lib/ritmica/catalog/shared.ex (export)
+    lib/ritmica/certificates.ex (export)
+    lib/ritmica/client_login.ex
+    lib/ritmica/client_login/attempt_route.ex
+    lib/ritmica/client_login/attempts.ex (export)
+    lib/ritmica/client_login/email_identity.ex
+    lib/ritmica/client_login/provider_gateway.ex
+    lib/ritmica/client_login/providers.ex
+    lib/ritmica/client_login/session.ex
+    lib/ritmica/counterparties.ex
+    lib/ritmica/crm.ex (export)
+    lib/ritmica/crm/audience_filters.ex
+    lib/ritmica/crm/funnel.ex
+    lib/ritmica/crm/segments.ex
+    lib/ritmica/customers.ex
+    lib/ritmica/data_exchange.ex (export)
+    lib/ritmica/data_exchange/import.ex (export)
+    lib/ritmica/data_exchange/import_execution.ex (export)
+    lib/ritmica/data_exchange/policy.ex
+    lib/ritmica/email_audit.ex
+    lib/ritmica/email_challenges.ex
+    lib/ritmica/email_contacts.ex
+    lib/ritmica/growth/analytics_worker.ex
+    lib/ritmica/history_authors.ex
+    lib/ritmica/identity.ex (export)
+    lib/ritmica/identity/staff_dismissal.ex
+    lib/ritmica/list_page.ex
+    lib/ritmica/loyalty_scope.ex (export)
+    lib/ritmica/mail.ex
+    lib/ritmica/mail/postbox.ex
+    lib/ritmica/media.ex
+    lib/ritmica/media/worker.ex
+    lib/ritmica/network_records.ex (compile)
+    lib/ritmica/notes.ex
+    lib/ritmica/notifications.ex
+    lib/ritmica/notifications/delivery_attempt.ex (export)
+    lib/ritmica/notifications/delivery_intent.ex (export)
+    lib/ritmica/notifications/delivery_queries.ex (export)
+    lib/ritmica/notifications/policy.ex
+    lib/ritmica/notifications/rules.ex (export)
+    lib/ritmica/organization_jobs.ex
+    lib/ritmica/organization_migrator.ex
+    lib/ritmica/organization_storage.ex
+    lib/ritmica/organizations.ex (export)
+    lib/ritmica/organizations/branch.ex
+    lib/ritmica/organizations/onboarding.ex (export)
+    lib/ritmica/organizations/owner_setup.ex (export)
+    lib/ritmica/passes.ex
+    lib/ritmica/payments.ex (export)
+    lib/ritmica/payments/balance.ex
+    lib/ritmica/payments/benefit_card.ex
+    lib/ritmica/payments/benefit_history.ex
+    lib/ritmica/payments/fiscal.ex
+    lib/ritmica/payments/pass_renewals.ex
+    lib/ritmica/payments/queries.ex
+    lib/ritmica/payments/refunds.ex
+    lib/ritmica/payments/settings.ex
+    lib/ritmica/payments/settlement.ex
+    lib/ritmica/payments/transaction.ex
+    lib/ritmica/payments/worker.ex
+    lib/ritmica/payroll.ex
+    lib/ritmica/payroll/rule.ex
+    lib/ritmica/platform_integrations.ex
+    lib/ritmica/promotions.ex
+    lib/ritmica/public_booking.ex (export)
+    lib/ritmica/publication.ex
+    lib/ritmica/publication/booking_receipt.ex
+    lib/ritmica/publication/branding.ex
+    lib/ritmica/publication/conditional_paths.ex
+    lib/ritmica/publication/funnel.ex
+    lib/ritmica/publication/legacy_transition.ex
+    lib/ritmica/publication/media.ex
+    lib/ritmica/publication/media_prune.ex
+    lib/ritmica/publication/offer_quote.ex
+    lib/ritmica/publication/public_cache.ex
+    lib/ritmica/publication/published_form.ex (export)
+    lib/ritmica/registries.ex
+    lib/ritmica/registries/finance.ex
+    lib/ritmica/registries/operations.ex
+    lib/ritmica/repo.ex
+    lib/ritmica/reports.ex
+    lib/ritmica/reports/advertising.ex
+    lib/ritmica/reports/analytics.ex (compile)
+    lib/ritmica/reports/audiences.ex
+    lib/ritmica/reports/boards.ex
+    lib/ritmica/reports/booking_balances.ex
+    lib/ritmica/reports/branch_overview_layout.ex
+    lib/ritmica/reports/card_query.ex (compile)
+    lib/ritmica/reports/customer_activity.ex
+    lib/ritmica/reports/dashboard_layout.ex
+    lib/ritmica/reports/exports.ex
+    lib/ritmica/reports/finance.ex
+    lib/ritmica/reports/group_attendance.ex
+    lib/ritmica/reports/nightly.ex
+    lib/ritmica/reports/nightly_facts.ex
+    lib/ritmica/reports/pass_facts.ex
+    lib/ritmica/reports/personal_layout_store.ex
+    lib/ritmica/reports/renewals.ex
+    lib/ritmica/reports/staff.ex
+    lib/ritmica/reports/visit_cohorts.ex
+    lib/ritmica/scheduling.ex (export)
+    lib/ritmica/scheduling/attendance_correction.ex (export)
+    lib/ritmica/scheduling/attendance_sheet.ex
+    lib/ritmica/scheduling/booking.ex
+    lib/ritmica/scheduling/booking_allocation.ex (export)
+    lib/ritmica/scheduling/booking_editor.ex
+    lib/ritmica/scheduling/booking_reservations.ex
+    lib/ritmica/scheduling/booking_scope.ex (export)
+    lib/ritmica/scheduling/booking_series.ex
+    lib/ritmica/scheduling/booking_transition.ex (export)
+    lib/ritmica/scheduling/booking_week.ex
+    lib/ritmica/scheduling/branch_day.ex
+    lib/ritmica/scheduling/calendar.ex
+    lib/ritmica/scheduling/command.ex
+    lib/ritmica/scheduling/confirm_move.ex
+    lib/ritmica/scheduling/event.ex
+    lib/ritmica/scheduling/group_schedule_copy.ex
+    lib/ritmica/scheduling/groups.ex (export)
+    lib/ritmica/scheduling/journal.ex
+    lib/ritmica/scheduling/occupancy.ex
+    lib/ritmica/scheduling/offers.ex
+    lib/ritmica/scheduling/online_hours.ex
+    lib/ritmica/scheduling/payment_hold.ex
+    lib/ritmica/scheduling/personal_slots.ex
+    lib/ritmica/scheduling/projection.ex (export)
+    lib/ritmica/scheduling/recurrence.ex
+    lib/ritmica/scheduling/reschedule.ex (export)
+    lib/ritmica/scheduling/scope.ex
+    lib/ritmica/scheduling/session.ex
+    lib/ritmica/scheduling/visit.ex (export)
+    lib/ritmica/scheduling/window.ex
+    lib/ritmica/scheduling/window_conflicts.ex
+    lib/ritmica/scheduling/windows.ex (export)
+    lib/ritmica/scheduling/work_schedule_facts.ex
+    lib/ritmica/shift_cancellations.ex (export)
+    lib/ritmica/shift_cancellations/execution.ex
+    lib/ritmica/shift_cancellations/preview.ex (export)
+    lib/ritmica/site_addresses.ex
+    lib/ritmica/site_addresses/permanent_check.ex
+    lib/ritmica/site_addresses/reg_ru.ex
+    lib/ritmica/slot_post.ex
+    lib/ritmica/spaces.ex
+    lib/ritmica/spaces/assignments.ex (export)
+    lib/ritmica/spaces/availability.ex
+    lib/ritmica/spaces/closure.ex
+    lib/ritmica/spaces/settings.ex (export)
+    lib/ritmica/spaces/space.ex
+    lib/ritmica/staff_directory_profile.ex (export)
+    lib/ritmica/staff_personnel.ex
+    lib/ritmica/undo.ex (export)
+    lib/ritmica/undo_service.ex
+    lib/ritmica/waitlist.ex
+    lib/ritmica/workplace.ex
+    lib/ritmica_web/booking_embed.ex
+    lib/ritmica_web/components/address_field.ex
+    lib/ritmica_web/components/admin_fields.ex
+    lib/ritmica_web/components/branch_panel_ui.ex
+    lib/ritmica_web/components/branch_settings_navigation.ex
+    lib/ritmica_web/components/customer_picker.ex
+    lib/ritmica_web/components/dashboard_layout_editor.ex
+    lib/ritmica_web/components/entity_drawer.ex
+    lib/ritmica_web/components/entity_notes.ex
+    lib/ritmica_web/components/entity_trail.ex (compile)
+    lib/ritmica_web/components/filter_bar.ex (export)
+    lib/ritmica_web/components/history.ex
+    lib/ritmica_web/components/page_trail.ex
+    lib/ritmica_web/components/pagination.ex
+    lib/ritmica_web/components/photo_upload.ex
+    lib/ritmica_web/components/plan_preview.ex
+    lib/ritmica_web/components/select_field.ex
+    lib/ritmica_web/components/service_navigation.ex
+    lib/ritmica_web/components/service_picker.ex
+    lib/ritmica_web/components/sidebar_sections.ex
+    lib/ritmica_web/components/sidebar_staff.ex (export)
+    lib/ritmica_web/components/space_field.ex
+    lib/ritmica_web/components/staff_avatar.ex
+    lib/ritmica_web/components/staff_schedule_dialog.ex
+    lib/ritmica_web/components/table_collection.ex (compile)
+    lib/ritmica_web/components/table_links.ex
+    lib/ritmica_web/components/time_zone_field.ex
+    lib/ritmica_web/components/weekly_hours.ex
+    lib/ritmica_web/components/workplace_sidebar.ex (export)
+    lib/ritmica_web/controllers/booking_preview_controller.ex
+    lib/ritmica_web/controllers/calendar_feed_controller.ex (export)
+    lib/ritmica_web/controllers/catalog_controller.ex
+    lib/ritmica_web/controllers/client_contact_controller.ex (export)
+    lib/ritmica_web/controllers/client_login_controller.ex (export)
+    lib/ritmica_web/controllers/form_controller.ex (export)
+    lib/ritmica_web/controllers/health_controller.ex
+    lib/ritmica_web/controllers/mail_controller.ex
+    lib/ritmica_web/controllers/payment_controller.ex
+    lib/ritmica_web/controllers/public_booking_controller.ex (export)
+    lib/ritmica_web/controllers/public_form_request.ex
+    lib/ritmica_web/controllers/public_page.ex
+    lib/ritmica_web/controllers/staff_photo_controller.ex
+    lib/ritmica_web/controllers/workplace_controller.ex
+    lib/ritmica_web/endpoint.ex (compile)
+    lib/ritmica_web/live/branch_panel_live.ex
+    lib/ritmica_web/live/finance/finance_live.ex (export)
+    lib/ritmica_web/live/finance/issue.ex (export)
+    lib/ritmica_web/live/finance/ledger.ex (export)
+    lib/ritmica_web/live/finance/refund_form.ex (export)
+    lib/ritmica_web/live/finance/stores_live.ex (export)
+    lib/ritmica_web/live/groups/copy_editor.ex (export)
+    lib/ritmica_web/live/groups/date_editor.ex (export)
+    lib/ritmica_web/live/groups/groups_live.ex (compile)
+    lib/ritmica_web/live/groups/participant_booking.ex (export)
+    lib/ritmica_web/live/groups/recurrence.ex (export)
+    lib/ritmica_web/live/groups/roll_call.ex (export)
+    lib/ritmica_web/live/groups/schedule_draft.ex (compile)
+    lib/ritmica_web/live/groups/schedule_drawer.ex (export)
+    lib/ritmica_web/live/groups/schedule_editor.ex (export)
+    lib/ritmica_web/live/groups/schedule_history.ex (export)
+    lib/ritmica_web/live/groups/schedule_review.ex (export)
+    lib/ritmica_web/live/groups/schedule_submission.ex
+    lib/ritmica_web/live/groups/series_dates.ex (export)
+    lib/ritmica_web/live/groups/series_spaces.ex (export)
+    lib/ritmica_web/live/groups/session_card.ex (compile)
+    lib/ritmica_web/live/groups/trainer_replacement.ex (export)
+    lib/ritmica_web/live/groups/weekly_list.ex (export)
+    lib/ritmica_web/live/groups/workspace.ex (export)
+    lib/ritmica_web/live/growth/advertising.ex (export)
+    lib/ritmica_web/live/growth/campaign_composer.ex (export)
+    lib/ritmica_web/live/growth/campaign_registry.ex (export)
+    lib/ritmica_web/live/growth/conversions.ex (export)
+    lib/ritmica_web/live/growth/customer_overlay.ex
+    lib/ritmica_web/live/growth/growth_live.ex (export)
+    lib/ritmica_web/live/journal/booking_series_fields.ex
+    lib/ritmica_web/live/journal/journal_booking.ex
+    lib/ritmica_web/live/journal/journal_calendar_data.ex (export)
+    lib/ritmica_web/live/journal/journal_components.ex (export)
+    lib/ritmica_web/live/journal/journal_day.ex (export)
+    lib/ritmica_web/live/journal/journal_editor.ex (export)
+    lib/ritmica_web/live/journal/journal_entry_fields.ex
+    lib/ritmica_web/live/journal/journal_filters.ex (export)
+    lib/ritmica_web/live/journal/journal_grid.ex (export)
+    lib/ritmica_web/live/journal/journal_header.ex (export)
+    lib/ritmica_web/live/journal/journal_move.ex (export)
+    lib/ritmica_web/live/journal/journal_paths.ex
+    lib/ritmica_web/live/journal/journal_windows.ex (export)
+    lib/ritmica_web/live/journal/move_proposal.ex (export)
+    lib/ritmica_web/live/journal/new_journal_entry.ex (export)
+    lib/ritmica_web/live/journal/space_calendar.ex
+    lib/ritmica_web/live/journal/visit_bonus.ex (export)
+    lib/ritmica_web/live/journal/visit_comment.ex (export)
+    lib/ritmica_web/live/journal/visit_finance.ex (export)
+    lib/ritmica_web/live/journal/visit_sheet.ex (export)
+    lib/ritmica_web/live/journal/window_editor.ex
+    lib/ritmica_web/live/journal/workplace_live.ex (compile)
+    lib/ritmica_web/live/loyalty/loyalty_live.ex
+    lib/ritmica_web/live/operations/audit_catalog.ex
+    lib/ritmica_web/live/operations/audit_registry.ex (export)
+    lib/ritmica_web/live/operations/availability.ex (export)
+    lib/ritmica_web/live/operations/customer_card.ex (export)
+    lib/ritmica_web/live/operations/customer_editor.ex (export)
+    lib/ritmica_web/live/operations/delivery_registry.ex (compile)
+    lib/ritmica_web/live/operations/exchange.ex
+    lib/ritmica_web/live/operations/operations_live.ex (export)
+    lib/ritmica_web/live/operations/waitlist_panel.ex (export)
+    lib/ritmica_web/live/operator/counterparty_fields.ex (export)
+    lib/ritmica_web/live/operator/operator_business_profile.ex
+    lib/ritmica_web/live/operator/operator_integration_fields.ex (export)
+    lib/ritmica_web/live/operator/operator_live.ex (export)
+    lib/ritmica_web/live/operator/site_live.ex (export)
+    lib/ritmica_web/live/operator/site_review.ex
+    lib/ritmica_web/live/payroll/calculation.ex (export)
+    lib/ritmica_web/live/payroll/payroll_live.ex (export)
+    lib/ritmica_web/live/permanent_address_card.ex
+    lib/ritmica_web/live/publication/appearance_editor.ex
+    lib/ritmica_web/live/publication/booking_appearance.ex
+    lib/ritmica_web/live/publication/booking_draft.ex (export)
+    lib/ritmica_web/live/publication/draft_preview.ex (export)
+    lib/ritmica_web/live/publication/publication_live.ex (export)
+    lib/ritmica_web/live/publication/publication_read.ex
+    lib/ritmica_web/live/reports/analytics_components.ex (export)
+    lib/ritmica_web/live/reports/board_editor.ex
+    lib/ritmica_web/live/reports/report_workspace.ex (export)
+    lib/ritmica_web/live/reports/reports_live.ex (export)
+    lib/ritmica_web/live/reports/today_dashboard.ex
+    lib/ritmica_web/live/studio/assignment_editor.ex (export)
+    lib/ritmica_web/live/studio/branch_section.ex (export)
+    lib/ritmica_web/live/studio/catalog_form.ex (export)
+    lib/ritmica_web/live/studio/catalog_read.ex (export)
+    lib/ritmica_web/live/studio/catalog_section.ex (export)
+    lib/ritmica_web/live/studio/editor.ex
+    lib/ritmica_web/live/studio/rules_section.ex (export)
+    lib/ritmica_web/live/studio/schedule_section.ex (export)
+    lib/ritmica_web/live/studio/service_editor.ex (export)
+    lib/ritmica_web/live/studio/space_editor.ex (export)
+    lib/ritmica_web/live/studio/staff_editor.ex (export)
+    lib/ritmica_web/live/studio/staff_personnel_editor.ex
+    lib/ritmica_web/live/studio/staff_profile_live.ex
+    lib/ritmica_web/live/studio/studio_live.ex (export)
+    lib/ritmica_web/live/studio/team_section.ex (export)
+    lib/ritmica_web/live/studio/work_schedule_activities.ex
+    lib/ritmica_web/live/studio/work_schedule_entry.ex
+    lib/ritmica_web/live/studio/work_schedule_live.ex (export)
+    lib/ritmica_web/live/workplace/branch_day_cards.ex
+    lib/ritmica_web/live/workplace/day_overview_live.ex (export)
+    lib/ritmica_web/live/workplace/network_records_live.ex (export)
+    lib/ritmica_web/live/workplace/network_workspace.ex
+    lib/ritmica_web/live/workplace/workplace_picker_live.ex (export)
+    lib/ritmica_web/live/workplace/workplace_scope.ex
+    lib/ritmica_web/router.ex
+    lib/ritmica_web/workplace_auth.ex
+
+Cycle of length 2:
+
+    lib/ritmica/payments/provider.ex
+    lib/ritmica/payments/yoo_kassa.ex

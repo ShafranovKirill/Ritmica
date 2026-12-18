@@ -1,0 +1,47 @@
+Code.require_file("../../scripts/boundaries/policy.exs", __DIR__)
+
+defmodule Ritmica.BoundariesTest do
+  use ExUnit.Case, async: true
+
+  setup_all do
+    policy = BoundaryPolicy.load()
+    %{policy: %{policy | exceptions: MapSet.new()}, names: Map.keys(policy.modules)}
+  end
+
+  test "new cross-owner operations, imports, callbacks and cycles fail", %{
+    policy: p,
+    names: names
+  } do
+    for edges <- [
+          [{"RitmicaWeb.OperatorLive", "Ritmica.Repo", "one/1"}],
+          [{"Ritmica.Catalog", "Ritmica.Scheduling.Scope", "import"}],
+          [{"Ritmica.Publication", "RitmicaWeb.Endpoint", "url/0"}],
+          [
+            {"Ritmica.Publication", "Ritmica.Catalog", "preview_catalog/1"},
+            {"Ritmica.Catalog", "Ritmica.Publication", "base_url/0"}
+          ]
+        ] do
+      assert ["Forbidden:" <> _] = BoundaryPolicy.check(p, names, edges)
+    end
+  end
+
+  test "facade and internal calls pass", %{policy: p, names: names} do
+    assert [] ==
+             BoundaryPolicy.check(p, names, [
+               {"RitmicaWeb.OperatorLive", "Ritmica.Publication", "publish/6"},
+               {"Ritmica.Publication", "Ritmica.Publication.PublishedForm", "catalog/2"}
+             ])
+  end
+
+  test "exceptions match exactly and expire with the edge", %{policy: p, names: names} do
+    revision = {"RitmicaWeb.OperatorLive", "Ritmica.Repo", "revision/1"}
+    p = %{p | exceptions: MapSet.new([revision])}
+    assert [] == BoundaryPolicy.check(p, names, [revision])
+    assert ["Stale exception:" <> _] = BoundaryPolicy.check(p, names, [])
+
+    assert ["Forbidden:" <> _] =
+             BoundaryPolicy.check(p, names, [revision, put_elem(revision, 2, "one/1")])
+
+    assert ["Unknown module:" <> _] = BoundaryPolicy.check(p, ["NewWorker" | names], [revision])
+  end
+end

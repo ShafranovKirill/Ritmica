@@ -1,0 +1,17 @@
+Core
+Access Core
+Delivery Access Core
+Identity Access Core Delivery
+Organizations Access Core Delivery Identity
+Catalog Access Core Organizations
+Customers Access Catalog Core Identity Organizations
+Visits Access Catalog Core Customers Delivery Identity Organizations
+Money Access Catalog Core Customers Delivery Identity Visits
+Publication Access Catalog Core Identity Money Organizations
+Public Access Catalog Core Customers Identity Money Publication Visits
+Growth Access Core Customers Delivery
+Reports Access Core Customers Growth Identity Visits
+Operations Access Catalog Core Identity Organizations Visits
+Web Access Catalog Core Customers Delivery Growth Identity Money Operations Organizations Public Publication Reports Visits
+Bootstrap Core
+Mix Core

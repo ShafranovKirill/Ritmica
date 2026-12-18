@@ -47,6 +47,21 @@ jobs:
           matrix="$(elixir scripts/test_groups.exs matrix)"
           printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
 
+  boundaries:
+    name: Module boundaries
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - run: mix deps.get --check-locked
+      - run: mix deps.compile
+      - run: mix run --no-start --no-compile scripts/boundaries.exs
+
   quality:
     name: Format and compile
     runs-on: ubuntu-24.04
@@ -132,18 +147,20 @@ jobs:
   required:
     name: Backend required
     if: always()
-    needs: [plan, quality, test, image]
+    needs: [plan, quality, boundaries, test, image]
     runs-on: ubuntu-24.04
     env:
       PLAN: ${{ needs.plan.result }}
+      BOUNDARIES: ${{ needs.boundaries.result }}
       QUALITY: ${{ needs.quality.result }}
       TESTS: ${{ needs.test.result }}
       IMAGE_BUILD: ${{ needs.image.result }}
     steps:
       - name: Require all checks
         run: |
-          printf 'Plan=%s Format/compile=%s Tests=%s Image=%s\n' "$PLAN" "$QUALITY" "$TESTS" "$IMAGE_BUILD"
+          printf 'Plan=%s Format/compile=%s Boundaries=%s Tests=%s Image=%s\n' "$PLAN" "$QUALITY" "$BOUNDARIES" "$TESTS" "$IMAGE_BUILD"
           test "$PLAN" = success
+          test "$BOUNDARIES" = success
           test "$QUALITY" = success
           test "$IMAGE_BUILD" = success
           test "$TESTS" = success

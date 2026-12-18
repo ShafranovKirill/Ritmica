@@ -1,0 +1,33 @@
+lib/mix/tasks/ritmica.gen.studio.ex:1:callback_info_missing Callback info about the Mix.Task behaviour is not available.
+lib/mix/tasks/ritmica.gen.studio.ex:19:13:unknown_function Function Mix.shell/0 does not exist.
+lib/mix/tasks/ritmica.gen.studio.ex:22:13:unknown_function Function Mix.raise/1 does not exist.
+lib/mix/tasks/ritmica.gen.studio.ex:35:35:unknown_function Function Mix.raise/1 does not exist.
+lib/ritmica/catalog.ex:1052:9:pattern_match_cov The pattern variable _ can never match the type, because it is covered by previous clauses.
+lib/ritmica/scheduling.ex:496:11:pattern_match_cov The pattern variable _error@1 can never match the type, because it is covered by previous clauses.
+lib/ritmica/scheduling/groups.ex:263:8:pattern_match_cov The pattern pattern <_, _> can never match the type, because it is covered by previous clauses.
+lib/ritmica/scheduling/window_conflicts.ex:158:17:call_without_opaque Type mismatch in call without opaque term in member?.
+lib/ritmica/scheduling/window_conflicts.ex:217:31:call_without_opaque Type mismatch in call without opaque term in member?.
+lib/ritmica_web/components/sidebar_staff.ex:384:75:call_without_opaque Type mismatch in call without opaque term in member?.
+lib/ritmica_web/live/finance/issue.ex:122:18:pattern_match The pattern can never match the type false | nil.
+lib/ritmica_web/live/workplace/workplace_picker_live.ex:133:7:pattern_match_cov The pattern variable _ can never match the type, because it is covered by previous clauses.
+test/support/admin_payment_fixtures.ex:30:unknown_function Function ExUnit.AssertionError.exception/1 does not exist.
+test/support/admin_payment_fixtures.ex:30:unknown_function Function ExUnit.Assertions.__pins__/1 does not exist.
+test/support/admin_payment_fixtures.ex:42:unknown_function Function ExUnit.AssertionError.exception/1 does not exist.
+test/support/admin_payment_fixtures.ex:42:unknown_function Function ExUnit.Assertions.__pins__/1 does not exist.
+test/support/admin_payment_fixtures.ex:50:unknown_function Function ExUnit.AssertionError.exception/1 does not exist.
+test/support/admin_payment_fixtures.ex:50:unknown_function Function ExUnit.Assertions.__pins__/1 does not exist.
+test/support/admin_payment_fixtures.ex:15:5:unknown_function Function ExUnit.Callbacks.on_exit/1 does not exist.
+test/support/data_case.ex:1:unknown_function Function ExUnit.Callbacks.__merge__/4 does not exist.
+test/support/data_case.ex:1:unknown_function Function ExUnit.Callbacks.__noop__/0 does not exist.
+test/support/data_case.ex:4:unknown_function Function ExUnit.CaseTemplate.__proxy__/2 does not exist.
+test/support/data_case.ex:13:5:unknown_function Function ExUnit.Callbacks.on_exit/1 does not exist.
+test/support/workplace_fixtures.ex:53:unknown_function Function ExUnit.Assertions.__timeout__/2 does not exist.
+test/support/workplace_fixtures.ex:53:unknown_function Function ExUnit.Assertions.__timeout__/5 does not exist.
+test/support/workplace_fixtures.ex:55:unknown_function Function ExUnit.AssertionError.exception/1 does not exist.
+test/support/workplace_fixtures.ex:55:unknown_function Function ExUnit.Assertions.__pins__/1 does not exist.
+test/support/workplace_fixtures.ex:80:unknown_function Function ExUnit.AssertionError.exception/1 does not exist.
+test/support/workplace_fixtures.ex:80:unknown_function Function ExUnit.Assertions.__pins__/1 does not exist.
+test/support/workplace_fixtures.ex:81:unknown_function Function ExUnit.Assertions.__timeout__/2 does not exist.
+test/support/workplace_fixtures.ex:81:unknown_function Function ExUnit.Assertions.__timeout__/5 does not exist.
+test/support/workplace_fixtures.ex:82:unknown_function Function ExUnit.Assertions.assert/2 does not exist.
+test/support/workplace_fixtures.ex:21:5:unknown_function Function ExUnit.Callbacks.on_exit/1 does not exist.

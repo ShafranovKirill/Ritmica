@@ -1,0 +1,766 @@
+[F] → lib/ritmica/analytics.ex:47:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/analytics.ex:125:27 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/analytics.ex:152:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/analytics.ex:163:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/analytics.ex:269:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/analytics.ex:288:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/analytics.ex:325:16 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/analytics.ex:410:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/analytics.ex:445:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/analytics.ex:456:8 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/audit.ex:129:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/audit.ex:334:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/audit/registry.ex:156:50 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/benefit_types.ex:36:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/benefit_types.ex:67:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/benefit_types.ex:92:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/benefit_types.ex:107:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/benefit_types.ex:107:7 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/benefit_types.ex:155:24 Function body is nested too deep (max depth is 2, was 6).
+[F] → lib/ritmica/blocks.ex:19:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/bookings.ex:82:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/bookings.ex:170:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/bookings.ex:277:42 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/branch_panel.ex:62:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/campaigns.ex:118:25 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/campaigns.ex:147:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/campaigns.ex:270:39 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/campaigns.ex:295:16 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/campaigns.ex:417:13 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/catalog.ex:15:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:35:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/catalog.ex:78:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:163:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:208:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:217:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/catalog.ex:225:42 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/catalog.ex:313:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/catalog.ex:354:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/catalog.ex:473:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:573:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:580:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/catalog.ex:689:8 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/catalog.ex:721:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog.ex:835:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/catalog.ex:962:54 Function body is nested too deep (max depth is 2, was 4).
+[F] ↗ lib/ritmica/catalog/assignments.ex:37:7 Last clause in `with` is redundant.
+[F] → lib/ritmica/catalog/assignments.ex:57:7 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/catalog/assignments.ex:170:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/catalog/assignments.ex:210:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog/assignments.ex:235:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/catalog/branch_settings.ex:38:25 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/catalog/service.ex:111:28 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog/service_change.ex:11:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog/service_staff.ex:50:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog/service_staff.ex:90:42 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/catalog/service_staff.ex:130:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/catalog/service_staff.ex:159:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/catalog/shared.ex:79:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/catalog/shared.ex:117:8 Function is too complex (cyclomatic complexity is 20, max is 9).
+[F] → lib/ritmica/certificates.ex:32:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/certificates.ex:112:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/certificates.ex:155:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/certificates.ex:207:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/certificates.ex:241:17 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/certificates.ex:250:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/certificates.ex:427:8 Function is too complex (cyclomatic complexity is 18, max is 9).
+[F] → lib/ritmica/client_login/attempts.ex:74:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/client_login/attempts.ex:116:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/client_login/attempts.ex:275:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/client_login/email_identity.ex:79:77 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/client_login/email_identity.ex:234:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/client_login/email_identity.ex:636:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/client_login/session.ex:26:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/client_login/session.ex:84:31 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/client_login/session.ex:101:25 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/client_login/session.ex:187:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/counterparties.ex:167:25 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/counterparties.ex:313:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/counterparties.ex:356:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/counterparties.ex:379:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/counterparties.ex:393:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/counterparties.ex:449:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm.ex:165:53 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm.ex:229:20 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm.ex:312:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm.ex:383:8 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/crm.ex:476:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm/audience_filters.ex:19:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[R] → lib/ritmica/crm/audience_filters.ex:55:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/crm/funnel.ex:38:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/crm/segments.ex:18:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/customers.ex:39:18 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/customers.ex:61:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/customers.ex:87:22 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/customers.ex:371:45 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/customers.ex:415:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/data_exchange.ex:35:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] → lib/ritmica/data_exchange.ex:44:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/data_exchange/import.ex:48:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/data_exchange/import_execution.ex:65:11 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/data_exchange/import_execution.ex:81:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/email_challenges.ex:127:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/email_challenges.ex:291:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/email_challenges.ex:465:13 Modules should have a @moduledoc tag.
+[R] → lib/ritmica/gettext.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica/growth/analytics_worker.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/growth/analytics_worker.ex:26:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/growth/analytics_worker.ex:33:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/growth/analytics_worker.ex:66:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/growth/analytics_worker.ex:170:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/growth/analytics_worker.ex:209:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/growth/analytics_worker.ex:227:28 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/growth/yandex.ex:97:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/growth/yandex.ex:123:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/growth/yandex.ex:165:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/growth/yandex.ex:176:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/identity.ex:127:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/identity.ex:149:21 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/identity.ex:314:16 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/identity.ex:440:43 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/identity.ex:694:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/identity.ex:745:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/identity/staff_dismissal.ex:10:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/identity/staff_dismissal.ex:33:19 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/loyalty_scope.ex:47:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/loyalty_scope.ex:77:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/loyalty_scope.ex:128:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/loyalty_scope.ex:204:30 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/mail.ex:75:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/mail.ex:376:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/mail.ex:400:13 Modules should have a @moduledoc tag.
+[R] → lib/ritmica/mail.ex:412:13 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/media.ex:37:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/media.ex:58:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media.ex:97:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media.ex:112:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/media.ex:153:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/media.ex:315:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media.ex:328:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media.ex:384:11 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/media.ex:481:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/media/image_magick.ex:44:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media/processor.ex:20:7 Function is too complex (cyclomatic complexity is 16, max is 9).
+[F] → lib/ritmica/media/processor.ex:195:9 Function body is nested too deep (max depth is 2, was 3).
+[F] ↗ lib/ritmica/media/prune.ex:21:7 Last clause in `with` is redundant.
+[F] → lib/ritmica/media/prune.ex:57:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/media/prune.ex:104:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/notes.ex:108:17 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/notes.ex:135:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/notes.ex:185:15 Function body is nested too deep (max depth is 2, was 5).
+[R] → lib/ritmica/notifications.ex:86:13 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/notifications/delivery_attempt.ex:15:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/notifications/delivery_attempt.ex:58:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/notifications/delivery_attempt.ex:125:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/notifications/delivery_attempt.ex:342:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/notifications/delivery_attempt.ex:351:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/notifications/delivery_intent.ex:17:7 Function is too complex (cyclomatic complexity is 16, max is 9).
+[F] → lib/ritmica/notifications/delivery_intent.ex:39:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/notifications/delivery_intent.ex:83:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/notifications/rules.ex:62:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organization_cleanup.ex:9:33 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organization_migrator.ex:120:41 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/organization_storage.ex:56:47 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations.ex:10:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/organizations.ex:38:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations.ex:61:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations.ex:198:24 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/organizations.ex:386:48 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/organizations.ex:493:46 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations.ex:614:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/organizations.ex:771:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/branch.ex:94:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/organizations/onboarding.ex:107:16 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/onboarding.ex:161:11 Function body is nested too deep (max depth is 2, was 4).
+[F] ↗ lib/ritmica/organizations/owner_setup.ex:54:7 `with` doesn't end with a <- clause, move the non-pattern <- clauses inside the body of the `with`.
+[F] → lib/ritmica/organizations/owner_setup.ex:76:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/organizations/owner_setup.ex:122:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/owner_setup.ex:158:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/owner_setup.ex:202:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/owner_setup.ex:228:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/organizations/owner_setup.ex:267:8 Function is too complex (cyclomatic complexity is 18, max is 9).
+[F] → lib/ritmica/organizations/owner_setup.ex:338:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/organizations/owner_setup.ex:414:48 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/passes.ex:22:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/passes.ex:54:17 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/passes.ex:98:7 Function is too complex (cyclomatic complexity is 25, max is 9).
+[F] → lib/ritmica/passes.ex:204:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/passes.ex:231:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/passes.ex:256:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/passes.ex:471:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments.ex:146:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/payments.ex:198:22 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/payments.ex:267:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments.ex:298:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments.ex:309:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/payments/benefit_card.ex:8:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/payments/fiscal.ex:94:8 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/payments/fiscal.ex:188:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/queries.ex:21:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/payments/queries.ex:45:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/queries.ex:131:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/payments/queries.ex:164:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/payments/queries.ex:228:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/payments/queries.ex:260:36 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/queries.ex:329:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/payments/refunds.ex:36:13 Function body is nested too deep (max depth is 2, was 4).
+[F] ↗ lib/ritmica/payments/refunds.ex:129:9 Last clause in `with` is redundant.
+[F] → lib/ritmica/payments/refunds.ex:187:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/refunds.ex:240:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/payments/refunds.ex:250:7 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/payments/refunds.ex:274:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/payments/refunds.ex:336:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/payments/refunds.ex:358:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/settings.ex:62:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/settings.ex:100:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/payments/settings.ex:131:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/settings.ex:247:26 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/settings.ex:273:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/payments/settings.ex:519:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/payments/transaction.ex:32:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/worker.ex:94:44 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payments/worker.ex:121:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/payments/worker.ex:133:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payroll.ex:29:7 Function takes too many parameters (arity is 10, max is 8).
+[F] ↗ lib/ritmica/payroll.ex:47:9 Last clause in `with` is redundant.
+[F] → lib/ritmica/payroll.ex:161:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payroll.ex:216:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/payroll.ex:234:8 Function takes too many parameters (arity is 10, max is 8).
+[F] → lib/ritmica/platform_integrations.ex:65:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/platform_integrations.ex:176:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/platform_integrations.ex:196:16 Avoid matches in `if` conditions.
+[F] → lib/ritmica/platform_integrations.ex:203:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/platform_integrations.ex:283:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/promotions.ex:40:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/promotions.ex:71:18 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:45:52 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/public_booking.ex:103:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/public_booking.ex:109:37 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/public_booking.ex:126:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:173:13 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/public_booking.ex:213:13 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/public_booking.ex:327:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/public_booking.ex:389:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/public_booking.ex:407:11 Function body is nested too deep (max depth is 2, was 3).
+[F] ↗ lib/ritmica/public_booking.ex:407:11 `with` doesn't start with a <- clause, move the non-pattern <- clauses outside of the `with`.
+[F] → lib/ritmica/public_booking.ex:432:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:449:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:472:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:496:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:522:18 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/public_booking.ex:584:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/public_booking.ex:600:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/public_booking.ex:639:11 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/public_booking.ex:639:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:714:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/public_booking.ex:741:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/public_booking.ex:761:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/public_booking.ex:808:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:119:18 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/publication.ex:174:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:211:18 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/publication.ex:244:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:325:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:404:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:456:15 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/publication.ex:516:5 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica/publication.ex:662:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:684:17 Function body is nested too deep (max depth is 2, was 6).
+[F] → lib/ritmica/publication.ex:718:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication.ex:838:44 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/publication.ex:953:8 Function is too complex (cyclomatic complexity is 23, max is 9).
+[F] → lib/ritmica/publication/conditional_paths.ex:26:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/conditional_paths.ex:74:7 Function is too complex (cyclomatic complexity is 20, max is 9).
+[F] → lib/ritmica/publication/conditional_paths.ex:147:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/publication/conditional_paths.ex:211:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/funnel.ex:57:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/individual_scenario.ex:48:7 Function is too complex (cyclomatic complexity is 18, max is 9).
+[R] → lib/ritmica/publication/individual_scenario.ex:49:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/publication/individual_scenario.ex:106:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/publication/individual_scenario.ex:132:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/individual_scenario.ex:235:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/publication/individual_scenario.ex:248:43 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/individual_scenario.ex:249:23 Avoid matches in `if` conditions.
+[F] → lib/ritmica/publication/legacy_transition.ex:28:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/legacy_transition.ex:49:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/legacy_transition.ex:49:17 Avoid matches in `if` conditions.
+[F] → lib/ritmica/publication/media.ex:54:11 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/publication/media.ex:124:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/publication/media.ex:144:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/media.ex:157:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/media.ex:231:47 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/media.ex:250:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/publication/public_cache.ex:24:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/public_cache.ex:53:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/published_form.ex:16:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[R] → lib/ritmica/publication/published_form.ex:72:9 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/publication/published_form.ex:108:17 Function body is nested too deep (max depth is 2, was 6).
+[F] → lib/ritmica/publication/published_form.ex:159:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/publication/published_form.ex:194:8 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/publication/published_form.ex:285:27 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/published_form.ex:380:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/published_form.ex:461:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/publication/published_form.ex:558:50 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/publication/published_form.ex:606:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/registries.ex:34:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/registries.ex:70:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/registries.ex:181:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/registries/finance.ex:38:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/reports.ex:37:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports.ex:155:7 Function is too complex (cyclomatic complexity is 26, max is 9).
+[F] → lib/ritmica/reports.ex:261:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/advertising.ex:14:5 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica/reports/advertising.ex:25:8 Function is too complex (cyclomatic complexity is 31, max is 9).
+[F] → lib/ritmica/reports/advertising.ex:47:29 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/advertising.ex:169:8 Function is too complex (cyclomatic complexity is 28, max is 9).
+[F] → lib/ritmica/reports/advertising.ex:261:11 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica/reports/advertising.ex:272:25 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/reports/advertising.ex:306:8 Function takes too many parameters (arity is 11, max is 8).
+[F] → lib/ritmica/reports/advertising.ex:313:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/advertising.ex:348:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/reports/advertising.ex:391:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/analytics.ex:24:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/boards.ex:76:17 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/boards.ex:85:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/reports/boards.ex:107:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/boards.ex:139:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/booking_balances.ex:8:7 Function is too complex (cyclomatic complexity is 29, max is 9).
+[F] → lib/ritmica/reports/booking_balances.ex:104:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/booking_balances.ex:159:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/reports/booking_balances.ex:212:37 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/branch_overview_layout.ex:30:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/branch_overview_layout.ex:44:19 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/reports/card_query.ex:59:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/reports/card_query.ex:68:31 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/card_query.ex:152:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/reports/card_query.ex:178:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/reports/card_query.ex:216:23 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/reports/card_query.ex:256:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/reports/card_query.ex:330:17 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/card_query.ex:456:8 Function is too complex (cyclomatic complexity is 27, max is 9).
+[R] ↗ lib/ritmica/reports/card_query.ex:538:82 Numbers larger than 9999 should be written with underscores: 86_400
+[F] → lib/ritmica/reports/card_query.ex:664:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/catalog.ex:16:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/customer_activity.ex:9:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/reports/dashboard_layout.ex:54:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/reports/exports.ex:57:13 Function body is nested too deep (max depth is 2, was 4).
+[F] ↗ lib/ritmica/reports/exports.ex:115:7 Last clause in `with` is redundant.
+[F] → lib/ritmica/reports/exports.ex:154:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/reports/finance.ex:137:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/group_attendance.ex:10:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/reports/nightly.ex:40:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/nightly.ex:136:49 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/reports/nightly.ex:175:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/reports/nightly.ex:257:17 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/nightly.ex:327:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/nightly_facts.ex:23:7 Function is too complex (cyclomatic complexity is 20, max is 9).
+[F] → lib/ritmica/reports/nightly_facts.ex:127:8 Function takes too many parameters (arity is 10, max is 8).
+[F] → lib/ritmica/reports/nightly_facts.ex:137:8 Function takes too many parameters (arity is 10, max is 8).
+[F] → lib/ritmica/reports/nightly_facts.ex:209:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/reports/nightly_facts.ex:281:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/reports/nightly_facts.ex:315:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/pass_facts.ex:9:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/reports/pass_facts.ex:66:7 Function is too complex (cyclomatic complexity is 40, max is 9).
+[F] → lib/ritmica/reports/pass_facts.ex:175:19 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/reports/pass_facts.ex:260:51 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/renewals.ex:11:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/reports/staff.ex:13:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/staff.ex:27:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/reports/visit_cohorts.ex:11:7 Function is too complex (cyclomatic complexity is 18, max is 9).
+[F] → lib/ritmica/scheduling.ex:95:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/scheduling.ex:103:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling.ex:134:47 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:162:32 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling.ex:225:17 Function body is nested too deep (max depth is 2, was 6).
+[F] → lib/ritmica/scheduling.ex:265:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:281:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:295:48 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:447:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/scheduling.ex:480:9 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] ↗ lib/ritmica/scheduling.ex:480:9 `with` doesn't start with a <- clause, move the non-pattern <- clauses outside of the `with`.
+[F] → lib/ritmica/scheduling.ex:489:13 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/scheduling.ex:534:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling.ex:615:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:658:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:669:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/scheduling.ex:728:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:878:35 Avoid matches in `if` conditions.
+[F] → lib/ritmica/scheduling.ex:919:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling.ex:1141:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling.ex:1224:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling.ex:1293:33 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling.ex:1445:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/attendance_correction.ex:55:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/scheduling/attendance_correction.ex:68:15 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:177:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:188:70 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:243:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:346:8 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:469:8 Function is too complex (cyclomatic complexity is 28, max is 9).
+[F] → lib/ritmica/scheduling/booking_allocation.ex:487:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_editor.ex:92:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_editor.ex:113:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_editor.ex:233:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_editor.ex:295:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/scheduling/booking_editor.ex:332:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling/booking_reservations.ex:55:13 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica/scheduling/booking_reservations.ex:73:9 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/scheduling/booking_reservations.ex:149:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_reservations.ex:200:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/scheduling/booking_series.ex:52:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/scheduling/booking_series.ex:80:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_transition.ex:89:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_week.ex:18:7 Function takes too many parameters (arity is 10, max is 8).
+[F] → lib/ritmica/scheduling/booking_week.ex:100:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/scheduling/booking_week.ex:132:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_week.ex:178:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/booking_week.ex:253:32 Function body is nested too deep (max depth is 2, was 4).
+[R] ↗ lib/ritmica/scheduling/booking_week.ex:362:59 Numbers larger than 9999 should be written with underscores: 86_400
+[F] → lib/ritmica/scheduling/booking_week.ex:379:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/calendar.ex:55:58 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/calendar.ex:75:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/scheduling/calendar.ex:169:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/scheduling/calendar.ex:295:64 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/group_schedule_copy.ex:40:15 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/scheduling/group_schedule_copy.ex:111:22 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:26:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:111:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:218:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/groups.ex:354:17 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:395:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:407:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/scheduling/groups.ex:454:2 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/scheduling/groups.ex:466:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/scheduling/groups.ex:466:7 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/scheduling/groups.ex:521:7 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/scheduling/groups.ex:615:17 Function body is nested too deep (max depth is 2, was 6).
+[F] → lib/ritmica/scheduling/groups.ex:645:7 Function takes too many parameters (arity is 9, max is 8).
+[F] → lib/ritmica/scheduling/groups.ex:743:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/groups.ex:841:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/groups.ex:870:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/groups.ex:953:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/groups.ex:982:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/groups.ex:1176:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/journal.ex:193:24 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/journal.ex:234:39 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/journal.ex:396:8 Function is too complex (cyclomatic complexity is 32, max is 9).
+[F] → lib/ritmica/scheduling/journal.ex:810:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica/scheduling/offers.ex:9:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling/online_hours.ex:92:32 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/recurrence.ex:5:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/scheduling/reschedule.ex:106:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/visit.ex:21:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/visit.ex:88:80 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/visit.ex:119:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/visit.ex:152:18 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/visit.ex:186:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/window_conflicts.ex:14:7 Function is too complex (cyclomatic complexity is 79, max is 9).
+[F] → lib/ritmica/scheduling/windows.ex:36:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:65:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:76:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling/windows.ex:99:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/windows.ex:120:8 Function is too complex (cyclomatic complexity is 18, max is 9).
+[F] → lib/ritmica/scheduling/windows.ex:208:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:244:24 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:281:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/windows.ex:366:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:404:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:432:25 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/windows.ex:450:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/windows.ex:491:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/scheduling/windows.ex:516:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/scheduling/work_schedule_facts.ex:10:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica/scheduling/work_schedule_facts.ex:36:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/scheduling/work_schedule_facts.ex:115:8 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/scheduling/work_schedule_facts.ex:211:72 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/shift_cancellations.ex:70:14 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/shift_cancellations.ex:175:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/shift_cancellations/execution.ex:25:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/shift_cancellations/execution.ex:54:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/shift_cancellations/preview.ex:55:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/shift_cancellations/preview.ex:106:7 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica/site_addresses.ex:134:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/site_addresses.ex:150:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/site_addresses.ex:181:16 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/site_addresses.ex:213:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/site_addresses.ex:319:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/site_addresses.ex:369:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/site_addresses.ex:498:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/site_addresses/dns_verifier.ex:18:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/site_addresses/dns_verifier.ex:27:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/site_addresses/dns_verifier.ex:40:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/site_addresses/dns_verifier.ex:43:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/site_addresses/permanent_check.ex:31:47 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/site_addresses/permanent_check.ex:47:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/site_addresses/permanent_check.ex:77:13 Function body is nested too deep (max depth is 2, was 4).
+[R] ↗ lib/ritmica/site_addresses/permanent_check.ex:114:88 Numbers larger than 9999 should be written with underscores: 14_400
+[R] → lib/ritmica/site_addresses/reg_ru.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/site_addresses/reg_ru.ex:35:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/site_addresses/reg_ru.ex:110:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/slot_post.ex:37:21 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/spaces.ex:35:43 Function body is nested too deep (max depth is 2, was 3).
+[F] ↗ lib/ritmica/spaces/assignments.ex:39:5 Last clause in `with` is redundant.
+[F] → lib/ritmica/spaces/assignments.ex:57:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/spaces/availability.ex:185:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica/spaces/availability.ex:237:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/spaces/availability.ex:284:7 Function is too complex (cyclomatic complexity is 17, max is 9).
+[R] → lib/ritmica/spaces/closure.ex:54:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/spaces/settings.ex:91:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/staff_directory_profile.ex:69:8 Function is too complex (cyclomatic complexity is 18, max is 9).
+[F] → lib/ritmica/staff_directory_profile.ex:199:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/staff_personnel.ex:34:39 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/staff_personnel.ex:60:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/undo.ex:45:13 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/undo.ex:67:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/undo.ex:119:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/undo.ex:442:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/undo_service.ex:42:24 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/waitlist.ex:81:13 Function body is nested too deep (max depth is 2, was 4).
+[F] ↗ lib/ritmica/waitlist.ex:161:7 Last clause in `with` is redundant.
+[F] → lib/ritmica/waitlist.ex:227:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/waitlist.ex:286:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/waitlist.ex:300:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/waitlist.ex:348:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/waitlist.ex:381:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica/waitlist.ex:493:13 Modules should have a @moduledoc tag.
+[F] → lib/ritmica/workplace.ex:72:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/workplace.ex:104:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/workplace.ex:142:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica/workplace.ex:186:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/workplace.ex:264:15 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/workplace.ex:293:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica/workplace.ex:308:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/workplace.ex:412:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/workplace.ex:479:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica/workplace.ex:510:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/workplace.ex:649:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica/workplace.ex:731:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[R] → lib/ritmica/workplace.ex:732:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica/workplace.ex:759:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica/workplace.ex:787:63 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica/workplace.ex:859:54 Function body is nested too deep (max depth is 2, was 4).
+[R] → lib/ritmica_web/components/address_field.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/components/branch_panel_ui.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/components/branch_settings_navigation.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/branch_settings_navigation.ex:58:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/components/customer_picker.ex:108:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/components/disclosure.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/entity_notes.ex:111:9 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/components/entity_trail.ex:58:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] ↗ lib/ritmica_web/components/entity_trail.ex:82:65 Numbers larger than 9999 should be written with underscores: 86_400
+[R] → lib/ritmica_web/components/month_calendar.ex:1:11 Modules should have a @moduledoc tag.
+[R] ↗ lib/ritmica_web/components/page_trail.ex:24:73 Numbers larger than 9999 should be written with underscores: 86_400
+[R] ↗ lib/ritmica_web/components/page_trail.ex:42:44 Numbers larger than 9999 should be written with underscores: 86_400
+[R] ↗ lib/ritmica_web/components/page_trail.ex:42:53 Numbers larger than 9999 should be written with underscores: 86_400
+[F] → lib/ritmica_web/components/pagination.ex:124:7 Function is too complex (cyclomatic complexity is 16, max is 9).
+[R] → lib/ritmica_web/components/photo_gallery.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/photo_gallery.ex:80:33 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/components/rich_description.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/components/service_navigation.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/components/service_picker.ex:1:11 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/components/shared_item.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/shared_item.ex:33:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/components/sidebar_sections.ex:32:7 Function is too complex (cyclomatic complexity is 21, max is 9).
+[R] → lib/ritmica_web/components/sidebar_staff.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/sidebar_staff.ex:33:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/components/sidebar_staff.ex:165:7 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica_web/components/sidebar_staff.ex:402:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/components/sidebar_staff.ex:748:20 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/components/sidebar_staff.ex:767:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/components/sidebar_staff.ex:846:18 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/components/space_field.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/components/space_field.ex:17:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[R] → lib/ritmica_web/components/weekly_hours.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/controllers/booking_preview_controller.ex:78:20 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/controllers/client_login_controller.ex:17:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] → lib/ritmica_web/controllers/client_login_controller.ex:76:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/controllers/form_controller.ex:79:23 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/controllers/form_controller.ex:100:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/controllers/form_controller.ex:179:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[R] → lib/ritmica_web/controllers/public_form_request.ex:12:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/controllers/public_form_request.ex:16:40 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/controllers/public_form_request.ex:167:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica_web/controllers/public_page.ex:501:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/controllers/public_page.ex:558:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/controllers/public_page.ex:602:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/controllers/staff_photo_controller.ex:66:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/controllers/staff_photo_controller.ex:95:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/controllers/workplace_controller.ex:283:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/controllers/workplace_controller.ex:328:11 Function body is nested too deep (max depth is 2, was 3).
+[F] ↗ lib/ritmica_web/controllers/workplace_controller.ex:435:7 `Enum.map_join/3` is more efficient than `Enum.map/2 |> Enum.join/2`.
+[F] → lib/ritmica_web/live/finance/finance_live.ex:269:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:292:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:331:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:391:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:426:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:528:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:605:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica_web/live/finance/finance_live.ex:630:55 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/finance/issue.ex:88:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[R] → lib/ritmica_web/live/finance/issue.ex:161:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] ↗ lib/ritmica_web/live/finance/ledger.ex:11:5 Last clause in `with` is redundant.
+[F] → lib/ritmica_web/live/finance/refund_form.ex:55:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/date_editor.ex:98:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/groups/date_editor.ex:120:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/groups/date_editor.ex:161:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/groups/date_editor.ex:259:12 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/groups_live.ex:82:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/groups/groups_live.ex:357:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[R] ↗ lib/ritmica_web/live/groups/groups_live.ex:364:27 Numbers larger than 9999 should be written with underscores: 86_400
+[F] → lib/ritmica_web/live/groups/participant_booking.ex:42:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/recurrence.ex:93:15 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica_web/live/groups/recurrence.ex:117:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/schedule_draft.ex:9:7 Function is too complex (cyclomatic complexity is 16, max is 9).
+[F] → lib/ritmica_web/live/groups/schedule_draft.ex:45:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/schedule_editor.ex:228:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/groups/schedule_editor.ex:284:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/groups/schedule_editor.ex:576:8 Function is too complex (cyclomatic complexity is 16, max is 9).
+[F] → lib/ritmica_web/live/groups/session_card.ex:121:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/groups/session_card.ex:160:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/groups/session_card.ex:297:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/workspace.ex:127:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/groups/workspace.ex:142:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/groups/workspace.ex:176:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/groups/workspace.ex:229:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/growth/advertising.ex:16:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[R] → lib/ritmica_web/live/growth/advertising.ex:95:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] ↗ lib/ritmica_web/live/growth/growth_live.ex:362:25 Avoid negated conditions in if-else blocks.
+[F] → lib/ritmica_web/live/growth/growth_live.ex:373:14 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/growth/growth_live.ex:646:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[R] → lib/ritmica_web/live/growth/growth_live.ex:749:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/journal/journal_calendar_data.ex:11:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_calendar_data.ex:182:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_calendar_data.ex:279:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_calendar_data.ex:317:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/journal_day.ex:16:7 Function is too complex (cyclomatic complexity is 46, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_day.ex:192:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/journal_day.ex:321:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/journal_day.ex:338:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_editor.ex:30:7 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica_web/live/journal/journal_editor.ex:114:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/journal_editor.ex:142:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/journal/journal_editor.ex:221:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/journal_editor.ex:392:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/journal/journal_sales.ex:160:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] → lib/ritmica_web/live/journal/move_proposal.ex:11:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:45:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:261:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:370:48 Function body is nested too deep (max depth is 2, was 5).
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:394:7 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:396:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/new_journal_entry.ex:523:8 Function is too complex (cyclomatic complexity is 33, max is 9).
+[F] → lib/ritmica_web/live/journal/space_calendar.ex:25:13 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/journal/space_calendar.ex:70:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/journal/visit_comment.ex:144:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/journal/visit_comment.ex:154:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/journal/visit_sheet.ex:9:13 Modules should have a @moduledoc tag.
+[R] → lib/ritmica_web/live/journal/window_editor.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/journal/window_editor.ex:9:7 Function is too complex (cyclomatic complexity is 22, max is 9).
+[F] → lib/ritmica_web/live/journal/window_editor.ex:110:35 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/window_editor.ex:124:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/journal/window_editor.ex:398:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/journal/window_editor.ex:422:8 Function is too complex (cyclomatic complexity is 16, max is 9).
+[F] → lib/ritmica_web/live/journal/window_editor.ex:440:11 Function body is nested too deep (max depth is 2, was 4).
+[R] ↗ lib/ritmica_web/live/journal/window_editor.ex:544:59 Numbers larger than 9999 should be written with underscores: 86_400
+[F] → lib/ritmica_web/live/journal/window_editor.ex:598:7 Function is too complex (cyclomatic complexity is 17, max is 9).
+[F] → lib/ritmica_web/live/journal/workplace_live.ex:180:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/journal/workplace_live.ex:243:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/journal/workplace_live.ex:408:24 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/journal/workplace_live.ex:600:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/journal/workplace_live.ex:617:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operations/audit_catalog.ex:40:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operations/audit_catalog.ex:111:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica_web/live/operations/audit_registry.ex:20:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/operations/audit_registry.ex:128:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[R] → lib/ritmica_web/live/operations/availability.ex:100:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/operations/delivery_registry.ex:168:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operations/operations_live.ex:191:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operations/waitlist_panel.ex:253:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operator/counterparty_fields.ex:96:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/operator/counterparty_fields.ex:226:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/operator/operator_business_profile.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/operator/operator_business_profile.ex:114:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/operator/operator_live.ex:187:8 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/operator/operator_live.ex:769:8 Function is too complex (cyclomatic complexity is 14, max is 9).
+[R] → lib/ritmica_web/live/operator/site_live.ex:153:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] → lib/ritmica_web/live/permanent_address_card.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/publication/appearance_editor.ex:60:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/publication/booking_appearance.ex:118:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica_web/live/publication/booking_draft.ex:35:7 Function is too complex (cyclomatic complexity is 22, max is 9).
+[F] → lib/ritmica_web/live/publication/booking_draft.ex:159:7 Function is too complex (cyclomatic complexity is 26, max is 9).
+[F] → lib/ritmica_web/live/publication/booking_draft.ex:280:44 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/publication/booking_draft.ex:314:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/publication/publication_live.ex:100:7 Function is too complex (cyclomatic complexity is 13, max is 9).
+[F] → lib/ritmica_web/live/publication/publication_live.ex:244:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/publication/publication_live.ex:386:54 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/publication/publication_live.ex:480:8 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/publication/publication_live.ex:487:52 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/publication/publication_read.ex:23:7 Function is too complex (cyclomatic complexity is 41, max is 9).
+[F] → lib/ritmica_web/live/publication/publication_read.ex:54:44 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/reports/analytics_components.ex:273:14 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/reports/board_editor.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/reports/board_editor.ex:29:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[R] → lib/ritmica_web/live/reports/board_editor.ex:30:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/reports/board_editor.ex:63:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/reports/board_editor.ex:183:57 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/reports/report_workspace.ex:74:7 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica_web/live/reports/report_workspace.ex:89:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/reports/report_workspace.ex:128:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/reports/report_workspace.ex:258:7 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/reports/reports_live.ex:95:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/reports/today_dashboard.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/studio/catalog_read.ex:51:11 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/studio/service_editor.ex:10:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[R] → lib/ritmica_web/live/studio/service_editor.ex:241:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/studio/space_editor.ex:57:7 Function is too complex (cyclomatic complexity is 10, max is 9).
+[F] → lib/ritmica_web/live/studio/space_editor.ex:126:7 Function is too complex (cyclomatic complexity is 14, max is 9).
+[F] → lib/ritmica_web/live/studio/space_editor.ex:189:7 Function is too complex (cyclomatic complexity is 22, max is 9).
+[F] → lib/ritmica_web/live/studio/space_editor.ex:204:13 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/studio/staff_editor.ex:17:7 Function is too complex (cyclomatic complexity is 20, max is 9).
+[F] → lib/ritmica_web/live/studio/staff_editor.ex:34:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/studio/staff_editor.ex:115:9 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/studio/staff_editor.ex:221:8 Function is too complex (cyclomatic complexity is 12, max is 9).
+[F] → lib/ritmica_web/live/studio/staff_editor.ex:410:8 Function is too complex (cyclomatic complexity is 13, max is 9).
+[R] → lib/ritmica_web/live/studio/staff_personnel_editor.ex:1:11 Modules should have a @moduledoc tag.
+[F] → lib/ritmica_web/live/studio/staff_profile_live.ex:61:8 Function is too complex (cyclomatic complexity is 25, max is 9).
+[F] → lib/ritmica_web/live/studio/staff_profile_live.ex:133:75 Function body is nested too deep (max depth is 2, was 6).
+[R] → lib/ritmica_web/live/studio/staff_profile_live.ex:179:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/studio/studio_live.ex:96:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/live/studio/studio_live.ex:183:5 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica_web/live/studio/team_section.ex:52:8 Function is too complex (cyclomatic complexity is 15, max is 9).
+[F] → lib/ritmica_web/live/studio/work_schedule_live.ex:128:5 Cond statements should contain at least two conditions besides `true`, consider using `if` instead.
+[F] → lib/ritmica_web/live/studio/work_schedule_live.ex:205:8 Function is too complex (cyclomatic complexity is 19, max is 9).
+[F] → lib/ritmica_web/live/studio/work_schedule_live.ex:268:15 Function body is nested too deep (max depth is 2, was 4).
+[F] → lib/ritmica_web/live/studio/work_schedule_live.ex:657:11 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/workplace/branch_day_cards.ex:1:11 Modules should have a @moduledoc tag.
+[W] ↗ lib/ritmica_web/live/workplace/day_overview_live.ex:124:34 Logger metadata key block, reason not found in Logger config.
+[F] → lib/ritmica_web/live/workplace/network_records_live.ex:47:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/workplace/network_workspace.ex:51:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[R] → lib/ritmica_web/live/workplace/network_workspace.ex:86:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/workplace/workplace_picker_live.ex:87:13 Function body is nested too deep (max depth is 2, was 3).
+[R] → lib/ritmica_web/live/workplace/workplace_picker_live.ex:159:5 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → lib/ritmica_web/live/workplace/workplace_picker_live.ex:167:11 Function body is nested too deep (max depth is 2, was 3).
+[F] → lib/ritmica_web/live/workplace/workplace_scope.ex:7:7 Function is too complex (cyclomatic complexity is 11, max is 9).
+[F] → lib/ritmica_web/workplace_auth.ex:23:11 Function body is nested too deep (max depth is 2, was 3).
+[R] ↗ test/catalog/shared_catalog_test.exs:305:35 Numbers larger than 9999 should be written with underscores: 10_000
+[R] ↗ test/catalog/shared_catalog_test.exs:309:34 Numbers larger than 9999 should be written with underscores: 10_000
+[R] ↗ test/catalog/studio_workplace_test.exs:356:31 Numbers larger than 9999 should be written with underscores: 80_000
+[R] ↗ test/catalog/studio_workplace_test.exs:369:27 Numbers larger than 9999 should be written with underscores: 80_000
+[R] ↗ test/channels/certificate_email_test.exs:54:63 Numbers larger than 9999 should be written with underscores: 50_000
+[F] → test/channels/email_concurrency_test.exs:137:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → test/foundation/concurrency_test.exs:133:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → test/foundation/dns_verifier_test.exs:36:13 Function body is nested too deep (max depth is 2, was 3).
+[R] ↗ test/foundation/organization_generator_test.exs:113:44 Numbers larger than 9999 should be written with underscores: 15_000
+[F] → test/payments/concurrency_test.exs:408:19 Function body is nested too deep (max depth is 2, was 3).
+[F] → test/scheduling/concurrency_test.exs:770:19 Function body is nested too deep (max depth is 2, was 3).
+[R] ↗ test/scheduling/master_pro_test.exs:108:59 Numbers larger than 9999 should be written with underscores: 12_600.0
+[R] → test/support/admin_payment_fixtures.ex:1:11 Modules should have a @moduledoc tag.
+[R] → test/support/data_case.ex:1:11 Modules should have a @moduledoc tag.
+[R] → test/support/data_case.ex:18:11 Modules should have a @moduledoc tag.
+[R] → test/support/data_case.ex:109:11 Modules should have a @moduledoc tag.
+[R] → test/support/organization_schema_fixture.ex:28:7 `with` contains only one <- clause and an `else` branch, consider using `case` instead
+[F] → test/support/query_probe.ex:108:17 Function body is nested too deep (max depth is 2, was 4).
+[R] → test/support/scheduling_fixtures.ex:1:11 Modules should have a @moduledoc tag.
+[R] → test/support/workplace_fixtures.ex:1:11 Modules should have a @moduledoc tag.
+[R] → test/support/workplace_fixtures.ex:10:13 Modules should have a @moduledoc tag.
+[F] → test/workplace/architecture_performance_test.exs:696:64 Function body is nested too deep (max depth is 2, was 3).
