@@ -538,6 +538,16 @@ defmodule Ritmica.BookingsTest do
         :any
       )
 
+    assert {:ok, roster} = Catalog.branch_performers(actor.id, s.org.id, s.branch.id)
+    assert Enum.map(roster, & &1.id) == [mine.id]
+    assert {:ok, {scheduled, _}} = Scheduling.work_schedule(actor.id, s.org.id, s.branch.id)
+    assert Enum.map(scheduled, & &1.id) == [mine.id]
+
+    assert {:ok, %{slots: slots}} =
+             Scheduling.availability(actor.id, s.org.id, s.branch.id, s.service.id, s.day)
+
+    assert Enum.uniq(Enum.map(slots, & &1.performer_id)) == [mine.id]
+
     {:ok, _} = Customers.update(s.owner.id, s.org.id, s.customer.id, %{performer_id: mine.id})
     for_user = selection(s, moment(s, ~T[10:00:00]), mine)
     for_peer = selection(s, moment(s, ~T[12:00:00]), colleague)

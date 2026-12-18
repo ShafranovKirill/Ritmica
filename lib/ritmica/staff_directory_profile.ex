@@ -5,8 +5,6 @@ defmodule Ritmica.StaffDirectoryProfile do
   alias Ritmica.{Access, Permissions, Repo}
   alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
   alias Ritmica.Identity.{Account, Invitation, Membership}
-  alias Ritmica.Organizations.Branch
-  alias Ritmica.Scheduling.{Booking, Session}
 
   def get(actor, org, scope, target) do
     permission = if scope == :network, do: :manage, else: :catalog
@@ -142,7 +140,7 @@ defmodule Ritmica.StaffDirectoryProfile do
             as: :offering,
             join: s in Service,
             on: s.id == o.service_id,
-            join: b in Branch,
+            join: b in subquery(Ritmica.Organizations.Directory.branch_directory()),
             on: b.id == o.branch_id,
             where: ^Assignments.available(:offering),
             where:
@@ -173,16 +171,11 @@ defmodule Ritmica.StaffDirectoryProfile do
         now = DateTime.utc_now()
 
         query =
-          from(v in Booking,
-            left_join: g in Session,
-            on: g.id == v.session_id,
+          from(v in subquery(Ritmica.ReservationFacts.performer_visits(org, ids, person_id)),
             join: s in Service,
             on: s.id == v.service_id,
-            join: b in Branch,
+            join: b in subquery(Ritmica.Organizations.Directory.branch_directory()),
             on: b.id == v.branch_id,
-            where:
-              v.organization_id == ^org and v.branch_id in ^ids and
-                coalesce(g.performer_id, v.performer_id) == ^person_id,
             select: %{
               id: v.id,
               starts_at: v.starts_at,

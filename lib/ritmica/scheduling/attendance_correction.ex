@@ -247,7 +247,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
              booking.starts_at
            ),
          {:ok, [row]} <-
-           Ritmica.Spaces.Availability.check(
+           Ritmica.Spaces.check(
              branch.organization_id,
              [
                %{

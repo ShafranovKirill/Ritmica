@@ -158,4 +158,9 @@ defmodule Ritmica.Spaces do
       OrganizationStorage.run(org, fn -> {:ok, Ritmica.Spaces.Availability.report(org, rows)} end)
 
   defdelegate reservations(org, branches, left, right), to: Ritmica.Spaces.Availability
+
+  defdelegate check(org, rows, opts), to: Ritmica.Spaces.Availability
+  defdelegate report(org, rows, opts), to: Ritmica.Spaces.Availability
+  defdelegate decorate(rows), to: Ritmica.Spaces.Availability
+  defdelegate validate_settings(org, ids, service), to: Ritmica.Spaces.Availability
 end

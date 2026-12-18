@@ -1,7 +1,7 @@
 defmodule Ritmica.Registries.Finance do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Customers, Repo}
+  alias Ritmica.Customers
   alias Ritmica.Payments.{Attempt, Certificate, Pass, Receipt, Refund, Share}
   alias Ritmica.Scheduling.Journal
 
@@ -141,7 +141,7 @@ defmodule Ritmica.Registries.Finance do
 
   defp not_expired_certificate(branch) do
     zone =
-      if branch, do: Repo.get!(Ritmica.Organizations.Branch, branch).time_zone, else: "Etc/UTC"
+      if branch, do: Ritmica.Organizations.Directory.branch!(branch).time_zone, else: "Etc/UTC"
 
     today = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
 

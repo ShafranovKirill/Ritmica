@@ -7,7 +7,6 @@ defmodule Ritmica.Scheduling.Projection do
   import Ecto.Query
 
   alias Ritmica.{OrganizationStorage, Repo}
-  alias Ritmica.Organizations.Branch
   alias Ritmica.Scheduling.{Calendar, Scope}
 
   schema "availability_days" do
@@ -185,7 +184,7 @@ defmodule Ritmica.Scheduling.Projection do
     end
   end
 
-  def invalidate_branch(%Branch{} = branch) do
+  def invalidate_branch(branch) do
     query =
       from(p in __MODULE__,
         where: p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id
@@ -248,7 +247,13 @@ defmodule Ritmica.Scheduling.Projection do
       end)
 
     with :ok <-
-           bump(from(p in __MODULE__, join: b in Branch, on: b.id == p.branch_id, where: ^filter)) do
+           bump(
+             from(p in __MODULE__,
+               join: b in subquery(Ritmica.Organizations.Directory.branch_directory()),
+               on: b.id == p.branch_id,
+               where: ^filter
+             )
+           ) do
       # A performer may be listed in another branch of the same organization.
       for org <- Enum.uniq(Enum.map(spans, & &1.organization_id)),
           do: Oban.Notifier.notify(:journal_schedule, %{org: org})

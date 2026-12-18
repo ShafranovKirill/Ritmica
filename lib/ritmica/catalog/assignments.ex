@@ -4,7 +4,6 @@ defmodule Ritmica.Catalog.Assignments do
 
   alias Ritmica.{Access, Audit, Repo, Spaces}
   alias Ritmica.Catalog.{Offering, Performer, Service}
-  alias Ritmica.Scheduling.{Booking, Session}
 
   def list(actor, org, kind) do
     Access.run(actor, org, permission(kind), fn _ ->
@@ -84,7 +83,7 @@ defmodule Ritmica.Catalog.Assignments do
     spaces = Map.drop(spaces, removed ++ Enum.map(removed, &Integer.to_string/1))
 
     with {:ok, changed} <- set_service_spaces(actor, org, id, branches, spaces),
-         :ok <- Spaces.Availability.validate_settings(org, branches ++ removed, id) do
+         :ok <- Spaces.validate_settings(org, branches ++ removed, id) do
       {:ok, changed}
     end
   end
@@ -176,7 +175,14 @@ defmodule Ritmica.Catalog.Assignments do
   end
 
   def lock_branch(member, branch_id, opts \\ []),
-    do: Ritmica.Scheduling.Scope.branch(member, member.organization_id, branch_id, :write, opts)
+    do:
+      Ritmica.Organizations.Directory.schedule_branch(
+        member,
+        member.organization_id,
+        branch_id,
+        :write,
+        opts
+      )
 
   def assigned?(org, kind, id, branch, opts \\ []) do
     {table, key, _} = scope(kind)
@@ -325,7 +331,7 @@ defmodule Ritmica.Catalog.Assignments do
          add: add,
          remove: remove,
          targets: targets,
-         upcoming: upcoming(org, key, id, remove)
+         upcoming: Ritmica.ReservationFacts.upcoming(org, key, id, remove)
        }}
     else
       false -> {:error, :not_found}
@@ -346,37 +352,6 @@ defmodule Ritmica.Catalog.Assignments do
 
   defp rows(table, key, org, id) do
     from(a in table, where: a.organization_id == ^org and field(a, ^key) == ^id)
-  end
-
-  defp upcoming(_, _, _, []), do: []
-
-  defp upcoming(org, key, id, branches) do
-    now = DateTime.utc_now()
-
-    visits =
-      from(b in Booking,
-        where: is_nil(b.session_id),
-        where: b.status == :confirmed,
-        select: %{type: :visit, id: b.id, branch_id: b.branch_id, starts_at: b.starts_at}
-      )
-
-    sessions =
-      from(s in Session,
-        where: is_nil(s.cancelled_at),
-        select: %{type: :session, id: s.id, branch_id: s.branch_id, starts_at: s.starts_at}
-      )
-
-    for query <- [visits, sessions],
-        row <-
-          Repo.all(
-            from(r in query,
-              where:
-                r.organization_id == ^org and field(r, ^key) == ^id and
-                  r.branch_id in ^branches and r.starts_at >= ^now,
-              order_by: [r.starts_at, r.id]
-            )
-          ),
-        do: row
   end
 
   defp confirm(%{remove: []}, _), do: :ok
@@ -440,4 +415,60 @@ defmodule Ritmica.Catalog.Assignments do
 
   defp scope(:performer), do: {"performer_branches", :performer_id, Performer}
   defp scope(:service), do: {"service_branches", :service_id, Service}
+
+  def performers(%Ritmica.Identity.Membership{} = member) do
+    query = from(p in Performer, where: p.organization_id == ^member.organization_id)
+
+    if Ritmica.Permissions.own_only?(member),
+      do:
+        from(p in query,
+          where: p.account_id == ^member.account_id and is_nil(p.dismissed_at) and not p.archived
+        ),
+      else: query
+  end
+
+  def assign_new_service(actor, %Service{} = item, nil, branch),
+    do: assign_legacy_service(actor, item.organization_id, item.id, branch)
+
+  def assign_new_service(_, _, _, _), do: :ok
+
+  def legacy_assignment(actor, offering, opts) do
+    %{organization_id: org, branch_id: branch, service_id: service, performer_id: performer} =
+      offering
+
+    with true <- assigned?(org, :performer, performer, branch, opts),
+         :ok <- assign_legacy_service(actor, org, service, branch, opts) do
+      :ok
+    else
+      false ->
+        {:error,
+         Ecto.Changeset.add_error(
+           Ecto.Changeset.change(offering),
+           :performer_id,
+           "does not exist"
+         )}
+
+      {:error, :not_found} ->
+        {:error,
+         Ecto.Changeset.add_error(Ecto.Changeset.change(offering), :service_id, "does not exist")}
+    end
+  end
+
+  def lock_performers(organization_id, ids, mode, opts \\ []) do
+    ids = Enum.uniq(ids)
+
+    query =
+      from(p in Performer,
+        where: p.organization_id == ^organization_id and p.id in ^ids,
+        order_by: p.id
+      )
+
+    query =
+      case mode do
+        :read -> from(p in query, lock: "FOR SHARE")
+        :write -> from(p in query, lock: "FOR NO KEY UPDATE")
+      end
+
+    Repo.all(query, opts)
+  end
 end

@@ -7,12 +7,12 @@ defmodule Ritmica.Catalog do
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
   alias Ritmica.Catalog.Shared
   alias Ritmica.Identity.Membership
-  alias Ritmica.Organizations.{Branch, Organization}
+  alias Ritmica.Organizations.Directory
 
   def create_performer(actor, organization_id, attrs) do
     save(actor, organization_id, :performer, fn opts ->
-      with {:ok, org} <- Ritmica.Organizations.lock(organization_id) do
-        if org.mode == :master and Ritmica.Organizations.OwnerSetup.managed?(org.id) and
+      with {:ok, org} <- Access.lock_organization(organization_id) do
+        if org.mode == :master and Directory.managed?(org.id) and
              Repo.exists?(from(p in Performer, where: p.organization_id == ^org.id), opts) do
           {:error, :mode_restricted}
         else
@@ -164,25 +164,10 @@ defmodule Ritmica.Catalog do
                do: update_category(actor, org, item.id, attrs, revision),
                else: create_category(actor, org, attrs)
              ),
-           :ok <- category_assignments_fit(org, category.id, ids) do
+           :ok <- BranchSettings.category_assignments_fit(org, category.id, ids) do
         Repo.update(change(category, branch_ids: ids))
       end
     end)
-  end
-
-  defp category_assignments_fit(_, _, []), do: :ok
-
-  defp category_assignments_fit(org, category, ids) do
-    outside =
-      from(s in Service,
-        join: a in "service_branches",
-        on: a.service_id == s.id,
-        where:
-          s.organization_id == ^org and s.category_id == ^category and a.active and
-            a.branch_id not in ^ids
-      )
-
-    if Repo.exists?(outside), do: {:error, :invalid_selection}, else: :ok
   end
 
   def list_categories(actor, organization_id) do
@@ -230,7 +215,7 @@ defmodule Ritmica.Catalog do
            {:ok, item} <- Repo.insert_or_update(changeset),
            {:ok, item} <- save_pass_types(changeset, item, []),
            :ok <- Shared.sync(item, record, branch),
-           :ok <- assign_new_service(actor, item, id, branch),
+           :ok <- Assignments.assign_new_service(actor, item, id, branch),
            {:ok, item} <- lock_record(schema, org, item.id),
            {:ok, item} <- save_branch_service_spaces(actor, item, branch, attrs),
            :ok <- first_owner_performer(member, item, id, branch),
@@ -295,13 +280,13 @@ defmodule Ritmica.Catalog do
   end
 
   defp category_default(%{data: %Category{id: nil}} = changes, org) do
-    if Ritmica.Organizations.OwnerSetup.managed?(org) and is_nil(get_field(changes, :format)),
+    if Directory.managed?(org) and is_nil(get_field(changes, :format)),
       do: put_change(changes, :format, "individual"),
       else: changes
   end
 
   defp category_default(%{data: %Category{}} = changes, org) do
-    if changed?(changes, :format) and Ritmica.Organizations.OwnerSetup.managed?(org),
+    if changed?(changes, :format) and Directory.managed?(org),
       do: validate_required(changes, :format),
       else: changes
   end
@@ -346,7 +331,7 @@ defmodule Ritmica.Catalog do
   defp category_scope(_, _, _, _), do: :ok
 
   defp validate_category_scope(nil, changeset, org, _, _) do
-    if Ritmica.Organizations.OwnerSetup.managed?(org),
+    if Directory.managed?(org),
       do: {:error, add_error(changeset, :category_id, "is required")},
       else: :ok
   end
@@ -386,7 +371,12 @@ defmodule Ritmica.Catalog do
          nil,
          branch
        ) do
-    if Repo.aggregate(from(b in Branch, where: b.organization_id == ^org), :count) == 1 and
+    if Repo.aggregate(
+         from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
+           where: b.organization_id == ^org
+         ),
+         :count
+       ) == 1 and
          not Repo.exists?(from(p in Performer, where: p.organization_id == ^org)) do
       name = Repo.get!(Ritmica.Identity.Account, actor).name
 
@@ -400,11 +390,6 @@ defmodule Ritmica.Catalog do
   end
 
   defp first_owner_performer(_, _, _, _), do: :ok
-
-  defp assign_new_service(actor, %Service{} = item, nil, branch),
-    do: Assignments.assign_legacy_service(actor, item.organization_id, item.id, branch)
-
-  defp assign_new_service(_, _, _, _), do: :ok
 
   defp ordered_categories(org) do
     from(c in Category,
@@ -460,7 +445,7 @@ defmodule Ritmica.Catalog do
     Access.run(actor, organization_id, :catalog, fn membership ->
       with {:ok, branch} <- Access.branch(membership, branch_id) do
         query =
-          from(p in Ritmica.Scheduling.Scope.performers(membership),
+          from(p in visible_performers(membership),
             join: assignment in "performer_branches",
             on:
               assignment.organization_id == p.organization_id and assignment.performer_id == p.id,
@@ -540,7 +525,7 @@ defmodule Ritmica.Catalog do
       with {:ok, branch} <- Access.branch(member, branch_id) do
         {:ok,
          Repo.all(
-           from(p in Ritmica.Scheduling.Scope.performers(member),
+           from(p in visible_performers(member),
              where: is_nil(p.dismissed_at) or ^(opts[:include_dismissed] == true),
              join: a in "performer_branches",
              on: a.performer_id == p.id and a.organization_id == p.organization_id,
@@ -638,7 +623,7 @@ defmodule Ritmica.Catalog do
       }
 
       with {:ok, _} <- Assignments.lock_branch(member, branch, opts),
-           :ok <- legacy_assignment(actor, offering, opts),
+           :ok <- Assignments.legacy_assignment(actor, offering, opts),
            {:ok, definition} <- lock_record(Service, org, service, opts),
            {:ok, attrs} <- Shared.terms(definition, attrs),
            {:ok, saved} <- upsert_offering(offering, attrs, opts),
@@ -741,19 +726,6 @@ defmodule Ritmica.Catalog do
   defp save_local_terms(existing, _, attrs),
     do: existing |> Offering.changeset(attrs) |> Repo.update()
 
-  defp legacy_assignment(actor, offering, opts) do
-    %{organization_id: org, branch_id: branch, service_id: service, performer_id: performer} =
-      offering
-
-    with true <- Assignments.assigned?(org, :performer, performer, branch, opts),
-         :ok <- Assignments.assign_legacy_service(actor, org, service, branch, opts) do
-      :ok
-    else
-      false -> {:error, add_error(change(offering), :performer_id, "does not exist")}
-      {:error, :not_found} -> {:error, add_error(change(offering), :service_id, "does not exist")}
-    end
-  end
-
   defp upsert_offering(offering, attrs, opts) do
     keys = [:organization_id, :branch_id, :performer_id, :service_id]
     fields = [:price_minor, :inherits_price, :currency, :public, :updated_at]
@@ -810,10 +782,10 @@ defmodule Ritmica.Catalog do
   end
 
   def public_catalog(slug) when is_binary(slug) do
-    slug = Organization.normalize_slug(slug)
+    slug = Directory.normalize_slug(slug)
 
     query =
-      from(o in Organization,
+      from(o in subquery(Directory.company_directory()),
         where:
           o.slug == ^slug and o.catalog_public and
             fragment("? = ANY(?)", "online_booking", o.enabled_blocks)
@@ -826,7 +798,11 @@ defmodule Ritmica.Catalog do
 
   @doc false
   def preview_catalog(org),
-    do: public_catalog_for(org, from(o in Organization, where: o.id == ^org))
+    do:
+      public_catalog_for(
+        org,
+        from(o in subquery(Directory.company_directory()), where: o.id == ^org)
+      )
 
   defp public_catalog_for(org, query) do
     OrganizationStorage.run(org, fn -> public_catalog_query(query) end)
@@ -840,7 +816,7 @@ defmodule Ritmica.Catalog do
       from(offer in Offering,
         as: :offering,
         where: ^Assignments.available(:offering),
-        join: b in subquery(Branch.visible_for_booking(Branch)),
+        join: b in subquery(Directory.bookable_branches()),
         on: b.id == offer.branch_id and b.organization_id == offer.organization_id
       )
       |> put_query_prefix(prefix)
@@ -861,8 +837,7 @@ defmodule Ritmica.Catalog do
         left_join: performer in Performer,
         prefix: ^prefix,
         on: performer.organization_id == o.id and performer.id == offer.performer_id,
-        left_join: branch in Branch,
-        prefix: ^prefix,
+        left_join: branch in subquery(Directory.catalog_branches(prefix)),
         on: branch.organization_id == o.id and branch.id == offer.branch_id,
         order_by: [
           asc: branch.id,
@@ -877,23 +852,19 @@ defmodule Ritmica.Catalog do
           map(o, [:slug, :name]),
           %{
             branch:
-              merge(
-                map(branch, [
-                  :id,
-                  :name,
-                  :time_zone,
-                  :address,
-                  :booking_horizon_days,
-                  :cancellation_notice_minutes
-                ]),
-                %{
-                  landmarks: fragment("to_jsonb(?) ->> 'landmarks'", branch),
-                  directions: fragment("to_jsonb(?) ->> 'directions'", branch),
-                  map_url: fragment("to_jsonb(?) ->> 'map_url'", branch),
-                  media: fragment("to_jsonb(?) -> 'media'", branch),
-                  description: branch.description
-                }
-              ),
+              map(branch, [
+                :id,
+                :name,
+                :time_zone,
+                :address,
+                :booking_horizon_days,
+                :cancellation_notice_minutes,
+                :landmarks,
+                :directions,
+                :map_url,
+                :media,
+                :description
+              ]),
             category: map(category, [:id, :name]),
             service:
               merge(
@@ -999,7 +970,7 @@ defmodule Ritmica.Catalog do
   def note_target(%Membership{role: :performer} = membership, :performer, performer_id)
       when is_integer(performer_id) do
     membership
-    |> Ritmica.Scheduling.Scope.performers()
+    |> visible_performers()
     |> Repo.get(performer_id)
     |> Access.found()
   end
@@ -1008,7 +979,7 @@ defmodule Ritmica.Catalog do
 
   defp restrict_offerings(query, %Membership{role: :performer} = member) do
     from(offer in query,
-      join: p in subquery(Ritmica.Scheduling.Scope.performers(member)),
+      join: p in subquery(visible_performers(member)),
       on: p.id == offer.performer_id and p.organization_id == offer.organization_id
     )
   end
@@ -1067,7 +1038,7 @@ defmodule Ritmica.Catalog do
     # A branch-visible employee is visible in the scheduling/journal UI. The
     # company owner can also view a profile that has not been assigned yet.
     Access.run(actor, org, :member, fn membership ->
-      performers = from(p in Ritmica.Scheduling.Scope.performers(membership), where: p.id == ^id)
+      performers = from(p in visible_performers(membership), where: p.id == ^id)
 
       visible =
         if membership.role == :owner do
@@ -1106,4 +1077,65 @@ defmodule Ritmica.Catalog do
   defdelegate network_terms(actor, org, service_id),
     to: Ritmica.Catalog.ServiceStaff,
     as: :network_terms
+
+  defdelegate visible_performers(member), to: Assignments, as: :performers
+  defdelegate assigned?(org, kind, id, branch), to: Assignments
+  defdelegate booking_policy(branch, id, lock? \\ false), to: Service, as: :apply_policy
+  defdelegate inherit_branch(branch), to: Shared
+
+  def booking_terms!(id) do
+    service = Repo.get!(Service.with_terms(Service), id)
+
+    service
+    |> Map.take(
+      ~w(active_pass_only payment_modes receipt_name reminder_interval auto_redeem pass_required prepayment_required trial_enabled trial_price_minor)a
+    )
+    |> Map.put(:pass_type_ids, Service.allowed_pass_types(service))
+  end
+
+  def setup_step(org, mode) do
+    cond do
+      mode == :pro and
+          not Repo.exists?(
+            from(p in Ritmica.Catalog.Performer,
+              where: p.organization_id == ^org and not p.archived and is_nil(p.dismissed_at)
+            )
+          ) ->
+        :create_staff
+
+      mode == :pro and
+          not Repo.exists?(from(c in Ritmica.Catalog.Category, where: c.organization_id == ^org)) ->
+        :create_category
+
+      not Repo.exists?(from(s in Ritmica.Catalog.Service, where: s.organization_id == ^org)) ->
+        :create_service
+
+      true ->
+        nil
+    end
+  end
+
+  defdelegate lock_performers(org, ids, mode, opts), to: Assignments
+
+  defdelegate schedule_offers(branch, service, performer, scope, lock?),
+    to: Ritmica.Catalog.ScheduleOffers,
+    as: :for_service
+
+  def session_defaults!(id),
+    do: Repo.get!(from(s in Service, select: %{name: s.name, capacity: s.capacity}), id)
+
+  def service_type?(id, type),
+    do: Repo.exists?(from(s in Service, where: s.id == ^id and s.service_type == ^type))
+
+  def group_capacities([], _org), do: %{}
+
+  def group_capacities(ids, org) do
+    Repo.all(
+      from(s in Ritmica.Catalog.Service,
+        where: s.organization_id == ^org and s.id in ^ids,
+        select: {s.id, s.capacity}
+      )
+    )
+    |> Map.new()
+  end
 end

@@ -5,7 +5,7 @@ defmodule Ritmica.SiteAddresses do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Organizations, Publication, Repo, Workplace}
+  alias Ritmica.{Access, Audit, Publication, Repo, Workplace}
   alias Ritmica.Organizations.Organization
 
   @states [:pending, :verified, :failed]
@@ -127,7 +127,7 @@ defmodule Ritmica.SiteAddresses do
 
   def change_subdomain(actor, org, label) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            {:ok, address} <- claim(actor, org, :subdomain, label),
            {:ok, _} <-
              Repo.update(change(organization, requested_site_slug: normalize_label(label))) do
@@ -139,7 +139,7 @@ defmodule Ritmica.SiteAddresses do
   def claim(actor, org, kind, requested)
       when kind in [:subdomain, :custom] and is_binary(requested) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            :ok <- allow_address_kind(org, kind),
            :ok <- online(organization),
            {:ok, host} <- host(kind, requested),
@@ -173,7 +173,7 @@ defmodule Ritmica.SiteAddresses do
            Access.run_operator(actor, fn -> get(org, id) end),
          {:ok, states} <- check(address) do
       Access.run_operator(actor, fn ->
-        with {:ok, organization} <- Organizations.lock(org),
+        with {:ok, organization} <- Access.lock_organization(org),
              :ok <- online(organization),
              {:ok, current} <- get(org, id),
              true <- current.updated_at == address.updated_at,
@@ -201,7 +201,7 @@ defmodule Ritmica.SiteAddresses do
 
   def set_primary(actor, org, id, expected \\ :any) when is_integer(id) do
     Access.run_operator(actor, fn ->
-      with {:ok, organization} <- Organizations.lock(org),
+      with {:ok, organization} <- Access.lock_organization(org),
            :ok <- online(organization),
            {:ok, address} <- get(org, id),
            true <- ready?(address),

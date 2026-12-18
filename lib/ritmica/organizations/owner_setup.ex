@@ -4,7 +4,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   import Ecto.Query
   import Ecto.Changeset
   alias Ritmica.{Access, Audit, Catalog, EmailChallenges, Identity, Organizations, Repo}
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.Organizations.Directory
 
   @schema_prefix "public"
   @primary_key {:organization_id, :id, autogenerate: false}
@@ -40,12 +40,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end
   end
 
-  def managed?(org),
-    do:
-      Repo.exists?(
-        from(p in __MODULE__, where: p.organization_id == ^org and not is_nil(p.setup_owner_id)),
-        prefix: "public"
-      )
+  defdelegate managed?(org), to: Directory
 
   def provision(actor, key, %{"mode" => mode} = attrs, password)
       when mode in ["master", "pro"] and is_binary(key) and byte_size(key) in 1..120 and
@@ -120,7 +115,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
     Access.run_operator(actor, fn ->
       Ritmica.OrganizationStorage.run(org, fn ->
         with %__MODULE__{} = profile <- Repo.get(__MODULE__, org),
-             business <- Repo.get!(Organization, org) do
+             business <- Directory.company!(org) do
           owners =
             Repo.all(
               from(m in Identity.Membership,
@@ -173,19 +168,15 @@ defmodule Ritmica.Organizations.OwnerSetup do
          %{setup_step: :complete},
          %{"time_zone" => zone} = attrs
        ) do
-    alias Ritmica.Organizations.Branch
-
     branch =
-      Repo.one(
-        from(b in Branch, where: b.organization_id == ^org and b.default, lock: "FOR UPDATE")
-      )
+      Directory.lock_default(org)
 
-    with %Branch{} <- branch,
+    with %{} <- branch,
          true <- attrs["previous_zone"] == branch.time_zone,
-         changes = Branch.changeset(branch, %{"time_zone" => zone}),
+         changes = Directory.change_branch(branch, %{"time_zone" => zone}),
          {:ok, saved} <- Repo.update(changes) do
       if changed?(changes, :time_zone),
-        do: Ritmica.Scheduling.Projection.invalidate_branch(saved),
+        do: Ritmica.Scheduling.invalidate_branch(saved),
         else: :ok
     else
       false -> {:error, :stale_revision}
@@ -242,7 +233,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
   def progress(actor, org) do
     with_owner(actor, org, fn profile ->
-      business = Repo.get!(Organization, org)
+      business = Directory.company!(org)
 
       {:ok, progress_for(profile, business)}
     end)
@@ -266,39 +257,14 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
   defp next_action(_, %{mode: mode, id: org, enabled_blocks: blocks}, published) do
     cond do
-      not Repo.exists?(from(b in Ritmica.Organizations.Branch, where: b.organization_id == ^org)) ->
+      not Directory.any_branch?(org) ->
         :create_branch
 
-      mode == :pro and
-          not Repo.exists?(
-            from(p in Ritmica.Catalog.Performer,
-              where: p.organization_id == ^org and not p.archived and is_nil(p.dismissed_at)
-            )
-          ) ->
-        :create_staff
+      step = Catalog.setup_step(org, mode) ->
+        step
 
-      mode == :pro and
-          not Repo.exists?(from(c in Ritmica.Catalog.Category, where: c.organization_id == ^org)) ->
-        :create_category
-
-      not Repo.exists?(from(s in Ritmica.Catalog.Service, where: s.organization_id == ^org)) ->
-        :create_service
-
-      mode == :master and
-          not Repo.exists?(
-            from(w in Ritmica.Scheduling.Window,
-              where: w.organization_id == ^org and w.kind in [:open, :exact]
-            )
-          ) ->
-        :open_window
-
-      mode == :pro and
-          not Repo.exists?(
-            from(r in Ritmica.Scheduling.Rule,
-              where: r.organization_id == ^org and r.kind == :shift
-            )
-          ) ->
-        :set_schedule
+      step = Ritmica.Scheduling.setup_step(org, mode) ->
+        step
 
       :online_booking not in blocks ->
         :enable_booking
@@ -313,7 +279,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
   def finish(actor, org, revision, attrs) when is_integer(revision) and is_map(attrs) do
     with_owner(actor, org, fn p ->
-      organization = Repo.get!(Organization, org)
+      organization = Directory.company!(org)
       changes = profile_changeset(p, attrs)
 
       fields =

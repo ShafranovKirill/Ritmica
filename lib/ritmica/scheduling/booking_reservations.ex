@@ -3,7 +3,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
   use Ecto.Schema
   import Ecto.Query
   alias Ritmica.{Access, OrganizationStorage, Repo}
-  alias Ritmica.Catalog.Service
+  alias Ritmica.Scheduling.Directory.Service
 
   alias Ritmica.Command
 
@@ -24,7 +24,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
     field(:occupancy_id, :id)
     field(:service_id, :id)
     field(:room, :string, virtual: true)
-    belongs_to(:space, Ritmica.Spaces.Space)
+    belongs_to(:space, Ritmica.Scheduling.Directory.Space)
     field(:performer_id, :id)
     field(:starts_at, :utc_datetime_usec)
     field(:ends_at, :utc_datetime_usec)
@@ -182,7 +182,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
             on: p.id == r.performer_id,
             join: s in Service,
             on: s.id == r.service_id,
-            left_join: space in Ritmica.Spaces.Space,
+            left_join: space in Ritmica.Scheduling.Directory.Space,
             on: space.id == r.space_id and space.branch_id == r.branch_id,
             where: r.branch_id == ^branch.id and r.starts_at < ^last and r.ends_at > ^first,
             order_by: [r.starts_at, r.id],

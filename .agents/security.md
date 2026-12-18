@@ -5,7 +5,7 @@
 | Вход и владелец | Отрицательная проверка |
 | --- | --- |
 | Оператор /admin и кабинет /panel — [WorkplaceAuth](../lib/ritmica_web/workplace_auth.ex) и [Workplace](../lib/ritmica/workplace.ex) | [Смена аккаунта и окончание визита оператора](../test/workplace/workplace_access_test.exs) должны лишать старую вкладку доступа. Не смешивай назначения сессий. |
-| «Только свои» — [Access](../lib/ritmica/access.ex) и [Scope](../lib/ritmica/scheduling/scope.ex) | [Исполнитель](../test/scheduling/journal_windows_test.exs) не должен менять чужое окно даже по прямому ID. |
+| «Только свои» — [Access](../lib/ritmica/access.ex) и [Catalog.visible_performers](../lib/ritmica/catalog.ex) через [Scope](../lib/ritmica/scheduling/scope.ex) | [Исполнитель](../test/scheduling/journal_windows_test.exs) не должен менять чужое окно даже по прямому ID. |
 | Публичный вход — [ClientLogin.Providers](../lib/ritmica/client_login/providers.ex) | [Токен Telegram](../test/channels/provider_token_test.exs) с чужой аудиторией, истёкшим сроком или неверным nonce должен отклоняться. |
 
 ## Фото сотрудника

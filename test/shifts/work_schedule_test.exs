@@ -23,6 +23,54 @@ defmodule Ritmica.WorkScheduleTest do
 
   setup do: Ritmica.WorkplaceFixtures.capture_workplace_mail()
 
+  test "branch roster, shift intervals and buffered slots agree" do
+    s = studio("roster-contract")
+
+    ids =
+      for name <- ["Anna", "Boris"] do
+        p = performer(s, name)
+        shift(s, p)
+        p.id
+      end
+
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+
+    {{:ok, roster}, _, q1} =
+      Ritmica.QueryProbe.capture(fn -> Catalog.branch_performers(a, o, b) end, self())
+
+    {{:ok, {people, rules}}, _, q2} =
+      Ritmica.QueryProbe.capture(fn -> Scheduling.work_schedule(a, o, b) end, self())
+
+    {{:ok, %{slots: slots, sessions: []}}, _, q3} =
+      Ritmica.QueryProbe.capture(
+        fn -> Scheduling.availability(a, o, b, s.service.id, s.day) end,
+        self()
+      )
+
+    assert length(q1) <= 9
+    assert length(q2) <= 10
+    assert length(q3) <= 18
+    assert Enum.map(roster, & &1.id) == ids
+    assert Enum.sort(Enum.map(people, & &1.id)) == ids
+
+    for id <- ids do
+      assert [%{kind: :shift, starts_at: ~T[08:00:00], ends_at: ~T[20:00:00]}] = rules[id]
+    end
+
+    first = moment(s, ~T[08:15:00])
+
+    expected =
+      for i <- 0..44, id <- ids do
+        start = DateTime.add(first, i * 15, :minute)
+        {id, start, DateTime.add(start, 30, :minute), 150_000}
+      end
+
+    assert Enum.map(slots, &{&1.performer_id, &1.starts_at, &1.ends_at, &1.price_minor}) ==
+             expected
+  end
+
   test "a shift submitted from an open editor is rejected after write access is revoked" do
     s = provisioned_studio("schedule-revoked")
     trainer = performer(s)

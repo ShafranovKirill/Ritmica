@@ -41,6 +41,32 @@ defmodule BoundaryPolicy do
       source == target ->
         true
 
+      b in ~w(Ritmica.Organizations.Registry Ritmica.Organizations.Creation) and source != "Setup" ->
+        false
+
+      b == "Ritmica.Organizations.Directory" and source not in ~w(Setup Catalog Visits) ->
+        false
+
+      b == "Ritmica.ReservationFacts" and source != "Catalog" ->
+        false
+
+      b == "Ritmica.Catalog" and op in ~w(inherit_branch/1 setup_step/2) and source != "Setup" ->
+        false
+
+      b == "Ritmica.Catalog" and source != "Visits" and
+          op in ~w(visible_performers/1 assigned?/4 booking_policy/2 booking_policy/3 booking_terms!/1 lock_performers/4 schedule_offers/5 session_defaults!/1 service_type?/2 group_capacities/2) ->
+        false
+
+      b == "Ritmica.Scheduling" and op in ~w(invalidate_branch/1 setup_step/2) and
+          source != "Setup" ->
+        false
+
+      b == "Ritmica.Spaces" and op in ~w(check/3 decorate/1 report/3) and source != "Visits" ->
+        false
+
+      b == "Ritmica.Spaces" and op == "validate_settings/3" and source != "Catalog" ->
+        false
+
       source == "Web" and b == "Ritmica.Access" and
           op in ~w(lock_organization/1 for_account/4 for_account_locked/5 for_account_in_block/5 for_account_in_block/6 run/4 run_locked/5 run_in_block/5 run_in_block/6 run_operator/2) ->
         false

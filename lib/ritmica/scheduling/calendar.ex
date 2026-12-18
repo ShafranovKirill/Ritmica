@@ -5,22 +5,15 @@ defmodule Ritmica.Scheduling.Calendar do
   alias Ritmica.Repo
   alias Ritmica.Scheduling.{Occupancy, Rule, Window}
 
-  def local_date(datetime, branch),
-    do: datetime |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_date()
+  alias Ritmica.Organizations.BranchTime
 
-  def local_times(day, time, branch) do
-    case DateTime.new(day, time, branch.time_zone) do
-      {:ok, dt} -> [utc(dt)]
-      {:ambiguous, first, second} -> [utc(first), utc(second)]
-      {:gap, _, _} -> []
-    end
-  end
-
-  def bounds(day, branch) do
-    {boundary(day, ~T[00:00:00], branch), boundary(Date.add(day, 1), ~T[00:00:00], branch)}
-  end
-
-  def before?(left, right), do: DateTime.compare(left, right) == :lt
+  defdelegate local_date(datetime, branch), to: BranchTime
+  defdelegate local_times(day, time, branch), to: BranchTime
+  defdelegate bounds(day, branch), to: BranchTime
+  defdelegate before?(left, right), to: BranchTime
+  defdelegate occupied_span(start, finish, terms), to: BranchTime
+  defdelegate fits?(branch, span, intervals), to: BranchTime
+  defdelegate branch_hours(branch, day), to: BranchTime
 
   def allowed_start?(starts_at, branch, now) do
     day = local_date(starts_at, branch)
@@ -36,25 +29,6 @@ defmodule Ritmica.Scheduling.Calendar do
   def in_booking_window?(starts_at, branch, now) do
     Date.diff(local_date(starts_at, branch), local_date(now, branch)) in 0..branch.booking_horizon_days and
       not before?(starts_at, DateTime.add(now, branch.booking_notice_minutes, :minute))
-  end
-
-  def occupied_span(starts_at, ends_at, terms) do
-    {DateTime.add(starts_at, -terms.buffer_before_minutes, :minute),
-     DateTime.add(ends_at, terms.buffer_after_minutes, :minute)}
-  end
-
-  def fits?(branch, {starts_at, ends_at}, intervals_for_day) do
-    last = local_date(DateTime.add(ends_at, -1, :microsecond), branch)
-
-    Enum.all?(Date.range(local_date(starts_at, branch), last), fn day ->
-      {left, right} = bounds(day, branch)
-      required = {max(us(starts_at), us(left)), min(us(ends_at), us(right))}
-
-      case required do
-        {from, to} when from >= to -> true
-        {from, to} -> Enum.any?(intervals_for_day.(day), fn {a, b} -> a <= from and b >= to end)
-      end
-    end)
   end
 
   def free(branch, performer_id, day, ignored_occupancy \\ 0) do
@@ -217,18 +191,6 @@ defmodule Ritmica.Scheduling.Calendar do
         do: {max(a, left), min(b, right)}
   end
 
-  def branch_hours(branch, day) do
-    case Ritmica.Organizations.Branch.hours_on(branch, day) do
-      nil ->
-        []
-
-      hours ->
-        left = us(boundary(day, Time.from_iso8601!(hours["from"] <> ":00"), branch))
-        right = us(boundary(day, Time.from_iso8601!(hours["to"] <> ":00"), branch, :end))
-        [{left, right}]
-    end
-  end
-
   def manual_session_fits?(branch, span, rules) do
     fits?(branch, span, &manual_session_intervals(branch, &1, rules))
   end
@@ -272,15 +234,8 @@ defmodule Ritmica.Scheduling.Calendar do
     end_day =
       if Time.compare(rule.ends_at, rule.starts_at) == :gt, do: day, else: Date.add(day, 1)
 
-    {boundary(day, rule.starts_at, branch), boundary(end_day, rule.ends_at, branch, :end)}
-  end
-
-  defp boundary(day, time, branch, edge \\ :start) do
-    case DateTime.new(day, time, branch.time_zone) do
-      {:ok, dt} -> utc(dt)
-      {:ambiguous, first, second} -> utc(if edge == :start, do: first, else: second)
-      {:gap, _, first_valid} -> utc(first_valid)
-    end
+    {BranchTime.boundary(day, rule.starts_at, branch),
+     BranchTime.boundary(end_day, rule.ends_at, branch, :end)}
   end
 
   defp subtract(shifts, cuts) do
@@ -308,6 +263,6 @@ defmodule Ritmica.Scheduling.Calendar do
     |> Enum.reverse()
   end
 
-  def utc(dt), do: dt |> DateTime.shift_zone!("Etc/UTC") |> DateTime.add(0, :microsecond)
+  defdelegate utc(dt), to: BranchTime
   defp us(dt), do: DateTime.to_unix(dt, :microsecond)
 end

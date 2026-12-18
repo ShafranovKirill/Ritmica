@@ -17,7 +17,6 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     Session
   }
 
-  alias Ritmica.Catalog.Service
   alias Ritmica.Identity.Membership
   alias Ritmica.Publication.OfferQuote
 
@@ -83,7 +82,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       request[:service_id] ||
         get_in(context, [:sessions, request[:session_id], Access.key(:service_id)])
 
-    branch = Service.apply_policy(context.branches[request.branch_id], service_id, true)
+    branch = Ritmica.Catalog.booking_policy(context.branches[request.branch_id], service_id, true)
 
     with {:ok, quoted} <-
            OfferQuote.validate(context[:booking_form], request, context[:classic] == true),
@@ -123,7 +122,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       |> Map.put(:branch_id, branch.id)
 
     with {:ok, [row]} <-
-           Ritmica.Spaces.Availability.check(branch.organization_id, [row], lock: true) do
+           Ritmica.Spaces.check(branch.organization_id, [row], lock: true) do
       {:ok, Map.put(terms, :space_id, row.space_id)}
     end
   end
@@ -135,7 +134,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
     with {:ok, terms} <-
            allocate(
              member,
-             Service.apply_policy(branch, request.service_id, true),
+             Ritmica.Catalog.booking_policy(branch, request.service_id, true),
              request,
              nil,
              Map.put(context, :quoted, nil)
@@ -327,7 +326,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
   end
 
   defp insert_booking(scope, branch, request, customer_id, original_id, terms, context) do
-    service = Repo.get!(Service.with_terms(Service), terms.offer.service_id)
+    service = Ritmica.Catalog.booking_terms!(terms.offer.service_id)
 
     with :ok <- validate_trial(request, service) do
       insert_visit(scope, branch, request, customer_id, original_id, terms, context, service)
@@ -364,7 +363,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
           :prepayment_required
         ])
       )
-      |> Map.put(:pass_type_ids, Service.allowed_pass_types(service))
+      |> Map.put(:pass_type_ids, service.pass_type_ids)
       |> Map.put(
         :prepayment_required,
         service.prepayment_required ||

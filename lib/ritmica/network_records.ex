@@ -6,9 +6,8 @@ defmodule Ritmica.NetworkRecords do
   alias Ritmica.{Access, Audit, Customers, Repo}
   alias Ritmica.Customers.Customer
   alias Ritmica.DataExchange.{Policy, Spreadsheet}
-  alias Ritmica.Organizations.Branch
   alias Ritmica.Scheduling.{Booking, Calendar, Journal}
-  alias Ritmica.Spaces.Space
+  alias Ritmica.Scheduling.Directory.Space
 
   @page_size Ritmica.ListPage.size()
   @export_limit 1000
@@ -275,7 +274,7 @@ defmodule Ritmica.NetworkRecords do
 
   defp projection(query, _member, kind) when kind in [:records, :customer_history] do
     from([b, session] in query,
-      join: branch in Branch,
+      join: branch in subquery(Ritmica.Organizations.Directory.branch_directory()),
       on: branch.organization_id == b.organization_id and branch.id == b.branch_id,
       join: c in Customer,
       on: c.organization_id == b.organization_id and c.id == b.customer_id,
@@ -303,7 +302,7 @@ defmodule Ritmica.NetworkRecords do
   defp projection(query, member, :customers) do
     links =
       from(l in Customers.scoped_customers(member),
-        join: b in Branch,
+        join: b in subquery(Ritmica.Organizations.Directory.branch_directory()),
         on: b.organization_id == l.organization_id and b.id == l.branch_id,
         group_by: l.person_id,
         select: %{

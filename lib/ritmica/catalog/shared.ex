@@ -4,7 +4,6 @@ defmodule Ritmica.Catalog.Shared do
   import Ecto.Changeset
   alias Ritmica.{Access, Repo}
   alias Ritmica.Catalog.{Category, Service, Offering}
-  alias Ritmica.Organizations.Branch
 
   def prepare(actor, org, branch, changes, attrs) do
     old = changes.data
@@ -38,7 +37,7 @@ defmodule Ritmica.Catalog.Shared do
   def confirm(old, org, branch, _previous, shared, attrs) do
     others =
       Repo.all(
-        from(b in Branch,
+        from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
           where: b.organization_id == ^org and b.id != ^branch,
           order_by: b.id,
           select: b.id
@@ -80,20 +79,7 @@ defmodule Ritmica.Catalog.Shared do
     now = DateTime.utc_now()
 
     if Repo.exists?(from(o in Offering, where: o.service_id == ^id and o.branch_id != ^branch)) or
-         Repo.exists?(
-           from(session in Ritmica.Scheduling.Session,
-             where:
-               session.service_id == ^id and session.branch_id != ^branch and
-                 is_nil(session.cancelled_at) and session.ends_at > ^now
-           )
-         ) or
-         Repo.exists?(
-           from(booking in Ritmica.Scheduling.Booking,
-             where:
-               booking.service_id == ^id and booking.branch_id != ^branch and
-                 booking.ends_at > ^now
-           )
-         ) or
+         Ritmica.ReservationFacts.used_elsewhere?(id, branch, now) or
          Repo.exists?(
            from(t in Ritmica.BenefitTypes.Type,
              where:
@@ -181,7 +167,7 @@ defmodule Ritmica.Catalog.Shared do
   def sync(%Service{unified: true} = s, old, _) do
     unless old.unified do
       rows =
-        from(b in Branch,
+        from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
           where: b.organization_id == ^s.organization_id,
           select: %{
             organization_id: b.organization_id,

@@ -2,9 +2,9 @@ defmodule Ritmica.Counterparties do
   use Ecto.Schema
   import Ecto.Query
   import Ecto.Changeset
-  alias Ritmica.{Access, Audit, Identity, Organizations, Repo, Workplace}
+  alias Ritmica.{Access, Audit, Identity, Repo, Workplace}
   alias Identity.{Account, Membership}
-  alias Organizations.{Organization, OwnerSetup}
+  alias Ritmica.Organizations.{Organization, OwnerSetup}
 
   @schema_prefix "public"
   @primary_key {:account_id, :id, autogenerate: false}
@@ -390,7 +390,7 @@ defmodule Ritmica.Counterparties do
   def assign_owner(actor, org, id) when is_integer(org) and is_integer(id) do
     Access.run_operator(actor, fn ->
       Ritmica.OrganizationStorage.run(org, fn ->
-        with {:ok, _} <- Organizations.lock(org),
+        with {:ok, _} <- Access.lock_organization(org),
              {:ok, _} <- Access.found(Repo.get(__MODULE__, id)),
              {:ok, member} <- grant(org, id),
              {:ok, _} <-
@@ -446,7 +446,7 @@ defmodule Ritmica.Counterparties do
     result =
       Access.run_operator(actor, fn ->
         Ritmica.OrganizationStorage.run(org, fn ->
-          with {:ok, _} <- Organizations.lock(org),
+          with {:ok, _} <- Access.lock_organization(org),
                {:ok, m} <-
                  Access.found(
                    Repo.get_by(Membership, organization_id: org, account_id: id, role: :owner)

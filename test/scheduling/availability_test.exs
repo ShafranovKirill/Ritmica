@@ -5,6 +5,31 @@ defmodule Ritmica.AvailabilityTest do
   alias Ritmica.{Bookings, Catalog, Organizations, Scheduling}
   alias Ritmica.Scheduling.{Calendar, Projection}
 
+  test "read projections match the source columns, including enum mappings" do
+    alias Ritmica.ReservationFacts
+    alias Ritmica.Scheduling.Directory
+
+    for {projection, source} <- [
+          {Directory.Space, Ritmica.Spaces.Space},
+          {Directory.Category, Catalog.Category},
+          {Directory.Service, Catalog.Service},
+          {Directory.Performer, Catalog.Performer},
+          {ReservationFacts.Booking, Scheduling.Booking},
+          {ReservationFacts.Session, Scheduling.Session},
+          {ReservationFacts.BookingReservations, Scheduling.BookingReservations},
+          {ReservationFacts.Occupancy, Scheduling.Occupancy}
+        ] do
+      assert projection.__schema__(:source) == source.__schema__(:source)
+
+      for field <- projection.__schema__(:fields) do
+        assert projection.__schema__(:type, field) == source.__schema__(:type, field)
+
+        assert projection.__schema__(:field_source, field) ==
+                 source.__schema__(:field_source, field)
+      end
+    end
+  end
+
   test "buffer fits the shift boundary and does not overlap a break" do
     s = studio()
     trainer = performer(s)
@@ -200,6 +225,25 @@ defmodule Ritmica.AvailabilityTest do
              )
 
     assert times(s, Date.add(s.day, 7)) == []
+  end
+
+  test "first calendar read after a zone change uses the new local shift without waiting for a worker" do
+    s = studio("move-zone")
+    p = performer(s)
+    shift(s, p)
+    original = times(s, s.day)
+    assert [~T[08:15:00] | _] = original
+    old = Repo.get_by!(Projection, branch_id: s.branch.id, performer_id: p.id, day: s.day)
+    assert :ok = perform(old)
+
+    assert {:ok, branch} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               time_zone: "Asia/Yekaterinburg"
+             })
+
+    refute branch.time_zone == s.branch.time_zone
+    assert Repo.reload!(old).revision > old.revision
+    assert times(%{s | branch: branch}, s.day) == original
   end
 
   test "stale projection falls back to source and an old worker cannot publish after a newer revision" do

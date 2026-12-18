@@ -3,7 +3,7 @@ defmodule Ritmica.Scheduling.BranchDay do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo, Reports}
-  alias Ritmica.Catalog.{Performer, Service}
+  alias Ritmica.Scheduling.Directory.{Performer, Service}
   alias Ritmica.Customers.Customer
   alias Ritmica.Scheduling.Calendar
 
@@ -60,7 +60,7 @@ defmodule Ritmica.Scheduling.BranchDay do
         on: s.id == b.service_id and s.organization_id == b.organization_id,
         join: p in Performer,
         on: p.id == b.performer_id and p.organization_id == b.organization_id,
-        left_join: space in Ritmica.Spaces.Space,
+        left_join: space in Ritmica.Scheduling.Directory.Space,
         on:
           space.id == b.space_id and space.organization_id == b.organization_id and
             space.branch_id == b.branch_id,

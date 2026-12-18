@@ -49,7 +49,7 @@ defmodule Ritmica.SiteAddresses.RegRu do
 
   defp provision(actor, %{kind: :subdomain} = address) do
     with {:ok, organization} <-
-           Ritmica.Organizations.get_for_operator(actor, address.organization_id),
+           Ritmica.Organizations.Registry.get_for_operator(actor, address.organization_id),
          true <- :online_booking in organization.enabled_blocks,
          :ok <- ensure_record(address),
          {:ok, verified} <- SiteAddresses.verify(actor, address.organization_id, address.id),

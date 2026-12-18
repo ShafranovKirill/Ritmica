@@ -49,12 +49,12 @@ defmodule Ritmica.Scheduling.BookingWeek do
 
   defp policy_groups(branch, offers, service) do
     if is_integer(service) or is_nil(branch.schedule_mode) or offers == [] do
-      [{Ritmica.Catalog.Service.apply_policy(branch, service), offers}]
+      [{Ritmica.Catalog.booking_policy(branch, service), offers}]
     else
       offers
       |> Enum.group_by(& &1.service_id)
       |> Enum.map(fn {id, entries} ->
-        {Ritmica.Catalog.Service.apply_policy(branch, id), entries}
+        {Ritmica.Catalog.booking_policy(branch, id), entries}
       end)
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
       |> Enum.map(fn {policy, batches} -> {policy, List.flatten(batches)} end)

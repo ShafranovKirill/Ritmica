@@ -25,6 +25,11 @@ defmodule Ritmica.BoundariesTest do
           [{"RitmicaWeb.StaffPhotoController", "Ritmica.Media", "active_variant/4"}],
           [{"RitmicaWeb.BookingPreviewController", "Ritmica.Repo", "get/2"}],
           [{"RitmicaWeb.NewJournalEntry", "Ritmica.Scheduling.BookingEditor", "create/5"}],
+          [{"RitmicaWeb.OperatorLive", "Ritmica.Organizations.Directory", "company!/1"}],
+          [{"RitmicaWeb.OperatorLive", "Ritmica.Catalog", "schedule_offers/5"}],
+          [{"Ritmica.Scheduling", "Ritmica.Catalog.Service", "apply_policy/2"}],
+          [{"Ritmica.Catalog", "Ritmica.Scheduling.Scope", "performers/1"}],
+          [{"Ritmica.Organizations.Directory", "Ritmica.Scheduling", "invalidate_branch/1"}],
           [{"Ritmica.Catalog", "Ritmica.Scheduling.Scope", "import"}],
           [{"Ritmica.Publication", "RitmicaWeb.Endpoint", "url/0"}],
           [

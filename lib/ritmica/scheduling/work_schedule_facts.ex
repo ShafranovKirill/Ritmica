@@ -3,8 +3,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
   import Ecto.Query
 
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Catalog.Service
-  alias Ritmica.Spaces.Space
+  alias Ritmica.Scheduling.Directory.Service
+  alias Ritmica.Scheduling.Directory.Space
   alias Ritmica.Scheduling.{Booking, Calendar, Occupancy, Scope, Series, Session}
 
   def list(actor, org, branch_id, ids, %Date.Range{first: first, last: last} = days) do

@@ -1,0 +1,188 @@
+defmodule Ritmica.Organizations.BranchSetup do
+  @moduledoc false
+  import Ecto.Query
+  import Ecto.Changeset
+  alias Ritmica.Access
+  alias Ritmica.Audit
+  alias Ritmica.Repo
+  alias Ritmica.OrganizationStorage
+  alias Ritmica.SiteAddresses
+  alias Ritmica.Spaces
+  alias Ritmica.Organizations.Directory
+
+  def get_branch(actor, organization_id, branch_id, action \\ :member)
+      when action in [:member, :branch_settings] do
+    Ritmica.Access.for_account(actor, organization_id, action, fn context, membership ->
+      branch_profile(membership, branch_id)
+      |> Repo.one(prefix: OrganizationStorage.prefix(context))
+      |> Access.found()
+    end)
+  end
+
+  def create_branch(actor, organization_id, attrs) do
+    Ritmica.Access.for_account(actor, organization_id, :manage_branches, fn context, _ ->
+      Repo.with_organization(context, fn -> insert_branch(actor, organization_id, attrs) end)
+    end)
+  end
+
+  def create_branch_for_operator(actor, organization_id, attrs) do
+    Access.run_operator(actor, fn ->
+      OrganizationStorage.for_organization(organization_id, fn context ->
+        with {:ok, _} <- Access.lock_organization(organization_id),
+             do:
+               Repo.with_organization(context, fn ->
+                 insert_branch(actor, organization_id, attrs)
+               end)
+      end)
+    end)
+  end
+
+  defp insert_branch(actor, organization_id, attrs) do
+    with {:ok, organization} <- Access.lock_organization(organization_id),
+         {:ok, key} <- branch_creation_key(attrs) do
+      hash = if key, do: Directory.fingerprint(Map.drop(attrs, [:creation_key, "creation_key"]))
+
+      case Directory.branch_with_creation_key(organization_id, key) do
+        %{spaces_creation_fingerprint: ^hash} = branch -> {:ok, branch}
+        %{} -> {:error, :idempotency_conflict}
+        nil -> create_branch_record(actor, organization, attrs, key, hash)
+      end
+    end
+  end
+
+  defp create_branch_record(actor, organization, attrs, key, hash) do
+    org = organization.id
+    first? = not Directory.any_branch?(org)
+
+    with :ok <- branch_setup_allowed(organization, first?),
+         {:ok, branch} <-
+           Repo.insert(
+             Directory.new_branch(attrs, organization_id: org, default: first?)
+             |> require_branch_address(organization)
+             |> put_change(:spaces_creation_key, key)
+             |> put_change(:spaces_creation_fingerprint, hash)
+           ),
+         :ok <- Ritmica.Catalog.inherit_branch(branch),
+         :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
+         {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
+         {:ok, _} <- Audit.record(actor, org, "branch.created", branch.id) do
+      {:ok, branch}
+    end
+  end
+
+  defp branch_creation_key(attrs) do
+    case attrs[:creation_key] || attrs["creation_key"] do
+      nil ->
+        {:ok, nil}
+
+      "" ->
+        {:ok, nil}
+
+      key when is_binary(key) and byte_size(key) <= 120 ->
+        if String.contains?(key, <<0>>), do: {:error, :invalid_idempotency_key}, else: {:ok, key}
+
+      _ ->
+        {:error, :invalid_idempotency_key}
+    end
+  end
+
+  defp space_drafts(attrs), do: Map.get(attrs, :spaces, Map.get(attrs, "spaces"))
+
+  defp require_branch_address(changeset, %{mode: :pro, id: org}) do
+    if Ritmica.Organizations.OwnerSetup.managed?(org),
+      do: Ecto.Changeset.validate_required(changeset, :address),
+      else: changeset
+  end
+
+  defp require_branch_address(changeset, _), do: changeset
+
+  defp branch_setup_allowed(org, first?) do
+    case Repo.get(Ritmica.Organizations.OwnerSetup, org.id, prefix: "public") do
+      %{setup_step: :profile} ->
+        {:error, :setup_incomplete}
+
+      %{setup_step: :complete} when org.mode == :master and not first? ->
+        {:error, :mode_restricted}
+
+      _ ->
+        :ok
+    end
+  end
+
+  def update_branch(actor, organization_id, branch_id, attrs) do
+    Ritmica.Access.for_account(actor, organization_id, :branch_settings, fn context, membership ->
+      prefix = OrganizationStorage.prefix(context)
+
+      query =
+        from(b in branch_profile(membership, branch_id),
+          lock: fragment("FOR NO KEY UPDATE OF ?", b)
+        )
+
+      with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
+           changeset =
+             Directory.change_branch(branch, attrs)
+             |> require_branch_address(Directory.company!(organization_id)),
+           {:ok, branch} <- Repo.update(changeset),
+           :ok <-
+             Repo.with_organization(context, fn ->
+               Spaces.put_settings(actor, branch, space_drafts(attrs))
+             end),
+           :ok <- update_profile_path(actor, branch, attrs, prefix),
+           :ok <- invalidate_branch_zone(changeset, branch),
+           {:ok, _} <-
+             Audit.record(actor, organization_id, "branch.updated", branch.id, nil, nil,
+               prefix: prefix
+             ) do
+        {:ok, branch}
+      end
+    end)
+  end
+
+  defp update_profile_path(actor, branch, %{"path" => path} = attrs, prefix) do
+    with {:ok, _} <-
+           SiteAddresses.update_branch_path(
+             branch.organization_id,
+             branch.id,
+             path,
+             Map.get(attrs, "previous_path", :any)
+           ),
+         {:ok, _} <-
+           Audit.record(
+             actor,
+             branch.organization_id,
+             "branch.public_path_updated",
+             branch.id,
+             nil,
+             nil,
+             prefix: prefix
+           ),
+         do: :ok
+  end
+
+  defp update_profile_path(_, _, _, _), do: :ok
+
+  defp branch_profile(membership, branch_id) when is_integer(branch_id) do
+    from(b in Access.branches(membership),
+      where: b.id == ^branch_id,
+      select_merge: %{
+        booking_visible:
+          fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
+        media: fragment("coalesce(to_jsonb(?) -> 'media','[]'::jsonb)", b),
+        landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
+        directions: fragment("to_jsonb(?) ->> 'directions'", b),
+        map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
+        logo_data: b.logo_data,
+        description: b.description,
+        opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+      }
+    )
+  end
+
+  defp branch_profile(membership, _), do: from(b in Access.branches(membership), where: false)
+
+  defp invalidate_branch_zone(changeset, branch) do
+    if Ecto.Changeset.changed?(changeset, :time_zone),
+      do: Ritmica.Scheduling.invalidate_branch(branch),
+      else: :ok
+  end
+end

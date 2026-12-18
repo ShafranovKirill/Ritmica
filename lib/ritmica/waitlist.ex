@@ -4,7 +4,7 @@ defmodule Ritmica.Waitlist do
   import Ecto.Changeset
 
   alias Ritmica.{Access, Audit, Customers, Publication, Repo, Scheduling}
-  alias Ritmica.Catalog.{Performer, Service}
+  alias Ritmica.Scheduling.Directory.{Performer, Service}
   alias Ritmica.Customers.Customer
   alias Ritmica.Channels.{SMSAero, Tokens}
   alias Ritmica.Scheduling.{Calendar, Offers, Scope}

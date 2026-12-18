@@ -1,6 +1,6 @@
 defmodule Ritmica.Scheduling.GroupScheduleCopy do
   @moduledoc "Copies draft group timetable rows onto weekdays of a local date range."
-  alias Ritmica.{Access, Organizations}
+  alias Ritmica.Access
   alias Ritmica.Scheduling.{Calendar, Offers, Scope, Windows}
 
   def copy_row(row), do: copy_day([row])
@@ -84,7 +84,8 @@ defmodule Ritmica.Scheduling.GroupScheduleCopy do
           creations: length(entries) - length(conflicts),
           conflicts: conflicts,
           affected_bookings: Enum.flat_map(entries, & &1.affected_bookings) |> Enum.uniq(),
-          revision: Organizations.fingerprint({rows, dates, entries}) |> Base.encode16()
+          revision:
+            Ritmica.Organizations.Directory.fingerprint({rows, dates, entries}) |> Base.encode16()
         }
 
         callback.(items, plan)

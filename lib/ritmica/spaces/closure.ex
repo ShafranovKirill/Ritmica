@@ -2,7 +2,7 @@ defmodule Ritmica.Spaces.Closure do
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias Ritmica.Scheduling.Calendar
+  alias Ritmica.Organizations.BranchTime, as: Calendar
 
   schema "branch_space_closures" do
     field(:organization_id, :id)

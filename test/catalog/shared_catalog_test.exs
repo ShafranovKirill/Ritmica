@@ -284,6 +284,24 @@ defmodule Ritmica.SharedCatalogTest do
     assert {:ok, [%{branch_visible: true, price_min_minor: 9000}]} =
              Catalog.branch_service_definitions(actor, org, b)
 
+    # Space validation runs after inheritance in the same transaction.
+    count = fn ->
+      Ritmica.OrganizationStorage.run(org, fn ->
+        {:ok, Repo.aggregate("service_branches", :count)}
+      end)
+    end
+
+    assert {:ok, before_count} = count.()
+
+    assert {:error, {:space, 0, _}} =
+             Ritmica.Organizations.create_branch(actor, org, %{
+               name: "Invalid",
+               time_zone: "Europe/Moscow",
+               spaces: [%{name: "Invalid room", mode: "shared"}]
+             })
+
+    assert {:ok, ^before_count} = count.()
+    assert {:ok, [_, _]} = Ritmica.Organizations.list_branches(actor, org)
     third = add_branch(s, "Third").id
     assert {:ok, [%{unified: true}]} = Catalog.branch_service_definitions(actor, org, third)
     assert {:ok, []} = Catalog.list_offerings(actor, org, third)

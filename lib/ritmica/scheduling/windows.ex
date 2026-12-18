@@ -172,7 +172,7 @@ defmodule Ritmica.Scheduling.Windows do
       {hd(item.service_ids), bucket}
     end)
     |> Enum.reduce_while({:ok, []}, fn {{service_id, bucket}, entries}, {:ok, ids} ->
-      service = Repo.get!(Ritmica.Catalog.Service, service_id)
+      service = Ritmica.Catalog.session_defaults!(service_id)
 
       specs =
         Enum.map(entries, fn %{item: item, group_space: space_id} ->
@@ -473,7 +473,7 @@ defmodule Ritmica.Scheduling.Windows do
          true <- Ritmica.Publication.ConditionalPaths.individual?(version.content),
          {:ok, catalog} <-
            PublishedForm.catalog(
-             Repo.get!(Ritmica.Organizations.Organization, org),
+             Ritmica.Organizations.Directory.company!(org),
              version.content
            ) do
       pairs =
@@ -494,7 +494,7 @@ defmodule Ritmica.Scheduling.Windows do
       with {:ok, branch} <- Scope.branch(member, org, branch_id),
            true <- Scope.performer_allowed?(member, person),
            [offer] <- Offers.for_service(branch, service, person, member) do
-        branch = Ritmica.Catalog.Service.apply_policy(branch, service)
+        branch = Ritmica.Catalog.booking_policy(branch, service)
 
         span =
           Calendar.occupied_span(

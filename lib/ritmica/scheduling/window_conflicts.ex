@@ -1,7 +1,7 @@
 defmodule Ritmica.Scheduling.Windows.WindowConflicts do
   @moduledoc false
   alias Ritmica.Repo
-  alias Ritmica.Spaces.Availability
+  alias Ritmica.Spaces
   alias Ritmica.Scheduling.Calendar
   alias Ritmica.Scheduling.Occupancy
   alias Ritmica.Scheduling.Offers
@@ -61,7 +61,7 @@ defmodule Ritmica.Scheduling.Windows.WindowConflicts do
       rows
       |> Enum.flat_map(fn row -> if row.kind == :group, do: row.service_ids, else: [] end)
       |> Enum.uniq()
-      |> group_capacities(branch.organization_id)
+      |> Ritmica.Catalog.group_capacities(branch.organization_id)
 
     Enum.map(rows, fn row ->
       own = Enum.filter(rules, &(&1.performer_id == row.performer_id))
@@ -285,18 +285,6 @@ defmodule Ritmica.Scheduling.Windows.WindowConflicts do
 
   defp series_start_key(series, start), do: {series, DateTime.to_unix(start, :microsecond)}
 
-  defp group_capacities([], _org), do: %{}
-
-  defp group_capacities(ids, org) do
-    Repo.all(
-      from(s in Ritmica.Catalog.Service,
-        where: s.organization_id == ^org and s.id in ^ids,
-        select: {s.id, s.capacity}
-      )
-    )
-    |> Map.new()
-  end
-
   defp group_reservation(branch, %{kind: :group} = row, nil, offers, capacities) do
     service_id = hd(row.service_ids)
     offer = Enum.find(offers, &(&1.service_id == service_id))
@@ -319,7 +307,7 @@ defmodule Ritmica.Scheduling.Windows.WindowConflicts do
 
   defp inspect_spaces(checked, org, opts) do
     rows = Enum.flat_map(checked, &List.wrap(&1.reservation))
-    assigned = Availability.report(org, rows, opts)
+    assigned = Spaces.report(org, rows, opts)
 
     {reviewed, []} =
       Enum.map_reduce(checked, assigned, fn

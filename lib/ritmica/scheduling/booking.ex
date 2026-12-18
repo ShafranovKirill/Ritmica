@@ -9,7 +9,7 @@ defmodule Ritmica.Scheduling.Booking do
     field(:branch_id, :id)
     field(:service_id, :id)
     field(:customer_id, :id)
-    belongs_to(:space, Ritmica.Spaces.Space)
+    belongs_to(:space, Ritmica.Scheduling.Directory.Space)
     field(:room, :string, virtual: true)
     field(:performer_id, :id)
     field(:session_id, :id)

@@ -3,12 +3,11 @@ defmodule Ritmica.Scheduling.Journal do
   import Ecto.Query
 
   alias Ritmica.{Access, OrganizationStorage, Repo}
-  alias Ritmica.Catalog.Performer
+  alias Ritmica.Scheduling.Directory.Performer
   alias Ritmica.Customers
   alias Ritmica.Customers.Customer
   alias Ritmica.Identity.Account
   alias Ritmica.Identity.Membership
-  alias Ritmica.Organizations.Branch
   alias Ritmica.Payments.{Attempt, Balance, CertificateEntry, Refund, Share, ShiftItem, Visit}
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
@@ -156,9 +155,9 @@ defmodule Ritmica.Scheduling.Journal do
               on: c.id == b.customer_id and c.organization_id == b.organization_id,
               join: p in Performer,
               on: p.id == coalesce(s.performer_id, b.performer_id),
-              left_join: service in Ritmica.Catalog.Service,
+              left_join: service in Ritmica.Scheduling.Directory.Service,
               on: service.id == b.service_id and service.organization_id == b.organization_id,
-              left_join: space in Ritmica.Spaces.Space,
+              left_join: space in Ritmica.Scheduling.Directory.Space,
               on: space.id == coalesce(s.space_id, b.space_id),
               order_by: [b.starts_at, b.id],
               select:
@@ -266,11 +265,11 @@ defmodule Ritmica.Scheduling.Journal do
            from([s, seat] in exclude(Session.with_seat_count(query), :select),
              join: p in Performer,
              on: p.id == s.performer_id,
-             join: service in Ritmica.Catalog.Service,
+             join: service in Ritmica.Scheduling.Directory.Service,
              on: service.id == s.service_id,
              join: series in Ritmica.Scheduling.Series,
              on: series.id == s.series_id,
-             left_join: space in Ritmica.Spaces.Space,
+             left_join: space in Ritmica.Scheduling.Directory.Space,
              on: space.id == s.space_id,
              group_by: [p.id, service.id, series.id, space.id],
              select: %{
@@ -471,9 +470,9 @@ defmodule Ritmica.Scheduling.Journal do
             from([b, s] in local_history(member, customer_id),
               join: p in Performer,
               on: p.id == coalesce(s.performer_id, b.performer_id),
-              join: branch in Ritmica.Organizations.Branch,
+              join: branch in subquery(Ritmica.Organizations.Directory.branch_directory()),
               on: branch.id == b.branch_id,
-              left_join: space in Ritmica.Spaces.Space,
+              left_join: space in Ritmica.Scheduling.Directory.Space,
               on:
                 space.id == coalesce(s.space_id, b.space_id) and
                   space.branch_id == b.branch_id and space.organization_id == b.organization_id,
@@ -503,7 +502,7 @@ defmodule Ritmica.Scheduling.Journal do
       with {:ok, _} <- Scope.customer(scope, org, customer_id) do
         query =
           from(b in Booking,
-            join: branch in Branch,
+            join: branch in subquery(Ritmica.Organizations.Directory.branch_directory()),
             on: branch.id == b.branch_id and branch.organization_id == b.organization_id,
             left_join: s in Session,
             on: s.id == b.session_id,
@@ -775,7 +774,10 @@ defmodule Ritmica.Scheduling.Journal do
 
       {:personal_only, true}, q ->
         individual =
-          from(s in Ritmica.Catalog.Service, where: s.service_type == "individual", select: s.id)
+          from(s in Ritmica.Scheduling.Directory.Service,
+            where: s.service_type == "individual",
+            select: s.id
+          )
 
         from(b in q, where: b.service_id in subquery(individual))
 
@@ -802,7 +804,12 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp by_category(query, category) do
-    ids = from(s in Ritmica.Catalog.Service, where: s.category_id == ^category, select: s.id)
+    ids =
+      from(s in Ritmica.Scheduling.Directory.Service,
+        where: s.category_id == ^category,
+        select: s.id
+      )
+
     from(entry in query, where: entry.service_id in subquery(ids))
   end
 

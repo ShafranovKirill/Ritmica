@@ -3,8 +3,8 @@ defmodule Ritmica.Spaces.Availability do
   import Ecto.Query
   alias Ritmica.{Repo, Spaces}
   alias Ritmica.Organizations.Branch
-  alias Ritmica.Scheduling.{Booking, BookingReservations, Occupancy, Session}
-  alias Ritmica.Scheduling.Calendar, as: Schedule
+  alias Ritmica.ReservationFacts.{Booking, BookingReservations, Occupancy, Session}
+  alias Ritmica.Organizations.BranchTime, as: Schedule
   alias Ritmica.Spaces.Space
 
   def compatible(spaces, service) do

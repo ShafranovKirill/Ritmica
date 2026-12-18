@@ -1,0 +1,80 @@
+defmodule Ritmica.Catalog.ScheduleOffers do
+  @moduledoc false
+  import Ecto.Query
+
+  alias Ritmica.Repo
+  alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
+  alias Ritmica.Identity.Membership
+
+  def for_service(branch, service_id, performer, scope, lock? \\ false) do
+    query =
+      from(o in Offering,
+        as: :offering,
+        where: ^Assignments.available(:offering),
+        join: s in Service,
+        on: s.id == o.service_id and s.organization_id == o.organization_id,
+        join: p in Performer,
+        on: p.id == o.performer_id and p.organization_id == o.organization_id,
+        where:
+          o.organization_id == ^branch.organization_id and o.branch_id == ^branch.id and
+            is_nil(p.dismissed_at) and not p.dismissed and not p.archived,
+        order_by: o.performer_id,
+        select: %{
+          performer_id: o.performer_id,
+          performer_name: p.name,
+          service_id: s.id,
+          service_name: s.name,
+          category_id: s.category_id,
+          service_type: s.service_type,
+          unified: s.unified,
+          price_ceiling_minor:
+            fragment("CASE WHEN ? THEN ? ELSE NULL END", o.inherits_price, s.price_max_minor),
+          duration_minutes: coalesce(o.duration_minutes, s.duration_minutes),
+          buffer_before_minutes: s.buffer_before_minutes,
+          buffer_after_minutes: s.buffer_after_minutes,
+          currency: o.currency,
+          price_minor: o.price_minor
+        }
+      )
+
+    query =
+      case service_id do
+        nil -> query
+        ids when is_list(ids) -> where(query, [o], o.service_id in ^ids)
+        id -> where(query, [o], o.service_id == ^id)
+      end
+
+    query =
+      if performer == :any,
+        do: query,
+        else: from([o, _, _] in query, where: o.performer_id == ^performer)
+
+    query = restrict(query, scope)
+
+    if lock? do
+      Repo.all(from([o, s, _p] in query, lock: fragment("FOR SHARE OF ?, ?", o, s)))
+    else
+      Repo.all(query)
+    end
+  end
+
+  defp restrict(query, :classic),
+    do: from([o, s] in query, where: o.public and s.service_type != "group")
+
+  defp restrict(query, scope) when scope in [:guest, :public],
+    do: from([o] in query, where: o.public)
+
+  defp restrict(query, {:customer, _}),
+    do: from([o] in query, where: o.public)
+
+  defp restrict(query, %Membership{} = member) do
+    if Ritmica.Permissions.own_only?(member),
+      do:
+        from([_, _, p] in query,
+          where: p.id in subquery(select(Assignments.performers(member), [person], person.id))
+        ),
+      else: query
+  end
+
+  defp restrict(query, _), do: query
+end

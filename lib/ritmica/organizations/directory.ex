@@ -1,0 +1,138 @@
+defmodule Ritmica.Organizations.Directory do
+  @moduledoc "Location records and schedule access within the caller's organization route."
+  import Ecto.Query
+  alias Ritmica.{Access, Repo}
+  alias Ritmica.Organizations.{Branch, Organization}
+
+  defdelegate block_keys(), to: Organization
+  defdelegate normalize_slug(slug), to: Organization
+  defdelegate change_branch(branch, attrs), to: Branch, as: :changeset
+
+  def new_branch(attrs, fields), do: Branch.changeset(struct!(Branch, fields), attrs)
+  def company!(id), do: Repo.get!(Organization, id)
+
+  def default_branch!(org, opts),
+    do: Repo.get_by!(Branch, [organization_id: org, default: true], opts)
+
+  def lock_default(org),
+    do:
+      Repo.one(
+        from(b in Branch, where: b.organization_id == ^org and b.default, lock: "FOR UPDATE")
+      )
+
+  def any_branch?(org), do: Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
+
+  def managed?(org),
+    do:
+      Repo.exists?(
+        from(p in "organization_profiles",
+          where: p.organization_id == ^org and not is_nil(p.setup_owner_id)
+        ),
+        prefix: "public"
+      )
+
+  def company_directory,
+    do:
+      from(o in Organization,
+        select:
+          map(o, [:id, :name, :slug, :mode, :role_policies, :catalog_public, :enabled_blocks])
+      )
+
+  def branch_directory,
+    do: from(b in Branch, select: map(b, [:id, :name, :organization_id, :time_zone]))
+
+  def bookable_branches, do: Branch.visible_for_booking(Branch)
+  def branch(id), do: Repo.get(Branch, id)
+  def branch!(id), do: Repo.get!(Branch, id)
+  def branch_with_creation_key(_, nil), do: nil
+
+  def branch_with_creation_key(org, key) do
+    Repo.one(
+      from(b in Branch,
+        where: b.organization_id == ^org and b.spaces_creation_key == ^key,
+        select_merge: %{spaces_creation_fingerprint: b.spaces_creation_fingerprint}
+      )
+    )
+  end
+
+  def fingerprint(fields),
+    do: :crypto.hash(:sha256, :erlang.term_to_binary(fields, [:deterministic]))
+
+  def public_organization(slug) when is_binary(slug) do
+    Access.found(Repo.get_by(Organization, slug: Organization.normalize_slug(slug)))
+  end
+
+  def public_organization(_), do: {:error, :not_found}
+
+  def allow_public(organization_id) do
+    case Ritmica.Blocks.lock_organization(organization_id, "FOR SHARE") do
+      %Organization{catalog_public: true, enabled_blocks: blocks} ->
+        if :online_booking in blocks, do: :ok, else: {:error, :block_disabled}
+
+      _ ->
+        {:error, :not_found}
+    end
+  end
+
+  def schedule_branch(scope, organization_id, id, mode, opts)
+
+  def schedule_branch(scope, organization_id, id, mode, opts) when is_integer(id) do
+    query =
+      case scope do
+        %Ritmica.Identity.Membership{} -> Access.branches(scope)
+        _ -> from(b in Branch, where: b.organization_id == ^organization_id)
+      end
+
+    query =
+      if scope in [:public, :classic, :guest] or match?({:customer, _}, scope),
+        do: Branch.visible_for_booking(query),
+        else: query
+
+    query = from(b in with_schedule_mode(query), where: b.id == ^id)
+
+    query =
+      case mode do
+        :read -> from(b in query, lock: fragment("FOR SHARE OF ?", b))
+        :write -> from(b in query, lock: fragment("FOR NO KEY UPDATE OF ?", b))
+      end
+
+    Access.found(Repo.one(query, opts))
+  end
+
+  def schedule_branch(_, _, _, _, _), do: {:error, :not_found}
+
+  def with_schedule_mode(query) do
+    from(b in query,
+      left_join: profile in "organization_profiles",
+      prefix: "public",
+      on: profile.organization_id == b.organization_id and not is_nil(profile.setup_owner_id),
+      left_join: org in Organization,
+      prefix: "public",
+      on: org.id == profile.organization_id,
+      select_merge: %{
+        schedule_mode: org.mode,
+        opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
+      }
+    )
+  end
+
+  def catalog_branches(prefix) do
+    from(b in Branch,
+      prefix: ^prefix,
+      select: %{
+        id: b.id,
+        organization_id: b.organization_id,
+        name: b.name,
+        time_zone: b.time_zone,
+        address: b.address,
+        booking_horizon_days: b.booking_horizon_days,
+        cancellation_notice_minutes: b.cancellation_notice_minutes,
+        landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
+        directions: fragment("to_jsonb(?) ->> 'directions'", b),
+        map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
+        media: fragment("to_jsonb(?) -> 'media'", b),
+        description: b.description
+      }
+    )
+  end
+end

@@ -98,4 +98,19 @@ defmodule Ritmica.Catalog.BranchSettings do
       _ -> {:error, :not_found}
     end
   end
+
+  def category_assignments_fit(_, _, []), do: :ok
+
+  def category_assignments_fit(org, category, ids) do
+    outside =
+      from(s in Service,
+        join: a in "service_branches",
+        on: a.service_id == s.id,
+        where:
+          s.organization_id == ^org and s.category_id == ^category and a.active and
+            a.branch_id not in ^ids
+      )
+
+    if Repo.exists?(outside), do: {:error, :invalid_selection}, else: :ok
+  end
 end

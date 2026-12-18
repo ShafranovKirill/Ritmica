@@ -200,7 +200,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
 
     with {:ok, _} <- Access.authorize(actor, booking.organization_id, :reschedule),
          {:ok, _} <-
-           Ritmica.Spaces.Availability.check(booking.organization_id, [row],
+           Ritmica.Spaces.check(booking.organization_id, [row],
              lock: true,
              exclude_bookings: [booking.id]
            ),

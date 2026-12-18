@@ -16,10 +16,9 @@ defmodule Ritmica.Organizations.Onboarding do
     SiteAddresses
   }
 
-  alias Ritmica.Organizations.{Branch, OnboardingCard, Organization}
+  alias Ritmica.Organizations.{Directory, OnboardingCard}
 
   @fields ~w(subdomain name branch_name time_zone branch_address contact_name phone email internal_note position secondary_contact preferred_channel owner_name owner_email blocks)
-  @blocks Map.new(Organization.block_keys(), &{Atom.to_string(&1), &1})
 
   @schema_prefix "public"
   schema "onboarding_drafts" do
@@ -122,7 +121,7 @@ defmodule Ritmica.Organizations.Onboarding do
   end
 
   def validate_wizard(data, 2, :next) do
-    with {:ok, _} <- apply_action(Branch.changeset(%Branch{}, branch_attrs(data)), :validate),
+    with {:ok, _} <- apply_action(Directory.new_branch(branch_attrs(data), []), :validate),
          do: validate_owner(data, 3)
   end
 
@@ -236,8 +235,8 @@ defmodule Ritmica.Organizations.Onboarding do
              },
              branch_attrs(data)
            ),
-         %Branch{id: branch_id} <-
-           Repo.get_by!(Branch, [organization_id: org.id, default: true],
+         %{id: branch_id} <-
+           Directory.default_branch!(org.id,
              prefix: OrganizationStorage.studio_prefix(org.id)
            ),
          {:ok, _} <- Organizations.put_onboarding_card(actor, org.id, contact_attrs(data)),
@@ -312,7 +311,7 @@ defmodule Ritmica.Organizations.Onboarding do
     with true <-
            is_binary(data["name"]) and String.trim(data["name"]) != "" and
              String.length(data["name"]) <= 160,
-         {:ok, _} <- apply_action(Branch.changeset(%Branch{}, branch_attrs(data)), :validate),
+         {:ok, _} <- apply_action(Directory.new_branch(branch_attrs(data), []), :validate),
          :ok <- validate_contact(data, step),
          :ok <- validate_owner(data, step) do
       :ok
@@ -365,9 +364,11 @@ defmodule Ritmica.Organizations.Onboarding do
 
   defp parse_blocks(nil), do: {:ok, []}
 
-  defp parse_blocks(blocks) when is_list(blocks) and length(blocks) <= map_size(@blocks) do
-    if Enum.all?(blocks, &Map.has_key?(@blocks, &1)),
-      do: {:ok, Enum.map(blocks, &Map.fetch!(@blocks, &1))},
+  defp parse_blocks(blocks) when is_list(blocks) do
+    allowed = Map.new(Directory.block_keys(), &{Atom.to_string(&1), &1})
+
+    if length(blocks) <= map_size(allowed) and Enum.all?(blocks, &Map.has_key?(allowed, &1)),
+      do: {:ok, Enum.map(blocks, &Map.fetch!(allowed, &1))},
       else: {:error, {:invalid_field, :blocks}}
   end
 

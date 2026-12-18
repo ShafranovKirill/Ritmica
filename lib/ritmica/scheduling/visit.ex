@@ -4,8 +4,7 @@ defmodule Ritmica.Scheduling.Visit do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, Repo}
-  alias Ritmica.Catalog.Performer
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Scheduling.Directory.Performer
   alias Ritmica.Customers.Customer
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Event, Journal}
@@ -14,7 +13,7 @@ defmodule Ritmica.Scheduling.Visit do
     Access.run(actor, org, :journal, fn member ->
       with {booking, customer, performer} <- Repo.one(card_query(member, id)),
            {:ok, branch} <- Access.branch(member, booking.branch_id) do
-        [booking] = Ritmica.Spaces.Availability.decorate([booking])
+        [booking] = Ritmica.Spaces.decorate([booking])
 
         customer =
           if Access.contacts?(member), do: customer, else: Map.drop(customer, [:phone, :email])
@@ -110,7 +109,8 @@ defmodule Ritmica.Scheduling.Visit do
     mutate(actor, org, id, revision, key, :attendance_changed, attendance, fn booking ->
       now = DateTime.utc_now()
 
-      with {:ok, branch} <- Access.found(Repo.get(Branch, booking.branch_id)),
+      with {:ok, branch} <-
+             Access.found(Ritmica.Organizations.Directory.branch(booking.branch_id)),
            {:ok, local_now} <- DateTime.shift_zone(now, branch.time_zone),
            {:ok, local_start} <- DateTime.shift_zone(booking.starts_at, branch.time_zone),
            true <- DateTime.compare(now, booking.ends_at) == :lt,

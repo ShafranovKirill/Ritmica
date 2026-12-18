@@ -13,8 +13,9 @@ defmodule Ritmica.Scheduling.Groups do
     ShiftCancellations
   }
 
-  alias Ritmica.Catalog.{Category, Performer, Service}
-  alias Ritmica.Spaces.{Availability, Space}
+  alias Ritmica.Scheduling.Directory.{Category, Performer, Service}
+  alias Ritmica.Scheduling.Directory.Space
+  alias Ritmica.Spaces
   alias Ritmica.Customers.Customer
   alias Ritmica.Command
   alias Ritmica.Scheduling.{Booking, Calendar, Journal, Scope, Series, Session}
@@ -282,7 +283,7 @@ defmodule Ritmica.Scheduling.Groups do
   defp filter_space(query, _), do: query
 
   defp decorate_dates(rows) do
-    sessions = Availability.decorate(Enum.map(rows, & &1.session))
+    sessions = Spaces.decorate(Enum.map(rows, & &1.session))
     Enum.zip_with(rows, sessions, &Map.put(&1, :session, &2))
   end
 
@@ -394,7 +395,7 @@ defmodule Ritmica.Scheduling.Groups do
           end
 
         if length(rows) == length(specs) do
-          preview = Availability.report(org, rows, exclude_sessions: excluded)
+          preview = Spaces.report(org, rows, exclude_sessions: excluded)
           {:ok, report_trainer_conflicts(org, preview, excluded)}
         else
           {:error, :unavailable}
@@ -495,7 +496,7 @@ defmodule Ritmica.Scheduling.Groups do
            {:ok, changes} <- session_changes(session, start, capacity, edits),
            :ok <- move_session_time(actor, branch, member, session, rows, changes),
            {:ok, [%{space_id: space_id}]} <-
-             Availability.check(org, [Map.merge(Map.from_struct(session), changes)],
+             Spaces.check(org, [Map.merge(Map.from_struct(session), changes)],
                lock: true,
                exclude_sessions: [session.id]
              ),
@@ -569,7 +570,7 @@ defmodule Ritmica.Scheduling.Groups do
                sessions,
                &(&1.branch_id == branch_id and Scope.performer_allowed?(member, &1.performer_id))
              ) do
-        {:ok, Availability.report(org, sessions, exclude_sessions: Enum.map(sessions, & &1.id))}
+        {:ok, Spaces.report(org, sessions, exclude_sessions: Enum.map(sessions, & &1.id))}
       else
         {:error, _} = error -> error
         _ -> {:error, :forbidden}
@@ -604,7 +605,7 @@ defmodule Ritmica.Scheduling.Groups do
                      end),
                  rows = Enum.map(sessions, &Map.put(&1, :space_id, selections[&1.id].space_id)),
                  {:ok, checked} <-
-                   Availability.check(org, rows,
+                   Spaces.check(org, rows,
                      lock: true,
                      exclude_sessions: Map.keys(selections)
                    ) do
@@ -654,7 +655,7 @@ defmodule Ritmica.Scheduling.Groups do
              session_changes(session, start, capacity, %{ends_at: finish, space_id: space_id}),
            true <- preview_trainer?(branch, member, session, changes),
            {:ok, [resolved]} <-
-             Availability.check(org, [Map.merge(Map.from_struct(session), changes)],
+             Spaces.check(org, [Map.merge(Map.from_struct(session), changes)],
                exclude_sessions: [id]
              ) do
         {:ok, resolved.space_id}
@@ -791,7 +792,7 @@ defmodule Ritmica.Scheduling.Groups do
            {:ok, trainer} <- Access.found(Repo.get(Performer, session.performer_id)) do
         {:ok,
          %{
-           session: hd(Availability.decorate([session])),
+           session: hd(Spaces.decorate([session])),
            series: series,
            service: service.name,
            trainer: trainer.name,

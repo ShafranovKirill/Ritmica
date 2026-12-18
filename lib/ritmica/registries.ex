@@ -254,5 +254,9 @@ defmodule Ritmica.Registries do
   def branch_ids(member, nil), do: from(b in Access.branches(member), select: b.id)
 
   def branch_ids(_, branch),
-    do: from(b in Ritmica.Organizations.Branch, where: b.id == ^branch, select: b.id)
+    do:
+      from(b in subquery(Ritmica.Organizations.Directory.branch_directory()),
+        where: b.id == ^branch,
+        select: b.id
+      )
 end
