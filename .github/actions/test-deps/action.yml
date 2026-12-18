@@ -1,0 +1,29 @@
+name: Test dependencies
+description: Restore and verify locked dependencies before compiling Ritmica
+runs:
+  using: composite
+  steps:
+    - name: Restore test dependencies
+      id: restore
+      if: env.RITMICA_COLD_BUILD != 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: |
+          deps
+          _build/test
+        key: mix-v1-ubuntu24-${{ runner.os }}-${{ runner.arch }}-${{ env.MIX_ENV }}-${{ env.VIX_COMPILATION_MODE }}-${{ hashFiles('.tool-versions', 'mix.exs', 'mix.lock', 'config/config.exs', 'config/test.exs') }}
+    - name: Verify lock and compile dependencies
+      shell: bash
+      run: |
+        mix deps.get --check-locked
+        mix deps.loadpaths
+    - name: Save dependencies before application compilation
+      if: github.event_name == 'push' && github.job == 'quality' && steps.restore.outcome == 'success' && steps.restore.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: |
+          deps
+          _build/test
+        key: ${{ steps.restore.outputs.cache-primary-key }}

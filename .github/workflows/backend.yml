@@ -18,6 +18,7 @@ defaults:
     shell: bash
 
 env:
+  RITMICA_COLD_BUILD: ${{ vars.RITMICA_COLD_BUILD }}
   IMAGE: ghcr.io/shafranovkirill/ritmica
   VIX_COMPILATION_MODE: PRECOMPILED_NIF_AND_LIBVIPS
   VIPS_BLOCK_UNTRUSTED: "TRUE"
@@ -41,6 +42,7 @@ jobs:
         with:
           version-file: .tool-versions
           version-type: strict
+      - run: bash scripts/check_build_versions.sh
       - name: Classify tests
         id: groups
         run: |
@@ -58,8 +60,7 @@ jobs:
         with:
           version-file: .tool-versions
           version-type: strict
-      - run: mix deps.get --check-locked
-      - run: mix deps.compile
+      - uses: ./.github/actions/test-deps
       - run: mix run --no-start --no-compile scripts/boundaries.exs
 
   quality:
@@ -73,7 +74,7 @@ jobs:
         with:
           version-file: .tool-versions
           version-type: strict
-      - run: mix deps.get --check-locked
+      - uses: ./.github/actions/test-deps
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -118,7 +119,7 @@ jobs:
         with:
           version-file: .tool-versions
           version-type: strict
-      - run: mix deps.get --check-locked
+      - uses: ./.github/actions/test-deps
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
       - name: Install browser test dependencies

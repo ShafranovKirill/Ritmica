@@ -9,13 +9,14 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 ENV VIX_COMPILATION_MODE=PRECOMPILED_NIF_AND_LIBVIPS VIPS_BLOCK_UNTRUSTED=TRUE VIPS_CONCURRENCY=1
 RUN mix local.hex --force && mix local.rebar --force
 COPY mix.exs mix.lock ./
-COPY config/ config/
+COPY config/config.exs config/dev.exs config/
 RUN mix deps.get --only dev --check-locked && mix deps.compile
 COPY lib/ lib/
 COPY priv/ priv/
 COPY scripts/demo.exs scripts/demo-container.sh scripts/
 COPY scripts/demo_assets/ scripts/demo_assets/
 RUN mix compile --warnings-as-errors
+COPY config/runtime.exs config/
 EXPOSE 4000
 ENTRYPOINT ["/app/scripts/demo-container.sh"]
 
@@ -26,12 +27,14 @@ ENV MIX_ENV=prod LANG=C.UTF-8 VIX_COMPILATION_MODE=PRECOMPILED_NIF_AND_LIBVIPS
 
 RUN mix local.hex --force && mix local.rebar --force
 COPY mix.exs mix.lock ./
-COPY config/ config/
+COPY config/config.exs config/prod.exs config/
 RUN mix deps.get --only prod --check-locked && mix deps.compile
 
 COPY lib/ lib/
 COPY priv/ priv/
-RUN mix compile --warnings-as-errors && mix release
+RUN mix compile --warnings-as-errors
+COPY config/runtime.exs config/
+RUN mix release
 
 FROM debian:bookworm-20260918-slim
 
