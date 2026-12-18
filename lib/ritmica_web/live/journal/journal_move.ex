@@ -5,7 +5,7 @@ defmodule RitmicaWeb.JournalMove do
   use Phoenix.LiveComponent
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1, id_param: 1]
 
-  alias Ritmica.Scheduling.Visit
+  alias Ritmica.Scheduling.JournalSync
 
   @impl true
   def update(assigns, socket) do
@@ -53,7 +53,12 @@ defmodule RitmicaWeb.JournalMove do
           {:noreply, assign(socket, move: nil)}
 
         {:ok, [id]} ->
-          Phoenix.PubSub.broadcast(Ritmica.PubSub, Visit.topic(org.id, move.id), :visit_changed)
+          Phoenix.PubSub.broadcast(
+            Ritmica.PubSub,
+            JournalSync.visit_topic(org.id, move.id),
+            :visit_changed
+          )
+
           send(self(), {:journal_moved, id})
           {:noreply, assign(socket, move: nil)}
 

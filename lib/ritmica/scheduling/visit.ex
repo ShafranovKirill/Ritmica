@@ -134,7 +134,7 @@ defmodule Ritmica.Scheduling.Visit do
 
   def mark_attendance(_, _, _, _, _, _), do: {:error, :invalid_input}
 
-  def topic(org, id), do: "staff:visit:#{org}:#{id}"
+  defdelegate topic(org, id), to: Ritmica.Scheduling.JournalSync, as: :visit_topic
 
   defp mutate(actor, org, id, revision, key, operation, value, changes) do
     permission = if operation == :attendance_changed, do: :attendance, else: :visit_comment

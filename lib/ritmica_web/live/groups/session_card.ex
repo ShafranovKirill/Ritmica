@@ -15,7 +15,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   alias Ritmica.{Permissions, ShiftCancellations, Workplace}
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.Groups
+  alias Ritmica.Scheduling.JournalSync
   alias RitmicaWeb.{CustomerPicker, GroupsLive}
 
   embed_templates("session_body.html")
@@ -376,7 +376,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         room: Enum.find_value(a.data.spaces, &if(&1.id == resolved_id, do: &1.name)),
         capacity: capacity,
         seats: seats,
-        expected: Groups.session_revision(d.session, bookings)
+        expected: JournalSync.session_revision(d.session, bookings)
       }
 
       assign(socket, schedule_preview: preview, notice: nil)

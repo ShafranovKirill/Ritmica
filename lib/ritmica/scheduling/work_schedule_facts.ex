@@ -51,34 +51,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
     end)
   end
 
-  def summarize(entries, working, closures, manual_intervals \\ []) do
-    booked = entries |> Enum.filter(&(&1.kind == :booked)) |> Enum.sort_by(& &1.interval)
-    busy = Enum.map(booked, & &1.interval)
-    reserved = for %{kind: :reserved, interval: interval} <- entries, do: interval
-    unavailable = for %{kind: :unavailable, interval: interval} <- entries, do: interval
-    occupied = merge(busy ++ reserved ++ unavailable ++ closures)
-    between = between_activities(booked, manual_intervals)
-    free = subtract(merge(working ++ between), occupied)
-
-    %{
-      booked: booked,
-      occupied_minutes: minutes(merge(busy)),
-      free: free,
-      free_minutes: minutes(free),
-      outside: Enum.any?(busy, &(subtract([&1], working) != [])),
-      reserved: merge(reserved),
-      blocks: merge(unavailable ++ closures)
-    }
-  end
-
-  defp between_activities([first, _ | _] = booked, manual) do
-    {left, _} = first.interval
-    right = booked |> Enum.map(&elem(&1.interval, 1)) |> Enum.max()
-
-    for {from, to} <- manual, a = max(from, left), b = min(to, right), a < b, do: {a, b}
-  end
-
-  defp between_activities(_, _), do: []
+  defdelegate summarize(entries, working, closures, manual_intervals \\ []),
+    to: Ritmica.Scheduling.WorkdaySummary
 
   defp bookings(org, branch, ids) do
     Repo.all(
@@ -184,7 +158,8 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         entry = %{id: o.id, kind: :booked, interval: interval, details: details}
 
         buffers =
-          for pad <- subtract([busy], [interval]), do: %{id: o.id, kind: :reserved, interval: pad}
+          for pad <- Ritmica.Scheduling.WorkdaySummary.subtract([busy], [interval]),
+              do: %{id: o.id, kind: :reserved, interval: pad}
 
         [entry | buffers]
 
@@ -200,31 +175,6 @@ defmodule Ritmica.Scheduling.WorkScheduleFacts do
         a < b,
         do: %{entry | interval: {a, b}}
   end
-
-  defp subtract(intervals, cuts) do
-    Enum.reduce(cuts, intervals, fn {left, right}, remaining ->
-      Enum.flat_map(remaining, fn
-        {from, to} when right <= from or left >= to ->
-          [{from, to}]
-
-        {from, to} ->
-          Enum.filter([{from, min(left, to)}, {max(from, right), to}], fn {a, b} -> a < b end)
-      end)
-    end)
-  end
-
-  defp merge(intervals) do
-    intervals
-    |> Enum.sort()
-    |> Enum.reduce([], fn
-      {a, b}, [{from, to} | rest] when a <= to -> [{from, max(to, b)} | rest]
-      interval, acc -> [interval | acc]
-    end)
-    |> Enum.reverse()
-  end
-
-  defp minutes(intervals),
-    do: div(Enum.sum(for {left, right} <- intervals, do: right - left), 60_000_000)
 
   defp us(datetime), do: DateTime.to_unix(datetime, :microsecond)
 end

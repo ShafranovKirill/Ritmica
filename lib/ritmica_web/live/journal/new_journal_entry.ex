@@ -3,7 +3,7 @@ defmodule RitmicaWeb.NewJournalEntry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveComponent
   import RitmicaWeb.AdminFields, only: [booking_price: 2, field: 1]
-  alias Ritmica.Scheduling.BookingSeries
+  alias Ritmica.Scheduling.SeriesPlan
   import RitmicaWeb.JournalEntryFields
   alias Ritmica.{Bookings, Catalog, Customers, Permissions, Scheduling, Workplace}
   alias RitmicaWeb.CustomerPicker
@@ -49,7 +49,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
     form =
       case target do
-        "series_template" -> BookingSeries.apply_template(form, socket.assigns.templates)
+        "series_template" -> SeriesPlan.apply_template(form, socket.assigns.templates)
         "service" -> set_service_time(form, socket.assigns.context.services)
         "end" -> duration_from_end(form)
         key when key in ["duration", "time"] -> sync_end(form)
@@ -209,7 +209,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp dispatch("series-weekday", %{"day" => day}, socket) when day in ~w(1 2 3 4 5 6 7) do
     form = socket.assigns.form
-    selected = BookingSeries.selected_weekdays(form, series_start_day(form))
+    selected = SeriesPlan.selected_weekdays(form, series_start_day(form))
     day = String.to_integer(day)
 
     selected =
@@ -560,7 +560,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp series_spaces(ctx, form) do
     with {:ok, base} <- space_row(ctx, form),
-         {:ok, [_ | [_ | _] = rows]} <- BookingSeries.requests(ctx.branch, base, form) do
+         {:ok, [_ | [_ | _] = rows]} <- SeriesPlan.requests(ctx.branch, base, form) do
       rows =
         Enum.map(
           rows,

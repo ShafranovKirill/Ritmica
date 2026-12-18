@@ -191,7 +191,7 @@
         <li :for={row <- @preview.rows}>
           <span>{format_local(row.start, @context.branch, "%d.%m.%Y %H:%M")}</span>
           <strong>{if row.free?, do: gettext("Свободно у сотрудника"), else: gettext("Время недоступно у сотрудника")}</strong>
-          <% field = BookingSeries.space_field(@context.branch, row.start) %>
+          <% field = SeriesPlan.space_field(@context.branch, row.start) %>
           <RitmicaWeb.AdminFields.field type="select" id={"journal-" <> field} name={"entry[" <> field <> "]"}
             label={gettext("Пространство даты")} value={@form[field] || ""}
             options={repeat_space_options(@spaces, @context.visit.service_id)}

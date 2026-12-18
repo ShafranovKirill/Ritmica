@@ -8,7 +8,7 @@ defmodule RitmicaWeb.JournalEditor do
   alias Ritmica.{Bookings, Scheduling, Workplace}
 
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.{BookingSeries, Recurrence, Visit}
+  alias Ritmica.Scheduling.{JournalSync, Recurrence, SeriesPlan}
 
   @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
 
@@ -115,7 +115,7 @@ defmodule RitmicaWeb.JournalEditor do
           if ctx.visit && mode != "correct" do
             Phoenix.PubSub.broadcast(
               Ritmica.PubSub,
-              Visit.topic(ctx.organization.id, ctx.visit.id),
+              JournalSync.visit_topic(ctx.organization.id, ctx.visit.id),
               :visit_changed
             )
           end
@@ -267,7 +267,7 @@ defmodule RitmicaWeb.JournalEditor do
       }
 
       requests =
-        Enum.map(rows, &BookingSeries.request_for_start(ctx.branch, request, form, &1.start))
+        Enum.map(rows, &SeriesPlan.request_for_start(ctx.branch, request, form, &1.start))
 
       case Ritmica.Bookings.create_visits(
              ctx.actor,
@@ -410,7 +410,7 @@ defmodule RitmicaWeb.JournalEditor do
       space_rows =
         Enum.map(starts, fn start ->
           row = space_row(ctx, visit, start, space_id(form["space_id"]))
-          BookingSeries.request_for_start(ctx.branch, row, form, start)
+          SeriesPlan.request_for_start(ctx.branch, row, form, start)
         end)
 
       case report_spaces(ctx, space_rows) do

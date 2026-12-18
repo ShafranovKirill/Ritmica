@@ -7,7 +7,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   import RitmicaWeb.WorkplaceScope
   import RitmicaWeb.WorkplaceLive.JournalDay
   alias Ritmica.Organizations
-  alias Ritmica.Scheduling.Visit
+  alias Ritmica.Scheduling.JournalSync
   alias RitmicaWeb.{GrowthLive, GroupsLive, JournalPaths, OperationsLive}
 
   def load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
@@ -53,7 +53,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
         group_return: group_return(org, branch, visit, params),
         conversion_return: conversion_return(org, params)
       )
-      |> subscribe_visit(Visit.topic(org.id, id))
+      |> subscribe_visit(JournalSync.visit_topic(org.id, id))
     else
       {:error, :staff_profile_required} ->
         socket |> clear_context() |> assign(error: :staff_profile_required)

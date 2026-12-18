@@ -75,7 +75,7 @@
               <% rows = series_spaces(@context, @form) %>
               <p :if={rows != []} class="work-hint">{gettext("Доступных дат")} {Enum.count(rows, &is_nil(&1.error))} / {length(rows)}</p>
               <div :for={row <- rows} class="journal-fields">
-                <% field = BookingSeries.space_field(@context.branch, row.starts_at) %>
+                <% field = SeriesPlan.space_field(@context.branch, row.starts_at) %>
                 <span>{format_local(row.starts_at, @context.branch, "%d.%m.%Y %H:%M")}</span>
                 <RitmicaWeb.AdminFields.field type="select" id={"appointment-" <> field} name={"entry[" <> field <> "]"}
                   label={gettext("Пространство даты")} value={@form[field] || ""}

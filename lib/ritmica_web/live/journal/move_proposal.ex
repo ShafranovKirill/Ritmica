@@ -3,7 +3,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Scheduling
   alias Ritmica.Workplace
-  alias Ritmica.Scheduling.Groups
+  alias Ritmica.Scheduling.JournalSync
   import RitmicaWeb.WorkplaceScope, only: [id_param: 1]
 
   def preview_drop(assigns, raw, performer, wall, space) do
@@ -174,7 +174,7 @@ defmodule RitmicaWeb.JournalMove.MoveProposal do
          kind: kind,
          branch_id: branch.id,
          capacity: session.capacity,
-         revision: Groups.session_revision(session, bookings),
+         revision: JournalSync.session_revision(session, bookings),
          key: Workplace.random_token(),
          customer: nil,
          service: details.service,

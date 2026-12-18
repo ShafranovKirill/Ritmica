@@ -533,8 +533,7 @@ defmodule Ritmica.Scheduling.Groups do
   defp change_session_access(actor, org, :personal, action),
     do: series_access(actor, org, :personal, :write, action)
 
-  def session_revision(session, rows),
-    do: {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
+  defdelegate session_revision(session, rows), to: Ritmica.Scheduling.JournalSync
 
   defp session_changes(session, start, capacity, edits) do
     finish =

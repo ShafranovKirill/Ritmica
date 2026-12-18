@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, Window, WorkScheduleFacts}
+  alias Ritmica.Scheduling.{Calendar, WorkdaySummary}
   alias RitmicaWeb.AdminFields
 
   defp localized_months(),
@@ -24,7 +24,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
     ]
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
-  alias Ritmica.Scheduling.{Calendar, Window, WorkScheduleFacts}
+  alias Ritmica.Scheduling.{Calendar, WorkdaySummary}
   alias RitmicaWeb.AdminFields
 
   defp localized_months_of_date(),
@@ -194,18 +194,8 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
 
   defp actual_cell(:plan, _, _, _, _, _), do: nil
 
-  defp actual_cell(:actual, facts, intervals, windows, {day_start, day_end}, manual_intervals) do
-    left = DateTime.to_unix(day_start, :microsecond)
-    right = DateTime.to_unix(day_end, :microsecond)
-
-    closures =
-      for %Window{kind: :closed, starts_at: from, ends_at: to} <- windows do
-        {max(left, DateTime.to_unix(from, :microsecond)),
-         min(right, DateTime.to_unix(to, :microsecond))}
-      end
-
-    WorkScheduleFacts.summarize(facts || [], intervals, closures, manual_intervals)
-  end
+  defp actual_cell(:actual, facts, intervals, windows, bounds, manual_intervals),
+    do: WorkdaySummary.actual(facts, intervals, windows, bounds, manual_intervals)
 
   defp plan_kind(rules, day, intervals) do
     effective = Calendar.effective_rules(rules, day)

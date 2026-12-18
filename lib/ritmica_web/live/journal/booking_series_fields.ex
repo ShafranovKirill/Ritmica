@@ -4,7 +4,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
   use Gettext, backend: Ritmica.Gettext
   alias RitmicaWeb.AdminFields
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias Ritmica.Scheduling.BookingSeries
+  alias Ritmica.Scheduling.SeriesPlan
 
   attr(:form, :map, required: true)
   attr(:shared_settings?, :boolean, default: true)
@@ -34,7 +34,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
             ],
             1
           ),
-        selected: BookingSeries.selected_weekdays(assigns.form, assigns.start_day),
+        selected: SeriesPlan.selected_weekdays(assigns.form, assigns.start_day),
         preview: preview(assigns.branch, assigns.form, enabled),
         gap_label:
           %{
@@ -116,7 +116,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
          {:ok, time} <- Time.from_iso8601(time <> ":00"),
          [base | _] <- Calendar.local_times(day, time, branch),
          {:ok, [_ | [_ | _] = repeats]} <-
-           BookingSeries.requests(branch, %{starts_at: base}, form) do
+           SeriesPlan.requests(branch, %{starts_at: base}, form) do
       dates =
         repeats
         |> Enum.take(4)
