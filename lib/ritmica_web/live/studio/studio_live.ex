@@ -87,6 +87,7 @@ defmodule RitmicaWeb.StudioLive do
        current_path: nil,
        scope: 0,
        schedule_version: 0,
+       staff_photo_topic: nil,
        data: nil
      )}
   end
@@ -141,6 +142,8 @@ defmodule RitmicaWeb.StudioLive do
      |> update(:schedule_version, &(&1 + 1))
      |> refresh()}
   end
+
+  def handle_info({:staff_photo_changed, _}, socket), do: {:noreply, refresh(socket)}
 
   def handle_info({:studio_saved, scope, token}, %{assigns: %{data: data}} = socket)
       when not is_nil(data) do
@@ -291,7 +294,18 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
-  defp enter(socket, data), do: assign(socket, data: data)
+  defp enter(socket, data) do
+    topic = if data.section == "team", do: "staff-photo:#{data.org.id}"
+
+    if connected?(socket) && topic != socket.assigns.staff_photo_topic do
+      if socket.assigns.staff_photo_topic,
+        do: Phoenix.PubSub.unsubscribe(Ritmica.PubSub, socket.assigns.staff_photo_topic)
+
+      if topic, do: Phoenix.PubSub.subscribe(Ritmica.PubSub, topic)
+    end
+
+    assign(socket, data: data, staff_photo_topic: topic)
+  end
 
   defp load(actor, %{"org" => raw, "section" => section} = params, action) do
     org_id = id(raw)

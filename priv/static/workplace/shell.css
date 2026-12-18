@@ -559,3 +559,17 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   #connect-owner .operator-connect-full { display: none; }
   #connect-owner .operator-connect-short { display: inline; }
 }
+
+.staff-photo-upload [hidden] { display:none !important; }
+.staff-photo-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.staff-photo-crop { max-width:min(36rem,calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); overflow:auto; padding:1rem; }
+.staff-photo-crop-body { display:grid; gap:.75rem; }
+.staff-photo-crop canvas { width:min(100%, 22rem, 50dvh); height:auto; aspect-ratio:1; justify-self:center; display:block; background:var(--muted); border:1px solid var(--border); border-radius:.5rem; touch-action:none; cursor:grab; }
+.staff-photo-crop canvas:active { cursor:grabbing; }
+.staff-photo-crop canvas:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
+.staff-photo-crop .staff-photo-zoom { accent-color:var(--muted-foreground); cursor:pointer; padding-inline:0; }
+.staff-photo-footer { justify-content:flex-end; padding-top:.75rem; }
+@media (max-width:480px) {
+  .staff-photo-crop canvas { width:min(100%, 48dvh); }
+  .staff-photo-actions > .work-button { white-space:normal; }
+}

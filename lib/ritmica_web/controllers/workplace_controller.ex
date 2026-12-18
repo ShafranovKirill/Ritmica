@@ -318,6 +318,9 @@ defmodule RitmicaWeb.WorkplaceController do
          {:ok, id} <- download_id(raw_id),
          {:ok, photo} <- Ritmica.Catalog.performer_thumbnail(session.account_id, org, branch, id) do
       case photo do
+        "/panel/companies/" <> _ = path ->
+          redirect(conn, to: path)
+
         "data:image/webp;base64," <> encoded ->
           tag = ~s("#{Base.url_encode64(:crypto.hash(:sha256, encoded), padding: false)}")
           conn = put_resp_header(conn, "etag", tag)

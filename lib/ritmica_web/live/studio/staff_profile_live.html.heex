@@ -32,11 +32,13 @@
       <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
       <section :if={@profile} class="staff-profile">
         <header class="staff-profile-header">
-          <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.person && @profile.person.photo_data} size={:large} />
+          <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.person && (@profile.person.thumbnail_data || @profile.person.photo_data)} size={:large} />
           <div>
             <strong :if={@profile.person && @profile.person.position}>{@profile.person.position}</strong>
             <p>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа в кабинет")}</p>
             <p :if={@profile.pending}>{gettext("Ожидает принятия")}</p>
+            <p :if={@photo_status == :pending} role="status">{gettext("Фотография обрабатывается.")}</p>
+            <p :if={@photo_status == :failed} role="alert" class="admin-error">{gettext("Не удалось обработать фотографию. Откройте редактирование, чтобы повторить обработку.")}</p>
             <p :if={@profile.dismissed_at}>{gettext("Уволен")} {Calendar.strftime(@profile.dismissed_at, "%d.%m.%Y")}</p>
           </div>
         </header>

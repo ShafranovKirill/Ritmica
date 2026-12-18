@@ -7,17 +7,11 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 1, role_label: 2]
   alias Ritmica.{Access, Catalog, Identity, Permissions, Repo, Workplace}
   alias Ritmica.Catalog.Assignments
-  alias RitmicaWeb.{AdminFields, StaffPhotoUpload, StudioLive}
+  alias Ritmica.Media
+  alias RitmicaWeb.{AdminFields, StudioLive}
 
   @impl true
-  def mount(socket) do
-    {:ok,
-     allow_upload(socket, :photo,
-       accept: ~w(.png .jpg .jpeg .webp),
-       max_entries: 1,
-       max_file_size: 512_000
-     )}
-  end
+  def mount(socket), do: {:ok, socket}
 
   @impl true
   def update(input, socket) do
@@ -72,7 +66,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
          errors: %{},
          notice: nil,
          review: nil,
-         photo: nil
+         photo: nil,
+         upload_id: nil,
+         photo_status: photo_status(context, person)
        )}
     end
   end
@@ -83,8 +79,18 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     {:noreply, assign(socket, review: nil, errors: %{}, notice: nil)}
   end
 
-  def handle_event("remove-upload", %{"ref" => ref}, socket),
-    do: {:noreply, cancel_upload(socket, :photo, ref)}
+  def handle_event("photo:" <> event, params, socket) do
+    context = socket.assigns.context
+
+    case RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor) do
+      {:ok, _} -> handle_photo_event(event, params, socket)
+      _ -> photo_error(socket)
+    end
+  end
+
+  def handle_event("save", _, %{assigns: %{upload_id: id}} = socket) when not is_nil(id) do
+    invalid(socket, {:invalid_field, :photo})
+  end
 
   def handle_event("save", params, socket) do
     socket = select_profile(socket, params)
@@ -106,31 +112,109 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           {:error, reason} -> invalid(socket, reason)
         end
       else
-        photo =
-          consume_uploaded_entries(socket, :photo, fn %{path: path}, _ ->
-            {:ok, StaffPhotoUpload.read(path)}
-          end)
-          |> List.first() || socket.assigns.photo
+        case persist(socket.assigns, values, selected, params["password"] || "") do
+          {:ok, _} ->
+            send(self(), {:studio_saved, context.scope})
+            {:noreply, push_event(socket, "editor:saved", %{id: socket.assigns.form_id})}
 
-        if photo == :invalid do
-          invalid(socket, {:invalid_field, :photo})
-        else
-          socket = assign(socket, :photo, photo)
-
-          case persist(socket.assigns, values, selected, params["password"] || "") do
-            {:ok, _} ->
-              send(self(), {:studio_saved, context.scope})
-              {:noreply, push_event(socket, "editor:saved", %{id: socket.assigns.form_id})}
-
-            {:error, reason} ->
-              invalid(socket, reason)
-          end
+          {:error, reason} ->
+            invalid(socket, reason)
         end
       end
     else
       _ -> invalid(socket, :forbidden)
     end
   end
+
+  defp handle_photo_event("start", params, socket) do
+    %{context: context, person: person} = socket.assigns
+
+    case Media.start_upload(context.actor, context.org, person && person.id, %{
+           mime_type: params["mime_type"],
+           size: params["size"],
+           crop: params["crop"]
+         }) do
+      {:ok, upload} ->
+        {:reply, %{ok: true, upload: upload}, assign(socket, :upload_id, upload.id)}
+
+      {:error, _} ->
+        photo_error(socket)
+    end
+  end
+
+  defp handle_photo_event("confirm", %{"id" => id}, %{assigns: %{upload_id: id}} = socket)
+       when is_binary(id) do
+    %{context: context, person: person} = socket.assigns
+
+    case Media.confirm_upload(context.actor, context.org, person && person.id, id) do
+      {:ok, _} ->
+        {:reply, %{ok: true}, assign(socket, photo: {:upload, id}, upload_id: nil)}
+
+      {:error, _} ->
+        photo_error(assign(socket, :upload_id, nil))
+    end
+  end
+
+  defp handle_photo_event("original", _, socket) do
+    %{context: context, person: person} = socket.assigns
+
+    with %{id: id} <- person,
+         %{active: %{id: asset_id, crop: crop}} <- photo_status(context, person),
+         {:ok, url} <- Media.original_url(context.actor, context.org, id, asset_id) do
+      {:reply, %{ok: true, url: url, crop: Map.put(crop, "asset_id", asset_id)}, socket}
+    else
+      _ -> photo_error(socket)
+    end
+  end
+
+  defp handle_photo_event("recrop", %{"crop" => crop}, socket) when is_map(crop) do
+    if socket.assigns.person do
+      {:reply, %{ok: true}, assign(socket, :photo, {:recrop, crop})}
+    else
+      photo_error(socket)
+    end
+  end
+
+  defp handle_photo_event("cancel-upload", _, socket),
+    do: {:reply, %{ok: true}, assign(socket, :upload_id, nil)}
+
+  defp handle_photo_event("discard", _, socket),
+    do: {:reply, %{ok: true}, assign(socket, photo: nil, upload_id: nil)}
+
+  defp handle_photo_event("status", _, socket) do
+    status = photo_status(socket.assigns.context, socket.assigns.person)
+    {:reply, %{ok: true}, assign(socket, :photo_status, status)}
+  end
+
+  defp handle_photo_event("retry", _, socket) do
+    %{context: context, person: person, photo_status: status} = socket.assigns
+
+    with %{id: performer_id} <- person,
+         %{pending: %{id: asset_id, status: :failed}} <- status,
+         {:ok, _} <- Media.retry(context.actor, context.org, performer_id, asset_id) do
+      {:reply, %{ok: true}, assign(socket, :photo_status, photo_status(context, person))}
+    else
+      _ -> photo_error(socket)
+    end
+  end
+
+  defp handle_photo_event(_, _, socket), do: photo_error(socket)
+
+  defp photo_status(context, %{id: id}) do
+    case Media.status(context.actor, context.org, id) do
+      {:ok, status} -> status
+      _ -> %{active: nil, pending: nil}
+    end
+  end
+
+  defp photo_status(_, _), do: %{active: nil, pending: nil}
+
+  defp current_photo(context, %{id: id}, %{active: %{id: asset}}),
+    do: "/panel/companies/#{context.org}/staff/#{id}/photos/#{asset}/admin"
+
+  defp current_photo(_, person, _), do: person && person.thumbnail_data
+
+  defp photo_error(socket), do: {:reply, %{ok: false}, socket}
 
   # An existing account may acquire a performer role by linking its existing
   # catalog profile. Reload profile fields when the user chooses the card.
@@ -157,7 +241,14 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
           "branch_ids" => Enum.map(assigned, &to_string/1)
         })
 
-      assign(socket, person: person, values: updated, assigned: assigned, photo: nil)
+      assign(socket,
+        person: person,
+        values: updated,
+        assigned: assigned,
+        photo: nil,
+        upload_id: nil,
+        photo_status: photo_status(a.context, person)
+      )
     else
       assign(socket, :values, values)
     end
@@ -199,9 +290,6 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         _ -> AdminFields.errors({:error, reason})
       end
 
-    socket =
-      if errors["photo_data"] || errors["photo"], do: assign(socket, :photo, nil), else: socket
-
     {:noreply,
      socket
      |> assign(
@@ -215,7 +303,6 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   defp persist(a, values, branches, password) do
     %{actor: actor, org: org} = a.context
     attrs = Map.take(values, ["name", "position", "public_description", "schedule_color"])
-    attrs = if a.photo, do: Map.put(attrs, "photo_data", a.photo), else: attrs
 
     Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
       with :ok <- valid_link(a, values),
@@ -228,11 +315,30 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
                own_profile_role?(values["role"], a.data.org.role_policies)
              ),
            {:ok, _} <- link_existing_profile(a, person),
-           {:ok, _} <- access(a, person, values, branches, password) do
+           {:ok, _} <- access(a, person, values, branches, password),
+           :ok <- persist_photo(a, person) do
         {:ok, person}
       end
     end)
   end
+
+  defp persist_photo(%{photo: nil}, _), do: :ok
+
+  defp persist_photo(%{context: c, photo: {:upload, id}}, %{id: performer_id}) do
+    case Media.attach_upload(c.actor, c.org, performer_id, id) do
+      {:ok, _} -> :ok
+      _ -> {:error, {:invalid_field, :photo}}
+    end
+  end
+
+  defp persist_photo(%{context: c, photo: {:recrop, crop}}, %{id: performer_id}) do
+    case Media.recrop(c.actor, c.org, performer_id, crop) do
+      {:ok, _} -> :ok
+      _ -> {:error, {:invalid_field, :photo}}
+    end
+  end
+
+  defp persist_photo(_, _), do: {:error, {:invalid_field, :photo}}
 
   defp valid_link(%{standalone: true, person: nil}, %{"profile_id" => target})
        when target not in [nil, ""], do: {:error, :stale_editor}
@@ -253,12 +359,12 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     do: Identity.check_membership_revision(c.org, member)
 
   defp profile(
-         %{person: nil, member: member, name: name},
+         %{person: nil, member: member, name: name, photo: nil},
          %{"name" => name, "position" => position, "public_description" => biography} = attrs,
          [],
          false
        )
-       when not is_nil(member) and position in [nil, ""] and not is_map_key(attrs, "photo_data") and
+       when not is_nil(member) and position in [nil, ""] and
               :erlang.map_get("schedule_color", attrs) in [nil, ""] and
               biography in [nil, ""],
        do: {:ok, nil}
@@ -414,19 +520,15 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
     ~H"""
     <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor data-editor-key={@id}>
       <.field :if={@standalone && own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
-      <div class="staff-editor-photo">
-        <RitmicaWeb.StaffAvatar.avatar :if={@uploads.photo.entries == []} name={@values["name"] || ""} photo={@photo || (@person && @person.thumbnail_data)} size={:large} />
-        <.live_img_preview :for={entry <- @uploads.photo.entries} :if={entry.valid?} entry={entry} class="staff-editor-preview" />
-        <SaladUI.Label.label class="work-field staff-photo-field"><span>{gettext("Фото сотрудника")}</span>
-          <span class="work-button work-outline staff-editor-upload">{gettext("Выбрать фото")}<.live_file_input upload={@uploads.photo} class="work-sr-only" /></span>
-          <small>{gettext("PNG, JPG или WebP до 512 КБ")}</small>
-        </SaladUI.Label.label>
-      </div>
-      <div :for={entry <- @uploads.photo.entries}>
-        <p :for={_ <- upload_errors(@uploads.photo, entry)} class="admin-error" role="alert">{gettext("Проверьте размер и формат фотографии.")}</p>
-        <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-upload" phx-value-ref={entry.ref} phx-target={@myself}>{gettext("Отменить загрузку")}</SaladUI.Button.button>
-      </div>
-      <p :if={@errors["photo"] || @errors["photo_data"]} role="alert" class="admin-error">{gettext("Файл фотографии повреждён")}</p>
+      <RitmicaWeb.PhotoUpload.photo_upload
+        id={@id <> "-photo-" <> to_string(@person && @person.id)}
+        preset={:employee_photo}
+        target={@myself}
+        name={@values["name"] || ""}
+        photo={current_photo(@context, @person, @photo_status)}
+        status={@photo_status}
+      />
+      <p :if={@errors["photo"] || @errors["photo_data"]} role="alert" class="admin-error">{gettext("Не удалось сохранить фотографию. Проверьте загрузку и попробуйте снова.")}</p>
       <div class="staff-editor-fields">
         <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
@@ -463,7 +565,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         </li></ul>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} kind="error">{@notice}</RitmicaWeb.WorkplaceControls.toast>
-      <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
+      <SaladUI.Button.button type="submit" disabled={not is_nil(@upload_id)} class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
     </form>
     """
   end
