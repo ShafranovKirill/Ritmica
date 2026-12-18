@@ -8,7 +8,7 @@ defmodule Ritmica.ClientLogin.Attempts do
   alias Ritmica.ClientLogin.{Attempt, AttemptRoute, Credential, Flow, ProviderGateway}
   alias Ritmica.Phone
   alias Ritmica.Identity.Account
-  alias Ritmica.Organizations.Organization
+  alias Ritmica.Identity.Sources.Company
 
   import Ritmica.ClientLogin.Session,
     only: [
@@ -101,7 +101,7 @@ defmodule Ritmica.ClientLogin.Attempts do
              {:ok, attempt} <- attempt(flow, provider, state),
              expected when is_binary(expected) <- attempt.callback_hash,
              true <- Plug.Crypto.secure_compare(expected, Tokens.hash(token)),
-             {:ok, organization} <- Access.found(Repo.get(Organization, flow.organization_id)),
+             {:ok, organization} <- Access.found(Repo.get(Company, flow.organization_id)),
              {:ok, page, version} <- Ritmica.ClientLogin.Session.active_form(flow),
              :ok <- allowed(provider, version.content),
              {:ok, %{return_to: url} = result} <-

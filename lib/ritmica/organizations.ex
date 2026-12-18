@@ -4,7 +4,8 @@ defmodule Ritmica.Organizations do
   import Ecto.Query
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
-  alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.SetupSources
+  alias Ritmica.Organizations.SetupSources.Membership
   alias Ritmica.Organizations.{Directory, OnboardingCard}
 
   def validate_branch(nil, attrs), do: Directory.new_branch(attrs, %{})
@@ -61,7 +62,7 @@ defmodule Ritmica.Organizations do
         on: o.id == m.organization_id,
         left_join: profile in Ritmica.Organizations.OwnerSetup,
         on: profile.organization_id == o.id,
-        join: account in Ritmica.Identity.Account,
+        join: account in SetupSources.Account,
         on: account.id == m.account_id,
         where: m.account_id == ^actor and is_nil(m.revoked_at),
         order_by: o.id,
@@ -309,9 +310,9 @@ defmodule Ritmica.Organizations do
       obligations =
         if :payments in disabled or :online_booking in disabled do
           %{
-            payments: pending_ids(Ritmica.Payments.Attempt, org),
-            refunds: pending_ids(Ritmica.Payments.Refund, org),
-            receipts: pending_ids(Ritmica.Payments.Receipt, org)
+            payments: pending_ids(SetupSources.Attempt, org),
+            refunds: pending_ids(SetupSources.Refund, org),
+            receipts: pending_ids(SetupSources.Receipt, org)
           }
         else
           %{}

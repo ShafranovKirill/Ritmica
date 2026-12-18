@@ -8,7 +8,8 @@ defmodule Ritmica.Identity do
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Workplace}
   alias Ritmica.Identity.{Account, Invitation, Membership}
-  alias Ritmica.Organizations.{Branch, Organization}
+  alias Ritmica.Organizations.Organization
+  alias Ritmica.Identity.Sources.Branch
 
   alias Ritmica.Permissions
 

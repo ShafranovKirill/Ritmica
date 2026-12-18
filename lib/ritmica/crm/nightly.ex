@@ -7,7 +7,7 @@ defmodule Ritmica.CRM.Nightly do
 
   import Ecto.Query
   alias Ritmica.{CRM, Repo}
-  alias Ritmica.Identity.Membership
+  alias __MODULE__.OwnerGrant
 
   @impl true
   def perform(%Oban.Job{args: %{"org" => org, "actor" => actor, "segment" => id}}) do
@@ -40,7 +40,7 @@ defmodule Ritmica.CRM.Nightly do
 
     owners =
       Repo.all(
-        from(m in Membership,
+        from(m in OwnerGrant,
           where: m.role == :owner and is_nil(m.revoked_at) and m.id > ^cursor,
           order_by: m.id,
           limit: 100,

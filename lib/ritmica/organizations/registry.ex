@@ -4,7 +4,7 @@ defmodule Ritmica.Organizations.Registry do
   alias Ritmica.Access
   alias Ritmica.Repo
   alias Ritmica.OrganizationStorage
-  alias Ritmica.Identity.Membership
+  alias Ritmica.Organizations.RegistrySources.{Owner, Page, Version}
   alias Ritmica.Organizations.Branch
   alias Ritmica.Organizations.Organization
 
@@ -36,9 +36,9 @@ defmodule Ritmica.Organizations.Registry do
           on: route.organization_id == o.id,
           left_join: b in subquery(branches),
           on: b.org == o.id,
-          left_join: p in Ritmica.Publication.Page,
+          left_join: p in Page,
           on: p.organization_id == o.id and p.id == o.primary_form_id,
-          left_join: v in Ritmica.Publication.Version,
+          left_join: v in Version,
           on: v.id == p.version_id,
           order_by: [asc: o.name, asc: o.id],
           select: %{
@@ -50,7 +50,7 @@ defmodule Ritmica.Organizations.Registry do
             branch: b.name,
             owner_access:
               exists(
-                from(m in Membership,
+                from(m in Owner,
                   where:
                     m.organization_id == parent_as(:organization).id and m.role == :owner and
                       is_nil(m.revoked_at)
@@ -88,7 +88,7 @@ defmodule Ritmica.Organizations.Registry do
 
         published_url =
           with true <- public?,
-               {:ok, _, version} <- Ritmica.Publication.PublishedForm.active(org, :primary),
+               %{} = version <- primary_release(org),
                do: version.release_url,
                else: (_ -> nil)
 
@@ -105,6 +105,37 @@ defmodule Ritmica.Organizations.Registry do
   end
 
   defp registry_row(row), do: Map.drop(row, [:storage, :public?])
+
+  # The locked route selects the current studio schema. Legacy organizations keep the
+  # primary page on the public organization record.
+  def primary_release(org) do
+    route =
+      Repo.one(
+        from(r in "organization_routes",
+          prefix: "platform",
+          where: r.organization_id == ^org,
+          select: {r.source, r.primary_form_id}
+        )
+      )
+
+    id =
+      case route do
+        {"studio", id} -> id
+        _ -> Repo.get!(Organization, org).primary_form_id
+      end
+
+    if id do
+      Repo.one(
+        from(p in Page,
+          join: v in Version,
+          on:
+            v.id == p.version_id and v.form_id == p.id and v.organization_id == p.organization_id,
+          where: p.organization_id == ^org and p.id == ^id and is_nil(p.archived_at),
+          select: %{release_url: v.release_url}
+        )
+      )
+    end
+  end
 
   def get_for_operator(actor, organization_id) when is_integer(organization_id) do
     Access.run_operator(actor, fn ->

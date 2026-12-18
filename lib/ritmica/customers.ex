@@ -6,8 +6,7 @@ defmodule Ritmica.Customers do
   alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Customers.{Consent, Customer}
   alias Ritmica.Phone
-  alias Ritmica.Identity.Account
-  alias Ritmica.Organizations.Branch
+  alias Ritmica.Customers.Sources.{Account, Branch, Preference, Email}
 
   def contact_changeset(attrs) do
     Customer.changeset(%Customer{}, attrs, [:name, :phone, :contact_email])
@@ -394,9 +393,9 @@ defmodule Ritmica.Customers do
     with :ok <- can_view_contacts(member) do
       {:ok,
        from(c in query,
-         left_join: p in Ritmica.EmailContacts.Preference,
+         left_join: p in Preference,
          on: p.customer_id == c.id and p.organization_id == c.organization_id,
-         left_join: a in Ritmica.EmailIdentity.EmailCredential,
+         left_join: a in Email,
          prefix: "public",
          on: p.choice == "account" and a.account_id == c.account_id and is_nil(a.revoked_at),
          where:

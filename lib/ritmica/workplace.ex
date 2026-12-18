@@ -470,7 +470,7 @@ defmodule Ritmica.Workplace do
     with {:ok, parent} <- authenticate(token, "operator") do
       Ritmica.OrganizationStorage.run(org, fn ->
         with {:ok, ^parent} <- authenticate(token, "operator"),
-             {:ok, _} <- Access.found(Repo.get(Ritmica.Organizations.Organization, org)),
+             {:ok, _} <- Access.found(Repo.get(Ritmica.Identity.Sources.Company, org)),
              {:ok, actor} <- Ritmica.Identity.create_account(%{name: "Администратор платформы"}),
              visit = random_token(),
              {:ok, _} <-
@@ -759,18 +759,31 @@ defmodule Ritmica.Workplace do
   end
 
   defp audit_staff_login(%{purpose: "staff", account_id: actor}) do
-    with {:ok, organizations} <- Ritmica.Organizations.list_for_account(actor) do
-      organizations
-      |> Enum.sort_by(& &1.id)
-      |> Enum.reduce_while(:ok, fn org, :ok ->
-        case Ritmica.OrganizationStorage.run(org.id, fn ->
-               Audit.record(actor, org.id, "workplace.staff_login")
-             end) do
-          {:ok, _} -> {:cont, :ok}
-          error -> {:halt, error}
-        end
-      end)
-    end
+    ids =
+      case operator_visit(actor) do
+        %{organization_id: org} ->
+          [org]
+
+        nil ->
+          Repo.all(
+            from(m in Membership,
+              join: o in Ritmica.Identity.Sources.Company,
+              on: o.id == m.organization_id,
+              where: m.account_id == ^actor and is_nil(m.revoked_at),
+              order_by: m.organization_id,
+              select: m.organization_id
+            )
+          )
+      end
+
+    Enum.reduce_while(ids, :ok, fn org, :ok ->
+      case Ritmica.OrganizationStorage.run(org, fn ->
+             Audit.record(actor, org, "workplace.staff_login")
+           end) do
+        {:ok, _} -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp audit_staff_login(_), do: :ok

@@ -4,7 +4,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   import Ecto.Query
   import Ecto.Changeset
   alias Ritmica.{Access, Audit, Catalog, EmailChallenges, Identity, Organizations, Repo}
-  alias Ritmica.Organizations.Directory
+  alias Ritmica.Organizations.{Directory, SetupSources}
 
   @schema_prefix "public"
   @primary_key {:organization_id, :id, autogenerate: false}
@@ -90,7 +90,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   defp provision_contact(%{"counterparty" => id}) when is_binary(id) and byte_size(id) in 1..19 do
     with {id, ""} <- Integer.parse(id),
          %Ritmica.Counterparties{} <- Repo.get(Ritmica.Counterparties, id),
-         %{address: email} <- Repo.get(Ritmica.Workplace.Credential, id) do
+         %{address: email} <- Repo.get(SetupSources.Credential, id) do
       {:ok, {email, Identity.account_name(id), id}}
     else
       _ -> {:error, :not_found}
@@ -118,10 +118,10 @@ defmodule Ritmica.Organizations.OwnerSetup do
              business <- Directory.company!(org) do
           owners =
             Repo.all(
-              from(m in Identity.Membership,
-                join: a in Identity.Account,
+              from(m in SetupSources.Membership,
+                join: a in SetupSources.Account,
                 on: a.id == m.account_id,
-                left_join: c in Ritmica.Workplace.Credential,
+                left_join: c in SetupSources.Credential,
                 on: c.account_id == a.id,
                 where: m.organization_id == ^org and m.role == :owner and is_nil(m.revoked_at),
                 order_by: a.id,
@@ -244,7 +244,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
 
     published =
       business.catalog_public and :online_booking in business.enabled_blocks and
-        match?({:ok, _, _}, Ritmica.Publication.PublishedForm.active(org, :primary))
+        not is_nil(Ritmica.Organizations.Registry.primary_release(org))
 
     %{
       organization_ready?: profile.setup_step == :complete,

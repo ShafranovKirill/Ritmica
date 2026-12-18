@@ -57,7 +57,7 @@ defmodule Ritmica.Identity.Team do
       from(i in Invitation,
         join: a in Account,
         on: a.id == i.account_id,
-        left_join: d in Ritmica.Mail.SystemDelivery,
+        left_join: d in Ritmica.Identity.Sources.InviteDelivery,
         on: d.system_purpose == "workplace_invite" and d.system_key == fragment("?::text", i.id),
         where: i.organization_id == ^org and is_nil(i.revoked_at),
         order_by: [desc: i.id],

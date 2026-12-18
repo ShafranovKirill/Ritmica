@@ -5,7 +5,7 @@ defmodule Ritmica.Identity.StaffDismissal do
   alias Ritmica.{Access, Audit, Repo, Workplace}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Identity.{Invitation, Membership}
-  alias Ritmica.Scheduling.{Booking, BookingReservations, Session}
+  alias Ritmica.Identity.Sources.{Booking, BookingReservations, Session}
 
   def run(actor, org, target) do
     result =

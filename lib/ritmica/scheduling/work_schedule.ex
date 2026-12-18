@@ -5,8 +5,7 @@ defmodule Ritmica.Scheduling.WorkSchedule do
   alias Ritmica.Repo
   alias Ritmica.StaffPersonnel
   alias Ritmica.Phone
-  alias Ritmica.Identity.Membership
-  alias Ritmica.Workplace.Credential
+  alias Ritmica.Scheduling.StaffSearch.{Membership, Credential}
   alias Ritmica.Scheduling.Rule
   alias Ritmica.Scheduling.Scope
 

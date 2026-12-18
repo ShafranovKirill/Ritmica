@@ -189,7 +189,7 @@ defmodule Ritmica.EmailIdentity do
   defp invitation_deadline(invitation, organization) do
     zone =
       Repo.one(
-        from(b in Ritmica.Organizations.Branch,
+        from(b in Ritmica.Identity.Sources.Branch,
           where: b.organization_id == ^organization.id,
           order_by: b.id,
           limit: 1,

@@ -204,6 +204,10 @@ defmodule BoundaryPolicy do
       source == target ->
         true
 
+      b == "Ritmica.Organizations.Registry" and op == "primary_release/1" and
+          a != "Ritmica.Organizations.OwnerSetup" ->
+        false
+
       b in ~w(Ritmica.Organizations.Registry Ritmica.Organizations.Creation) and source != "Setup" ->
         false
 
