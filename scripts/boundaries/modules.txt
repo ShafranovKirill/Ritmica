@@ -298,7 +298,7 @@ Reports Ritmica.DataExchange.ImportExecution - -
 Reports Ritmica.DataExchange.Policy - -
 Reports Ritmica.DataExchange.Spreadsheet - -
 Reports Ritmica.DataExchange.Worker - -
-Reports Ritmica.Reports - analytics/6,attended/1,board/3,board_card/7,boards/2,bounds/2,branch/5,branch_overview/3,cash_journal/5,cohort/3,counted/1,create_board/3,dashboard/2,download_export/3,minor_integer/1,network/4,network/5,personal_intervals/4,personal_report/5,queue_export/6,ratio/2,revenue/1,save_board/5,save_branch_overview/5,save_dashboard/4,select_board_preset/4,select_branches/2,share_board/6,staff_report/6,today/2,today/3,totals/1,utilization_by_day/4,validate_period/2
+Reports Ritmica.Reports - analytics/6,attended/1,board/3,board_card/7,boards/2,bounds/2,branch/5,branch_overview/3,cash_journal/5,create_board/3,dashboard/2,download_export/3,minor_integer/1,network/4,network/5,personal_intervals/4,personal_report/5,queue_export/6,ratio/2,revenue/1,save_board/5,save_branch_overview/5,save_dashboard/4,select_board_preset/4,select_branches/2,share_board/6,staff_report/6,today/2,today/3,totals/1,utilization_by_day/4,validate_period/2
 Reports Ritmica.Reports.Advertising - -
 Reports Ritmica.Reports.Analytics - -
 Reports Ritmica.Reports.Audiences - -

@@ -281,8 +281,6 @@ Ritmica.Payments.YooKassa Ritmica.Channels.HTTP get/2 9 internal
 Ritmica.Payments.YooKassa Ritmica.Channels.HTTP ref 9 type-or-module
 Ritmica.Payroll Ritmica.Catalog.Performer __schema__/1 8 schema
 Ritmica.Payroll Ritmica.Catalog.Performer ref 8 schema
-Ritmica.Payroll Ritmica.Reports ref 11 reverse
-Ritmica.Payroll Ritmica.Reports validate_period/2 11 reverse
 Ritmica.PlatformIntegrations Ritmica.Audit __schema__/1 7 reverse
 Ritmica.Promotions Ritmica.Catalog.BranchScope ref 8 type-or-module
 Ritmica.Promotions Ritmica.Catalog.BranchScope targets/3 8 internal
@@ -439,9 +437,6 @@ Ritmica.Scheduling.BookingScope Ritmica.Publication ref 5 reverse
 Ritmica.Scheduling.BookingScope Ritmica.Publication required?/1 5 reverse
 Ritmica.Scheduling.BookingTransition Ritmica.Identity.Membership ref 7 schema
 Ritmica.Scheduling.BranchDay Ritmica.Customers.Customer ref 11 schema
-Ritmica.Scheduling.BranchDay Ritmica.Reports cohort/3 11 reverse
-Ritmica.Scheduling.BranchDay Ritmica.Reports counted/1 11 reverse
-Ritmica.Scheduling.BranchDay Ritmica.Reports ref 11 reverse
 Ritmica.Scheduling.Event Ritmica.Analytics record/1 11 reverse
 Ritmica.Scheduling.Event Ritmica.Analytics ref 11 reverse
 Ritmica.Scheduling.Groups Ritmica.Customers.Customer ref 11 schema

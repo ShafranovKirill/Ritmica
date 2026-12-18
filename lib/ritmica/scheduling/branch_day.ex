@@ -2,7 +2,8 @@ defmodule Ritmica.Scheduling.BranchDay do
   @moduledoc "Individual visits for the branch administrator's current working day."
   import Ecto.Query
 
-  alias Ritmica.{Access, Repo, Reports}
+  alias Ritmica.{Access, Repo, VisitFacts}
+  alias Ritmica.Scheduling.ReportFacts
   alias Ritmica.Scheduling.Directory.{Performer, Service}
   alias Ritmica.Customers.Customer
   alias Ritmica.Scheduling.Calendar
@@ -18,8 +19,8 @@ defmodule Ritmica.Scheduling.BranchDay do
 
         visits =
           branch
-          |> Reports.cohort(left, right)
-          |> Reports.counted()
+          |> ReportFacts.cohort(left, right)
+          |> VisitFacts.counted()
           |> where([b], is_nil(b.session_id) and b.status != :cancelled)
 
         {:ok, read_block(block, visits, now)}

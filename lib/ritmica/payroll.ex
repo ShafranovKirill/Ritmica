@@ -3,7 +3,7 @@ defmodule Ritmica.Payroll do
   use Ecto.Schema
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, TextValidation, Reports, Repo}
+  alias Ritmica.{Access, Audit, TextValidation, ReportMetrics, Repo}
   alias Ritmica.Catalog.Performer
   alias Ritmica.Payroll.Rule
 
@@ -45,7 +45,7 @@ defmodule Ritmica.Payroll do
       :manage,
       :reports_and_payroll,
       fn member ->
-        with {:ok, _} <- Reports.validate_period(start, stop),
+        with {:ok, _} <- ReportMetrics.validate_period(start, stop),
              {:ok, branch} <- Access.branch(member, branch_id),
              {:ok, performer} <- performer(org, branch.id, performer_id),
              {:ok, rule} <- applicable_rule(org, rule_id, start, stop),
@@ -182,7 +182,7 @@ defmodule Ritmica.Payroll do
 
   def history(actor, org, branch_id, %Date{} = start, %Date{} = stop, options) do
     Access.run_in_block(actor, org, :manage, :reports_and_payroll, fn member ->
-      with {:ok, _} <- Reports.validate_period(start, stop),
+      with {:ok, _} <- ReportMetrics.validate_period(start, stop),
            {:ok, branch} <- Access.branch(member, branch_id) do
         query =
           from(s in __MODULE__,
