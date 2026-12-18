@@ -1,3 +1,13 @@
+# Афина · этап 2 из 12 принят
+
+18.12.2026 · `codex/athena-modularity`, результат `e6afe57c94e99c43770aeb11d081c398c6c8dd23`, вход `31d0913`. [Отчёт и ревью](development/modularity/02-report.md) · [Команды](.agents/architecture.md) · [Очередь](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc).
+
+2.1–2.3 выполнены. 505 модулей, 17 областей, 1 632 адресных исключения. Чистая сборка графа, шесть проб и устаревшие исключения, строгая компиляция, формат, матрица, 9/9 тестов ritmica_test, xref до и после, локальная проверка Backend required и diff. Временная копия для Boundary, Credo и Dialyzer. В CI новых пакетов нет. Локально при ошибке загрузки Vix помог VIX_COMPILATION_MODE=PLATFORM_PROVIDED_LIBVIPS. Удалённый CI не запускался.
+
+Открытых вопросов по этапу нет. Кирилл разрешил выполнять оставшиеся этапы без повторных согласований в рамках очереди. Сохранять ограничение на main, публикацию и деплой. Далее 3.1 — проверить путь image → required → publish → promote. Сохранить новое обязательное задание boundaries. При ошибке fetch служебные ссылки не удалять.
+
+---
+
 # Афина · этап 1 из 12 принят
 
 18.12.2026 · `codex/athena-modularity`, база `50ca414`, результат `f94c1477f4403d4779b951b5c60e4577350db044`. [Отчёт и ревью](development/modularity/01-report.md) · [Индекс](.agents/00-index.md) · [Очередь](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc).
