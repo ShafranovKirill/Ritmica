@@ -1,5 +1,6 @@
 defmodule RitmicaWeb.DayOverviewLive do
   @moduledoc false
+  import RitmicaWeb.DayOverviewNavigation
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
@@ -7,16 +8,11 @@ defmodule RitmicaWeb.DayOverviewLive do
 
   alias Ritmica.{Organizations, Scheduling, Waitlist}
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias RitmicaWeb.{GroupsLive, OperationsLive}
+  alias RitmicaWeb.{GroupNavigation, OperationsNavigation}
 
   require Logger
 
   @preview_size 6
-
-  def available?(%{role: role}), do: role in [:owner, :admin]
-  def available?(_), do: false
-
-  def path(org, branch), do: "/panel/companies/#{org}/locations/#{branch}/day-overview"
 
   @impl true
   def mount(_, _, socket), do: {:ok, assign(socket, scope: nil, blocks: %{}, tick: nil)}
@@ -103,8 +99,8 @@ defmodule RitmicaWeb.DayOverviewLive do
     [:metrics, :visits, :groups, :waitlist]
     |> Enum.filter(fn
       key when key in [:metrics, :visits] -> true
-      :groups -> GroupsLive.enabled?(org)
-      :waitlist -> OperationsLive.waitlist_available?(org)
+      :groups -> GroupNavigation.enabled?(org)
+      :waitlist -> OperationsNavigation.waitlist_available?(org)
     end)
   end
 

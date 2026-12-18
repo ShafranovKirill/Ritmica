@@ -7,7 +7,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   import RitmicaWeb.ReportWorkspace, only: [target: 2, period_link: 1, money: 2]
 
   alias Ritmica.Reports
-  alias RitmicaWeb.{FinanceLive, GroupsLive, JournalPaths, TableLinks}
+  alias RitmicaWeb.{FinanceLive, GroupNavigation, JournalPaths, TableLinks}
 
   defp localized_metrics(),
     do: [
@@ -550,7 +550,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
               <.link
                 :if={:group_classes in @data.org.enabled_blocks && TableLinks.working?(@data.org,branch.id)}
                 navigate={
-                  GroupsLive.from_journal(@data.org.id, branch.id, row.id, %{
+                  GroupNavigation.from_journal(@data.org.id, branch.id, row.id, %{
                     "day" => DateTime.shift_zone!(row.starts_at, branch.time_zone) |> DateTime.to_date()
                   })
                 }

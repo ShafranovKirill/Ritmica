@@ -15,7 +15,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
   import Ritmica.WorkplaceFixtures
   alias Ritmica.{Bookings, Customers, Notes, Organizations, Passes, QueryProbe}
   alias Ritmica.Payments.Pass
-  alias RitmicaWeb.{OperationsLive, FinanceLive}
+  alias RitmicaWeb.{OperationsNavigation, FinanceLive}
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
@@ -199,7 +199,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
              Waitlist.overview_page(a, o, b, "date", 3, last)
 
     assert {:error, _} = Waitlist.overview_page(admin.id, o, east.id, "date", 1, last)
-    path = OperationsLive.path(o, :clients, b, %{"q" => "Repeat", "sort" => "name"})
+    path = OperationsNavigation.path(o, :clients, b, %{"q" => "Repeat", "sort" => "name"})
     conn = staff_conn(s.owner, "list-navigation@example.test")
     {:ok, v, _} = live(conn, path)
     render_click(element(v, "#customer-pages-nav-next"))
@@ -453,7 +453,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
 
     views =
       for path <- [
-            OperationsLive.path(s.org.id, :clients, s.branch.id),
+            OperationsNavigation.path(s.org.id, :clients, s.branch.id),
             RitmicaWeb.StudioLive.path(s.org.id, "services", s.branch.id)
           ] do
         {:ok, v, _} = live(conn, path)
@@ -468,7 +468,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
       end
 
     card =
-      OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{
         "client" => s.customer.id,
         "tab" => "edit"
       })
@@ -499,7 +499,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     conn = staff_conn(actor, "cached-card@example.test")
 
     card =
-      OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{
         "q" => "Client",
         "client" => s.customer.id
       })
@@ -652,7 +652,7 @@ defmodule Ritmica.ArchitecturePerformanceTest do
     org = s.org.id
     b = s.branch.id
     id = s.customer.id
-    clients = OperationsLive.path(org, :clients, b)
+    clients = OperationsNavigation.path(org, :clients, b)
     card = clients <> "&client=#{id}"
     conn = QueryProbe.measure(:http, fn -> get(s.conn, clients) end)
     {:ok, v, _} = QueryProbe.measure(:connect, fn -> live(conn) end)

@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.TableLinks do
   @moduledoc false
   use Phoenix.Component
-  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive}
+  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsNavigation}
 
   # Summary rows may belong to a branch outside the working assignment.
   def working?(%{working_branches: branches}, id), do: Enum.any?(branches, &(&1.id == id))
@@ -71,7 +71,7 @@ defmodule RitmicaWeb.TableLinks do
   defp route(org, b, :customer, id, p) do
     if Ritmica.Permissions.available?(org, :customers),
       do:
-        OperationsLive.path(
+        OperationsNavigation.path(
           org.id,
           :clients,
           b,
@@ -98,11 +98,11 @@ defmodule RitmicaWeb.TableLinks do
   defp route(org, b, type, id, p) when type in [:session, :series] do
     kind = if p["record_kind"] == "personal", do: :personal, else: :group
 
-    if RitmicaWeb.GroupsLive.available?(org, kind) do
+    if RitmicaWeb.GroupNavigation.available?(org, kind) do
       params =
         if type == :session, do: %{"record" => id, "record_kind" => kind}, else: %{"series" => id}
 
-      RitmicaWeb.GroupsLive.path(
+      RitmicaWeb.GroupNavigation.path(
         org.id,
         b,
         Map.merge(Map.take(p, ~w(day series schedule_page)), params),

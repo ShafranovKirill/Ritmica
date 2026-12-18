@@ -21,7 +21,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     token = Plug.Conn.get_session(conn, "workplace_staff")
 
     path =
-      RitmicaWeb.OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+      RitmicaWeb.OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{
         "client" => s.customer.id,
         "tab" => "edit"
       })
@@ -55,7 +55,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   test "branch reassignment clears both tabs and a revoked role cannot replay a saved command" do
     alias Ritmica.Customers
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
     s = studio("tabs-access")
     second = add_branch(s)
     other = studio("tabs-foreign")
@@ -72,13 +72,13 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, ^created} = create.()
 
     path =
-      OperationsLive.path(s.org.id, :clients, s.branch.id, %{
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{
         "client" => s.customer.id,
         "tab" => "edit"
       })
 
     {:ok, editor, _} = live(conn, path)
-    {:ok, list, _} = live(conn, OperationsLive.path(s.org.id, :clients, s.branch.id))
+    {:ok, list, _} = live(conn, OperationsNavigation.path(s.org.id, :clients, s.branch.id))
     assert has_element?(editor, "#customer-editor")
     assert render(list) =~ created.name
     {:ok, _} = Identity.update_member_access(s.owner.id, s.org.id, member.id, [second.id], %{})
@@ -95,7 +95,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              Workplace.authenticate(Plug.Conn.get_session(conn, "workplace_staff"), "staff")
 
     assert {:ok, _, html} =
-             live(conn, OperationsLive.path(other.org.id, :clients, other.branch.id))
+             live(conn, OperationsNavigation.path(other.org.id, :clients, other.branch.id))
 
     refute html =~ created.name
   end
@@ -787,7 +787,7 @@ defmodule Ritmica.WorkplaceAccessTest do
   end
 
   test "the sidebar keeps authorized destinations and the selected branch across workspaces" do
-    alias RitmicaWeb.{GroupsLive, OperationsLive, StudioLive}
+    alias RitmicaWeb.{GroupNavigation, OperationsNavigation, StudioLive}
 
     s = studio("shared-navigation")
 
@@ -802,9 +802,9 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
 
     journal = "/panel/companies/#{s.org.id}/locations/#{branch.id}/journal"
-    clients = OperationsLive.path(s.org.id, :clients, branch.id)
+    clients = OperationsNavigation.path(s.org.id, :clients, branch.id)
     settings = StudioLive.path(s.org.id, :settings_index, branch.id)
-    groups = GroupsLive.path(s.org.id, branch.id)
+    groups = GroupNavigation.path(s.org.id, branch.id)
     conn = staff_conn(s.owner, "owner-navigation@example.test")
 
     for path <- [journal, clients, settings, groups] do

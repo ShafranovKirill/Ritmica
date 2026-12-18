@@ -245,7 +245,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     {:ok, from_series, _} = live(conn, visit_path)
 
     return_path =
-      RitmicaWeb.GroupsLive.session_path(s.org.id, s.branch.id, slot.id, origin, :personal)
+      RitmicaWeb.GroupNavigation.session_path(s.org.id, s.branch.id, slot.id, origin, :personal)
 
     assert has_element?(from_series, "#visit-sheet [data-close-visit][href='#{return_path}']")
   end

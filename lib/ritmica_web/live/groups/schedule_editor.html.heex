@@ -192,7 +192,7 @@
         {gettext("Подходящих дат: %{count} из %{total}", count: Enum.count(@space_preview, &is_nil(&1.error)), total: length(@space_preview))}
       </p>
       <div :for={row <- @space_preview} class="admin-stack">
-        <p>{GroupsLive.Workspace.local(row.starts_at, @branch)}</p>
+        <p>{RitmicaWeb.GroupsLive.Workspace.local(row.starts_at, @branch)}</p>
         <RitmicaWeb.SpaceField.field id={"schedule-space-#{row.occurrence_key}"}
           name={"space_overrides[#{row.occurrence_key}]"}
           value={Map.get(@space_overrides, row.occurrence_key, row.space_id)}

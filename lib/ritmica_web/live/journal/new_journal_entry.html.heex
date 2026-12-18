@@ -56,7 +56,7 @@
               exclude_bookings={if @context.visit, do: [@context.visit.id], else: []}
               error={if @error_field == "space_id", do: @error}
             />
-            <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupsLive.can_schedule?(@context.organization)}
+            <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupNavigation.can_schedule?(@context.organization)}
               class="work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">

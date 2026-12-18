@@ -6,7 +6,7 @@ defmodule RitmicaWeb.WaitlistPanel do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
   import RitmicaWeb.OperationsLive.DeliveryRegistry, only: [state: 1]
   alias Ritmica.{Permissions, Waitlist}
-  alias RitmicaWeb.{AdminFields, CustomerPicker, JournalPaths, OperationsLive}
+  alias RitmicaWeb.{AdminFields, CustomerPicker, JournalPaths, OperationsNavigation}
   alias RitmicaWeb.OperationsLive.Availability
 
   @impl true
@@ -35,12 +35,12 @@ defmodule RitmicaWeb.WaitlistPanel do
     %{org: org, branch: branch, actor: actor, params: params} = socket.assigns
     scope = %{org: org, branch: branch, section: :waitlist}
 
-    case OperationsLive.waitlist_data(actor, scope, params) do
+    case RitmicaWeb.WaitlistData.load(actor, scope, params) do
       {:ok, details} ->
         assign(socket, data: Map.merge(scope, details))
 
       {:error, reason} ->
-        assign(socket, data: nil, notice: OperationsLive.message(reason))
+        assign(socket, data: nil, notice: RitmicaWeb.OperationMessages.message(reason))
     end
   end
 
@@ -143,7 +143,7 @@ defmodule RitmicaWeb.WaitlistPanel do
         |> assign(
           draft: attrs,
           errors: AdminFields.errors(error),
-          notice: OperationsLive.message(reason)
+          notice: RitmicaWeb.OperationMessages.message(reason)
         )
         |> push_event("editor:invalid", %{id: "wait-entry-form"})
     end
@@ -167,7 +167,7 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   defp panel_path(%{journal: nil, org: org, branch: branch}, params),
     do:
-      OperationsLive.path(
+      OperationsNavigation.path(
         org.id,
         :waitlist,
         branch.id,

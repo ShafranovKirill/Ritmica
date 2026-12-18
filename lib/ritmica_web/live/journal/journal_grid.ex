@@ -4,7 +4,7 @@ defmodule RitmicaWeb.JournalGrid do
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.JournalComponents
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
 
   attr(:windows_mode, :boolean, required: true)
   attr(:organization, :map, required: true)
@@ -275,7 +275,7 @@ defmodule RitmicaWeb.JournalGrid do
         {gettext("Запись")}
       </SaladUI.Button.button>
       <SaladUI.Button.button
-        :if={!@personal_scope && GroupsLive.can_schedule?(@organization)}
+        :if={!@personal_scope && GroupNavigation.can_schedule?(@organization)}
         id="journal-slot-new-group"
         type="button"
         variant="outline"
@@ -285,7 +285,7 @@ defmodule RitmicaWeb.JournalGrid do
         {gettext("Групповое занятие")}
       </SaladUI.Button.button>
       <SaladUI.Button.button
-        :if={GroupsLive.can_create_schedule?(@organization, :personal)}
+        :if={GroupNavigation.can_create_schedule?(@organization, :personal)}
         id="journal-slot-new-personal"
         type="button"
         variant="outline"

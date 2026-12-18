@@ -4,7 +4,7 @@ defmodule RitmicaWeb.JournalWindows do
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.JournalComponents
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
-  alias RitmicaWeb.OperationsLive
+  alias RitmicaWeb.OperationsNavigation
 
   attr(:windows_mode, :boolean, required: true)
   attr(:own_availability, :boolean, required: true)
@@ -273,7 +273,7 @@ defmodule RitmicaWeb.JournalWindows do
       :if={
         @windows_mode && !@window_selecting && @active_performers != [] &&
           (Ritmica.WindowAccess.can_edit?(@organization) ||
-             (RitmicaWeb.GroupsLive.enabled?(@organization) &&
+             (RitmicaWeb.GroupNavigation.enabled?(@organization) &&
                 Ritmica.WindowAccess.can_place_groups?(@organization)))
       }
       class="window-create"
@@ -317,7 +317,7 @@ defmodule RitmicaWeb.JournalWindows do
         </.link>
         <.link
           :if={
-            Ritmica.WindowAccess.calculated?(@organization) && RitmicaWeb.GroupsLive.enabled?(@organization) &&
+            Ritmica.WindowAccess.calculated?(@organization) && RitmicaWeb.GroupNavigation.enabled?(@organization) &&
               Ritmica.WindowAccess.can_place_groups?(@organization)
           }
           class="journal-action"
@@ -391,9 +391,9 @@ defmodule RitmicaWeb.JournalWindows do
   def summary(assigns) do
     ~H"""
     <.link
-      :if={@windows_mode && OperationsLive.window_post_available?(@organization)}
+      :if={@windows_mode && OperationsNavigation.window_post_available?(@organization)}
       navigate={
-        OperationsLive.path(@organization.id, :waitlist, @branch.id, %{"journal" => URI.encode_query(@query)})
+        OperationsNavigation.path(@organization.id, :waitlist, @branch.id, %{"journal" => URI.encode_query(@query)})
       }
       class="work-inline-link"
     >

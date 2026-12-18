@@ -479,7 +479,7 @@ defmodule Ritmica.JournalLiveTest do
     assert {:ok, available, _} =
              live(
                conn,
-               RitmicaWeb.OperationsLive.from_journal(
+               RitmicaWeb.OperationsNavigation.from_journal(
                  s.org.id,
                  :windows,
                  s.branch,

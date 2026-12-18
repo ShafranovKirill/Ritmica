@@ -7,7 +7,7 @@ defmodule RitmicaWeb.GrowthLive do
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, options: 1, booking_price: 2]
   alias Ritmica.{Campaigns, CRM, Notifications}
-  alias RitmicaWeb.{AdminFields, OperationsLive}
+  alias RitmicaWeb.AdminFields
   alias RitmicaWeb.OperationsLive.CustomerCard
   alias RitmicaWeb.GrowthLive.CustomerOverlay
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
@@ -153,7 +153,7 @@ defmodule RitmicaWeb.GrowthLive do
         {:noreply,
          socket
          |> assign(
-           card_feedback: OperationsLive.message(reason),
+           card_feedback: RitmicaWeb.OperationMessages.message(reason),
            card_errors: AdminFields.errors(error),
            draft: params
          )
@@ -211,12 +211,15 @@ defmodule RitmicaWeb.GrowthLive do
     %{actor: actor, data: data, card_params: card, visit_trail: trail} = socket.assigns
 
     case CustomerOverlay.load(actor, data, card, trail) do
-      {:ok, customer} -> assign(socket, customer: customer)
-      {:error, reason} -> assign(socket, customer: nil, error: OperationsLive.message(reason))
+      {:ok, customer} ->
+        assign(socket, customer: customer)
+
+      {:error, reason} ->
+        assign(socket, customer: nil, error: RitmicaWeb.OperationMessages.message(reason))
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket, customer: nil, error: OperationsLive.message(:offline))
+      assign(socket, customer: nil, error: RitmicaWeb.OperationMessages.message(:offline))
   end
 
   defp command("filters", values, %{section: :segments, selected: %{id: id}} = data, socket) do

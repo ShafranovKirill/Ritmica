@@ -4,7 +4,7 @@ defmodule RitmicaWeb.JournalHeader do
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.JournalComponents
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
-  alias RitmicaWeb.OperationsLive
+  alias RitmicaWeb.OperationsNavigation
 
   slot(:actions, required: true)
   slot(:tools, required: true)
@@ -244,7 +244,7 @@ defmodule RitmicaWeb.JournalHeader do
           }
           class="journal-preference-footer journal-preference-list"
         >
-          <.link navigate={OperationsLive.path(@organization.id, :visit_exchange, @branch.id, @query)}>
+          <.link navigate={OperationsNavigation.path(@organization.id, :visit_exchange, @branch.id, @query)}>
             <.journal_icon name="clipboard-list" /> {gettext("Обмен с Excel")}
           </.link>
         </div>
@@ -348,8 +348,8 @@ defmodule RitmicaWeb.JournalHeader do
 
   def more(assigns) do
     ~H"""
-    <% waitlist = !@windows_mode && OperationsLive.waitlist_available?(@organization) %>
-    <% window_post = OperationsLive.window_post_available?(@organization) %>
+    <% waitlist = !@windows_mode && OperationsNavigation.waitlist_available?(@organization) %>
+    <% window_post = OperationsNavigation.window_post_available?(@organization) %>
     <%= if waitlist || window_post do %>
       <SaladUI.Button.button
         id="journal-more"

@@ -3,7 +3,7 @@ defmodule RitmicaWeb.LoyaltyLive do
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.Organizations
-  alias RitmicaWeb.{FinanceLive, GrowthLive, OperationsLive, WorkplaceScope}
+  alias RitmicaWeb.{FinanceLive, GrowthLive, OperationsNavigation, WorkplaceScope}
 
   def available?(%{role: role, enabled_blocks: blocks}) do
     role in [:owner, :admin] and Enum.any?(blocks, &(&1 in [:crm, :passes_and_gift_cards]))

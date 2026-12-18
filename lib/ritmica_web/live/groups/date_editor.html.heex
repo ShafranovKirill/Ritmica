@@ -160,7 +160,7 @@
           </SaladUI.Button.button>
           <.link
             :if={@data.page == :create}
-            patch={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}
+            patch={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}
             class="work-button work-outline"
           >
             {gettext("Отмена")}

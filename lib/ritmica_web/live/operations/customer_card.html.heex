@@ -1,7 +1,7 @@
 <% %{org: org, branch: branch, client: client} = @data %>
 <% current = client_tab(@params,org) %>
 <% base = Map.put(@list_params,"client",client.id) %>
-<% route = @route || fn query -> OperationsLive.path(org.id,:clients,branch.id,query) end %>
+<% route = @route || fn query -> OperationsNavigation.path(org.id,:clients,branch.id,query) end %>
 <% path = fn tab -> route.(Map.put(base,"tab",tab)) end %>
 <% close = route.(if @route, do: %{}, else: @list_params) %>
 <% trail = RitmicaWeb.EntityTrail.push(@actor,org.id,route.(Map.put(@params,"client",client.id)),@params) %>

@@ -7,7 +7,7 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
   import RitmicaWeb.OperationsLive.AuditCatalog
   alias Ritmica.Audit
-  alias RitmicaWeb.OperationsLive
+  alias RitmicaWeb.OperationsNavigation
 
   embed_templates("audit_registry.html")
 
@@ -178,7 +178,7 @@ defmodule RitmicaWeb.OperationsLive.AuditRegistry do
     end
   end
 
-  defp path(org, branch, params), do: OperationsLive.path(org, :audit, branch, params)
+  defp path(org, branch, params), do: OperationsNavigation.path(org, :audit, branch, params)
 
   defp next_cursor(%{next: {date, source, id}}),
     do: %{"before" => "#{DateTime.to_unix(date, :microsecond)}:#{source}:#{id}"}

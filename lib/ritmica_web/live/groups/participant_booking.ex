@@ -5,7 +5,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantBooking do
   alias Ritmica.Permissions
   alias Ritmica.Workplace
   import RitmicaWeb.GroupsLive.Workspace, only: [refresh: 1, message: 1]
-  import RitmicaWeb.GroupsLive, only: [manager?: 1]
+  import RitmicaWeb.GroupNavigation, only: [manager?: 1]
 
   def can_add_client?(data) do
     %{details: details, org: org} = data

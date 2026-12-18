@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Permissions}
-  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsLive, ReportWorkspace}
+  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsNavigation, ReportWorkspace}
   alias RitmicaWeb.WorkplaceSidebar.SidebarSections
 
   def entry_path(actor, organizations) do
@@ -30,7 +30,7 @@ defmodule RitmicaWeb.WorkplaceScope do
             NetworkWorkspace.path(id, section, nil)
 
           {:ok, %{next: :preview_booking}} ->
-            RitmicaWeb.PublicationLive.path(id)
+            RitmicaWeb.PublicationNavigation.path(id)
 
           _ ->
             owner_entry_path(actor, org)
@@ -95,7 +95,7 @@ defmodule RitmicaWeb.WorkplaceScope do
         ReportWorkspace.path(org.id, :personal_stats, branch_id)
 
       Permissions.available?(org, :customers) ->
-        OperationsLive.path(org.id, :clients, branch_id)
+        OperationsNavigation.path(org.id, :clients, branch_id)
 
       true ->
         other_branch_entry_path(org, branch_id)

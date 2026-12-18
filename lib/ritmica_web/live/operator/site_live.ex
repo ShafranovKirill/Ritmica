@@ -19,7 +19,7 @@ defmodule RitmicaWeb.SiteLive do
        )}
 
   @impl true
-  def handle_params(%{"id" => raw} = params, _, socket) do
+  def handle_params(%{"org" => raw} = params, _, socket) do
     {:noreply,
      socket
      |> assign(
@@ -177,7 +177,7 @@ defmodule RitmicaWeb.SiteLive do
   defp load(actor, id, form_id) do
     with true <- is_integer(id),
          {:ok, member, org} <- Publication.review_organization(actor, id),
-         true <- RitmicaWeb.PublicationLive.enabled?(org),
+         true <- RitmicaWeb.PublicationNavigation.enabled?(org),
          {:ok, forms} <- Publication.list_forms(actor, id),
          {:ok, versions} <- Publication.versions(actor, id, form_id),
          {:ok, catalog} <- Publication.preview_catalog(actor, id) do

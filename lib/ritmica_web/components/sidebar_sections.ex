@@ -1,14 +1,14 @@
 defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
-  alias RitmicaWeb.DayOverviewLive
+  alias RitmicaWeb.DayOverviewNavigation
   alias RitmicaWeb.FinanceLive
   alias RitmicaWeb.ServiceNavigation
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
   alias RitmicaWeb.GrowthLive
   alias RitmicaWeb.NetworkWorkspace
-  alias RitmicaWeb.OperationsLive
-  alias RitmicaWeb.PublicationLive
+  alias RitmicaWeb.OperationsNavigation
+  alias RitmicaWeb.PublicationNavigation
   alias RitmicaWeb.ReportWorkspace
   alias RitmicaWeb.StudioLive
 
@@ -34,8 +34,8 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     journal_title = gettext("Расписание")
 
     operations =
-      Enum.map(OperationsLive.sections(org), fn {key, name} ->
-        {key, name, OperationsLive.path(org.id, key, bid)}
+      Enum.map(OperationsNavigation.sections(org), fn {key, name} ->
+        {key, name, OperationsNavigation.path(org.id, key, bid)}
       end)
 
     settings =
@@ -68,14 +68,14 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       )
 
     analytics_links =
-      if branch && DayOverviewLive.available?(org),
+      if branch && DayOverviewNavigation.available?(org),
         do: [
-          {:day_overview, gettext("Обзор дня"), DayOverviewLive.path(org.id, bid)}
+          {:day_overview, gettext("Обзор дня"), DayOverviewNavigation.path(org.id, bid)}
           | analytics_links
         ],
         else: analytics_links
 
-    pro_schedule = branch && GroupsLive.pro_schedule?(org)
+    pro_schedule = branch && GroupNavigation.pro_schedule?(org)
 
     work_schedule =
       if branch && (org.role in [:owner, :admin] || own_only) do
@@ -90,15 +90,15 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     schedule_links =
       if pro_schedule do
         groups =
-          if GroupsLive.enabled?(org) && GroupsLive.manager?(org),
-            do: [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, bid)}],
+          if GroupNavigation.enabled?(org) && GroupNavigation.manager?(org),
+            do: [{:groups, gettext("Групповые занятия"), GroupNavigation.path(org.id, bid)}],
             else: []
 
         [{:journal, gettext("Журнал записей"), journal(org, branch)}] ++
           groups ++
           [
             {:personal_schedule, gettext("Персональные занятия"),
-             RitmicaWeb.JournalPaths.personal_path(org.id, bid)}
+             RitmicaWeb.GroupNavigation.path(org.id, bid, %{}, :personal)}
           ] ++
           work_schedule
       else
@@ -256,8 +256,8 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   defp sales_channels(org, branch) do
     booking =
       cond do
-        PublicationLive.enabled?(org) ->
-          [{:publication, gettext("Онлайн-запись"), PublicationLive.path(org.id, branch)}]
+        PublicationNavigation.enabled?(org) ->
+          [{:publication, gettext("Онлайн-запись"), PublicationNavigation.path(org.id, branch)}]
 
         org.role == :owner ->
           [{:publication, gettext("Онлайн-запись"), StudioLive.availability_path(org.id, branch)}]

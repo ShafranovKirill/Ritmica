@@ -94,12 +94,10 @@ defmodule RitmicaWeb.WorkplaceAuth do
   defp switch_topic(params, _, socket) do
     previous = socket.assigns[:work_blocks_topic]
 
-    raw = if socket.view == RitmicaWeb.SiteLive, do: params["id"], else: params["org"]
-
     topic =
-      case RitmicaWeb.WorkplaceScope.id_param(raw) do
-        {:ok, id} -> Workplace.blocks_topic(id)
-        _ -> nil
+      case RitmicaWeb.AdminFields.id(params["org"]) do
+        nil -> nil
+        id -> Workplace.blocks_topic(id)
       end
 
     if topic != previous do

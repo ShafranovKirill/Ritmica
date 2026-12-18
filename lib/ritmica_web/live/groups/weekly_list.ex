@@ -6,7 +6,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
   import RitmicaWeb.GroupsLive.Workspace, only: [local: 2]
 
   alias Phoenix.LiveView.JS
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
 
   embed_templates("weekly_list.html")
   embed_templates("schedules.html")
@@ -17,7 +17,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
 
     ~H"""
       <.link :if={!@multiple && @guest} id={"schedule-visit-#{@guest.id}"}
-        patch={RitmicaWeb.ScheduleDrawer.path(GroupsLive.drawer_base(@data, %{}), :visit, @guest.id)}
+        patch={RitmicaWeb.ScheduleDrawer.path(GroupNavigation.drawer_base(@data, %{}), :visit, @guest.id)}
         class="work-inline-link" title={gettext("К записи")}>{@guest.name}</.link>
       <span :if={@multiple}>{gettext("Несколько клиентов")}</span>
       <span :if={!@guest} class="personal-schedule-available">{gettext("Свободно")}</span>
@@ -84,7 +84,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
   end
 
   defp schedule_history_path(data, id) do
-    RitmicaWeb.OperationsLive.path(data.org.id, :audit, data.branch.id, %{
+    RitmicaWeb.OperationsNavigation.path(data.org.id, :audit, data.branch.id, %{
       "subject_type" => "class_series",
       "subject" => id,
       "all_dates" => "1"
@@ -92,7 +92,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
   end
 
   defp schedule_action_path(data, id, "edit"),
-    do: GroupsLive.series_path(data, id, %{"series_section" => "settings"})
+    do: GroupNavigation.series_path(data, id, %{"series_section" => "settings"})
 
   defp schedule_action_path(data, id, action) do
     params =
@@ -100,7 +100,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
         do: %{"delete" => id, "day" => data.day},
         else: %{"schedule" => action, "source" => id, "day" => data.day}
 
-    GroupsLive.schedule_path(data, params)
+    GroupNavigation.schedule_path(data, params)
   end
 
   attr(:data, :map, required: true)

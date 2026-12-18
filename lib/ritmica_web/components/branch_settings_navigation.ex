@@ -2,7 +2,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
 
-  alias RitmicaWeb.{GrowthLive, NetworkWorkspace, OperationsLive, StoresLive, StudioLive}
+  alias RitmicaWeb.{GrowthLive, NetworkWorkspace, OperationsNavigation, StoresLive, StudioLive}
 
   def groups(org, bid) do
     network = fn section -> NetworkWorkspace.path(org.id, section, bid) end
@@ -50,8 +50,8 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
        ]},
       {gettext("Служебное"), "clipboard-list",
        [
-         {:audit, gettext("История изменений"), OperationsLive.path(org.id, :audit, bid),
-          Keyword.has_key?(OperationsLive.sections(org), :audit)}
+         {:audit, gettext("История изменений"), OperationsNavigation.path(org.id, :audit, bid),
+          Keyword.has_key?(OperationsNavigation.sections(org), :audit)}
        ]}
     ]
     |> Enum.flat_map(fn {title, icon, entries} ->

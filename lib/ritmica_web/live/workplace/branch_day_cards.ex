@@ -2,7 +2,7 @@ defmodule RitmicaWeb.BranchDayCards do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
 
-  alias RitmicaWeb.{GroupsLive, JournalPaths, OperationsLive, TableLinks}
+  alias RitmicaWeb.{GroupNavigation, JournalPaths, OperationsNavigation, TableLinks}
 
   attr(:widget, :string, required: true)
   attr(:blocks, :map, required: true)
@@ -76,7 +76,7 @@ defmodule RitmicaWeb.BranchDayCards do
       <thead><tr><th scope="col">{gettext("Время")}</th><th scope="col">{gettext("Занятие")}</th><th scope="col">{gettext("Тренер")}</th><th scope="col">{gettext("Занято мест")}</th></tr></thead>
       <tbody><tr :for={row <- @rows}>
         <td><time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></td>
-        <td><.link navigate={GroupsLive.session_path(@scope.org.id, @scope.branch.id, row.id, %{"day" => @scope.day, "from" => "day-overview"})} class="table-entity-link">{row.course}</.link> <span class="work-row-service">{row.room || gettext("Не указано")}</span></td>
+        <td><.link navigate={GroupNavigation.session_path(@scope.org.id, @scope.branch.id, row.id, %{"day" => @scope.day, "from" => "day-overview"})} class="table-entity-link">{row.course}</.link> <span class="work-row-service">{row.room || gettext("Не указано")}</span></td>
         <td data-label={gettext("Тренер")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.trainer_id} label={row.trainer} /></td>
         <td data-label={gettext("Занято мест")}>{row.booked} / {row.capacity}</td>
       </tr></tbody>
@@ -91,7 +91,7 @@ defmodule RitmicaWeb.BranchDayCards do
       <thead><tr><th scope="col">{gettext("Доступное время")}</th><th scope="col">{gettext("Заявка клиента")}</th><th scope="col">{gettext("Услуга")}</th><th scope="col">{gettext("Специалист")}</th></tr></thead>
       <tbody><tr :for={row <- @rows}>
         <td><time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></td>
-        <td><.link navigate={OperationsLive.path(@scope.org.id, :waitlist, @scope.branch.id, %{"entry" => row.id, "day" => @scope.day})} class="table-entity-link">{row.customer}</.link></td>
+        <td><.link navigate={OperationsNavigation.path(@scope.org.id, :waitlist, @scope.branch.id, %{"entry" => row.id, "day" => @scope.day})} class="table-entity-link">{row.customer}</.link></td>
         <td data-label={gettext("Услуга")}><TableLinks.entity kind={:service} org={@scope.org} branch={@scope.branch.id} id={row.service_id} label={row.service} /></td><td data-label={gettext("Специалист")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.performer_id} label={row.performer_name} /></td>
       </tr></tbody>
     </table>

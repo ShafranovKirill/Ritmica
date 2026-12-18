@@ -124,7 +124,7 @@ defmodule RitmicaWeb.WindowEditor do
 
   defp choose_type?(a) do
     WindowAccess.can_open?(a.org) && a.params["kind"] != "closed" &&
-      RitmicaWeb.GroupsLive.enabled?(a.org) &&
+      RitmicaWeb.GroupNavigation.enabled?(a.org) &&
       WindowAccess.can_place_groups?(a.org) && is_nil(a.params["group_series"]) &&
       !Enum.any?(a.selection, & &1[:source_id])
   end

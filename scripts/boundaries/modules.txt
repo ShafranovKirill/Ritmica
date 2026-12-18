@@ -615,3 +615,10 @@ Web RitmicaWeb.WorkplaceScope - -
 Web RitmicaWeb.WorkplaceSidebar - -
 Web RitmicaWeb.WorkplaceSidebar.ActiveSection - -
 Web RitmicaWeb.WorkplaceSidebar.SidebarSections - -
+Web RitmicaWeb.GroupNavigation - -
+Web RitmicaWeb.OperationsNavigation - -
+Web RitmicaWeb.OperationMessages - -
+Web RitmicaWeb.WaitlistData - -
+Web RitmicaWeb.CustomerReturn - -
+Web RitmicaWeb.DayOverviewNavigation - -
+Web RitmicaWeb.PublicationNavigation - -

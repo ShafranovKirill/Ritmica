@@ -6,7 +6,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
   alias Ritmica.{Notifications, Waitlist}
-  alias RitmicaWeb.OperationsLive
+  alias RitmicaWeb.OperationsNavigation
 
   defp localized_events(),
     do: [
@@ -175,7 +175,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     end
   end
 
-  defp path(org, branch, params), do: OperationsLive.path(org, :notifications, branch, params)
+  defp path(org, branch, params),
+    do: OperationsNavigation.path(org, :notifications, branch, params)
 
   defp channels, do: localized_channels()
   defp states, do: localized_states()

@@ -6,12 +6,13 @@ defmodule RitmicaWeb.OperationsLive do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1]
 
   alias Ritmica.{
-    Catalog,
     Customers,
     DataExchange
   }
 
-  alias Ritmica.{Organizations, Waitlist}
+  alias Ritmica.Organizations
+  import RitmicaWeb.OperationsNavigation
+  import RitmicaWeb.OperationMessages
   alias RitmicaWeb.{AdminFields, JournalPaths}
 
   alias RitmicaWeb.OperationsLive.{
@@ -23,58 +24,6 @@ defmodule RitmicaWeb.OperationsLive do
     Exchange,
     RegistryFilters
   }
-
-  defp localized_sections(),
-    do: [
-      {:clients, gettext("Клиенты")},
-      {:notifications, gettext("Уведомления")},
-      {:audit, gettext("История операций")}
-    ]
-
-  def sections(nil), do: []
-
-  def sections(org) do
-    Enum.filter(localized_sections(), fn
-      {:clients, _} ->
-        Ritmica.Permissions.available?(org, :customers)
-
-      {:notifications, _} ->
-        Ritmica.Permissions.available?(org, :notifications) and
-          (org.role == :owner or (org.role == :admin and org.manage_notifications))
-
-      {:audit, _} ->
-        org.role == :owner
-    end)
-  end
-
-  def path(org, section, branch, params \\ %{}) do
-    query = if branch, do: Map.put(params, "branch", branch), else: params
-    suffix = if section == :audit, do: "settings/service", else: "operations/#{section}"
-    base = "/panel/companies/#{org}/#{suffix}"
-    if map_size(query) == 0, do: base, else: base <> "?" <> URI.encode_query(query)
-  end
-
-  def from_journal(org, section, branch, day, today, params) do
-    journal = params |> Map.take(JournalPaths.filter_keys()) |> URI.encode_query()
-
-    query =
-      case section do
-        :waitlist ->
-          %{}
-
-        :windows ->
-          search_day = if Date.before?(day, today), do: today, else: day
-
-          params |> Map.take(~w(performer service)) |> Map.put("day", search_day)
-      end
-
-    path(org, section, branch.id, Map.put(query, "journal", journal))
-  end
-
-  def keep_journal(params, %{"journal" => journal}) when is_binary(journal),
-    do: Map.put(params, "journal", journal)
-
-  def keep_journal(params, _), do: params
 
   @impl true
   def mount(_, _, socket) do
@@ -254,24 +203,6 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp put_journal_return(data, _), do: data
 
-  def window_post_available?(org), do: waitlist_available?(org)
-
-  def waitlist_available?(org),
-    do: manager?(org) and Ritmica.Permissions.available?(org, :waitlist)
-
-  defp available_sections(org) do
-    journal_sections =
-      if waitlist_available?(org),
-        do: [waitlist: gettext("Лист ожидания"), windows: gettext("Картинка свободных окон")],
-        else: []
-
-    sections(org) ++
-      journal_sections ++
-      if manager?(org) and Ritmica.Permissions.available?(org, :exchange),
-        do: [{:visit_exchange, gettext("Обмен визитов с Excel")}],
-        else: []
-  end
-
   defp select_branch([branch | _], nil), do: {:ok, branch}
 
   defp select_branch(branches, raw) do
@@ -297,7 +228,8 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp load_section(%{section: :waitlist}, _assigns), do: {:ok, %{}}
 
-  defp load_section(%{section: :windows} = data, assigns), do: catalog(data, assigns.actor)
+  defp load_section(%{section: :windows} = data, assigns),
+    do: RitmicaWeb.WaitlistData.catalog(data, assigns.actor)
 
   defp load_section(%{section: :notifications} = data, assigns),
     do:
@@ -369,38 +301,6 @@ defmodule RitmicaWeb.OperationsLive do
     end
   end
 
-  def waitlist_data(actor, data, params) do
-    %{org: org, branch: branch} = data
-
-    with {:ok, page} <-
-           Waitlist.overview_page(
-             actor,
-             org.id,
-             branch.id,
-             params["sort"],
-             params["page"],
-             id(params["entry"])
-           ),
-         {:ok, deliveries} <-
-           Waitlist.sms_deliveries(actor, org.id, branch.id, %{
-             entry_ids: Enum.map(page.rows, & &1.id),
-             limit: Ritmica.ListPage.size()
-           }),
-         {:ok, catalog} <- catalog(data, actor) do
-      selected = page.selected
-      recipient = if selected, do: Waitlist.sms_recipient(actor, org.id, selected.id)
-
-      {:ok,
-       Map.merge(catalog, %{
-         entries: page.rows,
-         wait_page: page,
-         entry: selected,
-         recipient: recipient,
-         deliveries: Map.new(Enum.reverse(deliveries), &{&1.entry_id, &1})
-       })}
-    end
-  end
-
   defp customers(%{org: org, branch: branch}, actor, term, cursor, sort) do
     criterion = if contacts?(org) and phone_query?(term), do: :phone, else: :name
 
@@ -423,7 +323,7 @@ defmodule RitmicaWeb.OperationsLive do
       params
       |> Map.take(
         ~w(standalone network_return network_source customer_history_return from_schedule via page_ref) ++
-          CustomerCard.crm_keys()
+          RitmicaWeb.CustomerReturn.crm_keys()
       )
       |> Map.filter(fn {_, value} -> is_binary(value) end)
 
@@ -437,13 +337,6 @@ defmodule RitmicaWeb.OperationsLive do
   end
 
   defp phone_query?(term), do: Regex.match?(~r/^\+?[0-9][0-9 ().-]*$/u, term)
-
-  defp catalog(%{org: org, branch: branch}, actor) do
-    with {:ok, services} <- Catalog.branch_services(actor, org.id, branch.id),
-         {:ok, people} <- Ritmica.Scheduling.journal_performers(actor, org.id, branch.id) do
-      {:ok, %{services: services, people: people}}
-    end
-  end
 
   defp load_exchange(%{org: org, branch: branch} = data, assigns, kind) do
     if DataExchange.permitted?(assigns.actor, org.id, branch.id, kind) do
@@ -563,7 +456,6 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp contacts?(%{role: :owner}), do: true
   defp contacts?(org), do: org.view_contacts
-  defp manager?(org), do: org.role in [:admin, :owner]
 
   defp text_filter(raw, max)
        when is_binary(raw) and byte_size(raw) >= 1 and byte_size(raw) <= max do
@@ -601,14 +493,4 @@ defmodule RitmicaWeb.OperationsLive do
       _ -> "—"
     end
   end
-
-  def message(:forbidden), do: gettext("Операция недоступна для вашей роли.")
-  def message(:not_found), do: gettext("Объект недоступен.")
-  def message(:branch_missing), do: gettext("Выберите доступную локацию.")
-  def message(:offline), do: gettext("Не удалось загрузить данные. Повторите попытку.")
-
-  def message(:invalid_selection), do: gettext("Проверьте выбранные значения и диапазон дат.")
-  def message(:invalid_hours), do: gettext("Укажите целое число часов от 0 до 720.")
-  def message(%Ecto.Changeset{}), do: gettext("Проверьте выделенные поля.")
-  def message(_), do: gettext("Операцию не удалось выполнить. Повторите попытку.")
 end

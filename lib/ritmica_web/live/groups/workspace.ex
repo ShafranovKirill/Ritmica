@@ -5,7 +5,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Catalog, Organizations, ShiftCancellations}
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
 
   def refresh(%{assigns: %{actor: actor, params: params}} = socket) do
     params = Map.put(params, "schedule_filters", socket.assigns[:schedule_filters] || %{})
@@ -56,7 +56,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         true <- GroupsLive.available?(org, kind),
+         true <- GroupNavigation.available?(org, kind),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          %{} = branch <- Enum.find(branches, &(&1.id == branch_id)) do
       today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
@@ -80,7 +80,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   end
 
   def creation(actor, org, branch, kind \\ :group) do
-    with true <- GroupsLive.can_schedule?(org, kind),
+    with true <- GroupNavigation.can_schedule?(org, kind),
          {:ok, catalog} <- catalog(actor, %{org: org, branch: branch}),
          {:ok, categories} <- Catalog.branch_categories(actor, org.id, branch.id) do
       service_type = if kind == :personal, do: "individual", else: "group"
@@ -124,10 +124,10 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   end
 
   defp load_page(actor, %{org: org} = data, params) do
-    if GroupsLive.manager?(org) do
+    if GroupNavigation.manager?(org) do
       case params do
         %{"create" => "1"} ->
-          if data.kind == :group or GroupsLive.can_create_schedule?(org, :personal) do
+          if data.kind == :group or GroupNavigation.can_create_schedule?(org, :personal) do
             with {:ok, lists} <- catalog(actor, data),
                  do: {:ok, Map.merge(data, Map.put(lists, :page, :create))}
           else
@@ -157,7 +157,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   end
 
   defp load_list(actor, %{org: org, branch: branch} = data, params, group_series) do
-    if GroupsLive.pro_schedule?(org) do
+    if GroupNavigation.pro_schedule?(org) do
       day = parse_day(params["day"]) || data.today
       filters = Map.put(params["schedule_filters"] || %{}, :day, day)
 
@@ -214,7 +214,7 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   defp group_series_param(_, %{"series" => raw}), do: raw
 
   defp group_series_param(%{kind: :group, org: org}, %{"schedule" => "edit", "source" => raw}) do
-    if GroupsLive.pro_schedule?(org), do: raw
+    if GroupNavigation.pro_schedule?(org), do: raw
   end
 
   defp group_series_param(_, _), do: nil
@@ -243,8 +243,8 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
        when action in ["copy", "edit"] do
     with true <-
            if(action == "copy",
-             do: GroupsLive.can_create_schedule?(org, kind),
-             else: GroupsLive.can_schedule?(org, kind)
+             do: GroupNavigation.can_create_schedule?(org, kind),
+             else: GroupNavigation.can_schedule?(org, kind)
            ),
          source when is_integer(source) <- id(raw),
          {:ok, details} <- Ritmica.Scheduling.group_series(actor, org.id, branch.id, source, kind) do

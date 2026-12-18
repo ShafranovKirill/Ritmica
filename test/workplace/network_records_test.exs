@@ -19,7 +19,7 @@ defmodule Ritmica.NetworkRecordsTest do
   }
 
   alias Ritmica.Scheduling.{Calendar, Journal}
-  alias RitmicaWeb.{NetworkWorkspace, OperationsLive}
+  alias RitmicaWeb.{NetworkWorkspace, OperationsNavigation}
 
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
@@ -274,7 +274,7 @@ defmodule Ritmica.NetworkRecordsTest do
       refute render_submit(denied, "filter", filters) =~ s.customer.phone
       assert limited |> get(export) |> response(404)
 
-      direct = OperationsLive.path(org, :clients, second.id, %{"client" => east.id})
+      direct = OperationsNavigation.path(org, :clients, second.id, %{"client" => east.id})
       assert {:ok, _, html} = live(limited, direct)
       refute html =~ "Private East note"
       refute html =~ s.customer.phone
@@ -288,7 +288,10 @@ defmodule Ritmica.NetworkRecordsTest do
     end
 
     assert {:error, :forbidden} = Customers.search_phone(admin.id, org, s.customer.phone)
-    owner_card = OperationsLive.path(org, :clients, s.branch.id, %{"client" => s.customer.id})
+
+    owner_card =
+      OperationsNavigation.path(org, :clients, s.branch.id, %{"client" => s.customer.id})
+
     assert {:ok, local, local_html} = live(limited_admin, owner_card)
     assert has_element?(local, "#customer-card")
     refute local_html =~ s.customer.phone

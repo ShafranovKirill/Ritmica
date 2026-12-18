@@ -6,9 +6,9 @@
       <span>{gettext("Фильтры")}</span>
     </SaladUI.Button.button>
     <RitmicaWeb.JournalComponents.date_navigation day={@data.day} today={@data.today} view="day"
-      path={fn day -> GroupsLive.schedule_path(@data, %{"day" => day}) end} />
-    <.link :if={GroupsLive.can_create_schedule?(@data.org, @data.kind)}
-      patch={GroupsLive.schedule_path(@data, %{"day" => @data.day, "schedule" => "1"})}
+      path={fn day -> GroupNavigation.schedule_path(@data, %{"day" => day}) end} />
+    <.link :if={GroupNavigation.can_create_schedule?(@data.org, @data.kind)}
+      patch={GroupNavigation.schedule_path(@data, %{"day" => @data.day, "schedule" => "1"})}
       class="work-button work-primary schedule-create" id="group-create"
       aria-label={if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}>
       <span class="schedule-create-icon" aria-hidden="true">
@@ -45,7 +45,7 @@
     {if map_size(@filters) > 0, do: gettext("Расписания по этому запросу не найдены."), else: gettext("На этот день занятий нет.")}
   </SaladUI.Card.card>
   <% personal? = @data.kind == :personal %>
-  <% editable? = GroupsLive.can_schedule?(@data.org, @data.kind) %>
+  <% editable? = GroupNavigation.can_schedule?(@data.org, @data.kind) %>
   <SaladUI.Card.card :if={@data.schedules != []} id={if personal?, do: "personal-schedule-list"} class="work-card admin-card">
     <% list_id = if personal?, do: "personal-schedule-page", else: "group-schedule-list" %>
     <div id={list_id} class="table-collection">
@@ -65,7 +65,7 @@
           <SaladUI.Table.table_row :for={row <- @data.schedules} id={"#{@data.kind}-schedule-#{row.series.id}"} class="schedule-click-row">
             <SaladUI.Table.table_cell data-label={gettext("Направление")}>
               <.link id={"#{@data.kind}-series-open-#{row.series.id}"} class="schedule-list-title"
-                patch={GroupsLive.series_path(@data, row.series.id)}>{row.service}</.link>
+                patch={GroupNavigation.series_path(@data, row.series.id)}>{row.service}</.link>
               <p :if={!personal? && row.service != row.series.name} class="work-hint">{row.series.name}</p>
               <small class="work-hint"><span :if={!personal?}>{row.category || gettext("Без категории")} · </span>{gettext("Занятий: %{count}", count: row.count)}</small>
             </SaladUI.Table.table_cell>
@@ -87,17 +87,17 @@
                 <RitmicaWeb.DataTable.action :if={@data.org.role == :owner} id={"#{@data.kind}-history-#{row.series.id}"}
                   navigate={schedule_history_path(@data, row.series.id)} icon="clock" label={gettext("История расписания")} />
                 <RitmicaWeb.DataTable.action :if={!editable?} id={"#{@data.kind}-dates-#{row.series.id}"}
-                  patch={GroupsLive.series_path(@data, row.series.id)} icon="calendar-days" label={gettext("Открыть занятия")} />
+                  patch={GroupNavigation.series_path(@data, row.series.id)} icon="calendar-days" label={gettext("Открыть занятия")} />
                 <RitmicaWeb.DataTable.action :for={{action, label, icon} <- if(editable?, do: schedule_actions(), else: [])}
                   id={"#{@data.kind}-#{action}-#{row.series.id}"}
-                  :if={action != "copy" || GroupsLive.can_create_schedule?(@data.org, @data.kind)}
+                  :if={action != "copy" || GroupNavigation.can_create_schedule?(@data.org, @data.kind)}
                   patch={schedule_action_path(@data, row.series.id, action)} label={label} icon={icon} />
               </div>
             </SaladUI.Table.table_cell>
           </SaladUI.Table.table_row>
         </SaladUI.Table.table_body>
       </RitmicaWeb.DataTable.table>
-      <RitmicaWeb.Pagination.bounded id={list_id <> "-pages"} result={@data.schedule_page} param="schedule_page" first={GroupsLive.schedule_path(Map.delete(@data,:schedule_page),%{"day"=>@data.day})} />
+      <RitmicaWeb.Pagination.bounded id={list_id <> "-pages"} result={@data.schedule_page} param="schedule_page" first={GroupNavigation.schedule_path(Map.delete(@data,:schedule_page),%{"day"=>@data.day})} />
     </div>
   </SaladUI.Card.card>
 </div>

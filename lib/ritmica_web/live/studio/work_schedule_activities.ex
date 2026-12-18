@@ -5,7 +5,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
 
   alias Ritmica.Permissions
   alias Ritmica.WindowAccess
-  alias RitmicaWeb.{GroupsLive, ScheduleDrawer}
+  alias RitmicaWeb.{GroupNavigation, ScheduleDrawer}
 
   def interval_label({from, to}, branch) do
     Enum.map_join([from, to], "–", &local_time(&1, branch))
@@ -127,7 +127,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
   end
 
   defp activity_path(%{source: kind, id: id}, data, base, trigger) do
-    if GroupsLive.available?(data.org, kind) do
+    if GroupNavigation.available?(data.org, kind) do
       ScheduleDrawer.path(base, kind, id, %{"record_focus" => trigger})
     end
   end

@@ -3,7 +3,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  alias RitmicaWeb.{AdminFields, GroupsLive, OperationsLive, VisitSheet}
+  alias RitmicaWeb.{AdminFields, GroupNavigation, OperationsNavigation, VisitSheet}
   alias RitmicaWeb.GroupsLive.SessionCard
 
   def path(base, kind, id, extra \\ %{}) do
@@ -48,7 +48,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
 
   def edit_personal_visit_path(actor, org, branch, %{session_id: id} = visit, base, extra)
       when is_integer(id) do
-    with true <- GroupsLive.can_schedule?(org, :personal),
+    with true <- GroupNavigation.can_schedule?(org, :personal),
          {:ok, details} <-
            Ritmica.Scheduling.session(actor, org.id, branch.id, id, :personal),
          true <- SessionCard.editable?(%{kind: :personal, org: org, details: details}) do
@@ -70,7 +70,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
          id when is_integer(id) <- AdminFields.id(params["record"]) do
       kind = if kind == "group", do: :group, else: :personal
 
-      case GroupsLive.Workspace.session(actor, org, branch, id, kind, params) do
+      case RitmicaWeb.GroupsLive.Workspace.session(actor, org, branch, id, kind, params) do
         {:ok, data} -> data
         _ -> nil
       end
@@ -101,7 +101,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       customer_path =
         case Ritmica.Customers.get(actor, org, visit.customer.id) do
           {:ok, customer} ->
-            OperationsLive.path(org, :clients, customer.branch_id, %{
+            OperationsNavigation.path(org, :clients, customer.branch_id, %{
               "client" => visit.customer.id
             })
 

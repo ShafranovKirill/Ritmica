@@ -190,7 +190,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     branch_path = ReportsLive.path(org, :branch_report, branch, period)
     network_path = ReportsLive.path(org, :network_report, branch, period)
     payroll_path = ReportsLive.path(org, :payroll_calculation, branch)
-    day_path = RitmicaWeb.DayOverviewLive.path(org, branch)
+    day_path = RitmicaWeb.DayOverviewNavigation.path(org, branch)
     branch_analytics = ~s(#work-sidebar-nav .work-nav-disclosure[aria-label="Аналитика"])
 
     assert has_element?(

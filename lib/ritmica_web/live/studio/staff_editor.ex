@@ -325,7 +325,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   end
 
   defp impact_path(org, branch, row, day) do
-    RitmicaWeb.GroupsLive.session_path(org, branch.id, row.id, %{"day" => day})
+    RitmicaWeb.GroupNavigation.session_path(org, branch.id, row.id, %{"day" => day})
   end
 
   defp staff_role_options(member, policies) do

@@ -59,7 +59,7 @@ defmodule RitmicaWeb.BranchOverviewLayoutEditorTest do
     s = business(op, "overview-editor")
     {:ok, _} = Ritmica.Organizations.set_blocks(op.id, s.org.id, [])
     conn = staff_conn(s.owner, "overview-editor@example.test")
-    path = RitmicaWeb.DayOverviewLive.path(s.org.id, s.branch.id)
+    path = RitmicaWeb.DayOverviewNavigation.path(s.org.id, s.branch.id)
     {:ok, view, _} = live(conn, path)
     id = "#branch-day-layout-#{s.branch.id}"
     assert has_element?(view, "#day-metrics")

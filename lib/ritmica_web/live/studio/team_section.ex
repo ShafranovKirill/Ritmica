@@ -170,7 +170,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     do: RitmicaWeb.JournalPaths.visit_path(org, id, %{"day" => day})
 
   def conflict_path(org, %{type: :session, branch_id: branch, id: id}, day),
-    do: RitmicaWeb.GroupsLive.session_path(org, branch, id, %{"day" => day})
+    do: RitmicaWeb.GroupNavigation.session_path(org, branch, id, %{"day" => day})
 
   def conflict_path(org, %{branch_id: branch}, day),
     do: RitmicaWeb.JournalPaths.journal_path(org, branch, %{"day" => day})

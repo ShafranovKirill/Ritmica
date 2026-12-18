@@ -20,7 +20,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
 
   def load(actor, org, :staff, branch_id, form_id) when is_integer(org) do
     with {:ok, organization} <- Publication.editor_organization(actor, org),
-         true <- RitmicaWeb.PublicationLive.enabled?(organization) do
+         true <- RitmicaWeb.PublicationNavigation.enabled?(organization) do
       branches = result(Organizations.list_branches(actor, org)) || []
 
       branch = Enum.find(branches, &(&1.id == branch_id)) || List.first(branches)

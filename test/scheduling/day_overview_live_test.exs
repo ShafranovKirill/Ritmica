@@ -9,7 +9,7 @@ defmodule Ritmica.DayOverviewLiveTest do
 
   alias Ritmica.{Notifications, Organizations, Waitlist}
   alias Ritmica.Scheduling.Calendar
-  alias RitmicaWeb.{DayOverviewLive, GroupsLive, JournalPaths, OperationsLive}
+  alias RitmicaWeb.{DayOverviewNavigation, GroupNavigation, JournalPaths, OperationsNavigation}
 
   @endpoint RitmicaWeb.Endpoint
 
@@ -42,7 +42,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     desk = account("Администратор занятий")
     grant(s.owner, s.org, desk, :admin, [s.branch])
     conn = staff_conn(desk, "overview-group@example.test")
-    path = DayOverviewLive.path(s.org.id, s.branch.id)
+    path = DayOverviewNavigation.path(s.org.id, s.branch.id)
     journal = JournalPaths.journal_path(s.org.id, s.branch.id, %{})
     assert {:ok, initial, _} = live(conn, journal)
     assert has_element?(initial, ~s(a[aria-label="Расписание"][aria-current="page"]))
@@ -70,7 +70,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     refute has_element?(view, "#day-notifications")
 
     group =
-      GroupsLive.session_path(s.org.id, s.branch.id, session.id, %{
+      GroupNavigation.session_path(s.org.id, s.branch.id, session.id, %{
         "day" => s.day,
         "from" => "day-overview"
       })
@@ -125,7 +125,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     desk = account("Администратор очереди")
     grant(s.owner, s.org, desk, :admin, [s.branch])
     conn = staff_conn(desk, "overview-waitlist@example.test")
-    path = DayOverviewLive.path(s.org.id, s.branch.id)
+    path = DayOverviewNavigation.path(s.org.id, s.branch.id)
     assert {:ok, view, _} = live(conn, path)
 
     assert has_element?(view, "#day-upcoming")
@@ -137,7 +137,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     end
 
     target =
-      OperationsLive.path(s.org.id, :waitlist, s.branch.id, %{
+      OperationsNavigation.path(s.org.id, :waitlist, s.branch.id, %{
         "entry" => request.id,
         "day" => s.day
       })
@@ -153,12 +153,15 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert has_element?(picker, "#invite-sms label", trainer.name)
     assert Repo.aggregate(Waitlist.Invitation, :count) == 0
 
-    second_path = DayOverviewLive.path(s.org.id, second.id)
+    second_path = DayOverviewNavigation.path(s.org.id, second.id)
     assert {:ok, denied, _} = live(conn, second_path)
     assert has_element?(denied, "main [role=alert]", "Обзор дня недоступен.")
     refute has_element?(denied, "#day-waitlist")
     foreign = studio("overview-foreign")
-    assert {:ok, denied, _} = live(conn, DayOverviewLive.path(foreign.org.id, foreign.branch.id))
+
+    assert {:ok, denied, _} =
+             live(conn, DayOverviewNavigation.path(foreign.org.id, foreign.branch.id))
+
     refute has_element?(denied, "#day-waitlist")
 
     owner_conn = staff_conn(s.owner, "overview-switch@example.test")
@@ -213,7 +216,7 @@ defmodule Ritmica.DayOverviewLiveTest do
     conn = staff_conn(desk, "overview-retry@example.test")
 
     Repo.query!("ALTER TABLE wait_entries RENAME TO wait_entries_test_unavailable")
-    assert {:ok, view, _} = live(conn, DayOverviewLive.path(s.org.id, s.branch.id))
+    assert {:ok, view, _} = live(conn, DayOverviewNavigation.path(s.org.id, s.branch.id))
     assert has_element?(view, "#day-upcoming")
     refute has_element?(view, "#day-upcoming tbody tr")
     assert has_element?(view, "#day-visits")
@@ -237,7 +240,7 @@ defmodule Ritmica.DayOverviewLiveTest do
       ])
 
     conn = staff_conn(s.owner, "overview-links@example.test")
-    assert {:ok, view, _} = live(conn, DayOverviewLive.path(s.org.id, s.branch.id))
+    assert {:ok, view, _} = live(conn, DayOverviewNavigation.path(s.org.id, s.branch.id))
     assert has_element?(view, "#day-visits a", s.customer.name)
     assert has_element?(view, "#day-visits a", s.service.name)
     assert has_element?(view, "#day-visits a", trainer.name)

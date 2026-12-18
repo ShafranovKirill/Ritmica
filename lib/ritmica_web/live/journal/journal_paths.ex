@@ -16,9 +16,6 @@ defmodule RitmicaWeb.JournalPaths do
         @journal_params ++ @new_params
       )
 
-  def personal_path(org, branch),
-    do: RitmicaWeb.GroupsLive.path(org, branch, %{}, :personal)
-
   def schedule_exceptions(org, branch, day, person) do
     params = %{"day" => day, "staff" => to_string(person)}
 
@@ -55,7 +52,7 @@ defmodule RitmicaWeb.JournalPaths do
           "to",
           "sort",
           "before" | @journal_params
-        ] ++ RitmicaWeb.OperationsLive.CustomerCard.visit_keys()
+        ] ++ RitmicaWeb.CustomerReturn.visit_keys()
       )
 
   defp path(base, params, fields) do

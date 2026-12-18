@@ -109,7 +109,7 @@ defmodule RitmicaWeb.Router do
       live("/companies/:org/reports/payroll_history", PayrollLive, :payroll_history)
       live("/companies/:org/reports/:section", ReportsLive, :reports)
       live("/companies/:org/finance/:section", FinanceLive, :finance)
-      live("/companies/:id/online-booking/release", SiteLive, :release)
+      live("/companies/:org/online-booking/release", SiteLive, :release)
       live("/companies/:org/online-booking/availability", StudioLive, :online_availability)
       live("/companies/:org/online-booking", PublicationLive, :staff)
       live("/companies/:org/settings", StudioLive, :settings_index)

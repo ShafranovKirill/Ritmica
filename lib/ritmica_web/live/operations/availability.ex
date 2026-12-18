@@ -7,7 +7,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1]
   alias Ritmica.{Scheduling, SlotPost, Waitlist}
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias RitmicaWeb.OperationsLive
+  alias RitmicaWeb.OperationsNavigation
 
   defp localized_post_templates(),
     do: [classic: gettext("Светлый"), high_contrast: gettext("Тёмный")]
@@ -175,8 +175,11 @@ defmodule RitmicaWeb.OperationsLive.Availability do
       if socket.assigns.modal || params == socket.assigns.filters do
         search_windows(assign(socket, filters: params), params)
       else
-        params = OperationsLive.keep_journal(params, socket.assigns.params)
-        push_patch(socket, to: OperationsLive.path(data.org.id, :windows, data.branch.id, params))
+        params = OperationsNavigation.keep_journal(params, socket.assigns.params)
+
+        push_patch(socket,
+          to: OperationsNavigation.path(data.org.id, :windows, data.branch.id, params)
+        )
       end
     else
       nil ->

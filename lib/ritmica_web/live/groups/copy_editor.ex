@@ -2,8 +2,8 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
 
-  alias RitmicaWeb.{AdminFields, GroupsLive}
-  import GroupsLive.Workspace, only: [parse_day: 1]
+  alias RitmicaWeb.{AdminFields, GroupNavigation}
+  import RitmicaWeb.GroupsLive.Workspace, only: [parse_day: 1]
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   @impl true
@@ -24,7 +24,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
     ~H"""
     <div>
     <AdminFields.create_dialog id="group-copy" title={gettext("Копирование расписания")}
-      trigger={if @row, do: "copy-row-#{@row}", else: "copy-day-#{@day}"} close_path={GroupsLive.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}>
+      trigger={if @row, do: "copy-row-#{@row}", else: "copy-day-#{@day}"} close_path={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}>
       <p>{gettext("Исходная дата — %{date}. Записи клиентов остаются в исходных занятиях.", date: Calendar.strftime(@day, "%d.%m.%Y"))}</p>
       <form id="group-copy-form" data-admin-editor data-editor-key={@key} data-editor-selection={Enum.join(@dates, ",")} class="admin-stack" phx-target={@myself} phx-submit="preview" phx-change="change">
         <AdminFields.field name="selection" type="select" id="group-copy-selection" label={gettext("Куда копировать")} value={@draft["selection"] || "range"} options={[{gettext("Диапазон и дни недели"), "range"}, {gettext("Отдельные даты"), "dates"}]} />
@@ -45,7 +45,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         <RitmicaWeb.Disclosure.section :if={@review_entries != []} id="copy-space-review" open={true}>
           <:title>{gettext("Пространства по датам")}</:title>
           <div :for={entry <- @review_entries} class="admin-stack">
-            <p>{GroupsLive.Workspace.local(entry.item.session_start, @data.branch)}</p>
+            <p>{RitmicaWeb.GroupsLive.Workspace.local(entry.item.session_start, @data.branch)}</p>
             <RitmicaWeb.SpaceField.field id={"copy-space-#{entry.item.copy_key}"}
               name={"spaces[#{entry.item.copy_key}][space_id]"}
               spaces={@data.spaces} service_id={hd(entry.item.service_ids)}
@@ -60,7 +60,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         <p>{Enum.map_join(@plan.dates, ", ", &Calendar.strftime(&1, "%d.%m.%Y"))}</p>
         <p>{gettext("Занятий к созданию: %{count}. Конфликтов: %{conflicts}.", count: @plan.creations, conflicts: length(@plan.conflicts))}</p>
         <p>{gettext("Затронутых клиентских записей: %{count}", count: length(@plan.affected_bookings))}</p>
-        <ul :if={@plan.conflicts != []}><li :for={conflict <- @plan.conflicts}>{GroupsLive.Workspace.local(conflict.item.session_start, @data.branch)} · {conflict_text(conflict.conflict)}</li></ul>
+        <ul :if={@plan.conflicts != []}><li :for={conflict <- @plan.conflicts}>{RitmicaWeb.GroupsLive.Workspace.local(conflict.item.session_start, @data.branch)} · {conflict_text(conflict.conflict)}</li></ul>
         <SaladUI.Button.button :if={@plan.conflicts == []} class="work-button work-primary" phx-target={@myself} phx-click="confirm">{gettext("Создать копии")}</SaladUI.Button.button>
       </div>
     </AdminFields.create_dialog>
@@ -151,7 +151,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         {:noreply,
          socket
          |> put_flash(:info, gettext("Копии занятий созданы."))
-         |> push_patch(to: GroupsLive.path(org.id, branch.id, %{"day" => data.day}))}
+         |> push_patch(to: GroupNavigation.path(org.id, branch.id, %{"day" => data.day}))}
 
       _ ->
         {:noreply,

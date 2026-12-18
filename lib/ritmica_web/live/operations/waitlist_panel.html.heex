@@ -100,7 +100,7 @@
             <SaladUI.Table.table_row :for={entry <- @data.entries}>
               <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
                 <.link
-                  navigate={OperationsLive.path(org.id, :clients, branch.id, %{"client" => entry.customer_id, "standalone" => "1"})}
+                  navigate={OperationsNavigation.path(org.id, :clients, branch.id, %{"client" => entry.customer_id, "standalone" => "1"})}
                   class="work-inline-link"
                 >
                   {entry.customer}

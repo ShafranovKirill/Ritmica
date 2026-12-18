@@ -4,7 +4,7 @@
   <div class="work-workspace">
     <RitmicaWeb.AdminFields.page_header title={gettext("Лояльность")} />
     <main class="work-main loyalty-main">
-      <% clients = OperationsLive.path(@org.id, :clients, @branch.id) %>
+      <% clients = OperationsNavigation.path(@org.id, :clients, @branch.id) %>
       <% discounts? = Keyword.has_key?(GrowthLive.crm_sections(@org), :loyalty) %>
       <.tool_card :if={:crm in @org.enabled_blocks}
         title={if discounts?, do: gettext("Скидки и бонусы"), else: gettext("Бонусы клиентов")}

@@ -8,7 +8,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   import RitmicaWeb.WorkplaceLive.JournalDay
   alias Ritmica.Organizations
   alias Ritmica.Scheduling.JournalSync
-  alias RitmicaWeb.{GrowthLive, GroupsLive, JournalPaths, OperationsLive}
+  alias RitmicaWeb.{GrowthLive, GroupNavigation, JournalPaths, OperationsNavigation}
 
   def load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
     with {:ok, org, branches} <- journal_context(socket, raw_org),
@@ -163,7 +163,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
 
     case origin do
       "journal" ->
-        GroupsLive.from_journal(
+        GroupNavigation.from_journal(
           org.id,
           branch.id,
           id,
@@ -172,7 +172,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
         )
 
       "day-overview" ->
-        GroupsLive.session_path(org.id, branch.id, id, %{
+        GroupNavigation.session_path(org.id, branch.id, id, %{
           "day" => context["day"],
           "from" => origin
         })
@@ -181,7 +181,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
         personal? = params["from_personal"] == "1"
         keys = if personal?, do: ["day", "series_dialog"], else: ["day"]
 
-        GroupsLive.session_path(
+        GroupNavigation.session_path(
           org.id,
           branch.id,
           id,
@@ -197,18 +197,18 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
     case Ritmica.Customers.get(actor, org, customer_id) do
       {:ok, customer} ->
         client_path =
-          OperationsLive.path(org, :clients, customer.branch_id, %{
+          OperationsNavigation.path(org, :clients, customer.branch_id, %{
             "client" => customer_id,
             "standalone" => "1"
           })
 
         return_path =
           if id_param(params["from_client"]) == {:ok, customer_id} do
-            OperationsLive.path(
+            OperationsNavigation.path(
               org,
               :clients,
               customer.branch_id,
-              OperationsLive.CustomerCard.return_params(params, customer_id)
+              RitmicaWeb.OperationsLive.CustomerCard.return_params(params, customer_id)
             )
           end
 

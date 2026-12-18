@@ -14,11 +14,11 @@ defmodule RitmicaWeb.WorkplaceLive do
   alias Ritmica.{CalendarFeed, Organizations, Scheduling}
 
   alias RitmicaWeb.{
-    GroupsLive,
+    GroupNavigation,
     JournalGrid,
     JournalHeader,
     JournalWindows,
-    OperationsLive,
+    OperationsNavigation,
     VisitSheet
   }
 
@@ -567,7 +567,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     type = if kind == "personal-schedule", do: :personal, else: :group
 
     with %{organization: org, branch: branch, visit: nil, performers: people} <- socket.assigns,
-         true <- GroupsLive.can_create_schedule?(org, type),
+         true <- GroupNavigation.can_create_schedule?(org, type),
          {:ok, id} <- id_param(performer),
          true <- Enum.any?(people, &(&1.id == id && &1.active)),
          {:ok, _} <- NaiveDateTime.from_iso8601(starts) do

@@ -337,7 +337,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert {:ok, %{entries: [%{delta: 3}]}} = Ritmica.Passes.history(actor, org, other_pass)
 
     customer_path =
-      RitmicaWeb.OperationsLive.path(org, :clients, branch, %{
+      RitmicaWeb.OperationsNavigation.path(org, :clients, branch, %{
         "client" => another.id,
         "tab" => "products"
       })

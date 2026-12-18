@@ -11,23 +11,26 @@ defmodule Ritmica.OperationsWorkplaceTest do
   setup do: capture_workplace_mail()
 
   test "missing parent falls back one frame without forwarding arbitrary URLs" do
-    alias RitmicaWeb.{OperationsLive, EntityTrail}
+    alias RitmicaWeb.{OperationsNavigation, EntityTrail}
     s = studio("missing-parent")
     org = s.org.id
     conn = staff_conn(s.owner, "missing-parent@example.test")
     source = "/panel/companies/#{org}/locations/#{s.branch.id}/journal?day=#{s.day}"
     trail = EntityTrail.push(s.owner.id, org, source, %{})
-    card = OperationsLive.path(org, :clients, s.branch.id, Map.put(trail, "client", 999_999_999))
+
+    card =
+      OperationsNavigation.path(org, :clients, s.branch.id, Map.put(trail, "client", 999_999_999))
+
     assert {:error, {:live_redirect, %{to: ^source}}} = live(conn, card)
 
     bad =
-      OperationsLive.path(org, :clients, s.branch.id, %{
+      OperationsNavigation.path(org, :clients, s.branch.id, %{
         "client" => 999_999_999,
         "via" => "https://example.org",
         "q" => "missing"
       })
 
-    list = OperationsLive.path(org, :clients, s.branch.id, %{"q" => "missing"})
+    list = OperationsNavigation.path(org, :clients, s.branch.id, %{"q" => "missing"})
     assert {:error, {:live_redirect, %{to: ^list}}} = live(conn, bad)
     assert {:ok, view, _} = live(conn, list)
     refute has_element?(view, "#customer-card")
@@ -44,7 +47,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "customer operations respect the contact boundary and return from a visit" do
     alias Ritmica.{Bookings, Customers}
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("stage-four-clients")
     trainer = performer(s)
@@ -64,7 +67,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
         selection(s, moment(s, ~T[10:00:00]), trainer)
       ])
 
-    base = OperationsLive.path(s.org.id, :clients, s.branch.id)
+    base = OperationsNavigation.path(s.org.id, :clients, s.branch.id)
     conn = staff_conn(admin, "desk-clients@example.test")
     {:ok, view, html} = live(conn, base)
     assert html =~ s.customer.name
@@ -75,7 +78,9 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert {:ok, _, denied} =
              live(
                conn,
-               OperationsLive.path(s.org.id, :clients, alternate.id, %{"client" => hidden.id})
+               OperationsNavigation.path(s.org.id, :clients, alternate.id, %{
+                 "client" => hidden.id
+               })
              )
 
     assert denied =~ "Выберите доступную локацию"
@@ -116,7 +121,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert has_element?(
              panel,
-             "#visit-sheet a[aria-label='Закрыть визит'][href='#{OperationsLive.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})}']"
+             "#visit-sheet a[aria-label='Закрыть визит'][href='#{OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})}']"
            )
 
     edit_path = "#{base}&client=#{s.customer.id}&tab=edit"
@@ -126,7 +131,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert_patch(
       editor,
-      OperationsLive.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{"client" => s.customer.id})
     )
 
     html = render_submit(element(stale, "#customer-editor"), %{"name" => "Unsaved draft"})
@@ -143,7 +148,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "customer editor keeps invalid input and restores the filtered list through a visit" do
     alias Ritmica.{Bookings, Customers}
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("customer-card-context")
     trainer = performer(s)
@@ -163,7 +168,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     scope = %{"q" => "Client"}
 
     path = fn params ->
-      OperationsLive.path(s.org.id, :clients, s.branch.id, Map.merge(scope, params))
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, Map.merge(scope, params))
     end
 
     conn = staff_conn(s.owner, "customer-card-context@example.test")
@@ -215,7 +220,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     alias Ritmica.{Audit, Bookings, Notifications, Repo}
     alias Ritmica.Notifications.Delivery
     alias Ritmica.Scheduling.Event
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     local = studio("local-registry")
     foreign = studio("foreign-registry")
@@ -282,7 +287,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
       )
 
     url = fn section, params ->
-      OperationsLive.path(local.org.id, section, local.branch.id, params)
+      OperationsNavigation.path(local.org.id, section, local.branch.id, params)
     end
 
     audit = url.(:audit, %{"action" => "registry.local"})
@@ -429,7 +434,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     load = fn cursor ->
       {:ok, result} =
-        OperationsLive.DeliveryRegistry.load(
+        RitmicaWeb.OperationsLive.DeliveryRegistry.load(
           local.owner.id,
           local,
           Map.put(Map.new(cursor, fn {k, v} -> {k, to_string(v)} end), "status", "delivered")
@@ -463,11 +468,11 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "Excel import restores mixed row results and repeats the same operation" do
     alias Ritmica.{Audit, DataExchange}
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("stage-four-exchange")
     conn = staff_conn(s.owner, "exchange-owner@example.test")
-    path = OperationsLive.path(s.org.id, :clients, s.branch.id, %{"exchange" => "1"})
+    path = OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{"exchange" => "1"})
     {:ok, view, _} = live(conn, path)
 
     assert render_submit(element(view, "#import-workbook")) =~
@@ -515,12 +520,15 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert Repo.get_by!(Audit, action: "xlsx.import_started").subject_id ==
              String.to_integer(operation)
 
-    {:ok, _audit, html} = live(conn, OperationsLive.path(s.org.id, :audit, s.branch.id))
+    {:ok, _audit, html} = live(conn, OperationsNavigation.path(s.org.id, :audit, s.branch.id))
     assert html =~ "Скачивание файла"
     assert html =~ "Импорт Excel"
 
     other_branch = add_branch(s)
-    other_path = OperationsLive.path(s.org.id, :clients, other_branch.id, %{"exchange" => "1"})
+
+    other_path =
+      OperationsNavigation.path(s.org.id, :clients, other_branch.id, %{"exchange" => "1"})
+
     upload_workbook(view, bytes)
     html = render_patch(view, "#{other_path}&operation=#{operation}")
     assert html =~ "Объект недоступен."
@@ -531,7 +539,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "Excel downloads and direct URLs enforce branch and contact access" do
     alias Ritmica.DataExchange
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("exchange-permissions")
     other = add_branch(s)
@@ -539,10 +547,14 @@ defmodule Ritmica.OperationsWorkplaceTest do
     grant(s.owner, s.org, admin, :admin, [s.branch])
     conn = staff_conn(admin, "scoped-exchange@example.test")
 
-    {:ok, _view, html} = live(conn, OperationsLive.path(s.org.id, :visit_exchange, s.branch.id))
+    {:ok, _view, html} =
+      live(conn, OperationsNavigation.path(s.org.id, :visit_exchange, s.branch.id))
+
     assert html =~ "Начать импорт"
 
-    {:ok, _view, html} = live(conn, OperationsLive.path(s.org.id, :visit_exchange, other.id))
+    {:ok, _view, html} =
+      live(conn, OperationsNavigation.path(s.org.id, :visit_exchange, other.id))
+
     assert html =~ "Выберите доступную локацию."
     refute html =~ "Начать импорт"
 
@@ -555,14 +567,14 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "free-window preview rejects a selected time that was booked elsewhere" do
     alias Ritmica.Bookings
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("stage-four-windows")
     other_branch = add_branch(s)
     trainer = performer(s)
     shift(s, trainer)
     conn = staff_conn(s.owner, "windows-owner@example.test")
-    {:ok, view, _} = live(conn, OperationsLive.path(s.org.id, :windows, s.branch.id))
+    {:ok, view, _} = live(conn, OperationsNavigation.path(s.org.id, :windows, s.branch.id))
 
     opts = %{
       "day" => Date.to_iso8601(s.day),
@@ -573,7 +585,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     render_submit(element(view, "#window-filters"), opts)
 
     filtered =
-      OperationsLive.path(s.org.id, :windows, s.branch.id, %{
+      OperationsNavigation.path(s.org.id, :windows, s.branch.id, %{
         "day" => opts["day"],
         "service" => s.service.id,
         "performer" => trainer.id
@@ -622,7 +634,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     refute has_element?(view, "input[type=checkbox][value='#{selected}']")
 
-    render_patch(view, OperationsLive.path(s.org.id, :windows, other_branch.id))
+    render_patch(view, OperationsNavigation.path(s.org.id, :windows, other_branch.id))
     refute has_element?(view, "#window-selection")
     refute has_element?(view, "#window-post-text")
     {:ok, restored, _} = live(conn, filtered)
@@ -632,7 +644,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   test "waitlist checks a slot again before sending and tracks an accepted SMS to delivery" do
     alias Ritmica.{Bookings, Publication, Waitlist}
-    alias RitmicaWeb.OperationsLive
+    alias RitmicaWeb.OperationsNavigation
 
     s = studio("stage-four-wait")
     trainer = performer(s)
@@ -674,7 +686,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     end
 
     conn = staff_conn(s.owner, "wait-owner@example.test")
-    path = OperationsLive.path(s.org.id, :waitlist, s.branch.id, %{"entry" => entry.id})
+    path = OperationsNavigation.path(s.org.id, :waitlist, s.branch.id, %{"entry" => entry.id})
     {:ok, view, _} = live(conn, path)
 
     assert render_submit(element(view, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)}) =~
@@ -761,7 +773,9 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert {:ok, [%{id: ^pending_id, status: "unavailable"} | _]} =
              Waitlist.sms_deliveries(s.owner.id, s.org.id, s.branch.id)
 
-    {:ok, notices, _} = live(conn, OperationsLive.path(s.org.id, :notifications, s.branch.id))
+    {:ok, notices, _} =
+      live(conn, OperationsNavigation.path(s.org.id, :notifications, s.branch.id))
+
     assert has_element?(notices, "[id^=wait-delivery-]", "Доставлено")
 
     render_submit(element(notices, "#notify-form-reminder"), %{
@@ -803,7 +817,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     {:ok, view, _} =
       live(
         conn,
-        RitmicaWeb.OperationsLive.path(s.org.id, :audit, s.branch.id, %{"all_dates" => "1"})
+        RitmicaWeb.OperationsNavigation.path(s.org.id, :audit, s.branch.id, %{"all_dates" => "1"})
       )
 
     for id <- ~w(audit-actor audit-action audit-type audit-sort filter-branch) do

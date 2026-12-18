@@ -34,8 +34,8 @@ defmodule RitmicaWeb.GroupsLive.SeriesDates do
     end)
   end
 
-  defp filter_path(data, id, "all"), do: RitmicaWeb.GroupsLive.series_path(data, id)
+  defp filter_path(data, id, "all"), do: RitmicaWeb.GroupNavigation.series_path(data, id)
 
   defp filter_path(data, id, filter),
-    do: RitmicaWeb.GroupsLive.series_path(data, id, %{"series_filter" => filter})
+    do: RitmicaWeb.GroupNavigation.series_path(data, id, %{"series_filter" => filter})
 end

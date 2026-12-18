@@ -5,7 +5,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
   alias Ritmica.{Catalog, Permissions, Spaces, Workplace}
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias RitmicaWeb.{AdminFields, CustomerPicker, GroupsLive, WorkplaceControls}
+  alias RitmicaWeb.{AdminFields, CustomerPicker, GroupNavigation, WorkplaceControls}
 
   @impl true
   def update(assigns, socket) do
@@ -52,7 +52,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     {:ok,
      assign(socket,
        can_book?:
-         GroupsLive.can_schedule?(org, :personal) &&
+         GroupNavigation.can_schedule?(org, :personal) &&
            Permissions.available?(org, :customers) && Permissions.available?(org, :book)
      )}
   end

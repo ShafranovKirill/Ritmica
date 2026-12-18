@@ -28,7 +28,7 @@
         <dd>{details.series.name}</dd>
       </dl>
       <.link :if={@data.kind == :group && manager?(@data.org)} class="work-button work-outline"
-        patch={GroupsLive.series_path(@data, details.series.id)}>
+        patch={GroupNavigation.series_path(@data, details.series.id)}>
         {gettext("Занятия серии")}
       </.link>
       <form :if={manager?(@data.org) && !session.cancelled_at} id="session-public-booking-mode"
@@ -39,7 +39,7 @@
         <SaladUI.Button.button type="submit" class="work-button work-outline">{gettext("Сохранить")}</SaladUI.Button.button>
       </form>
       <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"
-        :if={@data.kind == :group && (GroupsLive.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
+        :if={@data.kind == :group && (GroupNavigation.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
           manager?(@data.org) && !session.cancelled_at && Ritmica.Permissions.available?(@data.org,:edit_groups)}>
         <:title>{gettext("Изменить расписание занятия")}</:title>
         <form data-admin-editor id={@id <> "-legacy-schedule-form"} phx-change="change-schedule" phx-submit="preview-schedule" phx-target={@myself} class="work-stack">
@@ -102,7 +102,7 @@
       <p :if={duration} class="work-hint">
         {gettext("%{minutes} мин", minutes: duration)}
       </p>
-      <form :if={GroupsLive.can_schedule?(@data.org, @data.kind) && !session.cancelled_at} id="session-public-booking-mode"
+      <form :if={GroupNavigation.can_schedule?(@data.org, @data.kind) && !session.cancelled_at} id="session-public-booking-mode"
         class="work-stack" phx-submit="public-booking-mode" phx-target={@myself}>
         <.field name="mode" label={gettext("Доступность записи")} type="select"
           value={to_string(session.public_booking_mode)}

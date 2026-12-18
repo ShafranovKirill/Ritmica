@@ -44,7 +44,7 @@
 
         <section :if={@branch && !@error} id="work-journal" data-journal-scroll={!@windows_mode && "true"}>
           <% params = journal_params(assigns) %>
-          <% pro_schedule = GroupsLive.pro_schedule?(@organization) %>
+          <% pro_schedule = GroupNavigation.pro_schedule?(@organization) %>
           <% own_availability = pro_schedule && @organization.role == :performer %>
           <% window_services = Enum.reject(@services, &(&1.service_type == "group")) %>
           <% personal_scope = @params["scope"] == "personal" %>
@@ -54,7 +54,7 @@
             <.link :if={@setup_action == :create_service} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :services, @branch.id, %{"add_service" => "1"})}>{gettext("Добавить первую услугу")}</.link>
             <.link :if={@setup_action == :open_window} class="work-button work-outline" patch={journal_path(@organization.id,@branch.id, Map.merge(params,%{"mode" => "windows","window" => "1"}))}>{gettext("Открыть первое время для записи")}</.link>
             <.link :if={@setup_action == :set_schedule} class="work-button work-outline" navigate={"/panel/companies/#{@organization.id}/locations/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
-            <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationLive.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
+            <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationNavigation.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
           </div>
           <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind={if @journal_result == :personal_window_unavailable, do: "error", else: "success"} close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>
@@ -162,14 +162,14 @@
             window_service_ids={@window_service_ids}
             window_slots={@window_slots}
             branch={@branch} />
-          <RitmicaWeb.AdminFields.create_dialog :if={!@windows_mode && @params["waitlist"] == "1" && OperationsLive.waitlist_available?(@organization)}
+          <RitmicaWeb.AdminFields.create_dialog :if={!@windows_mode && @params["waitlist"] == "1" && OperationsNavigation.waitlist_available?(@organization)}
             id="journal-waitlist-dialog" title={gettext("Лист ожидания")} trigger="journal-more"
             close_path={journal_path(@organization.id, @branch.id, params)}>
             <.live_component module={RitmicaWeb.WaitlistPanel} id={"waitlist-#{@organization.id}-#{@branch.id}"}
               actor={@actor} work_token={@work_token} org={@organization} branch={@branch} journal={params}
               params={%{"q" => @params["wait_q"], "entry" => @params["wait_entry"],"sort"=>@params["wait_sort"],"page"=>@params["wait_page"]}} />
           </RitmicaWeb.AdminFields.create_dialog>
-          <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsLive.window_post_available?(@organization)}
+          <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsNavigation.window_post_available?(@organization)}
             id="journal-window-post-dialog" title={gettext("Создать картинку свободных окон")} trigger="journal-more"
             close_path={journal_path(@organization.id, @branch.id, params)}>
             <div id="window-post-actions" phx-hook="AdminForms">
@@ -189,7 +189,7 @@
             <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в локацию.")}</p>
           </div>
           <% schedule_kind = if @params["group_schedule"] == "personal", do: :personal, else: :group %>
-          <div :if={@params["group_schedule"] in ["1", "personal"] && GroupsLive.can_create_schedule?(@organization, schedule_kind)}
+          <div :if={@params["group_schedule"] in ["1", "personal"] && GroupNavigation.can_create_schedule?(@organization, schedule_kind)}
             id="journal-schedule-admin" phx-hook="AdminForms">
             <RitmicaWeb.AdminFields.create_dialog id="group-schedule-dialog" size={:large}
               heading={false} modal_class="schedule-editor-modal" initial_focus="group-period-start"
@@ -203,7 +203,7 @@
             </RitmicaWeb.AdminFields.create_dialog>
           </div>
             <% first_window = List.first(@window_selection) || %{} %>
-            <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.WindowAccess.can_edit?(@organization) || (RitmicaWeb.GroupsLive.enabled?(@organization) && Ritmica.WindowAccess.can_place_groups?(@organization)))}
+            <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.WindowAccess.can_edit?(@organization) || (RitmicaWeb.GroupNavigation.enabled?(@organization) && Ritmica.WindowAccess.can_place_groups?(@organization)))}
               module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}-#{first_window[:source_id]}-#{first_window[:source_revision]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
               selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={journal_path(@organization.id,@branch.id, params)} />
           <JournalGrid.templates windows_mode={@windows_mode} organization={@organization} pro_schedule={pro_schedule} />

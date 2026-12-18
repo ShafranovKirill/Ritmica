@@ -4,7 +4,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   alias Ritmica.CalendarFeed
   alias Ritmica.Catalog
   alias Ritmica.Scheduling.JournalSync
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
   alias RitmicaWeb.JournalCalendarData
   alias RitmicaWeb.SpaceCalendar
   import RitmicaWeb.WorkplaceLive.JournalFilters
@@ -16,7 +16,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
     today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
     day = selected_day(params["day"], today)
 
-    pro_schedule = GroupsLive.pro_schedule?(org)
+    pro_schedule = GroupNavigation.pro_schedule?(org)
     own_availability = pro_schedule && org.role == :performer
 
     params =
@@ -318,7 +318,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
       kinds =
         for {kind, enabled} <- [
-              {:group, GroupsLive.enabled?(org) && !filters[:personal_only]}
+              {:group, GroupNavigation.enabled?(org) && !filters[:personal_only]}
             ],
             enabled,
             do: kind
@@ -342,7 +342,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   end
 
   defp journal_personal_windows(actor, org, branch, day, view, filters, windows_mode, spaces_mode) do
-    if org.role in [:owner, :admin] && GroupsLive.personal?(org) &&
+    if org.role in [:owner, :admin] && GroupNavigation.personal?(org) &&
          (spaces_mode || Ritmica.Permissions.available?(org, :book)) && view != "list" &&
          !windows_mode do
       params =

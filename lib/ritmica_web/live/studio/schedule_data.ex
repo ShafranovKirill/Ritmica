@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
   @moduledoc false
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
   use Gettext, backend: Ritmica.Gettext
 
   alias Ritmica.{Organizations, Permissions, Scheduling, Spaces}
@@ -135,7 +135,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
            can_edit?: Permissions.available?(org, :edit_schedule),
            can_book?:
              Permissions.available?(org, :book) and Permissions.available?(org, :journal),
-           can_create_entry?: mode == :actual and GroupsLive.can_schedule?(org, :personal),
+           can_create_entry?: mode == :actual and GroupNavigation.can_schedule?(org, :personal),
            performers: filter_activity(filtered, days, cells, mode, filters),
            all_performers: performers,
            days: days,

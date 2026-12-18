@@ -2,7 +2,7 @@ defmodule RitmicaWeb.JournalCalendarData do
   @moduledoc "Преобразует данные журнала в события календаря до группировки по пространствам."
   use Gettext, backend: Ritmica.Gettext
   import RitmicaWeb.JournalComponents
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
 
   def build(_, %{role: :performer}, _, _, _, %{windows_mode: false}, _),
     do: {:ok, nil}
@@ -136,7 +136,7 @@ defmodule RitmicaWeb.JournalCalendarData do
                  &1,
                  branch,
                  filters[:windows_mode],
-                 GroupsLive.pro_schedule?(org),
+                 GroupNavigation.pro_schedule?(org),
                  filters.spaces_mode && Ritmica.Permissions.available?(org, :reschedule)
                )
              ) ++

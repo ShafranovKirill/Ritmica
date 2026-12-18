@@ -1,7 +1,6 @@
 defmodule RitmicaWeb.WorkplaceLive.JournalFilters do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
-  alias RitmicaWeb.OperationsLive
   import RitmicaWeb.WorkplaceScope
 
   def localized_payment_options(),
@@ -141,7 +140,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalFilters do
       Map.take(
         assigns.params,
         ~w(via conversion_page_ref from_conversion conversion_branch connection from to sort before network_return customer_history_return) ++
-          OperationsLive.CustomerCard.visit_keys()
+          RitmicaWeb.CustomerReturn.visit_keys()
       )
     )
   end

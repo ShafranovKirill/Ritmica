@@ -10,7 +10,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   import RitmicaWeb.GroupsLive.Workspace, only: [creation: 4, error_text: 2, trainers: 2]
 
   alias Ritmica.{Customers, Organizations, Permissions, Workplace}
-  alias RitmicaWeb.{CustomerPicker, GroupsLive}
+  alias RitmicaWeb.{CustomerPicker, GroupNavigation}
   alias Ritmica.Organizations.BranchTime, as: Calendar
 
   @weekdays ~w(Пн Вт Ср Чт Пт Сб Вс)
@@ -31,7 +31,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
        assign(socket,
          draft: draft,
          catalog: catalog,
-         spaces: GroupsLive.Workspace.spaces(assigns.actor, assigns.org, assigns.branch),
+         spaces:
+           RitmicaWeb.GroupsLive.Workspace.spaces(assigns.actor, assigns.org, assigns.branch),
          rows: rows,
          next_id: map_size(rows) + 1,
          original_period: {draft["first"], draft["last"]},
@@ -258,7 +259,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
     end
   end
 
-  defp editor_access?(org, a), do: GroupsLive.can_schedule?(org, Map.get(a, :kind, :group))
+  defp editor_access?(org, a), do: GroupNavigation.can_schedule?(org, Map.get(a, :kind, :group))
 
   defp command("input", params, socket) do
     previous_query = socket.assigns.draft["customer_query"]

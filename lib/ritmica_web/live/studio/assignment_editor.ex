@@ -5,7 +5,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
 
   import RitmicaWeb.AdminFields, only: [id: 1]
   alias Ritmica.Organizations.BranchTime, as: Calendar
-  alias RitmicaWeb.{GroupsLive, JournalPaths}
+  alias RitmicaWeb.{GroupNavigation, JournalPaths}
 
   attr(:branches, :list, required: true)
   attr(:selected, :list, required: true)
@@ -73,7 +73,7 @@ defmodule RitmicaWeb.StudioLive.AssignmentEditor do
 
   defp source_path(org, branch, row),
     do:
-      GroupsLive.session_path(org, branch.id, row.id, %{
+      GroupNavigation.session_path(org, branch.id, row.id, %{
         "day" => Calendar.local_date(row.starts_at, branch)
       })
 end

@@ -9,9 +9,9 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   alias RitmicaWeb.{
     FinanceLive,
-    GroupsLive,
+    GroupNavigation,
     NetworkWorkspace,
-    OperationsLive,
+    OperationsNavigation,
     ReportWorkspace,
     StudioLive,
     WorkplaceLayout,
@@ -196,7 +196,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
          groups: groups
        })
        when not is_nil(branch) do
-    if GroupsLive.pro_schedule?(org),
+    if GroupNavigation.pro_schedule?(org),
       do: Enum.find(groups, fn {icon, _, _} -> icon == "calendar-days" end)
   end
 
@@ -277,7 +277,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
              %{"exchange" => "1"}}
           ],
           Ritmica.DataExchange.visible?(org, kind),
-          do: {key, label, OperationsLive.path(org.id, section, branch.id, params)}
+          do: {key, label, OperationsNavigation.path(org.id, section, branch.id, params)}
 
     {_, payroll} = ReportWorkspace.navigation_sections(org)
 

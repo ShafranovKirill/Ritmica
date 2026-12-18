@@ -4,7 +4,7 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
-          <.link navigate={RitmicaWeb.PublicationLive.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
+          <.link navigate={RitmicaWeb.PublicationNavigation.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 

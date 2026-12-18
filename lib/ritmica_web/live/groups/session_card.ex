@@ -11,12 +11,12 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   import RitmicaWeb.GroupsLive.Workspace,
     only: [refresh: 1, local: 2, local: 3, message: 1]
 
-  import RitmicaWeb.GroupsLive, only: [manager?: 1]
+  import RitmicaWeb.GroupNavigation, only: [manager?: 1]
 
   alias Ritmica.{Permissions, ShiftCancellations, Workplace}
   alias Ritmica.Organizations.BranchTime, as: Calendar
   alias Ritmica.Scheduling.JournalSync
-  alias RitmicaWeb.{CustomerPicker, GroupsLive}
+  alias RitmicaWeb.{CustomerPicker, GroupNavigation}
 
   embed_templates("session_body.html")
   embed_templates("session_actions.html")
@@ -100,15 +100,16 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   end
 
   def editable?(%{kind: kind, org: org, details: %{session: session} = details}) do
-    GroupsLive.can_schedule?(org, kind) && !details.closing? && !session.cancelled_at &&
+    GroupNavigation.can_schedule?(org, kind) && !details.closing? && !session.cancelled_at &&
       !session.attendance_closed_at && DateTime.after?(session.starts_at, DateTime.utc_now())
   end
 
   def editable?(_), do: false
 
   defp trainer_options(%{assigns: %{editing?: true, data: %{kind: :group} = data, actor: actor}}) do
-    with {:ok, catalog} <- GroupsLive.Workspace.creation(actor, data.org, data.branch),
-         trainers <- GroupsLive.Workspace.trainers(catalog, data.details.session.service_id) do
+    with {:ok, catalog} <- RitmicaWeb.GroupsLive.Workspace.creation(actor, data.org, data.branch),
+         trainers <-
+           RitmicaWeb.GroupsLive.Workspace.trainers(catalog, data.details.session.service_id) do
       for trainer <- trainers,
           trainer.id != data.details.session.performer_id,
           do: {trainer.name, trainer.id}
@@ -751,7 +752,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         do: Map.merge(context, Map.take(params, ["series_dialog"])),
         else: context
 
-    GroupsLive.session_path_for(
+    GroupNavigation.session_path_for(
       data,
       data.details.session.id,
       Map.merge(context, extra)

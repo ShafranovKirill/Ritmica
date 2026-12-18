@@ -3,6 +3,7 @@ defmodule RitmicaWeb.PublicationLive do
   import RitmicaWeb.PublicationLive.DraftPreview
   import RitmicaWeb.PublicationLive.PublicationRead
   @moduledoc false
+  import RitmicaWeb.PublicationNavigation
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
@@ -37,19 +38,6 @@ defmodule RitmicaWeb.PublicationLive do
       {"links", gettext("Ссылки и встраивание")},
       {"preview", gettext("Предпросмотр")}
     ]
-
-  def enabled?(%{role: _} = member),
-    do:
-      :online_booking in member.enabled_blocks and
-        Ritmica.Permissions.available?(member, :publication)
-
-  def enabled?(%{enabled_blocks: blocks}), do: :online_booking in blocks
-  def enabled?(_), do: false
-
-  def path(org, branch \\ nil) do
-    path = "/panel/companies/#{org}/online-booking"
-    if branch, do: path <> "?branch=#{branch}", else: path
-  end
 
   @impl true
   def mount(_, _, socket) do

@@ -224,7 +224,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
   test "client card and visit preserve the saved segment cursor and funnel stage" do
     alias Ritmica.{Bookings, CRM, Customers, Organizations}
-    alias RitmicaWeb.{GrowthLive, OperationsLive}
+    alias RitmicaWeb.{GrowthLive, OperationsNavigation}
 
     s = studio("growth-client-return")
     org = s.org.id
@@ -280,7 +280,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
       assert has_element?(card, "a", target.name)
     end
 
-    clients = OperationsLive.path(org, :clients, branch, %{"q" => "Верон"})
+    clients = OperationsNavigation.path(org, :clients, branch, %{"q" => "Верон"})
     {:ok, list, _} = live(conn, clients)
     list |> element("a", target.name) |> render_click()
     list |> element("#customer-card a", "К клиентской базе") |> render_click()
@@ -556,7 +556,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, category} = CRM.save_category(actor, org, "Постоянные")
 
     client_path =
-      RitmicaWeb.OperationsLive.path(org, :clients, branch, %{
+      RitmicaWeb.OperationsNavigation.path(org, :clients, branch, %{
         "client" => s.customer.id,
         "tab" => "loyalty"
       })

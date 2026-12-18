@@ -3,75 +3,11 @@ defmodule RitmicaWeb.GroupsLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
+  import RitmicaWeb.GroupNavigation
   import RitmicaWeb.AdminFields, only: [id: 1]
   import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
 
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
-
-  @journal_params RitmicaWeb.JournalPaths.filter_keys()
-
-  def enabled?(%{enabled_blocks: blocks} = org),
-    do: :group_classes in blocks and Ritmica.Permissions.available?(org, :groups)
-
-  def enabled?(_), do: false
-
-  def manager?(%{role: role}), do: role in [:owner, :admin]
-  def manager?(_), do: false
-
-  def pro_schedule?(org), do: Ritmica.WindowAccess.calculated?(org)
-
-  def can_schedule?(org),
-    do:
-      pro_schedule?(org) && enabled?(org) &&
-        Ritmica.WindowAccess.can_place_groups?(org)
-
-  def personal?(org),
-    do: pro_schedule?(org) && Ritmica.Permissions.available?(org, :journal)
-
-  def available?(org, :personal), do: personal?(org)
-  def available?(org, :group), do: enabled?(org)
-
-  def can_schedule?(org, :personal),
-    do: personal?(org) && manager?(org) && Ritmica.Permissions.available?(org, :edit_schedule)
-
-  def can_schedule?(org, :group), do: can_schedule?(org)
-
-  def can_create_schedule?(org, kind), do: can_schedule?(org, kind)
-
-  def path(org, branch, params \\ %{}, kind \\ :group) do
-    suffix = if kind == :personal, do: "personal-schedule", else: "groups"
-    base = "/panel/companies/#{org}/locations/#{branch}/#{suffix}"
-    if map_size(params) == 0, do: base, else: base <> "?" <> URI.encode_query(params)
-  end
-
-  def schedule_path(data, params \\ %{}),
-    do: path(data.org.id, data.branch.id, schedule_params(data, params), data.kind)
-
-  defp schedule_params(data, params) do
-    Map.merge(Map.get(data, :schedule_context, %{}), with_page(data, params))
-  end
-
-  defp with_page(%{schedule_page: %{page: n}, day: day}, %{"day" => day} = params)
-       when n > 1, do: Map.put_new(params, "schedule_page", n)
-
-  defp with_page(_, params), do: params
-
-  def drawer_base(data, params) do
-    schedule_path(
-      data,
-      Map.merge(
-        %{"day" => data.day},
-        Map.take(
-          params,
-          ~w(series series_filter dates_sort dates_page schedule source focus_session show_dates)
-        )
-      )
-    )
-  end
-
-  def series_path(data, id, params \\ %{}) do
-    schedule_path(data, Map.merge(%{"day" => data.day, "series" => id}, params))
-  end
 
   defp series_section_path(data, id, params, section) do
     extras = Map.take(params, ~w(replace_session series_filter dates_sort dates_page))
@@ -181,47 +117,8 @@ defmodule RitmicaWeb.GroupsLive do
   defp summarize_capacity([count]), do: to_string(count)
   defp summarize_capacity(counts), do: "#{List.first(counts)}–#{List.last(counts)}"
 
-  def windows_path(data) do
-    params = %{"mode" => "windows", "window" => "1", "kind" => "group", "day" => data.day}
-
-    params =
-      case data do
-        %{page: :series, details: %{series: s}} ->
-          Map.merge(params, %{
-            "group_service" => to_string(s.service_id),
-            "group_series" => to_string(s.id)
-          })
-
-        _ ->
-          params
-      end
-
-    RitmicaWeb.JournalPaths.journal_path(data.org.id, data.branch.id, params)
-  end
-
-  def session_path(org, branch, session, params \\ %{}, kind \\ :group),
-    do: path(org, branch, Map.put(params, "session", session), kind)
-
-  def session_path_for(data, session, params \\ %{}),
-    do: session_path(data.org.id, data.branch.id, session, params, data.kind)
-
-  def from_journal(org, branch, session, params, kind \\ :group),
-    do:
-      session_path(
-        org,
-        branch,
-        session,
-        Map.put(Map.take(params, @journal_params), "from", "journal"),
-        kind
-      )
-
-  def journal_path(data, params) do
-    "/panel/companies/#{data.org.id}/locations/#{data.branch.id}/journal?" <>
-      URI.encode_query(Map.take(params, @journal_params))
-  end
-
   defp session_return(data, %{"from" => "day-overview"}) do
-    RitmicaWeb.DayOverviewLive.path(data.org.id, data.branch.id)
+    RitmicaWeb.DayOverviewNavigation.path(data.org.id, data.branch.id)
   end
 
   defp session_return(data, params) do

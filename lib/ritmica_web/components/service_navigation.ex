@@ -2,7 +2,7 @@ defmodule RitmicaWeb.ServiceNavigation do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
 
-  alias RitmicaWeb.{GroupsLive, StudioLive}
+  alias RitmicaWeb.{GroupNavigation, StudioLive}
 
   def links(_, nil), do: []
 
@@ -12,8 +12,10 @@ defmodule RitmicaWeb.ServiceNavigation do
         {section, label, StudioLive.path(org.id, section, branch.id)}
       end
 
-    if GroupsLive.enabled?(org) && GroupsLive.manager?(org) && !GroupsLive.pro_schedule?(org) do
-      catalog ++ [{:groups, gettext("Групповые занятия"), GroupsLive.path(org.id, branch.id)}]
+    if GroupNavigation.enabled?(org) && GroupNavigation.manager?(org) &&
+         !GroupNavigation.pro_schedule?(org) do
+      catalog ++
+        [{:groups, gettext("Групповые занятия"), GroupNavigation.path(org.id, branch.id)}]
     else
       catalog
     end

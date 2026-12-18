@@ -11,7 +11,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
   alias Ritmica.Workplace
   alias Ritmica.Organizations.BranchTime, as: Calendar
   alias Ritmica.Scheduling.SeriesPlan
-  alias RitmicaWeb.GroupsLive
+  alias RitmicaWeb.GroupNavigation
 
   @impl true
   def mount(socket),
@@ -58,7 +58,7 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
     case Enum.find(data.branches, &(&1.id == id(raw))) do
       %{id: branch} when branch != data.branch.id ->
         push_patch(socket,
-          to: GroupsLive.path(data.org.id, branch, %{"day" => data.day, "create" => "1"})
+          to: GroupNavigation.path(data.org.id, branch, %{"day" => data.day, "create" => "1"})
         )
 
       _ ->
