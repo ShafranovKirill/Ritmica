@@ -13,7 +13,7 @@ defmodule RitmicaWeb.JournalHeader do
   def topline(assigns) do
     ~H"""
     <header class="journal-topline" aria-label={gettext("Управление расписанием")}>
-      <RitmicaWeb.WorkplaceSidebar.rail_toggle />
+      <RitmicaWeb.SidebarControls.rail_toggle />
       {render_slot(@inner_block)}
       <div class="journal-topline-end">
         {render_slot(@actions)}

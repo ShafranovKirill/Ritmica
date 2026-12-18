@@ -49,7 +49,7 @@ defmodule Ritmica.Catalog.Performer do
         put_change(changeset, :thumbnail_data, nil)
 
       {:ok, photo} ->
-        case Ritmica.Publication.Media.staff_thumbnail(photo) do
+        case Ritmica.Media.ImageVariants.staff_thumbnail(photo) do
           {:ok, thumbnail} -> put_change(changeset, :thumbnail_data, thumbnail)
           _ -> add_error(changeset, :photo_data, "is invalid")
         end

@@ -54,7 +54,7 @@ defmodule Ritmica.Catalog.Gallery do
          true <- Ritmica.Catalog.Photo.valid_data_url?(data),
          [_, encoded] <- String.split(data, ";base64,", parts: 2),
          {:ok, bytes} <- Base.decode64(encoded),
-         {:ok, processed} <- Ritmica.Publication.Media.catalog_photo(bytes) do
+         {:ok, processed} <- Ritmica.Media.ImageVariants.catalog_photo(bytes) do
       {:ok,
        %{
          "id" => Ecto.UUID.generate(),

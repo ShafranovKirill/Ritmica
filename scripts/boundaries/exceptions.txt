@@ -84,10 +84,6 @@ Ritmica.Catalog Ritmica.BenefitTypes.Type ref 9 schema
 Ritmica.Catalog Ritmica.Identity.Account ref 7 schema
 Ritmica.Catalog Ritmica.Identity.Membership ref 7 schema
 Ritmica.Catalog.Assignments Ritmica.Identity.Membership ref 7 schema
-Ritmica.Catalog.Gallery Ritmica.Publication.Media catalog_photo/1 5 schema
-Ritmica.Catalog.Gallery Ritmica.Publication.Media ref 5 schema
-Ritmica.Catalog.Performer Ritmica.Publication.Media ref 5 schema
-Ritmica.Catalog.Performer Ritmica.Publication.Media staff_thumbnail/1 5 schema
 Ritmica.Catalog.ScheduleOffers Ritmica.Identity.Membership ref 7 schema
 Ritmica.Catalog.ServiceChange Ritmica.Undo ref 11 reverse
 Ritmica.Catalog.ServiceChange Ritmica.Undo run/5 11 reverse
@@ -289,8 +285,6 @@ Ritmica.Organizations.OwnerSetup Ritmica.Counterparties ref 11 reverse
 Ritmica.Organizations.OwnerSetup Ritmica.Identity.Account ref 7 schema
 Ritmica.Organizations.OwnerSetup Ritmica.Identity.Membership __schema__/1 7 schema
 Ritmica.Organizations.OwnerSetup Ritmica.Identity.Membership ref 7 schema
-Ritmica.Organizations.OwnerSetup Ritmica.Publication.Media catalog_photo/1 5 schema
-Ritmica.Organizations.OwnerSetup Ritmica.Publication.Media ref 5 schema
 Ritmica.Organizations.OwnerSetup Ritmica.Publication.PublishedForm active/2 5 internal
 Ritmica.Organizations.OwnerSetup Ritmica.Publication.PublishedForm ref 5 type-or-module
 Ritmica.Organizations.OwnerSetup Ritmica.Workplace.Credential ref 7 schema
@@ -395,11 +389,6 @@ Ritmica.Publication.Branding Ritmica.Customers.Phone normalize/1 11 internal
 Ritmica.Publication.Branding Ritmica.Customers.Phone ref 11 type-or-module
 Ritmica.Publication.Funnel Ritmica.Scheduling.Booking ref 9 schema
 Ritmica.Publication.Funnel Ritmica.Scheduling.Event ref 9 schema
-Ritmica.Publication.Media Ritmica.Media.ImageMagick dimensions/2 8 internal
-Ritmica.Publication.Media Ritmica.Media.ImageMagick format/1 8 internal
-Ritmica.Publication.Media Ritmica.Media.ImageMagick ref 8 type-or-module
-Ritmica.Publication.Media Ritmica.Media.ImageMagick run/2 8 internal
-Ritmica.Publication.Media Ritmica.Media.ImageMagick temporary_directory/0 8 internal
 Ritmica.Publication.Media Ritmica.OrganizationCleanup ref 11 type-or-module
 Ritmica.Publication.Media Ritmica.OrganizationCleanup run/3 11 internal
 Ritmica.Publication.PublishedForm Ritmica.Catalog.Service __schema__/1 8 schema

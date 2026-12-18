@@ -96,7 +96,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <span class="work-nav-label">
             {if @network, do: @organization.name, else: (@branch && @branch.name) || @workspace_name}
           </span>
-          <.icon name="chevrons-up-down" />
+          <RitmicaWeb.SidebarControls.icon name="chevrons-up-down" />
         </SaladUI.Button.button>
         <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
           <img :if={@operator} src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="" width="137" height="32" />
@@ -104,7 +104,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </.link>
         <SaladUI.Button.button type="button" variant="outline" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label={gettext("Развернуть или свернуть меню")} aria-expanded="false" data-tooltip={gettext("Развернуть или свернуть меню")}>
-          <.icon name="panel-left" />
+          <RitmicaWeb.SidebarControls.icon name="panel-left" />
         </SaladUI.Button.button>
       </div>
       <div :if={@organization} id="work-branch-menu" class="work-branch-menu" popover="auto"
@@ -114,7 +114,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             <h2 class="work-organization-name">{@organization.name}</h2>
             <SaladUI.Button.button :if={@choices.others != []} type="button" class="work-organization-switch"
               data-workspace-show="organizations" aria-label={gettext("Сменить компанию")}>
-              <.icon name="refresh-cw" /><span>{gettext("Сменить")}</span>
+              <RitmicaWeb.SidebarControls.icon name="refresh-cw" /><span>{gettext("Сменить")}</span>
             </SaladUI.Button.button>
           </div>
           <div class="work-branch-group">
@@ -141,7 +141,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
           <div class="work-branch-heading">
             <h2>{gettext("Компании")}</h2>
             <button type="button" data-workspace-show="branches">
-              <.icon name="arrow-left" />{gettext("Назад")}
+              <RitmicaWeb.SidebarControls.icon name="arrow-left" />{gettext("Назад")}
             </button>
           </div>
           <nav aria-label={gettext("Компании")}>
@@ -225,7 +225,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview, :network_records, :network_report, :network_customers, :network_team, :network_roles] -> %>
           <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
             data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
-            <.icon name={@icon} /><span class="work-nav-label">{@title}</span>
+            <RitmicaWeb.SidebarControls.icon name={@icon} /><span class="work-nav-label">{@title}</span>
           </.link>
         <% _ -> %>
           <RitmicaWeb.Disclosure.section open={@active}
@@ -233,8 +233,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             trigger_class={if @quick, do: "work-nav-item branch-panel-heading", else: "work-nav-item"}
             role="group" aria-label={@title}>
             <:title>
-              <span :if={@quick} class="branch-panel-group-icon" aria-hidden="true"><.icon name={@icon} /></span>
-              <.icon :if={!@quick} name={@icon} />
+              <span :if={@quick} class="branch-panel-group-icon" aria-hidden="true"><RitmicaWeb.SidebarControls.icon name={@icon} /></span>
+              <RitmicaWeb.SidebarControls.icon :if={!@quick} name={@icon} />
               <span class="work-nav-label">{@title}</span>
             </:title>
             <div class="work-nav-children">
@@ -397,7 +397,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         aria-controls="work-account-menu" {%{popovertarget: "work-account-menu"}}>
         <.account_avatar profile={@profile} />
         <span class="work-nav-label">{@profile.name}</span>
-        <.icon name="chevrons-up-down" />
+        <RitmicaWeb.SidebarControls.icon name="chevrons-up-down" />
       </SaladUI.Button.button>
       <div id="work-account-menu" class="work-account-menu" popover="auto" aria-label={gettext("Меню аккаунта")}>
         <div class="work-account-heading">
@@ -410,7 +410,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
             <SaladUI.Button.button :for={{mode, icon, label} <- [{"system", "monitor", gettext("Системная тема")}, {"dark", "moon", gettext("Тёмная тема")}, {"light", "sun", gettext("Светлая тема")}]}
               type="button" data-theme-mode={mode} aria-label={label} data-tooltip={label}
               aria-pressed={to_string(mode == "system")} phx-mounted={Phoenix.LiveView.JS.ignore_attributes("aria-pressed")}>
-              <.icon name={icon} />
+              <RitmicaWeb.SidebarControls.icon name={icon} />
             </SaladUI.Button.button>
           </div>
         </div>
@@ -424,7 +424,7 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         </form>
         <form method="post" action={@home <> "/sign-out"} data-work-signout>
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Button.button type="submit"><.icon name="log-out" />{gettext("Выйти")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="submit"><RitmicaWeb.SidebarControls.icon name="log-out" />{gettext("Выйти")}</SaladUI.Button.button>
         </form>
       </div>
     </div>
@@ -434,29 +434,6 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   defp account_avatar(assigns) do
     ~H"""
     <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.photo} />
-    """
-  end
-
-  def rail_toggle(assigns) do
-    ~H"""
-    <ritmica-rail-toggle>
-      <SaladUI.Button.button type="button" variant="outline" class="work-menu-toggle"
-        data-journal-rail aria-controls="work-sidebar-nav" aria-expanded="true"
-        aria-label={gettext("Свернуть или развернуть меню")} data-tooltip={gettext("Боковое меню")}>
-        <.icon name="panel-left" />
-      </SaladUI.Button.button>
-    </ritmica-rail-toggle>
-    """
-  end
-
-  attr(:name, :string, required: true)
-
-  defp icon(assigns) do
-    ~H"""
-    <svg class="work-nav-icon" width="18" height="18" fill="none" stroke="currentColor"
-      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <use href={"/work-assets/vendor/lucide.svg#" <> @name} />
-    </svg>
     """
   end
 

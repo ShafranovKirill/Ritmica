@@ -391,7 +391,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
   defp profile_logo(changes, nil), do: put_change(changes, :logo_url, nil)
 
   defp profile_logo(changes, bytes) do
-    case Ritmica.Publication.Media.catalog_photo(bytes) do
+    case Ritmica.Media.ImageVariants.catalog_photo(bytes) do
       {:ok, image} -> put_change(changes, :logo_url, image)
       _ -> add_error(changes, :logo_url, "invalid image or larger than 5 MB")
     end

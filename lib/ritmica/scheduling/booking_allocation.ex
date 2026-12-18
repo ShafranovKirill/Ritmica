@@ -261,7 +261,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
 
       with true <-
              offer.performer_id in ids and
-               Ritmica.Scheduling.Window.allowed_start?(
+               Ritmica.Scheduling.OnlineHours.allowed_start?(
                  branch,
                  offer.performer_id,
                  offer.service_id,

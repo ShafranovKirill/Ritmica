@@ -26,7 +26,6 @@ Catalog Ritmica.Media - active_variant/3,active_variant/4,attach_upload/4,client
 Catalog Ritmica.Media.Asset media_assets -
 Catalog Ritmica.Media.Backfill - -
 Catalog Ritmica.Media.ImageHeader - -
-Catalog Ritmica.Media.ImageMagick - -
 Catalog Ritmica.Media.Presets - -
 Catalog Ritmica.Media.Processor - -
 Catalog Ritmica.Media.Prune - -
@@ -42,6 +41,8 @@ Core Ritmica.Command booking_commands run/6,run/7
 Core Ritmica.Gettext - lgettext/4,lgettext/5,lngettext/6,lngettext/7,locale/0,set_locale/1
 Core Ritmica.ListPage - number/1,read/2,read/3,size/0,sizes/0,split/1,split/2
 Core Ritmica.LocalTime - boundary/3,boundary/4,bounds/2,local_date/2,local_times/3,utc/1
+Core Ritmica.Media.ImageMagick - format/1
+Core Ritmica.Media.ImageVariants - catalog_photo/1,logo_max_bytes/0,max_bytes/0,process/2,staff_thumbnail/1
 Core Ritmica.OrganizationJobs - args/3,result/1,transaction/2
 Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_context/1,lock_route/2,prefix/1,run/2,scope/2,shared_prefix/0,studio?/1,studio_prefix/1
 Core Ritmica.OrganizationStorage.Context - -
@@ -528,6 +529,7 @@ Web RitmicaWeb.SelectField - -
 Web RitmicaWeb.ServiceNavigation - -
 Web RitmicaWeb.ServicePicker - -
 Web RitmicaWeb.SharedItem - -
+Web RitmicaWeb.SidebarControls - -
 Web RitmicaWeb.SidebarStaff - -
 Web RitmicaWeb.SidebarStaff.PlanPreview - -
 Web RitmicaWeb.SiteLive - -

@@ -46,6 +46,16 @@ defmodule Ritmica.Scheduling.OnlineHours do
     |> Map.new()
   end
 
+  def allowed_start?(branch, performer, service, starts, now, windows, staff?) do
+    if staff? or branch.schedule_mode != nil do
+      Calendar.allowed_start?(starts, branch, now) or
+        (Calendar.in_booking_window?(starts, branch, now) and
+           Ritmica.Scheduling.Window.exact_start?(windows, service, starts))
+    else
+      public_start?(branch, performer, starts, now)
+    end
+  end
+
   def public_start?(branch, performer, starts_at, now) do
     day = Calendar.local_date(starts_at, branch)
     local = DateTime.shift_zone!(starts_at, branch.time_zone)

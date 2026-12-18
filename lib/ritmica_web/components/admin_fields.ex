@@ -23,7 +23,7 @@ defmodule RitmicaWeb.AdminFields do
     ~H"""
     <header class="admin-heading admin-page-heading">
       <div class="work-page-title">
-        <RitmicaWeb.WorkplaceSidebar.rail_toggle :if={@sidebar} />
+        <RitmicaWeb.SidebarControls.rail_toggle :if={@sidebar} />
         <h1 id={@heading_id} class={@title_content != [] && "work-sr-only"}>{@title}</h1>
         {render_slot(@title_content)}
         <span id="branch-panel-header"></span>

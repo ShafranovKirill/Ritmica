@@ -527,7 +527,7 @@ defmodule Ritmica.Scheduling.Windows do
             DateTime.before?(finish, right) ->
               {:short, div(DateTime.diff(right, finish, :second) + 59, 60)}
 
-            not Window.allowed_start?(
+            not Ritmica.Scheduling.OnlineHours.allowed_start?(
               branch,
               person,
               service,

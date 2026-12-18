@@ -215,7 +215,7 @@ defmodule Ritmica.Scheduling.Windows.WindowConflicts do
       cabinet_only =
         row.kind == :exact and
           (not MapSet.member?(public_pairs, {row.performer_id, hd(row.service_ids)}) or
-             not Window.allowed_start?(
+             not Ritmica.Scheduling.OnlineHours.allowed_start?(
                branch,
                row.performer_id,
                hd(row.service_ids),

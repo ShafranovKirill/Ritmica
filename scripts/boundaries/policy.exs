@@ -75,6 +75,25 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Scheduling.CalendarEvents" and a != "Ritmica.CalendarFeed" ->
         false
 
+      b == "Ritmica.Media.ImageMagick" and
+          a not in ~w(Ritmica.Media.ImageHeader Ritmica.Media.ImageVariants) ->
+        false
+
+      b == "Ritmica.Media.ImageVariants" ->
+        case a do
+          "Ritmica.Publication.Media" ->
+            op in ~w(ref max_bytes/0 logo_max_bytes/0 process/2 staff_thumbnail/1)
+
+          "Ritmica.Catalog.Performer" ->
+            op in ~w(ref staff_thumbnail/1)
+
+          name when name in ~w(Ritmica.Catalog.Gallery Ritmica.Organizations.OwnerSetup) ->
+            op in ~w(ref catalog_photo/1)
+
+          _ ->
+            false
+        end
+
       source == target ->
         true
 

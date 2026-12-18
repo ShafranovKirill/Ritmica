@@ -169,7 +169,7 @@ defmodule Ritmica.Scheduling.Availability do
       |> Enum.uniq_by(&DateTime.to_unix(&1, :microsecond))
       |> Enum.filter(fn start ->
         if branch.schedule_mode do
-          Ritmica.Scheduling.Window.allowed_start?(
+          Ritmica.Scheduling.OnlineHours.allowed_start?(
             branch,
             offer.performer_id,
             offer.service_id,

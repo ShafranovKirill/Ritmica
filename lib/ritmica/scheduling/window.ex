@@ -65,20 +65,8 @@ defmodule Ritmica.Scheduling.Window do
 
   def exact_starts(windows, branch, day) do
     for %{kind: :exact, session_start: instant} <- windows,
-        Ritmica.Scheduling.Calendar.local_date(instant, branch) == day,
+        Ritmica.LocalTime.local_date(instant, branch) == day,
         do: instant
-  end
-
-  def allowed_start?(branch, performer, service, starts, now, windows, staff?) do
-    alias Ritmica.Scheduling.{Calendar, OnlineHours}
-
-    if staff? or branch.schedule_mode != nil do
-      Calendar.allowed_start?(starts, branch, now) or
-        (Calendar.in_booking_window?(starts, branch, now) and
-           exact_start?(windows, service, starts))
-    else
-      OnlineHours.public_start?(branch, performer, starts, now)
-    end
   end
 
   def exact_start?(windows, service, starts) do

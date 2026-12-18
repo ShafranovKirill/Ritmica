@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.StaffAvatar do
   @moduledoc false
   use Phoenix.Component
-  alias RitmicaWeb.AdminFields
+  alias RitmicaWeb.Values
 
   def path(org, branch, id) when is_integer(org) and is_integer(branch) and is_integer(id),
     do: "/panel/companies/#{org}/locations/#{branch}/staff/#{id}/avatar"
@@ -15,7 +15,7 @@ defmodule RitmicaWeb.StaffAvatar do
   def avatar(assigns) do
     ~H"""
     <SaladUI.Avatar.avatar class={"staff-avatar staff-avatar-#{@size}"} aria-hidden="true">
-      {AdminFields.initials(@name)}
+      {Values.initials(@name)}
       <img :if={@photo} src={@photo} alt="" decoding="async" loading="lazy" />
     </SaladUI.Avatar.avatar>
     """
