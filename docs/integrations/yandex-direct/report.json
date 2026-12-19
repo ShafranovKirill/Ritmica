@@ -1,0 +1,15 @@
+{
+  "params": {
+    "SelectionCriteria": {
+      "DateFrom": "2026-12-01",
+      "DateTo": "2026-12-05"
+    },
+    "FieldNames": ["Date", "CampaignId", "Cost"],
+    "ReportName": "Ritmica 41",
+    "ReportType": "CAMPAIGN_PERFORMANCE_REPORT",
+    "DateRangeType": "CUSTOM_DATE",
+    "Format": "TSV",
+    "IncludeVAT": "NO",
+    "IncludeDiscount": "YES"
+  }
+}
