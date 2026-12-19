@@ -4,7 +4,7 @@
 .branch-panel-heading { font-weight:600; }
 .branch-panel-favorite { display:flex; align-items:center; gap:.2rem; border-radius:.4rem; }
 .branch-panel-favorite > a { flex:1; min-width:0; overflow-wrap:anywhere; }
-.branch-panel-favorite:is(:hover,:focus-within,:has(a[aria-current])) { background:var(--hover); }
+.branch-panel-favorite:is(:hover,:focus-within) { background:var(--hover); }
 .branch-panel-favorite > a:is(:hover,[aria-current]) { background:transparent; }
 .branch-panel-remove .favorite-star-icon { width:18px; height:18px; }
 .branch-panel-favorite .branch-panel-remove { appearance:none; display:inline-grid; place-items:center; flex:none; width:2rem; height:2rem; padding:0; border:0; background:transparent; box-shadow:none; color:var(--muted); cursor:pointer; }
@@ -15,9 +15,13 @@
 }
 .branch-panel-empty { padding:.4rem .55rem; color:var(--muted); font-size:.85rem; }
 .branch-panel-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-bottom:4px; }
-.branch-panel-shortcut { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-height:64px; min-width:0; padding:4px; border:1px solid var(--border); border-radius:.65rem; background:var(--surface); color:var(--ink); text-align:center; font-size:.84rem; line-height:1.25; }
+.branch-panel-shortcut { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-height:64px; min-width:0; padding:4px 2px; border:1px solid var(--border); border-radius:.65rem; background:var(--surface); color:var(--ink); text-align:center; font-size:.8rem; line-height:1.25; }
+.branch-panel-shortcut[aria-current] { font-weight:660; letter-spacing:-.04em; font-size:.78rem; }
 .branch-panel-shortcut:hover { background:var(--hover); }
 .branch-panel-shortcut span { display:block; overflow-wrap:anywhere; }
+.branch-panel-journal[aria-current] { color:var(--ink); background:transparent; font-weight:660; }
+.branch-panel-journal:hover { background:var(--hover); }
+.branch-panel-shortcut:focus-visible, .branch-panel-journal:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .branch-quick-panel #branch-panel-all-sections { justify-content:flex-start; border:0; box-shadow:none; background:transparent; }
 .branch-quick-panel #branch-panel-all-sections:hover { background:var(--hover); }
 @media (min-width:761px) {
@@ -25,6 +29,7 @@
   .journal-rail-compact .branch-panel-grid { grid-template-columns:1fr; gap:4px; }
   .journal-rail-compact .branch-panel-shortcut { min-height:28px; }
   .journal-rail-compact .branch-panel-shortcut > span { display:none; }
+  .journal-rail-compact :is(.branch-panel-shortcut,.branch-panel-journal)[aria-current] svg { stroke-width:2.4; }
   .journal-rail-compact .branch-quick-panel #branch-panel-all-sections { justify-content:center; padding-inline:0; }
 }
 @media (max-width:760px) {

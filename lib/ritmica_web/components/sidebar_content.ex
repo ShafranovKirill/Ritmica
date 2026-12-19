@@ -50,13 +50,6 @@ defmodule RitmicaWeb.SidebarContent do
       |> assign(:panel, panel_data(assigns))
       |> assign(:schedule_group, pro_schedule_group(assigns))
 
-    assigns =
-      assign(
-        assigns,
-        :schedule_active,
-        assigns.schedule_group != nil && active?(elem(assigns.schedule_group, 2), assigns.current)
-      )
-
     ~H"""
     <aside id="workplace-sidebar" phx-hook="WorkspaceSwitcher" class="work-sidebar" aria-label={gettext("Боковая панель")}
       data-journal-day={if @section == :journal, do: @day}
@@ -147,11 +140,7 @@ defmodule RitmicaWeb.SidebarContent do
         id="sidebar-journal-calendar" phx-hook="SidebarJournalCalendar"
         data-navigation={if @calendar_patch, do: "patch", else: "navigate"}
         data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
-      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} schedule_active={@schedule_active}>
-        <:top :if={@schedule_group}>
-          <.nav_group group={@schedule_group} current={@current} schedule quick />
-        </:top>
-      </RitmicaWeb.BranchPanelUI.navigation>
+      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <.nav_group :for={group <- @groups} group={group} current={@current}
           registry_paths={@registry_paths} schedule={group == @schedule_group} />
@@ -191,7 +180,6 @@ defmodule RitmicaWeb.SidebarContent do
   attr(:current, :any, required: true)
   attr(:registry_paths, :map, default: %{})
   attr(:schedule, :boolean, default: false)
-  attr(:quick, :boolean, default: false)
 
   defp nav_group(assigns) do
     {icon, title, links} = assigns.group
@@ -214,12 +202,10 @@ defmodule RitmicaWeb.SidebarContent do
           </.link>
         <% _ -> %>
           <RitmicaWeb.Disclosure.section open={@active}
-            class={["work-nav-disclosure", @quick && "branch-panel-section"]}
-            trigger_class={if @quick, do: "work-nav-item branch-panel-heading", else: "work-nav-item"}
+            class="work-nav-disclosure" trigger_class="work-nav-item"
             role="group" aria-label={@title}>
             <:title>
-              <span :if={@quick} class="branch-panel-group-icon" aria-hidden="true"><RitmicaWeb.SidebarControls.icon name={@icon} /></span>
-              <RitmicaWeb.SidebarControls.icon :if={!@quick} name={@icon} />
+              <RitmicaWeb.SidebarControls.icon name={@icon} />
               <span class="work-nav-label">{@title}</span>
             </:title>
             <div class="work-nav-children" data-flyout-title={@title}>

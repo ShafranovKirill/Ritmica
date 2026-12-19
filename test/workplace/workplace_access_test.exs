@@ -788,8 +788,10 @@ defmodule Ritmica.WorkplaceAccessTest do
     journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
     {:ok, scheduled, _} = live(conn, journal)
 
-    assert has_element?(scheduled, "#work-nav-favorites.is-active details[open]")
-    assert has_element?(scheduled, "#work-nav-favorites a[href='#{journal}'][aria-current=page]")
+    assert has_element?(scheduled, "#work-nav-journal a[href='#{journal}'][aria-current=page]")
+    refute has_element?(scheduled, "#work-nav-favorites details[open]")
+    assert has_element?(scheduled, "#work-nav-favorites a[href='#{journal}']")
+    refute has_element?(scheduled, "#work-nav-favorites a[aria-current=page]")
 
     render_click(element(reopened, "#branch-panel-all-sections"))
     assert has_element?(reopened, "nav[aria-label='Рабочие разделы']")
@@ -868,6 +870,16 @@ defmodule Ritmica.WorkplaceAccessTest do
     refute has_element?(view, "#work-branch-menu a", s.branch.name)
     refute has_element?(view, "#work-sidebar-nav a[href='#{settings}']")
     refute has_element?(view, "#work-sidebar-nav a[href='#{groups}']")
+
+    schedule = "/panel/companies/#{s.org.id}/locations/#{branch.id}/work-schedule"
+    schedule_visible = has_element?(view, "#work-sidebar-nav a[href='#{schedule}']")
+    render_click(element(view, "#work-account-menu button[phx-value-enabled=true]"))
+
+    assert has_element?(view, "#work-nav-journal a[href='#{journal}']")
+    refute has_element?(view, ".branch-panel-grid a[aria-label='Записать на услугу']")
+    refute has_element?(view, ".branch-panel-grid a[aria-label='Групповые занятия']")
+    refute has_element?(view, ".branch-panel-grid a[aria-label='Персональные занятия']")
+    assert has_element?(view, ".branch-panel-grid a[href='#{schedule}']") == schedule_visible
   end
 
   test "a performer with one membership goes to their working day" do

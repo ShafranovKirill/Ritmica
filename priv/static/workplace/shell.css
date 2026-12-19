@@ -53,8 +53,8 @@
   text-decoration:none; font-size:.87rem; line-height:1.35; color:var(--muted);
 }
 .work-sidebar-nav :is(.work-nav-item, .work-nav-children a) { border-radius:8px; }
+.work-nav-children a[aria-current] { color:var(--ink); background:transparent; font-weight:660; }
 .work-nav-children a:hover { background:var(--hover); }
-.work-nav-children a[aria-current] { color:var(--ink); background:var(--hover); font-weight:660; }
 .work-nav-disclosure :is(summary, a, button):focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .work-sidebar-footer { margin-top:auto; padding:.55rem .6rem; border-top:1px solid var(--border); }
 .work-sidebar-footer [aria-pressed=true] { color:var(--primary-hover); }

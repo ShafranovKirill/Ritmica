@@ -11,21 +11,25 @@ defmodule RitmicaWeb.BranchPanelUI do
           do: {key, label, path}
 
     path = fn key -> if item = by_key[key], do: elem(item, 1) end
-    schedule = if Ritmica.Permissions.available?(org, :catalog), do: path.("work_schedule")
     journal = path.("journal")
 
     shortcuts =
       [
-        {"clipboard-list", gettext("Список услуг"), path.("services")},
-        {"plus", gettext("Записать на услугу"),
-         if(journal && org.role != :performer, do: journal <> "?new=1")},
-        {"calendar-range", gettext("Расписание сотрудников"), schedule},
-        {"book-user", gettext("Список клиентов"), path.("clients")}
+        {"work_schedule", "calendar-range", gettext("График сотрудников"),
+         path.("work_schedule")},
+        {"new_booking", "plus", gettext("Записать на услугу"),
+         if(journal && org.role != :performer && Ritmica.Permissions.available?(org, :book),
+           do: journal <> "?new=1"
+         )},
+        {"groups", "users-round", gettext("Групповые занятия"), path.("groups")},
+        {"personal_schedule", "calendar-days", gettext("Персональные занятия"),
+         path.("personal_schedule")}
       ]
-      |> Enum.reject(&is_nil(elem(&1, 2)))
+      |> Enum.reject(&is_nil(elem(&1, 3)))
 
     Map.merge(panel, %{
       favorites: favorites,
+      journal: journal,
       shortcuts: shortcuts
     })
   end
@@ -47,27 +51,36 @@ defmodule RitmicaWeb.BranchPanelUI do
   end
 
   attr(:panel, :map, required: true)
-  attr(:schedule_active, :boolean, required: true)
-  slot(:top)
 
   def navigation(assigns) do
+    panel = assigns.panel
+    journal_active = panel.journal != nil && panel.current == "journal"
+    shortcut_active = List.keymember?(panel.shortcuts, panel.current, 0)
+
     assigns =
       assign(
         assigns,
-        :favorites_active,
-        !assigns.schedule_active &&
-          List.keymember?(assigns.panel.favorites, assigns.panel.current, 0)
+        journal_active: journal_active,
+        favorites_active:
+          !journal_active && !shortcut_active &&
+            List.keymember?(panel.favorites, panel.current, 0)
       )
 
     ~H"""
     <nav id="work-sidebar-nav" class="branch-quick-panel" aria-label={gettext("Быстрая панель")}>
       <div :if={@panel.shortcuts != []} class="branch-panel-grid">
-        <.link :for={{icon, label, path} <- @panel.shortcuts} navigate={path} class="branch-panel-shortcut" aria-label={label} title={label}>
+        <.link :for={{key, icon, label, path} <- @panel.shortcuts} navigate={path} class="branch-panel-shortcut" aria-label={label} title={label}
+          aria-current={if key == @panel.current, do: "page"}>
           <.icon name={icon} />
           <span><span :for={line <- String.split(label, " ", parts: 2)}>{line}</span></span>
         </.link>
       </div>
-      {render_slot(@top)}
+      <div :if={@panel.journal} id="work-nav-journal" class="work-nav-group">
+        <.link navigate={@panel.journal} class="work-nav-item branch-panel-journal"
+          aria-label={gettext("Журнал записей")} aria-current={if @journal_active, do: "page"} data-tooltip={gettext("Журнал записей")}>
+          <.icon name="clipboard-list" /><span class="work-nav-label">{gettext("Журнал записей")}</span>
+        </.link>
+      </div>
       <div id="work-nav-favorites" class={["work-nav-group", @favorites_active && "is-active"]}>
         <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" open={@favorites_active} trigger_class="work-nav-item branch-panel-heading" role="group" aria-label={gettext("Избранное")}>
           <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="pin" /></span><span class="work-nav-label">{gettext("Избранное")}</span></:title>

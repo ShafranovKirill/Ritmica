@@ -48,7 +48,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     %{s: s, p: person, base: "/panel/companies/#{s.org.id}/locations/#{s.branch.id}"}
   end
 
-  test "Pro schedule groups the journal and the personal workspace in both sidebar modes",
+  test "Pro schedule groups navigation in the standard sidebar and exposes quick links",
        %{s: s, base: base} do
     conn = staff_conn(s.owner, "personal-schedule-navigation@example.test")
     {:ok, view, _} = live(conn, base <> "/journal?day=#{s.day}")
@@ -85,26 +85,56 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     render_click(element(personal, "#work-account-menu button[phx-value-enabled=true]"))
 
-    assert has_element?(
-             personal,
-             ".branch-quick-panel #work-nav-schedule .work-nav-disclosure details[open] > summary.branch-panel-heading",
-             "Расписание"
-           )
+    refute has_element?(personal, ".branch-quick-panel #work-nav-schedule")
 
     assert has_element?(
              personal,
-             "#work-nav-schedule a[data-schedule-section=personal_schedule][aria-current=page]",
-             "Персональные занятия"
+             ".branch-panel-grid a[aria-label='Персональные занятия'][href='#{base}/personal-schedule'][aria-current=page]"
            )
 
+    refute has_element?(personal, ".branch-panel-grid a[aria-label='Групповые занятия']")
+    assert has_element?(personal, "#work-nav-journal a[href='#{base}/journal']")
+    refute has_element?(personal, "#work-nav-journal a[aria-current]")
+
+    render_click(with_target(personal, "#workplace-sidebar"), "panel-favorite", %{
+      "key" => "personal_schedule",
+      "selected" => "true"
+    })
+
+    assert has_element?(personal, "#work-nav-favorites a[href='#{base}/personal-schedule']")
     refute has_element?(personal, "#work-nav-favorites details[open]")
+    refute has_element?(personal, "#work-nav-favorites a[aria-current=page]")
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
 
     {:ok, scheduled, _} = live(conn, base <> "/journal?day=#{s.day}")
 
-    assert has_element?(scheduled, "#work-nav-schedule.is-active details[open]")
+    for {position, label, href} <- [
+          {1, "График сотрудников", base <> "/work-schedule"},
+          {2, "Записать на услугу", base <> "/journal?new=1"},
+          {3, "Групповые занятия", base <> "/groups"},
+          {4, "Персональные занятия", base <> "/personal-schedule"}
+        ] do
+      assert has_element?(
+               scheduled,
+               ".branch-panel-grid > a:nth-child(#{position})[aria-label='#{label}'][href='#{href}']"
+             )
+    end
+
+    refute has_element?(scheduled, ".branch-panel-grid > a:nth-child(5)")
+
+    assert has_element?(
+             scheduled,
+             "#work-nav-journal a[href='#{base}/journal'][aria-current=page]"
+           )
+
     refute has_element?(scheduled, "#work-nav-favorites details[open]")
     assert has_element?(scheduled, "#work-nav-favorites a[href='#{base}/journal']")
     refute has_element?(scheduled, "#work-nav-favorites a[aria-current=page]")
+
+    {:ok, groups, _} = live(conn, base <> "/groups")
+    assert has_element?(groups, ".branch-panel-grid a[href='#{base}/groups'][aria-current=page]")
+    refute has_element?(groups, "#work-nav-journal a[aria-current]")
   end
 
   test "a new personal series can be created before a client is booked in the journal",
