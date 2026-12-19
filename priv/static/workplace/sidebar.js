@@ -15,6 +15,10 @@ class SidebarCalendar extends HTMLElement {
           .grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center}
           span {font-size:.67rem; color:var(--muted); line-height:1.75}
           a {display:grid; place-items:center; height:1.55rem; text-decoration:none; line-height:1}
+          :host(#sidebar-journal-calendar) header {margin-bottom:2px}
+          @media (min-width:761px) {
+            :host(#sidebar-journal-calendar) a {height:1.45rem}
+          }
           button:hover, a:hover {background:var(--hover)}
           a[aria-current], a.in-week {background:var(--brand-burgundy); color:var(--on-primary); font-weight:700}
           :host([data-week-start]) .grid {column-gap:0}
@@ -179,6 +183,7 @@ export const workspaceSwitcher = {
       }
     };
     this.onClick = event => {
+      if (event.target.closest("#branch-panel-all-sections")) this.showAllSections = true;
       const button = event.target.closest("[data-workspace-show]");
       if (!button) return;
       const menu = button.closest("#work-branch-menu");
@@ -211,6 +216,29 @@ export const workspaceSwitcher = {
     if (trigger) trigger.setAttribute("aria-expanded", String(menu.matches(":popover-open")));
     if (menu) this.showPanel(menu, menu.querySelector("[data-workspace-panel='organizations']") &&
       this.panel === "organizations" ? "organizations" : "branches");
+
+    const navigation = this.el.querySelector(".branch-quick-panel");
+    const activeGroup = navigation?.querySelector(".work-nav-group.is-active");
+    const currentPanel = this.el.dataset.panelCurrent;
+    if (navigation && (this.quickNavigation !== navigation ||
+        this.activeGroup !== activeGroup || this.currentPanel !== currentPanel)) {
+      for (const details of navigation.querySelectorAll(".work-nav-disclosure details")) {
+        details.open = details.closest(".work-nav-group") === activeGroup;
+      }
+    }
+    this.quickNavigation = navigation;
+    this.activeGroup = activeGroup;
+    this.currentPanel = currentPanel;
+    if (this.showAllSections) {
+      this.showAllSections = false;
+      const standard = this.el.querySelector(".work-sidebar-nav");
+      if (standard) {
+        const group = standard.querySelector(".work-nav-group.is-active") || standard;
+        const trigger = group.querySelector("summary, a[href]");
+        trigger?.focus({preventScroll:true});
+        trigger?.scrollIntoView({block:"nearest"});
+      }
+    }
 
     const {workspaceActor: actor, workspaceOrg: org, workspaceBranch: branch} = this.el.dataset;
     if (!actor || !org) return;
@@ -311,7 +339,7 @@ export function installSidebar() {
   window.addEventListener("resize", closeFlyout);
   window.addEventListener("phx:page-loading-start", closeFlyout);
   function closePreview(except) {
-    for (const details of document.querySelectorAll(".work-nav-group:not(.is-active) .work-nav-disclosure details[open]")) {
+    for (const details of document.querySelectorAll(".work-sidebar-nav .work-nav-group:not(.is-active) .work-nav-disclosure details[open]")) {
       if (details !== except) details.open = false;
     }
   }
@@ -340,7 +368,13 @@ export function installSidebar() {
       if (event.detail === 0) flyout.menu.querySelector("a[href],button")?.focus();
       return;
     }
-    if (summary) closePreview(summary.parentElement);
+    if (summary?.closest(".branch-quick-panel")) {
+      if (!summary.parentElement.open) {
+        for (const details of summary.closest(".branch-quick-panel").querySelectorAll(groupSelector + "[open]")) {
+          if (details !== summary.parentElement) details.open = false;
+        }
+      }
+    } else if (summary) closePreview(summary.parentElement);
     else if (button || !event.target.closest(".work-sidebar")) closePreview();
     if (shell && event.target.closest("[data-journal-rail]")) {
       if (window.matchMedia("(max-width:760px)").matches) {
@@ -390,7 +424,16 @@ export function installSidebar() {
       event.preventDefault();
       return;
     }
-    if (event.key === "Escape") closePreview();
+    if (event.key === "Escape") {
+      const details = event.target.closest(".work-nav-disclosure")?.querySelector("details[open]");
+      if (details) {
+        details.open = false;
+        details.querySelector("summary")?.focus({preventScroll:true});
+        event.preventDefault();
+        return;
+      }
+      closePreview();
+    }
     if (event.key === "Escape" && shell) {
       toggleRail(shell, false);
     }

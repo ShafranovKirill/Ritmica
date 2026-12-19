@@ -34,6 +34,7 @@ defmodule RitmicaWeb.SidebarContent do
             )
         )
       )
+      |> assign(:branch_label, branch_label(assigns))
       |> assign(
         :operator_visit,
         assigns.organization && !assigns.operator &&
@@ -49,6 +50,13 @@ defmodule RitmicaWeb.SidebarContent do
       |> assign(:panel, panel_data(assigns))
       |> assign(:schedule_group, pro_schedule_group(assigns))
 
+    assigns =
+      assign(
+        assigns,
+        :schedule_active,
+        assigns.schedule_group != nil && active?(elem(assigns.schedule_group, 2), assigns.current)
+      )
+
     ~H"""
     <aside id="workplace-sidebar" phx-hook="WorkspaceSwitcher" class="work-sidebar" aria-label={gettext("Боковая панель")}
       data-journal-day={if @section == :journal, do: @day}
@@ -62,8 +70,9 @@ defmodule RitmicaWeb.SidebarContent do
           {%{popovertarget: "work-branch-menu"}} aria-controls="work-branch-menu" aria-expanded="false"
           aria-label={gettext("Выбор рабочего пространства, %{name}", name: @workspace_name)}>
           <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
-          <span class="work-nav-label">
-            {if @network, do: @organization.name, else: (@branch && @branch.name) || @workspace_name}
+          <span class="work-nav-label work-branch-label" title={@workspace_name}>
+            <span>{@organization.name}</span>
+            <span :if={@branch_label} class="work-branch-location">{@branch_label}</span>
           </span>
           <RitmicaWeb.SidebarControls.icon name="chevrons-up-down" />
         </SaladUI.Button.button>
@@ -138,7 +147,7 @@ defmodule RitmicaWeb.SidebarContent do
         id="sidebar-journal-calendar" phx-hook="SidebarJournalCalendar"
         data-navigation={if @calendar_patch, do: "patch", else: "navigate"}
         data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
-      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel}>
+      <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} schedule_active={@schedule_active}>
         <:top :if={@schedule_group}>
           <.nav_group group={@schedule_group} current={@current} schedule quick />
         </:top>
@@ -156,6 +165,13 @@ defmodule RitmicaWeb.SidebarContent do
     </aside>
     """
   end
+
+  defp branch_label(%{network: false, branch: branch, organization: org})
+       when not is_nil(branch) and not is_nil(org) do
+    if branch.name != org.name, do: String.replace_prefix(branch.name, org.name <> " · ", "")
+  end
+
+  defp branch_label(_), do: nil
 
   defp pro_schedule_group(%{
          organization: org,
@@ -206,7 +222,7 @@ defmodule RitmicaWeb.SidebarContent do
               <RitmicaWeb.SidebarControls.icon :if={!@quick} name={@icon} />
               <span class="work-nav-label">{@title}</span>
             </:title>
-            <div class="work-nav-children">
+            <div class="work-nav-children" data-flyout-title={@title}>
               <.link :for={{key, name, target} <- @links}
                 navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item"
                 data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>{name}</.link>
@@ -315,7 +331,7 @@ defmodule RitmicaWeb.SidebarContent do
     panel = %{prefs: prefs, current: current}
 
     if prefs.enabled do
-      RitmicaWeb.BranchPanelUI.build(panel, destinations, assigns.actor, org, branch)
+      RitmicaWeb.BranchPanelUI.build(panel, destinations, org)
     else
       panel
     end

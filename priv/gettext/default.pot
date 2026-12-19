@@ -12259,6 +12259,9 @@ msgstr ""
 msgid "Обычная панель"
 msgstr ""
 
+msgid "Все разделы"
+msgstr ""
+
 msgid "Блоки сводки"
 msgstr ""
 
