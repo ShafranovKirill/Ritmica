@@ -12262,6 +12262,15 @@ msgstr ""
 msgid "Все разделы"
 msgstr ""
 
+msgid "График сотрудников"
+msgstr ""
+
+msgid "Журнал записей"
+msgstr ""
+
+msgid "Персональные занятия"
+msgstr ""
+
 msgid "Блоки сводки"
 msgstr ""
 

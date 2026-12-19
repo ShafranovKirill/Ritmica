@@ -7645,6 +7645,15 @@ msgstr "Remove %{name} from favorites"
 msgid "Расписание сотрудников"
 msgstr "Staff schedule"
 
+msgid "График сотрудников"
+msgstr "Staff schedule"
+
+msgid "Журнал записей"
+msgstr "Appointment journal"
+
+msgid "Персональные занятия"
+msgstr "Personal sessions"
+
 msgid "Список клиентов"
 msgstr "Customer list"
 

@@ -194,6 +194,20 @@ defmodule Ritmica.OrganizationPermissionsTest do
         do: assert({:error, :forbidden} = Access.authorize(s.actor, s.org, action))
   end
 
+  test "quick panel excludes the booking shortcut without booking permission", s do
+    Ritmica.WorkplaceFixtures.capture_workplace_mail()
+    set(s, %{"journal" => true, "book" => false})
+    conn = Ritmica.WorkplaceFixtures.staff_conn(%{id: s.actor}, "read-only-journal@example.test")
+    journal = RitmicaWeb.JournalPaths.journal_path(s.org, s.a, %{})
+
+    {:ok, view, _} = live(conn, journal)
+    refute has_element?(view, "#journal-new-booking")
+    render_click(element(view, "#work-account-menu button[phx-value-enabled=true]"))
+
+    assert has_element?(view, "#work-nav-journal a[href='#{journal}'][aria-current=page]")
+    refute has_element?(view, ".branch-panel-grid a[aria-label='Записать на услугу']")
+  end
+
   test "delegated screens recheck grants and restrict journal links", s do
     Ritmica.WorkplaceFixtures.capture_workplace_mail()
     conn = Ritmica.WorkplaceFixtures.staff_conn(%{id: s.actor}, "delegated@example.test")
