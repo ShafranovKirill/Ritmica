@@ -164,7 +164,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-rail-compact .work-sidebar :is(.work-nav-label:not(:popover-open),.work-nav-children:not(:popover-open),ritmica-calendar,.work-nav-disclosure summary > svg) { display:none; }
   .journal-rail-compact .work-sidebar :is(.work-nav-children,.work-nav-label):popover-open {
     display:grid; position:fixed; inset:auto; margin:0; width:max-content;
-    max-width:min(13rem, calc(100vw - 4.5rem)); max-height:calc(100dvh - 8px); overflow:auto;
+    max-width:min(16rem, calc(100vw - 4.5rem)); max-height:calc(100dvh - 8px); overflow:auto;
     padding:.3rem; background:var(--surface); color:var(--ink); border:1px solid var(--border);
     border-radius:8px; box-shadow:0 8px 32px var(--shadow-popover);
   }
@@ -177,6 +177,9 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   }
   .journal-rail-compact .work-sidebar .work-nav-children:popover-open > a {
     padding-inline:.55rem; justify-content:flex-start; overflow-wrap:anywhere;
+  }
+  .journal-rail-compact .work-sidebar .work-nav-children:popover-open::before {
+    content:attr(data-flyout-title); display:block; color:var(--muted); font-size:.8rem; font-weight:600; padding:.35rem .55rem;
   }
   .journal-rail-compact .work-sidebar .work-brand { padding:1rem 0; margin:auto; }
   .journal-rail-compact .work-sidebar :is(.work-nav-item,button) { justify-content:center; padding-inline:0; }

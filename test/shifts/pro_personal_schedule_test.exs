@@ -96,6 +96,15 @@ defmodule Ritmica.ProPersonalScheduleTest do
              "#work-nav-schedule a[data-schedule-section=personal_schedule][aria-current=page]",
              "Персональные занятия"
            )
+
+    refute has_element?(personal, "#work-nav-favorites details[open]")
+
+    {:ok, scheduled, _} = live(conn, base <> "/journal?day=#{s.day}")
+
+    assert has_element?(scheduled, "#work-nav-schedule.is-active details[open]")
+    refute has_element?(scheduled, "#work-nav-favorites details[open]")
+    assert has_element?(scheduled, "#work-nav-favorites a[href='#{base}/journal']")
+    refute has_element?(scheduled, "#work-nav-favorites a[aria-current=page]")
   end
 
   test "a new personal series can be created before a client is booked in the journal",

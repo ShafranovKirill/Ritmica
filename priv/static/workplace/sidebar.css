@@ -197,7 +197,7 @@ dialog.staff-plan-dialog { --staff-plan-radius:.4rem; width:min(27rem,calc(100vw
   z-index: 1;
   background: var(--surface);
 }
-.work-sidebar-footer .work-account-trigger { justify-content: flex-start; min-height: 2.9rem; }
+.work-sidebar-footer .work-account-trigger { justify-content: flex-start; min-height: 40px; }
 .work-account-trigger .work-nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-account-trigger > svg { margin-left: auto; }
 .work-account-menu {
@@ -207,11 +207,11 @@ dialog.staff-plan-dialog { --staff-plan-radius:.4rem; width:min(27rem,calc(100vw
   border-radius: var(--radius); background: var(--surface); color: var(--ink);
   box-shadow: 0 6px 24px var(--shadow-popover);
 }
-.work-account-heading { display:flex; align-items:center; gap:.65rem; padding:.7rem .6rem .85rem; margin-bottom:.25rem; border-bottom:1px solid var(--border); }
+.work-account-heading { display:flex; align-items:center; gap:.55rem; padding:.55rem .6rem .65rem; margin-bottom:.2rem; border-bottom:1px solid var(--border); }
 .work-account-heading > div:last-child { display:grid; min-width:0; overflow-wrap:anywhere; }
 .work-account-heading strong { font-size:1rem; font-weight:650; }
 .work-account-heading small { color:var(--muted); font-size:.8rem; }
-.work-preference-row { margin:0; padding:.35rem .6rem; }
+.work-preference-row { margin:0; padding:.25rem .6rem; }
 .work-segments { display:flex; }
 .work-account-menu .work-segments button { flex:1 1 0; width:auto; min-width:2.1rem; height:auto; border-radius:0; box-shadow:none; }
 .work-account-menu .work-segments button + button { margin-inline-start:-1px; }
@@ -220,11 +220,13 @@ dialog.staff-plan-dialog { --staff-plan-radius:.4rem; width:min(27rem,calc(100vw
 .work-account-menu .work-segments button[aria-pressed=true] { background:var(--primary); color:var(--on-primary); }
 .work-account-menu .work-segments button svg { color:inherit; }
 .work-account-menu .work-segments button:focus-visible { z-index:1; }
-.work-account-menu [data-work-signout] { margin:.5rem .6rem .35rem; }
+.work-account-menu [data-work-signout] { margin:.35rem .6rem .25rem; }
 .work-account-menu [data-work-signout] button { width:100%; height:auto; box-shadow:none; }
 @media (min-width:761px) {
   .journal-rail-compact .work-account-trigger > svg { display: none; }
 }
 @media (max-width:760px) {
   .work-account-menu { inset: auto .5rem 4.5rem auto; }
+  .work-sidebar-footer .work-account-trigger { min-height:44px; }
+  .work-account-menu :is(.work-segments button, [data-work-signout] button) { min-height:40px; }
 }

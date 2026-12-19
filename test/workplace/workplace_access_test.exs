@@ -742,7 +742,6 @@ defmodule Ritmica.WorkplaceAccessTest do
 
   test "branch quick panel seeds five favorites, supports removal, and adds from a section header" do
     s = studio("branch-panel-navigation")
-    person = performer(s)
     conn = staff_conn(s.owner, "panel-navigation@example.test")
     path = RitmicaWeb.StudioNavigation.path(s.org.id, "categories", s.branch.id)
     {:ok, view, _} = live(conn, path)
@@ -753,10 +752,8 @@ defmodule Ritmica.WorkplaceAccessTest do
     render_click(element(view, "#work-account-menu button[phx-value-enabled=true]"))
     assert has_element?(view, "button[phx-value-enabled=true][aria-pressed=true]")
 
-    journal =
-      "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?staff=#{person.id}&view=week"
-
-    assert has_element?(view, ".branch-panel-person[href='#{journal}']", person.name)
+    refute has_element?(view, ".branch-quick-panel details[open]")
+    refute has_element?(view, ".branch-quick-panel summary", "Сотрудники")
 
     for key <- ~w(journal clients services work_schedule day_overview) do
       assert has_element?(view, ".branch-quick-panel [data-panel-remove='#{key}']")
@@ -769,9 +766,16 @@ defmodule Ritmica.WorkplaceAccessTest do
       "selected" => "true"
     })
 
-    assert has_element?(view, ".branch-quick-panel a[href='#{path}']")
+    assert has_element?(
+             view,
+             "#work-nav-favorites.is-active details[open]"
+           )
+
+    refute has_element?(view, "#work-nav-schedule details[open]")
+    assert has_element?(view, "#work-nav-favorites a[href='#{path}'][aria-current=page]")
     render_click(element(view, "[data-panel-remove='categories']"))
     refute has_element?(view, ".branch-quick-panel a[href='#{path}']")
+    refute has_element?(view, "#work-nav-favorites details[open]")
 
     {:ok, reopened, _} = live(conn, path)
     assert has_element?(reopened, ".branch-quick-panel")
@@ -781,7 +785,13 @@ defmodule Ritmica.WorkplaceAccessTest do
              ".branch-panel-grid a[aria-label='Записать на услугу'][href*='new=1']"
            )
 
-    render_click(element(reopened, "#work-account-menu button[phx-value-enabled=false]"))
+    journal = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal"
+    {:ok, scheduled, _} = live(conn, journal)
+
+    assert has_element?(scheduled, "#work-nav-favorites.is-active details[open]")
+    assert has_element?(scheduled, "#work-nav-favorites a[href='#{journal}'][aria-current=page]")
+
+    render_click(element(reopened, "#branch-panel-all-sections"))
     assert has_element?(reopened, "nav[aria-label='Рабочие разделы']")
     refute has_element?(reopened, ".branch-quick-panel")
   end

@@ -7660,6 +7660,9 @@ msgstr "Could not save your quick panel settings."
 msgid "Обычная панель"
 msgstr "Standard panel"
 
+msgid "Все разделы"
+msgstr "All sections"
+
 msgid "Блоки сводки"
 msgstr "Dashboard sections"
 
