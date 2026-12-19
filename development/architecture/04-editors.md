@@ -1,6 +1,6 @@
 # 4. Формы и черновики
 
-[Очередь и правила](README.md) · [ТЗ, §5](../../docs/architecture-spec.md) · [Экраны](screens.md)
+[Очередь и правила](README.md) · [ТЗ, §5](../../docs/specs/architecture-spec.md) · [Экраны](screens.md)
 
 Один механизм предупреждений, ошибок и возврата при сохранении.
 

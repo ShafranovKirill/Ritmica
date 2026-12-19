@@ -1,6 +1,6 @@
 # Этап 3 · Проверка образа и статики
 
-18.12.2026 · Вход f4d4ff1. [Карточка](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc) · [Команды](../../docs/ci.md#проверка-кандидата) · [Workflow](../../.github/workflows/backend.yml).
+18.12.2026 · Вход f4d4ff1. [Карточка](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc) · [Команды](../../docs/engineering/ci.md#проверка-кандидата) · [Workflow](../../.github/workflows/backend.yml).
 
 - [x] 3.1. В двух независимых распаковках git archive HEAD после получения locked Mix-зависимостей из кэша, npm ci и четырёх сборок на Node 24.24.0 содержимое priv/static совпало с Git. Изменение photo-cropper.js в отдельной копии остановило проверку и указало build:cropper.
 - [x] 3.2. PostgreSQL 17.11, переход с 20261218110000, отсутствие ожидающих миграций, повтор, две студии на чистой установке, UID 65532, JPEG из convert → Vix → PNG, ready и побайтовое совпадение cally.js. Дочерний образ с аварийным CMD остановился на готовности. После обоих прогонов временных контейнеров и сетей нет.

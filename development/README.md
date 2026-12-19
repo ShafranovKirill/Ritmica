@@ -1,28 +1,37 @@
-# Материалы этапа разработки Ritmica
+# Разработка Ritmica
 
-Здесь хранятся исследования, рабочие планы и результаты этапов. Реализованное поведение и поддерживаемые интеграции описаны в [постоянной документации](../docs/README.md).
+[Правила проекта](../AGENTS.md) · [Маршрут агента](../.agents/00-index.md) · [Действующая документация](../docs/README.md) · [Передача работы](HANDOFF.md) · [Как вести материалы](../docs/contributing.md)
 
-| Материалы | Где смотреть |
+## Найти задачу
+
+Для поручения с номером этапа выберите очередь по названию. Прочитайте её общие правила, карточку и связанное ТЗ. Если рядом есть отчёт, сверьте выполненные пункты и оставшиеся проверки с текущей веткой.
+
+| Тема | Карточки и результаты | Основание |
+| --- | --- | --- |
+| Архитектура и единый интерфейс | [9 этапов и 39 задач](architecture/README.md) | [ТЗ](../docs/specs/architecture-spec.md) |
+| Модульность по Афине | [12 отчётов и вход в очередь](modularity/README.md) | [Карта модулей](../docs/modules/README.md) |
+| Бэкенд | [5 этапов](backend-stages/README.md) | [ТЗ](../docs/specs/backend-spec.md) |
+| Фронтенд и админка | [Этапы](frontend-stages/README.md) · [Карта экранов](admin/README.md) | [Навигация](../docs/specs/workplace-navigation-spec.md) |
+| Единый кабинет | [6 этапов](unified-workspace/README.md) | [ТЗ](../docs/specs/unified-workspace-spec.md) |
+| Пространства локации | [3 этапа](branch-spaces/README.md) | [ТЗ](../docs/specs/branch-spaces-spec.md) |
+| Онлайн-запись | [Конструктор и 7 отчётов](booking-builder/README.md) | [ТЗ](../docs/specs/public-booking-builder-spec.md) |
+| Схемы компаний | [Хранилище, репетиция и переход](organization-schema-stages/README.md) | [Изоляция данных](../docs/engineering/organization-schemas.md) |
+| Master и Pro | [Порядок поставки и приёмка](../docs/specs/master-pro-spec.md) | [Подключение бизнеса](../docs/product/client-onboarding.md) |
+
+## Проверить качество и планы
+
+- [Отчёты и приёмка](reports/README.md) — Master и Pro, журнал и результаты исправлений HarNexus.
+- [Аудит интерфейсов](ui-audit/README.md) и [замечания](ui-audit/findings.md). Сначала проверьте, воспроизводится ли проблема в текущей версии.
+- [Аудит HarNexus](harnexus-audit/README.md), [итоги](harnexus-audit/summary.md) и [очередь исправлений](harnexus-audit/backlog.md).
+- [Планы продукта](planning/README.md) и [отложенные проверки первого запуска](archive/prebuild/technical-plan.md#очередь-отложенных-проверок-бэкенда).
+
+## Найти материалы для сравнения
+
+| Задача | Материалы |
 | --- | --- |
-| Архитектура и единый интерфейс | [Девять этапов и 39 задач](architecture/README.md) · [ТЗ](../docs/architecture-spec.md) |
-| Единый кабинет | [Шесть этапов реализации](unified-workspace/README.md) · [ТЗ](../docs/unified-workspace-spec.md) |
-| Пространства филиала | [Три этапа реализации](branch-spaces/README.md) · [ТЗ](../docs/branch-spaces-spec.md) |
-| Переход на Master и Pro | [Последовательное ТЗ: данные, сценарии, аналитика, единый визуальный этап](../docs/master-pro-spec.md) |
-| Бэкенд для админки | [ТЗ на доработки под LiveView и дерево экранов](admin-backend-spec.md) |
-| Этапы фронтенда | [Очередь из девяти заданий и приёмка пилота](frontend-stages/README.md) |
-| Проверка интерфейсов | [ТЗ на пять этапов сверки с YCLIENTS](ui-audit/README.md) · [Единый журнал замечаний](ui-audit/findings.md) |
-| Клиентская запись в других продуктах | [База знаний и архивы](client-research/README.md) · [Сравнение CRM и приложений](client-research/products.md) · [12 визуальных референсов](client-research/visual.md) |
-| Аудит HarNexus | [13 этапов от карты сценариев до очереди исправлений](harnexus-audit/README.md) |
-| Конструктор публичной записи | [ТЗ](../docs/public-booking-builder-spec.md) · [Результаты этапа 1](booking-builder-stage-1.md) · [Результаты этапа 2](booking-builder-stage-2.md) · [Результаты этапа 3](booking-builder-stage-3.md) · [Результаты этапа 4](booking-builder-stage-4.md) · [Результаты этапа 5](booking-builder-stage-5.md) · [Результаты этапа 6](booking-builder-stage-6.md) · [Результаты этапа 7](booking-builder-stage-7.md) |
-| Административные кабинеты | [Дерево и ТЗ экранов](ritmica-admin-tree.md) · [Компоненты Phoenix LiveView](ritmica-liveview-ui.md) |
-| Каналы сообщений | [План email, SMS и push](messaging-plan.md) |
-| Карточки этапов и результаты проверок | [Очередь разработки бэкенда](backend-stages/README.md) · [Технический план и открытые проверки](technical-plan.md) |
-| Референсы YCLIENTS | [Атлас интерфейса](yclients/Атлас%20YCLIENTS.html) · [Карта кабинета](yclients/Карта%20YCLIENTS.md) · [База знаний](yclients/knowledge-base/README.md) |
-| Рынок и выбор функций | [Исследование рынка](market-research/Рынок%20онлайн%20записи.md) · [Интерактивный выбор](feature-selection.html) · [Признаки и источники](feature-selection.md) |
-| Предпроектные материалы | [Обзор](prebuild-research.md) · [Технические исследования](technical-research/README.md) · [Примеры архитектуры](architecture-references.md) |
-| Сравнения | [Стеки](reports/Архитектура%20и%20стек%20Ritmica.md) · [Календари конкурентов](calendar-research.md) |
-| Первый пилот и отложенные идеи | [Первая студия](first-studio.md) · [Журнал исследования](research-log.md) |
+| Оформление Ritmica | [Макет формы](design/README.md) · [Фирменные материалы](brand/ritmica/README.md) · [Структура лендинга](landing/README.md) |
+| Сравнение форм и пути клиента | [Исследование клиентской записи](client-research/README.md) · [Рынок](market-research/README.md) · [Заметки](research-notes/README.md) |
+| Меню и логика других сервисов | [YCLIENTS](yclients/README.md) · [vivaCRM](vivacrm/README.md) |
+| Технические варианты и ранние решения | [Исследования](technical-research/README.md) · [Архив](archive/README.md) |
 
-Правила размещения и обновления документов описаны в [решениях по документации](HANDOFF.md).
-
-HTML-материалы открываются в браузере. Снимки лежат рядом с атласами. Закрытые страницы YCLIENTS открываются в авторизованном браузере с соответствующим доступом.
+Сравнения помогают понять сценарий. Для решения о поведении Ritmica используйте [ТЗ](../docs/specs/README.md) и действующие правила проекта.

@@ -4,7 +4,7 @@ Ritmica — приложение Elixir/Phoenix. При изменении би�
 
 ## Как проверить зависимость
 
-В [реестре](../../scripts/boundaries/modules.txt) найдите модуль, его владельца, таблицу и экспортируемые операции. [Направления вызовов](../../scripts/boundaries/owners.txt) образуют упорядоченный граф. [Политика](../../scripts/boundaries/policy.exs) дополнительно ограничивает получателей. Реестр Ecto включает проекции. За каждую физическую таблицу отвечает один владелец, которого Foundation сверяет с БД. [Проверки CI](../ci.md) запрещают временные исключения и циклы файлов.
+В [реестре](../../scripts/boundaries/modules.txt) найдите модуль, его владельца, таблицу и экспортируемые операции. [Направления вызовов](../../scripts/boundaries/owners.txt) образуют упорядоченный граф. [Политика](../../scripts/boundaries/policy.exs) дополнительно ограничивает получателей. Реестр Ecto включает проекции. За каждую физическую таблицу отвечает один владелец, которого Foundation сверяет с БД. [Проверки CI](../engineering/ci.md) запрещают временные исключения и циклы файлов.
 
 | Сценарий | Кто принимает решение |
 | --- | --- |
@@ -79,4 +79,4 @@ Ritmica — приложение Elixir/Phoenix. При изменении би�
 
 [Реестр модулей](../../scripts/boundaries/modules.txt) задаёт область, модуль, источник Ecto и разрешённые внешние операции. Прочерк означает отсутствие источника или экспорта. [Владелец таблицы](../../development/modularity/02/tables.txt) отвечает за запись. Указание источника у читающей проекции не даёт ей права менять таблицу. Например, BookingReservations в [ReservationFacts](../../lib/ritmica/reservation_facts.ex) читает данные визитов для проверки изменений локации. [Направления](../../scripts/boundaries/owners.txt) и ограничения отдельных вызовов в [политике](../../scripts/boundaries/policy.exs) применяются вместе.
 
-OrganizationStorage разрешает маршрут под блокировкой. [Context](../../lib/ritmica/organization_context.ex) вычисляет префикс без запросов, [StudioHistory](../../lib/ritmica/studio_history.ex) хранит поддерживаемые версии. OrganizationJobs заново выбирает маршрут для фоновой работы. OrganizationCleanup обрабатывает ошибки по организациям. За обновление отвечает Release через OrganizationMigrator. [Репетиция и возврат](../ci.md#репетиция-возврата).
+OrganizationStorage разрешает маршрут под блокировкой. [Context](../../lib/ritmica/organization_context.ex) вычисляет префикс без запросов, [StudioHistory](../../lib/ritmica/studio_history.ex) хранит поддерживаемые версии. OrganizationJobs заново выбирает маршрут для фоновой работы. OrganizationCleanup обрабатывает ошибки по организациям. За обновление отвечает Release через OrganizationMigrator. [Репетиция и возврат](../engineering/ci.md#репетиция-возврата).

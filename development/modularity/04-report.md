@@ -1,6 +1,6 @@
 # Афина · этап 4 из 12 · воспроизводимость и скорость сборки
 
-18.12.2026 · Вход `51cfa2a` поверх `origin/develop 50ca414`. [Карточка 4](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc) · [ТЗ](https://app.notion.com/p/43a31ec95e44815fbc7fd4529df7c0ae) · [Отключение кэша](../../docs/ci.md#кэш-тестовых-зависимостей).
+18.12.2026 · Вход `51cfa2a` поверх `origin/develop 50ca414`. [Карточка 4](https://app.notion.com/p/43a31ec95e4481fbb85bdf892d16decc) · [ТЗ](https://app.notion.com/p/43a31ec95e44815fbc7fd4529df7c0ae) · [Отключение кэша](../../docs/engineering/ci.md#кэш-тестовых-зависимостей).
 
 ## 4.1. Исходные условия
 

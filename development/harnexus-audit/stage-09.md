@@ -4,7 +4,7 @@
 
 ## Условия и повтор
 
-Ветка docs/harnexus-audit, ebbcdf7. После git fetch сравнение HEAD...origin/develop дало 0/0. До начала изменены HANDOFF.md, README.md, development/README.md, не отслеживались development/client-research/ и development/harnexus-audit/. Продукт не менялся. Единственное демо на 4000 ответило HTTP 200 на /health/ready. Версия процесса из Git не выводилась. Все замеры ниже выполнены отдельно от демо.
+Ветка docs/harnexus-audit, ebbcdf7. После git fetch сравнение HEAD...origin/develop дало 0/0. До начала изменены development/HANDOFF.md, README.md, development/README.md, не отслеживались development/client-research/ и development/harnexus-audit/. Продукт не менялся. Единственное демо на 4000 ответило HTTP 200 на /health/ready. Версия процесса из Git не выводилась. Все замеры ниже выполнены отдельно от демо.
 
 HarNexus — catalog info и catalog read для elixir-phoenix-skills → ecto-essentials (386a67a), затем supabase-agent-skills → supabase-postgres-best-practices (c9be0e9). Применены проверки пакетного чтения, границ транзакций, N+1, составных индексов и EXPLAIN ANALYZE. Только PostgreSQL 17.11, ritmica_test, версия 20261211001000. Миграции не запускались.
 

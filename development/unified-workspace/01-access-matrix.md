@@ -1,6 +1,6 @@
 # Права организации · сверка этапа 1
 
-[Карточка](01-permissions.md) · [ТЗ](../../docs/unified-workspace-spec.md) · [Проверки](../../test/foundation/organization_permissions_test.exs)
+[Карточка](01-permissions.md) · [ТЗ](../../docs/specs/unified-workspace-spec.md) · [Проверки](../../test/foundation/organization_permissions_test.exs)
 
 | Операция | Исходная проверка | После этапа 1 |
 | --- | --- | --- |

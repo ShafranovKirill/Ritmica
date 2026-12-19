@@ -40,7 +40,7 @@ Postbox принимает письма для отправки. Ritmica вла�
 
 Смена `RITMICA_EMAIL_SECRET` аннулирует ожидающие коды, конверты и привязку старых отчётов. Ротация API-ключа отправки — отдельная операция, не требующая смены этого секрета.
 
-Отправитель `Ritmica <no-reply@mail.ritmica.pro>` задан в Elixir-адаптере. Наличие реквизитов и секретов делает транспорт доступным для приложения, а доставку нужно проверять на симуляторе и реальном почтовом ящике. Включение правила email для события и согласие клиента на сервисный адрес отдельны. Подробные маршруты входа и выбора адреса приведены в [операционной документации](../../email-operations.md).
+Отправитель `Ritmica <no-reply@mail.ritmica.pro>` задан в Elixir-адаптере. Наличие реквизитов и секретов делает транспорт доступным для приложения, а доставку нужно проверять на симуляторе и реальном почтовом ящике. Включение правила email для события и согласие клиента на сервисный адрес отдельны. Подробные маршруты входа и выбора адреса приведены в [операционной документации](../../operations/email-operations.md).
 
 ## 3. SMTP
 
@@ -175,7 +175,7 @@ Postbox записывает события в Yandex Data Streams. Для Ritmi
 ## Источники и код
 
 - [Настройка SMTP-адаптера](../../../lib/ritmica/mail/postbox.ex), [модуль Mail](../../../lib/ritmica/mail.ex), [корреляция Message-ID](../../../lib/ritmica/mail/message_id.ex), [контроллер отчётов](../../../lib/ritmica_web/controllers/mail_controller.ex), [runtime](../../../config/runtime.exs).
-- [Эксплуатация email](../../email-operations.md), [ТЗ почты и входа](../../messaging-and-email-login.md).
+- [Эксплуатация email](../../operations/email-operations.md), [ТЗ почты и входа](../../operations/messaging-and-email-login.md).
 - [Быстрый старт](https://yandex.cloud/ru/docs/postbox/quickstart), [SMTP и API](https://yandex.cloud/ru/docs/postbox/operations/send-email), [DNS](https://yandex.cloud/ru/docs/postbox/concepts/dns-records).
 - [Формат событий](https://yandex.cloud/ru/docs/postbox/concepts/notification), [настройка пересылки через Data Streams и Cloud Functions](https://yandex.cloud/ru/docs/postbox/tutorials/postbox-webhook).
 - [Симулятор](https://yandex.cloud/ru/docs/postbox/concepts/mail-simulator), [лимиты](https://yandex.cloud/ru/docs/postbox/concepts/limits), [тарификация](https://yandex.cloud/ru/docs/postbox/pricing).

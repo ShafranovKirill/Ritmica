@@ -1,6 +1,6 @@
 # 6. Переход и сквозная приёмка · 17 декабря 2026
 
-[Карточка](06-acceptance.md) · [ТЗ, §§7–8](../../docs/unified-workspace-spec.md) · [Карта переходов](02-navigation-map.md) · [Матрица доступа](01-access-matrix.md)
+[Карточка](06-acceptance.md) · [ТЗ, §§7–8](../../docs/specs/unified-workspace-spec.md) · [Карта переходов](02-navigation-map.md) · [Матрица доступа](01-access-matrix.md)
 
 ## Решение
 

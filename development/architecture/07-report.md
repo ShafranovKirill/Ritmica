@@ -1,6 +1,6 @@
 # 7. Декомпозиция и миграции
 
-Исходный срез 8b86a8c с локальными изменениями codex/visual после [этапа 6](06-report.md). Сверены [контракты](../code-decomposition-contracts.md). До переноса на ritmica_test, --max-cases 1 --seed 7070 прошли 62/62 из journal_live, groups_workplace, schedule_creation_editor, shared_catalog, publication_workplace, master_pro_workplace, organization_migrator и scheduling/journal_windows.
+Исходный срез 8b86a8c с локальными изменениями codex/visual после [этапа 6](06-report.md). Сверены [контракты](../archive/decomposition/code-decomposition-contracts.md). До переноса на ritmica_test, --max-cases 1 --seed 7070 прошли 62/62 из journal_live, groups_workplace, schedule_creation_editor, shared_catalog, publication_workplace, master_pro_workplace, organization_migrator и scheduling/journal_windows.
 
 ## До переноса
 

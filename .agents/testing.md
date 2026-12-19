@@ -1,6 +1,6 @@
 # Проверка изменений
 
-Подбери узкую проверку по [группам CI](../docs/ci.md). Запускай ExUnit на ritmica_test. Для публикации выполни `mix test test/channels/public_booking_forms_test.exs:14` и сверь возврат всего прежнего результата после смены адреса. Для описания выполни `mix test test/catalog/editor_fields_test.exs:26` и [браузерный сценарий](web.md). При изменении интерфейса обязательны обе ширины. Обычный mix test исключает browser, зависимости Chrome указаны в [workflow](../.github/workflows/backend.yml).
+Подбери узкую проверку по [группам CI](../docs/engineering/ci.md). Запускай ExUnit на ritmica_test. Для публикации выполни `mix test test/channels/public_booking_forms_test.exs:14` и сверь возврат всего прежнего результата после смены адреса. Для описания выполни `mix test test/catalog/editor_fields_test.exs:26` и [браузерный сценарий](web.md). При изменении интерфейса обязательны обе ширины. Обычный mix test исключает browser, зависимости Chrome указаны в [workflow](../.github/workflows/backend.yml).
 
 [DataCase](../test/support/data_case.ex) управляет владельцем SQL Sandbox. Для async-теста явно дай дочернему процессу доступ к соединению и дождись завершения до выхода. Для общей транзакции используй async: false. Не имитируй гонку на одном соединении. Образец независимых транзакций — [последнее место](../test/scheduling/concurrency_test.exs#L157).
 

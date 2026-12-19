@@ -86,4 +86,4 @@ elixir scripts/test_groups.exs matrix
 docker build --network=host -t ritmica:stage3-check .
 ```
 
-Живые проверки ожидают кабинетов и тестовых номеров VK ID, Telegram, SMS.RU и SMS Aero, доступного HTTPS-окружения и клиента Apple Calendar или Google Calendar. Прогоны GitHub Actions и GHCR ожидают рабочих веток в удалённом репозитории. [Очередь проверок](../technical-plan.md#очередь-отложенных-проверок-бэкенда) · [Платежи, возвраты и абонементы](04-payments.md)
+Живые проверки ожидают кабинетов и тестовых номеров VK ID, Telegram, SMS.RU и SMS Aero, доступного HTTPS-окружения и клиента Apple Calendar или Google Calendar. Прогоны GitHub Actions и GHCR ожидают рабочих веток в удалённом репозитории. [Очередь проверок](../archive/prebuild/technical-plan.md#очередь-отложенных-проверок-бэкенда) · [Платежи, возвраты и абонементы](04-payments.md)

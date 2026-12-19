@@ -4,7 +4,7 @@
 
 Ветка `docs/harnexus-audit`, `ebbcdf79b473466ae5b4550fd34db722bb4c8dc5`, с origin/develop 0/0. Локально изменён development/README.md и добавлен каталог аудита. [Передача 03](stage-03.md#проверки-и-передача) сверена. Один процесс, 127.0.0.1:4000/health/ready → 200 ready. SHA процесса не установлен. Yaak MCP недоступен по проверке координатора. Использованы curl только на loopback, SQL в BEGIN READ ONLY и ExUnit.
 
-Через HarNexus проверены `./catalog info ui-ux-pro-max` и `./catalog info playwright-interactive`, прочитаны инструкции. Для [клиентского пути](../client-booking-flow.md#что-происходит-при-подтверждении) и [экранов формы](../../docs/public-booking-builder-spec.md#4-карта-клиентских-экранов) взяты критерии UX из `search.py "error summary validation" --domain ux` — фокус, привязка ошибки и сохранение ввода. Из playwright-interactive применён перечень проверок входа, выбора и восстановления после ошибки. Использован встроенный IAB, запуск отдельного Playwright не выполнялся.
+Через HarNexus проверены `./catalog info ui-ux-pro-max` и `./catalog info playwright-interactive`, прочитаны инструкции. Для [клиентского пути](../booking-builder/client-booking-flow.md#что-происходит-при-подтверждении) и [экранов формы](../../docs/specs/public-booking-builder-spec.md#4-карта-клиентских-экранов) взяты критерии UX из `search.py "error summary validation" --domain ux` — фокус, привязка ошибки и сохранение ввода. Из playwright-interactive применён перечень проверок входа, выбора и восстановления после ошибки. Использован встроенный IAB, запуск отдельного Playwright не выполнялся.
 
 ## P01 и P05. Адрес и публикация
 

@@ -29,4 +29,4 @@
 
 **Поручение для реализации:** «Выполни этап 01 разработки фронтенда Ritmica по development/frontend-stages/01-workplace.md». Номера относятся к этой очереди. Серверные этапы по-прежнему находятся в своей папке.
 
-[Дерево админки](../ritmica-admin-tree.md) · [Базовый кабинет](../ritmica-components-base.md) · [Панель оператора](../ritmica-components-operator.md) · [Подключаемые модули](../ritmica-components-modules.md) · [Контракт LiveView](../ritmica-liveview-ui.md) · [Матрица решений](../ritmica-admin-decisions.md) · [Выбор календаря](../shadcn-components.md) · [Сценарий первой студии](../first-studio.md).
+[Дерево админки](../admin/ritmica-admin-tree.md) · [Базовый кабинет](../admin/ritmica-components-base.md) · [Панель оператора](../admin/ritmica-components-operator.md) · [Подключаемые модули](../admin/ritmica-components-modules.md) · [Контракт LiveView](../admin/ritmica-liveview-ui.md) · [Матрица решений](../admin/ritmica-admin-decisions.md) · [Выбор календаря](../admin/shadcn-components.md) · [Сценарий первой студии](../planning/first-studio.md).

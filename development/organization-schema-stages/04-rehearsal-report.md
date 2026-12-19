@@ -62,15 +62,15 @@ MIX_ENV=test mix run --no-start scripts/rehearse_organization_transfer.exs
 
 Снимок после новой записи восстановить с помощью `pg_restore --exit-on-error` в отдельную пустую БД. Проверить `platform.organization_transfers`, маршрут `studio/paused` поколения 1, карточку в новой схеме, два события `public.payment_inbox` и отложенные задачи. Для повторного открытия вызвать `resume_after_reconciliation` с подтверждённой ссылкой на сверку. UUID и SHA берутся из журнала запуска.
 
-- [Строки, последовательности, финансы и очередь](../../tmp/stage4/rehearsal.jsonl)
-- [Восстановление](../../tmp/stage4/final-restore.log) · [время восстановления](../../tmp/stage4/final-restore.time) · [остановка партии на ошибках](../../tmp/stage4/final-error-ledger.log)
+- Строки, последовательности, финансы и очередь (`tmp/stage4/rehearsal.jsonl`, локальный артефакт проверки)
+- Восстановление (`tmp/stage4/final-restore.log`, локальный артефакт проверки) · время восстановления (`tmp/stage4/final-restore.time`, локальный артефакт проверки) · остановка партии на ошибках (`tmp/stage4/final-error-ledger.log`, локальный артефакт проверки)
 - SHA-256 исходного дампа `83a73f4df567fd73a060aa533ad7b406f14e5e5ba9a2a2868cec1f531b6ba954`. SHA-256 снимка после записи `631d19b00bb9c5ee8f800d781a65e2e4f1b9f5248a6542da0ad742660ccdf868`.
 
 ## Проверки выпуска
 
-Чистая PostgreSQL 17, `mix test --max-cases 1 --seed 710214` — 333 теста без ошибок. Прошли проверка форматирования, компиляция с предупреждениями как ошибками, карта шести групп CI и `git diff --check`. Локальный OCI-образ собран, digest индекса `sha256:635bd3c5138b760b7d7afe5b7ebec25536589df28438b4e8a033080bbc0ff4a7`. Из образа выполнены миграции на чистой базе и проверка готовности. Проверки GitHub Actions для ветки ожидают отдельного согласования публикации. [Тесты](../../tmp/stage4/final-ci.log) · [сборка](../../tmp/stage4/image-build.log) · [smoke из образа](../../tmp/stage4/image-release-smoke.log)
+Чистая PostgreSQL 17, `mix test --max-cases 1 --seed 710214` — 333 теста без ошибок. Прошли проверка форматирования, компиляция с предупреждениями как ошибками, карта шести групп CI и `git diff --check`. Локальный OCI-образ собран, digest индекса `sha256:635bd3c5138b760b7d7afe5b7ebec25536589df28438b4e8a033080bbc0ff4a7`. Из образа выполнены миграции на чистой базе и проверка готовности. Проверки GitHub Actions для ветки ожидают отдельного согласования публикации. Тесты (`tmp/stage4/final-ci.log`, локальный артефакт проверки) · сборка (`tmp/stage4/image-build.log`, локальный артефакт проверки) · smoke из образа (`tmp/stage4/image-release-smoke.log`, локальный артефакт проверки)
 
-При сборке Hex отметил предупреждение `GHSA-j3px-pm98-mpw3` для закреплённого `phoenix_live_view 1.1.34`. Исправление проверено в кандидате этапа 5 с LiveView 1.1.35. [Вывод Hex](../../tmp/stage4/image-build.log) · [Этап 5](05-rollout.md)
+При сборке Hex отметил предупреждение `GHSA-j3px-pm98-mpw3` для закреплённого `phoenix_live_view 1.1.34`. Исправление проверено в кандидате этапа 5 с LiveView 1.1.35. Вывод Hex (`tmp/stage4/image-build.log`, локальный артефакт проверки) · [Этап 5](05-rollout.md)
 
 Демо перезапущено штатным скриптом на порту 4000 с исходной `ritmica_demo` и томом `ritmica-demo-data`. Готовность и прежняя публичная форма ответили HTTP 200. Все три демо-студии остались на прежнем источнике в активном состоянии. [Готовность демо](http://127.0.0.1:4000/health/ready)
 

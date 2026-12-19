@@ -10,8 +10,8 @@
 | Зафиксировать цель и отправить конверсию | [Яндекс Метрика](yandex-metrica/README.md) | [Атрибуция записи](yandex.md), статус загрузки и сопоставление |
 | Сверить кампании и расходы | [Яндекс Директ](yandex-direct/README.md) | [Связь с Метрикой](yandex.md), период, валюта и НДС |
 | Подтвердить телефон звонком клиента | [SMS.RU CallCheck](sms-ru/README.md) | [Правила входа](phone-and-login.md), срок попытки и опрос статуса |
-| Доставить код или уведомление по SMS | [SMS Aero](sms-aero/README.md) | [Каналы сообщений](../messaging-and-email-login.md), ID и статус сообщения |
-| Отправить письмо, разобрать Delivery или Bounce | [Yandex Cloud Postbox](yandex-postbox/README.md) | [Шаблоны](yandex-postbox.md), [эксплуатация](../email-operations.md), DKIM в REG.RU |
+| Доставить код или уведомление по SMS | [SMS Aero](sms-aero/README.md) | [Каналы сообщений](../operations/messaging-and-email-login.md), ID и статус сообщения |
+| Отправить письмо, разобрать Delivery или Bounce | [Yandex Cloud Postbox](yandex-postbox/README.md) | [Шаблоны](yandex-postbox.md), [эксплуатация](../operations/email-operations.md), DKIM в REG.RU |
 | Войти через VK | [VK ID](vk-id/README.md) | [Сессия входа](phone-and-login.md), возврат в исходную компанию |
 | Войти через Telegram | [Telegram Login](telegram/README.md) | [Сессия входа](phone-and-login.md), проверка токена и номера |
 | Оценить альтернативу CallCheck | [Звонок](zvonok/README.md) | Кандидат, в Ritmica не подключён |

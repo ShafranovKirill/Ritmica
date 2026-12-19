@@ -1,6 +1,6 @@
 # Лояльность · сверка этапа 4
 
-17 декабря 2026 · [Карточка](04-loyalty.md) · [ТЗ](../../docs/unified-workspace-spec.md) · [Следующий этап](05-customers.md)
+17 декабря 2026 · [Карточка](04-loyalty.md) · [ТЗ](../../docs/specs/unified-workspace-spec.md) · [Следующий этап](05-customers.md)
 
 ## Продажи до перехода
 

@@ -4,6 +4,9 @@
 
 | Задача или путь | Что открыть по порядку | Что проверить |
 | --- | --- | --- |
+| Документация, новый отчёт, перенос материалов | [Правила документации](../docs/contributing.md) → [Справочник](../docs/README.md) → [Очереди](../development/README.md) | Ссылки, якоря, пути в командах, тестах и скриптах |
+| Интеграции, API, диагностика | [Каталог поставщиков](../docs/integrations/README.md) → [Эксплуатация](../docs/operations/README.md) → [Доступ](security.md) | Владелец подключения, фактическое состояние, повторы и ошибки |
+| Изменение интерфейса | [Визуальные правила](../docs/rules/visual/README.md) → [Веб](web.md) | Выбрать правила компонента до изменения, проверить клавиатуру и две ширины |
 | Повторная публикация формы | [Архитектура](architecture.md) → [Домен](domain.md) → [Тесты](testing.md) | Прежний URL после смены адреса |
 | Доступ к фото сотрудника | [Доступ](security.md) → [Данные](data-and-migrations.md) → [Веб](web.md) | Чужая компания, публичное предложение, 404 и браузер |
 | Редактор описания | [Веб](web.md) → [Окружение](environment.md) → [Тесты](testing.md) | Сборка, сохранение и фокус |
@@ -12,10 +15,10 @@
 | Repo, Ecto, priv/repo, priv/organization_storage | [Данные](data-and-migrations.md) | Создание и обновление схем |
 | Права, токены, медиа, маршруты | [Доступ](security.md) | Отказ на каждом входе |
 | lib/ritmica_web, HEEx, assets, priv/static | [Веб](web.md) → [Окружение](environment.md) | Клавиатура и две ширины |
-| test, scripts/test_groups.exs, .github/workflows | [Тесты](testing.md) → [CI](../docs/ci.md) | Матрица групп |
+| test, scripts/test_groups.exs, .github/workflows | [Тесты](testing.md) → [CI](../docs/engineering/ci.md) | Матрица групп |
 | config, Dockerfile, Mix release, scripts/demo.sh | [Окружение](environment.md) | Готовность нужной среды |
 | Проверка модульности | [Архитектура](architecture.md) → [Карта](../docs/modules/README.md) → [Приёмка](../development/modularity/12-report.md) | Сверить владельцев таблиц и API, проверить отказы, ноль исключений и ноль циклов xref на текущем SHA |
-| Приёмка релиза и возврат | [Границы](architecture.md) → [Схемы](data-and-migrations.md) → [Проверки](testing.md) → [Репетиция](../docs/ci.md#репетиция-возврата) | SHA, оба образа, чтение двух студий и готовность |
+| Приёмка релиза и возврат | [Границы](architecture.md) → [Схемы](data-and-migrations.md) → [Проверки](testing.md) → [Репетиция](../docs/engineering/ci.md#репетиция-возврата) | SHA, оба образа, чтение двух студий и готовность |
 
 Для кода заверши маршрут [проверками](testing.md). Для документации сверь ссылки и пройди изменённые маршруты по [примерам приёмки](../development/modularity/01-report.md).
-Дополнительные источники — [справочник ТЗ](../docs/README.md), [формы и диалоги](../rules/visual/forms.md), [ТЗ модульности](https://app.notion.com/p/43a31ec95e44815fbc7fd4529df7c0ae).
+Дополнительные источники — [справочник ТЗ](../docs/README.md), [формы и диалоги](../docs/rules/visual/forms.md), [ТЗ модульности](https://app.notion.com/p/43a31ec95e44815fbc7fd4529df7c0ae).

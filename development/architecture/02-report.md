@@ -1,6 +1,6 @@
 # 02 · Таблицы и пагинация
 
-17 декабря 2026 · [Карточка](02-lists.md) · [§3 ТЗ](../../docs/architecture-spec.md) · [Вход](01-report.md) · [Замеры](baseline.md) · [Матрица](screens.md)
+17 декабря 2026 · [Карточка](02-lists.md) · [§3 ТЗ](../../docs/specs/architecture-spec.md) · [Вход](01-report.md) · [Замеры](baseline.md) · [Матрица](screens.md)
 
 Ветка `codex/visual`, HEAD `8b86a8c159cd9bc626c7a50f53f3811422f8371b`, одно рабочее дерево. До этапа уже были изменения этапа 1 и другие незакоммиченные файлы, в том числе очередь, EntityDrawer, EntityNotes, BenefitCard, QueryProbe и миграция заметок. Сверены их рабочие версии и потребители. Демо на 4000, тесты на ritmica_test, PostgreSQL 17, Elixir 1.19.5 / OTP 28, LiveView 1.1.35. Миграций и индексов этого этапа нет.
 

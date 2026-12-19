@@ -2,7 +2,7 @@
 
 5 декабря 2026 года. Ветка `codex/booking-builder-visual-stage-2`. Проверки прошли на локальных опубликованных формах, в расширении Chrome и отдельным прогоном Chrome 156 с Playwright. Сохранённые в атласе JPEG получены во втором прогоне. Масштаб текста и компонентов 200% воспроизведён через CSS zoom в настоящем iframe.
 
-[ТЗ этапа](../../../booking-builder-visual-corrections.md#stage-2) · [Референсы и контрольные кадры](../index.html#stage-2)
+[ТЗ этапа](../../../booking-builder/booking-builder-visual-corrections.md#stage-2) · [Референсы и контрольные кадры](../index.html#stage-2)
 
 | Критерий | Фактический результат |
 | --- | --- |
@@ -34,4 +34,4 @@
 
 `mix test --seed 51505` прошёл на отдельной локальной базе PostgreSQL, 177 тестов и 0 ошибок. Также прошли `mix compile --warnings-as-errors`, `mix format --check-formatted`, `node --check` для клиентского JS, построение матрицы CI и `git diff --check`. Схема этапом не менялась.
 
-Для повтора поднять отдельную БД и локальные формы из [serve_appearance.exs](../../../../scripts/booking_builder/serve_appearance.exs), [serve_individual.exs](../../../../scripts/booking_builder/serve_individual.exs) и [serve_conditional.exs](../../../../scripts/booking_builder/serve_conditional.exs). Команды запуска и тестовые маршруты приведены в [приёмке конструктора](../../../booking-builder-stage-6.md). Для оплаты использовать процесс с тестовым адаптером на выделенной БД, чтобы его фоновые задачи обслуживал этот же процесс.
+Для повтора поднять отдельную БД и локальные формы из [serve_appearance.exs](../../../../scripts/booking_builder/serve_appearance.exs), [serve_individual.exs](../../../../scripts/booking_builder/serve_individual.exs) и [serve_conditional.exs](../../../../scripts/booking_builder/serve_conditional.exs). Команды запуска и тестовые маршруты приведены в [приёмке конструктора](../../../booking-builder/booking-builder-stage-6.md). Для оплаты использовать процесс с тестовым адаптером на выделенной БД, чтобы его фоновые задачи обслуживал этот же процесс.

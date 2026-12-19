@@ -1,6 +1,6 @@
 # 5. Клиенты · результат 17 декабря 2026
 
-[Карточка](05-customers.md) · [ТЗ](../../docs/unified-workspace-spec.md) · [Следующий этап](06-acceptance.md)
+[Карточка](05-customers.md) · [ТЗ](../../docs/specs/unified-workspace-spec.md) · [Следующий этап](06-acceptance.md)
 
 ## Идентичность и филиалы
 

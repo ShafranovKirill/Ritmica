@@ -1,6 +1,6 @@
 # Этап 8 · Визуальная унификация
 
-17.12.2026, локальная ветка codex/visual, HEAD 8b86a8c с накопленными изменениями. Сверены [итоги 7](07-report.md), [очередь](README.md), [§9](../../docs/architecture-spec.md), [маршруты](../../lib/ritmica_web/router.ex), вызовы компонентов и границы модулей. Входные условия сохранились. Посещение открывается через VisitSheet, расписания используют DetailPanel, справочники используют FilterBar, DataTable и AdminFields. Владельцы запросов, разрешения, маршруты, денежные команды и схема хранения не менялись.
+17.12.2026, локальная ветка codex/visual, HEAD 8b86a8c с накопленными изменениями. Сверены [итоги 7](07-report.md), [очередь](README.md), [§9](../../docs/specs/architecture-spec.md), [маршруты](../../lib/ritmica_web/router.ex), вызовы компонентов и границы модулей. Входные условия сохранились. Посещение открывается через VisitSheet, расписания используют DetailPanel, справочники используют FilterBar, DataTable и AdminFields. Владельцы запросов, разрешения, маршруты, денежные команды и схема хранения не менялись.
 
 [Построчный обход](screens.md#visual-8) · [до, 94 открытия](performance/visual-before.jsonl) · [после](performance/visual.jsonl) · [дополнительные состояния](performance/visual-extra.jsonl) · [28 клавиатурных и нагрузочных сценариев](performance/visual-actions.txt).
 

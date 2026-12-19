@@ -25,4 +25,4 @@
 | Завести отдельный рабочий календарь | `POST /calendars`. Для календаря, созданного приложением, проверьте область `calendar.app.created`. [Создание календаря](https://developers.google.com/workspace/calendar/api/v3/reference/calendars/insert) · [Области доступа](https://developers.google.com/workspace/calendar/api/auth) |
 | Вести рабочие события в Google | Создание, обновление и удаление через ресурс `events`. При интеграции потребуется хранить ID календаря и события для повторных запросов и переносов. [Calendar Events API](https://developers.google.com/workspace/calendar/api/v3/reference/events) |
 
-Для живой проверки откройте одну тестовую ленту в Apple и Google, затем проверьте создание, перенос, отмену и отзыв ссылки. Сравнение продуктов и сценариев хранится в [материалах исследования](../../development/calendar-research.md).
+Для живой проверки откройте одну тестовую ленту в Apple и Google, затем проверьте создание, перенос, отмену и отзыв ссылки. Сравнение продуктов и сценариев хранится в [материалах исследования](../../development/technical-research/calendar-research.md).
