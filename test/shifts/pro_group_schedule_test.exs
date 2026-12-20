@@ -313,7 +313,7 @@ defmodule Ritmica.ProGroupScheduleTest do
     render_click(element(view, "#group-schedule-dialog [data-group-close]"))
 
     render_click(element(view, "#group-copy-#{id}"))
-    assert has_element?(view, "#group-schedule-dialog.studio-create-dialog-large")
+    assert has_element?(view, "dialog#group-schedule-dialog.wide-editor")
     assert has_element?(view, ~s(input[name="rows[1][space_id]"][value="#{s.space_id}"]))
     assert has_element?(view, ~s(#group-start-1[value="10:00"]))
     assert has_element?(view, ~s(#group-start-2[value="11:00"]))
