@@ -350,7 +350,7 @@ defmodule Ritmica.BookingsTest do
     assert {:ok, own} =
              Customers.create_own(actor.id, s.org.id, s.branch.id, %{
                name: "Own card",
-               phone: s.customer.phone
+               phone: "+79991234568"
              })
 
     assert {:error, :not_found} = Journal.own_history(scope, s.org.id, s.customer.id)
@@ -373,8 +373,17 @@ defmodule Ritmica.BookingsTest do
     assert {:ok, [^owned]} =
              Bookings.cancel_own(scope, s.org.id, "own-cancel", owned, "changed plans")
 
-    guest = %{name: "Guest", phone: s.customer.phone}
+    guest = %{name: "Guest", phone: "+79991234569"}
     requests = [selection(s, moment(s, ~T[12:00:00]), p)]
+
+    assert {:error, :customer_exists} =
+             Bookings.public_book(
+               s.org.slug,
+               "duplicate",
+               %{guest | phone: s.customer.phone},
+               requests
+             )
+
     assert {:ok, [id]} = Bookings.public_book(s.org.slug, "guest", guest, requests)
     assert {:ok, [^id]} = Bookings.public_book(s.org.slug, "guest", guest, requests)
     assert %{customer_id: guest_id} = Repo.get!(Booking, id)
@@ -415,7 +424,7 @@ defmodule Ritmica.BookingsTest do
     assert {:ok, own} =
              Customers.create_own(actor.id, s.org.id, s.branch.id, %{
                name: "Own",
-               phone: s.customer.phone
+               phone: "+79991234568"
              })
 
     assert {:ok, _} =

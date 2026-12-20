@@ -8,6 +8,47 @@ defmodule Ritmica.OrganizationMigratorTest do
   alias Ritmica.{OrganizationMigrator, Organizations, Repo}
 
   @tag :database
+  test "v25 refuses existing phone collisions without losing either customer and can retry",
+       %{migrations: migrations} do
+    Ecto.Migrator.run(Repo, migrations, :up,
+      to: 20_261_218_120_000,
+      log: false,
+      log_migrations_sql: false
+    )
+
+    %{org: org, branch: branch} = provisioned_business("phone-upgrade")
+    assert List.last(OrganizationMigrator.history(org.id)) == 24
+    table = Ritmica.OrganizationStorage.studio_prefix(org.id) <> ".customers"
+
+    %{rows: [[first], [second]]} =
+      Repo.query!(
+        """
+        INSERT INTO #{table} (organization_id, branch_id, name, phone, inserted_at, updated_at)
+        SELECT $1, $2, 'Client ' || n, '+79990001122', now(), now()
+        FROM generate_series(1,2) n RETURNING id
+        """,
+        [org.id, branch.id]
+      )
+
+    Ecto.Migrator.run(Repo, migrations, :up, all: true, log: false, log_migrations_sql: false)
+    assert {:error, {:studio_migrations_failed, failed}} = OrganizationMigrator.run()
+    assert failed.errors[org.id] == "exclusion_violation"
+    assert List.last(OrganizationMigrator.history(org.id)) == 24
+
+    assert [[^first], [^second]] =
+             Repo.query!("SELECT id FROM #{table} WHERE phone IS NOT NULL ORDER BY id").rows
+
+    Repo.query!("UPDATE #{table} SET phone = NULL WHERE id = $1", [second])
+    assert {:ok, _} = OrganizationMigrator.run()
+    assert {:ok, %{errors: errors}} = OrganizationMigrator.run()
+    assert errors == %{}
+    assert List.last(OrganizationMigrator.history(org.id)) == OrganizationMigrator.target()
+
+    assert {:error, %Postgrex.Error{postgres: %{code: :exclusion_violation}}} =
+             Repo.query("UPDATE #{table} SET phone = '+79990001122' WHERE id = $1", [second])
+  end
+
+  @tag :database
   test "repeated runs reconcile a stale route from its schema history and leave the other studio accessible",
        %{repo: repo, migrations: migrations} do
     Ecto.Migrator.run(Repo, migrations, :up,

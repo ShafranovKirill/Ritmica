@@ -525,6 +525,7 @@ defmodule Ritmica.JournalLiveTest do
     render_click(element(view, "#visit-sheet a", "Редактировать"))
     assert assert_patch(view) =~ "edit=1"
     assert has_element?(view, "#new-booking-sheet")
+    assert has_element?(view, "#new-booking-sheet.wide-editor > .ritmica-dialog-close")
     render_click(element(view, "#new-booking-sheet [data-close-visit]"))
     assert_patch(view, visit)
     assert has_element?(view, "#visit-sheet .schedule-visit-summary", trainer.name)
@@ -765,6 +766,18 @@ defmodule Ritmica.JournalLiveTest do
     assert has_element?(view, "#new-booking-sheet .appointment-middle", "Групповое расписание")
   end
 
+  test "quick customer creation accepts a phone alone or a surname without a first name" do
+    alias RitmicaWeb.CustomerPicker
+
+    assert {:ok, %{"name" => "Без имени"}} =
+             CustomerPicker.customer_attrs(%{"phone" => "+79990001122"})
+
+    assert {:ok, %{"name" => "Лукина"}} =
+             CustomerPicker.customer_attrs(%{"phone" => "+79990001122", "last_name" => "Лукина"})
+
+    assert {:error, %{phone: _}} = CustomerPicker.customer_attrs(%{"phone" => "+7"})
+  end
+
   test "the booking editor creates one customer with the visit and finds them by email" do
     s = studio("booking-quick-customer")
     staff = performer(s)
@@ -807,6 +820,7 @@ defmodule Ritmica.JournalLiveTest do
     |> form("#new-journal-entry-form", entry: %{customer_query: form.email, time: "11:15"})
     |> render_change(%{"_target" => ["entry", "time"]})
 
+    assert has_element?(again, "#appointment-customer-results-create")
     render_click(element(again, "button[phx-click=pick]", "Тестовый клиент"))
     assert has_element?(again, "input[name='entry[time]'][value='11:15']")
     assert has_element?(again, "input[name='entry[customer]'][value='#{customer.id}']")
@@ -1262,6 +1276,7 @@ defmodule Ritmica.JournalLiveTest do
 
     assert assert_patch(view) =~ "space_id=#{target.id}"
     assert has_element?(view, "input[name='entry[time]'][value='12:15']")
+    assert has_element?(view, ".appointment-schedule #appointment-space")
     assert has_element?(view, "#appointment-space [role=option][aria-selected=true]", target.name)
 
     {:ok, [id]} =

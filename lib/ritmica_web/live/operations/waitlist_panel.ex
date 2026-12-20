@@ -88,7 +88,8 @@ defmodule RitmicaWeb.WaitlistPanel do
     end
   end
 
-  defp command("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+  defp command("customer-create", _, %{assigns: %{matches: matches} = a} = socket)
+       when is_list(matches) do
     if can_create_customer?(a.org) && CustomerPicker.searchable?(a.query) do
       assign(socket,
         new_customer: CustomerPicker.prefill(a.query),

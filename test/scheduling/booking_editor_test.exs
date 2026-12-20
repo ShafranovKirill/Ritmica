@@ -322,7 +322,7 @@ defmodule Ritmica.BookingEditorTest do
     {:ok, customer} =
       Ritmica.Customers.create_own(actor.id, s.org.id, s.branch.id, %{
         name: "Client",
-        phone: s.customer.phone
+        phone: "+79991234568"
       })
 
     assert {:ok, [id]} =
@@ -338,7 +338,7 @@ defmodule Ritmica.BookingEditorTest do
              Bookings.public_book(
                s.org.slug,
                "guest",
-               %{name: "Guest", phone: s.customer.phone},
+               %{name: "Guest", phone: "+79991234569"},
                [attrs]
              )
 

@@ -10,6 +10,29 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "only a complete phone is required to add a customer" do
+    s = studio("phone-only")
+    conn = staff_conn(s.owner, "phone-only@example.test")
+    path = RitmicaWeb.OperationsNavigation.path(s.org.id, :clients, s.branch.id, %{"new" => "1"})
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(
+             view,
+             "#customer-editor-phone[required][value='+7'][maxlength='12'][inputmode=numeric]"
+           )
+
+    refute has_element?(view, "#customer-editor input[name=name][required]")
+
+    for phone <- ["", "+7", "+7999000112", "+799900011222", "+7999000112x"] do
+      render_submit(element(view, "#customer-editor"), %{"phone" => phone})
+      assert has_element?(view, "#customer-editor-phone[aria-invalid=true]")
+    end
+
+    phone = "+79990001122"
+    render_submit(element(view, "#customer-editor"), %{"phone" => phone})
+    assert Repo.get_by!(Ritmica.Customers.Customer, phone: phone).name == "Без имени"
+  end
+
   test "missing parent falls back one frame without forwarding arbitrary URLs" do
     alias RitmicaWeb.{OperationsNavigation, EntityTrail}
     s = studio("missing-parent")
@@ -157,7 +180,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     {:ok, other} =
       Customers.create(s.owner.id, s.org.id, s.branch.id, %{
         name: "Client Two",
-        phone: "+79991234567"
+        phone: "+79991234568"
       })
 
     {:ok, [visit]} =
@@ -199,6 +222,10 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert has_element?(view, "#customer-editor input[name=name][value='Abandoned draft']")
     assert has_element?(view, "#customer-editor input[name=phone][aria-invalid=true]")
+
+    render_submit(element(view, "#customer-editor"), %{"name" => "Client", "phone" => other.phone})
+
+    assert has_element?(view, "ritmica-toast", "Клиент с таким номером уже существует.")
 
     render_patch(view, path.(%{"client" => other.id, "tab" => "edit"}))
     assert has_element?(view, "#customer-editor input[name=name][value='Client Two']")

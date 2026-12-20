@@ -400,7 +400,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
           PublicBooking.book(s.org.slug, nil, "invite-#{n}", %{
             "name" => "Invitee #{n}",
-            "phone" => "+7999123456#{n}",
+            "phone" => "+7999123457#{n}",
             "requests" => [Map.put(slot, "starts_at", DateTime.to_iso8601(slot["starts_at"]))]
           })
         end
@@ -561,7 +561,8 @@ defmodule Ritmica.SchedulingConcurrencyTest do
       end)
 
     commands =
-      for key <- ["first", "second"], do: fn -> PublicBooking.book(form, nil, key, payload) end
+      for {key, phone} <- [{"first", "+79991234569"}, {"second", "+79991234568"}],
+          do: fn -> PublicBooking.book(form, nil, key, %{payload | "phone" => phone}) end
 
     results = race(commands)
     assert [{:ok, [id]}] = Enum.filter(results, &match?({:ok, [_]}, &1))
@@ -753,6 +754,22 @@ defmodule Ritmica.SchedulingConcurrencyTest do
       assert local.person_id == s.customer.id
       assert Enum.all?([first, second], &(Repo.get!(Booking, &1).customer_id == local.id))
     end)
+  end
+
+  test "concurrent customer creation reserves one normalized phone across locations" do
+    s = setup_studio!("race-customer-phone")
+    other = unboxed(fn -> add_branch(s) end)
+
+    commands =
+      for {branch, phone} <- [{s.branch, "8 (999) 555-12-34"}, {other, "+79995551234"}] do
+        fn ->
+          Customers.create(s.owner.id, s.org.id, branch.id, %{name: branch.name, phone: phone})
+        end
+      end
+
+    results = race(commands)
+    assert [{:ok, %{phone: "+79995551234"}}] = Enum.filter(results, &match?({:ok, _}, &1))
+    assert {:error, :customer_exists} in results
   end
 
   defp setup_studio!(slug, mode \\ :pro) do

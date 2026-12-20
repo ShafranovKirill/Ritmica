@@ -26,7 +26,7 @@
           <RitmicaWeb.FilterBar.panel id="register-options" reset={reset_path(assigns)}
             count={RitmicaWeb.FilterBar.count(@filters, ~w(location service status customer_phone size))}>
             <RitmicaWeb.FilterBar.branch name="location" branches={@branches} value={@filters["location"]} />
-            <AdminFields.field :if={@kind == :customers && Ritmica.Access.contacts?(@org)} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} maxlength="40" autocomplete="off" />
+            <AdminFields.field :if={@kind == :customers && Ritmica.Access.contacts?(@org)} type="tel" name="customer_phone" label={gettext("Телефон")} value={@filters["customer_phone"]} autocomplete="off" />
             <RitmicaWeb.FilterBar.select id="network-register-filters-status" :if={visit_rows?(@kind)} name="status" label={gettext("Статус")} value={@filters["status"]}
               options={[{gettext("Все статусы"), ""} | Enum.map(NetworkRecords.statuses(), &{status_label(&1), &1})]} />
             <RitmicaWeb.FilterBar.select :if={visit_rows?(@kind)} id="network-filter-service" name="service" label={gettext("Услуга")}

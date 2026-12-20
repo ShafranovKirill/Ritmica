@@ -29,7 +29,7 @@ defmodule Ritmica.ChannelsTest do
 
   @endpoint RitmicaWeb.Endpoint
   @origin "https://site.example"
-  @phone "+79991234567"
+  @phone "+79991234568"
 
   defmodule LoginAdapter do
     @behaviour Ritmica.ClientLogin.Providers
@@ -443,7 +443,7 @@ defmodule Ritmica.ChannelsTest do
     assert content = response(get(site("ritmica.local"), path), 200)
     assert content =~ "UID:booking-#{first}@ritmica"
     refute content =~ "UID:booking-#{private}@ritmica"
-    refute content =~ @phone
+    refute content =~ s.customer.phone
     refute content =~ s.customer.name
 
     assert {:ok, [next]} =
@@ -555,7 +555,7 @@ defmodule Ritmica.ChannelsTest do
     assert {:ok, _} = ShiftCancellations.process(operation_id)
 
     assert {:error, {:unavailable, [_]}} =
-             Bookings.public_book(s.org.slug, "p3", second, [
+             Bookings.public_book(s.org.slug, "p3", %{second | phone: "+79993456780"}, [
                %{branch_id: s.branch.id, session_id: session.id}
              ])
 
@@ -565,8 +565,9 @@ defmodule Ritmica.ChannelsTest do
              Publication.form(s.org.slug, "page", nil, preselection)
 
     for job <- all_enqueued(worker: Worker), do: assert(:ok = Worker.perform(job))
-    assert_receive {:delivery, %{event: :cancelled, phone: @phone}}
-    assert_receive {:delivery, %{event: :cancelled, phone: @phone}}
+    original_phone = s.customer.phone
+    assert_receive {:delivery, %{event: :cancelled, phone: ^original_phone}}
+    assert_receive {:delivery, %{event: :cancelled, phone: ^original_phone}}
     assert_receive {:delivery, %{event: :cancelled, phone: "+79993456789"}}
     refute_receive {:delivery, _}, 20
   end
@@ -858,7 +859,12 @@ defmodule Ritmica.ChannelsTest do
     assert {:ok, _} = PublicBooking.book(s.org.slug, nil, "invite1", request(s, trainer, starts))
 
     assert {:error, {:unavailable, [_]}} =
-             PublicBooking.book(s.org.slug, nil, "invite2", request(s, trainer, starts))
+             PublicBooking.book(
+               s.org.slug,
+               nil,
+               "invite2",
+               Map.put(request(s, trainer, starts), "phone", "+79991234569")
+             )
 
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
 

@@ -131,7 +131,8 @@ defmodule RitmicaWeb.NewJournalEntry do
     end
   end
 
-  defp dispatch("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+  defp dispatch("customer-create", _, %{assigns: %{matches: matches} = a} = socket)
+       when is_list(matches) do
     query = a.form["customer_query"]
 
     if can_create_customer?(a.context) && CustomerPicker.searchable?(query) do

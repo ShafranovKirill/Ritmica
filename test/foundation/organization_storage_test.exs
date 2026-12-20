@@ -51,6 +51,59 @@ defmodule Ritmica.OrganizationStorageTest do
     def status(:sms, _, "fixture-delivery"), do: :delivered
   end
 
+  test "PostgreSQL permits a phone across locations only for the same person" do
+    first = business(operator(), "phone-shared")
+    studio = provisioned_business("phone-constraint")
+
+    for company <- [first, studio] do
+      branch = add_branch(company)
+      org = company.org.id
+      phone = "+79990001020"
+
+      create = fn name, number ->
+        Customers.create(company.owner.id, org, company.branch.id, %{name: name, phone: number})
+      end
+
+      assert {:ok, primary} = create.("Primary", phone)
+      assert {:ok, other} = create.("Other", nil)
+      assert {:ok, _} = create.("No contact", nil)
+
+      assert {:ok, linked} =
+               OrganizationStorage.run(org, fn ->
+                 Customers.booking_link(org, primary.id, branch.id)
+               end)
+
+      assert linked.person_id == primary.id
+      assert linked.phone == phone
+
+      prefix =
+        if company == first, do: "public", else: OrganizationStorage.studio_prefix(org)
+
+      table = prefix <> ".customers"
+
+      for {sql, args} <- [
+            {"INSERT INTO #{table} (organization_id, branch_id, name, phone, inserted_at, updated_at)
+              VALUES ($1, $2, 'Duplicate', $3, now(), now())", [org, branch.id, phone]},
+            {"UPDATE #{table} SET phone = $1 WHERE id = $2", [phone, other.id]}
+          ] do
+        assert {:error,
+                %Postgrex.Error{
+                  postgres: %{
+                    code: :exclusion_violation,
+                    constraint: "customers_phone_per_person"
+                  }
+                }} =
+                 Repo.query(sql, args, mode: :savepoint)
+      end
+
+      assert {:ok, _} =
+               Customers.update(company.owner.id, org, linked.id, %{phone: "+79990001021"})
+
+      assert {:ok, %{phone: "+79990001021"}} = Customers.get(company.owner.id, org, primary.id)
+      assert {:ok, _} = Customers.update(company.owner.id, org, other.id, %{phone: phone})
+    end
+  end
+
   test "legacy workplace confirmation binds the actor and company to the operation" do
     scope = {:manage, 12}
     digest = :crypto.hash(:sha256, :erlang.term_to_binary({7, scope}, [:deterministic]))

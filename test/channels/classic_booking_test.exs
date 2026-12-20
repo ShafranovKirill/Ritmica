@@ -98,7 +98,10 @@ defmodule Ritmica.ClassicBookingTest do
              book(c, anna, "claim") |> json_response(200)
 
     assert %{"error" => "idempotency_conflict"} = book(c, ira, "claim") |> json_response(409)
-    assert %{"error" => "unavailable"} = book(c, anna, "lost-slot") |> json_response(409)
+
+    assert %{"error" => "unavailable"} =
+             book(c, anna, "lost-slot", "+79991234569") |> json_response(409)
+
     assert [remaining] = options(c)
     assert remaining["performer_id"] == c.ira.id
 
@@ -195,6 +198,10 @@ defmodule Ritmica.ClassicBookingTest do
              book(c, offer, "invalid-phone", "123") |> json_response(422)
 
     assert Repo.aggregate(Booking, :count) == 0
+
+    assert %{"error" => "customer_exists"} =
+             book(c, offer, "invalid-phone", c.studio.customer.phone) |> json_response(422)
+
     assert %{"data" => [_]} = book(c, offer, "invalid-phone") |> json_response(200)
   end
 
@@ -279,7 +286,7 @@ defmodule Ritmica.ClassicBookingTest do
   defp catalog(c),
     do: get(build_conn(), c.path <> "/catalog") |> json_response(200) |> Map.fetch!("data")
 
-  defp book(c, quote, key, phone \\ "+79991234567") do
+  defp book(c, quote, key, phone \\ "+79991234568") do
     request =
       quote
       |> Map.take(~w(performer_id service_id starts_at offer_token))

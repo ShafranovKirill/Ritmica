@@ -355,6 +355,10 @@ defmodule Ritmica.GroupsWorkplaceTest do
     assert {:ok, view, _} = live(conn, card)
 
     refute has_element?(view, "#group-cancel-preview")
+    render_click(element(view, "#schedule-action-cancel[aria-haspopup=dialog]"))
+    assert has_element?(view, "dialog#group-cancel-dialog textarea#group-cancel-reason[required]")
+    render_click(element(view, "#group-cancel-dialog [data-group-close]"))
+    refute has_element?(view, "#group-cancel-dialog")
     render_click(element(view, "#schedule-action-cancel"))
 
     assert view
@@ -363,6 +367,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
              "Участников к отмене 2"
 
     assert preview_path = assert_patch(view)
+    assert has_element?(view, "dialog#group-cancel-dialog #group-cancel-code")
+    refute has_element?(view, "#group-cancel-preview")
     assert preview_path =~ "operation="
 
     %{"operation" => operation} =
@@ -539,7 +545,19 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     render_change(form(view, "#group-participant-search", %{"q" => "9991234567"}))
     assert has_element?(view, "#group-customer-#{s.customer.id}")
-    refute has_element?(view, "#group-participant-matches-create")
+    render_click(element(view, "#group-participant-matches-create"))
+    assert has_element?(view, "#group-new-client-phone[value='9991234567']")
+
+    render_submit(
+      form(view, "#group-participant-new", %{
+        "client" => %{"first_name" => "Другой", "phone" => "8 (999) 123-45-67"}
+      })
+    )
+
+    assert has_element?(view, "ritmica-toast", "Клиент с таким номером уже существует.")
+    assert has_element?(view, "#group-new-client-first-name[value='Другой']")
+    assert has_element?(view, "#group-seat-count", "Занято 0 / 2")
+    render_click(element(view, "#group-participant-new [phx-click=participant-new-back]"))
 
     phone = "8 (999) 123-45-86"
     render_change(form(view, "#group-participant-search", %{"q" => phone}))
@@ -581,20 +599,42 @@ defmodule Ritmica.GroupsWorkplaceTest do
              "Ожидается"
            )
 
-    assert has_element?(view, "#group-cancel-participant-#{booking.id}[data-confirm]")
+    assert has_element?(view, "button[popovertarget='participant-actions-#{booking.id}']")
+
+    assert has_element?(
+             view,
+             "#participant-actions-#{booking.id}[popover] #group-cancel-participant-#{booking.id}[data-confirm]"
+           )
 
     assert render_click(element(view, "#group-cancel-participant-#{booking.id}")) =~
              "Занято 0 / 2"
 
     assert Repo.reload!(booking).status == :cancelled
 
-    render_click(element(view, "#schedule-action-note"))
+    refute has_element?(view, "#schedule-action-note")
+    render_click(element(view, "#schedule-session-tab-notes"))
+    assert has_element?(view, ".note-start", "Заметок пока нет.")
+    refute has_element?(view, "#group-session-note")
+    render_click(element(view, "#group-session-note-add"))
+    assert has_element?(view, "#group-session-note textarea")
+    render_click(element(view, "#group-session-note [phx-click=cancel]"))
+    refute has_element?(view, "#group-session-note")
+    render_click(element(view, "#group-session-note-add"))
 
     assert view
            |> form("#group-session-note", %{"body" => "Подготовить коврики"})
            |> render_submit() =~ "Подготовить коврики"
 
     assert has_element?(view, "#schedule-session-tab-notes[aria-current=page]")
+    assert has_element?(view, ".entity-notes article", "Подготовить коврики")
+    refute has_element?(view, "#group-session-note")
+    assert has_element?(view, "#group-session-note-add")
+
+    render_click(element(view, ".entity-notes article [phx-click=edit]"))
+    assert has_element?(view, "#group-session-note textarea", "Подготовить коврики")
+    refute has_element?(view, "#group-session-note-add")
+    render_click(element(view, "#group-session-note [phx-click=cancel]"))
+    assert has_element?(view, "#group-session-note-add")
   end
 
   test "registering a new participant rolls back the client if the session requires a pass" do

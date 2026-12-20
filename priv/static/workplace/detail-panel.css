@@ -41,6 +41,13 @@
 .entity-product svg { grid-area:1 / 2 / 3; rotate:-90deg; }
 .entity-notes { display:grid; min-width:0; gap:.75rem; overflow-wrap:anywhere; }
 #schedule-session .detail-body > .entity-notes { padding:1rem; }
+.entity-notes .note-start { display:grid; justify-items:start; gap:.6rem; }
+.entity-notes .note-start:has(p) {
+  justify-items:center; padding:1.5rem .75rem; background:var(--surface);
+  border:1px solid var(--border); border-radius:.75rem;
+}
+.entity-notes .note-start p { margin:0; }
+.entity-notes .note-start .work-button { min-height:2.25rem; font-size:.86rem; }
 .entity-notes header { display:flex; flex-wrap:wrap; gap:.3rem .75rem; justify-content:space-between; font-size:.87rem; }
 .entity-notes article p { white-space:pre-wrap; margin:.55rem 0; line-height:1.45; font-size:.94rem; }
 .entity-notes form textarea { min-height:5.5rem; resize:vertical; }

@@ -129,4 +129,27 @@ defmodule RitmicaWeb.WorkplaceControls do
     <dialog class={TwMerge.merge(["rounded-md border border-input bg-background text-foreground shadow-lg", @class])} {@rest}>{render_slot(@inner_block)}</dialog>
     """
   end
+
+  attr(:id, :string, required: true)
+  attr(:title, :string, required: true)
+  attr(:class, :string, required: true)
+  attr(:close_path, :string, required: true)
+  attr(:close_label, :string, default: nil)
+  attr(:drawer, :boolean, default: false)
+  attr(:close_visit, :boolean, default: false)
+  attr(:group_close, :boolean, default: true)
+  attr(:rest, :global)
+  slot(:inner_block, required: true)
+
+  def editor_dialog(assigns) do
+    ~H"""
+    <.dialog id={@id} class={["work-sheet", !@drawer && "wide-editor", @class]}
+      aria-labelledby={@id <> "-title"} {@rest}>
+      <h2 id={@id <> "-title"} class="work-sr-only">{@title}</h2>
+      <.link patch={@close_path} replace data-group-close={@group_close || nil} data-close-visit={@close_visit || nil}
+        class="ritmica-dialog-close" aria-label={@close_label || gettext("Закрыть")}></.link>
+      <div class={if !@drawer, do: "wide-editor-body"}>{render_slot(@inner_block)}</div>
+    </.dialog>
+    """
+  end
 end

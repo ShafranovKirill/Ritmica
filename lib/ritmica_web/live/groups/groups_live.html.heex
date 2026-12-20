@@ -45,8 +45,8 @@
           :if={@data && @data.page == :list && !group_series &&
             (if(@params["schedule"] == "edit", do: can_schedule?(@data.org, @data.kind), else: can_create_schedule?(@data.org, @data.kind))) &&
             (@params["schedule"] == "1" || (@params["schedule"] in ["copy", "edit"] && schedule_source))}
-          id="group-schedule-dialog" size={if compact_edit?, do: :default, else: :large}
-          heading={!!compact_edit?} modal_class={unless compact_edit?, do: "schedule-editor-modal"}
+          id="group-schedule-dialog" size={if compact_edit?, do: :default, else: :wide}
+          modal_class={unless compact_edit?, do: "schedule-editor-modal"}
           initial_focus={unless compact_edit?, do: "group-period-start"}
           title={if compact_edit?, do: gettext("Серию нельзя изменить целиком"), else: schedule_title(@params["schedule"], @data.kind)}
           trigger={if source_id, do: "#{action_prefix}-#{@params["schedule"]}-#{source_id}", else: "group-create"}
@@ -171,7 +171,7 @@
           <% summary_path = series_path(@data, series.id, Map.take(@params, ["series_filter"])) %>
           <% focus_session = if section == "dates", do: id(@params["focus_session"]) %>
           <RitmicaWeb.AdminFields.create_dialog :if={section == "settings"} id="group-series-edit-dialog"
-            size={:large} title={schedule_title("edit", @data.kind)} heading={false} modal_class="schedule-editor-modal"
+            size={:wide} title={schedule_title("edit", @data.kind)} modal_class="schedule-editor-modal"
             trigger={"group-series-tab-settings"} fallback_trigger={series_trigger(@data, series.id)} close_path={summary_path}>
             <.live_component module={RitmicaWeb.GroupsLive.ScheduleEditor}
               id={"group-series-editor-#{series.id}"} actor={@actor} work_token={@work_token}

@@ -103,16 +103,15 @@ defmodule RitmicaWeb.ScheduleDrawer do
         {visit,_} when is_integer(visit) -> path(@base, :visit, visit, visit_context(@params))
         _ -> path(@base, @data.kind, id, focus)
       end %>
-      <RitmicaWeb.WorkplaceControls.dialog id="schedule-session-drawer" phx-hook="GroupSheet"
-        class={["work-sheet", if(editing?, do: "schedule-session-editor", else: "schedule-record-drawer")]}
-        aria-label={if editing?, do: gettext("Редактирование занятия"), else: details.service}
+      <RitmicaWeb.WorkplaceControls.editor_dialog id="schedule-session-drawer" phx-hook="GroupSheet"
+        drawer={!editing?} class={if editing?, do: "schedule-session-editor", else: "schedule-record-drawer"}
+        title={if editing?, do: gettext("Редактирование занятия"), else: details.service}
+        close_label={gettext("Закрыть занятие")} close_path={if editing?, do: edit_return, else: @base}
         data-return-focus={@trigger} data-focus-when={if editing?, do: "edit", else: "view"}>
-        <.link patch={if editing?, do: edit_return, else: @base} replace data-group-close
-          aria-label={gettext("Закрыть занятие")} class="ritmica-dialog-close"></.link>
         <.live_component module={SessionCard} id={"schedule-session-#{id}"}
           revision={@params["operation"] || id} data={@data} actor={@actor} work_token={@work_token}
           params={@params} browser={@browser} ip={@ip} drawer_base={@base} edit_path={edit_path} editing?={editing?} />
-      </RitmicaWeb.WorkplaceControls.dialog>
+      </RitmicaWeb.WorkplaceControls.editor_dialog>
     <% end %>
     """
   end
@@ -176,16 +175,14 @@ defmodule RitmicaWeb.ScheduleDrawer do
         tab={@record.tab} action={@params["visit_action"]} drawer_base={@base} trigger={@trigger}
         host_hook?={@host_hook?}
         session_edit_path={edit_personal_visit_path(@actor, @data.org, @data.branch, @record.visit, @base, @nav.params)} />
-      <RitmicaWeb.WorkplaceControls.dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}
-        class="work-sheet booking-dialog appointment-dialog" aria-label={gettext("Редактирование записи")}
-        data-return-focus={@trigger}>
-        <.link patch={path(@base, :visit, @record.visit.id, @nav.params)} replace data-group-close data-close-visit
-          aria-label={gettext("Закрыть")} class="ritmica-dialog-close appointment-close"></.link>
+      <RitmicaWeb.WorkplaceControls.editor_dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}
+        class="booking-dialog appointment-dialog" title={gettext("Редактирование записи")}
+        close_visit close_path={path(@base, :visit, @record.visit.id, @nav.params)} data-return-focus={@trigger}>
         <div class="booking-editor-container">
           <.live_component module={RitmicaWeb.NewJournalEntry} id="new-journal-entry"
             context={@context} initial={%{"id" => @record.visit.id}} />
         </div>
-      </RitmicaWeb.WorkplaceControls.dialog>
+      </RitmicaWeb.WorkplaceControls.editor_dialog>
       """
     else
       ~H""

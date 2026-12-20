@@ -24,7 +24,7 @@ defmodule Ritmica.Customers do
     %Customer{organization_id: org, branch_id: branch}
     |> Customer.changeset(attrs, [:name, :phone])
     |> validate_required([:phone])
-    |> Repo.insert()
+    |> save_contact([])
   end
 
   def clear_category(org, id) do
@@ -120,7 +120,7 @@ defmodule Ritmica.Customers do
                do: put_change(changeset, :phone_source, :manual),
                else: changeset
              ),
-           {:ok, customer} <- Repo.update(changeset),
+           {:ok, customer} <- save_contact(changeset, opts),
            {:ok, _} <-
              Audit.record(actor, organization_id, "customer.updated", customer.id, nil, nil, opts) do
         {:ok, visible_customer(customer, membership)}
@@ -477,7 +477,7 @@ defmodule Ritmica.Customers do
             |> validate_required([:phone])
             |> put_change(:phone_source, source)
 
-          with {:ok, customer} <- Repo.update(changes),
+          with {:ok, customer} <- save_contact(changes, []),
                {:ok, _} <- Audit.record(account, org, "customer.contact_saved", customer.id) do
             {:ok, customer}
           end
@@ -664,13 +664,66 @@ defmodule Ritmica.Customers do
     end
   end
 
+  # Drafts are not reservations. Check again under the transaction lock on save.
+  def check_new_phone(actor, org, branch, phone) do
+    with_storage(actor, org, :create_customer, fn opts, member ->
+      with :ok <- staff_manager(member),
+           {:ok, _} <- Access.branch(member, branch, opts),
+           {:ok, normalized} <- Phone.normalize(phone),
+           :ok <- available_phone(org, normalized, opts) do
+        {:ok, normalized}
+      end
+    end)
+  end
+
+  defp save_contact(changeset, opts) do
+    with :ok <- reserve_phone(changeset, opts) do
+      changeset = exclusion_constraint(changeset, :phone, name: :customers_phone_per_person)
+
+      case Repo.insert_or_update(changeset, Keyword.put(opts, :mode, :savepoint)) do
+        {:error,
+         %Ecto.Changeset{
+           errors: [
+             phone: {_, [constraint: :exclusion, constraint_name: "customers_phone_per_person"]}
+           ]
+         }} ->
+          {:error, :customer_exists}
+
+        result ->
+          result
+      end
+    end
+  end
+
+  # Lock before reading, so concurrent submissions cannot both see an unused number.
+  # The database constraint also covers writers that bypass this check.
+  defp reserve_phone(%{valid?: true, data: customer, changes: %{phone: phone}}, opts)
+       when is_binary(phone) and phone != customer.phone do
+    org = customer.organization_id
+
+    Repo.query!(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      ["customer-phone:#{org}:#{phone}"],
+      log: false
+    )
+
+    available_phone(org, phone, opts)
+  end
+
+  defp reserve_phone(_, _), do: :ok
+
+  defp available_phone(org, phone, opts) do
+    query = from(c in Customer, where: c.organization_id == ^org and c.phone == ^phone)
+    if Repo.exists?(query, opts), do: {:error, :customer_exists}, else: :ok
+  end
+
   defp insert_customer(actor, customer, attrs, fields, opts \\ []) do
     changeset = Customer.changeset(customer, attrs, fields)
 
     changeset =
       if customer.account_id, do: validate_required(changeset, [:phone]), else: changeset
 
-    with {:ok, customer} <- Repo.insert(changeset, opts),
+    with {:ok, customer} <- save_contact(changeset, opts),
          {:ok, _} <-
            Audit.record(
              actor,

@@ -77,7 +77,10 @@ defmodule Ritmica.AnalyticsTest do
                a.s.org.slug,
                flow.token,
                "excluded",
-               booking_request(a, ~T[15:00:00], %{"consents" => %{"analytics" => false}})
+               booking_request(a, ~T[15:00:00], %{
+                 "phone" => "+79998765433",
+                 "consents" => %{"analytics" => false}
+               })
              )
 
     assert Repo.get!(Booking, original).status == :confirmed

@@ -40,26 +40,28 @@ defmodule RitmicaWeb.CustomerPicker do
   def matches(assigns) do
     ~H"""
     <div id={@id} class={["customer-picker-results", @class]} phx-hook="CustomerPickerResults"
-      hidden={!is_list(@matches)} data-results-ready={to_string(is_list(@matches))}
+      popover="manual" hidden={!is_list(@matches)} data-results-ready={to_string(is_list(@matches))}
       data-input-id={@input_id} data-query={String.trim(@query || "")}
       role="group" aria-label={gettext("Результаты поиска клиентов")}>
-      <SaladUI.Button.button :for={customer <- @matches || []}
-        id={(@result_id_prefix || @id <> "-") <> to_string(customer.id)}
-        type="button" variant="outline" class="work-button work-outline customer-picker-result"
-        phx-click={@select_event} phx-target={@target} phx-value-id={customer.id}
-        disabled={customer.id in @disabled_ids}>
-        <span>{customer.name}</span>
-        <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
-        <small :if={Map.get(customer, :phone)} class="work-hint">{RitmicaWeb.Values.phone(customer.phone)}</small>
-      </SaladUI.Button.button>
-      <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
-      <SaladUI.Button.button :if={@matches == [] && @can_create? && searchable?(@query)}
+      <SaladUI.Button.button :if={is_list(@matches) && @can_create? && searchable?(@query)}
         id={@id <> "-create"} type="button" variant="outline"
         class="work-button work-outline customer-picker-create" phx-click={@create_event}
         phx-target={@target} phx-value-query={@query}>
         <JournalComponents.journal_icon name="plus" />
         {gettext("Создать клиента")}
       </SaladUI.Button.button>
+      <div class="customer-picker-options">
+        <SaladUI.Button.button :for={customer <- @matches || []}
+          id={(@result_id_prefix || @id <> "-") <> to_string(customer.id)}
+          type="button" variant="outline" class="work-button work-outline customer-picker-result"
+          phx-click={@select_event} phx-target={@target} phx-value-id={customer.id}
+          disabled={customer.id in @disabled_ids}>
+          <span>{customer.name}</span>
+          <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
+          <small :if={Map.get(customer, :phone)} class="work-hint">{RitmicaWeb.Values.phone(customer.phone)}</small>
+        </SaladUI.Button.button>
+        <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
+      </div>
     </div>
     """
   end
@@ -71,11 +73,12 @@ defmodule RitmicaWeb.CustomerPicker do
 
   def create_fields(assigns) do
     ~H"""
+    <.duplicate_notice errors={@errors} />
     <div id={@id} class="customer-picker-create-fields">
       <div>
         <AdminFields.field id={@id <> "-first-name"} name={field_name(@name, "first_name")}
           label={gettext("Имя")} value={@values["first_name"]} error={@errors[:first_name]}
-          autocomplete="given-name" maxlength="160" required />
+          autocomplete="given-name" maxlength="160" />
       </div>
       <div>
         <AdminFields.field id={@id <> "-last-name"} name={field_name(@name, "last_name")}
@@ -83,9 +86,8 @@ defmodule RitmicaWeb.CustomerPicker do
           autocomplete="family-name" maxlength="160" />
       </div>
       <div>
-        <AdminFields.field id={@id <> "-phone"} name={field_name(@name, "phone")} type="tel"
-          label={gettext("Телефон")} value={@values["phone"]} error={@errors[:phone]}
-          autocomplete="tel" maxlength="32" required />
+        <.phone_field id={@id <> "-phone"} name={field_name(@name, "phone")}
+          value={@values["phone"]} error={@errors[:phone]} />
       </div>
       <div>
         <AdminFields.field id={@id <> "-email"} name={field_name(@name, "email")} type="email"
@@ -93,6 +95,19 @@ defmodule RitmicaWeb.CustomerPicker do
           autocomplete="email" maxlength="254" />
       </div>
     </div>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:name, :string, default: "phone")
+  attr(:value, :string, default: nil)
+  attr(:error, :string, default: nil)
+
+  def phone_field(assigns) do
+    ~H"""
+    <AdminFields.field id={@id} name={@name} type="tel" label={gettext("Телефон")}
+      value={if @value in [nil, ""], do: "+7", else: @value} error={@error}
+      autocomplete="tel" required />
     """
   end
 
@@ -158,10 +173,10 @@ defmodule RitmicaWeb.CustomerPicker do
   def normalize(_), do: normalize(%{})
 
   def customer_attrs(values) do
-    with {:ok, attrs, _} <- customer_with_signature(values), do: {:ok, attrs}
+    with {:ok, attrs, _} <- customer_with_phone(values), do: {:ok, attrs}
   end
 
-  def customer_with_signature(values) do
+  def customer_with_phone(values) do
     values = Map.new(normalize(values), fn {field, value} -> {field, String.trim(value)} end)
 
     name =
@@ -169,18 +184,30 @@ defmodule RitmicaWeb.CustomerPicker do
 
     attrs = %{"name" => name, "phone" => values["phone"], "contact_email" => values["email"]}
 
+    case contact_attrs(attrs) do
+      {:ok, attrs} -> {:ok, attrs, attrs["phone"]}
+      {:error, changeset} -> {:error, customer_errors(changeset)}
+    end
+  end
+
+  def contact_attrs(attrs, international \\ false) do
+    attrs = optional_name(attrs)
     changeset = Customers.contact_changeset(attrs)
 
-    errors = customer_errors(changeset)
+    changeset =
+      if international,
+        do: changeset,
+        else: Ecto.Changeset.validate_format(changeset, :phone, ~r/\A\+7[0-9]{10}\z/)
 
-    if changeset.valid? && values["first_name"] != "",
-      do: {:ok, attrs, {String.downcase(name), Ecto.Changeset.get_field(changeset, :phone)}},
-      else:
-        {:error,
-         if(values["first_name"] == "",
-           do: Map.put(errors, :first_name, gettext("Введите имя.")),
-           else: errors
-         )}
+    if changeset.valid?,
+      do: {:ok, Map.put(attrs, "phone", Ecto.Changeset.get_field(changeset, :phone))},
+      else: {:error, changeset}
+  end
+
+  def optional_name(attrs) do
+    if is_nil(attrs["name"]) or (is_binary(attrs["name"]) and String.trim(attrs["name"]) == ""),
+      do: Map.put(attrs, "name", "Без имени"),
+      else: attrs
   end
 
   def new_input(values) do
@@ -189,6 +216,21 @@ defmodule RitmicaWeb.CustomerPicker do
       {:error, errors} -> {:invalid, errors}
     end
   end
+
+  def duplicate_message, do: gettext("Клиент с таким номером уже существует.")
+
+  def duplicate_notice(assigns) do
+    ~H"""
+    <RitmicaWeb.WorkplaceControls.toast :if={@errors[:duplicate]} kind="error"
+      id={"customer-duplicate-#{@errors.duplicate}"}>{@errors.phone}</RitmicaWeb.WorkplaceControls.toast>
+    """
+  end
+
+  def result({:error, :customer_exists}),
+    do:
+      {:error,
+       {:customer_fields,
+        %{phone: duplicate_message(), duplicate: System.unique_integer([:positive])}}}
 
   def result({:error, {:customer_fields, %Ecto.Changeset{} = changeset}}),
     do: {:error, {:customer_fields, customer_errors(changeset)}}

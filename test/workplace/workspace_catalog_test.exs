@@ -78,7 +78,7 @@ defmodule Ritmica.WorkspaceCatalogTest do
     {:ok, _} = Organizations.set_catalog_public(s.operator.id, org, true)
 
     {:ok, b_customer} =
-      Customers.create(owner, org, second.id, %{name: "Local", phone: s.customer.phone})
+      Customers.create(owner, org, second.id, %{name: "Local", phone: "+79991234568"})
 
     {:ok, [historic]} =
       Bookings.book(owner, org, "before-edit", s.customer.id, [

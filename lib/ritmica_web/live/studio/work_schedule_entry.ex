@@ -90,7 +90,8 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     end
   end
 
-  def handle_event("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+  def handle_event("customer-create", _, %{assigns: %{matches: matches} = a} = socket)
+      when is_list(matches) do
     query = a.values["query"]
 
     if a.can_book? && immediate?(a.values) && can_create_customer?(a.org) &&
@@ -417,10 +418,14 @@ defmodule RitmicaWeb.WorkScheduleEntry do
     <div id={@id}>
     <.form for={to_form(@values, as: :entry)} id="work-schedule-entry-form" class="schedule-entry-form" novalidate data-admin-editor data-editor-key={@key}
       phx-change="change" phx-submit="save" phx-target={@myself}>
-      <div class="schedule-entry-grid schedule-entry-columns">
+      <div class="editor-columns schedule-entry-columns">
         <div class="schedule-entry-card" role="group" aria-label={gettext("Сотрудник и время")}>
           <AdminFields.field id="work-schedule-entry-performer" name="entry[performer]" label={gettext("Сотрудник")}
             type="select" value={@values["performer"]} options={Enum.map(@people, &{&1.name, &1.id})} required />
+          <RitmicaWeb.SpaceField.field :if={@offer} id="work-schedule-entry-space"
+            name="entry[space_id]" value={@values["space_id"]} spaces={@spaces}
+            service_id={@offer.service.id} org_id={@org.id} row={@space_row}
+            error={@errors[:space]} />
           <div class="schedule-entry-date">{gettext("Дата")} · {Elixir.Calendar.strftime(@entry.day, "%d.%m.%Y")}</div>
           <div class="schedule-entry-grid">
             <AdminFields.field id="work-schedule-entry-start" name="entry[start]" label={gettext("Начало")}
@@ -433,10 +438,6 @@ defmodule RitmicaWeb.WorkScheduleEntry do
           <RitmicaWeb.ServicePicker.picker id="work-schedule-entry-service" name="entry[service]"
             value={@values["service"]} query_name="entry[service_query]" query={@values["service_query"]}
             categories={@categories} items={@service_options} error={@errors[:service]} />
-          <RitmicaWeb.SpaceField.field :if={@offer} id="work-schedule-entry-space"
-            name="entry[space_id]" value={@values["space_id"]} spaces={@spaces}
-            service_id={@offer.service.id} org_id={@org.id} row={@space_row}
-            error={@errors[:space]} />
         </SaladUI.Card.card>
         <SaladUI.Card.card class="work-card schedule-entry-card schedule-editor-panel">
         <label :if={@can_book?} class="schedule-entry-switch" for="work-schedule-entry-immediate">

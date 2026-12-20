@@ -20,6 +20,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   embed_templates("session_body.html")
   embed_templates("session_actions.html")
+  embed_templates("session_cancellation.html")
 
   @journal_params RitmicaWeb.JournalPaths.filter_keys()
 
@@ -43,7 +44,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
         assign(socket,
           key: Workplace.random_token(),
-          schedule_preview: nil,
           schedule_draft: %{},
           schedule_end_edited?: false,
           schedule_error: nil,
@@ -65,7 +65,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         if socket.assigns.editing? != assigns.editing?,
           do:
             assign(socket,
-              schedule_preview: nil,
               schedule_draft: %{},
               schedule_end_edited?: false,
               schedule_error: nil
@@ -85,7 +84,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       socket = command(event, params, socket)
 
       if socket.assigns.drawer_base &&
-           event in ~w(apply-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance close-attendance participant-cancel cancel-confirm) do
+           event in ~w(save-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance close-attendance participant-cancel cancel-confirm) do
         send(self(), :schedule_record_changed)
       end
 
@@ -147,6 +146,14 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
         gettext("Запись на это занятие уже закрыта.")
     end
   end
+
+  defp cancellation_dialog?(%{editing?: false, data: %{operation: %{cancellation: row}}}),
+    do: row.status == :preview
+
+  defp cancellation_dialog?(%{editing?: false, data: data, action: "cancel"}),
+    do: can_cancel_session?(data)
+
+  defp cancellation_dialog?(_), do: false
 
   defp can_cancel_session?(%{kind: :group, details: %{session: session} = details}),
     do: details.can_cancel? && !session.cancelled_at && !details.closing?
@@ -228,22 +235,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     end
   end
 
-  defp command("open-session-action", %{"action" => action}, socket) do
-    a = socket.assigns
-
-    permitted? =
-      case action do
-        "cancel" -> can_cancel_session?(a.data)
-        _ -> false
-      end
-
-    if permitted? do
-      open? = a.action == action || (a.action == nil && a.params["tab"] == action)
-      assign(socket, action: if(open?, do: "collapsed", else: action))
-    else
-      socket
-    end
+  defp command("open-session-action", %{"action" => "cancel"}, socket) do
+    if can_cancel_session?(socket.assigns.data) && !socket.assigns.data.operation,
+      do: assign(socket, action: "cancel", notice: nil),
+      else: socket
   end
+
+  defp command("close-session-cancel", _, socket), do: assign(socket, action: nil, notice: nil)
 
   defp command("toggle-attendance-editor", %{"id" => raw}, socket) do
     if booking = participant(socket, raw) do
@@ -262,7 +260,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp command("participant-new", %{"query" => query}, socket) do
     a = socket.assigns
 
-    if can_create_client?(a.data) && a.booking_open? && is_nil(a.new_client) && a.matches == [] &&
+    if can_create_client?(a.data) && a.booking_open? && is_nil(a.new_client) && is_nil(a.selected) &&
+         is_list(a.matches) &&
          a.search == query && CustomerPicker.searchable?(query) do
       draft = CustomerPicker.prefill(query)
       assign(socket, new_client: draft, new_client_initial: draft, new_client_errors: %{})
@@ -337,13 +336,12 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     assign(socket,
       schedule_draft: draft,
       schedule_end_edited?: edited?,
-      schedule_preview: nil,
       schedule_error: nil,
       notice: nil
     )
   end
 
-  defp command("preview-schedule", params, socket) do
+  defp command("save-schedule", params, socket) do
     socket = command("change-schedule", params, socket)
     a = socket.assigns
     d = a.data.details
@@ -358,91 +356,50 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
          {:ok, finish} <- schedule_finish(a, day, time, start),
          capacity when is_integer(capacity) and capacity >= seats <-
            if(a.data.kind == :personal, do: 1, else: id(draft["capacity"])),
-         {:ok, resolved_id} <-
-           Ritmica.Scheduling.preview_session(
+         {:ok, _} <-
+           Ritmica.Scheduling.change_session(
              a.actor,
              a.data.org.id,
              branch.id,
              d.session.id,
-             capacity,
              start,
-             finish,
-             space_id,
-             a.data.kind
+             capacity,
+             JournalSync.session_revision(d.session, bookings),
+             a.data.kind,
+             %{ends_at: finish, space_id: space_id}
            ) do
-      preview = %{
-        start: start,
-        finish: finish,
-        space_id: resolved_id,
-        room: Enum.find_value(a.data.spaces, &if(&1.id == resolved_id, do: &1.name)),
-        capacity: capacity,
-        seats: seats,
-        expected: JournalSync.session_revision(d.session, bookings)
-      }
+      form_id = if a.drawer_base, do: "-schedule-form", else: "-legacy-schedule-form"
 
-      assign(socket, schedule_preview: preview, notice: nil)
+      socket
+      |> refresh()
+      |> assign(
+        schedule_draft: %{},
+        schedule_end_edited?: false,
+        schedule_error: nil,
+        notice: gettext("Расписание занятия обновлено.")
+      )
+      |> push_event("editor:saved", %{id: a.id <> form_id})
     else
       {:error, :unavailable} ->
         assign(socket,
-          schedule_preview: nil,
           schedule_error:
             gettext("Не удалось изменить время. Проверьте график и пересечения у сотрудника.")
         )
 
       {:error, {:space, message}} ->
-        assign(socket, schedule_preview: nil, schedule_error: message)
+        assign(socket, schedule_error: message)
 
-      _ ->
+      {:error, reason} when reason not in [:invalid_interval, :invalid_sessions] ->
         assign(socket,
-          schedule_preview: nil,
-          schedule_error: gettext("Проверьте дату, интервал, вместимость и пространство.")
-        )
-    end
-  end
-
-  defp command("apply-schedule", _, %{assigns: %{schedule_preview: %{} = preview}} = socket) do
-    a = socket.assigns
-
-    case Ritmica.Scheduling.change_session(
-           a.actor,
-           a.data.org.id,
-           a.data.branch.id,
-           a.data.details.session.id,
-           preview.start,
-           preview.capacity,
-           preview.expected,
-           a.data.kind,
-           %{ends_at: preview.finish, space_id: preview.space_id}
-         ) do
-      {:ok, _} ->
-        socket
-        |> refresh()
-        |> assign(
-          schedule_preview: nil,
-          schedule_draft: %{},
-          schedule_end_edited?: false,
-          schedule_error: nil,
-          notice: gettext("Расписание занятия обновлено.")
-        )
-        |> push_event("editor:saved", %{id: a.id <> "-schedule-form"})
-
-      {:error, {:space, message}} ->
-        assign(socket, schedule_preview: nil, schedule_error: message)
-
-      {:error, :unavailable} ->
-        assign(socket,
-          schedule_preview: nil,
-          schedule_error:
-            gettext("Не удалось изменить время. Проверьте график и пересечения у сотрудника.")
-        )
-
-      _ ->
-        assign(socket,
-          schedule_preview: nil,
           schedule_error:
             gettext(
               "Сохранить не удалось. Проверьте состав, доступность исполнителя и вместимость."
             )
+        )
+
+      _ ->
+        assign(socket,
+          schedule_error: gettext("Проверьте дату, интервал, вместимость и пространство.")
         )
     end
   end
@@ -466,7 +423,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
            ) do
       socket
       |> refresh()
-      |> assign(notice: gettext("Исполнитель заменён."), schedule_preview: nil)
+      |> assign(notice: gettext("Исполнитель заменён."))
     else
       _ ->
         assign(socket,
@@ -634,12 +591,6 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
   defp shifted_finish(session, start) do
     duration = DateTime.diff(session.ends_at, session.starts_at, :microsecond)
     DateTime.add(start, duration, :microsecond)
-  end
-
-  defp preview_finish(preview, branch) do
-    if Calendar.local_date(preview.start, branch) == Calendar.local_date(preview.finish, branch),
-      do: local(preview.finish, branch, "%H:%M"),
-      else: local(preview.finish, branch)
   end
 
   defp schedule_changed?(a) do

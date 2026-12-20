@@ -37,7 +37,7 @@ defmodule Ritmica.NetworkRecordsTest do
     {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:group_classes])
 
     {:ok, east_customer} =
-      Customers.create(owner, org, second.id, %{name: s.customer.name, phone: s.customer.phone})
+      Customers.create(owner, org, second.id, %{name: s.customer.name, phone: "+79991234568"})
 
     starts_at = moment(east, ~T[00:30:00])
     assert DateTime.to_date(starts_at) == Date.add(s.day, -1)
@@ -50,7 +50,7 @@ defmodule Ritmica.NetworkRecordsTest do
     group_ids =
       for n <- 1..25 do
         {:ok, customer} =
-          Customers.create(owner, org, s.branch.id, %{name: "Group #{n}", phone: s.customer.phone})
+          Customers.create(owner, org, s.branch.id, %{name: "Group #{n}"})
 
         {:ok, [id]} =
           Bookings.book(owner, org, "group-#{n}", customer.id, [
@@ -174,7 +174,7 @@ defmodule Ritmica.NetworkRecordsTest do
     assert Calendar.local_date(starts_at, second) == s.day
   end
 
-  test "A12: identical contacts remain source rows and customer, search and export respect grants" do
+  test "A12: namesakes remain separate and customer, search and export respect grants" do
     s = studio("network-customers")
     org = s.org.id
     owner = s.owner.id
@@ -186,18 +186,22 @@ defmodule Ritmica.NetworkRecordsTest do
     grant(s.owner, s.org, practitioner, :performer, [s.branch], view_contacts: true)
 
     {:ok, east} =
-      Customers.create(owner, org, second.id, %{name: s.customer.name, phone: s.customer.phone})
+      Customers.create(owner, org, second.id, %{name: s.customer.name, phone: "+79991234568"})
 
     {:ok, _} =
       Notes.create_customer_note(owner, org, east.id, "Private East note", "private-note")
 
     {:ok, foreign} =
       Customers.create(owner, other.org.id, other.branch.id, %{
-        name: "Foreign record",
+        name: s.customer.name,
         phone: s.customer.phone
       })
 
-    filters = %{"customer_phone" => s.customer.phone}
+    assert {:ok, %{total: 1, rows: [match]}} =
+             NetworkRecords.list(owner, org, :customers, %{"customer_phone" => s.customer.phone})
+
+    assert match.id == s.customer.id
+    filters = %{"customer_name" => s.customer.name}
     list = NetworkWorkspace.path(org, :customers, s.branch.id, filters)
     conn = staff_conn(s.owner, "network-customers-owner@example.test")
     {:ok, customers, _} = live(conn, list)
@@ -240,7 +244,7 @@ defmodule Ritmica.NetworkRecordsTest do
       |> render_click()
       |> follow_redirect(conn)
 
-    assert has_element?(returned, ~s(input[name="customer_phone"][value="#{s.customer.phone}"]))
+    assert has_element?(returned, ~s(input[name="customer_name"][value="#{s.customer.name}"]))
 
     export = "/panel/companies/#{org}/network/customers/export?" <> URI.encode_query(filters)
     bytes = conn |> get(export) |> response(200)
@@ -248,7 +252,7 @@ defmodule Ritmica.NetworkRecordsTest do
     assert {:ok, [header | rows]} = XlsxReader.sheet(workbook, "Ritmica", type_conversion: false)
     assert header == ~w(customer_id branch_id branch customer phone)
     assert Enum.map(rows, &Enum.at(&1, 0)) == Enum.map([east.id, s.customer.id], &to_string/1)
-    assert Enum.map(rows, &Enum.at(&1, 4)) == [s.customer.phone, s.customer.phone]
+    assert Enum.map(rows, &Enum.at(&1, 4)) == [east.phone, s.customer.phone]
 
     assert {:ok, foreign_filter, _} =
              live(
@@ -277,6 +281,7 @@ defmodule Ritmica.NetworkRecordsTest do
       direct = OperationsNavigation.path(org, :clients, second.id, %{"client" => east.id})
       assert {:ok, _, html} = live(limited, direct)
       refute html =~ "Private East note"
+      refute html =~ east.phone
       refute html =~ s.customer.phone
     end
 
@@ -311,7 +316,7 @@ defmodule Ritmica.NetworkRecordsTest do
     refute render(other_view) =~ "East"
   end
 
-  test "A13: network history separates relatives sharing a phone within one organization and preserves source records" do
+  test "A13: network history separates relatives within one organization and preserves source records" do
     s = studio("network-history")
     foreign = studio("foreign-history")
     grant(s.operator, foreign.org, s.owner, :owner)
@@ -320,10 +325,7 @@ defmodule Ritmica.NetworkRecordsTest do
     owner = s.owner.id
 
     {:ok, relative} =
-      Customers.create(owner, org, east.branch.id, %{
-        name: "Same phone relative",
-        phone: "8 (999) 123-45-67"
-      })
+      Customers.create(owner, org, east.branch.id, %{name: "Relative", phone: "+79991234568"})
 
     {:ok, consent} =
       Customers.record_contact_consent(owner, org, relative.id, %{
@@ -357,7 +359,7 @@ defmodule Ritmica.NetworkRecordsTest do
     |> Ecto.Changeset.change(space_id: space.id)
     |> Repo.update!()
 
-    assert relative.phone == s.customer.phone
+    refute relative.phone == s.customer.phone
     params = %{"customer" => to_string(relative.id)}
 
     assert {:ok, %{total: 1, rows: [%{id: ^east_id} = row]}} =

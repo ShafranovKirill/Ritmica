@@ -360,7 +360,7 @@
                 <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
                 <p :if={!MapSet.member?(@data.online_service_ids, service.id)} role="alert">
                   {gettext("Для обязательной предоплаты выберите «Онлайн» в способах оплаты.")}
-                  <.link class="underline" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
+                  <.link class="work-inline-link" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
                 </p>
                 <p :if={store = Enum.find(@data.stores, & &1.active)} class="work-hint">
                   {gettext("Магазин компании")}: {store.provider} №{store.account_ref}

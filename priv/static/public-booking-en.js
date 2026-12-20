@@ -29,6 +29,7 @@ window.ritmicaBookingEnglish = {
   "Проверьте обязательные согласия.": "Review the required consents.",
   "Подтвердите почту для уведомлений.": "Verify your notification email.",
   "Заполните комментарий к записи.": "Enter a comment for the booking.",
+  "Клиент с таким номером уже существует.": "A customer with this phone number already exists.",
   "Проверьте номер телефона.": "Check your phone number.",
   "Проверьте введённые данные.": "Check the information you entered.",
   "Проверьте код.": "Check the code.",

@@ -70,13 +70,9 @@
 .admin-detail { background:var(--surface); }
 .work-button { font-weight:580; letter-spacing:-.01em; }
 .work-outline { background:var(--surface); box-shadow:0 1px 2px var(--shadow-subtle); }
-.work-inline-link { text-decoration:none; font-weight:580; }
-.work-inline-link:hover { text-decoration:underline; }
 .ops-table :is(th,td) { padding:.78rem 1rem; }
 .ops-table th { background:var(--background); color:var(--muted); font-weight:580; }
 .ops-table tr:hover td, .work-table tr:hover td { background:color-mix(in srgb,var(--hover) 42%,var(--surface)); }
-.ops-table td:first-child .work-inline-link { color:var(--ink); }
-.ops-table td:first-child .work-inline-link:hover { color:var(--primary-hover); }
 .work-field :is(input,textarea)::placeholder { color:var(--muted); }
 .work-tabs [aria-pressed=true] { color:var(--primary-hover); }
 .journal-calendar { background:var(--surface); }
@@ -269,7 +265,6 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .studio-row-class { width:clamp(3.75rem, 14vw, 5.25rem); height:auto; aspect-ratio:3/2; }
 .studio-create-dialog { width:min(42rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:clamp(1rem, 3vw, 2rem); overflow:auto; }
 .studio-time-zone > button { margin-top:.4rem; padding:.2rem 0; border:0; background:transparent; color:var(--muted); font:inherit; font-size:.85rem; cursor:pointer; }
-.studio-time-zone > button:hover { color:var(--ink); text-decoration:underline; }
 @media (min-width: 640px) {
   .role-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -392,10 +387,7 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   .team-table td[data-label]::before { content:attr(data-label) ": "; color:var(--muted); }
 }
 .team-table tbody tr:is(:hover,:focus-within) > :is(th,td) {background:color-mix(in srgb,var(--hover) 42%,var(--surface));}
-.team-cell-link { color:inherit; }
-.team-table :is(.team-cell-link,.team-open):is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:.2em; }
 .team-branch-label:not(:last-child)::after { content:", "; }
-.team-open {color:inherit;text-decoration:none;}
 .team-table .team-action-cell { width:1%; text-align:right; }
 .team-more { min-width:2.25rem; padding-inline:.45rem; line-height:1; }
 .team-action-popover { position:fixed; inset:auto; margin:0; padding:.25rem; border:1px solid var(--border); border-radius:.5rem; background:var(--surface); color:var(--ink); text-align:left; }
@@ -542,11 +534,6 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 }
 #operator-screen .operator-section-heading { min-height: 0; }
 #operator-screen .operator-section-heading h2 { margin: 0; }
-#operator-screen #operator-organizations .table-entity-link,
-#operator-screen #operator-owners .table-entity-link,
-#operator-screen #operator-branches .table-entity-link {
-  font-weight: 600;
-}
 #operator-organizations { --columns: 2; }
 #operator-organizations .operator-organization-mode { font-weight: 400; }
 #operator-organizations .organization-actions { width: 10rem; }

@@ -191,8 +191,8 @@
           <% schedule_kind = if @params["group_schedule"] == "personal", do: :personal, else: :group %>
           <div :if={@params["group_schedule"] in ["1", "personal"] && GroupNavigation.can_create_schedule?(@organization, schedule_kind)}
             id="journal-schedule-admin" phx-hook="AdminForms">
-            <RitmicaWeb.AdminFields.create_dialog id="group-schedule-dialog" size={:large}
-              heading={false} modal_class="schedule-editor-modal" initial_focus="group-period-start"
+            <RitmicaWeb.AdminFields.create_dialog id="group-schedule-dialog" size={:wide}
+              modal_class="schedule-editor-modal" initial_focus="group-period-start"
               title={if schedule_kind == :personal, do: gettext("Создать персональное расписание"), else: gettext("Создать групповое расписание")}
               trigger={if @params["starts"], do: "journal-group-slot", else: "journal-heading"}
               close_path={journal_path(@organization.id, @branch.id, params)}>
@@ -256,20 +256,18 @@
     work_token={@work_token} purpose={@purpose} />
 
   <% edit_visit = @visit && @params["edit"] == "1" && VisitSheet.editable?(@visit, @organization) %>
-  <RitmicaWeb.WorkplaceControls.dialog
+  <RitmicaWeb.WorkplaceControls.editor_dialog
     :if={(@new_booking || edit_visit) && @branch && !@error}
-    id="new-booking-sheet"
+    id="new-booking-sheet" class="booking-dialog appointment-dialog"
     phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
-    class="work-sheet booking-dialog appointment-dialog"
-    aria-label={if edit_visit, do: gettext("Редактирование записи"), else: gettext("Новая запись")}
-  >
-    <.link patch={if edit_visit, do: visit_path(@organization.id, @visit.id, journal_params(assigns)), else: journal_path(@organization.id, @branch.id, journal_params(assigns))} replace
-      data-close-visit aria-label={gettext("Закрыть")} class="ritmica-dialog-close appointment-close"></.link>
+    title={if edit_visit, do: gettext("Редактирование записи"), else: gettext("Новая запись")}
+    close_visit group_close={false}
+    close_path={if edit_visit, do: visit_path(@organization.id, @visit.id, journal_params(assigns)), else: journal_path(@organization.id, @branch.id, journal_params(assigns))}>
     <div class="booking-editor-container">
       <.live_component module={RitmicaWeb.NewJournalEntry} id="new-journal-entry"
         context={controls_context(assigns)} initial={@new_booking || %{"id" => @visit.id}} />
     </div>
-  </RitmicaWeb.WorkplaceControls.dialog>
+  </RitmicaWeb.WorkplaceControls.editor_dialog>
 
   <VisitSheet.visit_sheet
     :if={@visit && !edit_visit}

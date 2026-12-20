@@ -102,7 +102,7 @@ defmodule Ritmica.EmailChallengesTest do
 
     attrs = %{
       "name" => "Guest",
-      "phone" => "+79991234567",
+      "phone" => "+79991234568",
       "requests" => [
         %{
           "branch_id" => s.branch.id,

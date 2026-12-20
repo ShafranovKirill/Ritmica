@@ -177,7 +177,7 @@ defmodule Ritmica.PaymentsTest do
       body =
         Jason.encode!(%{
           name: "Guest",
-          phone: s.customer.phone,
+          phone: "+799912300#{time.hour}",
           requests: [selection(s, moment(s, time), p)]
         })
 
@@ -394,7 +394,7 @@ defmodule Ritmica.PaymentsTest do
 
       payload = %{
         name: "Guest",
-        phone: s.customer.phone,
+        phone: "+799912300#{time.hour}",
         requests: [Map.put(selection(s, moment(s, time), trainer), :offer_token, quote)]
       }
 
@@ -440,7 +440,7 @@ defmodule Ritmica.PaymentsTest do
              |> Repo.update(mode: :savepoint)
 
     assert Keyword.has_key?(changeset.errors, :active)
-    assert {:ok, checkout} = public(s, "after-store-replacement", [next])
+    assert {:ok, checkout} = public(s, "after-store-replacement", [next], "+79999991235")
     assert get_attempt(checkout).store_id == replacement.id
 
     old_token = first.webhook_token
@@ -532,7 +532,12 @@ defmodule Ritmica.PaymentsTest do
     {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking])
 
     assert {:error, :block_disabled} =
-             public(s, "new-payment", [selection(s, moment(s, ~T[16:00:00]), trainer)])
+             public(
+               s,
+               "new-payment",
+               [selection(s, moment(s, ~T[16:00:00]), trainer)],
+               "+79999991235"
+             )
 
     Process.put(:provider, fn
       {:create, :payment, _, key, data} ->
@@ -1407,10 +1412,7 @@ defmodule Ritmica.PaymentsTest do
     shift(east_studio, east_trainer)
 
     assert {:ok, east_customer} =
-             Customers.create(actor, org, east.id, %{
-               name: "Other client",
-               phone: s.customer.phone
-             })
+             Customers.create(actor, org, east.id, %{name: "Other client", phone: "+79991234568"})
 
     admin = Ritmica.TestFixtures.account("East admin")
     Ritmica.TestFixtures.grant(s.owner, s.org, admin, :admin, [east])
@@ -1451,13 +1453,13 @@ defmodule Ritmica.PaymentsTest do
     assert {:ok, [same_card]} =
              Bookings.book(actor, org, "east-visit", s.customer.id, [east_request])
 
-    assert {:ok, [same_phone]} =
+    assert {:ok, [other_card]} =
              Bookings.book(actor, org, "east-relative", east_customer.id, [east_other])
 
     assert {:ok, [local]} =
              Bookings.book(actor, org, "local-visit", s.customer.id, [west_request])
 
-    for id <- [same_card, same_phone] do
+    for id <- [same_card, other_card] do
       assert {[], []} = Payments.visit_benefits(actor, org, id)
 
       assert {:error, :certificate_unavailable} =
@@ -1790,8 +1792,8 @@ defmodule Ritmica.PaymentsTest do
     Enum.map(sessions, &%{branch_id: s.branch.id, session_id: &1.id})
   end
 
-  defp public(s, key, requests),
-    do: Bookings.public_book(s.org.slug, key, %{name: "Guest", phone: "+79999991234"}, requests)
+  defp public(s, key, requests, phone \\ "+79999991234"),
+    do: Bookings.public_book(s.org.slug, key, %{name: "Guest", phone: phone}, requests)
 
   defp get_attempt(checkout, prefix \\ "public"),
     do: Repo.get_by!(Attempt, [reference: checkout.payment_reference], prefix: prefix)

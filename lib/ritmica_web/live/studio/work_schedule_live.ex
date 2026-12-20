@@ -674,16 +674,15 @@ defmodule RitmicaWeb.WorkScheduleLive do
                 {@notice}
               </RitmicaWeb.WorkplaceControls.toast>
               <% entry = schedule_entry(@data, @params) %>
-              <RitmicaWeb.WorkplaceControls.dialog :if={entry} id="work-schedule-entry" phx-hook="GroupSheet"
-                class="work-sheet schedule-session-editor" aria-label={gettext("Создание персонального занятия")}
+              <RitmicaWeb.WorkplaceControls.editor_dialog :if={entry} id="work-schedule-entry" phx-hook="GroupSheet"
+                class="schedule-session-editor" title={gettext("Создание персонального занятия")}
+                close_path={path(@data, @data.query)}
                 data-return-focus={entry_trigger(entry.person, entry.day, entry.start)}
                 data-return-focus-fallback={entry_trigger(entry.person, entry.day, nil)}>
-                <.link patch={path(@data, @data.query)} replace data-group-close
-                  aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
                 <.live_component module={RitmicaWeb.WorkScheduleEntry} id={"work-schedule-entry-#{entry.person.id}-#{entry.day}-#{entry.start}"}
                   actor={@actor} work_token={@work_token} branch={@data.branch} org={@data.org} people={@data.all_performers}
                   today={@data.today} entry={entry} close_path={path(@data, @data.query)} />
-              </RitmicaWeb.WorkplaceControls.dialog>
+              </RitmicaWeb.WorkplaceControls.editor_dialog>
               <%= if @data.mode == :actual && @params["record"] do %>
                 <% drawer_base = path(@data, @data.query) %>
                 <ScheduleDrawer.session_drawer
@@ -725,7 +724,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={person <- @data.performers}>
                       <SaladUI.Table.table_head {%{scope: "row"}}>
-                        <.link :if={!Permissions.own_only?(@data.org)} navigate={profile_path(@data, person)}><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
+                        <.link :if={!Permissions.own_only?(@data.org)} navigate={profile_path(@data, person)} class="table-entity-link"><span class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span></.link>
                         <span :if={Permissions.own_only?(@data.org)} class="staff-person-label"><RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}</span>
                         <small :if={person.position}>{person.position}</small>
                       </SaladUI.Table.table_head>

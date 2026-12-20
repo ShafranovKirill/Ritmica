@@ -11,7 +11,7 @@
     <% day_rows = ordered_rows(@rows, @weekday) %>
     <% preview = occurrence_draft(assigns) %>
     <% count = if @repeat?, do: preview_count(preview.rows, preview.draft, @exclusions, @original_period) %>
-    <div class="schedule-editor-grid">
+    <div class="editor-columns schedule-editor-grid">
       <section class="schedule-editor-timing" aria-label={gettext("Сотрудник и время")}>
         <div class="schedule-editor-dates">
           <.field id="group-period-start" name="first" type="date"
@@ -75,6 +75,12 @@
           </div>
           <.field id={"group-trainer-#{key}"} type="select" name={prefix <> "[trainer]"} label={gettext("Сотрудник")}
             value={row["trainer"]} options={[{gettext("Выберите сотрудника"), ""} | options(row_trainers(@catalog, @draft, row))]} />
+          <div :if={row["kind"] != "break"} class={["schedule-editor-place", @kind == :group && "schedule-editor-place-group"]}>
+            <RitmicaWeb.SpaceField.field id={"group-space-#{key}"} name={prefix <> "[space_id]"}
+              value={row["space_id"]} spaces={@spaces} service_id={id(@draft["service"])} />
+            <.field :if={@kind == :group} id={"group-capacity-#{key}"} name={prefix <> "[capacity]"}
+              label={gettext("Места")} type="number" value={row["capacity"]} min="1" />
+          </div>
           <div class="group-schedule-times">
             <.field id={"group-start-#{key}"} type="time" name={prefix <> "[start]"} label={gettext("Начало")} value={row["start"]} />
             <.field id={"group-end-#{key}"} type="time" name={prefix <> "[end]"} label={gettext("Конец")} value={row["end"]} />
@@ -101,15 +107,6 @@
       </SaladUI.Card.card>
 
       <SaladUI.Card.card class="schedule-editor-panel work-card">
-        <div :for={{{key, row}, number} <- Enum.with_index(day_rows, 1)} :if={row["kind"] != "break"} class="schedule-editor-room">
-          <strong :if={length(day_rows) > 1}>{gettext("Интервал %{number}", number: number)}</strong>
-          <div class={["schedule-editor-place", @kind == :group && "schedule-editor-place-group"]}>
-            <RitmicaWeb.SpaceField.field id={"group-space-#{key}"} name={"rows[#{key}][space_id]"}
-              value={row["space_id"]} spaces={@spaces} service_id={id(@draft["service"])} />
-            <.field :if={@kind == :group} id={"group-capacity-#{key}"} name={"rows[#{key}][capacity]"}
-              label={gettext("Места")} type="number" value={row["capacity"]} min="1" />
-          </div>
-        </div>
         <.field :if={choose_series_booking_mode?(assigns)} id="group-series-booking-mode"
           name="public_booking_mode" type="select" label={gettext("Доступность окна")}
           value={@draft["public_booking_mode"]}
@@ -133,6 +130,7 @@
               select_event="customer-add" create_event="customer-create" can_create?={can_create_customer?(@org)}
               disabled_ids={Enum.map(@customers, & &1.id)} />
           </div>
+          <CustomerPicker.duplicate_notice :if={!@new_customer} errors={@customer_errors} />
           <div :if={@new_customer} class="work-stack" id="series-new-client"
             phx-mounted={Phoenix.LiveView.JS.focus(to: "#series-client-first-name")}>
             <CustomerPicker.create_fields id="series-client" name="client" values={@new_customer} errors={@customer_errors} />

@@ -267,11 +267,11 @@ defmodule Ritmica.CatalogCustomersTest do
         phone_source: :verified
       })
 
-    {:ok, _} =
-      Customers.create(first.owner.id, first.org.id, extra.id, %{
-        name: "Other branch",
-        phone: "+7 999 123-45-67"
-      })
+    assert {:error, :customer_exists} =
+             Customers.create(first.owner.id, first.org.id, extra.id, %{
+               name: "Other branch",
+               phone: "+7 999 123-45-67"
+             })
 
     {:ok, _} =
       Customers.create(second.owner.id, second.org.id, second.branch.id, %{
@@ -283,10 +283,16 @@ defmodule Ritmica.CatalogCustomersTest do
     assert prior.phone_source == :manual
     assert {:ok, _} = Organizations.set_blocks(operator.id, first.org.id, [:online_booking])
 
-    assert {:ok, own} =
+    assert {:error, :customer_exists} =
              Customers.create_own(guest.id, first.org.id, first.branch.id, %{
                name: "My contact",
                phone: "999 123 45 67"
+             })
+
+    assert {:ok, own} =
+             Customers.create_own(guest.id, first.org.id, first.branch.id, %{
+               name: "My contact",
+               phone: "999 123 45 68"
              })
 
     refute own.id == prior.id
@@ -298,7 +304,12 @@ defmodule Ritmica.CatalogCustomersTest do
     admin = account()
     grant(first.owner, first.org, admin, :admin, [first.branch], view_contacts: true)
     assert {:ok, matches} = Customers.search_phone(admin.id, first.org.id, "+7 999 123 45 67")
-    assert Enum.map(matches, & &1.id) == [prior.id, own.id]
+    assert Enum.map(matches, & &1.id) == [prior.id]
+
+    assert {:error, :customer_exists} =
+             Customers.update(first.owner.id, first.org.id, own.id, %{phone: prior.phone})
+
+    assert {:ok, %{phone: "+79991234568"}} = Customers.get(first.owner.id, first.org.id, own.id)
 
     restricted = account()
     grant(first.owner, first.org, restricted, :admin, [first.branch])

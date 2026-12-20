@@ -55,9 +55,11 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     render_click(element(view, "#group-create"))
 
     assert has_element?(view, "#group-schedule-dialog.schedule-editor-modal")
+    assert has_element?(view, "#group-schedule-dialog.wide-editor > .ritmica-dialog-close")
     refute has_element?(view, "#group-schedule-dialog .studio-create-dialog-header")
     assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-timing")
     assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-panel")
+    assert has_element?(view, ".schedule-editor-timing #group-space-1")
     refute has_element?(view, "#group-period-end")
 
     render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
@@ -90,7 +92,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
              Groups.session(studio.owner.id, studio.org.id, studio.branch.id, session.id)
   end
 
-  test "the schedule rejects identical new participants but accepts a shared phone number",
+  test "the schedule rejects a repeated phone even with another participant name",
        %{studio: studio, trainer: trainer, base: base} do
     conn = staff_conn(studio.owner, "group-shared-phone@example.test")
     {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}&schedule=1")
@@ -125,7 +127,12 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     render_change(element(view, @editor), %{"client" => duplicate})
     render_click(element(view, "#group-series-form button[phx-click=customer-keep]"))
-    assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
+
+    assert has_element?(
+             view,
+             "#series-client-phone-error",
+             "Клиент с таким номером уже существует."
+           )
 
     values = %{
       "first" => to_string(studio.day),
@@ -133,11 +140,25 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     }
 
     render_submit(element(view, @editor), Map.put(values, "client", duplicate))
-    assert has_element?(view, "#series-client-phone-error", "Этот клиент уже в списке.")
+
+    assert has_element?(
+             view,
+             "#series-client-phone-error",
+             "Клиент с таким номером уже существует."
+           )
+
     assert {:ok, []} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
 
     different = Map.put(duplicate, "first_name", "Елена")
     render_submit(element(view, @editor), Map.put(values, "client", different))
+
+    assert has_element?(view, "ritmica-toast", "Клиент с таким номером уже существует.")
+    assert {:ok, []} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
+
+    render_submit(
+      element(view, @editor),
+      Map.put(values, "client", Map.put(different, "phone", "+79990001316"))
+    )
 
     assert {:ok, [summary]} = Groups.schedules(studio.owner.id, studio.org.id, studio.branch.id)
 
@@ -279,8 +300,16 @@ defmodule Ritmica.ScheduleCreationEditorTest do
         base <> "/groups?day=#{studio.day}&record=#{first.id}&record_kind=group&record_edit=1"
       )
 
-    form = "#schedule-session-drawer form[phx-submit=preview-schedule]"
-    apply = "#schedule-session-drawer button[phx-click=apply-schedule]"
+    form = "#schedule-session-drawer form[phx-submit=save-schedule]"
+
+    assert has_element?(
+             view,
+             ".schedule-session-footer button[type=submit][form='schedule-session-#{first.id}-schedule-form']",
+             "Сохранить"
+           )
+
+    refute has_element?(view, form <> " button[type=submit]", "Сохранить")
+    refute has_element?(view, form, "Предпросмотр")
 
     fields = %{
       "day" => to_string(studio.day),
@@ -298,7 +327,6 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     render_submit(element(view, form), Map.put(fields, "end_time", "09:45"))
     assert has_element?(view, form <> " [role=alert]", "Проверьте дату, интервал")
-    refute has_element?(view, apply)
     refute has_element?(view, "#schedule-session-drawer .schedule-session-service .work-hint")
     assert has_element?(view, form <> "[data-admin-editor][data-dirty]")
     assert has_element?(view, "#schedule-participant-visit-#{booking_id}[data-phx-link=patch]")
@@ -309,7 +337,6 @@ defmodule Ritmica.ScheduleCreationEditorTest do
            )
 
     render_submit(element(view, form), Map.put(fields, "end_time", "11:45"))
-    refute has_element?(view, apply)
 
     assert has_element?(
              view,
@@ -321,7 +348,6 @@ defmodule Ritmica.ScheduleCreationEditorTest do
              Groups.series(studio.owner.id, studio.org.id, studio.branch.id, id)
 
     render_submit(element(view, form), Map.put(fields, "end_time", "11:00"))
-    render_click(element(view, apply))
     assert has_element?(view, "#group-session-notice", "Расписание занятия обновлено.")
 
     assert {:ok, %{dates: [%{session: updated}, %{session: ^second}]}} =

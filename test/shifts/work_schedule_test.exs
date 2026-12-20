@@ -610,6 +610,7 @@ defmodule Ritmica.WorkScheduleTest do
     assert replacement =~ "record_edit=1"
     {:ok, replace, _} = live(conn, replacement)
     assert has_element?(replace, "#schedule-session-drawer.schedule-session-editor")
+    assert has_element?(replace, "#schedule-session-drawer.wide-editor > .ritmica-dialog-close")
     assert has_element?(replace, "#schedule-grid")
 
     replace

@@ -6,7 +6,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   import RitmicaWeb.AdminFields, only: [field: 1, options: 1]
   import RitmicaWeb.WorkplaceScope, only: [authenticated?: 1]
   alias Ritmica.Customers
-  alias RitmicaWeb.AdminFields
+  alias RitmicaWeb.{AdminFields, CustomerPicker}
 
   @impl true
   def mount(socket) do
@@ -16,6 +16,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
        draft: %{},
        errors: %{},
        notice: nil,
+       duplicate: nil,
        stale?: false,
        key: Ecto.UUID.generate()
      )}
@@ -44,11 +45,30 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
       socket.assigns
 
     attrs = Map.take(params, ~w(name phone contact_email performer_id))
+    attrs = if client, do: Map.put_new(attrs, "name", client.name), else: attrs
 
     result =
-      if client,
-        do: Customers.update(actor, org.id, client.id, attrs, expected, key),
-        else: Customers.create(actor, org.id, branch.id, attrs, key)
+      cond do
+        is_nil(client) ->
+          with {:ok, valid} <- CustomerPicker.contact_attrs(attrs) do
+            Customers.create(actor, org.id, branch.id, valid, key)
+          end
+
+        Map.has_key?(attrs, "phone") ->
+          with {:ok, valid} <- CustomerPicker.contact_attrs(attrs, international?(client)) do
+            Customers.update(actor, org.id, client.id, valid, expected, key)
+          end
+
+        true ->
+          Customers.update(
+            actor,
+            org.id,
+            client.id,
+            CustomerPicker.optional_name(attrs),
+            expected,
+            key
+          )
+      end
 
     case result do
       {:ok, saved} ->
@@ -90,9 +110,25 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
 
   defp save(socket, _), do: socket
 
+  defp invalid(socket, {:error, :customer_exists}, attrs) do
+    socket
+    |> assign(
+      notice: nil,
+      errors: %{"phone" => RitmicaWeb.CustomerPicker.duplicate_message()},
+      draft: attrs,
+      duplicate: System.unique_integer([:positive])
+    )
+    |> push_event("editor:invalid", %{id: "customer-editor"})
+  end
+
   defp invalid(socket, {:error, reason} = error, attrs) do
     socket
-    |> assign(notice: message(reason), errors: AdminFields.errors(error), draft: attrs)
+    |> assign(
+      duplicate: nil,
+      notice: message(reason),
+      errors: AdminFields.errors(error),
+      draft: attrs
+    )
     |> push_event("editor:invalid", %{id: "customer-editor"})
   end
 
@@ -107,6 +143,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
   def render(assigns) do
     ~H"""
     <div id={"customer-editor-#{@id}"} class="admin-stack">
+      <RitmicaWeb.WorkplaceControls.toast :if={@duplicate} id={"duplicate-customer-#{@duplicate}"} kind="error">{@errors["phone"]}</RitmicaWeb.WorkplaceControls.toast>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <p :if={@stale?} class="work-hint">
         {gettext("Текущие данные:")} {@client.name}<span :if={@client.phone}> {@client.phone}</span> {person_name(@data.people, @client.performer_id)}
@@ -114,9 +151,11 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
       <form id="customer-editor" data-admin-editor data-editor-key={@key} phx-submit="save-client" phx-target={@myself} class={["admin-stack", @client && "work-card admin-card"]}>
         <input type="hidden" name="key" value={@key} />
         <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
-        <.field name="name" label={gettext("Имя")} maxlength="160" required value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
+        <.field name="name" label={gettext("Имя")} maxlength="160" value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
         <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="contact_email" label={gettext("Email")} type="email" maxlength="254" value={Map.get(@draft, "contact_email", @client && @client.contact_email)} error={@errors["contact_email"]} />
-        <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="phone" label={gettext("Телефон")} type="tel" maxlength="35" placeholder="+7 900 123-45-67" value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
+        <CustomerPicker.phone_field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts}
+          id="customer-editor-phone"
+          value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
         <.field name="performer_id" staff={@data.people} label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
         <div class="admin-actions">
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
@@ -126,6 +165,9 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     </div>
     """
   end
+
+  defp international?(%{phone: "+" <> digits}), do: not String.starts_with?(digits, "7")
+  defp international?(_), do: false
 
   defp person_name(people, id) do
     Enum.find_value(people, "—", fn person -> if person.id == id, do: person.name end)

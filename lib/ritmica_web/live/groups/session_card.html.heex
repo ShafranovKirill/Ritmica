@@ -35,12 +35,12 @@
           <p :if={details.series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{details.series.comment}</p>
         </div>
       </:summary>
-      <:actions>{session_actions(assigns)}</:actions>
+      <:actions :if={@edit_path || can_cancel_session?(@data) || @data.operation}>{session_actions(assigns)}</:actions>
       <:tab key="details" patch={RitmicaWeb.DrawerPaths.path(@drawer_base, @data.kind, id, focus)}>{if @data.kind == :group, do: gettext("Участники"), else: gettext("Клиент")}</:tab>
       <:tab :if={notes?} key="notes" patch={current_session(@data,@params,@drawer_base,%{"record_tab" => "notes"})}>{gettext("Заметки")}</:tab>
       <:tab :if={history?} key="history" patch={RitmicaWeb.DrawerPaths.path(@drawer_base, @data.kind, id, Map.put(focus, "record_tab", "history"))}>{gettext("История изменений")}</:tab>
       <.live_component :if={active == "history"} module={RitmicaWeb.ScheduleHistory} id={"session-history-#{id}"} details={details} actor={@actor} data={@data} />
-      <.live_component :if={active == "notes"} module={RitmicaWeb.EntityNotes} id={"session-notes-#{id}"} form_id="group-session-note"
+      <.live_component :if={active == "notes"} module={RitmicaWeb.EntityNotes} id={"session-notes-#{id}"} form_id="group-session-note" on_demand
         actor={@actor} work_token={@work_token} org={@data.org} zone={@data.branch.time_zone} target={{:session,id}} />
       <div hidden={active != "details"}>
         {session_body(assigns)}
@@ -49,4 +49,37 @@
   <% else %>
     {session_body(assigns)}
   <% end %>
+  <RitmicaWeb.WorkplaceControls.dialog :if={cancellation_dialog?(assigns)}
+    id="group-cancel-dialog" phx-hook="GroupSheet" class="work-card work-confirm studio-create-dialog session-cancel-dialog"
+    aria-labelledby="group-cancel-title" data-return-focus="schedule-action-cancel"
+    data-initial-focus={if @data.operation, do: "group-cancel-code", else: "group-cancel-reason"}>
+    <header class="studio-create-dialog-header">
+      <h2 id="group-cancel-title">{gettext("Отмена занятия")}</h2>
+      <.link :if={@data.operation} patch={current_session(@data, @params, @drawer_base)} replace
+        data-group-close aria-label={gettext("Закрыть")} class="ritmica-dialog-close"></.link>
+      <SaladUI.Button.button :if={!@data.operation} variant="outline" type="button" class="ritmica-dialog-close"
+        data-group-close aria-label={gettext("Закрыть")} phx-click="close-session-cancel" phx-target={@myself}>
+        <span class="work-sr-only">{gettext("Закрыть")}</span>
+      </SaladUI.Button.button>
+    </header>
+    <div class="work-stack">
+      <p class="work-context-caption">{@data.details.service} · {local(@data.details.session.starts_at, @data.branch)}</p>
+      <p :if={@notice} role="status">{@notice}</p>
+      <%= if @data.operation do %>
+        {session_cancellation(assigns)}
+      <% else %>
+        <form id="group-cancel-preview" phx-submit="cancel-preview" phx-target={@myself} class="work-stack">
+          <.field id="group-cancel-reason" name="reason" type="textarea" label={gettext("Причина отмены")}
+            required maxlength="400" />
+          <div class="work-confirm-actions">
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              phx-click="close-session-cancel" phx-target={@myself}>{gettext("Назад")}</SaladUI.Button.button>
+            <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Считаем…")}>
+              {gettext("Рассчитать последствия")}
+            </SaladUI.Button.button>
+          </div>
+        </form>
+      <% end %>
+    </div>
+  </RitmicaWeb.WorkplaceControls.dialog>
 </div>

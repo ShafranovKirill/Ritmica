@@ -220,7 +220,7 @@ defmodule Ritmica.PublicBookingFormsTest do
              book(
                site(host),
                "/f/classes",
-               booking(studio, second_branch, second),
+               Map.put(booking(studio, second_branch, second), "phone", "+79991234569"),
                "custom-visit"
              )
              |> json_response(200)
@@ -349,13 +349,25 @@ defmodule Ritmica.PublicBookingFormsTest do
     assert response(post(build_conn(), path <> "/funnel", %{params | "token" => site_token}), 200)
     [request] = attrs["requests"]
     later = %{request | "starts_at" => DateTime.to_iso8601(moment(s, ~T[11:00:00]))}
-    site_attrs = %{attrs | "funnel" => site_token, "requests" => [later]}
+
+    site_attrs = %{
+      attrs
+      | "phone" => "+79991234569",
+        "funnel" => site_token,
+        "requests" => [later]
+    }
 
     assert %{"data" => [_]} =
              book(build_conn(), path, site_attrs, "funnel-site") |> json_response(200)
 
     latest = %{request | "starts_at" => DateTime.to_iso8601(moment(s, ~T[12:00:00]))}
-    declined = %{attrs | "consents" => %{"analytics" => false}, "requests" => [latest]}
+
+    declined = %{
+      attrs
+      | "phone" => "+79991234560",
+        "consents" => %{"analytics" => false},
+        "requests" => [latest]
+    }
 
     assert %{"data" => [declined_id]} =
              book(build_conn(), path, declined, "funnel-declined") |> json_response(200)
@@ -384,7 +396,7 @@ defmodule Ritmica.PublicBookingFormsTest do
   defp booking(studio, branch, performer) do
     %{
       "name" => "Гость формы",
-      "phone" => "+79991234567",
+      "phone" => "+79991234568",
       "requests" => [
         %{
           "branch_id" => branch.id,

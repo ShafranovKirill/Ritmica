@@ -149,7 +149,7 @@
       <dl :if={@visit.customer[:phone]} class="saved-visit-facts">
         <div>
           <dt>{gettext("Телефон")}</dt>
-          <dd><a href={"tel:" <> @visit.customer.phone}>{RitmicaWeb.Values.phone(@visit.customer.phone)}</a></dd>
+          <dd><a class="work-inline-link" href={"tel:" <> @visit.customer.phone}>{RitmicaWeb.Values.phone(@visit.customer.phone)}</a></dd>
         </div>
       </dl>
       <.live_component

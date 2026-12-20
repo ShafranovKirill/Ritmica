@@ -5,11 +5,28 @@
       <input type="hidden" name="key" value={@key} /><input type="hidden" name="operation" value={@mode} />
       <input :if={@context.visit} type="hidden" name="revision" value={@revision} />
       <input type="hidden" name="entry[status]" value={@form["status"]} />
-      <div class={["appointment-columns", @mode == "break" && "appointment-break"]}>
+      <div class={["editor-columns appointment-columns", @mode == "break" && "appointment-break"]}>
         <section class="appointment-column" aria-label={gettext("Время записи")}>
           <div class="appointment-schedule">
             <.field type="select" name="entry[performer]" staff={people(@context)} label={gettext("Сотрудник")} required value={@form["performer"]}
               options={[{gettext("Выберите сотрудника"), ""} | Enum.map(people(@context), &{&1.name, &1.id})]} />
+            <%= if @mode == "book" do %>
+              <p :if={inherited_space?(@initial, @form)} class="work-hint">{gettext("Пространство")} {@initial["room"]}</p>
+              <input :if={inherited_space?(@initial, @form)} type="hidden" name="entry[space_id]" value={@form["space_id"]} />
+              <RitmicaWeb.SpaceField.field
+                :if={!inherited_space?(@initial, @form)}
+                id="appointment-space"
+                name="entry[space_id]"
+                value={@form["space_id"]}
+                spaces={@spaces}
+                service_id={space_id(@form["service"])}
+                row={case space_row(@context, @form) do {:ok, row} -> row; _ -> nil end}
+                org_id={@context.organization.id}
+                exclude_reservations={List.wrap(@initial["reservation_id"])}
+                exclude_bookings={if @context.visit, do: [@context.visit.id], else: []}
+                error={if @error_field == "space_id", do: @error}
+              />
+            <% end %>
             <.field type="date" name="entry[day]" label={gettext("Дата")} value={@form["day"]} required />
             <div class="booking-clock">
               <.field type="time" name="entry[time]" label={gettext("Начало")} value={@form["time"]} required />
@@ -41,21 +58,6 @@
             </div>
             <% services = booking_services(assigns) %>
             <RitmicaWeb.ServicePicker.picker id="appointment" name="entry[service]" value={@form["service"]} query_name="entry[service_query]" query={@form["service_query"]} categories={@service_categories} items={services}/>
-            <p :if={inherited_space?(@initial, @form)} class="work-hint">{gettext("Пространство")} {@initial["room"]}</p>
-            <input :if={inherited_space?(@initial, @form)} type="hidden" name="entry[space_id]" value={@form["space_id"]} />
-            <RitmicaWeb.SpaceField.field
-              :if={!inherited_space?(@initial, @form)}
-              id="appointment-space"
-              name="entry[space_id]"
-              value={@form["space_id"]}
-              spaces={@spaces}
-              service_id={space_id(@form["service"])}
-              row={case space_row(@context, @form) do {:ok, row} -> row; _ -> nil end}
-              org_id={@context.organization.id}
-              exclude_reservations={List.wrap(@initial["reservation_id"])}
-              exclude_bookings={if @context.visit, do: [@context.visit.id], else: []}
-              error={if @error_field == "space_id", do: @error}
-            />
             <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupNavigation.can_schedule?(@context.organization)}
               class="work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
           </div>

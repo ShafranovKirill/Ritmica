@@ -16,6 +16,8 @@ defmodule RitmicaWeb.EntityNotes do
       else
         assign(socket,
           scope: scope,
+          creating: false,
+          return_focus: false,
           editing: nil,
           body: "",
           key: Workplace.random_token(),
@@ -28,6 +30,7 @@ defmodule RitmicaWeb.EntityNotes do
 
     {:ok,
      socket
+     |> assign_new(:on_demand, fn -> false end)
      |> assign_new(:purpose, fn -> "staff" end)
      |> load(socket.assigns.cursor)}
   end
@@ -97,6 +100,10 @@ defmodule RitmicaWeb.EntityNotes do
   defp dispatch("newer", _, socket), do: previous(socket)
 
   defp dispatch("latest", _, socket), do: load(socket, nil)
+
+  defp dispatch("new", _, %{assigns: %{on_demand: true, page: %{write?: true}}} = socket),
+    do: assign(socket, creating: true)
+
   defp dispatch("cancel", _, socket), do: reset(socket)
 
   defp dispatch(event, %{"id" => raw}, socket) when event in ["edit", "delete"] do
@@ -142,7 +149,13 @@ defmodule RitmicaWeb.EntityNotes do
 
   defp reset(socket) do
     socket
-    |> assign(editing: nil, body: "", key: Workplace.random_token())
+    |> assign(
+      editing: nil,
+      creating: false,
+      return_focus: true,
+      body: "",
+      key: Workplace.random_token()
+    )
     |> push_event("editor:saved", %{id: socket.assigns.form_id, focus: "textarea"})
   end
 
@@ -176,29 +189,39 @@ defmodule RitmicaWeb.EntityNotes do
   def render(assigns) do
     ~H"""
     <section id={@id} class="entity-notes" phx-hook="EntityNotes" aria-label={gettext("Заметки")}>
-      <p :if={@error && !(@page && @page.write?)} class="admin-error" role="alert" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{@error}</p>
+      <% open? = !@on_demand || @creating || !is_nil(@editing) %>
+      <p :if={@error && !(open? && @page && @page.write?)} class="admin-error" role="alert" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{@error}</p>
       <p :if={@notice} role="status" class="work-hint">{@notice}</p>
       <%= if @page do %>
-        <form :if={@page.write?} id={@form_id} phx-submit="save" phx-target={@myself} data-admin-editor data-editor-key={@key} class="work-stack">
+        <div :if={!open? && (@page.write? || @page.rows == [])} class="note-start">
+          <p :if={@page.rows == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
+          <SaladUI.Button.button :if={@page.write?} id={"#{@form_id}-add"} type="button"
+            variant="outline" class="work-button work-outline" phx-click="new" phx-target={@myself}
+            phx-mounted={if @return_focus, do: Phoenix.LiveView.JS.focus()}>
+            <RitmicaWeb.JournalComponents.journal_icon name="plus" />
+            {gettext("Добавить заметку")}
+          </SaladUI.Button.button>
+        </div>
+        <form :if={@page.write? && open?} id={@form_id} phx-submit="save" phx-target={@myself} data-admin-editor data-editor-key={@key} class="work-stack">
           <input type="hidden" name="key" value={@key}/>
           <AdminFields.field id={"#{@id}-body-#{@key}"} type="textarea" name="body" error={@error}
             label={if @editing, do: gettext("Редактирование заметки"), else: gettext("Заметка")}
-            value={@body} required maxlength="5000" phx-mounted={if @editing, do: Phoenix.LiveView.JS.focus()} />
+            value={@body} required maxlength="5000" phx-mounted={if @editing || @creating, do: Phoenix.LiveView.JS.focus()} />
           <div class="admin-actions">
             <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>
-              {if @editing, do: gettext("Сохранить"), else: gettext("Добавить заметку")}
+              {if @editing || @creating, do: gettext("Сохранить"), else: gettext("Добавить заметку")}
             </SaladUI.Button.button>
-            <SaladUI.Button.button :if={@editing} type="button" variant="outline" class="work-button work-outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
+            <SaladUI.Button.button :if={@editing || @creating} type="button" variant="outline" class="work-button work-outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
           </div>
         </form>
-        <p :if={@page.rows == [] && !@cursor} class="work-hint">{gettext("Заметок пока нет.")}</p>
+        <p :if={!@on_demand && @page.rows == [] && !@cursor} class="work-hint">{gettext("Заметок пока нет.")}</p>
         <article :for={row <- @page.rows} id={"#{@id}-row-#{row.id}"}>
           <header><strong>{row.author || gettext("Сотрудник")}</strong>
             <time datetime={DateTime.to_iso8601(row.inserted_at)}>{row.inserted_at |> DateTime.shift_zone!(@zone || "Etc/UTC") |> Calendar.strftime("%d.%m.%Y %H:%M")}</time>
           </header>
           <p>{row.body}</p>
           <small :if={row.revision > 1}>{gettext("Изменено")}</small>
-          <div :if={!@editing && allowed?(assigns,row)} class="admin-actions">
+          <div :if={!@editing && !@creating && allowed?(assigns,row)} class="admin-actions">
             <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="edit" phx-value-id={row.id} phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
             <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="delete" phx-value-id={row.id} phx-target={@myself} data-confirm={gettext("Удалить заметку?")}>{gettext("Удалить")}</SaladUI.Button.button>
           </div>

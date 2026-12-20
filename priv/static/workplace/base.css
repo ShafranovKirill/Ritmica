@@ -46,7 +46,6 @@ th:has(> .work-sr-only) { position: relative; }
 .work-danger { background: var(--danger-fill); color: var(--on-danger); }
 .work-danger:hover { background: var(--danger-hover); }
 .work-button:disabled, .work-button[aria-disabled="true"] { opacity: .58; cursor: default; }
-.work-inline-link { color: var(--primary-hover); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
 .work-button-group { display: flex; flex-shrink: 0; }
 .work-button-group > :not(:first-child) { margin-left: -1px; }
 .work-button-group > :not(:first-child):not(:last-child) { border-radius: 0; }
@@ -61,14 +60,23 @@ th:has(> .work-sr-only) { position: relative; }
 .work-field-error { color: var(--error); font-size: .86rem; }
 .work-stack { display: grid; gap: .85rem; }
 .customer-picker-results {
-  display:grid; gap:.3rem; max-height:15rem; overflow:auto; padding:.14rem;
+  position:fixed; inset:auto; margin:0; padding:.4rem; box-sizing:border-box;
+  background:var(--surface); color:var(--ink); border:1px solid var(--border);
+  border-radius:.7rem; box-shadow:0 6px 24px var(--shadow-popover); overflow:hidden;
 }
-.customer-picker-results > .work-hint { margin:0; }
-.customer-picker-results > .customer-picker-result {
-  display:flex; justify-content:space-between; align-items:center; gap:.45rem;
-  min-width:0; text-align:left; white-space:normal; overflow-wrap:anywhere;
+.customer-picker-results:popover-open { display:flex; flex-direction:column; gap:.3rem; }
+.customer-picker-options { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.customer-picker-options > .work-hint { margin:.4rem .55rem; }
+.customer-picker-results .work-button {
+  width:100%; min-width:0; height:auto; white-space:normal; overflow-wrap:anywhere; text-align:start;
 }
-.customer-picker-results > .customer-picker-create { justify-self:start; gap:.4rem; }
+.customer-picker-results .customer-picker-result {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:.12rem;
+  padding:.45rem .6rem; border:0; box-shadow:none; background:transparent;
+}
+.customer-picker-results .customer-picker-result:hover { background:var(--hover); }
+.customer-picker-results .customer-picker-create { flex:none; justify-content:start; gap:.4rem; }
+.customer-picker-results .work-button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .customer-picker-create-fields {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem .65rem;
 }
@@ -138,6 +146,30 @@ body:has(dialog:modal) #work-journal[data-journal-scroll] > .work-journal-result
 .work-visit-sheet { width: min(35rem, 100%); }
 .work-menu-sheet { width: min(23rem, 90%); margin: 0 auto 0 0; }
 .work-menu-sheet nav { padding: .75rem 1rem; }
+.work-sheet.wide-editor {
+  position:fixed; inset:0; margin:auto; width:min(76rem,calc(100vw - 5.5rem));
+  height:fit-content; max-height:calc(100dvh - 2rem); padding:.9rem; overflow:visible;
+  background:var(--background); border:1px solid var(--border); border-radius:1rem;
+  box-shadow:0 20px 90px var(--shadow-dialog);
+}
+.wide-editor > .ritmica-dialog-close {
+  position:absolute; inset-inline-start:calc(100% + 3px); inset-block-start:0;
+  width:32px; height:32px; color:var(--ink);
+}
+.wide-editor > .ritmica-dialog-close::before,
+.wide-editor > .ritmica-dialog-close::after { width:24px; }
+.wide-editor-body { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; }
+.wide-editor .editor-columns {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.14fr) minmax(0,1fr);
+  gap:.65rem; align-items:start;
+}
+@media (max-width:760px) {
+  .work-sheet.wide-editor {
+    width:calc(100vw - 1rem); max-height:calc(100dvh - 1rem); padding:.4rem .75rem .75rem;
+  }
+  .wide-editor > .ritmica-dialog-close { position:static; align-self:flex-end; margin-bottom:.3rem; }
+  .wide-editor .editor-columns { display:flex; flex-direction:column; align-items:stretch; }
+}
 .work-sheet-heading { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 1.35rem 1.45rem .95rem; }
 .work-sheet-heading h2 { margin-top: .2rem; overflow-wrap: anywhere; }
 .work-sheet-heading .work-badge { margin-top: .65rem; }

@@ -1000,22 +1000,22 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(list, "#schedule-session-drawer.schedule-session-editor")
     refute has_element?(list, "#schedule-session-drawer input[name=capacity]")
 
-    schedule_form = "#schedule-session-drawer form[phx-submit=preview-schedule]"
-    apply_schedule = "#schedule-session-drawer [phx-click=apply-schedule]"
+    schedule_form = "#schedule-session-drawer form[phx-submit=save-schedule]"
 
-    list
-    |> form(schedule_form, %{"day" => to_string(s.day), "time" => "12:30"})
-    |> render_submit()
+    assert has_element?(
+             list,
+             ".schedule-session-footer button[type=submit][form='schedule-session-#{slot.id}-schedule-form']",
+             "Сохранить"
+           )
 
-    assert has_element?(list, apply_schedule)
+    refute has_element?(list, schedule_form <> " button[type=submit]", "Сохранить")
 
     params = %{"day" => to_string(s.day), "time" => "12:00"}
     list |> form(schedule_form, params) |> render_change()
-    refute has_element?(list, apply_schedule)
+    refute has_element?(list, "#group-session-notice", "Расписание занятия обновлено.")
     assert has_element?(list, schedule_form <> " input[name=time][value='12:00']")
 
     list |> form(schedule_form, params) |> render_submit()
-    render_click(element(list, apply_schedule))
     assert has_element?(list, "#group-session-notice", "Расписание занятия обновлено.")
     assert {:ok, moved} = Ritmica.Scheduling.Visit.get(s.owner.id, s.org.id, booking_id)
     assert moved.session_id == slot.id

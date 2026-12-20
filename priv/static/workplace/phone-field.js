@@ -34,13 +34,32 @@ function replaceWithPhoneDisplay(field, display) {
   }
 }
 
+// Keep existing international contacts intact when editing unrelated details.
+function international(field) {
+  return /^\+[1-689]\d{7,14}$/.test(field.defaultValue);
+}
+
+function nationalDigits(text) {
+  const digits = text.replace(/\D/g, "");
+  if (text.startsWith("+7") || /^[78]\d{10}$/.test(digits)) return digits.slice(1);
+  return digits;
+}
+
 export function preparePhone(field) {
   if (!field.matches?.('input[type="tel"]')) return;
-  replaceWithPhoneDisplay(field, displayPhone(field.value));
-  const empty = !phoneValue(field.value);
-  field.setCustomValidity(empty && field.required
-    ? (document.documentElement.lang === "en" ? "Enter a phone number." : "Введите номер телефона.")
-    : "");
+  const foreign = international(field);
+  const digits = foreign ? field.value.replace(/\D/g, "") : nationalDigits(field.value);
+  const prefix = foreign && digits ? "+" : "+7";
+  field.inputMode = "numeric";
+  field.maxLength = foreign ? 16 : 12;
+  replaceWithPhoneDisplay(field, (prefix + digits).slice(0, field.maxLength));
+  const empty = field.value === "+7";
+  const valid = empty ? !field.required : (foreign ? /^\+[1-9]\d{7,14}$/ : /^\+7\d{10}$/).test(field.value);
+  const english = document.documentElement.lang === "en";
+  const message = foreign
+    ? (english ? "Enter a phone number." : "Введите номер телефона.")
+    : (english ? "Enter 10 digits after +7." : "Введите 10 цифр после +7.");
+  field.setCustomValidity(valid ? "" : message);
 }
 
 const phoneSearch = 'input[type="search"][data-phone-search]';
@@ -85,12 +104,6 @@ export function installPhoneFields() {
       return;
     }
     if (!field.matches?.('input[type="tel"]')) return;
-    if (event.inputType === "insertText") {
-      // A typed country code can replace the initial +7. Also accept the national trunk prefix.
-      const digits = field.value.replace(/[\s().-]/g, "");
-      if (digits === "+7+") field.value = "+";
-      else if (/^\+7[78]\d{10}$/.test(digits)) field.value = "+7" + digits.slice(3);
-    }
     preparePhone(field);
   }, true);
   document.addEventListener("change", event => {
@@ -100,8 +113,20 @@ export function installPhoneFields() {
 
   document.addEventListener("beforeinput", event => {
     const field = event.target;
+    if (field.matches?.('input[type="tel"]')) {
+      const min = international(field) ? 1 : 2;
+      const start = Math.max(min, field.selectionStart);
+      const end = Math.max(min, field.selectionEnd);
+      if ((event.data && /\D/.test(event.data)) ||
+          (event.inputType === "deleteContentBackward" && end === min)) {
+        event.preventDefault();
+      } else if (field.selectionStart < min) {
+        field.setSelectionRange(start, end);
+      }
+      return;
+    }
     const formattedSearch = field.matches?.(phoneSearch) && field.value === phoneSearchValues.get(field)?.display;
-    if ((!field.matches?.('input[type="tel"]') && !formattedSearch) || field.selectionStart !== field.selectionEnd) return;
+    if (!formattedSearch || field.selectionStart !== field.selectionEnd) return;
     let start = field.selectionStart;
     let end = start;
     if (event.inputType === "deleteContentBackward" && start > 0 && /[() -]/.test(field.value[start - 1])) {
@@ -115,11 +140,18 @@ export function installPhoneFields() {
 
   document.addEventListener("paste", event => {
     const field = event.target;
-    if (!field.matches?.('input[type="tel"]') || field.value !== "+7") return;
-    const text = event.clipboardData?.getData("text");
-    if (!text) return;
+    if (!field.matches?.('input[type="tel"]')) return;
     event.preventDefault();
-    field.value = text;
+    const text = event.clipboardData?.getData("text").replace(/[\s().-]/g, "");
+    const foreign = international(field);
+    const allowed = foreign ? /^\+?\d{1,15}$/ : /^(?:\+7\d{1,10}|[78]\d{10}|\d{1,10})$/;
+    if (!text || !allowed.test(text)) return;
+    const digits = foreign ? text.replace(/^\+/, "") : nationalDigits(text);
+    const min = foreign ? 1 : 2;
+    const start = Math.max(min, field.selectionStart);
+    const end = Math.max(min, field.selectionEnd);
+    if (field.value.length - (end - start) + digits.length > field.maxLength) return;
+    field.setRangeText(digits, start, end, "end");
     field.dispatchEvent(new Event("input", {bubbles: true}));
   }, true);
 

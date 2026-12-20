@@ -1,0 +1,29 @@
+/* Text links only. Buttons, tabs and user-authored rich text keep their own styles. */
+:is(.booking-body, .booking-page-preview) {
+  --link-ink: var(--booking-text);
+  --link-muted: var(--booking-muted);
+  --link-focus: var(--booking-focus);
+}
+
+:is(a.table-entity-link, .work-inline-link, .team-cell-link, .team-open,
+    .schedule-list-title, .schedule-drawer-back, .loyalty-secondary, .studio-time-zone > button,
+    .booking-brand-name, .booking-edit, a.booking-text-link, a.booking-map-credit,
+    .booking-contact-links a, .booking-footer a) {
+  color: color-mix(in srgb, var(--link-ink, var(--ink)) 65%, var(--link-muted, var(--muted)));
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 150ms ease, text-shadow 150ms ease;
+
+  /* Keep long names on the same lines when the lettering gets heavier. */
+  &:is(:hover, :focus-visible) {
+    color: var(--link-ink, var(--ink));
+    text-shadow: .02em 0 currentColor, -.02em 0 currentColor;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--link-focus, var(--focus));
+    outline-offset: 2px;
+    border-radius: .2rem;
+  }
+}

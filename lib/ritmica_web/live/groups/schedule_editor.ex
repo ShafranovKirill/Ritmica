@@ -358,7 +358,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
        else: {:noreply, socket}
   end
 
-  defp command("customer-create", _, %{assigns: %{matches: []} = a} = socket) do
+  defp command("customer-create", _, %{assigns: %{matches: matches} = a} = socket)
+       when is_list(matches) do
     query = a.draft["customer_query"]
 
     if can_select_customer?(a) && can_create_customer?(a.org) && CustomerPicker.searchable?(query) do
@@ -375,12 +376,15 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
 
   defp command("customer-keep", _, %{assigns: %{new_customer: %{} = draft} = a} = socket) do
     with true <- can_create_customer?(a.org),
-         {:ok, attrs, signature} <- new_customer_attrs(a) do
+         {:ok, attrs, phone} <- new_customer_attrs(a),
+         {:ok, _} <-
+           Customers.check_new_phone(a.actor, a.org.id, a.branch.id, phone)
+           |> CustomerPicker.result() do
       entry = %{
         ref: Workplace.random_token(),
         name: attrs["name"],
         values: draft,
-        signature: signature
+        phone: phone
       }
 
       {:noreply,
@@ -490,10 +494,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   end
 
   defp new_customer_attrs(a) do
-    with {:ok, attrs, signature} <- CustomerPicker.customer_with_signature(a.new_customer) do
-      if Enum.any?(a.new_customers, &(&1.signature == signature)),
-        do: {:error, {:customer_fields, %{phone: gettext("Этот клиент уже в списке.")}}},
-        else: {:ok, attrs, signature}
+    with {:ok, attrs, phone} <- CustomerPicker.customer_with_phone(a.new_customer) do
+      if Enum.any?(a.new_customers, &(&1.phone == phone)),
+        do: CustomerPicker.result({:error, :customer_exists}),
+        else: {:ok, attrs, phone}
     else
       {:error, errors} when is_map(errors) ->
         {:error, {:customer_fields, errors}}

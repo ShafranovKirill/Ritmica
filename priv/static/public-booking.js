@@ -241,6 +241,7 @@ import {connectParent} from "./public-booking/parent.js";
       consent_required: t("Проверьте обязательные согласия."),
       email_required: t("Подтвердите почту для уведомлений."),
       comment_required: t("Заполните комментарий к записи."),
+      customer_exists: t("Клиент с таким номером уже существует."),
       invalid_phone: t("Проверьте номер телефона."),
       invalid_input: t("Проверьте введённые данные."),
       invalid_code: t("Проверьте код."),
@@ -1610,7 +1611,7 @@ import {connectParent} from "./public-booking/parent.js";
     const phone = signIn.some(method => method === "call" || method === "sms");
     show("history-login", t("Мои записи"), [
       node("p", {}, [t("Подтвердите контакт, чтобы посмотреть свои записи.")]),
-      phone && input("phone", t("Телефон"), {type: "tel", autocomplete: "tel", maxlength: 40}),
+      phone && input("phone", t("Телефон"), {type: "tel", autocomplete: "tel", maxlength: 12}),
       signIn.length ? node("div", {class: "booking-actions"}, signIn.map(method =>
         action(providers[method], event => pending(event.currentTarget, () =>
           login(method, {back: historyLogin, done: history, forHistory: true})))))
@@ -1947,7 +1948,7 @@ import {connectParent} from "./public-booking/parent.js";
         })),
       passOptions && !passOptions.length && node("p", {}, [t("На выбранные даты и места нет подходящего абонемента. Измените набор или свяжитесь со студией.")]),
       passOptions && !passOptions.length && conditional?.pass_shop_url && node("a", {
-        href: conditional.pass_shop_url, target: "_blank", rel: "noopener noreferrer"
+        class: "booking-text-link", href: conditional.pass_shop_url, target: "_blank", rel: "noopener noreferrer"
       }, [t("Открыть витрину абонементов")]),
       passOptions?.map(pass => action(t("Абонемент №") + pass.id + t(" осталось ") + pass.available +
         t(", будет использовано ") + visits +
@@ -1976,7 +1977,7 @@ import {connectParent} from "./public-booking/parent.js";
       }
       form.append(input(key, labels[key], {
         required: field.required, type: {phone: "tel", comment: "textarea"}[key] || "text",
-        maxlength: {phone: 40, comment: 2000}[key] || 160,
+        maxlength: {phone: 12, comment: 2000}[key] || 160,
         autocomplete: {name: "name", phone: "tel"}[key]
       }));
     }
@@ -1984,7 +1985,7 @@ import {connectParent} from "./public-booking/parent.js";
     for (const consent of content.consents) {
       const label = node("span", {}, [consent.text || consentLabels[consent.purpose] || consent.purpose]);
       if (typeof consent.url === "string" && consent.url.startsWith("https://")) {
-        label.append(" ", node("a", {href: consent.url, target: "_blank", rel: "noopener"}, [t("Условия")]));
+        label.append(" ", node("a", {class: "booking-text-link", href: consent.url, target: "_blank", rel: "noopener"}, [t("Условия")]));
       }
       consents.append(checkbox(label, agreements[consent.purpose], value => {
         agreements[consent.purpose] = value;
@@ -2110,7 +2111,7 @@ import {connectParent} from "./public-booking/parent.js";
     }
     if (["vk", "telegram"].includes(method) && (window.top !== window || new URL(config.url).origin !== location.origin)) {
       show("login", t("Продолжите на странице записи"), node("a", {
-        href: forHistory ? new URL("?history=1", config.url).href : canonicalLink(), target: "_blank", rel: "noopener"
+        class: "booking-text-link", href: forHistory ? new URL("?history=1", config.url).href : canonicalLink(), target: "_blank", rel: "noopener"
       }, [t("Открыть форму и войти")]), back);
       return;
     }
@@ -2133,7 +2134,7 @@ import {connectParent} from "./public-booking/parent.js";
       return;
     }
     const numberLinks = (attempt.numbers || []).map(number =>
-      node("p", {}, [node("a", {href: "tel:" + number}, [number])]));
+      node("p", {}, [node("a", {class: "booking-text-link", href: "tel:" + number}, [number])]));
     const codeLabel = attempt.action === "enter_code" ?
       input("code", t("Код из SMS"), {inputmode: "numeric", autocomplete: "one-time-code"}) : null;
     show("login", t("Подтверждение телефона"), [
