@@ -22,6 +22,18 @@ defmodule Ritmica.VisualRulesTest do
     assert violations == [], "Forbidden button variant in #{inspect(violations)}"
   end
 
+  test "workplace layouts and styles keep the burgundy brand assets out of the admin UI" do
+    files =
+      Path.wildcard("priv/static/workplace/*.{css,js}") ++
+        ~w(priv/static/workplace.css priv/static/work_schedule.css lib/ritmica_web/components/workplace_layout.ex)
+
+    for path <- files do
+      refute File.read!(path) =~
+               ~r/#48010c|--brand-(burgundy|selected)|brand\/ritmica(-icon)?\.svg/i,
+             "Burgundy branding in #{path}"
+    end
+  end
+
   test "workplace styles take color literals from the theme palettes" do
     styles =
       Path.wildcard("priv/static/workplace/*.css") ++

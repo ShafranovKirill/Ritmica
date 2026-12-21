@@ -20,7 +20,8 @@ class SidebarCalendar extends HTMLElement {
             :host(#sidebar-journal-calendar) a {height:1.45rem}
           }
           button:hover, a:hover {background:var(--hover)}
-          a[aria-current], a.in-week {background:var(--brand-burgundy); color:var(--on-primary); font-weight:700}
+          a[aria-current], a.in-week {background:var(--primary); color:var(--on-primary); font-weight:700}
+          a:is([aria-current], .in-week):focus-visible {outline-color:var(--on-primary)}
           :host([data-week-start]) .grid {column-gap:0}
           a.in-week {border-radius:0}
           a.in-week:nth-child(7n+1) {border-radius:.4rem 0 0 .4rem}

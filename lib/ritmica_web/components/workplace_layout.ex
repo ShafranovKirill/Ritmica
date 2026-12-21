@@ -14,7 +14,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
         <title>{gettext("Панель управления — Ritmica")}</title>
         <script src="/work-assets/vendor/theme.js"></script>
-        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <link rel="stylesheet" href="/work-assets/staff_profile.css" />
         <link rel="stylesheet" href="/work-assets/work_schedule.css" />
@@ -182,7 +182,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="referrer" content="no-referrer" />
         <title>{gettext("Рабочий вход — Ritmica")}</title>
-        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
+        <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <RitmicaWeb.WorkplaceControls.toast_assets />
@@ -190,7 +190,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
       <body class="work-auth" data-ritmica-focus-scope>
         <RitmicaWeb.WorkplaceControls.validation_template />
         <header class="ritmica-login-header">
-          <a class="work-brand" href={@prefix}><img src="/work-assets/brand/ritmica.svg" alt="Ritmica" height="32" /></a>
+          <a class="work-brand" href={@prefix}><img src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="Ritmica" height="32" /></a>
           <a href={@prefix <> "/register"}>{gettext("Регистрация")}</a>
         </header>
         <script defer src="/work-assets/workplace/show-password.js"></script>

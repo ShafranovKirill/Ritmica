@@ -43,7 +43,11 @@
 }
 .work-nav-group.is-active > a.work-nav-item,
 .work-nav-group.is-active .work-nav-disclosure summary {
-  color:var(--on-primary); background:var(--brand-selected); font-weight:650;
+  color:var(--on-primary); background:var(--primary); font-weight:650;
+}
+.work-nav-group.is-active > a.work-nav-item:focus-visible,
+.work-nav-group.is-active .work-nav-disclosure summary:focus-visible {
+  outline:2px solid var(--on-primary); outline-offset:-3px;
 }
 .work-nav-group:not(.is-active) .work-nav-disclosure details[open] > summary { background:var(--hover); }
 .work-nav-disclosure summary svg, .work-nav-group.is-active > a.work-nav-item svg { color:inherit; }

@@ -13,8 +13,6 @@
   --accent: #eee;
   --focus: var(--primary);
   --error: #a12c3c;
-  --brand-burgundy: #48010c;
-  --brand-selected: color-mix(in srgb, var(--brand-burgundy) 78%, var(--muted));
   --shadow-subtle: rgb(0 0 0 / 5%);
   --shadow-popover: rgb(0 0 0 / 14%);
   --shadow-dialog: rgb(0 0 0 / 24%);
