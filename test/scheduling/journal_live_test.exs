@@ -468,6 +468,22 @@ defmodule Ritmica.JournalLiveTest do
     view |> element("#journal-window-post") |> render_click()
     assert_patch(view)
     assert has_element?(view, "dialog#journal-window-post-dialog[data-return-focus=journal-more]")
+
+    assert has_element?(
+             view,
+             "#journal-window-post-dialog",
+             "Данный раздел находится в разработке"
+           )
+
+    refute has_element?(view, "#window-post-actions, #window-filters")
+    view |> element("#journal-window-post-dialog [data-group-close]") |> render_click()
+    assert_patch(view, journal)
+    refute has_element?(view, "#journal-window-post-dialog")
+
+    Application.put_env(:ritmica, :journal_window_post_editor, true)
+    on_exit(fn -> Application.delete_env(:ritmica, :journal_window_post_editor) end)
+    view |> element("#journal-window-post") |> render_click()
+    assert_patch(view)
     assert has_element?(view, ~s(#window-filters input[name="day"][value="#{today}"]))
     assert has_element?(view, ~s(#window-suggested-day time[datetime="#{today}"]))
     render_submit(element(view, "#window-filters"), %{"day" => to_string(today)})

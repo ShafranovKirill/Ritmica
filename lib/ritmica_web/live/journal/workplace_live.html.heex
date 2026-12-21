@@ -172,13 +172,20 @@
           <RitmicaWeb.AdminFields.create_dialog :if={@params["window_post"] == "1" && OperationsNavigation.window_post_available?(@organization)}
             id="journal-window-post-dialog" title={gettext("Создать картинку свободных окон")} trigger="journal-more"
             close_path={journal_path(@organization.id, @branch.id, params)}>
-            <div id="window-post-actions" phx-hook="AdminForms">
-              <.live_component module={RitmicaWeb.OperationsLive.Availability} id={"journal-post-#{@organization.id}-#{@branch.id}"}
-                modal={true} actor={@actor} work_token={@work_token}
-                params={%{"section" => "windows", "day" => to_string(if(Date.before?(@day, @today), do: @today, else: @day)),
-                  "service" => if(@windows_mode, do: params["window_service"], else: params["service"]), "performer" => params["performer"]}}
-                data={%{section: :windows, org: @organization, branch: @branch, journal_day: to_string(@day), services: @services, people: active_performers}} />
-            </div>
+            <%= if Application.get_env(:ritmica, :journal_window_post_editor, false) do %>
+              <div id="window-post-actions" phx-hook="AdminForms">
+                <.live_component module={RitmicaWeb.OperationsLive.Availability} id={"journal-post-#{@organization.id}-#{@branch.id}"}
+                  modal={true} actor={@actor} work_token={@work_token}
+                  params={%{"section" => "windows", "day" => to_string(if(Date.before?(@day, @today), do: @today, else: @day)),
+                    "service" => if(@windows_mode, do: params["window_service"], else: params["service"]), "performer" => params["performer"]}}
+                  data={%{section: :windows, org: @organization, branch: @branch, journal_day: to_string(@day), services: @services, people: active_performers}} />
+              </div>
+            <% else %>
+              <div class="window-post-placeholder">
+                <span aria-hidden="true"><.journal_icon name="image" /></span>
+                <p>{gettext("Данный раздел находится в разработке")}</p>
+              </div>
+            <% end %>
           </RitmicaWeb.AdminFields.create_dialog>
           <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
             <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>

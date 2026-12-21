@@ -457,6 +457,26 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 #journal-date-trigger {anchor-name:--journal-date}
 #journal-date-calendar {position-anchor:--journal-date; --journal-action-menu-width:18rem; padding:.75rem}
 
+#journal-window-post-dialog:has(.window-post-placeholder) { width: min(32rem, calc(100vw - 2rem)); }
+.window-post-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem 0 2rem;
+  text-align: center;
+}
+.window-post-placeholder > span {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--muted);
+}
+.window-post-placeholder svg { width: 1.75rem; height: 1.75rem; }
+.window-post-placeholder p { margin: 0; color: var(--muted); text-wrap: balance; }
+
 #journal-waitlist-dialog { width:min(65rem,calc(100vw - 2rem)); }
 
 .journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }
