@@ -3,53 +3,96 @@
   <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
   <%= if section == :waitlist do %>
     <% entry = @data.entry %>
-    <SaladUI.Card.card
-      id="wait-entry-picker"
-      class="work-card admin-card admin-stack"
-    >
-      <h2>{entry.customer} {entry.service}</h2>
-      <RitmicaWeb.FilterBar.form id="find-entry-slots" phx-submit="find-entry-slots" phx-target={@myself}>
-        <.field
-          type="date"
-          name="day"
-          label={gettext("День визита")}
-          value={@draft["day"] || Enum.max([today(branch), entry.from_date], Date)}
-          min={entry.from_date}
-          max={entry.to_date}
-          required
-        />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Найти время")}</SaladUI.Button.button>
-      </RitmicaWeb.FilterBar.form>
-      <p :if={@searched? && @slots == []}>{gettext("На этот день свободных окон нет.")}</p>
-      <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
-        {message(elem(@data.recipient, 1))}
-      </p>
-      <form :if={@slots != []} id="invite-sms" phx-submit="invite-sms" phx-target={@myself} class="admin-stack">
-        <fieldset class="ops-slot-list">
-          <legend>{gettext("Доступное время")}</legend>
-          <SaladUI.Label.label :for={slot <- @slots}>
-            <RitmicaWeb.WorkplaceControls.input name="slot" type="radio" value={slot_key(slot)} required />
-            {time(slot.starts_at, branch.time_zone)} {slot.performer_name}
-          </SaladUI.Label.label>
-        </fieldset>
-        <p :if={match?({:ok, _}, @data.recipient)} class="work-hint">
-          {gettext("SMS получателю")} {elem(@data.recipient, 1)}{gettext(". Время остаётся доступным до бронирования.")}
-        </p>
-        <SaladUI.Button.button :if={match?({:ok, _}, @data.recipient)} class="work-button work-primary">
-          {gettext("Пригласить по SMS")}
-        </SaladUI.Button.button>
+    <% first = Enum.max([today(branch), entry.from_date], Date) %>
+    <% day = Date.from_iso8601!(@draft["day"]) %>
+    <% expired = Date.after?(first, entry.to_date) %>
+    <% short_period = Date.diff(entry.to_date, first) < 8 %>
+    <section id="wait-entry-picker" class="admin-stack">
+      <.link patch={@list_path} class="work-inline-link wait-back" replace>
+        <span aria-hidden="true">←</span> {gettext("К списку")}
+      </.link>
+      <header class="wait-client">
+        <h2>{entry.customer}</h2>
+        <p>{entry.service} · {entry.performer || gettext("Любой исполнитель")}</p>
+        <p class="work-hint">{gettext("Когда удобно")} · {@period}</p>
+      </header>
+      <p :if={expired} class="work-card work-empty">{gettext("Срок ожидания истёк. Уточните у клиента, когда ему удобно прийти.")}</p>
+      <form :if={!expired} id="find-entry-slots" phx-change="find-entry-slots"
+        phx-submit="find-entry-slots" phx-target={@myself} class={["wait-days", short_period && "wait-short-days"]}>
+        <%= if short_period do %>
+          <input type="hidden" name="day" value={day} />
+          <SaladUI.Button.button :for={date <- Date.range(first, entry.to_date)}
+            type="button" variant="outline" class="work-button work-outline wait-day"
+            aria-pressed={to_string(date == day)} aria-label={RitmicaWeb.JournalComponents.window_date_label(date)}
+            phx-click="find-entry-slots" phx-value-day={date} phx-target={@myself}>
+            {Elixir.Calendar.strftime(date, "%d.%m")}
+          </SaladUI.Button.button>
+        <% else %>
+          <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+            aria-label={gettext("Предыдущий день")} disabled={!Date.after?(day, first)}
+            phx-click="find-entry-slots" phx-value-day={Date.add(day, -1)} phx-target={@myself}>←</SaladUI.Button.button>
+          <.field type="date" name="day" label={gettext("День визита")} value={@draft["day"]}
+            min={first} max={entry.to_date} required />
+          <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+            aria-label={gettext("Следующий день")} disabled={!Date.before?(day, entry.to_date)}
+            phx-click="find-entry-slots" phx-value-day={Date.add(day, 1)} phx-target={@myself}>→</SaladUI.Button.button>
+        <% end %>
       </form>
-      <div class="admin-actions">
-        <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@waitlist_target} class="work-button work-outline">{gettext("Обновить доставку")}</SaladUI.Button.button>
-        <SaladUI.Button.button variant="outline"
-          phx-click="close-entry" phx-target={@waitlist_target}
-          data-confirm={gettext("Закрыть запрос в листе ожидания?")}
-          class="work-button work-outline"
-        >
-          {gettext("Закрыть запрос")}
-        </SaladUI.Button.button>
+      <div :if={!expired && @searched? && @slots == []} class="work-card work-empty" role="status">
+        {gettext("На этот день нет свободного времени.")}
+        {if Date.compare(first, entry.to_date) != :eq, do: gettext("Выберите другую дату.")}
       </div>
-    </SaladUI.Card.card>
+      <form :if={@slots != []} id="invite-sms" phx-change="select-entry-slot" phx-submit="invite-sms"
+        phx-target={@myself} class="admin-stack">
+        <fieldset class="wait-times">
+          <legend>{gettext("Свободное время")}</legend>
+          <div :for={{{person, _}, slots} <- by_performer(@slots)} class="wait-person">
+            <strong>{person}</strong>
+            <div class="wait-hours">
+              <SaladUI.Label.label :for={slot <- slots}>
+                <RitmicaWeb.WorkplaceControls.input name="slot" type="radio" value={slot_key(slot)}
+                  checked={slot_key(slot) in @selection} required />
+                <span class="work-sr-only">{slot.performer_name}</span>
+                {RitmicaWeb.Values.local(slot.starts_at, branch.time_zone, "%H:%M")}
+              </SaladUI.Label.label>
+            </div>
+          </div>
+        </fieldset>
+        <div :if={match?({:ok, _}, @data.recipient)} class="wait-send">
+          <div>
+            <strong>{gettext("SMS на номер %{phone}", phone: elem(@data.recipient, 1))}</strong>
+            <p class="work-hint">{gettext("Клиент получит ссылку на запись. До подтверждения время остаётся свободным.")}</p>
+          </div>
+          <SaladUI.Button.button class="work-button work-primary" disabled={@selection == []} phx-disable-with={gettext("Отправляем…")}>
+            {gettext("Отправить приглашение по SMS")}
+          </SaladUI.Button.button>
+        </div>
+        <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
+          {gettext("Отправка SMS недоступна. Можно скопировать сообщение и отправить его клиенту вручную.")}
+        </p>
+      </form>
+      <%= if selected = slot_at(@slots, List.first(@selection)) do %>
+        <div class="wait-message" data-copy-group id={"wait-message-#{slot_key(selected)}"}>
+          <RitmicaWeb.WorkplaceControls.textarea id="wait-message-text" rows="3" readonly
+            aria-label={gettext("Сообщение для клиента")} value={invitation_text(selected, entry, branch)} />
+          <div class="admin-actions">
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+              data-copy-field="wait-message-text">{gettext("Скопировать сообщение")}</SaladUI.Button.button>
+            <span class="work-hint" data-copy-feedback role="status"></span>
+          </div>
+        </div>
+      <% end %>
+      <div :if={@data.deliveries[entry.id]} class="wait-send">
+        <p role="status">{gettext("Последнее SMS")} · {RitmicaWeb.OperationsLive.DeliveryRegistry.state(@data.deliveries[entry.id].status)}</p>
+        <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@waitlist_target}
+          class="work-button work-outline">{gettext("Проверить статус SMS")}</SaladUI.Button.button>
+      </div>
+      <footer class="wait-remove">
+        <SaladUI.Button.button variant="outline" phx-click="close-entry" phx-target={@waitlist_target}
+          data-confirm={gettext("Убрать из листа ожидания запрос клиента «%{name}» на эту услугу?", name: entry.customer)}
+          class="work-button work-outline">{gettext("Убрать из листа ожидания")}</SaladUI.Button.button>
+      </footer>
+    </section>
   <% else %>
     <section class="admin-stack">
       <% suggested = suggested_day(@data, @filters) %>

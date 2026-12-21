@@ -10,26 +10,46 @@ defmodule RitmicaWeb.WaitlistPanel do
   alias RitmicaWeb.OperationsLive.Availability
 
   @impl true
-  def mount(socket) do
-    {:ok,
-     assign(socket,
-       purpose: "staff",
-       journal: nil,
-       notice: nil,
-       draft: %{},
-       errors: %{},
-       matches: nil,
-       query: "",
-       selected_customer: nil,
-       new_customer: nil,
-       customer_errors: %{},
-       customer_search_error: nil,
-       form_key: Ecto.UUID.generate()
-     )}
+  def mount(socket),
+    do: {:ok, assign(socket, purpose: "staff", journal: nil, notice: nil) |> reset_form()}
+
+  defp reset_form(socket) do
+    assign(socket,
+      form_error: nil,
+      draft: %{},
+      errors: %{},
+      matches: nil,
+      query: "",
+      selected_customer: nil,
+      new_customer: nil,
+      customer_errors: %{},
+      customer_search_error: nil,
+      form_key: Ecto.UUID.generate()
+    )
   end
 
   @impl true
-  def update(assigns, socket), do: {:ok, socket |> assign(assigns) |> refresh()}
+  def update(assigns, socket) do
+    opening = assigns[:params]["entry"] == "new" && socket.assigns[:params]["entry"] != "new"
+    socket = if opening, do: socket |> reset_form() |> assign(notice: nil), else: socket
+    {:ok, socket |> assign(assigns) |> refresh()}
+  end
+
+  defp request_day(journal, branch) do
+    today = today(branch)
+
+    case journal && Date.from_iso8601(journal["day"] || "") do
+      {:ok, day} -> Enum.max([today, day], Date)
+      _ -> today
+    end
+  end
+
+  defp period(day, day), do: Calendar.strftime(day, "%d.%m.%Y")
+
+  defp period(first, last) do
+    format = if first.year == last.year, do: "%d.%m", else: "%d.%m.%Y"
+    Calendar.strftime(first, format) <> " – " <> Calendar.strftime(last, "%d.%m.%Y")
+  end
 
   defp refresh(socket) do
     %{org: org, branch: branch, actor: actor, params: params} = socket.assigns
@@ -62,6 +82,14 @@ defmodule RitmicaWeb.WaitlistPanel do
 
   defp command("change-entry", params, socket) do
     draft = Map.merge(socket.assigns.draft, entry_attrs(params))
+
+    draft =
+      if params["_target"] == ["from_date"] && draft["to_date"] < draft["from_date"] do
+        Map.put(draft, "to_date", draft["from_date"])
+      else
+        draft
+      end
+
     socket = socket |> assign(draft: draft) |> update_customer_form(params)
 
     if params["_target"] == ["query"] do
@@ -121,20 +149,12 @@ defmodule RitmicaWeb.WaitlistPanel do
     case add_entry(socket.assigns, attrs, key) do
       {:ok, _} ->
         socket
-        |> assign(
-          draft: %{},
-          errors: %{},
-          query: "",
-          matches: nil,
-          new_customer: nil,
-          selected_customer: nil,
-          customer_errors: %{},
-          customer_search_error: nil,
-          form_key: Ecto.UUID.generate(),
-          notice: gettext("Запрос добавлен.")
-        )
+        |> assign(notice: gettext("Запрос добавлен."))
         |> push_event("editor:saved", %{id: "wait-entry-form", reset: true})
-        |> refresh()
+        |> push_patch(
+          to: panel_path(socket.assigns, Map.delete(socket.assigns.params, "entry")),
+          replace: true
+        )
 
       {:error, {:customer_fields, errors}} ->
         assign(socket, draft: attrs, customer_errors: errors)
@@ -144,7 +164,7 @@ defmodule RitmicaWeb.WaitlistPanel do
         |> assign(
           draft: attrs,
           errors: AdminFields.errors(error),
-          notice: RitmicaWeb.OperationMessages.message(reason)
+          form_error: RitmicaWeb.OperationMessages.message(reason)
         )
         |> push_event("editor:invalid", %{id: "wait-entry-form"})
     end
@@ -156,11 +176,11 @@ defmodule RitmicaWeb.WaitlistPanel do
     case Waitlist.close(actor, org.id, entry) do
       {:ok, _} ->
         socket
-        |> assign(notice: gettext("Запрос закрыт."))
+        |> assign(notice: gettext("Клиент убран из листа ожидания."))
         |> push_patch(to: panel_path(socket.assigns, Map.drop(params, ["entry", "day"])))
 
       _ ->
-        assign(socket, notice: gettext("Не удалось закрыть запрос."))
+        assign(socket, notice: gettext("Не удалось убрать клиента из листа ожидания."))
     end
   end
 

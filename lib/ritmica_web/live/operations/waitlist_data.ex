@@ -17,7 +17,8 @@ defmodule RitmicaWeb.WaitlistData do
            ),
          {:ok, deliveries} <-
            Waitlist.sms_deliveries(actor, org.id, branch.id, %{
-             entry_ids: Enum.map(page.rows, & &1.id),
+             entry_ids:
+               Enum.map(if(page.selected, do: [page.selected], else: page.rows), & &1.id),
              limit: Ritmica.ListPage.size()
            }),
          {:ok, catalog} <- catalog(data, actor) do

@@ -401,6 +401,18 @@ defmodule Ritmica.JournalLiveTest do
     view |> element("#journal-waitlist") |> render_click()
     assert has_element?(view, "#journal-waitlist-dialog[data-return-focus=journal-more]")
 
+    refute has_element?(view, "#wait-entry-form")
+    view |> element("#add-wait-entry", "Поставить в очередь") |> render_click()
+    assert has_element?(view, "#wait-entry-dialog[data-return-focus=add-wait-entry]")
+
+    view |> form("#wait-entry-form") |> render_submit()
+    assert has_element?(view, "#wait-entry-form [role=alert]")
+    view |> element("#wait-entry-dialog [data-group-close]") |> render_click()
+    refute has_element?(view, "#journal-waitlist-dialog [role=alert]")
+    refute has_element?(view, "#journal-waitlist-dialog [role=status]")
+    view |> element("#add-wait-entry") |> render_click()
+    refute has_element?(view, "#wait-entry-form [role=alert]")
+
     view
     |> form("#wait-entry-form", %{"query" => s.customer.name})
     |> render_change(%{"_target" => ["query"]})
@@ -432,12 +444,18 @@ defmodule Ritmica.JournalLiveTest do
 
     view |> form("#wait-entry-form", attrs) |> render_submit()
 
+    refute has_element?(view, "#wait-entry-dialog")
+    assert has_element?(view, "#waitlist-rows .waitlist-table", "Ждёт записи")
     assert has_element?(view, "#journal-waitlist-dialog", "Запрос добавлен.")
     assert Repo.get_by!(Ritmica.Customers.Customer, phone: phone).name == "Лид Ожидающий"
     view |> element("#journal-waitlist-dialog a", "Подобрать время") |> render_click()
-    assert has_element?(view, "#journal-waitlist-dialog #find-entry-slots")
+    refute has_element?(view, "#waitlist-rows")
+    assert has_element?(view, "#find-entry-slots [aria-pressed=true][phx-value-day='#{s.day}']")
+    assert has_element?(view, "#wait-entry-picker [data-confirm]", "Убрать из листа ожидания")
     view |> element("#find-entry-slots") |> render_submit(%{"day" => to_string(s.day)})
-    assert has_element?(view, "#journal-waitlist-dialog")
+    view |> element("#wait-entry-picker a", "К списку") |> render_click()
+    assert has_element?(view, "#waitlist-rows", "Лид Ожидающий")
+    refute has_element?(view, "#wait-entry-picker")
     view |> element("#journal-waitlist-dialog [data-group-close]") |> render_click()
     assert_patch(view, journal)
     refute has_element?(view, "#journal-waitlist-dialog")

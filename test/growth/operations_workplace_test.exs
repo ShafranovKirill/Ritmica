@@ -719,6 +719,19 @@ defmodule Ritmica.OperationsWorkplaceTest do
     path = OperationsNavigation.path(s.org.id, :waitlist, s.branch.id, %{"entry" => entry.id})
     {:ok, view, _} = live(conn, path)
 
+    assert has_element?(view, "#invite-sms label", trainer.name)
+    refute has_element?(view, "#wait-entry-picker button", "Проверить статус SMS")
+    assert has_element?(view, "#invite-sms button[disabled]")
+    render_change(element(view, "#invite-sms"), %{"slot" => key.(free)})
+    assert has_element?(view, "#wait-message-text", "12:00")
+    assert has_element?(view, "[data-copy-field=wait-message-text]")
+
+    assert has_element?(
+             view,
+             "#invite-sms button:not([disabled])",
+             "Отправить приглашение по SMS"
+           )
+
     assert render_submit(element(view, "#find-entry-slots"), %{"day" => Date.to_iso8601(s.day)}) =~
              "••••4567"
 
@@ -767,10 +780,10 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert all_enqueued(worker: Waitlist.SMSWorker) == []
 
     assert render_submit(element(view, "#invite-sms"), %{"slot" => key.(free)}) =~
-             "поставлено в очередь"
+             "SMS с приглашением ожидает отправки."
 
     assert render_submit(element(view, "#invite-sms"), %{"slot" => key.(free)}) =~
-             "поставлено в очередь"
+             "SMS с приглашением ожидает отправки."
 
     assert [job] = all_enqueued(worker: Waitlist.SMSWorker)
     assert {:snooze, 60} = Waitlist.SMSWorker.perform(job)
@@ -780,7 +793,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert :ok = Waitlist.SMSWorker.perform(job)
     refute_received {:wait_sms, _}
 
-    assert render_click(element(view, "#wait-entry-picker button", "Обновить доставку")) =~
+    assert render_click(element(view, "#wait-entry-picker button", "Проверить статус SMS")) =~
              "Доставлено"
 
     assert {:ok, _} = Ritmica.SlotPost.create(s.owner.id, s.org.id, [selection(s, free, trainer)])

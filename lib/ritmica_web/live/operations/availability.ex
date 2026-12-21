@@ -57,8 +57,27 @@ defmodule RitmicaWeb.OperationsLive.Availability do
           )
           |> search_windows(filters)
 
-        :waitlist when map_size(socket.assigns.draft) == 0 and is_map_key(params, "day") ->
-          command("find-entry-slots", Map.take(params, ["day"]), socket)
+        :waitlist when map_size(socket.assigns.draft) == 0 ->
+          first = Enum.max([today(data.branch), data.entry.from_date], Date)
+          last = data.entry.to_date
+          preferred = params["day"] || assigns[:journal_day]
+
+          day =
+            case date(preferred) do
+              {:ok, day} ->
+                if Date.compare(day, first) != :lt and Date.compare(day, last) != :gt,
+                  do: day,
+                  else: first
+
+              _ ->
+                first
+            end
+
+          if Date.after?(first, last) do
+            assign(socket, draft: %{"day" => Date.to_iso8601(last)})
+          else
+            command("find-entry-slots", %{"day" => Date.to_iso8601(day)}, socket)
+          end
 
         _ ->
           socket
@@ -138,13 +157,25 @@ defmodule RitmicaWeb.OperationsLive.Availability do
        ) do
     with {:ok, day} <- date(raw_day),
          true <-
-           Date.compare(day, entry.from_date) != :lt and Date.compare(day, entry.to_date) != :gt do
+           not Date.before?(day, today(data.branch)) and not Date.before?(day, entry.from_date) and
+             not Date.after?(day, entry.to_date) do
       find_slots(socket, data, day, 1, entry.service_id, entry.performer_id || :any, %{
         "day" => raw_day
       })
     else
-      _ -> failure(socket, {:error, :outside_period})
+      _ ->
+        socket
+        |> assign(slots: [], searched?: false, selection: [])
+        |> failure({:error, :outside_period})
     end
+  end
+
+  defp command(
+         "select-entry-slot",
+         %{"slot" => key},
+         %{assigns: %{data: %{section: :waitlist}}} = socket
+       ) do
+    if slot_at(socket.assigns.slots, key), do: assign(socket, selection: [key]), else: socket
   end
 
   defp command("window-draft", attrs, socket) do
@@ -210,7 +241,7 @@ defmodule RitmicaWeb.OperationsLive.Availability do
           {:ok, _} ->
             send_update(socket.assigns.waitlist_target, %{})
 
-            assign(socket, notice: gettext("Приглашение поставлено в очередь."))
+            assign(socket, notice: gettext("SMS с приглашением ожидает отправки."))
 
           error ->
             slot_failure(socket, error)
@@ -288,6 +319,22 @@ defmodule RitmicaWeb.OperationsLive.Availability do
         |> assign(slots: [], searched?: false, selection: [], post: nil)
         |> failure(error, draft)
     end
+  end
+
+  defp invitation_text(slot, entry, branch) do
+    gettext(
+      "Здравствуйте! На услугу «%{service}» есть свободное время %{day} в %{time}. Специалист — %{person}. Вам удобно прийти?",
+      service: entry.service,
+      day: RitmicaWeb.Values.local(slot.starts_at, branch.time_zone, "%d.%m.%Y"),
+      time: RitmicaWeb.Values.local(slot.starts_at, branch.time_zone, "%H:%M"),
+      person: slot.performer_name
+    )
+  end
+
+  defp by_performer(slots) do
+    slots
+    |> Enum.group_by(&{&1.performer_name, &1.performer_id})
+    |> Enum.sort_by(&elem(&1, 0))
   end
 
   defp selected_slots(params) do
