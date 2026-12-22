@@ -123,12 +123,9 @@ jobs:
       - uses: ./.github/actions/test-deps
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Verify database diagrams against migrations
+      - name: Verify database schema snapshot against migrations
         if: matrix.group == 'foundation'
-        run: |
-          scripts/db_diagram.sh --check
-          node --check docs/engineering/database/schema.js
-          node --check docs/engineering/database/viewer.js
+        run: scripts/db_schema.sh --check
       - name: Install browser test dependencies
         if: matrix.group == 'browser'
         run: |

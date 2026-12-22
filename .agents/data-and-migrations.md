@@ -1,6 +1,6 @@
 # Хранение и миграции
 
-При изменении схемы БД обнови [карту таблиц и связей](../docs/engineering/database/README.md) командой `scripts/db_diagram.sh`. Проверь diff сгенерированных файлов и `scripts/db_diagram.sh --check`. Сохраняй изменения карты вместе с миграцией.
+При изменении схемы БД обнови [снимок tbls](../docs/engineering/database/README.md) командой `scripts/db_schema.sh`. Проверь изменения `schema.json` и выполни `scripts/db_schema.sh --check`. Сохраняй снимок вместе с миграцией.
 
 Для Repo, Ecto и фоновых заданий сверь [карту таблиц](../priv/organization_storage/tables.tsv) и [контракт хранения](../priv/organization_storage/README.md). Общие миграции находятся в [priv/repo/migrations](../priv/repo/migrations). Маршрут компании хранится в platform, аккаунты и очередь общие. Мигратор схем компании отвечает за версию локальных таблиц.
 

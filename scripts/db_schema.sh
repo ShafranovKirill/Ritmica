@@ -45,14 +45,13 @@ POSTGRES_PORT=$(docker port "$container" 5432/tcp)
 POSTGRES_PORT=${POSTGRES_PORT##*:}
 
 mix run --no-start -e 'Logger.configure(level: :warning); Ritmica.Release.migrate()'
-TBLS_TEST_PORT="$POSTGRES_PORT" mix run --no-compile scripts/db_diagram.exs "$tmp"
-for file in schema.js diagrams.md; do
-  if [[ "$mode" == --check ]]; then
-    cmp "$dest/$file" "$tmp/$file" || {
-      echo "Database documentation differs. Run scripts/db_diagram.sh and review the diff." >&2
-      exit 1
-    }
-  else
-    install -m 644 "$tmp/$file" "$dest/$file"
-  fi
-done
+TBLS_TEST_PORT="$POSTGRES_PORT" mix run --no-compile scripts/db_schema.exs "$tmp"
+
+if [[ "$mode" == --check ]]; then
+  cmp "$dest/schema.json" "$tmp/schema.json" || {
+    echo "Database schema differs. Run scripts/db_schema.sh and review the diff." >&2
+    exit 1
+  }
+else
+  install -m 644 "$tmp/schema.json" "$dest/schema.json"
+fi
