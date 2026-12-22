@@ -170,8 +170,9 @@
 }
 
 .loyalty-secondary {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
   color: var(--muted);
   font-weight: 550;

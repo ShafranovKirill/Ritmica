@@ -335,7 +335,7 @@
 
 .schedule-click-row { position:relative; }
 .schedule-click-row :is(a, button):not(.schedule-list-title) { position:relative; z-index:1; }
-.schedule-list-title::after { position:absolute; inset:0; content:""; }
+.schedule-list-title::before { position:absolute; inset:0; content:""; }
 .schedule-list-title:focus-visible { outline-offset:.2rem; }
 
 .schedule-drawer-summary h2 { font-size:clamp(1.3rem, 3vw, 1.65rem); line-height:1.2; margin:0; overflow-wrap:anywhere; }

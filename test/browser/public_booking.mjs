@@ -44,6 +44,7 @@ try {
     await page.keyboard.press("Escape");
     await frame.evaluate(() => window.closedAbout);
     await frame.locator("[data-booking-about]:focus-visible").waitFor();
+    assert.match(await about.evaluate(el => getComputedStyle(el, "::after").content), /↗/);
     const select = frame.locator("[data-booking-language] [role=combobox]");
     await select.focus();
     await select.press("ArrowDown");
