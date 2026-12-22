@@ -1,4 +1,8 @@
 import {restoreWorkspaceMenuFocus} from "./sidebar.js";
+window.addEventListener("phx:attendance:focus", ({detail: {id}}) => {
+  requestAnimationFrame(() => document.getElementById(id)?.focus({preventScroll: true}));
+});
+
 export const journalMoveConfirm = {
   mounted() {
     this.el.showModal();

@@ -76,9 +76,8 @@ defmodule Ritmica.Reports.GroupAttendance do
         on: a.session_id == s.id,
         select: %{
           completed: count(),
-          closed: count(s.attendance_capacity),
-          seats: coalesce(sum(s.attendance_capacity), 0),
-          visits: coalesce(sum(a.visits) |> filter(not is_nil(s.attendance_capacity)), 0)
+          seats: coalesce(sum(coalesce(s.attendance_capacity, s.capacity)), 0),
+          visits: coalesce(sum(a.visits), 0)
         }
       )
     )
@@ -111,7 +110,7 @@ defmodule Ritmica.Reports.GroupAttendance do
             course: c.name,
             performer_id: p.id,
             trainer: p.name,
-            seats: s.attendance_capacity,
+            seats: coalesce(s.attendance_capacity, s.capacity),
             visits: coalesce(a.visits, 0)
           }
         )

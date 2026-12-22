@@ -29,7 +29,6 @@ defmodule RitmicaWeb.JournalBooking do
         cond do
           session.cancelled_at -> gettext("Отменено")
           details.closing? -> gettext("Отменяется")
-          session.attendance_closed_at -> gettext("Посещаемость закрыта")
           not DateTime.before?(DateTime.utc_now(), session.ends_at) -> gettext("Прошло")
           not DateTime.before?(DateTime.utc_now(), session.starts_at) -> gettext("Идёт")
           details.remaining == 0 -> gettext("Мест нет")

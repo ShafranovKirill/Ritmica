@@ -5,6 +5,7 @@
   <%= if @data do %>
     <% details = @data.details %>
     <% session = details.session %>
+    <% finished = @data.kind == :group && !session.cancelled_at && !details.closing? && !DateTime.before?(DateTime.utc_now(), session.ends_at) %>
     <aside :if={!@drawer_base} class="group-session-details" aria-label={gettext("Детали занятия")}>
       <h2>{gettext("Детали занятия")}</h2>
       <dl>
@@ -125,7 +126,7 @@
               end}
             <% else %>
               <span>{gettext("Занято")} {session.capacity - details.remaining} / {session.capacity}</span>
-              <span :if={!session.cancelled_at && details.remaining > 0}>{gettext("Свободно %{count}", count: details.remaining)}</span>
+              <span :if={!finished && !session.cancelled_at && details.remaining > 0}>{gettext("Свободно %{count}", count: details.remaining)}</span>
             <% end %>
           </p>
         </div>
@@ -139,17 +140,11 @@
       </div>
       <p :if={session.cancelled_at} class="work-alert">{gettext("Занятие отменено.")}</p>
       <p :if={details.closing?} class="work-alert">{gettext("Идёт отмена занятия.")}</p>
-      <p :if={session.attendance_closed_at} id="group-attendance-closed" class="work-hint">
-        {gettext("Ведомость закрыта. Вместимость для отчёта —")} {session.attendance_capacity}.
+      <p :if={finished} class="work-hint">
+        {gettext("Занятие прошло")}
       </p>
-      <SaladUI.Button.button
-        :if={manager?(@data.org) && !session.attendance_closed_at && !session.cancelled_at &&
-          !details.closing? && !DateTime.before?(DateTime.utc_now(), session.ends_at)}
-        type="button" id="group-close-attendance" class="work-button work-outline"
-        phx-click="close-attendance" phx-target={@myself} phx-disable-with={gettext("Закрываем…")}
-      >{gettext("Закрыть ведомость")}</SaladUI.Button.button>
-      <p :if={@data.kind == :group && details.remaining <= 0 && !session.cancelled_at} class="work-hint">{gettext("Мест нет.")}</p>
-      <% unavailable = participant_unavailable(@data) %>
+      <p :if={!finished && @data.kind == :group && details.remaining <= 0 && !session.cancelled_at} class="work-hint">{gettext("Мест нет.")}</p>
+      <% unavailable = !finished && participant_unavailable(@data) %>
       <p :if={unavailable} class="work-hint">{unavailable}</p>
       <div :if={can_add_client?(@data) && @booking_open?} id="group-booking" class="schedule-participant-booking">
           <RitmicaWeb.FilterBar.form
@@ -209,10 +204,11 @@
 
       <p :if={details.participants == [] && !session.cancelled_at} class="work-hint schedule-people-empty">{if @data.kind == :group, do: gettext("Участников пока нет."), else: gettext("Клиент ещё не записан.")}</p>
       <.live_component :let={{page_rows,position}} position_key="people" initial_sort={@params["people_sort"]} initial_page={RitmicaWeb.AdminFields.id(@params["people_page"])} module={RitmicaWeb.TableCollection} id="participant-rows" scope={{@data.org.id,session.id}} rows={details.participants}
-        orders={[{"name", gettext("По имени клиента"), &String.downcase(&1.name)}, {"status", gettext("По статусу"), &label(status(&1.booking))}]}>
+        orders={[{"name", gettext("По имени клиента"), &String.downcase(&1.name)}, {"status", gettext("По статусу"), &label(attendance_status(&1.booking, session, @data.kind))}]}>
         <ul :if={details.participants != []} class="schedule-people-list" role="list">
           <li :for={row <- page_rows} id={"group-participant-#{row.booking.id}"}>
             <% attendance = attendance_action(@data, row.booking) %>
+            <% attendance_status = attendance_status(row.booking, session, @data.kind) %>
             <div class="schedule-person-row">
               <div class="schedule-person-name">
                 <RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={if row.card?, do: row.booking.customer_id} label={row.name}
@@ -220,7 +216,6 @@
                 <small :if={row.booking.seats > 1} class="work-hint">{gettext("Мест")} {row.booking.seats}</small>
               </div>
               <div class="schedule-person-status">
-                <% attendance_status = attendance_status(row.booking, session) %>
                 <span data-status={attendance_status}>
                   {label(attendance_status)}
                 </span>
@@ -229,7 +224,7 @@
               </div>
               <% menu_id = "participant-actions-#{row.booking.id}" %>
               <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline schedule-person-more"
-                aria-label={gettext("Действия для %{name}", name: row.name)} aria-controls={menu_id}
+                id={"participant-menu-#{row.booking.id}"} aria-label={gettext("Действия для %{name}", name: row.name)} aria-controls={menu_id}
                 {%{popovertarget: menu_id}}><span aria-hidden="true">⋯</span></SaladUI.Button.button>
               <SaladUI.Menu.menu id={menu_id} popover="auto" class="journal-action-menu" role="group"
                 aria-label={gettext("Действия для %{name}", name: row.name)}>
@@ -239,12 +234,19 @@
                   class="journal-action" title={gettext("К записи")} aria-label={gettext("К записи: %{name}", name: row.name)}>
                   {gettext("К записи")}
                 </.link>
-                <SaladUI.Button.button :if={attendance} type="button" variant="outline"
+                <SaladUI.Button.button :if={attendance == :correct} type="button" variant="outline"
+                  phx-click="correct-attendance" phx-target={@myself} phx-value-booking={row.booking.id}
+                  phx-value-revision={row.booking.revision}
+                  phx-value-attendance={if attendance_status == :absent, do: "arrived", else: "absent"}
+                  class="journal-action" {%{popovertarget: menu_id, popovertargetaction: "hide"}}>
+                  {if attendance_status == :absent, do: gettext("Пришёл"), else: gettext("Не пришёл")}
+                </SaladUI.Button.button>
+                <SaladUI.Button.button :if={attendance == :mark} type="button" variant="outline"
                   phx-click="toggle-attendance-editor" phx-value-id={row.booking.id} phx-target={@myself}
                   aria-expanded={to_string(@attendance_editor == row.booking.id)}
                   aria-controls={if @attendance_editor == row.booking.id, do: "attendance-editor-#{row.booking.id}"}
                   class="journal-action" {%{popovertarget: menu_id, popovertargetaction: "hide"}}>
-                  {if attendance == :correct, do: gettext("Исправить явку"), else: gettext("Изменить явку")}
+                  {gettext("Изменить явку")}
                 </SaladUI.Button.button>
                 <SaladUI.Button.button :if={can_cancel_participant?(@data, row.booking)} type="button"
                   variant="outline" id={"group-cancel-participant-#{row.booking.id}"}
@@ -259,16 +261,6 @@
             <div :if={@attendance_editor == row.booking.id && attendance} class="schedule-person-tools">
               <div id={"attendance-editor-#{row.booking.id}"}
                 class="schedule-participant-attendance" phx-mounted={Phoenix.LiveView.JS.focus_first()}>
-                <form :if={attendance == :correct} id={"group-correct-attendance-#{row.booking.id}"}
-                  phx-submit="correct-attendance" phx-target={@myself} class="work-stack">
-                  <input type="hidden" name="booking" value={row.booking.id} />
-                  <input type="hidden" name="revision" value={row.booking.revision} />
-                  <.field id={"session-#{row.booking.id}-attendance"} name="attendance" label={gettext("Явка")} type="select"
-                    value={if(row.booking.attendance == :arrived, do: :arrived, else: :waiting)}
-                    options={[{gettext("Явка подтверждена"), :arrived}, {gettext("Явка не подтверждена"), :waiting}]} />
-                  <.field name="reason" label={gettext("Причина исправления")} maxlength="125" required />
-                  <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
-                </form>
                 <form :if={attendance == :mark} id={"group-attendance-#{row.booking.id}"}
                   phx-submit="attendance" phx-target={@myself} class="admin-actions">
                   <input type="hidden" name="booking" value={row.booking.id} />

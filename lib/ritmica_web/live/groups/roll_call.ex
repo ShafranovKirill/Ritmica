@@ -33,20 +33,17 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
     end
   end
 
-  def record("close-attendance", _, %{assigns: %{data: data, actor: actor}} = socket) do
-    attendance_feedback(
-      socket,
-      Ritmica.Scheduling.close_attendance(actor, data.org.id, data.details.session.id),
-      gettext("Ведомость закрыта.")
-    )
-  end
-
   def record(
         "correct-attendance",
-        %{"booking" => booking, "revision" => revision, "attendance" => raw, "reason" => reason},
+        %{"booking" => booking, "revision" => revision, "attendance" => raw},
         %{assigns: %{data: data, actor: actor}} = socket
       ) do
-    attendance = %{"waiting" => :waiting, "arrived" => :arrived}[raw]
+    {attendance, reason} =
+      case raw do
+        "absent" -> {:absent, "Не пришёл"}
+        "arrived" -> {:arrived, "Пришёл"}
+        _ -> {nil, nil}
+      end
 
     attendance_feedback(
       socket,
@@ -61,6 +58,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
       ),
       gettext("Отметка явки исправлена.")
     )
+    |> Phoenix.LiveView.push_event("attendance:focus", %{id: "participant-menu-#{id(booking)}"})
   end
 
   def record(_, _, socket), do: socket

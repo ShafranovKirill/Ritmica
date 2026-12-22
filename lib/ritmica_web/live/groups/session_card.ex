@@ -84,7 +84,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
       socket = command(event, params, socket)
 
       if socket.assigns.drawer_base &&
-           event in ~w(save-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance close-attendance participant-cancel cancel-confirm) do
+           event in ~w(save-schedule replace-trainer public-booking-mode participant-book participant-create-and-book attendance correct-attendance participant-cancel cancel-confirm) do
         send(self(), :schedule_record_changed)
       end
 
@@ -172,7 +172,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     if Permissions.available?(data.org, :attendance) && !booking.payment_hold &&
          !session.cancelled_at && !data.details.closing? do
       cond do
-        session.attendance_closed_at && manager?(data.org) &&
+        data.kind == :group && !DateTime.before?(DateTime.utc_now(), session.ends_at) &&
+          manager?(data.org) &&
             booking.status in [:confirmed, :completed] ->
           :correct
 
@@ -465,7 +466,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     do: __MODULE__.ParticipantBooking.book_selected(event, params, socket)
 
   defp command(event, params, socket)
-       when event in ~w(attendance close-attendance correct-attendance),
+       when event in ~w(attendance correct-attendance),
        do: __MODULE__.RollCall.record(event, params, socket)
 
   defp command("participant-cancel", %{"id" => raw, "revision" => revision}, socket) do

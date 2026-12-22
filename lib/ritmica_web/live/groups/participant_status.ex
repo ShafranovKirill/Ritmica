@@ -8,20 +8,20 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus do
 
   def attendance_label(booking, session), do: label(attendance_status(booking, session))
 
-  def attendance_status(
-        %{status: :completed, attendance: attendance, attendance_changed_at: changed},
-        %{attendance_closed_at: closed}
-      )
-      when not is_nil(closed) and not is_nil(changed) do
-    case {DateTime.compare(changed, closed), attendance} do
-      {:lt, _} -> :arrived
-      {_, :waiting} -> :attendance_unconfirmed
-      _ -> attendance
+  def attendance_status(booking, session, kind \\ :group) do
+    cond do
+      kind == :group and is_nil(session.cancelled_at) and not booking.payment_hold and
+        booking.status in [:confirmed, :completed] and
+          not DateTime.before?(DateTime.utc_now(), session.ends_at) ->
+        Ritmica.Scheduling.group_attendance(booking, session)
+
+      booking.status == :completed ->
+        :arrived
+
+      true ->
+        status(booking)
     end
   end
-
-  def attendance_status(%{status: :completed}, _session), do: :arrived
-  def attendance_status(booking, _session), do: status(booking)
 
   def label(:waiting), do: gettext("Ожидается")
   def label(:acknowledged), do: gettext("Подтвердил")
@@ -29,7 +29,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus do
   def label(:completed), do: gettext("Завершён")
   def label(:cancelled), do: gettext("Отменён")
   def label(:no_show), do: gettext("Неявка")
-  def label(:attendance_unconfirmed), do: gettext("Явка не подтверждена")
+  def label(:absent), do: gettext("Не пришёл")
   def label(:payment_hold), do: gettext("Ожидает оплаты")
   def label(:rescheduled), do: gettext("Перенесён")
 

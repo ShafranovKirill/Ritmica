@@ -487,24 +487,36 @@ defmodule Ritmica.GroupsWorkplaceTest do
              "Не оплачено"
            )
 
-    changed = DateTime.utc_now()
+    for item <- [session, Repo.get!(Booking, paid), Repo.get!(Booking, partial)] do
+      Repo.update!(
+        Ecto.Changeset.change(item,
+          starts_at: DateTime.add(item.starts_at, -10, :day),
+          ends_at: DateTime.add(item.ends_at, -10, :day)
+        )
+      )
+    end
 
-    Repo.update!(
-      Ecto.Changeset.change(session, attendance_closed_at: changed, attendance_capacity: 4)
-    )
+    path = String.replace(path, to_string(s.day), to_string(Date.add(s.day, -10)))
 
     {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#group-participant-#{paid} [data-status=arrived]", "Пришёл")
 
-    Repo.update!(
-      Ecto.Changeset.change(Repo.get!(Booking, paid),
-        attendance_changed_at: DateTime.add(changed, 1, :second),
-        attendance: :waiting
-      )
-    )
+    refute has_element?(view, "#group-close-attendance")
+    assert render(view) =~ "Занятие прошло"
 
-    {:ok, view, _} = live(conn, path)
-    assert has_element?(view, "#group-participant-#{paid} [data-status=attendance_unconfirmed]")
+    for id <- [partial, paid] do
+      action = "#group-participant-#{id} [phx-value-attendance]"
+      assert has_element?(view, "#group-participant-#{id} [data-status=arrived]", "Пришёл")
+      assert has_element?(view, action, "Не пришёл")
+      render_click(element(view, action))
+      assert has_element?(view, "#group-participant-#{id} [data-status=absent]", "Не пришёл")
+      assert has_element?(view, action, "Пришёл")
+      render_click(element(view, action))
+      assert has_element?(view, "#group-participant-#{id} [data-status=arrived]")
+    end
+
+    assert Repo.get!(Booking, partial).status == :confirmed
+    assert Repo.get!(Booking, paid).status == :completed
 
     desk = account("Reception")
     grant(s.owner, s.org, desk, :reception, [s.branch])

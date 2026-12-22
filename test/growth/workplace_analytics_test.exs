@@ -191,7 +191,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
              utilization.occupied_minutes
   end
 
-  test "closed group capacity is weighted once and includes a closed empty group" do
+  test "finished groups count automatically and retain historical capacity snapshots" do
     s = studio("analytics-groups")
     activate(s, [:group_classes])
     trainer = performer(s)
@@ -213,20 +213,19 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
       update(session, shift_days(session, -10))
     end
 
-    # Closing is an explicit operation, including for groups with no participants.
-    for session <- [small, large] do
-      assert {:ok, closed} = AttendanceSheet.close(s.owner.id, s.org.id, session.id)
-      assert closed.attendance_capacity == session.capacity
-      assert {:ok, ^closed} = AttendanceSheet.close(s.owner.id, s.org.id, session.id)
-    end
+    # Old snapshots must still take precedence over current capacity.
+    update(Repo.get!(Session, small.id),
+      capacity: 12,
+      attendance_capacity: small.capacity,
+      attendance_closed_at: DateTime.utc_now()
+    )
 
-    update(Repo.get!(Session, small.id), capacity: 12)
     s = %{s | day: old_day}
     opts = %{detail: :groups, trainer: trainer.id}
     assert {:ok, %{groups: group}} = read(s, {:branch, s.branch.id}, opts)
-    assert %{visits: 20, seats: 30, closed: 2, completed: 4} = group.summary
-    assert Decimal.round(Decimal.mult(Reports.ratio(20, 30), 100), 1) == Decimal.new("66.7")
-    assert Enum.find(group.detail.rows, &(&1.id == open.id)).seats == nil
+    assert %{visits: 20, seats: 60, completed: 4} = group.summary
+    assert Decimal.round(Decimal.mult(Reports.ratio(20, 60), 100), 1) == Decimal.new("33.3")
+    assert Enum.find(group.detail.rows, &(&1.id == open.id)).seats == 20
 
     assert {:ok, %{rows: [%{visits: %{completed: 20}}]}} =
              Staff.read(s.owner.id, s.org.id, :all, old_day, old_day, trainer.id)
@@ -234,12 +233,9 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
     assert {:error, :not_found} =
              read(s, {:branch, s.branch.id}, %{opts | trainer: trainer.id + 1_000_000})
 
-    assert {:ok, _} = AttendanceSheet.close(s.owner.id, s.org.id, empty.id)
-
-    assert {:ok, %{groups: %{summary: %{visits: 20, seats: 40, closed: 3}}}} =
-             read(s, {:branch, s.branch.id}, opts)
-
     [attendee | _] = small_rows
+    attendee = update(attendee, attendance: :waiting, status: :confirmed)
+    assert {:ok, %{groups: %{summary: %{visits: 20}}}} = read(s, {:branch, s.branch.id}, opts)
 
     assert {:ok, _} =
              AttendanceSheet.correct(
@@ -248,19 +244,55 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                small.id,
                attendee.id,
                attendee.revision,
-               :waiting,
+               :absent,
                "Ошибочная отметка"
              )
 
     event = Repo.get_by!(Event, booking_id: attendee.id, kind: :attendance_changed)
     assert event.reason == "Ошибочная отметка"
 
-    assert {:ok, %{groups: %{summary: %{visits: 19, seats: 40}}}} =
+    assert {:ok, %{groups: %{summary: %{visits: 19, seats: 60}}}} =
              read(s, {:branch, s.branch.id}, opts)
 
     other_admin = account("Another branch admin")
     grant(s.owner, s.org, other_admin, :admin, [add_branch(s)])
-    assert {:error, :not_found} = AttendanceSheet.close(other_admin.id, s.org.id, open.id)
+    corrected = Repo.reload!(attendee)
+    assert corrected.revision > attendee.revision
+
+    assert {:error, :not_found} =
+             AttendanceSheet.correct(
+               other_admin.id,
+               s.org.id,
+               small.id,
+               attendee.id,
+               corrected.revision,
+               :arrived,
+               "Пришёл"
+             )
+
+    assert {:error, :stale_selection} =
+             AttendanceSheet.correct(
+               s.owner.id,
+               s.org.id,
+               small.id,
+               attendee.id,
+               attendee.revision,
+               :arrived,
+               "Пришёл"
+             )
+
+    assert {:ok, _} =
+             AttendanceSheet.correct(
+               s.owner.id,
+               s.org.id,
+               small.id,
+               attendee.id,
+               corrected.revision,
+               :arrived,
+               "Пришёл"
+             )
+
+    assert {:ok, %{groups: %{summary: %{visits: 20}}}} = read(s, {:branch, s.branch.id}, opts)
   end
 
   test "returning customers are deduplicated across branches and names are permission scoped" do

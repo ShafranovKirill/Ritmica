@@ -16,8 +16,22 @@ defmodule Ritmica.VisitFacts do
   end
 
   def attended(query) do
+    finished_groups =
+      from(s in Session,
+        join: series in Ritmica.Scheduling.Series,
+        on: series.id == s.series_id,
+        where:
+          series.kind == :group and is_nil(s.cancelled_at) and s.ends_at <= ^DateTime.utc_now(),
+        select: s.id
+      )
+
     from(b in counted(query),
-      where: b.attendance == :arrived and b.status in [:confirmed, :completed]
+      where:
+        b.status in [:confirmed, :completed] and
+          (b.attendance == :arrived or
+             (b.session_id in subquery(finished_groups) and
+                (b.attendance != :waiting or is_nil(b.attendance_changed_at) or
+                   b.attendance_changed_at < b.ends_at)))
     )
   end
 

@@ -521,7 +521,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <p>
       {summary.visits} {gettext("из")} {summary.seats} {gettext("мест,")} {percent(
         Reports.ratio(summary.visits, summary.seats)
-      )}{gettext(". Ведомости закрыты для")} {summary.closed} {gettext("из")} {summary.completed} {gettext("занятий.")}
+      )}. {gettext("Занятий за период")} — {summary.completed}.
     </p>
     <p :if={groups.detail.rows == []} class="work-empty">{gettext("Завершённых занятий за этот период нет.")}</p>
     <div

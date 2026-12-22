@@ -1,34 +1,23 @@
 defmodule Ritmica.Scheduling.AttendanceSheet do
-  @moduledoc "Closing a group attendance sheet and auditing subsequent corrections."
+  @moduledoc "Attendance corrections for finished group sessions."
   import Ecto.Query
   import Ecto.Changeset, only: [change: 2]
 
-  alias Ritmica.{Access, Audit, Permissions, Repo}
-  alias Ritmica.Scheduling.{Booking, Event, Session}
+  alias Ritmica.{Access, Permissions, Repo}
+  alias Ritmica.Scheduling.{Booking, Event, Series, Session}
 
-  def close(actor, org, id) do
-    Access.run_in_block(
-      actor,
-      org,
-      :attendance,
-      :group_classes,
-      fn member ->
-        with :ok <- Permissions.staff_manager(member),
-             {:ok, _} <- Ritmica.Scheduling.SeriesCommands.note_target(member, :session, id),
-             [session] <- Session.lock_many(org, [id]) do
-          close_session(session, actor)
-        else
-          [] -> {:error, :not_found}
-          error -> error
-        end
-      end,
-      "FOR NO KEY UPDATE"
-    )
+  # Before the end, waiting is a pending RSVP. Only an explicit correction
+  # recorded after the session can mark an absence (including legacy sheets).
+  def result(booking, session) do
+    if booking.attendance == :waiting && booking.attendance_changed_at &&
+         not DateTime.before?(booking.attendance_changed_at, session.ends_at),
+       do: :absent,
+       else: :arrived
   end
 
   def correct(actor, org, session_id, booking_id, revision, attendance, reason)
       when is_integer(booking_id) and is_integer(revision) and
-             attendance in [:waiting, :arrived] and is_binary(reason) and byte_size(reason) <= 500 do
+             attendance in [:absent, :arrived] and is_binary(reason) and byte_size(reason) <= 500 do
     Access.run_in_block(
       actor,
       org,
@@ -41,11 +30,11 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
              true <- reason != "",
              {:ok, _} <-
                Ritmica.Scheduling.SeriesCommands.note_target(member, :session, session_id),
-             [%{cancelled_at: nil, attendance_closed_at: closed}] when not is_nil(closed) <-
-               Session.lock_many(org, [session_id]),
+             [%{cancelled_at: nil} = session] <- Session.lock_many(org, [session_id]),
+             :ok <- finished_group(session),
              {:ok, booking} <- locked_booking(org, session_id, booking_id),
              true <- booking.revision == revision do
-          update_attendance(booking, actor, attendance, reason)
+          update_attendance(booking, actor, attendance, reason, result(booking, session))
         else
           false -> {:error, :stale_selection}
           [_] -> {:error, :invalid_transition}
@@ -70,14 +59,24 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
     |> Access.found()
   end
 
-  defp update_attendance(%{attendance: attendance} = booking, _, attendance, _),
-    do: {:ok, booking}
+  defp finished_group(session) do
+    if not DateTime.before?(DateTime.utc_now(), session.ends_at) and
+         Repo.exists?(from(s in Series, where: s.id == ^session.series_id and s.kind == :group)) and
+         not Ritmica.ShiftCancellations.Closing.session_closing?(session.id),
+       do: :ok,
+       else: {:error, :invalid_transition}
+  end
 
-  defp update_attendance(booking, actor, attendance, reason) do
+  defp update_attendance(booking, _, attendance, _, previous)
+       when attendance == previous,
+       do: {:ok, booking}
+
+  defp update_attendance(booking, actor, attendance, reason, previous) do
     with {:ok, saved} <-
            Repo.update(
              change(booking,
-               attendance: attendance,
+               revision: booking.revision + 1,
+               attendance: if(attendance == :absent, do: :waiting, else: :arrived),
                attendance_actor_id: actor,
                attendance_changed_at: DateTime.utc_now()
              )
@@ -87,37 +86,13 @@ defmodule Ritmica.Scheduling.AttendanceSheet do
              saved,
              actor,
              :attendance_changed,
-             %{"previous" => to_string(booking.attendance), "current" => to_string(attendance)},
+             %{
+               "previous" => to_string(previous),
+               "current" => to_string(attendance)
+             },
              reason
            ) do
       {:ok, saved}
-    end
-  end
-
-  defp close_session(%{attendance_closed_at: at} = session, _) when not is_nil(at),
-    do: {:ok, session}
-
-  defp close_session(session, actor) do
-    now = DateTime.utc_now()
-
-    if is_nil(session.cancelled_at) and not DateTime.before?(now, session.ends_at) and
-         session.capacity > 0 and
-         not Ritmica.ShiftCancellations.Closing.session_closing?(session.id) do
-      with {:ok, saved} <-
-             Repo.update(
-               change(session, attendance_closed_at: now, attendance_capacity: session.capacity)
-             ),
-           {:ok, _} <-
-             Audit.record(
-               actor,
-               session.organization_id,
-               "class_session.attendance_closed",
-               session.id
-             ) do
-        {:ok, saved}
-      end
-    else
-      {:error, :invalid_transition}
     end
   end
 end
