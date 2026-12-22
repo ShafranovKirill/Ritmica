@@ -219,7 +219,7 @@ defmodule Ritmica.Scheduling.AttendanceCorrection do
         if not Ritmica.ShiftCancellations.Closing.session_closing?(id) and
              seat_available?(session, booking.customer_id, booking.seats) do
           {:ok, [status: :confirmed, attendance: :arrived],
-           [Repo.get!(Occupancy, session.occupancy_id)]}
+           [Occupancy.unchanged(session.occupancy_id)]}
         else
           {:error, :unavailable}
         end

@@ -109,22 +109,30 @@ defmodule Ritmica.Scheduling.BookingReservations do
   def convert(actor, org, branch, id, key, customer, request) do
     edit(actor, org, branch, id, key, "convert_reservation", {customer, request}, fn row,
                                                                                      member ->
-      with true <- request.branch_id == branch,
-           {:ok, _} <- BookingScope.lock_resources(member, org, [request], row),
-           {:ok, locked} <- lock_active(id),
-           :ok <- release(locked),
-           request = Map.put_new(request, :space_id, locked.space_id),
-           {:ok, [booking_id]} <- BookingEditor.create(actor, org, key, customer, [request]),
-           {:ok, _} <-
-             Repo.update(Ecto.Changeset.change(locked, converted_booking_id: booking_id)) do
-        {:ok, [booking_id]}
-      else
-        false -> {:error, :invalid_input}
-        error -> error
-      end
+      Projection.batch(fn ->
+        with true <- request.branch_id == branch,
+             {:ok, _} <- BookingScope.lock_resources(member, org, [request], row),
+             {:ok, locked} <- lock_active(id),
+             :ok <- release(locked),
+             request = Map.put_new(request, :space_id, locked.space_id),
+             {:ok, [booking_id]} <- BookingEditor.create(actor, org, key, customer, [request]),
+             {:ok, _} <-
+               Repo.update(Ecto.Changeset.change(locked, converted_booking_id: booking_id)) do
+          {:ok, [booking_id]}
+        else
+          false -> {:error, :invalid_input}
+          error -> error
+        end
+      end)
     end)
   end
 
+  @doc """
+  Release an active, authorized reservation once. Replays return its ID.
+  A missing or converted reservation cannot release another occupancy.
+  """
+  @spec cancel(pos_integer(), pos_integer(), pos_integer(), pos_integer(), String.t()) ::
+          {:ok, [pos_integer()]} | {:error, term()}
   def cancel(actor, org, branch, id, key) do
     edit(actor, org, branch, id, key, "cancel_reservation", nil, fn row, member ->
       with {:ok, _} <- BookingScope.lock_resources(member, org, [], row),

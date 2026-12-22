@@ -7,7 +7,7 @@ defmodule Ritmica.Scheduling.Projection do
   import Ecto.Query
 
   alias Ritmica.{OrganizationStorage, Repo}
-  alias Ritmica.Scheduling.{Calendar, Scope}
+  alias Ritmica.Scheduling.{AvailabilityScope, Calendar, Scope}
 
   schema "availability_days" do
     field(:organization_id, :id)
@@ -15,6 +15,9 @@ defmodule Ritmica.Scheduling.Projection do
     field(:performer_id, :id)
     field(:day, :date)
     field(:revision, :integer, default: 1)
+    field(:generation, Ecto.UUID)
+    field(:built_revision, :integer)
+    field(:pending_since, :utc_datetime_usec)
     field(:projected_revision, :integer)
     field(:intervals, {:array, :map})
   end
@@ -184,16 +187,111 @@ defmodule Ritmica.Scheduling.Projection do
     end
   end
 
-  def invalidate_branch(branch) do
-    query =
-      from(p in __MODULE__,
-        where: p.organization_id == ^branch.organization_id and p.branch_id == ^branch.id
-      )
+  @doc "Register before taking a calculation snapshot. Existing ready days stay untouched."
+  @spec register_day(pos_integer(), pos_integer(), pos_integer(), Date.t()) ::
+          {:ok, :registered} | {:error, term()}
+  def register_day(org, branch, performer, %Date{} = day) do
+    OrganizationStorage.run(org, fn ->
+      with {:ok, location} <- Scope.branch(:system, org, branch, :read),
+           [_] <- Scope.lock_performers(org, [performer], :read),
+           true <- Scope.assigned?(location, performer) do
+        AvailabilityScope.ensure(org, branch, performer)
+        registration_lock([{org, performer}], :register)
 
-    bump(query, prefix: Ecto.get_meta(branch, :prefix))
+        row = %{
+          organization_id: org,
+          branch_id: branch,
+          performer_id: performer,
+          day: day,
+          generation: Ecto.UUID.generate(),
+          pending_since: DateTime.utc_now()
+        }
+
+        upgrade =
+          from(p in __MODULE__,
+            where:
+              is_nil(p.generation) or
+                (is_nil(p.pending_since) and is_nil(p.built_revision)),
+            update: [
+              set: [
+                generation: fragment("COALESCE(?, EXCLUDED.generation)", p.generation),
+                pending_since: fragment("COALESCE(?, EXCLUDED.pending_since)", p.pending_since)
+              ]
+            ]
+          )
+
+        case Repo.insert_all(__MODULE__, [row],
+               on_conflict: upgrade,
+               conflict_target: [:organization_id, :branch_id, :performer_id, :day]
+             ) do
+          {1, _} -> AvailabilityScope.signal(org, branch)
+          _ -> :ok
+        end
+
+        {:ok, :registered}
+      else
+        _ -> {:error, :not_found}
+      end
+    end)
   end
 
-  def invalidate_rules(rules) do
+  # Releases (including payment expiry) need not hold a performer row lock.
+  # Shared writers never block each other. Registration takes one exclusive key.
+  defp registration_lock(ids, mode) do
+    fun = if mode == :register, do: "pg_advisory_xact_lock", else: "pg_advisory_xact_lock_shared"
+
+    Repo.query!(
+      "SELECT #{fun}(hashtextextended(id,0)) FROM unnest($1::text[]) AS id",
+      [for({org, person} <- Enum.uniq(ids), do: "availability:#{org}:#{person}")]
+    )
+  end
+
+  def invalidate_branch(branch) do
+    opts = [prefix: Ecto.get_meta(branch, :prefix) || Repo.organization_prefix()]
+    AvailabilityScope.change(branch.organization_id, branch.id, nil, opts)
+    # Only the classic reader still trusts projected_revision without a parent version.
+    {:ok, current} = Scope.branch(:system, branch.organization_id, branch.id, :read, opts)
+
+    if is_nil(current.schedule_mode) do
+      bump(
+        from(p in __MODULE__,
+          where:
+            p.organization_id == ^branch.organization_id and
+              p.branch_id == ^branch.id
+        ),
+        opts,
+        false
+      )
+    end
+
+    AvailabilityScope.signal(branch.organization_id, branch.id)
+  end
+
+  def invalidate_rules(rules, mode \\ nil) do
+    # Recurrences also cover days that have not yet been registered.
+    pairs =
+      rules
+      |> Enum.filter(&is_nil(&1.day))
+      |> Enum.map(&{&1.organization_id, &1.branch_id, &1.performer_id})
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    Enum.each(pairs, fn {org, branch, person} -> AvailabilityScope.change(org, branch, person) end)
+
+    # Classic readers only understand D. Configured calendars compare R instead.
+    dated = if mode, do: Enum.reject(rules, &is_nil(&1.day)), else: rules
+    :ok = bump_rules(dated)
+
+    for {org, branch} <- Enum.uniq(Enum.map(pairs, fn {o, b, _} -> {o, b} end)) do
+      AvailabilityScope.signal(org, branch)
+    end
+
+    :ok
+  end
+
+  defp bump_rules([]), do: :ok
+
+  defp bump_rules(rules) do
     filter =
       Enum.reduce(rules, dynamic(false), fn rule, acc ->
         dates =
@@ -213,24 +311,72 @@ defmodule Ritmica.Scheduling.Projection do
         dynamic(
           [p],
           ^acc or
-            (p.branch_id == ^rule.branch_id and p.performer_id == ^rule.performer_id and ^dates)
+            (p.organization_id == ^rule.organization_id and p.branch_id == ^rule.branch_id and
+               p.performer_id == ^rule.performer_id and ^dates)
         )
       end)
 
     bump(from(p in __MODULE__, where: ^filter))
   end
 
-  def invalidate_spans([]), do: :ok
+  def invalidate_windows(windows), do: invalidate_physical(windows, true)
+
+  # Nested commands run synchronously in the same routed transaction. Flush the
+  # union before returning success and discard it on errors or rollback.
+  @batch {__MODULE__, :spans}
+  def batch(fun) do
+    if Process.get(@batch) do
+      fun.()
+    else
+      Process.put(@batch, [])
+
+      try do
+        result = fun.()
+
+        if result == :ok or match?({:ok, _}, result) do
+          :ok = flush(Process.get(@batch) |> Enum.reverse() |> List.flatten())
+        end
+
+        result
+      after
+        Process.delete(@batch)
+      end
+    end
+  end
 
   def invalidate_spans(spans) do
+    case Process.get(@batch) do
+      nil ->
+        flush(spans)
+
+      pending ->
+        Process.put(@batch, [spans | pending])
+        :ok
+    end
+  end
+
+  defp flush(spans) do
+    {journal, physical} = Enum.split_with(spans, &Map.get(&1, :journal_only, false))
+    :ok = Ritmica.Scheduling.JournalChanges.notify(journal, :status)
+    invalidate_physical(physical, false)
+  end
+
+  defp invalidate_physical([], _), do: :ok
+
+  defp invalidate_physical(spans, local?) do
+    registration_lock(Enum.map(spans, &{&1.organization_id, &1.performer_id}), :write)
+
     filter =
       Enum.reduce(spans, dynamic(false), fn span, acc ->
         %{organization_id: org, performer_id: performer, starts_at: from, ends_at: to} = span
 
+        location =
+          if local?, do: dynamic([p], p.branch_id == ^span.branch_id), else: dynamic(true)
+
         dynamic(
           [p, b],
           ^acc or
-            (p.organization_id == ^org and p.performer_id == ^performer and
+            (^location and p.organization_id == ^org and p.performer_id == ^performer and
                p.day >=
                  fragment(
                    "timezone(?, ? AT TIME ZONE 'UTC')::date",
@@ -258,7 +404,7 @@ defmodule Ritmica.Scheduling.Projection do
     end
   end
 
-  defp bump(query, opts \\ []) do
+  defp bump(query, opts \\ [], signal? \\ true) do
     # Stable row order across bookings spanning multiple sessions, days or branches.
     ids =
       Repo.all(
@@ -266,14 +412,30 @@ defmodule Ritmica.Scheduling.Projection do
         opts
       )
 
-    {_, rows} =
-      Repo.update_all(
-        from(p in __MODULE__, where: p.id in ^ids, select: p),
-        [inc: [revision: 1]],
-        opts
-      )
+    if ids != [] do
+      now = DateTime.utc_now()
 
-    Enum.each(rows, &enqueue/1)
+      {_, rows} =
+        Repo.update_all(
+          from(p in __MODULE__,
+            where: p.id in ^ids,
+            update: [
+              inc: [revision: 1],
+              set: [
+                generation: fragment("COALESCE(?, gen_random_uuid())", p.generation),
+                pending_since: coalesce(p.pending_since, ^now)
+              ]
+            ],
+            select: {p.organization_id, p.branch_id}
+          ),
+          [],
+          opts
+        )
+
+      if signal?,
+        do: Enum.each(Enum.sort(Enum.uniq(rows)), fn {o, b} -> AvailabilityScope.signal(o, b) end)
+    end
+
     :ok
   end
 

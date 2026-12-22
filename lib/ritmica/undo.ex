@@ -124,7 +124,7 @@ defmodule Ritmica.Undo do
 
   defp compensate(receipt) do
     case UndoProfile.compensate(receipt) do
-      {:ok, {:time_zone_changed, branch}} ->
+      {:ok, {:calendar_changed, branch}} ->
         Ritmica.Scheduling.invalidate_branch(branch)
         {:ok, branch}
 

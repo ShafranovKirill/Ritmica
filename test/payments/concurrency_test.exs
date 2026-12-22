@@ -489,8 +489,10 @@ defmodule Ritmica.PaymentsConcurrencyTest do
     Repo.delete_all(
       from(j in Oban.Job,
         where:
-          (j.worker == "Ritmica.Payments.Worker" and fragment("?->>'kind' = 'visit'", j.args) and
-             fragment("(?->>'id')::bigint", j.args) in subquery(visit_ids)) or
+          (j.queue == "availability" and
+             fragment("?->>'organization_id'", j.args) == ^to_string(org)) or
+            (j.worker == "Ritmica.Payments.Worker" and fragment("?->>'kind' = 'visit'", j.args) and
+               fragment("(?->>'id')::bigint", j.args) in subquery(visit_ids)) or
             (j.worker == "Ritmica.Scheduling.Projection" and
                fragment("(?->>'id')::bigint", j.args) in subquery(projections))
       )
@@ -498,7 +500,7 @@ defmodule Ritmica.PaymentsConcurrencyTest do
 
     tables =
       ~w(cash_entries payment_receipts booking_events payment_refunds payment_decisions payment_shares pass_entries pass_visits visit_passes
-      payment_attempts booking_commands bookings performer_occupancies availability_days benefit_types
+      payment_attempts booking_commands bookings performer_occupancies availability_days availability_scopes benefit_types
       schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events
       invitation_branches membership_branches invitations memberships branches)
 

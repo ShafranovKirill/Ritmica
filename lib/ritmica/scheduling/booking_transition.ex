@@ -198,7 +198,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
 
   def released_span(%Booking{session_id: id}, status, context)
       when status in [:cancelled, :no_show],
-      do: Repo.get!(Occupancy, context.sessions[id].occupancy_id)
+      do: Occupancy.unchanged(context.sessions[id].occupancy_id)
 
   def released_span(_, _, _), do: nil
 end

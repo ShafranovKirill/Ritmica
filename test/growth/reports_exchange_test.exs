@@ -170,8 +170,15 @@ defmodule Ritmica.ReportsExchangeTest do
         ["no"]
       ])
 
+    alias Ritmica.Scheduling.Projection
+    assert {:ok, :registered} = Projection.register_day(s.org.id, s.branch.id, p.id, s.day)
+    day = Repo.get_by!(Projection, organization_id: s.org.id, performer_id: p.id, day: s.day)
     assert {:ok, id} = DataExchange.import_file(admin.id, s.org.id, s.branch.id, :bookings, file)
     assert :ok = DataExchange.process(s.org.id, id)
+    assert Repo.reload!(day).revision == day.revision + 1
+    assert :ok = DataExchange.process(s.org.id, id)
+
+    assert Repo.reload!(day).revision == day.revision + 1
 
     assert {:ok, %{"rows" => %{"2" => %{"id" => booking_id}, "3" => %{"error" => "invalid_id"}}}} =
              DataExchange.import_result(admin.id, s.org.id, id)

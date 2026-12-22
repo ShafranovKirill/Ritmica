@@ -132,7 +132,7 @@ defmodule Ritmica.Organizations.BranchSetup do
                Spaces.put_settings(actor, branch, space_drafts(attrs))
              end),
            :ok <- update_profile_path(actor, branch, attrs, prefix),
-           :ok <- invalidate_branch_zone(changeset, branch),
+           :ok <- invalidate_calendar(changeset, branch),
            {:ok, _} <-
              Audit.record(actor, organization_id, "branch.updated", branch.id, nil, nil,
                prefix: prefix
@@ -195,8 +195,8 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp branch_profile(membership, _),
     do: from(b in Directory.scoped_branches(membership), where: false)
 
-  defp invalidate_branch_zone(changeset, branch) do
-    if Ecto.Changeset.changed?(changeset, :time_zone),
+  defp invalidate_calendar(changeset, branch) do
+    if Enum.any?([:time_zone, :opening_hours], &Ecto.Changeset.changed?(changeset, &1)),
       do: Ritmica.Scheduling.invalidate_branch(branch),
       else: :ok
   end

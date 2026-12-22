@@ -83,8 +83,16 @@ defmodule Ritmica.Catalog.SpacesConcurrencyTest do
   defp clean_up(operator, studio, actor) do
     org = studio.org.id
 
+    Repo.delete_all(
+      from(j in Oban.Job,
+        where:
+          j.queue == "availability" and
+            fragment("?->>'organization_id'", j.args) == ^to_string(org)
+      )
+    )
+
     for table <-
-          ~w(booking_events booking_commands bookings performer_occupancies availability_days schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(booking_events booking_commands bookings performer_occupancies availability_days availability_scopes schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^org))
     end
 

@@ -179,8 +179,8 @@ defmodule Ritmica.Organizations.UndoProfile do
 
     with :ok <- restore_branch_path(branch, before["path"], after_data["path"]),
          {:ok, restored} <- branch |> Branch.changeset(changes) |> Repo.update() do
-      if branch.time_zone != restored.time_zone,
-        do: {:ok, {:time_zone_changed, restored}},
+      if branch.time_zone != restored.time_zone or branch.opening_hours != restored.opening_hours,
+        do: {:ok, {:calendar_changed, restored}},
         else: {:ok, restored}
     end
   end

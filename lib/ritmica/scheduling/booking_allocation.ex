@@ -160,7 +160,7 @@ defmodule Ritmica.Scheduling.BookingAllocation do
          buffer_after_minutes: session.buffer_after_minutes,
          performer_id: nil,
          occupancy_id: nil,
-         occupancy: Repo.get!(Occupancy, session.occupancy_id)
+         occupancy: Occupancy.unchanged(session.occupancy_id)
        }}
     else
       {:error, :offer_changed} = error -> error

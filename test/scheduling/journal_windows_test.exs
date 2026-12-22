@@ -48,6 +48,16 @@ defmodule Ritmica.JournalWindowsTest do
       branch = s.branch.id
       start = moment(s, ~T[10:00:00])
 
+      assert {:ok, :registered} =
+               Scheduling.Projection.register_day(org, branch, person.id, s.day)
+
+      day =
+        Repo.get_by!(
+          Scheduling.Projection,
+          [organization_id: org, performer_id: person.id, day: s.day],
+          prefix: Ecto.get_meta(s.branch, :prefix)
+        )
+
       row = %{
         performer_id: person.id,
         kind: :exact,
@@ -60,11 +70,13 @@ defmodule Ritmica.JournalWindowsTest do
       assert {:ok, [%{conflict: nil}] = plan} = Windows.preview(actor, org, branch, [row])
       assert {:ok, [id]} = Windows.apply(actor, org, branch, [row], plan, "exact")
       assert {:ok, [^id]} = Windows.apply(actor, org, branch, [row], plan, "exact")
+      assert Repo.reload!(day).revision == day.revision + 1
 
       assert {:ok, %{slots: [%{starts_at: ^start}]}} =
                Scheduling.public_availability(s.org.slug, branch, s.service.id, s.day)
 
       assert {:ok, ^id} = Windows.remove(actor, org, branch, id, 1)
+      assert Repo.reload!(day).revision == day.revision + 2
 
       assert {:ok, %{slots: []}} =
                Scheduling.public_availability(s.org.slug, branch, s.service.id, s.day)

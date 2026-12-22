@@ -354,6 +354,18 @@ defmodule Ritmica.Scheduling do
   defdelegate online_hours(branch, performer, day), to: Ritmica.Scheduling.OnlineHours, as: :get
   defdelegate public_organization(slug), to: Ritmica.Scheduling.Scope
 
+  @doc "Initialize the immutable schedule mode version during trusted company setup."
+  @spec initialize_schedule(pos_integer()) :: {:ok, :initialized} | {:error, term()}
+  def initialize_schedule(org) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      Ritmica.Repo.insert_all(Ritmica.Scheduling.AvailabilityScope, [%{organization_id: org}],
+        on_conflict: :nothing
+      )
+
+      {:ok, :initialized}
+    end)
+  end
+
   defdelegate invalidate_branch(branch), to: Ritmica.Scheduling.Projection
 
   defdelegate setup_step(org, mode), to: Ritmica.Scheduling.WorkSchedule

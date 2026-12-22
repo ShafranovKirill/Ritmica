@@ -678,6 +678,153 @@ defmodule Ritmica.SchedulingConcurrencyTest do
              end)
   end
 
+  test "registration and booking serialize in both commit orders" do
+    for first <- [:register, :book] do
+      s = setup_studio!("registration-#{first}")
+
+      p =
+        unboxed(fn ->
+          p = performer(s)
+          shift(s, p)
+          p
+        end)
+
+      register = fn -> Projection.register_day(s.org.id, s.branch.id, p.id, s.day) end
+
+      book = fn ->
+        Bookings.book(s.owner.id, s.org.id, "first", s.customer.id, [
+          selection(s, moment(s, ~T[10:00:00]), p)
+        ])
+      end
+
+      {a, b} = if first == :register, do: {register, book}, else: {book, register}
+      parent = self()
+
+      writer =
+        Task.async(fn ->
+          unboxed(fn ->
+            Repo.transact(fn ->
+              assert {:ok, _} = a.()
+              send(parent, :locked)
+              assert_receive {:waiter, pid}, 5000
+
+              assert Enum.any?(1..200, fn _ ->
+                       if Repo.query!("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))", [pid]).rows ==
+                            [[true]] do
+                         true
+                       else
+                         Process.sleep(10)
+                         false
+                       end
+                     end)
+
+              {:ok, :done}
+            end)
+          end)
+        end)
+
+      assert_receive :locked, 5000
+
+      waiter =
+        Task.async(fn ->
+          unboxed(fn ->
+            %{rows: [[pid]]} = Repo.query!("SELECT pg_backend_pid()")
+            send(writer.pid, {:waiter, pid})
+            b.()
+          end)
+        end)
+
+      assert {:ok, :done} = Task.await(writer)
+      assert {:ok, _} = Task.await(waiter)
+
+      unboxed(fn ->
+        row = Repo.get_by!(Projection, organization_id: s.org.id, day: s.day)
+        assert row.pending_since && row.generation
+        assert row.revision == if(first == :register, do: 2, else: 1)
+        assert Repo.get_by!(Occupancy, organization_id: s.org.id).active
+
+        assert {:ok, %{slots: slots}} =
+                 Ritmica.Scheduling.availability(
+                   s.owner.id,
+                   s.org.id,
+                   s.branch.id,
+                   s.service.id,
+                   s.day
+                 )
+
+        refute Enum.any?(slots, &(&1.starts_at == moment(s, ~T[10:00:00])))
+      end)
+    end
+  end
+
+  test "rollback removes the registration, all parent versions and the queue signal" do
+    s = setup_studio!("registration-rollback")
+
+    unboxed(fn ->
+      p = performer(s)
+
+      assert {:error, :abort} =
+               Repo.transact(fn ->
+                 {:ok, _} = Projection.register_day(s.org.id, s.branch.id, p.id, s.day)
+                 {:error, :abort}
+               end)
+
+      refute Repo.exists?(from(d in Projection, where: d.organization_id == ^s.org.id))
+      refute Repo.exists?(from(a in "availability_scopes", where: a.organization_id == ^s.org.id))
+
+      refute Repo.exists?(
+               from(j in Oban.Job,
+                 where:
+                   j.queue == "availability" and
+                     fragment("?->>'organization_id'", j.args) == ^to_string(s.org.id)
+               )
+             )
+    end)
+  end
+
+  test "aborted booking rolls back the physical interval, day and queue signal" do
+    s = setup_studio!("booking-rollback")
+
+    unboxed(fn ->
+      p = performer(s)
+      shift(s, p)
+
+      row =
+        Repo.insert!(%Projection{
+          organization_id: s.org.id,
+          branch_id: s.branch.id,
+          performer_id: p.id,
+          day: s.day
+        })
+
+      jobs =
+        from(j in Oban.Job,
+          where:
+            j.queue == "availability" and
+              fragment("?->>'organization_id'", j.args) == ^to_string(s.org.id)
+        )
+
+      Repo.delete_all(jobs)
+
+      assert {:error, :abort} =
+               Repo.transact(fn ->
+                 assert {:ok, [_]} =
+                          Bookings.book(s.owner.id, s.org.id, "rollback", s.customer.id, [
+                            selection(s, moment(s, ~T[10:00:00]), p)
+                          ])
+
+                 assert Repo.reload!(row).revision == row.revision + 1
+                 assert Repo.exists?(jobs)
+                 {:error, :abort}
+               end)
+
+      assert Repo.reload!(row).revision == row.revision
+      refute Repo.reload!(row).pending_since
+      refute Repo.exists?(jobs)
+      refute Repo.exists?(from(o in Occupancy, where: o.organization_id == ^s.org.id))
+    end)
+  end
+
   test "opposite moves lock both locations, performers and registered days in stable order" do
     s = setup_studio!("opposite-moves")
 
@@ -883,6 +1030,14 @@ defmodule Ritmica.SchedulingConcurrencyTest do
       Repo.delete_all(from(row in schema, where: row.organization_id == ^organization_id))
     end
 
+    Repo.delete_all(
+      from(j in Oban.Job,
+        where:
+          j.queue == "availability" and
+            fragment("?->>'organization_id'", j.args) == ^to_string(organization_id)
+      )
+    )
+
     projections =
       from(p in Projection, where: p.organization_id == ^organization_id, select: p.id)
 
@@ -895,7 +1050,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     )
 
     for table <-
-          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days journal_windows schedule_rules customer_consents customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(notes booking_events booking_commands bookings class_sessions class_series performer_occupancies availability_days availability_scopes journal_windows schedule_rules customer_consents customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^s.org.id))
     end
 

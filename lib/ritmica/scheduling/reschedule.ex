@@ -27,6 +27,19 @@ defmodule Ritmica.Scheduling.Reschedule do
     end)
   end
 
+  @doc """
+  Move an authorized booking at the expected revision. The same key replays the
+  replacement ID. A stale revision or unavailable target leaves both days intact.
+  """
+  @spec staff_reschedule(
+          pos_integer(),
+          pos_integer(),
+          String.t(),
+          pos_integer(),
+          integer(),
+          map()
+        ) ::
+          {:ok, [pos_integer()]} | {:error, term()}
   def staff_reschedule(actor, org, key, booking_id, revision, request)
       when is_integer(revision) do
     Access.run_locked(actor, org, :reschedule, "FOR SHARE", fn member ->

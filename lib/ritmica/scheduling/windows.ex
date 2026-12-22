@@ -255,7 +255,7 @@ defmodule Ritmica.Scheduling.Windows do
       end
 
     with :ok <-
-           Projection.invalidate_spans(
+           Projection.invalidate_windows(
              rows ++ replaced ++ Enum.flat_map(checked, &List.wrap(&1.source))
            ),
          :ok <- audit(actor, branch, replaced, "journal_window.replaced"),
@@ -512,7 +512,7 @@ defmodule Ritmica.Scheduling.Windows do
              ),
            {1, _} <-
              Repo.delete_all(from(w in Window, where: w.id == ^id and w.revision == ^revision)),
-           :ok <- Projection.invalidate_spans([row]),
+           :ok <- Projection.invalidate_windows([row]),
            :ok <- audit(actor, branch, [row], "journal_window.removed") do
         {:ok, id}
       else

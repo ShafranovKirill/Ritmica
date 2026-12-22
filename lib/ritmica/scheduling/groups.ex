@@ -615,7 +615,7 @@ defmodule Ritmica.Scheduling.Groups do
              ),
            changes = Map.put(changes, :space_id, space_id),
            {:ok, updated} <- Repo.update(Ecto.Changeset.change(session, changes)),
-           :ok <- Ritmica.Scheduling.Projection.invalidate_spans([updated]),
+           :ok <- Ritmica.Scheduling.JournalChanges.notify([updated], :status),
            {:ok, _} <-
              Ritmica.Audit.record(
                actor,
@@ -723,7 +723,7 @@ defmodule Ritmica.Scheduling.Groups do
                      lock: true,
                      exclude_sessions: Map.keys(selections)
                    ) do
-              :ok = Ritmica.Scheduling.Projection.invalidate_spans(checked)
+              :ok = Ritmica.Scheduling.JournalChanges.notify(checked, :status)
 
               Enum.reduce_while(checked, {:ok, []}, fn row, {:ok, ids} ->
                 original = Enum.find(sessions, &(&1.id == row.id))

@@ -241,6 +241,7 @@ defmodule Ritmica.Organizations.Onboarding do
          {:ok, _} <-
            Ritmica.Organizations.Settings.put_onboarding_card(actor, org.id, contact_attrs(data)),
          {:ok, _} <- Ritmica.Organizations.Settings.set_blocks(actor, org.id, blocks),
+         {:ok, :initialized} <- Ritmica.Scheduling.initialize_schedule(org.id),
          {:ok, invitation_id} <- setup_owner(actor, org.id, data, password),
          {:ok, finished} <-
            Repo.update(

@@ -59,6 +59,16 @@ defmodule Ritmica.Scheduling.BookingWeek do
     end
   end
 
+  @doc "Content version of allowed pairs and start rules from a scoped week_offers batch."
+  @spec offer_version([{map(), map()}]) :: map()
+  def offer_version(rows) do
+    Map.new(rows, fn {offer, policy} ->
+      {{offer.service_id, offer.performer_id},
+       {offer.service_type, offer.unified, offer.duration_minutes, offer.buffer_before_minutes,
+        offer.buffer_after_minutes, policy}}
+    end)
+  end
+
   defp policies(branch, [], service), do: [{Ritmica.Catalog.booking_policy(branch, service), []}]
 
   defp policies(%{schedule_mode: nil} = branch, rows, nil),

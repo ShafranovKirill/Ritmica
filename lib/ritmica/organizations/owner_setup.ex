@@ -70,6 +70,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
         else
           with {:ok, member} <-
                  provision_access(actor, org.id, existing, email, owner_name, password),
+               {:ok, :initialized} <- Ritmica.Scheduling.initialize_schedule(org.id),
                {:ok, _} <-
                  Repo.update(
                    change(profile,

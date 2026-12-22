@@ -197,9 +197,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
              "current" => %{"space_id" => id}
            }),
          :ok <-
-           Ritmica.Scheduling.Projection.invalidate_spans([
-             Repo.get!(Ritmica.Scheduling.Occupancy, booking.occupancy_id)
-           ]) do
+           Ritmica.Scheduling.JournalChanges.notify([updated], :status) do
       {:ok, updated}
     end
   end

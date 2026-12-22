@@ -665,7 +665,7 @@ defmodule Ritmica.PaymentsTest do
     update_times(attempt, DateTime.add(now, -302), DateTime.add(now, -2))
     assert :ok = Worker.perform(expiry_job)
     assert :ok = Worker.perform(expiry_job)
-    assert Repo.reload!(projection).revision == projection.revision + 1
+    assert Repo.reload!(projection).revision == projection.revision
     assert %{status: :cancelled, payment_hold: false} = Repo.get!(Booking, held)
     refute Repo.exists?(from(e in Event, where: e.booking_id == ^held))
     released = Repo.get!(Attempt, attempt.id)
@@ -696,6 +696,7 @@ defmodule Ritmica.PaymentsTest do
     assert Repo.aggregate(CashEntry, :count) == 1
     assert Repo.aggregate(Receipt, :count) == 1
     assert Repo.get!(Booking, next).status == :confirmed
+    assert Repo.reload!(projection).revision == projection.revision
     assert {:ok, %{status: :refund_due}} = Payments.status(reference)
 
     assert {:ok,

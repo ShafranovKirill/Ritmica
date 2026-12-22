@@ -13,3 +13,5 @@
 В кабинете входы с явным контекстом находятся в [Access](../lib/ritmica/access.ex) — for_account, for_account_locked и for_account_in_block. Для доверенной компании используй OrganizationStorage.run/2. Даже две компании в public нельзя вкладывать в один контекст. [Матрица входов и проверка очистки](../development/modularity/07-report.md).
 
 Для [дневной проекции](../development/schedule-reads/08-report.md) номер маршрута v25 не подтверждает наличие расширения. Проверь полную синхронизацию OrganizationMigrator.run и таблицу availability_scopes в каждой схеме. Не используй projected_revision и intervals для готовности формата 2. Сохраняй тесты прежнего воркера и встречных переносов.
+
+Для [регистрации изменений](../development/schedule-reads/09-report.md) проверяй версию дня и родительские версии в той же транзакции. В обеих схемах прогони [сценарии регистрации](../test/scheduling/availability_changes_test.exs). Для гонки используй независимые соединения и pg_blocking_pids. До включения обработчика сохраняй прямое чтение и выключенную очередь availability.

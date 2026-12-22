@@ -64,45 +64,52 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   def change_group_series(actor, org, branch_id, id, expected, operation, kind \\ :group)
       when is_integer(id) and is_binary(expected) do
     with_series_write(actor, org, kind, fn member ->
-      with :ok <- manage_series(member),
-           {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
-           {:ok, series} <-
-             Access.found(
-               Repo.get_by(Series, organization_id: org, branch_id: branch_id, id: id, kind: kind)
-             ),
-           series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
-           :ok <- authorize_group_change(member, operation, kind),
-           sessions =
-             Repo.all(
-               from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
-             ),
-           current_breaks = group_series_breaks(id),
-           :ok <- lock_series_performers(org, sessions, current_breaks, operation),
-           {:ok, selected, current_breaks} <-
-             replacement_scope(
-               member,
-               branch,
-               series,
-               sessions,
-               current_breaks,
-               expected,
-               operation
-             ),
-           :ok <- preserve_booked_series(branch, sessions, selected, operation),
-           :ok <- release_series_schedule(selected, current_breaks),
-           operation =
-             preserve_personal_series_mode(
-               series,
-               if(selected == [], do: sessions, else: selected),
-               operation
-             ),
-           {:ok, result} <- apply_group_series(actor, branch, series, operation),
-           {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
-        {:ok, result}
-      else
-        {:ok, _branch} -> {:error, :forbidden}
-        error -> error
-      end
+      Projection.batch(fn ->
+        with :ok <- manage_series(member),
+             {:ok, %{schedule_mode: :pro} = branch} <- Scope.branch(member, org, branch_id),
+             {:ok, series} <-
+               Access.found(
+                 Repo.get_by(Series,
+                   organization_id: org,
+                   branch_id: branch_id,
+                   id: id,
+                   kind: kind
+                 )
+               ),
+             series <- Repo.one!(from(s in Series, where: s.id == ^series.id, lock: "FOR UPDATE")),
+             :ok <- authorize_group_change(member, operation, kind),
+             sessions =
+               Repo.all(
+                 from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
+               ),
+             current_breaks = group_series_breaks(id),
+             :ok <- lock_series_performers(org, sessions, current_breaks, operation),
+             {:ok, selected, current_breaks} <-
+               replacement_scope(
+                 member,
+                 branch,
+                 series,
+                 sessions,
+                 current_breaks,
+                 expected,
+                 operation
+               ),
+             :ok <- preserve_booked_series(branch, sessions, selected, operation),
+             :ok <- release_series_schedule(selected, current_breaks),
+             operation =
+               preserve_personal_series_mode(
+                 series,
+                 if(selected == [], do: sessions, else: selected),
+                 operation
+               ),
+             {:ok, result} <- apply_group_series(actor, branch, series, operation),
+             {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
+          {:ok, result}
+        else
+          {:ok, _branch} -> {:error, :forbidden}
+          error -> error
+        end
+      end)
     end)
   end
 

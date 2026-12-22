@@ -23,7 +23,11 @@ defmodule Ritmica.Scheduling.Workdays do
     scoped_schedule(actor, org, branch_id, performer_id, :write, fn branch ->
       with {:ok, old} <- find_rule(org, branch.id, performer_id, id),
            {:ok, rule} <- Repo.insert_or_update(Rule.changeset(old, attrs)),
-           :ok <- Projection.invalidate_rules(if old.id, do: [old, rule], else: [rule]),
+           :ok <-
+             Projection.invalidate_rules(
+               if(old.id, do: [old, rule], else: [rule]),
+               branch.schedule_mode
+             ),
            {:ok, _} <- Audit.record(actor, org, "schedule_rule.saved", rule.id) do
         {:ok, rule}
       end
@@ -35,7 +39,7 @@ defmodule Ritmica.Scheduling.Workdays do
     scoped_schedule(actor, org, branch_id, performer_id, :write, fn branch ->
       with {:ok, rule} <- find_rule(org, branch.id, performer_id, id),
            {:ok, _} <- Repo.delete(rule),
-           :ok <- Projection.invalidate_rules([rule]),
+           :ok <- Projection.invalidate_rules([rule], branch.schedule_mode),
            {:ok, _} <- Audit.record(actor, org, "schedule_rule.deleted", rule.id) do
         {:ok, rule}
       end

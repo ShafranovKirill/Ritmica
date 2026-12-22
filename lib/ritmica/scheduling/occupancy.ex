@@ -28,6 +28,9 @@ defmodule Ritmica.Scheduling.Occupancy do
     end
   end
 
+  # Seat changes must refresh journals without changing the trainer's day.
+  def unchanged(id), do: Repo.get!(__MODULE__, id) |> Map.put(:journal_only, true)
+
   def release(id) do
     Repo.one!(from(o in __MODULE__, where: o.id == ^id))
     |> Ecto.Changeset.change(active: false)

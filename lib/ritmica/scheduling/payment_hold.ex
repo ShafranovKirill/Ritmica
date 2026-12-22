@@ -17,11 +17,13 @@ defmodule Ritmica.Scheduling.PaymentHold do
         )
       )
 
-    Enum.reduce_while(bookings, :ok, fn booking, :ok ->
-      case finish_hold(booking, action) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
-      end
+    Projection.batch(fn ->
+      Enum.reduce_while(bookings, :ok, fn booking, :ok ->
+        case finish_hold(booking, action) do
+          :ok -> {:cont, :ok}
+          error -> {:halt, error}
+        end
+      end)
     end)
   end
 
@@ -35,7 +37,7 @@ defmodule Ritmica.Scheduling.PaymentHold do
     with {:ok, _} <- Repo.update(change(booking, payment_hold: false, status: :cancelled)) do
       span =
         if booking.session_id,
-          do: Repo.get!(Occupancy, Repo.get!(Session, booking.session_id).occupancy_id),
+          do: Occupancy.unchanged(Repo.get!(Session, booking.session_id).occupancy_id),
           else: Occupancy.release(booking.occupancy_id)
 
       Projection.invalidate_spans([span])
