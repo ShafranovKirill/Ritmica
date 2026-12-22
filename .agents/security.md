@@ -20,3 +20,5 @@
 Затем проверь [изоляцию данных](data-and-migrations.md) и [диалог фото](web.md).
 
 В домене используй [Signing](../lib/ritmica/signing.ex) и [BaseURL](../lib/ritmica/base_url.ex). Назначение, состав данных и срок задаёт владелец операции. При изменениях проверь [совместимость старой подписи и смену компании](../test/foundation/organization_storage_test.exs). [Матрица полномочий](../development/modularity/07-report.md) описывает допуск кабинета, публичной формы и фоновых задач.
+
+Для [проверки файлов](../docs/operations/schedule-reads.md#проверка-файлов-компании) запусти на отдельной ritmica_test `MIX_ENV=test mix test development/schedule-reads/files_test.exs --max-cases 1`. Проверяй отказ бакета отдельно от отсутствующего ключа, недоступную схему, историю отката, смену локации и старые задания. Применяй [сроки каждого вида](../development/schedule-reads/14-report.md) отдельно. Не выводить ключи объектов, подписанные URL и содержимое.

@@ -14,6 +14,9 @@ defmodule Ritmica.Media.Storage do
   def configured?, do: backend().configured?()
   def upload_url(key, mime_type, size), do: backend().upload_url(key, mime_type, size)
   def get_url(key), do: backend().get_url(key)
+  # A bucket-level 404 must never confirm the absence of an individual object.
+  def check_bucket(deadline), do: bounded(:check_bucket, [], deadline)
+
   def head(key), do: backend().head(key)
   def head(key, deadline), do: bounded(:head, [key], deadline)
 

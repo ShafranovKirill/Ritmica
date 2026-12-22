@@ -20,6 +20,8 @@ defmodule Ritmica.TestMediaStorage do
   def intercept_bounded_requests(interceptor),
     do: Process.put({__MODULE__, :bounded_request}, interceptor)
 
+  def check_bucket(timeout), do: bounded(:check_bucket, timeout, fn -> :ok end)
+
   def head(key, timeout), do: bounded(:head, timeout, fn -> head(key) end)
 
   def head(key) do

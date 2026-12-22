@@ -63,6 +63,13 @@ defmodule Ritmica.Media.S3 do
     end
   end
 
+  def check_bucket(timeout) do
+    case request(:head, nil, [], nil, timeout) do
+      {:ok, _} -> :ok
+      _ -> {:error, :storage_unavailable}
+    end
+  end
+
   @doc "Local provisioning only. Production buckets and CORS are provisioned independently."
   def ensure_bucket do
     case request(:head, nil) do
