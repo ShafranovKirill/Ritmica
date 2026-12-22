@@ -103,6 +103,9 @@ defmodule Ritmica.Scheduling do
               ),
               to: Ritmica.Scheduling.Availability
 
+  defdelegate form_day(org, branch, service, day, performer, scope, allow, channel),
+    to: Ritmica.Scheduling.Availability
+
   defdelegate preview_availability(org, branch, service, day, performer),
     to: Ritmica.Scheduling.Availability
 

@@ -76,7 +76,7 @@ defmodule Ritmica.IndividualBookingTest do
     assert Enum.all?(compact.categories, & &1.id)
   end
 
-  test "published day distinguishes omitted performer, explicit any, empty day and denial", c do
+  test "published day and preview apply any exclusions but preserve direct selection", c do
     deploy(c, %{"excluded_any_by_branch" => %{to_string(c.s.branch.id) => [c.ira.id]}})
     s = c.s
     ref = {s.org.slug, {:slug, "scenarios"}, nil}
@@ -89,13 +89,21 @@ defmodule Ritmica.IndividualBookingTest do
 
     assert {:ok, %{slots: slots, sessions: []}} = Ritmica.PublicBooking.availability(ref, params)
 
-    assert Enum.sort(Enum.uniq(Enum.map(slots, & &1.performer_id))) ==
-             Enum.sort([c.anna.id, c.ira.id])
+    assert Enum.uniq(Enum.map(slots, & &1.performer_id)) == [c.anna.id]
+    direct = Map.put(params, "performer_id", c.ira.id)
+    assert {:ok, %{slots: [ira]}} = Ritmica.PublicBooking.availability(ref, direct)
+    assert ira.performer_id == c.ira.id
+    {:ok, content} = Publication.with_form(ref, fn _, _, content -> {:ok, content} end)
+
+    for query <- [params, direct, Map.put(params, "performer_id", "any")] do
+      assert Ritmica.PublicBooking.preview_availability(s.org.id, content, query) ==
+               Ritmica.PublicBooking.availability(ref, query)
+    end
 
     assert {:ok, %{slots: filtered}} =
              Ritmica.PublicBooking.availability(ref, Map.put(params, "performer_id", "any"))
 
-    assert filtered == Enum.filter(slots, &(&1.performer_id == c.anna.id))
+    assert filtered == slots
 
     assert %{"slots" => json, "sessions" => []} =
              read(c, service_id: s.service.id, performer_id: "any")
@@ -111,7 +119,7 @@ defmodule Ritmica.IndividualBookingTest do
     assert {:error, :not_found} =
              Ritmica.PublicBooking.availability(ref, %{params | "branch_id" => 999_999_999})
 
-    assert {:ok, %{slots: ^slots, sessions: []}} =
+    assert {:ok, %{slots: unfiltered, sessions: []}} =
              Ritmica.Scheduling.public_availability(
                s.org.slug,
                s.branch.id,
@@ -120,6 +128,8 @@ defmodule Ritmica.IndividualBookingTest do
                :any,
                :public
              )
+
+    assert unfiltered == slots ++ [ira]
 
     assert {:error, :not_found} =
              Ritmica.Scheduling.public_availability(s.org.slug, 999_999_999, s.service.id, s.day)

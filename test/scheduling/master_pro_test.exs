@@ -55,6 +55,76 @@ defmodule Ritmica.Scheduling.MasterProTest do
         do: assert(Enum.map(slots, & &1.starts_at) == expected)
   end
 
+  for mode <- [:master, :pro] do
+    @mode mode
+    test "#{@mode} day gives seven, then four starts and restores them on cancellation" do
+      {s, p} = managed(@mode, 60)
+      a = s.owner.id
+      o = s.org.id
+      b = s.branch.id
+      work = %{day: s.day, weekday: nil, starts_at: ~T[10:00:00], ends_at: ~T[14:00:00]}
+
+      if @mode == :master do
+        rows = [row(s, p, work.starts_at, work.ends_at)]
+        {:ok, plan} = Windows.preview(a, o, b, rows)
+        {:ok, [_]} = Windows.apply(a, o, b, rows, plan, "open")
+      else
+        shift(s, p, work)
+      end
+
+      times = Enum.map(0..6, &Time.add(~T[10:00:00], &1 * 30, :minute))
+      assert_times(s, p, times)
+      # Managed schedules still use primary facts even if a legacy projection is warm.
+      {:ok, _} =
+        Ritmica.OrganizationStorage.run(o, fn ->
+          row = %Scheduling.Projection{
+            organization_id: o,
+            branch_id: b,
+            performer_id: p.id,
+            day: s.day,
+            revision: 1,
+            projected_revision: 1,
+            intervals: []
+          }
+
+          {:ok, Repo.insert!(row, on_conflict: :nothing)}
+        end)
+
+      assert_times(s, p, times)
+      start = moment(s, ~T[10:30:00])
+      {:ok, [id]} = Bookings.book(a, o, "first", s.customer.id, [selection(s, start, p)])
+      assert_times(s, p, Enum.drop(times, 3))
+      assert {:ok, :busy} = Windows.explain(a, o, b, p.id, s.service.id, start, nil)
+      {:ok, _} = Bookings.cancel(a, o, "cancel", id, "По запросу")
+      assert_times(s, p, times)
+
+      if @mode == :pro do
+        other = performer(s, "Second")
+        shift(s, other, work)
+        {:ok, [_]} = Bookings.book(a, o, "again", s.customer.id, [selection(s, start, p)])
+
+        {:ok, %{slots: slots}} =
+          Scheduling.public_availability(s.org.slug, b, s.service.id, s.day)
+
+        assert length(slots) == 11
+        assert length(Enum.uniq_by(slots, & &1.starts_at)) == 7
+        assert Enum.count(slots, &(&1.performer_id == other.id)) == 7
+      end
+    end
+  end
+
+  test "a 45 minute shift explains the missing 15 minutes separately from a closure" do
+    {s, p} = managed(:pro, 60)
+    shift(s, p, %{day: s.day, weekday: nil, starts_at: ~T[10:00:00], ends_at: ~T[10:45:00]})
+
+    check = fn time ->
+      Windows.explain(s.owner.id, s.org.id, s.branch.id, p.id, s.service.id, moment(s, time), nil)
+    end
+
+    assert {:ok, {:short, 15}} = check.(~T[10:00:00])
+    assert {:ok, :closed} = check.(~T[11:00:00])
+  end
+
   test "Pro intersects dated shifts, branch hours and break; a booking removes every overlapping start" do
     {s, p} = managed(:pro, 60)
     assert_times(s, p, [])

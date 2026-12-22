@@ -1255,9 +1255,27 @@ import {connectParent} from "./public-booking/parent.js";
     const request = new AbortController();
     calendarRequest = request;
     try {
-      const data = await api("/availability?" + search, null, null, request.signal);
-      if (request.signal.aborted) return;
-      if (isWeek) {
+      // Week navigation supplies the dots. A selected date only needs its own offers.
+      const cached = calendarData?.context === context && calendarData.data.week_start === weekStart
+        ? calendarData.data : null;
+      const dayOnly = isWeek && date && service && (classic || performer) &&
+        (cached || datePicked || (weekStart && date !== weekStart));
+      const data = await api("/availability?" + (dayOnly ? searchParams(date) : search), null, null, request.signal);
+      if (request.signal.aborted || calendarRequest !== request) return;
+      if (dayOnly) {
+        const counts = new Map();
+        for (const {starts_at} of data.slots) counts.set(starts_at, (counts.get(starts_at) || 0) + 1);
+        data.times = Array.from(counts, ([starts_at, count]) => ({starts_at, count}));
+        if (cached) {
+          data.days = cached.days.map(day => day.date === date ? {...day, available: counts.size > 0} : day);
+          calendarData.data = {...cached, days: data.days, date, times: data.times};
+          updateNavigation(calendarData.data, focusKey);
+        } else {
+          weekStart = date;
+          data.days = [];
+          navigation.replaceChildren(datePicker());
+        }
+      } else if (isWeek) {
         date = data.date;
         weekStart = data.week_start;
         calendarData = {context, data};
@@ -1294,7 +1312,7 @@ import {connectParent} from "./public-booking/parent.js";
         (locale === "en" ? "Available times: " : "Свободное время, вариантов: ") + data.times.length
       ]));
       if (!data.times.length) outlet.append(node("p", {role: "status"}, [
-        t(data.days.some(day => day.available) ?
+        t(!data.days.length || data.days.some(day => day.available) ?
           "На эту дату свободного времени нет." : "На этой неделе свободного времени нет.")
       ]));
       for (const [label, from, to] of [["Утро", 0, 12], ["День", 12, 18], ["Вечер", 18, 24]]) {

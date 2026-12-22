@@ -4,6 +4,7 @@ defmodule Ritmica.Scheduling.OfferQuote do
   @salt "classic booking offer"
   @max_age 900
   @terms [
+    :personal_session_id,
     :price_minor,
     :price_ceiling_minor,
     :currency,

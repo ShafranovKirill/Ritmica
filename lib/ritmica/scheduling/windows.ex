@@ -461,65 +461,18 @@ defmodule Ritmica.Scheduling.Windows do
            [offer] <- Offers.for_service(branch, service, person, member) do
         branch = Ritmica.Catalog.booking_policy(branch, service)
 
-        span =
-          Calendar.occupied_span(
-            start,
-            DateTime.add(start, offer.duration_minutes, :minute),
-            offer
-          )
-
-        {left, right} = span
-
-        intervals =
-          Date.range(Calendar.local_date(left, branch), Calendar.local_date(right, branch))
-          |> Enum.flat_map(&Calendar.free(branch, person, &1))
-          |> Enum.map(fn {l, r} ->
-            {DateTime.from_unix!(l, :microsecond), DateTime.from_unix!(r, :microsecond)}
-          end)
-
-        finish =
-          Enum.reduce(intervals, left, fn {l, r}, acc ->
-            if not DateTime.after?(l, acc) and DateTime.after?(r, acc), do: r, else: acc
-          end)
-
         result =
           cond do
+            offer.service_type == "group" ->
+              :restricted
+
             form &&
                 ((branch.schedule_mode != :pro and not can_edit?(member)) or
                    published_offers(org, branch_id, form, [offer]) == []) ->
               :unpublished
 
-            not Window.permits?(
-              branch,
-              Window.overlapping(branch, [person], span),
-              service,
-              start,
-              span
-            ) ->
-              :restricted
-
-            not DateTime.after?(finish, left) ->
-              :busy
-
-            DateTime.before?(finish, right) ->
-              {:short, div(DateTime.diff(right, finish, :second) + 59, 60)}
-
-            not Ritmica.Scheduling.OnlineHours.allowed_start?(
-              branch,
-              person,
-              service,
-              start,
-              DateTime.utc_now(),
-              Window.overlapping(branch, [person], span),
-              is_nil(form)
-            ) ->
-              :outside_online
-
-            not Calendar.in_booking_window?(start, branch, DateTime.utc_now()) ->
-              :outside_horizon
-
             true ->
-              :available
+              Ritmica.Scheduling.BookingWeek.explain(branch, offer, start, not is_nil(form))
           end
 
         {:ok, result}

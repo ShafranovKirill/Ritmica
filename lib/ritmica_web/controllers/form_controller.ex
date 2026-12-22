@@ -125,8 +125,12 @@ defmodule RitmicaWeb.FormController do
 
   def catalog_view(catalog, _, _), do: {:ok, catalog}
 
+  def availability(conn, %{"view" => view} = params)
+      when view in ["groups", "time", "week", "matches", "nearby"],
+      do: serve(conn, params, &response(&1, PublicBooking.availability(&2, params)))
+
   def availability(conn, params),
-    do: serve(conn, params, &response(&1, PublicBooking.availability(&2, params)))
+    do: serve(conn, params, &PublicBooking.published_day(&1, &2, &3, params))
 
   def preflight(conn, params) do
     serve(conn, params, fn conn, _ ->

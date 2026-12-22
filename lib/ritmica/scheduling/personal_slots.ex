@@ -36,7 +36,7 @@ defmodule Ritmica.Scheduling.PersonalSlots do
     for session <- sessions,
         offer = by_pair[{session.performer_id, session.service_id}],
         Calendar.in_booking_window?(session.starts_at, branch, now),
-        do: terms(offer, session)
+        do: Map.put(terms(offer, session), :personal_session_id, session.id)
   end
 
   def open(_, _, _, _, _), do: []

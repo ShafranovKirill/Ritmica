@@ -5,9 +5,7 @@ defmodule Ritmica.Scheduling.Availability do
   alias Ritmica.Repo
   alias Ritmica.Scheduling.Calendar
   alias Ritmica.Scheduling.Journal
-  alias Ritmica.Scheduling.OnlineHours
   alias Ritmica.Scheduling.Offers
-  alias Ritmica.Scheduling.Projection
   alias Ritmica.Scheduling.Scope
   alias Ritmica.Scheduling.Series
   alias Ritmica.Scheduling.Session
@@ -56,9 +54,18 @@ defmodule Ritmica.Scheduling.Availability do
     end)
   end
 
-  defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil)
+  def form_day(org, branch, service, day, performer, scope, allow, channel) do
+    read = fn -> available(scope, org, branch, service, day, performer, nil, allow) end
 
-  defp available(scope, org, branch_id, service_id, day, performer, ignored)
+    case channel do
+      :published -> read.()
+      :preview -> Ritmica.OrganizationStorage.run(org, read)
+    end
+  end
+
+  defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil, allow \\ nil)
+
+  defp available(scope, org, branch_id, service_id, day, performer, ignored, allow)
        when is_integer(service_id) and (performer == :any or is_integer(performer)) do
     with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
       branch = Ritmica.Catalog.booking_policy(branch, service_id)
@@ -66,27 +73,33 @@ defmodule Ritmica.Scheduling.Availability do
 
       if Date.diff(day, Calendar.local_date(now, branch)) in 0..branch.booking_horizon_days do
         offers = Offers.for_service(branch, service_id, performer, scope)
-        Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
+        offers = if allow, do: Enum.filter(offers, allow), else: offers
+
+        if offers != [],
+          do: Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
 
         individual = Enum.reject(offers, &(&1.service_type == "group"))
 
         slots =
-          if is_nil(ignored) and (scope == :classic or branch.schedule_mode != nil) do
+          if individual == [] do
+            []
+          else
             Ritmica.Scheduling.BookingWeek.service_slots(
               branch,
               individual,
               Date.range(day, day),
               now,
               not match?(%Access{}, scope),
-              performers_locked?: true
+              performers_locked?: true,
+              ignored: ignored
             )
-          else
-            day_slots(branch, individual, day, now, ignored, scope)
           end
           |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
 
         sessions =
-          if scope == :classic, do: [], else: sessions(branch, service_id, day, offers, now)
+          if scope == :classic or offers == [] or not is_nil(allow),
+            do: [],
+            else: sessions(branch, service_id, day, offers, now)
 
         {:ok, %{slots: slots, sessions: sessions}}
       else
@@ -95,109 +108,7 @@ defmodule Ritmica.Scheduling.Availability do
     end
   end
 
-  defp available(_, _, _, _, _, _, _), do: {:error, :invalid_selection}
-
-  defp day_slots(_, [], _, _, _, _), do: []
-
-  defp day_slots(branch, offers, day, now, ignored, scope) do
-    ids = Enum.uniq(Enum.map(offers, & &1.performer_id))
-    {left, right} = Calendar.bounds(day, branch)
-
-    limits =
-      {DateTime.add(left, -Enum.max(Enum.map(offers, & &1.buffer_before_minutes)), :minute),
-       DateTime.add(
-         right,
-         Enum.max(Enum.map(offers, &(&1.duration_minutes + &1.buffer_after_minutes))),
-         :minute
-       )}
-
-    days =
-      Date.range(
-        Calendar.local_date(elem(limits, 0), branch),
-        Calendar.local_date(elem(limits, 1), branch)
-      )
-
-    free =
-      if ignored do
-        Calendar.free_windows(branch, ids, days, ignored)
-      else
-        Projection.read_window(branch, ids, days, performers_locked?: true)
-      end
-
-    rules =
-      Ritmica.Scheduling.Window.overlapping(branch, ids, limits)
-      |> Enum.group_by(& &1.performer_id)
-
-    staff = branch.schedule_mode != nil or match?(%Access{}, scope)
-    hours = if staff, do: %{}, else: OnlineHours.window(branch, ids, Date.range(day, day))
-
-    Enum.flat_map(offers, fn offer ->
-      id = offer.performer_id
-
-      slots(
-        branch,
-        offer,
-        day,
-        now,
-        staff,
-        Map.get(rules, id, []),
-        Map.get(hours, {id, day}),
-        free
-      )
-    end)
-  end
-
-  defp slots(branch, offer, day, now, staff, rules, hours, free) do
-    read = fn date -> Map.get(free, {offer.performer_id, date}, []) end
-    today = read.(day)
-
-    if today == [] do
-      []
-    else
-      minutes = hours || 0..1439//branch.booking_step_minutes
-
-      minutes
-      |> Enum.flat_map(fn minute ->
-        Calendar.local_times(day, Time.add(~T[00:00:00], minute, :minute), branch)
-      end)
-      |> Enum.concat(
-        if staff,
-          do: Ritmica.Scheduling.Window.exact_starts(rules, branch, day),
-          else: []
-      )
-      |> Enum.uniq_by(&DateTime.to_unix(&1, :microsecond))
-      |> Enum.filter(fn start ->
-        if branch.schedule_mode do
-          Ritmica.Scheduling.OnlineHours.allowed_start?(
-            branch,
-            offer.performer_id,
-            offer.service_id,
-            start,
-            now,
-            rules,
-            true
-          )
-        else
-          Calendar.in_booking_window?(start, branch, now)
-        end
-      end)
-      |> Enum.flat_map(fn starts_at ->
-        ends_at = DateTime.add(starts_at, offer.duration_minutes, :minute)
-        span = Calendar.occupied_span(starts_at, ends_at, offer)
-
-        fits =
-          Calendar.fits?(branch, span, fn
-            ^day -> today
-            adjacent -> read.(adjacent)
-          end)
-
-        if fits and
-             Ritmica.Scheduling.Window.permits?(branch, rules, offer.service_id, starts_at, span),
-           do: [Map.merge(offer, %{starts_at: starts_at, ends_at: ends_at})],
-           else: []
-      end)
-    end
-  end
+  defp available(_, _, _, _, _, _, _, _), do: {:error, :invalid_selection}
 
   defp sessions(branch, service_id, day, offers, now) do
     {left, right} = Calendar.bounds(day, branch)

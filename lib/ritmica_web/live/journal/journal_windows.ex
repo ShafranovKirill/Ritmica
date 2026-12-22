@@ -174,7 +174,7 @@ defmodule RitmicaWeb.JournalWindows do
           phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
         >
           <summary>{gettext("Проверить конкретное время")}</summary>
-          <form phx-submit="window-explain">
+          <form phx-submit="window-explain" phx-change="window-check-change">
             <RitmicaWeb.AdminFields.field
               :if={length(@window_service_ids) > 1}
               type="select"

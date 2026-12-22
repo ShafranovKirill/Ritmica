@@ -73,7 +73,8 @@ defmodule Ritmica.ReadProfile do
   end
 
   def populate(s, range) do
-    if range.first == 1, do: shared_space!(s, 24)
+    if range.first == 1,
+      do: shared_space!(s, if(System.get_env("DAY_LOAD") == "1", do: 50, else: 24))
 
     for i <- range do
       p = performer(s, "Staff #{i}")

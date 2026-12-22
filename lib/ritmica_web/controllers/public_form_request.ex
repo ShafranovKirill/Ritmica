@@ -13,14 +13,17 @@ defmodule RitmicaWeb.PublicFormRequest do
       origin = effective_origin(conn)
       form = {slug, selector, origin}
 
-      case Publication.with_form(form, fn _, _, content -> {:ok, content["origins"]} end) do
-        {:ok, origins} ->
+      case Publication.with_form(form, fn org, _, content ->
+             result = if is_function(fun, 3), do: fun.(form, org.id, content)
+             {:ok, {content["origins"], result}}
+           end) do
+        {:ok, {origins, result}} ->
           conn =
             conn
             |> frame_ancestors(origins)
             |> cors(origin)
 
-          fun.(conn, form)
+          if is_function(fun, 3), do: reply.(conn, result), else: fun.(conn, form)
 
         error ->
           reply.(conn, error)

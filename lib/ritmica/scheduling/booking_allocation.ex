@@ -301,6 +301,12 @@ defmodule Ritmica.Scheduling.BookingAllocation do
       |> Map.merge(Map.take(session, [:buffer_before_minutes, :buffer_after_minutes]))
       |> Map.put(:duration_minutes, DateTime.diff(session.ends_at, session.starts_at, :minute))
 
+    # Older quotes have no session binding and keep their original terms until expiry.
+    terms =
+      if Map.has_key?(quote, :personal_session_id),
+        do: Map.put(terms, :personal_session_id, session.id),
+        else: terms
+
     if OfferQuote.matches?(quote, terms, branch), do: :ok, else: {:error, :offer_changed}
   end
 

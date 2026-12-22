@@ -263,6 +263,9 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   def handle_event("window-batch", _, socket), do: {:noreply, open_window_editor(socket)}
 
+  def handle_event("window-check-change", _, socket),
+    do: {:noreply, assign(socket, window_reason: nil)}
+
   def handle_event("window-explain", %{"person" => person, "start" => raw} = inputs, socket) do
     a = socket.assigns
 
@@ -286,10 +289,11 @@ defmodule RitmicaWeb.WorkplaceLive do
         case reason do
           :unpublished -> gettext("Услуга недоступна в этой форме")
           :restricted -> gettext("Старт ограничен ручным правилом")
-          :busy -> gettext("Время занято или закрыто")
+          :busy -> gettext("Сотрудник занят. Выберите другое время")
+          :closed -> gettext("Рабочее время закрыто. Проверьте расписание")
           {:short, n} -> gettext("Не хватает %{minutes} мин.", minutes: n)
           :outside_online -> gettext("Вне часов онлайн-записи")
-          :outside_horizon -> gettext("Вне периода записи")
+          :outside_horizon -> gettext("Слишком рано или поздно для записи. Выберите другую дату")
           :available -> gettext("Время доступно")
         end
       else

@@ -107,8 +107,8 @@ defmodule Ritmica.PublicBooking do
 
   @doc """
   Reads a published form for its origin and pinned branch. With date, branch_id
-  and service_id, returns a local day. Explicit performer_id "any" applies
-  form exclusions that omission does not. Views week, groups, nearby, matches
+  and service_id, returns a local day. Omitted performer_id and "any" both apply
+  automatic assignment exclusions for the day. Views week, groups, nearby, matches
   and time have their own results. Only time and groups sign offers here.
   This read neither books nor guarantees a repeatable snapshot across requests.
   """
@@ -176,7 +176,7 @@ defmodule Ritmica.PublicBooking do
                options:
                  Enum.map(result, fn offer ->
                    Map.put(
-                     offer,
+                     Map.delete(offer, :personal_session_id),
                      :offer_token,
                      OfferQuote.sign(page.id, version.id, branch, offer)
                    )
@@ -192,42 +192,54 @@ defmodule Ritmica.PublicBooking do
 
   defp availability_in_form(slug, %{"date" => date} = filters) when is_binary(date) do
     Publication.with_form(slug, fn org, _, content ->
-      previous_api = BookingOptions.previous_api?(content)
-
-      with {:ok, id} <- id(filters["branch_id"]),
-           {:ok, service} <- id(filters["service_id"]),
-           {:ok, performer} <- performer(filters["performer_id"]),
-           {:ok, date} <- Date.from_iso8601(date),
-           true <-
-             BookingOptions.branch?(content, id) and
-               (previous_api or content["form_type"] != "custom" or
-                  BookingOptions.individual?(content)) do
-        scope = if content["form_type"] == "classic", do: :classic, else: :public
-
-        with {:ok, result} <-
-               Scheduling.public_availability(org.slug, id, service, date, performer, scope) do
-          if IndividualSettings.active(content) && !previous_api do
-            with {:ok, pairs} <- allowed_pairs(org.id, org.slug, content, id, filters) do
-              {:ok,
-               %{
-                 result
-                 | slots:
-                     Enum.filter(result.slots, &MapSet.member?(pairs, {service, &1.performer_id})),
-                   sessions: []
-               }}
-            end
-          else
-            {:ok, result}
-          end
-        end
-      else
-        false -> {:error, :not_found}
-        _ -> {:error, :invalid_selection}
-      end
+      day(org.id, content, filters, :published)
     end)
   end
 
   defp availability_in_form(_, _), do: {:error, :invalid_selection}
+
+  @doc "Read inside the resolved form transaction, preserving route preselection."
+  def published_day(form, org, content, filters) do
+    with {:ok, scoped} <- pin_requested_branch(form, filters),
+         do: day(org, content, scoped, :published)
+  end
+
+  defp day(org, content, filters, channel) do
+    previous = BookingOptions.previous_api?(content)
+
+    with {:ok, branch} <- id(filters["branch_id"]),
+         {:ok, service} <- id(filters["service_id"]),
+         {:ok, person} <- performer(filters["performer_id"]),
+         {:ok, %Date{} = date} <- optional_date(filters["date"]),
+         true <-
+           BookingOptions.branch?(content, branch) and
+             (previous or content["form_type"] != "custom" or BookingOptions.individual?(content)) do
+      scope = if content["form_type"] == "classic", do: :classic, else: :public
+
+      allow =
+        if !previous && IndividualSettings.active(content) do
+          excluded =
+            if person == :any,
+              do: BookingOptions.any_exclusions(IndividualSettings.active(content), branch),
+              else: []
+
+          fn offer ->
+            offer.performer_id not in excluded and offer.service_type != "group" and
+              BookingOptions.allows?(content, %{
+                branch: %{id: branch},
+                performer: %{id: offer.performer_id},
+                service: %{id: service},
+                category: %{id: offer.category_id}
+              })
+          end
+        end
+
+      Scheduling.form_day(org, branch, service, date, person, scope, allow, channel)
+    else
+      false -> {:error, :not_found}
+      _ -> {:error, :invalid_selection}
+    end
+  end
 
   defp read_week(org, slug, content, %{"view" => view} = filters) do
     classic = content["form_type"] == "classic"
@@ -268,7 +280,12 @@ defmodule Ritmica.PublicBooking do
 
   defp allowed_pairs(org, slug, content, branch, filters) do
     scenario = IndividualSettings.active(content)
-    excluded = BookingOptions.any_exclusions(scenario, branch)
+
+    excluded =
+      if filters["performer_id"] == "any" or
+           (filters["view"] == "time" and is_nil(filters["performer_id"])),
+         do: BookingOptions.any_exclusions(scenario, branch),
+         else: []
 
     with {:ok, catalog} <- scenario_catalog(org, slug),
          {:ok, service} <- optional_id(filters["service_id"]),
@@ -279,7 +296,7 @@ defmodule Ritmica.PublicBooking do
          offer.branch.id == branch,
          is_nil(service) or offer.service.id == service,
          person == :any or offer.performer.id == person,
-         filters["performer_id"] != "any" or offer.performer.id not in excluded,
+         offer.performer.id not in excluded,
          into: MapSet.new(),
          do: {offer.service.id, offer.performer.id}
        )}
@@ -296,25 +313,14 @@ defmodule Ritmica.PublicBooking do
       when view in ["week", "time", "matches", "nearby"] do
     with {:ok, result} <- read_week(org, nil, content, filters) do
       case view do
-        "time" -> {:ok, %{options: result}}
+        "time" -> {:ok, %{options: Enum.map(result, &Map.delete(&1, :personal_session_id))}}
         "matches" -> {:ok, %{options: matching_ids(result)}}
         _ -> {:ok, result}
       end
     end
   end
 
-  def preview_availability(org, content, filters) do
-    with {:ok, branch} <- id(filters["branch_id"]),
-         true <- BookingOptions.branch?(content, branch),
-         {:ok, service} <- id(filters["service_id"]),
-         {:ok, person} <- performer(filters["performer_id"]),
-         {:ok, date} <- optional_date(filters["date"]),
-         %Date{} <- date do
-      Scheduling.preview_availability(org, branch, service, date, person)
-    else
-      _ -> {:error, :invalid_selection}
-    end
-  end
+  def preview_availability(org, content, filters), do: day(org, content, filters, :preview)
 
   defp group_week(org, slug, content, filters) do
     with true <- BookingOptions.group?(content),

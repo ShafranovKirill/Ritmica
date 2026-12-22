@@ -26,10 +26,22 @@ defmodule Ritmica.ReadProfileTest do
       {^all, j} = day(s, %{performer_id: "any"}, :any)
       assert length(all) == length(single) * if(@mode == :master, do: 1, else: 12)
       assert Enum.filter(all, &(&1["performer_id"] == first.person.id)) == single
-      assert m.sql <= n.sql + 4
+      assert Enum.all?([n, all_n, m, k, j], &(&1.sql <= 18))
       assert m.repeated <= n.repeated + 2
       assert max(k.sql, j.sql) <= all_n.sql + 2
       assert max(k.repeated, j.repeated) <= all_n.repeated + 2
+
+      if @mode == :pro and System.get_env("DAY_LOAD") == "1" do
+        populate(s, 13..50)
+        {^single, selected} = day(s, person, :selected50)
+        assert selected.sql <= 18
+
+        for i <- 1..21 do
+          {many, stats} = day(s, %{performer_id: "any"}, {:all50, i})
+          assert length(many) == 50 * length(single)
+          assert stats.sql <= 18
+        end
+      end
     end
   end
 

@@ -492,6 +492,35 @@ defmodule Ritmica.ProPersonalScheduleTest do
              })
 
     assert quote.duration_minutes == 45
+    refute Map.has_key?(quote, :personal_session_id)
+
+    assert {:ok, {_, _, _, %{personal_session_id: bound}}} =
+             Ritmica.Signing.verify("classic booking offer", quote.offer_token, max_age: 900)
+
+    assert bound == slot.id
+
+    assert {:ok, :available} =
+             Publication.Journal.explain_window(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               p.id,
+               s.service.id,
+               slot.starts_at,
+               page.id
+             )
+
+    assert {:ok, %{slots: slots}} =
+             PublicBooking.availability(form, %{
+               "branch_id" => s.branch.id,
+               "service_id" => s.service.id,
+               "date" => Date.to_iso8601(s.day)
+             })
+
+    assert Enum.any?(
+             slots,
+             &(&1.starts_at == slot.starts_at and &1.duration_minutes == quote.duration_minutes)
+           )
 
     request = %{
       "branch_id" => s.branch.id,
