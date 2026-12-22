@@ -260,7 +260,8 @@ Money Ritmica.ServiceCheckout - save_service/6
 Access Inspect.Ritmica.Undo.Receipt - -
 Operations Ritmica - -
 Operations Ritmica.Operations.Readiness - status/0
-Operations Ritmica.Operations - measure_availability/5,snapshot/0,snapshot/1
+Operations Ritmica.Operations.Coverage - -
+Operations Ritmica.Operations - company_snapshot/1,company_snapshot/2,full_snapshot/0,full_snapshot/1,measure_availability/5,snapshot/0,snapshot/1
 Core Ritmica.OrganizationCleanup - run/3
 Operations Ritmica.OrganizationMigrator - -
 Operations Ritmica.Release - -

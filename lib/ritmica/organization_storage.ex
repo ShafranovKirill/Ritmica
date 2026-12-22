@@ -98,8 +98,14 @@ defmodule Ritmica.OrganizationStorage do
 
   def shared_prefix, do: "public"
 
-  defp active_context(%{organization_id: organization_id, source: "legacy"}),
-    do: {:ok, %Context{organization_id: organization_id, source: :legacy}}
+  defp active_context(%{
+         organization_id: organization_id,
+         source: "legacy",
+         schema_version: version
+       }),
+       do:
+         {:ok,
+          %Context{organization_id: organization_id, source: :legacy, schema_version: version}}
 
   defp active_context(%{
          organization_id: organization_id,
@@ -110,7 +116,12 @@ defmodule Ritmica.OrganizationStorage do
     if Ritmica.StudioHistory.supported?(version),
       do:
         {:ok,
-         %Context{organization_id: organization_id, source: :studio, primary_form_id: form_id}},
+         %Context{
+           organization_id: organization_id,
+           source: :studio,
+           schema_version: version,
+           primary_form_id: form_id
+         }},
       else: {:error, :unsupported_organization_schema}
   end
 end
