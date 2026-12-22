@@ -221,6 +221,39 @@ defmodule Ritmica.GroupsWorkplaceTest do
     calendar |> form("#group-participant-search", %{"q" => s.customer.name}) |> render_change()
     render_click(element(calendar, "#group-customer-#{s.customer.id}"))
     assert calendar |> form("#group-participant-book") |> render_submit() =~ "Занято 1 / 2"
+    render_click(element(calendar, "#client-open-#{s.customer.id}"))
+    client_path = assert_patch(calendar)
+    assert client_path =~ "/journal?"
+    assert client_path =~ "view=list"
+    assert has_element?(calendar, "#work-journal")
+    assert has_element?(calendar, "#customer-card", s.customer.name)
+    refute has_element?(calendar, "#schedule-session-drawer")
+    render_click(element(calendar, "#customer-card [title='К записи']"))
+    visit_path = assert_patch(calendar)
+    assert visit_path =~ "record_kind=visit"
+    render_click(element(calendar, "#visit-sheet .saved-client-link"))
+    assert assert_patch(calendar) != client_path
+
+    assert has_element?(
+             calendar,
+             "#customer-card .schedule-drawer-back[aria-label='Назад к визиту']"
+           )
+
+    render_click(element(calendar, "#customer-card .schedule-drawer-back"))
+
+    assert URI.decode_query(URI.parse(assert_patch(calendar)).query) ==
+             URI.decode_query(URI.parse(visit_path).query)
+
+    assert has_element?(
+             calendar,
+             "#visit-sheet .schedule-drawer-back[aria-label='Назад к клиенту']"
+           )
+
+    render_click(element(calendar, "#visit-sheet .schedule-drawer-back"))
+    assert_patch(calendar, client_path)
+    render_click(element(calendar, "#customer-card .schedule-drawer-back"))
+    assert_patch(calendar, from_journal)
+    assert has_element?(calendar, "#schedule-session-drawer")
     render_click(element(calendar, "#schedule-session-drawer [data-group-close]"))
     assert_patch(calendar, journal)
     refute has_element?(calendar, "#schedule-session-drawer")
@@ -228,6 +261,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     outsider = studio("stage05-other")
     outsider_conn = staff_conn(outsider.owner, "other-stage05@example.test")
+    assert {:ok, denied_panel, _} = live(outsider_conn, client_path)
+    refute has_element?(denied_panel, "#customer-card")
     assert {:ok, _, denied} = live(outsider_conn, card_path)
     assert denied =~ "Занятия недоступны"
     refute denied =~ "Substitute"

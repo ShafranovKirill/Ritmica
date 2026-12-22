@@ -5,7 +5,7 @@ defmodule RitmicaWeb.EntityTrail do
   @fields %{
     customer:
       ~w(client client_branch source_ref name stage segment category_id members_page add campaign status after standalone q cursor before entries_page network_return network_source customer_history_return) ++
-        RitmicaWeb.CustomerReturn.crm_keys(),
+        RitmicaWeb.CustomerReturn.crm_keys() ++ RitmicaWeb.JournalPaths.filter_keys(),
     product: ~w(detail history_page from until all_dates status customer after kind),
     service: ~w(service_info q category location),
     schedule:
@@ -147,6 +147,10 @@ defmodule RitmicaWeb.EntityTrail do
     do: target(:service, q["service_info"], q)
 
   defp classify(["visits", id], q), do: target(:booking, id, q)
+
+  defp classify(["locations", b, "journal"], %{"client" => client, "client_branch" => branch}) do
+    if AdminFields.id(client) && AdminFields.id(branch), do: {:customer, AdminFields.id(b)}
+  end
 
   defp classify(["locations", b, name], q) when name in ~w(groups personal-schedule journal) do
     if q["record_kind"] in [nil, "personal", "group", "visit"] and

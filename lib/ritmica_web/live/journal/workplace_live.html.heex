@@ -286,6 +286,7 @@
     session_edit_path={if @visit, do: RitmicaWeb.ScheduleDrawer.edit_personal_visit_path(
       @actor, @organization, @branch, @visit, journal_path(@organization.id, @branch.id, journal_params(assigns)),
       RitmicaWeb.EntityTrail.push(@actor,@organization.id,visit_path(@organization.id,@visit.id,journal_params(assigns)),@params))}
+    journal_base={JournalPanels.next_base(assigns)} client_branch={@client_branch}
     navigation={VisitSheet.navigation(journal_params(assigns), @organization.id, @branch.id, @client_path, [
       case RitmicaWeb.EntityTrail.pop(@actor,@organization,@params) do
         {:product,url} -> {url,gettext("К истории операций")}
@@ -303,15 +304,23 @@
   />
 
   <RitmicaWeb.ScheduleDrawer.session_drawer :if={@session_drawer && @branch && !@error}
-    data={@session_drawer} actor={@actor} work_token={@work_token} params={@params}
+    journal_base={JournalPanels.next_base(assigns)} data={@session_drawer} actor={@actor} work_token={@work_token} params={@params}
     browser={assigns[:browser]} ip={assigns[:ip]}
     base={journal_path(@organization.id, @branch.id, journal_params(assigns))}
     trigger={if @view == "list", do: "open-group-#{@session_drawer.details.session.id}", else: "journal-event-group-#{@session_drawer.details.session.id}"} />
   <RitmicaWeb.ScheduleDrawer.visit_drawer :if={@visit_drawer && @branch && !@error}
+    journal_base={JournalPanels.next_base(assigns)} panel_back={@panel_back}
     record={@visit_drawer} data={%{org: @organization, branch: @branch, branches: @branches}}
     actor={@actor} work_token={@work_token} purpose={@purpose} params={@params}
     base={journal_path(@organization.id, @branch.id, journal_params(assigns))}
     host_hook?={true} />
+
+  <RitmicaWeb.OperationsLive.CustomerCard.customer_card :if={@customer && !@error}
+    data={@customer} actor={@actor} work_token={@work_token} editor_id={@editor_id}
+    params={@card_params} list_params={Map.take(@card_params, ~w(client_branch panel_step))}
+    route={fn query -> JournalPanels.customer(JournalPanels.base(assigns), query) end}
+    journal={%{base: JournalPanels.next_base(assigns), branch: @branch.id}} panel_back={@panel_back}
+    draft={@draft} errors={@card_errors} feedback={@card_feedback} />
 
 
 </div>

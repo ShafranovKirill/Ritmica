@@ -342,6 +342,14 @@
 .schedule-drawer-summary :is(.work-context-caption, .work-hint, p) { margin:0; }
 .schedule-drawer-time { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .6rem; font-weight:600; }
 .schedule-drawer-time span { color:var(--muted); font-weight:500; }
+.panel-back-caption { position:relative; }
+.panel-back-caption, .panel-back-caption + h2 { padding-inline-start:max(40px, 2.5rem); }
+.panel-back-caption .panel-back-arrow {
+  position:absolute; inset-inline-start:-.375rem; top:50%; transform:translateY(-50%);
+  display:grid; place-items:center; width:max(40px, 2.5rem); height:max(40px, 2.5rem);
+  color:var(--ink); background:transparent; border:0; box-shadow:none;
+}
+.panel-back-arrow svg { width:1.25rem; height:1.25rem; }
 .schedule-drawer-back {
   display:inline-flex; align-items:center; gap:.35rem; justify-self:start;
   min-height:2rem; color:var(--muted); font-size:.85rem; text-decoration:none;

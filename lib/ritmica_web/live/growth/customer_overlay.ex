@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
   @moduledoc "An independent customer drawer over the current CRM list and its filters."
-  alias RitmicaWeb.{AdminFields, GrowthNavigation, PageTrail}
+  alias RitmicaWeb.{GrowthNavigation, PageTrail}
   alias RitmicaWeb.OperationsLive.CustomerCard
 
   @card_keys ~w(client client_branch tab before entries_page source_ref)
@@ -49,22 +49,5 @@ defmodule RitmicaWeb.GrowthLive.CustomerOverlay do
     )
   end
 
-  def load(_, _, card, _) when not is_map_key(card, "client"), do: {:ok, nil}
-
-  def load(actor, data, card, trail) do
-    with true <- Ritmica.Permissions.available?(data.org, :customers),
-         %{id: branch_id} = branch <-
-           Enum.find(data.branches, &(&1.id == AdminFields.id(card["client_branch"]))),
-         base = %{org: data.org, branch: branch, trail: trail},
-         {:ok, details} <- CustomerCard.load(base, actor, card),
-         {:ok, people} <-
-           if(card["tab"] == "edit",
-             do: Ritmica.Scheduling.journal_performers(actor, data.org.id, branch_id),
-             else: {:ok, []}
-           ) do
-      {:ok, base |> Map.merge(details) |> Map.put(:people, people)}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
+  defdelegate load(actor, data, card, trail), to: CustomerCard, as: :load_overlay
 end

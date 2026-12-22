@@ -109,28 +109,9 @@ defmodule RitmicaWeb.GrowthLive do
        |> refresh()}
 
   @impl true
-  def handle_event(event, params, %{assigns: %{customer: %{client: client, org: org}}} = socket)
+  def handle_event(event, params, %{assigns: %{customer: %{client: _}}} = socket)
       when event in ["classify-customer", "save-consent"] do
-    {form, notice} = CustomerCard.saved(event)
-
-    case CustomerCard.save(event, params, socket.assigns.actor, org.id, client.id) do
-      {:ok, _} ->
-        {:noreply,
-         socket
-         |> assign(card_feedback: notice, card_errors: %{}, draft: %{})
-         |> push_event("editor:saved", %{id: form, reset: true})
-         |> refresh()}
-
-      {:error, reason} = error ->
-        {:noreply,
-         socket
-         |> assign(
-           card_feedback: RitmicaWeb.OperationMessages.message(reason),
-           card_errors: AdminFields.errors(error),
-           draft: params
-         )
-         |> push_event("editor:invalid", %{id: form})}
-    end
+    CustomerCard.submit(socket, event, params, &refresh/1)
   end
 
   def handle_event("filters", params, %{assigns: %{data: %{section: :funnel} = data}} = socket) do

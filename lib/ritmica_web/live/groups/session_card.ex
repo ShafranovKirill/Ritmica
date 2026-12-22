@@ -32,7 +32,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
 
   @impl true
   def update(assigns, socket) do
-    assigns = Map.merge(%{drawer_base: nil, edit_path: nil, editing?: false}, assigns)
+    assigns =
+      Map.merge(%{journal_base: nil, drawer_base: nil, edit_path: nil, editing?: false}, assigns)
 
     socket =
       if assigns.revision != socket.assigns.revision do

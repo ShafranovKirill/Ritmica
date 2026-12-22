@@ -3,6 +3,27 @@ defmodule RitmicaWeb.EntityDrawer do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
 
+  attr(:title_id, :string, required: true)
+  attr(:title, :string, required: true)
+  attr(:caption, :string, required: true)
+  attr(:panel_back, :any, default: nil)
+  attr(:visit_exit, :boolean, default: false)
+
+  def panel_heading(assigns) do
+    ~H"""
+    <p class={["work-context-caption", @panel_back && "panel-back-caption"]}>
+      <.link :if={@panel_back} patch={elem(@panel_back, 0)} replace
+        class="schedule-drawer-back panel-back-arrow" data-visit-exit={@visit_exit}
+        aria-label={elem(@panel_back, 1)} data-tooltip={elem(@panel_back, 1)}>
+        <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />
+      </.link>
+      {@caption}
+    </p>
+    <h2 id={@title_id}>{@title}</h2>
+    """
+  end
+
+  attr(:panel_back, :any, default: nil)
   attr(:id, :string, required: true)
   attr(:trigger, :string, required: true)
   attr(:fallback_trigger, :string, default: nil)
@@ -45,8 +66,7 @@ defmodule RitmicaWeb.EntityDrawer do
             <.link :if={@back} navigate={elem(@back,0)} replace data-group-close class="schedule-drawer-back">
               <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />{elem(@back,1)}
             </.link>
-            <p class="work-context-caption">{@caption}</p>
-            <h2 id={@id <> "-title"}>{@title}</h2>
+            <.panel_heading title_id={@id <> "-title"} title={@title} caption={@caption} panel_back={@panel_back} />
             {render_slot(@summary)}
           </div>
         </:summary>

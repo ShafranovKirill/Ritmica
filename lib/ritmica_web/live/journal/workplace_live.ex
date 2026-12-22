@@ -16,6 +16,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   alias RitmicaWeb.{
     GroupNavigation,
     JournalGrid,
+    JournalPanels,
     JournalHeader,
     JournalWindows,
     OperationsNavigation,
@@ -28,6 +29,9 @@ defmodule RitmicaWeb.WorkplaceLive do
 
     {:ok,
      assign(socket,
+       panel_stack: [],
+       panel_back: nil,
+       customer: nil,
        topic: nil,
        params: %{},
        organizations: [],
@@ -64,6 +68,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        today: nil,
        view: "day",
        visit: nil,
+       client_branch: nil,
        client_path: nil,
        client_return: nil,
        group_return: nil,
@@ -75,7 +80,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   @impl true
-  def handle_params(params, _uri, socket),
+  def handle_params(params, uri, socket),
     do:
       {:noreply,
        socket
@@ -83,10 +88,17 @@ defmodule RitmicaWeb.WorkplaceLive do
          params: params,
          pending_result: nil
        )
+       |> JournalPanels.prepare(params, uri)
        |> put_result(socket.assigns.pending_result)
-       |> refresh()}
+       |> refresh()
+       |> JournalPanels.track()}
 
   @impl true
+  def handle_event(event, params, %{assigns: %{customer: %{client: _}}} = socket)
+      when event in ["classify-customer", "save-consent"] do
+    RitmicaWeb.OperationsLive.CustomerCard.submit(socket, event, params, &refresh/1)
+  end
+
   def handle_event("journal-statuses", params, socket) do
     checked = List.wrap(params["statuses"])
     selected = Enum.filter(@journal_statuses, &(to_string(&1) in checked))
@@ -642,6 +654,28 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_event(_, _, socket), do: {:noreply, refresh(socket)}
 
   @impl true
+  def handle_info({:customer_saved, editor, id}, socket) do
+    case socket.assigns do
+      %{editor_id: ^editor, customer: %{client: %{id: ^id}}} = a ->
+        target =
+          JournalPanels.customer(
+            JournalPanels.base(a),
+            Map.take(a.card_params, ~w(client client_branch panel_step))
+          )
+
+        {:noreply, push_patch(socket, to: target, replace: true)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_info({:empty_registry, %{"before" => before}, to}, socket) do
+    if socket.assigns.card_params["before"] == to_string(before),
+      do: {:noreply, push_patch(socket, to: to, replace: true)},
+      else: {:noreply, socket}
+  end
+
   def handle_info(message, socket)
       when message in [:visit_changed, :workplace_access_changed, :schedule_record_changed],
       do: {:noreply, refresh(socket)}
@@ -795,6 +829,7 @@ defmodule RitmicaWeb.WorkplaceLive do
       socket
       |> assign(organizations: organizations, error: nil)
       |> load(socket.assigns.live_action, socket.assigns.params)
+      |> JournalPanels.load()
     end
   rescue
     DBConnection.ConnectionError -> socket |> clear_context() |> assign(error: :read)

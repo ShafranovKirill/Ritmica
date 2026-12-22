@@ -61,18 +61,24 @@ defmodule RitmicaWeb.ScheduleDrawer do
           _ -> []
         end
 
-      customer_path =
+      {customer_path, client_branch} =
         case Ritmica.Customers.get(actor, org, visit.customer.id) do
           {:ok, customer} ->
-            OperationsNavigation.path(org, :clients, customer.branch_id, %{
-              "client" => visit.customer.id
-            })
+            {OperationsNavigation.path(org, :clients, customer.branch_id, %{
+               "client" => visit.customer.id
+             }), customer.branch_id}
 
           _ ->
-            nil
+            {nil, nil}
         end
 
-      %{visit: visit, tab: tab, history: history, client_path: customer_path}
+      %{
+        visit: visit,
+        tab: tab,
+        history: history,
+        client_path: customer_path,
+        client_branch: client_branch
+      }
     else
       _ -> nil
     end
@@ -82,6 +88,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
 
   attr(:data, :map, required: true)
   attr(:params, :map, required: true)
+  attr(:journal_base, :string, default: nil)
   attr(:base, :string, required: true)
   attr(:actor, :integer, required: true)
   attr(:work_token, :string, required: true)
@@ -110,7 +117,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
         data-return-focus={@trigger} data-focus-when={if editing?, do: "edit", else: "view"}>
         <.live_component module={SessionCard} id={"schedule-session-#{id}"}
           revision={@params["operation"] || id} data={@data} actor={@actor} work_token={@work_token}
-          params={@params} browser={@browser} ip={@ip} drawer_base={@base} edit_path={edit_path} editing?={editing?} />
+          params={@params} journal_base={@journal_base} browser={@browser} ip={@ip} drawer_base={@base} edit_path={edit_path} editing?={editing?} />
       </RitmicaWeb.WorkplaceControls.editor_dialog>
     <% end %>
     """
@@ -119,6 +126,8 @@ defmodule RitmicaWeb.ScheduleDrawer do
   attr(:data, :map, required: true)
   attr(:record, :map, required: true)
   attr(:params, :map, required: true)
+  attr(:journal_base, :string, default: nil)
+  attr(:panel_back, :any, default: nil)
   attr(:base, :string, required: true)
   attr(:actor, :integer, required: true)
   attr(:work_token, :string, required: true)
@@ -155,8 +164,8 @@ defmodule RitmicaWeb.ScheduleDrawer do
       label = if close == a.base, do: gettext("Закрыть"), else: gettext("Вернуться к занятию")
 
       nav = %VisitSheet.Navigation{
-        params: visit_context,
-        return_to: close,
+        params: Map.merge(visit_context, Map.take(a.params, ["panel_step"])),
+        return_to: if(a.journal_base, do: a.base, else: close),
         client_path: client_path,
         external?: false,
         label: label
@@ -173,7 +182,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       <VisitSheet.visit_sheet :if={!@editing?} visit={@record.visit} organization={@data.org}
         branch_name={@data.branch.name} context={@context} navigation={@nav} history={@record.history}
         tab={@record.tab} action={@params["visit_action"]} drawer_base={@base} trigger={@trigger}
-        host_hook?={@host_hook?}
+        host_hook?={@host_hook?} client_branch={@record.client_branch} journal_base={@journal_base} panel_back={@panel_back}
         session_edit_path={edit_personal_visit_path(@actor, @data.org, @data.branch, @record.visit, @base, @nav.params)} />
       <RitmicaWeb.WorkplaceControls.editor_dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}
         class="booking-dialog appointment-dialog" title={gettext("Редактирование записи")}

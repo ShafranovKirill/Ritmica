@@ -15,6 +15,8 @@ defmodule RitmicaWeb.TableLinks do
   attr(:id, :any, default: nil)
   attr(:label, :string, required: true)
   attr(:params, :map, default: %{})
+  attr(:patch, :string, default: nil)
+  attr(:link_id, :string, default: nil)
 
   def entity(assigns) do
     kind = if assigns.kind == :staff, do: :performer, else: assigns.kind
@@ -28,7 +30,7 @@ defmodule RitmicaWeb.TableLinks do
       )
 
     ~H"""
-    <.link :if={@path} navigate={@path} class={["table-entity-link", @staff? && "staff-person-label"]}><.entity_label {assigns} /></.link><span :if={!@path} class={@staff? && "staff-person-label"}><.entity_label {assigns} /></span>
+    <.link :if={@path} patch={@patch} navigate={unless @patch, do: @path} id={@link_id} replace={!!@patch} aria-haspopup={if @patch, do: "dialog"} class={["table-entity-link", @staff? && "staff-person-label"]}><.entity_label {assigns} /></.link><span :if={!@path} class={@staff? && "staff-person-label"}><.entity_label {assigns} /></span>
     """
   end
 

@@ -36,6 +36,9 @@ defmodule RitmicaWeb.VisitSheet do
   attr(:history, :any, required: true)
   attr(:tab, :string, required: true)
   attr(:action, :string, default: nil)
+  attr(:client_branch, :integer, default: nil)
+  attr(:journal_base, :string, default: nil)
+  attr(:panel_back, :any, default: nil)
   attr(:drawer_base, :string, default: nil)
   attr(:trigger, :string, default: nil)
   attr(:host_hook?, :boolean, default: false)
@@ -57,7 +60,18 @@ defmodule RitmicaWeb.VisitSheet do
         RitmicaWeb.EntityTrail.attach(nav.client_path, trail)
       end
 
-    assigns |> assign(:navigation, %{nav | client_path: client}) |> visit_sheet_markup()
+    patch =
+      if assigns.journal_base && nav.client_path do
+        RitmicaWeb.JournalPanels.customer(assigns.journal_base, %{
+          "client" => assigns.visit.customer.id,
+          "client_branch" => assigns.client_branch
+        })
+      end
+
+    assigns
+    |> assign(:client_patch, patch)
+    |> assign(:navigation, %{nav | client_path: client})
+    |> visit_sheet_markup()
   end
 
   attr(:visit, :map, required: true)

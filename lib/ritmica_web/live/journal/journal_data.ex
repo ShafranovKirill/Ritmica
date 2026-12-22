@@ -217,10 +217,14 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
             )
           end
 
-        assign(socket, client_path: client_path, client_return: return_path)
+        assign(socket,
+          client_path: client_path,
+          client_branch: customer.branch_id,
+          client_return: return_path
+        )
 
       _ ->
-        assign(socket, client_path: nil, client_return: nil)
+        assign(socket, client_path: nil, client_branch: nil, client_return: nil)
     end
   end
 

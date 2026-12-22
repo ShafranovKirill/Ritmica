@@ -212,7 +212,9 @@
             <div class="schedule-person-row">
               <div class="schedule-person-name">
                 <RitmicaWeb.TableLinks.entity kind={:customer} org={@data.org} branch={row.branch_id} id={if row.card?, do: row.booking.customer_id} label={row.name}
-                  params={RitmicaWeb.EntityTrail.push(@actor,@data.org.id,current_session(@data,@params,@drawer_base,position),@params)} />
+                  link_id={if @journal_base, do: "client-open-#{row.booking.customer_id}"}
+                  patch={if @journal_base && row.card?, do: RitmicaWeb.JournalPanels.customer(@journal_base, Map.merge(position, %{"client" => row.booking.customer_id, "client_branch" => row.branch_id}))}
+                  params={unless @journal_base, do: RitmicaWeb.EntityTrail.push(@actor,@data.org.id,current_session(@data,@params,@drawer_base,position),@params), else: %{}} />
                 <small :if={row.booking.seats > 1} class="work-hint">{gettext("Мест")} {row.booking.seats}</small>
               </div>
               <div class="schedule-person-status">

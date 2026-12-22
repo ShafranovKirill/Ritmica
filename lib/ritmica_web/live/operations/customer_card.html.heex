@@ -13,10 +13,10 @@
   </RitmicaWeb.AdminFields.create_dialog>
 <% else %>
   <RitmicaWeb.EntityDrawer.drawer id="customer-card" trigger={"client-open-#{client.id}"} title={client.name}
-    caption={gettext("Клиент")} close={close} back={back} actor={@actor} token={@work_token} org={org}
+    caption={gettext("Клиент")} panel_back={@panel_back} close={close} back={back} actor={@actor} token={@work_token} org={org}
     zone={branch.time_zone} target={{:customer,client.id}} tab={current} tabs={client_tabs(org)} path={path}>
     <:summary>
-      <.link :if={!back} patch={close} class="schedule-drawer-back" data-group-close>
+      <.link :if={!back && !@journal} patch={close} class="schedule-drawer-back" data-group-close>
         <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />{@source_label || gettext("К клиентской базе")}
       </.link>
       <p>{branch.name}</p>
@@ -50,8 +50,7 @@
           <br />{visit_branch} · {space || gettext("Не указано")}
         </div>
         <RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(org,visit.branch_id)}
-          navigate={RitmicaWeb.TableLinks.link(org,visit.branch_id,:booking,visit.id,
-            trail)} icon="calendar-days" label={gettext("К записи")} />
+          {visit_link(@journal, visit.branch_id, visit.id, org, trail)} icon="calendar-days" label={gettext("К записи")} />
       </li>
     </ul>
     <.live_component module={RitmicaWeb.Pagination} id="customer-visit-pages" trail={@data.trail} empty={@data.visits.rows == []}
@@ -78,7 +77,8 @@
           <:detail :let={entry}>
             <span class="work-history-change">{entry.reason}</span>
             <% usage_branch = @data.loyalty.booking_branches[entry.booking_id] %>
-            <RitmicaWeb.DataTable.action :if={usage_branch && RitmicaWeb.TableLinks.journal?(org,usage_branch)} navigate={RitmicaWeb.TableLinks.link(org,usage_branch,:booking,entry.booking_id,trail)} icon="calendar-days" label={gettext("К записи")} />
+            <RitmicaWeb.DataTable.action :if={usage_branch && RitmicaWeb.TableLinks.journal?(org,usage_branch)}
+              {visit_link(@journal, usage_branch, entry.booking_id, org, trail)} icon="calendar-days" label={gettext("К записи")} />
             <span :if={entry.booking_id && !usage_branch} class="work-hint">{gettext("Объект недоступен.")}</span>
           </:detail>
           <:continuation>

@@ -20,10 +20,18 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   attr(:draft, :map, required: true)
   attr(:errors, :map, required: true)
   attr(:route, :any, default: nil)
+  attr(:panel_back, :any, default: nil)
+  attr(:journal, :map, default: nil)
   attr(:source_label, :string, default: nil)
   attr(:feedback, :string, default: nil)
   attr(:editor_id, :string, required: true)
   def customer_card(assigns), do: customer_card_template(assigns)
+
+  defp visit_link(%{base: base, branch: branch}, branch, id, _org, _trail),
+    do: [patch: RitmicaWeb.DrawerPaths.path(base, :visit, id), replace: true]
+
+  defp visit_link(_, branch, id, org, trail),
+    do: [navigate: RitmicaWeb.TableLinks.link(org, branch, :booking, id, trail)]
 
   def return_params(params, client) do
     for key <- RitmicaWeb.CustomerReturn.return_keys(),
@@ -114,6 +122,53 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
     do: {"customer-classification", gettext("Категория и этап сохранены.")}
 
   def saved("save-consent"), do: {"customer-consent", gettext("Согласие записано.")}
+
+  def load_overlay(_, _, card, _) when not is_map_key(card, "client"), do: {:ok, nil}
+
+  def load_overlay(actor, data, card, trail) do
+    with true <- Ritmica.Permissions.available?(data.org, :customers),
+         %{id: branch_id} = branch <-
+           Enum.find(data.branches, &(&1.id == AdminFields.id(card["client_branch"]))),
+         base = %{org: data.org, branch: branch, trail: trail},
+         {:ok, details} <- load(base, actor, card),
+         {:ok, people} <-
+           if(card["tab"] == "edit",
+             do: Ritmica.Scheduling.journal_performers(actor, data.org.id, branch_id),
+             else: {:ok, []}
+           ) do
+      {:ok, base |> Map.merge(details) |> Map.put(:people, people)}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def submit(
+        %{assigns: %{customer: %{client: client, org: org}}} = socket,
+        event,
+        params,
+        refresh
+      ) do
+    {form, notice} = saved(event)
+
+    case save(event, params, socket.assigns.actor, org.id, client.id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(card_feedback: notice, card_errors: %{}, draft: %{})
+         |> Phoenix.LiveView.push_event("editor:saved", %{id: form, reset: true})
+         |> refresh.()}
+
+      {:error, reason} = error ->
+        {:noreply,
+         socket
+         |> assign(
+           card_feedback: RitmicaWeb.OperationMessages.message(reason),
+           card_errors: AdminFields.errors(error),
+           draft: params
+         )
+         |> Phoenix.LiveView.push_event("editor:invalid", %{id: form})}
+    end
+  end
 
   def load(data, actor, %{"client" => raw} = params) do
     %{org: org, branch: branch} = data

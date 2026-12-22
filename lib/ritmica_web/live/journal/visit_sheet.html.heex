@@ -15,8 +15,8 @@
     end %>
   <header class="work-sheet-heading saved-visit-heading">
     <div>
-      <p class="work-context-caption">{@branch_name}</p>
-      <h2 id="visit-title">{@visit.service}</h2>
+      <RitmicaWeb.EntityDrawer.panel_heading title_id="visit-title" title={@visit.service}
+        caption={@branch_name} panel_back={@panel_back} visit_exit />
       <p class="work-hint">
         {local(@visit.starts_at, @visit.timezone, "%d.%m.%Y · %H:%M")}–{local(@visit.ends_at, @visit.timezone, "%H:%M")}
       </p>
@@ -142,7 +142,7 @@
           {RitmicaWeb.AdminFields.initials(@visit.customer.name)}
         </SaladUI.Avatar.avatar>
         <strong>
-          <.link :if={@navigation.client_path} navigate={@navigation.client_path} data-visit-exit class="saved-client-link table-entity-link">{@visit.customer.name}</.link>
+          <.link :if={@navigation.client_path} patch={@client_patch} replace={!!@client_patch} navigate={unless @client_patch, do: @navigation.client_path} data-visit-exit class="saved-client-link table-entity-link">{@visit.customer.name}</.link>
           <span :if={!@navigation.client_path}>{@visit.customer.name}</span>
         </strong>
       </div>

@@ -34,6 +34,88 @@ try {
     }
   }
   await admin.close();
+  for (const width of [1440, 390]) {
+    await page.emulateMedia({ reducedMotion: width === 390 ? "reduce" : "no-preference" });
+    await page.mouse.move(0, 0);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(process.env.LOCATION + process.env.GROUP_PATH + "&scale=5");
+    await page.locator(".phx-connected").first().waitFor();
+    const row = page.locator(".schedule-people-list li").first();
+    await row.locator("[data-status=arrived]").waitFor();
+    const name = row.locator(".schedule-person-name a");
+    const linkStyle = el => {
+      const { color, fontWeight, textShadow, textDecorationLine } = getComputedStyle(el);
+      return { color, fontWeight, textShadow, textDecorationLine, width: el.offsetWidth, height: el.offsetHeight };
+    };
+    const before = await name.evaluate(linkStyle);
+    assert.equal(await name.evaluate(el => getComputedStyle(el, "::after").opacity), "0");
+    assert.equal(await name.evaluate(el => getComputedStyle(el, "::after").transitionDuration),
+      width === 390 ? "0s" : "0.12s");
+    await name.hover();
+    await page.waitForFunction(el => getComputedStyle(el, "::after").opacity === "1", await name.elementHandle());
+    assert.match(await name.evaluate(el => getComputedStyle(el, "::after").content), /↗/);
+    assert.deepEqual(await name.evaluate(linkStyle), before);
+    assert.equal(before.textShadow, "none");
+    assert.equal(before.textDecorationLine, "none");
+    const menu = row.locator(".schedule-person-more");
+    for (const [label, status] of [["Не пришёл", "absent"], ["Пришёл", "arrived"]]) {
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      const action = row.getByRole("button", { name: label, exact: true });
+      await action.waitFor();
+      await action.focus();
+      await page.keyboard.press("Enter");
+      await row.locator(`[data-status=${status}]`).waitFor();
+      await row.locator(".schedule-person-more:focus-visible").waitFor();
+    }
+    const journal = await page.locator("#work-journal").elementHandle();
+    const card = page.locator("#customer-card:modal");
+    const grid = await page.locator("#journal-calendar .ec-time-grid .ec-main").first().elementHandle();
+    const scrollTop = await grid.evaluate(el => {
+      el.scrollTop = 90;
+      return el.scrollTop;
+    });
+    const historyLength = await page.evaluate(() => history.length);
+    await name.click();
+    await card.waitFor();
+    assert.equal(await journal.evaluate(el => el.isConnected), true);
+    assert.equal(new URL(page.url()).pathname, process.env.LOCATION + "/journal");
+    await card.locator("#customer-card-panel-tab-contacts").click();
+    await card.locator("#customer-consent").waitFor();
+    await card.locator("#customer-card-panel-tab-visits").click();
+    await card.locator("[title='К записи']").click();
+    const visit = page.locator("#visit-sheet:modal");
+    await visit.waitFor();
+    assert.equal(await journal.evaluate(el => el.isConnected), true);
+    for (const [dialog, label] of [[visit, "Назад к клиенту"], [card, "Назад к занятию"]]) {
+      const arrow = dialog.getByRole("link", { name: label, exact: true });
+      await arrow.waitFor();
+      assert.equal(await arrow.getAttribute("data-tooltip"), label);
+      assert.equal(await arrow.innerText(), "");
+      assert.ok(await arrow.evaluate(el => {
+        const caption = el.parentElement.getBoundingClientRect();
+        const title = el.parentElement.nextElementSibling.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return Math.abs(box.y + box.height / 2 - caption.y - caption.height / 2) < 1 &&
+          title.y >= caption.bottom && box.width >= 40 && box.height >= 40;
+      }));
+      await arrow.hover();
+      await dialog.locator("#work-tooltip").filter({ hasText: label }).waitFor();
+      await arrow.focus();
+      await page.keyboard.press("Enter");
+    }
+    await name.waitFor();
+    assert.equal(await page.evaluate(() => history.length), historyLength);
+    await name.press("Enter");
+    await card.waitFor();
+    await page.keyboard.press("Escape");
+    await card.waitFor({state: "detached"});
+    assert.equal(await journal.evaluate(el => el.isConnected), true);
+    assert.equal(await page.locator("dialog:modal").count(), 0);
+    assert.equal(await grid.evaluate(el => el.isConnected && el.scrollTop), scrollTop);
+    assert.equal(new URL(page.url()).searchParams.get("scale"), "5");
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(process.env.SEGMENTS);
   await page.locator(".phx-connected").first().waitFor();
   for (const width of [1440, 840, 390]) {
