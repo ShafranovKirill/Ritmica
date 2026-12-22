@@ -27,7 +27,7 @@
         <RitmicaWeb.FilterBar.select id="group-filter-trainer" name="trainer_id" label={gettext("Исполнитель")}
           staff={@data.trainers} options={[{gettext("Все исполнители"), ""} | Enum.map(@data.trainers, &{&1.name, &1.id})]}
           value={@filters[:trainer_id]} />
-        <RitmicaWeb.FilterBar.select id="group-filter-space" name="space_id" label={gettext("Пространство")}
+        <RitmicaWeb.FilterBar.select :if={length(@data.spaces) > 1} id="group-filter-space" name="space_id" label={gettext("Пространство")}
           options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} value={@filters[:space_id]} />
         <RitmicaWeb.AdminFields.field :if={Ritmica.Permissions.available?(@data.org, :customers)} id="group-filter-customer" name="customer" label={gettext("Клиент")}
           placeholder={gettext("ФИО или телефон")} maxlength="100" value={@filters[:customer]} />
@@ -55,7 +55,7 @@
             <SaladUI.Table.table_head>{gettext("Направление")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head :if={personal?}>{gettext("Клиент")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={length(@data.spaces) > 1}>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дни недели")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
@@ -73,7 +73,7 @@
               <.personal_customer row={row} data={@data} />
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell title={Enum.join(row.trainers, ", ")} class="schedule-staff" data-label={gettext("Исполнитель")}>{summarize(row.trainers)}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell title={Enum.join(row.rooms, ", ")} class="schedule-room" data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell :if={length(@data.spaces) > 1} title={Enum.join(row.rooms, ", ")} class="schedule-room" data-label={gettext("Пространство")}>{summarize(row.rooms)}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell class="schedule-period" data-label={gettext("Период")}>
               <.schedule_period first={row.first} last={row.last} branch={@data.branch} />
               <small :if={personal?} class="work-hint">{gettext("Осталось %{remaining} из %{total}", remaining: row.upcoming, total: row.count)}</small>

@@ -32,7 +32,7 @@ defmodule RitmicaWeb.GroupsLive do
         else: []
       ) ++
       if(
-        can_schedule?(data.org, data.kind) &&
+        can_schedule?(data.org, data.kind) && length(data.spaces) > 1 &&
           Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
         do: [{"spaces", gettext("Изменить пространства")}],
         else: []
@@ -198,7 +198,7 @@ defmodule RitmicaWeb.GroupsLive do
         </div>
         <div>
           <span>{row.trainer}</span>
-          <small :if={row.session.room} class="work-hint">{row.session.room}</small>
+          <small :if={length(@data.spaces) > 1 && row.session.room} class="work-hint">{row.session.room}</small>
         </div>
         <div>
           <span :if={row[:guest]}>{row.guest.name}</span>

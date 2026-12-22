@@ -62,7 +62,7 @@
               </tr></thead>
               <tbody role="rowgroup">
                 <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
-                  <td role="cell" class="network-register-branch" data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind)}> · {row.space || gettext("Не указано")}</span></td>
+                  <td role="cell" class="network-register-branch" data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind) && row.space}> · {row.space}</span></td>
                   <th scope="row" role="rowheader" class="network-register-customer"><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} /></th>
                   <td role="cell" class="network-register-phone" data-label={gettext("Телефон")} :if={@kind == :customers}>{row.phone || "—"}</td>
                   <td role="cell" class="network-register-service" data-label={gettext("Услуга")} :if={visit_rows?(@kind)}><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} /></td>

@@ -2,6 +2,18 @@ defmodule RitmicaWeb.SpaceField do
   use Phoenix.Component
   alias Ritmica.Spaces.Selection
 
+  def selected_id(spaces, service, value) do
+    space = preferred(Selection.compatible(spaces, service), value)
+    space && space.id
+  end
+
+  def form_value(spaces, service, value), do: to_string(selected_id(spaces, service, value))
+
+  # Keep a compatible choice before falling back to the location's display order.
+  defp preferred(choices, value) do
+    Enum.find(choices, List.first(choices), &(to_string(&1.id) == to_string(value)))
+  end
+
   attr(:id, :string, required: true)
   attr(:name, :string, required: true)
   attr(:spaces, :list, required: true)
@@ -16,32 +28,27 @@ defmodule RitmicaWeb.SpaceField do
 
   def field(assigns) do
     spaces = Selection.compatible(assigns.spaces, assigns.service_id)
-    selected = Enum.find(spaces, &(to_string(&1.id) == to_string(assigns.value)))
-    stale = !selected and assigns.value not in [nil, ""]
-    selected = selected || if(!stale and length(spaces) == 1, do: hd(spaces))
+    selected = preferred(spaces, assigns.value)
 
     error =
       assigns.error ||
         cond do
-          spaces == [] -> "Нет подходящих пространств для этой услуги"
-          stale -> "Выбранное пространство недоступно для этой услуги"
           selected -> preview(assigns, selected.id)
+          assigns.spaces != [] -> "Нет подходящих пространств для этой услуги"
           true -> nil
         end
 
     assigns = assign(assigns, choices: spaces, selected: selected, error: error)
 
     ~H"""
-    <div :if={length(@choices) <= 1 && (@selected || @choices == [])} class="work-field">
-      <span>Пространство</span>
-      <input type="hidden" name={@name} id={@id} value={@selected && @selected.id} />
-      <.label :if={@selected} space={@selected} />
+    <%= if length(@choices) > 1 do %>
+      <RitmicaWeb.AdminFields.field type="select" id={@id} name={@name}
+        label="Пространство" required options={RitmicaWeb.AdminFields.options(@choices)}
+        value={@selected.id} error={@error} />
+    <% else %>
+      <input :if={@selected} type="hidden" name={@name} id={@id} value={@selected.id} />
       <RitmicaWeb.WorkplaceControls.field_error :if={@error} id={@id <> "-error"}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
-    </div>
-    <RitmicaWeb.AdminFields.field :if={length(@choices)>1 || (!@selected && @choices != [])}
-      type="select" id={@id} name={@name} label="Пространство" required
-      options={[{"Выберите пространство",""} | RitmicaWeb.AdminFields.options(@choices)]}
-      value={@selected && @selected.id} error={@error} />
+    <% end %>
     """
   end
 
@@ -49,7 +56,7 @@ defmodule RitmicaWeb.SpaceField do
 
   def label(assigns) do
     ~H"""
-    <span><span :if={@space} aria-hidden="true" style={"color: #{@space.color}"}>● </span>{if @space, do: @space.name, else: "Не указано"}</span>
+    <span :if={@space}><span aria-hidden="true" style={"color: #{@space.color}"}>● </span>{@space.name}</span>
     """
   end
 

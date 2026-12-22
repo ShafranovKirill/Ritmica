@@ -60,40 +60,47 @@
         <dl class="entity-facts">
           <div><dt>{gettext("Адрес")}</dt><dd>{Map.get(item,:address) || gettext("Не указан")}</dd></div>
           <div><dt>{gettext("Часовой пояс")}</dt><dd>{item.time_zone}</dd></div>
-          <div><dt>{gettext("Пространства")}</dt><dd>{SpaceEditor.count_label(item.active_space_count)}</dd></div>
+          <div :if={item.active_space_count > 0}><dt>{gettext("Пространства")}</dt><dd>{SpaceEditor.count_label(item.active_space_count)}</dd></div>
         </dl>
       </RitmicaWeb.EntityDrawer.drawer>
     <% end %>
   <% end %>
   <.profile_container mode={@mode} :for={branch <- List.wrap(@data[:branch_profile])}
-    id={"detail-branch-#{branch.id}"} size={:large} title={branch.name}
+    id={"detail-branch-#{branch.id}"} size={:large} title={if @data[:editing_spaces], do: gettext("Пространства") <> " · " <> branch.name, else: branch.name}
     initial_focus={if @params["panel"] == "spaces", do: "branch-spaces-#{branch.id}"}
     trigger={if @params["panel"] == "spaces", do: "spaces-trigger-#{branch.id}", else: "edit-branch-#{branch.id}"}
     close_path={if @mode == :settings, do: RitmicaWeb.StudioNavigation.path(@data.org.id, :settings_index, branch.id), else: RitmicaWeb.StudioNavigation.dialog_path(@data, @params)}>
-    <% public_path = branch_path(@data, branch.id) %>
-    <.editor
-      :let={{values, errors}}
-      id={"editor-branch-#{branch.id}"}
-      undo_kind={:branch} undo_id={branch.id} undo_if={&SpaceEditor.unchanged?(&1, @data.spaces, branch)}
-      context={@context}
-      save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
-      validate={&validate_profile(branch, &1)}
-    >
-      <.branch_fields context={@context} branch={branch} space_data={@data} values={values} errors={errors} default_zone={nil} />
-      <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
-        <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
-        <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
-          <.field name="path" label={gettext("Слаг")} value={Map.get(values, "path", public_path.path)}
-            error={errors["path"]} maxlength="63" required />
-          <p class="work-hint">{gettext("Слаг — часть публичной ссылки после /. После первой публикации он станет постоянным.")}</p>
-        </div>
-        <div :if={public_path.first_published_at} class="admin-stack">
-          <a :if={public_path.url} href={public_path.url} target="_blank" rel="noopener noreferrer">{gettext("Открыть публичную ссылку")}</a>
-          <p class="work-hint">{gettext("Слаг закреплён при первой публикации.")}</p>
-        </div>
-      </RitmicaWeb.Disclosure.section>
-    </.editor>
-
+    <%= if @data[:editing_spaces] do %>
+      <.editor :let={{values, errors}} id={"editor-spaces-#{branch.id}"} context={@context}
+        save={&save_spaces(@context.actor, &2.id, branch, &1)}>
+        <.live_component module={SpaceEditor} id={"branch-spaces-#{branch.id}"} branch={branch}
+          data={@data} values={values} error={errors["spaces"]} hours={LocationDetails.opening_hours(branch)} />
+      </.editor>
+    <% else %>
+      <% public_path = branch_path(@data, branch.id) %>
+      <.editor
+        :let={{values, errors}}
+        id={"editor-branch-#{branch.id}"}
+        undo_kind={:branch} undo_id={branch.id}
+        context={@context}
+        save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
+        validate={&validate_profile(branch, &1)}
+      >
+        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} />
+        <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
+          <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
+          <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
+            <.field name="path" label={gettext("Слаг")} value={Map.get(values, "path", public_path.path)}
+              error={errors["path"]} maxlength="63" required />
+            <p class="work-hint">{gettext("Слаг — часть публичной ссылки после /. После первой публикации он станет постоянным.")}</p>
+          </div>
+          <div :if={public_path.first_published_at} class="admin-stack">
+            <a :if={public_path.url} href={public_path.url} target="_blank" rel="noopener noreferrer">{gettext("Открыть публичную ссылку")}</a>
+            <p class="work-hint">{gettext("Слаг закреплён при первой публикации.")}</p>
+          </div>
+        </RitmicaWeb.Disclosure.section>
+      </.editor>
+    <% end %>
   </.profile_container>
   <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large}
     title={gettext("Добавить локацию")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}

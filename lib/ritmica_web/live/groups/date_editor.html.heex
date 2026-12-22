@@ -142,7 +142,8 @@
             <li :for={moment <- @preview}>{local(moment, @data.branch)}</li>
           </ul>
         </div>
-        <RitmicaWeb.Disclosure.section :if={@space_preview != []} id="date-space-review" open={true}>
+        <p :for={row <- @space_preview} :if={length(@data.spaces) <= 1 && row.error} class="admin-error">{row.error}</p>
+        <RitmicaWeb.Disclosure.section :if={length(@data.spaces) > 1 && @space_preview != []} id="date-space-review" open={true}>
           <:title>{gettext("Пространства по датам")}</:title>
           <div :for={row <- @space_preview} class="admin-stack">
             <p>{local(row.starts_at, @data.branch)}</p>

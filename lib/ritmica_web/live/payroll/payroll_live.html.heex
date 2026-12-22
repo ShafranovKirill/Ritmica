@@ -24,8 +24,8 @@
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("База")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует с")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует по")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Описание")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                   <SaladUI.Table.table_body>
                     <SaladUI.Table.table_row :for={rule <- @data.rules}>
-                      <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell data-label={gettext("База")}>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Действует с")}>{rule.starts_on}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell data-label={gettext("Действует по")}>{rule.ends_on || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Описание")}>{rule.description || "—"}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell data-label={gettext("База")}>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Действует с")}>{RitmicaWeb.Values.date_label(rule.starts_on)}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell data-label={gettext("Действует по")}>{RitmicaWeb.Values.date_label(rule.ends_on) || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Описание")}>{rule.description || "—"}</SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
                 </RitmicaWeb.DataTable.table>
@@ -82,7 +82,7 @@
                 <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить правило")}</SaladUI.Button.button>
               </form>
               <div :if={revision} class="admin-stack">
-                <p>{performer_name(@data.content, revision.performer_id)} {revision.starts_on} — {revision.ends_on}</p>
+                <p>{performer_name(@data.content, revision.performer_id)} {RitmicaWeb.Values.date_range(revision.starts_on, revision.ends_on)}</p>
                 <p class="work-hint">
                   {get_in(revision.adjustments, ["rule", "name"]) || gettext("Ручная база")}
                 </p>

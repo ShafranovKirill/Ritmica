@@ -49,7 +49,12 @@ defmodule Ritmica.TestFixtures do
         time_zone: "Europe/Moscow"
       })
 
-    :ok = Spaces.put_settings(operator.id, branch, nil, new_branch: true, audit: false)
+    :ok =
+      Spaces.put_settings(operator.id, branch, [Spaces.default_attrs()],
+        new_branch: true,
+        audit: false
+      )
+
     grant(operator, organization, owner, :owner)
     {:ok, [branch]} = Organizations.list_branches(owner.id, organization.id)
     %{org: organization, owner: owner, branch: branch}
@@ -61,6 +66,7 @@ defmodule Ritmica.TestFixtures do
     {:ok, org} =
       Organizations.create(operator.id, slug, %{name: slug, slug: slug, mode: mode}, %{
         name: "Main",
+        spaces: [Spaces.default_attrs()],
         time_zone: "Europe/Moscow"
       })
 
@@ -99,6 +105,7 @@ defmodule Ritmica.TestFixtures do
     {:ok, branch} =
       Organizations.create_branch(owner.id, organization.id, %{
         name: name,
+        spaces: [Spaces.default_attrs()],
         time_zone: "Asia/Yekaterinburg"
       })
 

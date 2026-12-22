@@ -70,8 +70,8 @@
             end}</span>
             <.link :if={is_tuple(@journal_result)} patch={visit_path(@organization.id, elem(@journal_result, 1), Map.put(params, "edit", "1"))} class="work-inline-link">{gettext("К записи")}</.link>
           </RitmicaWeb.WorkplaceControls.toast>
-          <% color = color_mode(params["color"]) %>
           <% spaces = if @organization.role in [:owner, :admin], do: @journal_spaces, else: [] %>
+          <% color = if params["color"] == "space" && length(spaces) <= 1, do: "status", else: color_mode(params["color"]) %>
           <JournalHeader.topline>
             <:actions>
               <JournalWindows.create_menu windows_mode={@windows_mode}
@@ -87,7 +87,7 @@
                 query={params} />
             </:actions>
             <:tools>
-              <JournalHeader.settings windows_mode={@windows_mode}
+              <JournalHeader.settings multiple_spaces={length(spaces) > 1} windows_mode={@windows_mode}
                 organization={@organization}
                 spaces_mode={@filters.spaces_mode}
                 branch={@branch}
@@ -213,7 +213,7 @@
             <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.WindowAccess.can_edit?(@organization) || (RitmicaWeb.GroupNavigation.enabled?(@organization) && Ritmica.WindowAccess.can_place_groups?(@organization)))}
               module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}-#{first_window[:source_id]}-#{first_window[:source_revision]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
               selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={journal_path(@organization.id,@branch.id, params)} />
-          <JournalGrid.templates windows_mode={@windows_mode} organization={@organization} pro_schedule={pro_schedule} />
+          <JournalGrid.templates has_spaces={length(@journal_spaces) > 1} windows_mode={@windows_mode} organization={@organization} pro_schedule={pro_schedule} />
           <JournalGrid.week_navigation view={@view}
             has_calendar={!is_nil(@calendar_data)}
             organization={@organization}

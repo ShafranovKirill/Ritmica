@@ -2,7 +2,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
   use Phoenix.LiveComponent
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.Reports.CardSelection
-  alias RitmicaWeb.AdminFields
+  alias RitmicaWeb.{AdminFields, Values}
 
   @impl true
   def update(assigns, socket) do
@@ -342,7 +342,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
           <header class="admin-heading"><h3>{card.number}. {card.name}</h3>
             <RitmicaWeb.OrderGrip.grip :if={@view.role != :viewer} label={gettext("Переместить %{name}", name: card.name)} data-layout-grip />
           </header>
-          <p>{card.question}</p><small>{@first} – {@last}</small>
+          <p>{card.question}</p><small>{Values.date_range(@first, @last)}</small>
           <p :if={row["filters"]} class="work-hint">{gettext("Свой фильтр локации")} · {Enum.map_join(row["filters"]["branch_ids"] || [], ", ", fn id -> Enum.find_value(@branches, "—", &(&1.id == id && &1.name)) end)}</p>
           <%= case result do %>
             <% {:ok, report} -> %>
@@ -357,17 +357,17 @@ defmodule RitmicaWeb.ReportBoardEditor do
                   <% points = for b <- report.buckets, v <- b.totals, v.series == total.series && v.unit == total.unit, do: {b.day, v} %>
                   <% maximum = Enum.reduce(points, 1, fn {_, v}, max_value -> max(abs(chart_value(v)), max_value) end) %>
                   <strong :if={points != []}>{series_label(total.series)} · {unit_label(total.unit)}</strong>
-                  <div :for={{day, v} <- points} class="report-trend-row"><time>{day}</time><meter min="0" max={maximum} value={abs(chart_value(v))} aria-label={metric(v)}></meter><span>{metric(v)}</span></div>
+                  <div :for={{day, v} <- points} class="report-trend-row"><time datetime={day}>{Values.date_label(day)}</time><meter min="0" max={maximum} value={abs(chart_value(v))} aria-label={metric(v)}></meter><span>{metric(v)}</span></div>
                 </div>
               </RitmicaWeb.Disclosure.section>
               <RitmicaWeb.Disclosure.section id={"report-details-#{card.number}"}>
                 <:title>{gettext("Детализация")}</:title>
-                <p>{gettext("Предыдущий период")} · {report.comparison.first} – {report.comparison.last}</p>
+                <p>{gettext("Предыдущий период")} · {Values.date_range(report.comparison.first, report.comparison.last)}</p>
                 <p :for={total <- report.comparison.totals}>{series_label(total.series)} · {metric(total)} {total[:comparison_note]}</p>
                 <p>{gettext("Часовые пояса")} · {Enum.join(Enum.uniq(Map.values(report.zones)), ", ")}</p>
-                <p>{gettext("Обновлено")} · {DateTime.to_iso8601(report.updated_at)}</p>
+                <p>{gettext("Обновлено")} · <time datetime={DateTime.to_iso8601(report.updated_at)}>{Values.local(report.updated_at, "Etc/UTC")} UTC</time></p>
                 <p :if={report[:estimate]}>{gettext("Оценка")}</p>
-                <ol><li :for={r <- Enum.take(report.rows, 100)}>{DateTime.to_date(DateTime.shift_zone!(r.at, report.zones[r[:branch_id]] || "Etc/UTC"))} · {series_label(r.series)} · {metric(r)}</li></ol>
+                <ol><li :for={r <- Enum.take(report.rows, 100)}>{Values.local(r.at, report.zones[r[:branch_id]] || "Etc/UTC", "%d.%m.%Y")} · {series_label(r.series)} · {metric(r)}</li></ol>
                 <p :if={length(report.rows) > 100}>{gettext("Первые 100 строк. Полная выборка доступна в Excel.")}</p>
               </RitmicaWeb.Disclosure.section>
               <SaladUI.Button.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} variant="outline" type="button" class="work-button work-outline"

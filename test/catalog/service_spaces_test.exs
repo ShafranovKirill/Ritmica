@@ -52,7 +52,11 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
     %{owner: actor, org: org, branch: branch} = s
 
     {:ok, other} =
-      Organizations.create_branch(actor.id, org.id, %{name: "Other", time_zone: "UTC"})
+      Organizations.create_branch(actor.id, org.id, %{
+        name: "Other",
+        time_zone: "UTC",
+        spaces: [Ritmica.Spaces.default_attrs()]
+      })
 
     assert [%{id: foreign}] = options(s, other.id)
 

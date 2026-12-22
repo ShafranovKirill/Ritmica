@@ -4,8 +4,7 @@
     {"branch-main-#{key}", gettext("Основное"), !!(@errors["name"] || @errors["phone"])},
     {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url landmarks directions opening_hours), &@errors[&1])},
     {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])},
-    {"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}
-  ] %>
+  ] ++ if(@branch, do: [], else: [{"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}]) %>
   <RitmicaWeb.AdminFields.section_nav sections={sections} />
   <div class="admin-stack">
   <SaladUI.Card.card id={"branch-main-#{key}"} tabindex="-1" class="work-card branch-settings-card">
@@ -60,8 +59,8 @@
         label={gettext("Описание")} value={value(@values, @branch, "description")} error={@errors["description"]} />
     </div>
   </SaladUI.Card.card>
-    <.live_component module={SpaceEditor} id={"branch-spaces-#{key}"} branch={@branch}
-      data={assigns[:space_data] || %{}} values={@values} error={@errors["spaces"]} hours={hours} />
+    <.live_component :if={!@branch} module={SpaceEditor} id={"branch-spaces-#{key}"} branch={@branch}
+      data={%{}} values={@values} error={@errors["spaces"]} hours={hours} />
     <p class="work-hint" aria-live="polite">
       {value(@values, @branch, "name")} · {value(@values, @branch, "address")} · {value(@values, @branch, "time_zone") || @default_zone || "Europe/Moscow"}
     </p>

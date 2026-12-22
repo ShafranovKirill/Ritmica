@@ -89,7 +89,11 @@ export class JournalBookingPreview {
     field("time").textContent = props.start.slice(8, 10) + "." + props.start.slice(5, 7) + " · " +
       props.start.slice(11, 16) + "–" + props.end.slice(11, 16);
     field("performer").textContent = props.performer || props.trainer;
-    field("room").textContent = props.room || t("Не указано");
+    const room = field("room");
+    if (room) {
+      room.parentElement.hidden = !props.room;
+      room.textContent = props.room || "";
+    }
     field("status").textContent = props.label;
     panel.onpointerenter = () => clearTimeout(this.timer);
     panel.onpointerleave = () => this.scheduleClose();

@@ -134,7 +134,9 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
         do: Map.get(data.assignments, service.id, []),
         else: [data.branch.id]
 
-    for {branch_id, branch_name} <- data.spaces.branches, branch_id in branches do
+    for {branch_id, branch_name} <- data.spaces.branches,
+        branch_id in branches,
+        Map.get(data.spaces.options, branch_id, []) != [] do
       names =
         for space <- Map.get(data.spaces.options, branch_id, []),
             ServiceEditor.space_applies?(space, service.id),

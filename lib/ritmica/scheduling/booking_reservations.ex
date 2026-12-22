@@ -190,7 +190,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
               reservation: r,
               trainer: p.name,
               service: s.name,
-              room: coalesce(space.name, "Не указано")
+              room: space.name
             }
           )
 

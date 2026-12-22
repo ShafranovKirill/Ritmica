@@ -103,7 +103,7 @@
               selected={@form["time"] == value} label={value} />
           </RitmicaWeb.SelectField.select>
         <p :if={@mode == "move"} class="work-hint">
-          {gettext("Было")} {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} {@context.visit.performer.name}{gettext(". Станет")} {@form["day"]} {gettext("в")} {@form["time"]}.
+          {gettext("Было")} {format_local(@context.visit.starts_at, @context.branch, "%d.%m.%Y %H:%M")} {@context.visit.performer.name}{gettext(". Станет")} {RitmicaWeb.Values.date_label(@form["day"])} {gettext("в")} {@form["time"]}.
         </p>
         <p :if={@mode == "move" && @context.visit.payment_hold == false} class="work-hint">
           {gettext("Для оплаченного визита сервер проверит условия переноса и перенесёт оплату при подтверждении.")}
@@ -192,11 +192,9 @@
           <span>{format_local(row.start, @context.branch, "%d.%m.%Y %H:%M")}</span>
           <strong>{if row.free?, do: gettext("Свободно у сотрудника"), else: gettext("Время недоступно у сотрудника")}</strong>
           <% field = SeriesPlan.space_field(@context.branch, row.start) %>
-          <RitmicaWeb.AdminFields.field type="select" id={"journal-" <> field} name={"entry[" <> field <> "]"}
-            label={gettext("Пространство даты")} value={@form[field] || ""}
-            options={repeat_space_options(@spaces, @context.visit.service_id)}
+          <RitmicaWeb.SpaceField.field id={"journal-" <> field} name={"entry[" <> field <> "]"}
+            spaces={@spaces} service_id={@context.visit.service_id} value={@form[field] || @form["space_id"]}
             error={row.space_error} />
-
         </li>
       </ol>
       <p :if={@choice_error} role="alert" class="work-alert">{@choice_error}</p>

@@ -121,7 +121,7 @@
         </div>
         <dl :if={adding? && @source.template} class="schedule-overview series-template">
           <div><dt>{gettext("Исполнитель")}</dt><dd>{@source.template.trainer}</dd></div>
-          <div><dt>{gettext("Пространство")}</dt><dd>{@source.template.session.room || gettext("Не указано")}</dd></div>
+          <div :if={length(@spaces) > 1 && @row["space_id"] != ""}><dt>{gettext("Пространство")}</dt><dd>{Enum.find_value(@spaces, &if(to_string(&1.id) == @row["space_id"], do: &1.name))}</dd></div>
           <div><dt>{gettext("Время")}</dt><dd>{@row["start"]}–{@row["end"]}</dd></div>
           <div :if={@kind == :group}><dt>{gettext("Места")}</dt><dd>{@row["capacity"]}</dd></div>
         </dl>

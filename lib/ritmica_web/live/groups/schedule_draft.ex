@@ -48,6 +48,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft do
           row
       end
 
+    row = select_space(row, a.spaces, draft["service"])
+
     days =
       case params["weekdays"] do
         values when is_list(values) ->
@@ -70,6 +72,14 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft do
     socket
     |> assign(draft: draft, row: row, selected_days: days, error: nil, conflict_dates: [])
     |> update_customer_form(params)
+  end
+
+  def select_space(row, spaces, service) do
+    Map.put(
+      row,
+      "space_id",
+      RitmicaWeb.SpaceField.form_value(spaces, service, row["space_id"])
+    )
   end
 
   def capacity(catalog, value) do

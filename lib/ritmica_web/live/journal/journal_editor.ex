@@ -67,7 +67,7 @@ defmodule RitmicaWeb.JournalEditor do
   defp dispatch("edit", %{"entry" => attrs}, socket) when is_map(attrs) do
     socket
     |> assign(
-      form: Map.merge(Map.take(socket.assigns.form, ["space_id"]), attrs),
+      form: edit_form(socket.assigns, attrs),
       preview: if(socket.assigns.mode in ["correct", "repeat"], do: socket.assigns.preview),
       error: nil
     )
@@ -108,7 +108,7 @@ defmodule RitmicaWeb.JournalEditor do
     %{mode: mode, context: ctx, preview: preview, revision: revision} = socket.assigns
 
     if key == socket.assigns.key && mode in actions(ctx) do
-      attrs = Map.merge(Map.take(socket.assigns.form, ["space_id"]), attrs)
+      attrs = edit_form(socket.assigns, attrs)
 
       case execute(mode, attrs, ctx, revision, key, preview) do
         {:ok, id, notice} ->
@@ -140,6 +140,11 @@ defmodule RitmicaWeb.JournalEditor do
 
   defp dispatch(_, _, socket), do: socket
 
+  defp edit_form(a, attrs) do
+    form = Map.merge(Map.take(a.form, ["service", "space_id"]), attrs)
+    if a.mode in ["move", "repeat"], do: select_space(form, a.spaces, a.form), else: form
+  end
+
   defp reset(socket, mode) do
     ctx = socket.assigns.context
     visit = ctx.visit
@@ -149,13 +154,7 @@ defmodule RitmicaWeb.JournalEditor do
     day = if mode == "repeat", do: Date.add(day, 7), else: day
     spaces = if mode in ["move", "repeat"], do: spaces(ctx), else: []
 
-    default_space =
-      case Ritmica.Spaces.Selection.compatible(spaces, visit.service_id) do
-        [space] -> space.id
-        _ -> nil
-      end
-
-    selected_space = visit.space_id || default_space
+    selected_space = RitmicaWeb.SpaceField.form_value(spaces, visit.service_id, visit.space_id)
 
     form = %{
       "day" => Date.to_iso8601(day),
@@ -163,7 +162,7 @@ defmodule RitmicaWeb.JournalEditor do
       "end" => Time.to_iso8601(Time.add(starts, 30, :minute), :extended) |> String.slice(0, 5),
       "performer" => to_string(visit.performer.id),
       "service" => if(visit, do: to_string(visit.service_id)),
-      "space_id" => selected_space && to_string(selected_space),
+      "space_id" => selected_space,
       "count" => "2",
       "every" => "1",
       "attendance" => if(visit, do: to_string(visit.attendance)),

@@ -76,16 +76,18 @@
 }
 
 .branch-directory-name { display:grid; justify-items:start; gap:.3rem; min-width:0; }
-.space-header, .space-summary { display:flex; align-items:center; gap:.5rem; }
-.space-header { flex-wrap:wrap; justify-content:space-between; }
+.space-header { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; justify-content:space-between; }
+.space-summary { display:grid; grid-template-columns:2.5rem minmax(0,1fr) auto; align-items:center; gap:.5rem; }
 .space-settings, .space-fields, .space-card, .space-settings .order-list { min-width:0; }
 .space-settings .space-card { display:block; padding:.5rem; }
 .space-settings [hidden] { display:none; }
-.space-row { display:flex; align-items:center; flex:1; min-width:0; gap:.65rem; text-align:left; color:var(--ink); background:transparent; border:0; border-radius:.4rem; padding:.5rem; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.space-summary .space-row { grid-column:2; display:flex; align-items:flex-start; justify-content:flex-start; height:auto; min-width:0; gap:.65rem; text-align:left; color:var(--ink); background:transparent; border:0; border-radius:.4rem; padding:.5rem; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
 .space-row:is(:hover,:focus-visible) { background:var(--hover); }
 .space-row:focus-visible { outline:2px solid var(--focus); }
+.space-details { min-width:0; }
+.space-details strong { display:block; line-height:1.35; }
 .space-row small { display:block; color:var(--muted); line-height:1.45; }
-.space-dot { flex:none; width:.9rem; height:.9rem; background:var(--border); border-radius:50%; }
+.space-dot { flex:none; margin-top:.15rem; width:.9rem; height:.9rem; background:var(--border); border-radius:50%; }
 .space-fields { padding:.75rem .35rem; }
 .space-actions:popover-open { display:grid; gap:.25rem; }
 .space-actions .work-button { justify-content:flex-start; border:0; box-shadow:none; }
@@ -94,5 +96,7 @@
 @media (max-width:640px) {
   .space-settings .staff-editor-fields { grid-template-columns:minmax(0,1fr); }
   .space-settings.branch-settings-card { padding:.65rem; }
-  .space-summary { gap:.15rem; flex-wrap:wrap; }
+  .space-summary { gap:.15rem; }
+  .space-summary .space-row:first-child, .space-summary .space-restore { grid-column:2 / -1; }
+  .space-summary .space-restore { justify-self:start; }
 }

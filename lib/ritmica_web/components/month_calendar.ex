@@ -28,7 +28,7 @@ defmodule RitmicaWeb.MonthCalendar do
     <div class="workdays-grid">
       <small :for={label <- [gettext("Пн"), gettext("Вт"), gettext("Ср"), gettext("Чт"), gettext("Пт"), gettext("Сб"), gettext("Вс")]}>{label}</small>
       <SaladUI.Button.button :for={date <- Date.range(Date.beginning_of_week(@month), Date.end_of_week(Date.end_of_month(@month)))}
-        type="button" aria-label={Date.to_iso8601(date)} aria-pressed={to_string(MapSet.member?(@days, date))}
+        type="button" aria-label={RitmicaWeb.Values.date_label(date)} aria-pressed={to_string(MapSet.member?(@days, date))}
         data-working={MapSet.member?(@working, date)}
         disabled={date.month != @month.month ||
           (@min_date && Date.before?(date, @min_date)) ||

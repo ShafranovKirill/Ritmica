@@ -442,6 +442,10 @@ defmodule RitmicaWeb.WindowEditor do
             to_string(offer.service_id) in List.wrap(d["services"]),
             do: offer.service_id
 
+      space_id =
+        if kind == :group,
+          do: RitmicaWeb.SpaceField.selected_id(a.spaces, List.first(services), d["space_id"])
+
       if (kind != :group or d["capacity"] in [nil, ""] or is_integer(capacity(d["capacity"]))) and
            (kind == :closed or
               MapSet.new(d["services"] || []) == MapSet.new(services, &to_string/1)) do
@@ -456,7 +460,7 @@ defmodule RitmicaWeb.WindowEditor do
               ends_at: right,
               service_ids: if(services != [] and kind != :closed, do: services),
               capacity: capacity(d["capacity"]),
-              space_id: if(kind == :group, do: AdminFields.id(d["space_id"])),
+              space_id: space_id,
               session_start: if(kind in [:exact, :group], do: instant),
               group_series: RitmicaWeb.AdminFields.id(a.params["group_series"]),
               replace: d["replace"] == "true",
@@ -582,12 +586,15 @@ defmodule RitmicaWeb.WindowEditor do
     do: gettext("Проверьте назначение услуги. Для точного старта выберите одну услугу.")
 
   defp message(:limit), do: gettext("Проверьте время и число экземпляров. Допустимо от 1 до 104.")
-  defp message({:gap, day}), do: gettext("В эту дату местное время отсутствует") <> " · #{day}"
+
+  defp message({:gap, day}),
+    do:
+      gettext("В эту дату местное время отсутствует") <> " · #{RitmicaWeb.Values.date_label(day)}"
 
   defp message({:ambiguous, day, a, b}),
     do:
       gettext("Выберите первое или второе вхождение времени") <>
-        " · #{day} · UTC #{Time.to_string(DateTime.to_time(a))} / #{Time.to_string(DateTime.to_time(b))}"
+        " · #{RitmicaWeb.Values.date_label(day)} · UTC #{Elixir.Calendar.strftime(a, "%H:%M")} / #{Elixir.Calendar.strftime(b, "%H:%M")}"
 
   defp message(_), do: gettext("Проверьте сотрудника, даты и границы окна.")
 

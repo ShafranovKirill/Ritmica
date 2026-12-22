@@ -135,6 +135,7 @@ defmodule RitmicaWeb.JournalHeader do
 
   attr(:windows_mode, :boolean, required: true)
   attr(:organization, :map, required: true)
+  attr(:multiple_spaces, :boolean, required: true)
   attr(:spaces_mode, :boolean, required: true)
   attr(:branch, :map, required: true)
   attr(:query, :map, required: true)
@@ -157,7 +158,7 @@ defmodule RitmicaWeb.JournalHeader do
       </summary>
       <div class="journal-pop-panel journal-preferences-panel">
         <h2>{gettext("Настройки расписания")}</h2>
-        <div :if={!@windows_mode && @organization.role in [:owner, :admin]} class="journal-preference-section">
+        <div :if={@multiple_spaces && !@windows_mode && @organization.role in [:owner, :admin]} class="journal-preference-section">
           <p>{gettext("Колонки")}</p>
           <nav class="journal-preference-choices journal-grouping" aria-label={gettext("Группировка журнала")}>
             <.link
@@ -202,9 +203,8 @@ defmodule RitmicaWeb.JournalHeader do
               options={[
                 {gettext("Статус"), "status"},
                 {gettext("Услуга"), "service"},
-                {gettext("Сотрудник"), "performer"},
-                {gettext("Пространство"), "space"}
-              ]}
+                {gettext("Сотрудник"), "performer"}
+              ] ++ if(@multiple_spaces, do: [{gettext("Пространство"), "space"}], else: [])}
             />
             <SaladUI.Button.button
               type="button"

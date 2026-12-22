@@ -64,7 +64,7 @@ defmodule RitmicaWeb.History do
 
     ~H"""
     <span :if={@data["starts_at"]}>
-      <span :if={@change["previous_start"]}>{stamp(@change["previous_start"],@zone)} → </span>{stamp(@data["starts_at"],@zone)}
+      <span :if={@change["previous_start"]}>{Values.local_stamp(@change["previous_start"],@zone)} → </span>{Values.local_stamp(@data["starts_at"],@zone)}
     </span>
     <span :if={@data["performer_name"]}>
       <span :if={@change["previous_performer"]}>{@change["previous_performer"]} → </span>{@data["performer_name"]}
@@ -74,13 +74,6 @@ defmodule RitmicaWeb.History do
       <span :if={@event.kind == :attendance_changed && attendance(@change["previous"])}>{attendance(@change["previous"])} → </span>{status}
     </span>
     """
-  end
-
-  defp stamp(iso, zone) do
-    case DateTime.from_iso8601(iso) do
-      {:ok, date, _} -> Values.local(date, zone)
-      _ -> "—"
-    end
   end
 
   defp attendance("cancelled"), do: gettext("Запись отменена")

@@ -30,7 +30,7 @@
           </p>
           <dl class="schedule-overview schedule-overview--session">
             <div><dt>{gettext("Сотрудник")}</dt><dd>{details.trainer}</dd></div>
-            <div :if={session.room}><dt>{gettext("Пространство")}</dt><dd>{session.room}</dd></div>
+            <div :if={length(@data.spaces) > 1 && session.room}><dt>{gettext("Пространство")}</dt><dd>{session.room}</dd></div>
           </dl>
           <p :if={!@edit_path && GroupNavigation.can_schedule?(@data.org, @data.kind)} class="work-hint" id="session-edit-reason">
             {cond do

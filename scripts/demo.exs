@@ -1261,6 +1261,11 @@ defmodule RitmicaDemo.Fixtures do
     group_price = if key == "sorella-space", do: @sorella_group_price, else: 120_000
 
     for {branch, number} <- Enum.with_index(branches, 1) do
+      if branch.active_space_count == 0 do
+        {:ok, _} =
+          Organizations.update_branch(owner, id, branch.id, %{spaces: [Spaces.default_attrs()]})
+      end
+
       trainer =
         if mode == "master" do
           {:ok, [p]} = Catalog.list_performers(owner, id)

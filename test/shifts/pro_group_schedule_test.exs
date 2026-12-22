@@ -109,11 +109,11 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     {:ok, card, _} = live(conn, base <> "/groups?session=#{session_id}&day=#{s.day}")
     assert has_element?(card, "#group-session-edit-schedule")
-    assert render(card) =~ "Большой зал"
+    refute has_element?(card, ".schedule-overview", "Пространство")
 
     {:ok, list, _} = live(conn, base <> "/groups?day=#{s.day}")
     assert has_element?(list, "#group-schedule-list")
-    assert has_element?(list, "td", "Большой зал")
+    refute has_element?(list, "td.schedule-room")
     assert has_element?(list, "td", "11:00–11:45")
     assert has_element?(list, "td", p.name)
 

@@ -470,7 +470,7 @@
                 </.live_component>
               </div>
               <div :for={job <- Enum.take(@data.imports, 5)} class="growth-row growth-heading">
-                <span>{gettext("Импорт №")}{job.id} {job.starts_on} — {job.ends_on}</span>
+                <span>{gettext("Импорт №")}{job.id} {RitmicaWeb.Values.date_range(job.starts_on, job.ends_on)}</span>
                 <SaladUI.Badge.badge class="work-badge">{status(job.status)}</SaladUI.Badge.badge>
               </div>
               <SaladUI.Button.button :if={@data.imports != []} type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>

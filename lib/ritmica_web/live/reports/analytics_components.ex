@@ -413,7 +413,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         </SaladUI.Table.table_header>
         <SaladUI.Table.table_body>
           <SaladUI.Table.table_row :for={row <- @data.content.detail.rows}>
-            <SaladUI.Table.table_head {%{scope: "row"}}>{row.day}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head {%{scope: "row"}}>{RitmicaWeb.Values.date_label(row.day)}</SaladUI.Table.table_head>
             <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={row.branch_id} label={branch(@data, row.branch_id).name} /></SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Занято, мин")}>{row.occupied_minutes}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Рабочее время, мин")}>{row.scheduled_minutes}</SaladUI.Table.table_cell>
@@ -849,8 +849,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp shown(nil, _), do: gettext("нет данных")
   defp shown(value, format), do: format.(value)
 
-  defp period(first, last) when first == last, do: to_string(first)
-  defp period(first, last), do: "#{first} — #{last}"
+  defp period(first, last), do: RitmicaWeb.Values.date_range(first, last)
 
   defp signed(%Decimal{} = val, format),
     do: if(Decimal.gt?(val, 0), do: "+" <> format.(val), else: format.(val))

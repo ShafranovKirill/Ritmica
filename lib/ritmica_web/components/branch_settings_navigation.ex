@@ -20,7 +20,9 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
        [
          {"branches", gettext("Настройки локации"),
           StudioNavigation.path(org.id, "branches", bid),
-          org.mode != :master && StudioNavigation.allowed_section?(org, "branches", :settings)}
+          org.mode != :master && StudioNavigation.allowed_section?(org, "branches", :settings)},
+         {"spaces", gettext("Пространства"), StudioNavigation.path(org.id, "spaces", bid),
+          StudioNavigation.allowed_section?(org, "spaces", :settings)}
        ]},
       {gettext("Компания"), "building-2",
        [

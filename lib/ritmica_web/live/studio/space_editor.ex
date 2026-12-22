@@ -11,6 +11,27 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
 
   def count_label(n), do: "#{n} " <> plural(n, ["пространство", "пространства", "пространств"])
 
+  defp closure_label(closure) do
+    with {:ok, first} <- local_time(closure["starts_at"]),
+         {:ok, last} <- local_time(closure["ends_at"]),
+         :lt <- NaiveDateTime.compare(first, last) do
+      if Date.compare(first, last) == :eq do
+        Calendar.strftime(first, "%d.%m.%Y, %H:%M") <> "–" <> Calendar.strftime(last, "%H:%M")
+      else
+        Calendar.strftime(first, "%d.%m.%Y, %H:%M") <>
+          " — " <> Calendar.strftime(last, "%d.%m.%Y, %H:%M")
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp local_time(value) when is_binary(value) and byte_size(value) == 16,
+    do: local_time(value <> ":00")
+
+  defp local_time(value) when is_binary(value), do: NaiveDateTime.from_iso8601(value)
+  defp local_time(_), do: nil
+
   defp summary(row) do
     capacity =
       case Integer.parse(to_string(row["capacity"])) do
@@ -53,24 +74,6 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
   end
 
   def decode(params), do: Map.delete(params, "spaces")
-
-  def unchanged?(params, spaces, branch) do
-    rows = decode(params)["spaces"]
-
-    is_nil(rows) ||
-      (length(rows) == length(spaces) &&
-         Enum.zip(rows, spaces)
-         |> Enum.all?(fn {row, space} ->
-           original = existing(space, branch)
-
-           is_nil(row["photos"]) && row["id"] == to_string(space.id) &&
-             Enum.all?(@fields ++ ~w(archived), &(to_string(row[&1]) == to_string(original[&1]))) &&
-             row["closures"] == original["closures"] &&
-             is_list(row["service_ids"]) &&
-             Enum.sort(row["service_ids"]) == Enum.sort(original["service_ids"]) &&
-             (row["hours_mode"] != "custom" || row["weekly_hours"] == original["weekly_hours"])
-         end))
-  end
 
   defp existing(s, branch) do
     closures =
@@ -132,7 +135,7 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
       (!refreshed && socket.assigns.rows) ||
         if(assigns.branch,
           do: Enum.map(assigns.data.spaces, &existing(&1, assigns.branch)),
-          else: [new_row(0)]
+          else: []
         )
 
     rows =
@@ -220,13 +223,6 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
 
       action in ["edit", "toggle"] ->
         focus(assign(socket, open: key, errors: %{}), "name-#{key}")
-
-      action == "archive" && Enum.count(rows, &(&1["archived"] == "false")) == 1 ->
-        {:noreply,
-         assign(socket,
-           open: key,
-           errors: %{"archived" => gettext("Оставьте хотя бы одно активное пространство.")}
-         )}
 
       action == "archive" && !row["id"] ->
         focus(assign(socket, rows: List.delete(rows, row), open: nil), "add-space")

@@ -4,6 +4,9 @@
     <h3>{gettext("Пространства")}</h3>
     <SaladUI.Button.button id="add-space" type="button" class="work-button work-outline" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</SaladUI.Button.button>
   </header>
+  <p :if={Enum.all?(@rows, &(&1["archived"] == "true"))} class="work-hint">
+    {gettext("Занятия проходят в локации без выбора пространства.")}
+  </p>
   <div id="space-order" phx-hook="SpaceOrder" class="order-list" phx-target={@myself}>
     <article :for={row <- @rows} :key={row["key"]} id={"space-#{row["key"]}"} data-space={row["key"]} class="order-card space-card" hidden={row["archived"] == "true" && !@archive}>
       <% key = row["key"] %>
@@ -15,9 +18,11 @@
         <RitmicaWeb.OrderGrip.grip :if={row["archived"] == "false"} data-space-grip label={gettext("Переместить %{name}", name: row["name"])} />
         <SaladUI.Button.button type="button" variant="outline" class="space-row" id={"row-#{key}"} aria-expanded={to_string(@open == key)} aria-controls={"fields-#{key}"} phx-click="toggle" phx-value-key={key} phx-target={@myself}>
           <span class="space-dot" style={if Regex.match?(~r/^#[a-fA-F0-9]{6}$/,row["color"] || ""), do: "background: #{row["color"]}"}></span>
-          <span><strong>{if row["name"] in [nil,""], do: gettext("Новое пространство"), else: row["name"]}</strong>
-          <small>{if row["archived"] == "true", do: gettext("В архиве"), else: summary(row)}</small>
-          <small :for={c <- row["closures"]}>{gettext("Закрыто")} · {c["starts_at"]} — {c["ends_at"]}</small></span>
+          <span class="space-details">
+            <strong>{if row["name"] in [nil,""], do: gettext("Новое пространство"), else: row["name"]}</strong>
+            <small>{if row["archived"] == "true", do: gettext("В архиве"), else: summary(row)}</small>
+            <small :for={c <- row["closures"]} :if={interval = closure_label(c)}>{gettext("Закрыто")} · {interval}</small>
+          </span>
         </SaladUI.Button.button>
         <div :if={row["archived"] == "false"}>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</SaladUI.Button.button>
@@ -25,7 +30,7 @@
             <SaladUI.Button.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" class="work-button work-outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</SaladUI.Button.button>
           </SaladUI.Menu.menu>
         </div>
-        <SaladUI.Button.button :if={row["archived"] == "true"} type="button" variant="outline" class="work-button work-outline" phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</SaladUI.Button.button>
+        <SaladUI.Button.button :if={row["archived"] == "true"} type="button" variant="outline" class="work-button work-outline space-restore" phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</SaladUI.Button.button>
       </div>
       <div class="admin-stack space-fields" hidden={@open != key} id={"fields-#{key}"}>
         <RitmicaWeb.WorkplaceControls.field_error :if={errors["archived"]}>{errors["archived"]}</RitmicaWeb.WorkplaceControls.field_error>

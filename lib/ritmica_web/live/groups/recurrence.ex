@@ -6,7 +6,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence do
 
   @max_occurrences 104
   def occurrences(a, catalog, service) do
-    with {:ok, dates} <- dates(a),
+    with :ok <- validate_space(a),
+         {:ok, dates} <- dates(a),
          true <- length(dates) in 1..@max_occurrences,
          {:ok, mode} <- series_booking_mode(a),
          {:ok, rule} <- validate_row(a, catalog, service) do
@@ -16,6 +17,11 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence do
       error -> error
     end
   end
+
+  defp validate_space(%{spaces: [_ | _], row: %{"space_id" => ""}}),
+    do: {:error, {:space, "Нет подходящих пространств для этой услуги"}}
+
+  defp validate_space(_), do: :ok
 
   def preview_count(a) do
     case dates(a) do

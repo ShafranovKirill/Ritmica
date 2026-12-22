@@ -21,8 +21,8 @@
         </dd>
         <dt>{gettext("Длительность")}</dt>
         <dd>{DateTime.diff(session.ends_at, session.starts_at, :minute)} {gettext("мин")}</dd>
-        <dt :if={session.room}>{gettext("Пространство")}</dt>
-        <dd :if={session.room}>{session.room}</dd>
+        <dt :if={length(@data.spaces) > 1 && session.room}>{gettext("Пространство")}</dt>
+        <dd :if={length(@data.spaces) > 1 && session.room}>{session.room}</dd>
         <dt :if={details.series.comment}>{gettext("Комментарий")}</dt>
         <dd :if={details.series.comment}>{details.series.comment}</dd>
         <dt>{if @data.kind == :personal, do: gettext("Персональное расписание"), else: gettext("Групповое занятие")}</dt>

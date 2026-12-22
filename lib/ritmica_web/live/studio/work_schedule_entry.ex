@@ -305,6 +305,13 @@ defmodule RitmicaWeb.WorkScheduleEntry do
 
     values = Map.merge(a.values, fields)
 
+    values =
+      Map.put(
+        values,
+        "space_id",
+        RitmicaWeb.SpaceField.form_value(a.spaces, values["service"], values["space_id"])
+      )
+
     changed? = fn keys -> Enum.any?(keys, &(values[&1] != a.values[&1])) end
 
     cond do

@@ -69,7 +69,7 @@ defmodule RitmicaWeb.JournalResults do
               <SaladUI.Table.table_cell data-label={gettext("Клиент и услуга")}>
                 <strong><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer.branch_id} id={if row.customer.card?, do: row.customer.id} label={row.customer.name} /></strong>
                 <span class="work-row-service"><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.booking.service_id} label={row.booking.terms["service_name"] || "—"} /></span>
-                <span class="work-row-service">{row.booking.room || gettext("Не указано")}</span>
+                <span :if={row.booking.room} class="work-row-service">{row.booking.room}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Исполнитель")} class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.performer.id} label={row.performer.name} /></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Статус")}>
@@ -93,7 +93,7 @@ defmodule RitmicaWeb.JournalResults do
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Клиент и услуга")}>
                 <strong><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={@branch_id} id={row.session.service_id} label={row.service} /></strong><span class="work-row-service">{if row.series_kind == :personal, do: gettext("Персональное занятие"), else: gettext("Групповое занятие")}</span>
-                <span class="work-row-service">{row.session.room || gettext("Не указано")}</span>
+                <span :if={row.session.room} class="work-row-service">{row.session.room}</span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Исполнитель")} class="work-row-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={@org} branch={@branch_id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell data-label={gettext("Статус")}><SaladUI.Badge.badge class="work-badge">{if row.series_kind == :personal && is_nil(row.session.cancelled_at), do: if(row.remaining == 1, do: gettext("Свободно"), else: gettext("Записано")), else: group_status(row)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>

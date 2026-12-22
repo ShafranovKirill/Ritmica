@@ -25,7 +25,7 @@
         </.link>
       </nav>
     </RitmicaWeb.Disclosure.section>
-    <RitmicaWeb.FilterBar.form id="weekly-space-filter" phx-submit="schedule-filter">
+    <RitmicaWeb.FilterBar.form :if={length(@data.spaces) > 1} id="weekly-space-filter" phx-submit="schedule-filter">
       <.field id="weekly-group-space" name="space_id" label={gettext("Пространство")} type="select"
         value={@data.filtered_space_id}
         options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} />
@@ -70,7 +70,7 @@
           <SaladUI.Table.table_row>
             <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Пространство")}</SaladUI.Table.table_head>
+            <SaladUI.Table.table_head :if={length(@data.spaces) > 1}>{gettext("Пространство")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
             <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
@@ -83,7 +83,7 @@
                 patch={GroupNavigation.series_path(@data, row.series.id)}>{row.series.name}</.link>
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
+            <SaladUI.Table.table_cell :if={length(@data.spaces) > 1} data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
               {local(row.session.starts_at, @data.branch)}
             </SaladUI.Table.table_cell>

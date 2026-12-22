@@ -212,7 +212,7 @@ defmodule Ritmica.Scheduling.Journal do
     end)
   end
 
-  defp room_name(nil), do: "Не указано"
+  defp room_name(nil), do: nil
   defp room_name(space), do: space.name
 
   def sessions(actor, org, branch_id, %Date{} = day, view, filters \\ %{})

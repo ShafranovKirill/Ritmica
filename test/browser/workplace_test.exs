@@ -37,13 +37,27 @@ defmodule Ritmica.Browser.WorkplaceTest do
       shift(s, trainer)
       {:ok, [room]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
 
+      rooms =
+        if @kind == :group,
+          do: [
+            %{
+              id: room.id,
+              closures: [%{starts_at: "2035-02-13T08:30", ends_at: "2035-02-14T10:00"}]
+            },
+            %{name: "Йога"}
+          ],
+          else: [%{id: room.id, archived: true}]
+
+      {:ok, _} =
+        Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{spaces: rooms})
+
       specs =
         for hour <- [~T[10:00:00], ~T[12:00:00]] do
           %{
             starts_at: moment(s, hour),
             performer_id: trainer.id,
             capacity: if(@kind == :group, do: 4, else: 1),
-            space_id: room.id
+            space_id: if(@kind == :group, do: room.id)
           }
         end
 
@@ -69,7 +83,12 @@ defmodule Ritmica.Browser.WorkplaceTest do
       {output, status} =
         System.cmd("node", ["test/browser/schedule_editors.mjs"],
           stderr_to_stdout: true,
-          env: [{"COOKIE", cookie}, {"SCHEDULE_PATH", path}]
+          env: [
+            {"COOKIE", cookie},
+            {"SCHEDULE_PATH", path},
+            {"KIND", to_string(@kind)},
+            {"SETTINGS", RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, s.branch.id)}
+          ]
         )
 
       assert status == 0, output

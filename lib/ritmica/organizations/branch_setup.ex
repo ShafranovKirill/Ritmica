@@ -125,9 +125,7 @@ defmodule Ritmica.Organizations.BranchSetup do
         )
 
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
-           changeset =
-             Directory.change_branch(branch, attrs)
-             |> require_branch_address(Directory.company!(organization_id)),
+           changeset = update_changeset(branch, attrs),
            {:ok, branch} <- Repo.update(changeset),
            :ok <-
              Repo.with_organization(context, fn ->
@@ -142,6 +140,16 @@ defmodule Ritmica.Organizations.BranchSetup do
         {:ok, branch}
       end
     end)
+  end
+
+  # Editing only the space directory must not depend on unrelated profile fields.
+  defp update_changeset(branch, attrs)
+       when map_size(attrs) == 1 and (is_map_key(attrs, :spaces) or is_map_key(attrs, "spaces")),
+       do: change(branch)
+
+  defp update_changeset(branch, attrs) do
+    Directory.change_branch(branch, attrs)
+    |> require_branch_address(Directory.company!(branch.organization_id))
   end
 
   defp update_profile_path(actor, branch, %{"path" => path} = attrs, prefix) do

@@ -45,8 +45,13 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   defp create_branch(actor, org, params),
     do: Organizations.create_branch(actor, org, profile_attrs(params))
 
+  defp save_spaces(actor, org, branch, params) do
+    attrs = %{"spaces" => Map.get(SpaceEditor.decode(params), "spaces", [])}
+    Organizations.update_branch(actor, org, branch.id, attrs)
+  end
+
   defp save_profile(actor, org, branch, current_path, params) do
-    attrs = profile_attrs(params)
+    attrs = Map.drop(profile_attrs(params), ["spaces", "creation_key"])
 
     attrs =
       if Map.has_key?(params, "path") && params["path"] != current_path,

@@ -4,12 +4,15 @@ defmodule RitmicaWeb.SpaceCalendar do
     mode = !windows && params["grouping"] == "spaces" && org.role in [:owner, :admin]
 
     with {:ok, data} <- Ritmica.Scheduling.space_calendar(actor, org.id, branch, day, mode) do
+      active = Enum.reject(data.spaces, & &1.archived_at)
+      mode = mode && length(active) > 1
+
       ids =
-        if is_binary(params["spaces"]) && !windows,
+        if length(active) > 1 && is_binary(params["spaces"]) && !windows,
           do: String.split(params["spaces"], ","),
           else: []
 
-      selected = for s <- data.spaces, to_string(s.id) in ids, do: s.id
+      selected = for s <- active, to_string(s.id) in ids, do: s.id
       {:ok, Map.merge(data, %{selected: selected, mode: mode, mobile: params["mobile_space"]})}
     end
   end

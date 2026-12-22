@@ -351,7 +351,13 @@ defmodule RitmicaWeb.GroupsLive.SessionCard do
     branch = a.data.branch
     bookings = for %{booking: b} <- d.participants, b.status in [:confirmed, :completed], do: b
     seats = Enum.sum_by(bookings, & &1.seats)
-    space_id = id(draft["space_id"] || to_string(d.session.space_id || ""))
+
+    space_id =
+      RitmicaWeb.SpaceField.selected_id(
+        a.data.spaces,
+        d.session.service_id,
+        draft["space_id"] || d.session.space_id
+      )
 
     with {:ok, day, time, start} <- schedule_start(draft, branch),
          true <- DateTime.after?(start, DateTime.utc_now()),

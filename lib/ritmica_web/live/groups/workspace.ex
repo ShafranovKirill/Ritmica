@@ -157,16 +157,22 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
   end
 
   defp load_list(actor, %{org: org, branch: branch} = data, params, group_series) do
+    filters = params["schedule_filters"] || %{}
+
+    filters =
+      if length(data.spaces) > 1 && Enum.any?(data.spaces, &(&1.id == filters[:space_id])),
+        do: filters,
+        else: Map.delete(filters, :space_id)
+
     if GroupNavigation.pro_schedule?(org) do
       day = parse_day(params["day"]) || data.today
-      filters = Map.put(params["schedule_filters"] || %{}, :day, day)
 
       with {:ok, schedules} <-
              Ritmica.Scheduling.group_schedules(
                actor,
                org.id,
                branch.id,
-               filters,
+               Map.put(filters, :day, day),
                data.kind,
                {:page, params["schedule_page"]}
              ),
@@ -181,12 +187,13 @@ defmodule RitmicaWeb.GroupsLive.Workspace do
            day: day,
            trainers: trainers,
            schedules: schedules.rows,
+           schedule_filters: filters,
            schedule_page: schedules,
            schedule_source: source
          })}
       end
     else
-      space_id = (params["schedule_filters"] || %{})[:space_id]
+      space_id = filters[:space_id]
 
       sort = if params["sort"] in ~w(name date), do: params["sort"], else: ""
 

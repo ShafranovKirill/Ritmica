@@ -11,12 +11,7 @@ defmodule Ritmica.Spaces.Settings do
   def save(actor, branch, drafts, opts) do
     existing = Directory.settings(branch.organization_id, branch.id, include_archived: true)
 
-    drafts =
-      case {drafts, existing} do
-        {nil, []} -> [Directory.default_attrs()]
-        {nil, _} -> []
-        {rows, _} -> rows
-      end
+    drafts = if is_nil(drafts), do: [], else: drafts
 
     with {:ok, prepared} <- prepare(branch, drafts, existing),
          :ok <- validate_result(branch, prepared, existing),
@@ -207,19 +202,10 @@ defmodule Ritmica.Spaces.Settings do
           is_nil(space.archived_at),
           do: {index, space}
 
-    with :ok <- validate_active_count(active, prepared),
-         :ok <- validate_names(active) do
+    with :ok <- validate_names(active) do
       validate_other_hours(branch, remaining)
     end
   end
-
-  defp validate_active_count([_ | _], _), do: :ok
-
-  defp validate_active_count([], [{index, _} | _]),
-    do: error(index, :archived, "at least one active space is required")
-
-  defp validate_active_count([], []),
-    do: error(0, :archived, "at least one active space is required")
 
   defp validate_names(active) do
     duplicates = Enum.group_by(active, fn {_, space} -> space.name_key end)

@@ -62,9 +62,13 @@
             <p>{gettext("В разработке")}</p>
           </SaladUI.Card.card>
           <RitmicaWeb.BranchSettingsNavigation.tabs
-            :if={@live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section == "branches")}
+            :if={@live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section in ["branches", "spaces"])}
             org={@data.org} branch_id={@data.branch && @data.branch.id}
-            current={if @live_action == :network_payments && (@params["via"] == "booking" || :payments not in @data.org.enabled_blocks), do: :cancellation, else: @live_action} />
+            current={cond do
+              @live_action == :settings -> @data.section
+              @live_action == :network_payments && (@params["via"] == "booking" || :payments not in @data.org.enabled_blocks) -> :cancellation
+              true -> @live_action
+            end} />
           <nav :if={@data.section == :settings_index}
             class="studio-settings-grid"
             aria-label={gettext("Разделы настроек")}>
@@ -84,7 +88,7 @@
             module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
             actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section
-            :if={@data.section in ["branches", "profile"]}
+            :if={@data.section in ["branches", "spaces", "profile"]}
             data={@data}
             params={@params}
             context={editor_context(assigns)}

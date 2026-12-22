@@ -61,6 +61,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         do: Map.put(form, "series_" <> target, form[target]),
         else: form
 
+    form = select_space(form, socket.assigns.spaces, old)
     socket = assign(socket, form: form, error: nil, error_field: nil, customer_errors: %{})
 
     if target == "customer_query" || form["customer_query"] != old["customer_query"],
@@ -275,6 +276,7 @@ defmodule RitmicaWeb.NewJournalEntry do
        when is_map(attrs) and is_binary(key) do
     ctx = socket.assigns.context
     form = Map.merge(socket.assigns.form, Map.delete(attrs, "customer_query"))
+    form = select_space(form, socket.assigns.spaces, socket.assigns.form)
 
     form =
       if mode == "book" && !ctx.visit && !Map.has_key?(attrs, "duration") &&
@@ -500,7 +502,12 @@ defmodule RitmicaWeb.NewJournalEntry do
       "other_hours" => to_string(fields["other_reminder_hours"] || 1)
     }
 
-    form = if mode == "break", do: Map.put(form, "duration", "30"), else: form
+    spaces = if mode == "book", do: spaces(ctx), else: []
+
+    form =
+      if mode == "break",
+        do: Map.put(form, "duration", "30"),
+        else: select_space(form, spaces, %{})
 
     assign(socket,
       mode: mode,
@@ -540,7 +547,7 @@ defmodule RitmicaWeb.NewJournalEntry do
         ),
       service_categories:
         rows(Catalog.branch_categories(ctx.actor, ctx.organization.id, ctx.branch.id)),
-      spaces: if(mode == "book", do: spaces(ctx), else: []),
+      spaces: spaces,
       offerings: if(mode == "book", do: offerings(ctx), else: [])
     )
   end

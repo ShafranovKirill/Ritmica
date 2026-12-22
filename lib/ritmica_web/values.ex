@@ -7,6 +7,34 @@ defmodule RitmicaWeb.Values do
   def local(time, zone, format \\ "%d.%m.%Y %H:%M"),
     do: time |> DateTime.shift_zone!(zone) |> Calendar.strftime(format)
 
+  def local_stamp(iso, zone) do
+    case DateTime.from_iso8601(iso) do
+      {:ok, date, _} ->
+        local(date, zone)
+
+      # Older audit entries store UTC timestamps without an offset.
+      {:error, :missing_offset} ->
+        iso |> NaiveDateTime.from_iso8601!() |> DateTime.from_naive!("Etc/UTC") |> local(zone)
+
+      _ ->
+        "—"
+    end
+  end
+
+  def date_label(%Date{} = day), do: Calendar.strftime(day, "%d.%m.%Y")
+
+  def date_label(value) when is_binary(value) do
+    case Date.from_iso8601(value) do
+      {:ok, day} -> date_label(day)
+      _ -> nil
+    end
+  end
+
+  def date_label(nil), do: nil
+
+  def date_range(day, day), do: date_label(day)
+  def date_range(first, last), do: "#{date_label(first)} – #{date_label(last)}"
+
   def decimal(minor, separator \\ ".") do
     sign = if minor < 0, do: "-", else: ""
 

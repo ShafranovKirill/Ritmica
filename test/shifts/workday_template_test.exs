@@ -134,7 +134,7 @@ defmodule Ritmica.WorkdayTemplateTest do
 
     view
     |> element(
-      "#staff-schedule-dialog [data-date='#{next}'] button[aria-label='Исключить #{next}']"
+      "#staff-schedule-dialog [data-date='#{next}'] button[aria-label='Исключить #{Elixir.Calendar.strftime(next, "%d.%m.%Y")}']"
     )
     |> render_click()
 

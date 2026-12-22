@@ -42,7 +42,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
           </SaladUI.Label.label>
         </fieldset>
         </div>
-        <RitmicaWeb.Disclosure.section :if={@review_entries != []} id="copy-space-review" open={true}>
+        <RitmicaWeb.Disclosure.section :if={length(@data.spaces) > 1 && @review_entries != []} id="copy-space-review" open={true}>
           <:title>{gettext("Пространства по датам")}</:title>
           <div :for={entry <- @review_entries} class="admin-stack">
             <p>{RitmicaWeb.GroupsLive.Workspace.local(entry.item.session_start, @data.branch)}</p>
@@ -120,7 +120,12 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
               duration: DateTime.diff(session.ends_at, session.starts_at, :second),
               source_session_id: session.id,
               space_ids_by_date: overrides(draft, session.id),
-              space_id: session.space_id
+              space_id:
+                RitmicaWeb.SpaceField.selected_id(
+                  data.spaces,
+                  session.service_id,
+                  session.space_id
+                )
             }
           end
 

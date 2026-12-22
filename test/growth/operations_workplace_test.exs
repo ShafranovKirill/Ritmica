@@ -849,6 +849,28 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert render_upload(upload, "customers.xlsx") =~ "customers.xlsx"
   end
 
+  test "audit times use the branch zone and dates retain their calendar day" do
+    entry = %{
+      operation: "update",
+      changes: %{
+        "day" => %{"after" => "2035-02-13"},
+        "starts_at" => %{"after" => "2035-02-13T23:10:00"},
+        "cancelled_at" => %{"after" => "2035-02-13T23:15:00Z"},
+        "attendance_closed_at" => %{"after" => "2035-02-14T01:20:00+02:00"}
+      }
+    }
+
+    values =
+      RitmicaWeb.OperationsLive.AuditCatalog.applied(entry, %{
+        branch: %{time_zone: "Europe/Moscow"}
+      })
+
+    assert {"Дата", "13.02.2035"} in values
+    assert {"Начало", "14.02.2035 02:10"} in values
+    assert {"Отмена занятия", "14.02.2035 02:15"} in values
+    assert {"Посещение закрыто", "14.02.2035 02:20"} in values
+  end
+
   test "audit selectors open named branch history and show saved changes" do
     s = studio("named-audit")
 

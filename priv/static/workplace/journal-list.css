@@ -1,6 +1,6 @@
 .journal-calendar .ec-list .ec-main {
   container: journal-list / inline-size;
-  --list-columns: 90px minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) 144px 16px;
+  --list-columns: 90px minmax(0, 1.65fr) minmax(0, 1fr) var(--room-column, minmax(0, 1fr)) 144px 16px;
   --list-padding: 20px;
   padding: 0;
   scroll-padding-top: 40px;
@@ -16,6 +16,7 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.journal-list-heading.without-room, .journal-list-entry.without-room { --room-column: ; }
 .journal-list-heading {
   position: sticky;
   top: 0;
@@ -63,7 +64,7 @@
 }
 @container journal-list (max-width: 900px) {
   .journal-list-heading, .journal-list-entry {
-    --list-columns: 56px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 106px 16px;
+    --list-columns: 56px minmax(0, 1.4fr) minmax(0, 1fr) var(--room-column, minmax(0, 1fr)) 106px 16px;
     --list-padding: 14px;
     gap: 10px;
   }

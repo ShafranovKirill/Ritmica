@@ -46,6 +46,37 @@ try {
   }
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 840 });
+    await page.goto(process.env.SETTINGS);
+    await page.locator(".phx-connected").first().waitFor();
+    await page.locator(".studio-settings-card").getByRole("link", { name: "Пространства", exact: true }).press("Enter");
+    await page.locator("#add-space").waitFor();
+    assert.equal(await page.locator(".branch-profile-fields").count(), 0);
+    assert.equal(await page.locator(".space-card:visible").count(), process.env.KIND === "group" ? 2 : 0);
+    if (process.env.KIND === "group") {
+      const rooms = page.locator(".space-row");
+      const room = rooms.first();
+      assert.match(await room.innerText(), /13\.02\.2035, 08:30 — 14\.02\.2035, 10:00/);
+      const positions = await rooms.evaluateAll(rows => rows.map(row => {
+        const rect = selector => row.querySelector(selector).getBoundingClientRect();
+        return {
+          dot: rect(".space-dot").left,
+          title: rect("strong").left,
+          detail: rect("small").left,
+          overflow: row.scrollHeight > row.clientHeight + 1 || row.scrollWidth > row.clientWidth + 1
+        };
+      }));
+      assert.deepEqual(positions[0], positions[1], String(width) + "px");
+      assert.equal(positions[0].title, positions[0].detail);
+      assert.equal(positions[0].overflow, false);
+      await room.press("Enter");
+      await page.locator(".space-fields input[id^=name-]:focus-visible").waitFor();
+      assert(await page.locator(".space-settings").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      await page.getByRole("button", { name: "Свернуть", exact: true }).press("Enter");
+      await page.locator(".space-row:focus-visible").waitFor();
+    }
+    await page.locator("#branch-settings-tabs a", { hasText: "Настройки локации" }).press("Enter");
+    await page.locator(".branch-profile-fields").waitFor();
+    assert.equal(await page.locator("#add-space").count(), 0);
     await page.goto(process.env.SCHEDULE_PATH);
     await page.locator(".phx-connected").first().waitFor();
     const card = page.locator(".schedule-click-row").first();
@@ -58,6 +89,20 @@ try {
     await page.locator("#group-period-end").waitFor();
     assert.equal(await page.getByRole("button", { name: "Еженедельно" }).count(), 0);
     await page.getByText("Занятий: 4", { exact: true }).waitFor();
+    if (process.env.KIND === "group") {
+      const space = page.locator("#group-space-1");
+      assert.equal(await space.locator("[role=option]").count(), 2);
+      assert.equal((await space.locator("[aria-selected=true]").innerText()).trim(), "Основной зал");
+      const trigger = space.locator("[role=combobox]");
+      await trigger.press("ArrowDown");
+      await space.getByRole("option", {name: "Йога"}).click();
+      await space.locator("[aria-selected=true]", {hasText: "Йога"}).waitFor({state: "attached"});
+      await trigger.press("ArrowDown");
+      await page.keyboard.press("Escape");
+      await space.locator("[role=combobox]:focus").waitFor();
+    } else {
+      assert.equal(await page.locator("#group-space-1, #group-filter-space, .schedule-room").count(), 0);
+    }
     await checkCloseButton(page.locator("#group-schedule-dialog"));
     await page.mouse.move(0, 0);
     await checkSeriesWidths(width);

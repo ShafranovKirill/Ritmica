@@ -566,7 +566,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           aria-current={if @data.filters.activity == value, do: "true"}
           class={["work-button", @data.filters.activity == value && "is-current"]}>{label}</.link>
       </div>
-      <RitmicaWeb.FilterBar.select id="schedule-filter-space" name="space" label={gettext("Пространство")}
+      <RitmicaWeb.FilterBar.select :if={length(@data.spaces) > 1} id="schedule-filter-space" name="space" label={gettext("Пространство")}
         value={@data.filters.space || ""} options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} />
     </div>
     """

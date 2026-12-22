@@ -224,18 +224,11 @@ defmodule RitmicaWeb.FilterBar do
   defp period_value(from, to, presets) do
     case Enum.find(presets, fn {_, first, last} -> first == from and last == to end) do
       {label, _, _} -> label
-      nil -> range_label(date_label(from), date_label(to))
+      nil -> range_label(RitmicaWeb.Values.date_label(from), RitmicaWeb.Values.date_label(to))
     end
   end
 
   defp range_label(nil, nil), do: gettext("Весь период")
   defp range_label(day, day), do: day
   defp range_label(first, last), do: "#{first || "…"} – #{last || "…"}"
-
-  defp date_label(value) do
-    case Date.from_iso8601(value) do
-      {:ok, day} -> Calendar.strftime(day, "%d.%m.%Y")
-      _ -> nil
-    end
-  end
 end

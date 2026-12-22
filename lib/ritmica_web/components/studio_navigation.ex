@@ -23,6 +23,7 @@ defmodule RitmicaWeb.StudioNavigation do
   def localized_sections(),
     do: [
       {"branches", gettext("Настройки локации")},
+      {"spaces", gettext("Пространства")},
       {"categories", gettext("Категории")},
       {"services", gettext("Услуги")},
       {"schedule", gettext("Смены и перерывы")}
@@ -34,6 +35,7 @@ defmodule RitmicaWeb.StudioNavigation do
     for {key, label} <- localized_sections(),
         {section, permission} <- [
           {"branches", :edit_branch},
+          {"spaces", :edit_branch},
           {"schedule", :schedule},
           {"services", :edit_branch},
           {"categories", :edit_branch}
@@ -85,6 +87,8 @@ defmodule RitmicaWeb.StudioNavigation do
 
   def allowed_section?(org, section, action) when is_map_key(@network_sections, action),
     do: org.role == :owner and @network_sections[action] == section
+
+  def allowed_section?(%{mode: :master}, "spaces", _), do: false
 
   def allowed_section?(org, "availability", :online_availability), do: org.role == :owner
   def allowed_section?(org, "rules", :settings), do: org.role == :owner

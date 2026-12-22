@@ -196,7 +196,7 @@
   <SaladUI.Card.card :if={@data.progress} class="work-card admin-card admin-stack">
     <h2>{gettext("Ход операции №")}{@data.progress.cancellation.id}</h2>
     <p>
-      {@data.progress.cancellation.day} {gettext(" Инициатор №")}{@data.progress.cancellation.actor_id}
+      {RitmicaWeb.Values.date_label(@data.progress.cancellation.day)} {gettext(" Инициатор №")}{@data.progress.cancellation.actor_id}
     </p>
     <p>
       {if @data.progress.cancellation.status == :done,

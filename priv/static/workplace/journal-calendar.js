@@ -21,7 +21,8 @@ function listEntry(props) {
   row.querySelector(".journal-list-details strong").textContent = props.reservation ? props.service : props.customer;
   row.querySelector(".journal-list-details span").textContent = props.reservation ? "" : props.service;
   row.querySelector(".journal-list-person").textContent = props.performer;
-  row.querySelector(".journal-list-room").textContent = props.room || "—";
+  const room = row.querySelector(".journal-list-room");
+  if (room) room.textContent = props.room || "—";
   const status = row.querySelector(".journal-list-status");
   status.textContent = props.label;
   status.dataset.status = props.status;
@@ -591,9 +592,9 @@ export const journalCalendar = {
             button.className = "journal-personal-window-control";
             const starts = event.extendedProps.windowStart.slice(11, 16);
             const label = document.createElement("span");
-            label.textContent = starts + " + · " + event.extendedProps.room;
+            label.textContent = [starts + " +", event.extendedProps.room].filter(Boolean).join(" · ");
             button.append(label);
-            button.setAttribute("aria-label", [t("Выбрать время"), starts, event.extendedProps.service, event.extendedProps.trainer, event.extendedProps.room].join(" "));
+            button.setAttribute("aria-label", [t("Выбрать время"), starts, event.extendedProps.service, event.extendedProps.trainer, event.extendedProps.room].filter(Boolean).join(" "));
             button.onclick = eventObject => {
               eventObject.stopPropagation();
               this.openEvent(event.id);

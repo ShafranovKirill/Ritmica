@@ -8,6 +8,7 @@ defmodule RitmicaWeb.JournalGrid do
 
   attr(:windows_mode, :boolean, required: true)
   attr(:organization, :map, required: true)
+  attr(:has_spaces, :boolean, required: true)
   attr(:pro_schedule, :boolean, required: true)
 
   def templates(assigns) do
@@ -22,7 +23,7 @@ defmodule RitmicaWeb.JournalGrid do
       <SaladUI.Button.button type="button" variant="outline" class="journal-manual-window-trigger">
       </SaladUI.Button.button>
     </template>
-    <.list_templates />
+    <.list_templates has_spaces={@has_spaces} />
     <template id="journal-preview-trigger">
       <SaladUI.Button.button
         type="button"
@@ -51,7 +52,7 @@ defmodule RitmicaWeb.JournalGrid do
             <dt>{gettext("Сотрудник")}</dt>
             <dd data-preview="performer"></dd>
           </div>
-          <div>
+          <div :if={@has_spaces}>
             <dt>{gettext("Пространство")}</dt>
             <dd data-preview="room"></dd>
           </div>
@@ -98,20 +99,20 @@ defmodule RitmicaWeb.JournalGrid do
   defp list_templates(assigns) do
     ~H"""
     <template id="journal-list-heading">
-      <div class="journal-list-heading" aria-hidden="true">
+      <div class={["journal-list-heading", !@has_spaces && "without-room"]} aria-hidden="true">
         <span>{gettext("Время")}</span>
         <span>{gettext("Клиент или занятие")}</span>
         <span>{gettext("Сотрудник")}</span>
-        <span>{gettext("Пространство")}</span>
+        <span :if={@has_spaces}>{gettext("Пространство")}</span>
         <span>{gettext("Статус / места")}</span>
       </div>
     </template>
     <template id="journal-list-row">
-      <div class="journal-list-entry">
+      <div class={["journal-list-entry", !@has_spaces && "without-room"]}>
         <span class="journal-list-time"><strong></strong><span></span></span>
         <span class="journal-list-details"><strong></strong><span></span></span>
         <span class="journal-list-person"></span>
-        <span class="journal-list-room"></span>
+        <span :if={@has_spaces} class="journal-list-room"></span>
         <SaladUI.Badge.badge class="work-badge journal-list-status"></SaladUI.Badge.badge>
         <.journal_icon name="chevron-down" />
       </div>

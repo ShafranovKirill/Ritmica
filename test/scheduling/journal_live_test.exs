@@ -1242,6 +1242,7 @@ defmodule Ritmica.JournalLiveTest do
 
   test "journal starts with staff columns and switches only in settings without losing the day" do
     s = studio("journal-columns")
+    journal_space_pair(s)
     conn = staff_conn(s.owner, "journal-columns@example.test")
     path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
     {:ok, view, _} = live(conn, path)

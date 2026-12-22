@@ -3,7 +3,7 @@ defmodule Ritmica.Catalog.SpacesTest do
 
   alias Ritmica.{Audit, Organizations, Spaces}
 
-  test "initial and operator-created studio branches get a default space" do
+  test "spaces are created only when requested and stay optional after profile edits" do
     s = provisioned_business("initial-space")
     assert s.branch.active_space_count == 1
 
@@ -16,8 +16,12 @@ defmodule Ritmica.Catalog.SpacesTest do
                time_zone: "Europe/Moscow"
              })
 
-    assert {:ok, [%{name: "Основной зал", branch_id: branch_id}]} = spaces(s, branch)
-    assert branch.id == branch_id
+    assert {:ok, []} = spaces(s, branch)
+
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, branch.id, %{name: "New name"})
+
+    assert {:ok, []} = spaces(s, branch)
   end
 
   test "a branch and its ordered spaces save together and replay only once" do
@@ -80,8 +84,9 @@ defmodule Ritmica.Catalog.SpacesTest do
 
     assert {:error, {:space, 0, changeset}} = save(s, [%{"name" => "  оСНОВНОЙ   ЗАЛ  "}])
     assert changeset.errors[:name]
-    assert {:error, {:space, 0, changeset}} = save(s, [%{"id" => room.id, "archived" => true}])
-    assert changeset.errors[:archived]
+    assert {:ok, _} = save(s, [%{"id" => room.id, "archived" => true}])
+    assert {:ok, []} = spaces(s)
+    assert {:ok, _} = save(s, [%{"id" => room.id, "archived" => false}])
 
     visitor = account("Receptionist")
     grant(s.owner, s.org, visitor, :reception, [other])

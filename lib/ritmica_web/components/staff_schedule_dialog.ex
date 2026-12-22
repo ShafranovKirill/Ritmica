@@ -284,7 +284,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
               <SaladUI.Button.button type="button" class="work-button work-outline staff-plan-chip" variant="outline"
                 aria-pressed={to_string(MapSet.member?(@preview.selected, date))}
                 phx-click="plan_day" phx-target={@target} phx-value-date={date}
-                aria-label={gettext("%{action} %{date}", date: Date.to_iso8601(date), action: plan_date_action(@preview.selected, date))}>
+                aria-label={gettext("%{action} %{date}", date: RitmicaWeb.Values.date_label(date), action: plan_date_action(@preview.selected, date))}>
                 <time datetime={Date.to_iso8601(date)}>{plan_date_label(date)}</time>
                 <small :if={kind == :closed}>{gettext("Выходной")}</small>
                 <span aria-hidden="true">{if MapSet.member?(@preview.selected, date), do: "×", else: "+"}</span>

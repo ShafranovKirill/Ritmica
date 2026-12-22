@@ -74,7 +74,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
       )
 
     ~H"""
-    <fieldset id={@id} class="admin-stack" tabindex="-1" aria-describedby={@hint_id}
+    <fieldset :if={@options != []} id={@id} class="admin-stack" tabindex="-1" aria-describedby={@hint_id}
       aria-invalid={if @error, do: "true"}>
       <legend>{gettext("Пространства")} · {@branch_name}</legend>
       <input :if={@editable && @options != []} type="hidden" name={@name} value="" />

@@ -68,7 +68,13 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert has_element?(view, ".schedule-editor-panel #group-series-services")
     assert has_element?(view, ".schedule-editor-panel .schedule-editor-people")
     refute has_element?(view, ".series-editor-columns > :nth-child(3)")
-    assert has_element?(view, ".schedule-editor-timing #group-space-1")
+
+    assert has_element?(
+             view,
+             ".schedule-editor-timing input#group-space-1[type=hidden][value='#{studio.space_id}']"
+           )
+
+    refute has_element?(view, "#group-space-1-label")
     assert has_element?(view, "#group-period-end")
     refute has_element?(view, "[phx-click=repeat]")
 
@@ -101,6 +107,122 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     assert {:ok, %{participants: [%{name: "Светлана Тестова"}]}} =
              Groups.session(studio.owner.id, studio.org.id, studio.branch.id, session.id)
+  end
+
+  test "a location without spaces checks and saves the series without a room", %{
+    studio: s,
+    trainer: trainer,
+    base: base
+  } do
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               spaces: [%{id: s.space_id, archived: true}]
+             })
+
+    conn = staff_conn(s.owner, "no-rooms@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{s.day}&schedule=1")
+    refute has_element?(view, "#group-space-1")
+    refute has_element?(view, "#group-filter-space")
+    refute render(view) =~ "Пространство"
+    values = one_day(s, trainer)
+    render_change(element(view, @editor), values)
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "[role=status]", "Конфликтов нет")
+    render_submit(element(view, @editor), values)
+    assert {:ok, [%{series: series}]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, %{dates: [%{session: %{space_id: nil, room: nil}}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, series.id)
+
+    scope = {s.owner.id, to_string(s.org.id), to_string(s.branch.id)}
+    proof = RitmicaWeb.NavigationProof.seal_filters(scope, %{space_id: s.space_id})
+    {:ok, list, _} = live(conn, base <> "/groups?day=#{s.day}&filters=#{proof}")
+    refute has_element?(list, ".group-filter-summary")
+    assert has_element?(list, "#group-schedule-#{series.id}")
+
+    {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}&grouping=spaces&color=space")
+    refute has_element?(journal, ".journal-grouping")
+    refute has_element?(journal, "#journal-color [data-value=space]")
+    refute has_element?(journal, "#journal-space-filter")
+    assert has_element?(journal, "#journal-calendar[data-color=status]")
+  end
+
+  test "the schedule checks the actual selected room, including a change before saving", %{
+    studio: s,
+    trainer: trainer,
+    base: base
+  } do
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               spaces: [%{id: s.space_id, capacity: 2}, %{name: "Йога"}]
+             })
+
+    {:ok, [first, second]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+    conn = staff_conn(s.owner, "many-rooms@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{s.day}&schedule=1")
+    assert has_element?(view, "#group-space-1 [aria-selected=true][data-value='#{first.id}']")
+    refute has_element?(view, "#group-space-1 [data-value='']")
+    refute render(view) =~ "Выберите пространство"
+    values = one_day(s, trainer)
+    render_change(element(view, @editor), values)
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, ".series-conflict", "Свободно 2 из 2")
+
+    render_change(element(view, @editor), %{
+      "rows" => %{"1" => %{"space_id" => to_string(second.id)}}
+    })
+
+    refute has_element?(view, ".series-conflict")
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "[role=status]", "Конфликтов нет")
+    render_submit(element(view, @editor), values)
+    assert {:ok, [%{series: series}]} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, %{dates: [%{session: saved}]}} =
+             Groups.series(s.owner.id, s.org.id, s.branch.id, series.id)
+
+    assert saved.space_id == second.id
+
+    assert {:error, {:space, 0, _}} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               spaces: [%{id: second.id, archived: true}]
+             })
+  end
+
+  test "an incompatible service blocks the form without a conflict for each day", %{
+    studio: s,
+    trainer: trainer,
+    base: base
+  } do
+    assert {:ok, _} =
+             Ritmica.Catalog.Assignments.replace(
+               s.owner.id,
+               s.org.id,
+               :service,
+               s.service.id,
+               [s.branch.id],
+               :any,
+               nil,
+               %{s.branch.id => []}
+             )
+
+    conn = staff_conn(s.owner, "unassigned-service@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{s.day}&schedule=1")
+    values = Map.put(one_day(s, trainer), "last", to_string(Date.add(s.day, 14)))
+    render_change(element(view, @editor), values)
+    render_click(element(view, "[phx-click=check-schedule]"))
+    refute has_element?(view, ".series-conflict")
+    assert has_element?(view, "#group-schedule-error", "Нет подходящих пространств")
+    render_submit(element(view, @editor), values)
+    assert {:ok, []} = Groups.schedules(s.owner.id, s.org.id, s.branch.id)
+  end
+
+  defp one_day(s, trainer) do
+    %{
+      "first" => to_string(s.day),
+      "last" => to_string(s.day),
+      "rows" => %{"1" => Map.delete(interval(trainer, nil), "space_id")}
+    }
   end
 
   test "the schedule rejects a repeated phone even with another participant name",

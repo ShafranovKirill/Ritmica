@@ -57,7 +57,7 @@ defmodule Ritmica.Spaces.Availability do
 
     Enum.map(rows, fn row ->
       space = spaces[row.space_id || inherited[Map.get(row, :session_id)]]
-      Map.merge(row, %{space: space, room: if(space, do: space.name, else: "Не указано")})
+      Map.merge(row, %{space: space, room: space && space.name})
     end)
   end
 
@@ -185,7 +185,8 @@ defmodule Ritmica.Spaces.Availability do
 
   defp resolve(context, row, span, busy) do
     branch = context.branches[row.branch_id]
-    options = Ritmica.Spaces.Selection.compatible(context.spaces[row.branch_id], row.service_id)
+    spaces = Map.get(context.spaces, row.branch_id, [])
+    options = Ritmica.Spaces.Selection.compatible(spaces, row.service_id)
     selected = Map.get(row, :space_id)
 
     space =
@@ -200,7 +201,13 @@ defmodule Ritmica.Spaces.Availability do
         is_nil(branch) ->
           "Локация недоступна"
 
-        row.service_id not in Map.get(context.services, row.branch_id, []) or options == [] ->
+        row.service_id not in Map.get(context.services, row.branch_id, []) ->
+          "Услуга недоступна в этой локации"
+
+        spaces == [] and selected in [nil, ""] ->
+          nil
+
+        options == [] ->
           "Нет подходящих пространств для этой услуги"
 
         is_nil(space) and selected in [nil, ""] ->
@@ -221,7 +228,7 @@ defmodule Ritmica.Spaces.Availability do
 
       {:error, {:space, "#{date} · #{reason}"}}
     else
-      {:ok, space.id}
+      {:ok, space && space.id}
     end
   end
 

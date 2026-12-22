@@ -354,6 +354,19 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(actor, org, "services", branch, params, _),
     do: CatalogSection.CatalogRead.load_branch(actor, org, branch, params)
 
+  defp load_section(
+         actor,
+         org,
+         "branches",
+         _,
+         %{"edit_branch" => raw, "panel" => "spaces"},
+         :network_branches
+       ),
+       do: load_spaces(actor, org, id(raw))
+
+  defp load_section(actor, org, "spaces", %{id: id}, _, :settings),
+    do: load_spaces(actor, org, id)
+
   defp load_section(actor, org, "branches", _, %{"edit_branch" => raw}, :network_branches),
     do: load_branch(actor, org, id(raw))
 
@@ -365,6 +378,11 @@ defmodule RitmicaWeb.StudioLive do
   defp load_branch(actor, org, id) do
     with {:ok, profile} <- Organizations.get_branch(actor, org, id, :branch_settings),
          {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
+         do: {:ok, %{branch_profile: profile, branch_paths: paths}}
+  end
+
+  defp load_spaces(actor, org, id) do
+    with {:ok, profile} <- Organizations.get_branch(actor, org, id, :branch_settings),
          {:ok, spaces} <- Ritmica.Spaces.list_spaces(actor, org, id, include_archived: true),
          {:ok, services} <- Ritmica.Catalog.branch_service_definitions(actor, org, id),
          {:ok, categories} <-
@@ -373,7 +391,7 @@ defmodule RitmicaWeb.StudioLive do
            {:ok,
             %{
               branch_profile: profile,
-              branch_paths: paths,
+              editing_spaces: true,
               spaces: spaces,
               space_services: services,
               space_categories: categories

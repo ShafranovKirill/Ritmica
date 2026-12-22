@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.OperationsLive.AuditCatalog do
   @moduledoc "Shared labels and applied-value formatting for operation history."
   use Gettext, backend: Ritmica.Gettext
-  import RitmicaWeb.OperationsLive.RegistryFilters, only: [time: 2]
+  alias RitmicaWeb.Values
 
   def author(%{initiator: "system"}), do: gettext("Система")
   def author(%{actor: name}) when is_binary(name), do: name
@@ -125,12 +125,13 @@ defmodule RitmicaWeb.OperationsLive.AuditCatalog do
     end
   end
 
+  defp change_value(_, "day", value, _) when is_binary(value),
+    do: Values.date_label(value) || "—"
+
   defp change_value(_, field, value, data)
-       when field in ["starts_at", "ends_at"] and is_binary(value) do
-    case NaiveDateTime.from_iso8601(value) do
-      {:ok, dt} -> time(DateTime.from_naive!(dt, "Etc/UTC"), data.branch.time_zone)
-      _ -> value
-    end
+       when field in ["starts_at", "ends_at", "cancelled_at", "attendance_closed_at"] and
+              is_binary(value) do
+    Values.local_stamp(value, data.branch.time_zone)
   end
 
   defp change_value(_entry, _field, value, _zone), do: audit_value(value)

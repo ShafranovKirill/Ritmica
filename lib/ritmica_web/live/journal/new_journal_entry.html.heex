@@ -11,7 +11,7 @@
             <.field type="select" name="entry[performer]" staff={people(@context)} label={gettext("Сотрудник")} required value={@form["performer"]}
               options={[{gettext("Выберите сотрудника"), ""} | Enum.map(people(@context), &{&1.name, &1.id})]} />
             <%= if @mode == "book" do %>
-              <p :if={inherited_space?(@initial, @form)} class="work-hint">{gettext("Пространство")} {@initial["room"]}</p>
+              <p :if={length(@spaces) > 1 && inherited_space?(@initial, @form)} class="work-hint">{gettext("Пространство")} {@initial["room"]}</p>
               <input :if={inherited_space?(@initial, @form)} type="hidden" name="entry[space_id]" value={@form["space_id"]} />
               <RitmicaWeb.SpaceField.field
                 :if={!inherited_space?(@initial, @form)}
@@ -79,9 +79,8 @@
               <div :for={row <- rows} class="journal-fields">
                 <% field = SeriesPlan.space_field(@context.branch, row.starts_at) %>
                 <span>{format_local(row.starts_at, @context.branch, "%d.%m.%Y %H:%M")}</span>
-                <RitmicaWeb.AdminFields.field type="select" id={"appointment-" <> field} name={"entry[" <> field <> "]"}
-                  label={gettext("Пространство даты")} value={@form[field] || ""}
-                  options={repeat_space_options(@spaces, row.service_id)} error={row.error} />
+                <RitmicaWeb.SpaceField.field id={"appointment-" <> field} name={"entry[" <> field <> "]"}
+                  spaces={@spaces} service_id={row.service_id} value={row.space_id} error={row.error} />
               </div>
             </div>
           </div>

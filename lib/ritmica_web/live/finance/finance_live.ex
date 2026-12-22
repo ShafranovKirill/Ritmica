@@ -346,14 +346,14 @@ defmodule RitmicaWeb.FinanceLive do
       <div :if={product.actor_id}><dt>{gettext("Оформил")}</dt><dd>{@item.author || "№#{product.actor_id}"}</dd></div>
       <%= if pass = @item[:pass] do %>
         <div><dt>{gettext("Доступно посещений")}</dt><dd>{pass.available} {gettext("из")} {pass.total}</dd></div>
-        <div><dt>{gettext("Действует до")}</dt><dd>{if pass.expires_at, do: Date.to_iso8601(DateTime.to_date(pass.expires_at)), else: gettext("Без срока")}</dd></div>
+        <div><dt>{gettext("Действует до")}</dt><dd>{if pass.expires_at, do: RitmicaWeb.Values.local(pass.expires_at, @branch.time_zone, "%d.%m.%Y"), else: gettext("Без срока")}</dd></div>
         <div :if={pass.service_id}><dt>{gettext("Услуга")}</dt><dd>№{pass.service_id}</dd></div>
         <div :if={pass.late_restore || pass.no_show_restore}><dt>{gettext("Восстановление посещения")}</dt><dd>{restore_terms(pass.late_restore, pass.no_show_restore)}</dd></div>
       <% else %>
         <% policy = @item.certificate.policy %>
         <div><dt>{gettext("Номинал")}</dt><dd>{booking_price(@item.certificate.nominal_minor, @item.certificate.currency)}</dd></div>
         <div><dt>{gettext("Доступно")}</dt><dd>{booking_price(@item.certificate.available_minor, @item.certificate.currency)}</dd></div>
-        <div><dt>{gettext("Действует по")}</dt><dd>{policy["expires_on"] || gettext("Без срока")}</dd></div>
+        <div><dt>{gettext("Действует по")}</dt><dd>{RitmicaWeb.Values.date_label(policy["expires_on"]) || gettext("Без срока")}</dd></div>
         <div :if={policy["service_ids"] != []}><dt>{gettext("Услуги")}</dt><dd>{Enum.join(policy["service_ids"], ", ")}</dd></div>
         <div :if={policy["partial"]}><dt>{gettext("Частичное использование")}</dt><dd>{gettext("Разрешено")}</dd></div>
         <div :if={policy["combine"]}><dt>{gettext("Доплата другим способом")}</dt><dd>{gettext("Разрешена")}</dd></div>

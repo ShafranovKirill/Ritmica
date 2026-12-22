@@ -27,11 +27,18 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
   attr(:finish, :string, required: true)
 
   def interval_fields(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :multiple_spaces,
+        length(Ritmica.Spaces.Selection.compatible(assigns.spaces, assigns.service_id)) > 1
+      )
+
     ~H"""
     <% field_id = fn key -> if @row_key, do: "group-#{key}-#{@row_key}", else: "#{@session_id}-#{key}" end %>
     <% name = fn key -> if @row_key, do: "rows[#{@row_key}][#{key}]", else: key end %>
-    <div class={["schedule-editor-place", @kind == :group && "schedule-editor-place-group"]}>
-      <RitmicaWeb.SpaceField.field id={field_id.("space")} name={name.("space_id")}
+    <div :if={@kind == :group || @spaces != []} class={["schedule-editor-place", @kind == :group && @multiple_spaces && "schedule-editor-place-group"]}>
+      <RitmicaWeb.SpaceField.field :if={!@row_key || @space_id != ""} id={field_id.("space")} name={name.("space_id")}
         value={@space_id} spaces={@spaces} service_id={@service_id} />
       <.field :if={@kind == :group} id={field_id.("capacity")} name={name.("capacity")}
         label={gettext("Места")} type="number" value={@capacity} min={@minimum} required={is_nil(@row_key)} />
@@ -54,6 +61,8 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       socket = assign(socket, assigns)
       catalog = load_catalog(assigns)
       {draft, row, dates} = defaults(assigns, catalog)
+      spaces = RitmicaWeb.GroupsLive.Workspace.spaces(assigns.actor, assigns.org, assigns.branch)
+      row = select_space(row, spaces, draft["service"])
       selected_days = dates |> Enum.map(&Date.day_of_week/1) |> Enum.uniq()
       customers = copy_customers(assigns)
 
@@ -62,8 +71,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
          partial_edit?: assigns[:action] == "edit" && is_integer(assigns[:source][:kept_count]),
          draft: draft,
          catalog: catalog,
-         spaces:
-           RitmicaWeb.GroupsLive.Workspace.spaces(assigns.actor, assigns.org, assigns.branch),
+         spaces: spaces,
          row: row,
          original_dates: MapSet.new(dates),
          kept_days:
@@ -194,7 +202,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       "start" => Elixir.Calendar.strftime(NaiveDateTime.to_time(start), "%H:%M"),
       "end" => "",
       "capacity" => if(service, do: to_string(service.capacity), else: ""),
-      "space_id" => ""
+      "space_id" => assigns.params["space_id"]
     }
 
     row = Map.put(row, "end", suggested_end(catalog, draft, row) || "")

@@ -74,7 +74,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
     </span>
     <.link :if={@direct} id={@id <> "-trigger"} patch={@direct.link}
       class="work-button work-outline schedule-actual-interval schedule-activity-trigger schedule-activity-direct"
-      data-kind="booked" title={@direct.details.service <> " · " <> (@direct.details.space.name || gettext("Не указано"))}
+      data-kind="booked" title={Enum.join([@direct.details.service | List.wrap(@direct.details.space.name)], " · ")}
       aria-label={gettext("%{service} · %{person}, %{day} · %{time}", service: @direct.details.service, person: @person.name, day: @day, time: @label)}>
       <.interval_times start={@start} finish={@finish} />
     </.link>
@@ -98,7 +98,7 @@ defmodule RitmicaWeb.WorkScheduleActivities do
                   <RitmicaWeb.JournalComponents.journal_icon name="users-round" />
                   {gettext("Занято %{seats} · Свободно %{remaining}", seats: row.details.seats, remaining: row.details.remaining)}
                 </small>
-                <small><RitmicaWeb.SpaceField.label space={row.details.space.name && row.details.space} /> · {@data.branch.name}</small>
+                <small><span :if={row.details.space.name}><RitmicaWeb.SpaceField.label space={row.details.space} /> · </span>{@data.branch.name}</small>
               </.link>
               <.link :if={row.replacement} patch={row.replacement} class="work-button work-outline schedule-activity-replace">
                 {gettext("Заменить исполнителя")}

@@ -78,6 +78,18 @@ defmodule RitmicaWeb.GroupsLive.DateEditor do
         draft
       end
 
+    draft =
+      Map.put(
+        draft,
+        "space_id",
+        RitmicaWeb.SpaceField.form_value(data.spaces, service(data, draft), draft["space_id"])
+      )
+
+    draft =
+      if params["_target"] in [["service"], ["space_id"]],
+        do: Map.delete(draft, "spaces"),
+        else: draft
+
     {preview, error} = preview(data, draft)
     reviewed = review_spaces(socket.assigns.actor, data, draft, preview)
     assign(socket, draft: draft, preview: preview, date_error: error, space_preview: reviewed)

@@ -47,7 +47,7 @@
         <div>
           <strong><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={visit.branch_id} id={visit.service_id} label={visit.terms["service_name"]} /></strong>
           <br />{time(visit.starts_at, zone)} <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={visit.branch_id} id={performer_id} label={performer} /> {booking_status(visit)}
-          <br />{visit_branch} · {space || gettext("Не указано")}
+          <br />{visit_branch}<span :if={space}> · {space}</span>
         </div>
         <RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(org,visit.branch_id)}
           {visit_link(@journal, visit.branch_id, visit.id, org, trail)} icon="calendar-days" label={gettext("К записи")} />

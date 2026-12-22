@@ -275,9 +275,6 @@ defmodule RitmicaWeb.AdminFields do
   defp validation_message("space was changed. Reopen the branch"),
     do: gettext("Пространство изменилось. Откройте локацию заново.")
 
-  defp validation_message("at least one active space is required"),
-    do: gettext("Оставьте хотя бы одно активное пространство.")
-
   defp validation_message("custom opening hours do not fit for %{space}"),
     do: gettext("Скорректируйте график пространств в пределах часов локации.")
 

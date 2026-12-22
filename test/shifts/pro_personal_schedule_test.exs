@@ -232,7 +232,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
              s.customer.name
            )
 
-    assert has_element?(list, "#personal-schedule-list", "Кабинет")
+    refute has_element?(list, "#personal-schedule-list .schedule-room")
 
     {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}")
     refute has_element?(journal, "#journal-personal-schedule")
@@ -281,6 +281,13 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(from_series, "#visit-sheet [data-close-visit][href='#{return_path}']")
   end
 
+  defp add_second_room(s) do
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+               spaces: [%{name: "Второй кабинет"}]
+             })
+  end
+
   test "space day counts an empty personal session once until the session itself is removed", %{
     s: s,
     p: p,
@@ -292,6 +299,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
       end)
 
     series = legacy_personal_series(s, attrs)
+    add_second_room(s)
     conn = staff_conn(s.owner, "personal-space@example.test")
     path = base <> "/journal?day=#{s.day}&grouping=spaces"
 
@@ -848,6 +856,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
                booking_horizon_days: 1
              })
 
+    add_second_room(s)
     conn = staff_conn(s.owner, "personal-window-horizon@example.test")
     path = base <> "/journal?day=#{s.day}&view=day"
     {:ok, journal, _} = live(conn, path)
@@ -899,6 +908,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     id = legacy_personal_series(s, attrs)
 
+    add_second_room(s)
     conn = staff_conn(s.owner, "personal-cards@example.test")
     {:ok, view, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 

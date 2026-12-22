@@ -15,7 +15,7 @@
           <div class="schedule-date-main">
             <time datetime={DateTime.to_iso8601(row.session.starts_at)}>{local(row.session.starts_at, @data.branch, "%d.%m.%Y")}</time>
             <span>{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</span>
-            <small>{row.trainer}<span :if={row.session.room}> · {row.session.room}</span></small>
+            <small>{row.trainer}<span :if={length(@data.spaces) > 1 && row.session.room}> · {row.session.room}</span></small>
           </div>
           <div class="schedule-date-state">
             <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>

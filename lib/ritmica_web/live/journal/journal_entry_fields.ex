@@ -128,11 +128,16 @@ defmodule RitmicaWeb.JournalEntryFields do
 
   def report_spaces(ctx, rows), do: Ritmica.Spaces.availability_report(ctx.organization.id, rows)
 
-  def repeat_space_options(spaces, service_id) do
-    [
-      {gettext("Пространство серии"), ""}
-      | RitmicaWeb.AdminFields.options(Ritmica.Spaces.Selection.compatible(spaces, service_id))
-    ]
+  def select_space(form, spaces, previous) do
+    selected = RitmicaWeb.SpaceField.form_value(spaces, form["service"], form["space_id"])
+
+    form
+    |> Map.reject(fn {key, value} ->
+      String.starts_with?(key, "series_space_") &&
+        (form["service"] != previous["service"] || value == previous["space_id"] ||
+           value == selected)
+    end)
+    |> Map.put("space_id", selected)
   end
 
   def space_row(ctx, visit, start, id) do
