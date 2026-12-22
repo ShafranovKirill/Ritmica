@@ -13,17 +13,14 @@ defmodule RitmicaWeb.PublicFormRequest do
       origin = effective_origin(conn)
       form = {slug, selector, origin}
 
-      case Publication.with_form(form, fn org, _, content ->
-             result = if is_function(fun, 3), do: fun.(form, org.id, content)
-             {:ok, {content["origins"], result}}
-           end) do
+      case resolve(form, fun) do
         {:ok, {origins, result}} ->
           conn =
             conn
             |> frame_ancestors(origins)
             |> cors(origin)
 
-          if is_function(fun, 3), do: reply.(conn, result), else: fun.(conn, form)
+          if is_function(fun, 2), do: fun.(conn, form), else: reply.(conn, result)
 
         error ->
           reply.(conn, error)
@@ -39,6 +36,16 @@ defmodule RitmicaWeb.PublicFormRequest do
       if error.postgres[:code] in [:query_canceled, :lock_not_available],
         do: reply.(response_headers(conn), {:error, :temporarily_unavailable}),
         else: reraise(error, __STACKTRACE__)
+  end
+
+  defp resolve(form, {:options, params}),
+    do: Ritmica.PublicBooking.published_options(form, params)
+
+  defp resolve(form, fun) do
+    Publication.with_form(form, fn org, _, content ->
+      result = if is_function(fun, 3), do: fun.(form, org.id, content)
+      {:ok, {content["origins"], result}}
+    end)
   end
 
   # Only route parameters may select a form or organization.

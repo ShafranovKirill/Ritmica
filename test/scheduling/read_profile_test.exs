@@ -45,6 +45,97 @@ defmodule Ritmica.ReadProfileTest do
     end
   end
 
+  test "nearby and journal share period queries across service policies" do
+    s = managed(:pro)
+    s = %{s | day: Date.add(s.day, -1)}
+    publish(s)
+    p = populate(s, 1..1).person
+    url = "/public/#{s.org.slug}/f/day/availability?view=nearby&branch_id=#{s.branch.id}"
+
+    counts =
+      for {count, steps} <- [{1, []}, {30, List.duplicate(15, 29)}, {35, [10, 20, 25, 30, 45]}] do
+        for step <- steps do
+          {:ok, service} =
+            Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+              name: "Service #{System.unique_integer([:positive])}",
+              category_id: s.service.category_id,
+              duration_minutes: 30,
+              booking_policy: %{"booking_step_minutes" => step}
+            })
+
+          Ritmica.SchedulingFixtures.offer(%{s | service: service}, p, s.branch)
+        end
+
+        get(build_conn(), url)
+        {:reductions, r} = Process.info(self(), :reductions)
+        {resp, ms, queries} = QueryProbe.capture(fn -> get(build_conn(), url) end, self())
+        {:reductions, r2} = Process.info(self(), :reductions)
+        times = json_response(resp, 200)["data"][to_string(p.id)]
+        assert length(times) == 3
+
+        {{:ok, slots}, jms, jq} =
+          QueryProbe.capture(
+            fn ->
+              Ritmica.Scheduling.Windows.slots(
+                s.owner.id,
+                s.org.id,
+                s.branch.id,
+                nil,
+                [p.id],
+                Date.range(s.day, s.day),
+                nil
+              )
+            end,
+            self()
+          )
+
+        assert length(Enum.uniq_by(slots, & &1.service_id)) == count
+        assert length(slots) > 3 * count
+        assert length(jq) <= 15
+        by_start = Enum.group_by(slots, &DateTime.to_iso8601(&1.starts_at))
+        assert times == by_start |> Map.keys() |> Enum.sort() |> Enum.take(3)
+
+        read = fn view, params ->
+          query =
+            URI.encode_query(
+              Map.merge(
+                %{view: view, branch_id: s.branch.id, date: s.day, week_start: s.day},
+                params
+              )
+            )
+
+          json_response(
+            get(build_conn(), "/public/#{s.org.slug}/f/day/availability?" <> query),
+            200
+          )["data"]
+        end
+
+        week = read.("week", %{})
+
+        assert Map.new(week["times"], &{&1["starts_at"], &1["count"]}) ==
+                 Map.new(by_start, fn {at, entries} -> {at, length(entries)} end)
+
+        for view <- ["time", "matches"] do
+          options = read.(view, %{starts_at: hd(times)})["options"]
+
+          assert Enum.sort(Enum.map(options, & &1["service_id"])) ==
+                   Enum.sort(Enum.map(by_start[hd(times)], & &1.service_id))
+        end
+
+        if System.get_env("PROFILE"),
+          do:
+            IO.inspect(
+              {count, length(queries), ms, r2 - r, Enum.sum_by(queries, & &1.rows),
+               byte_size(resp.resp_body), length(jq), jms, length(slots)}
+            )
+
+        {length(queries), length(jq)}
+      end
+
+    assert [{n, _}] = Enum.uniq(counts)
+    assert n <= 25
+  end
+
   defp day(s, filter, label) do
     {response, n} = probe({s.org.mode, label}, fn -> get(build_conn(), path(s, filter)) end)
     %{"slots" => slots, "sessions" => []} = json_response(response, 200)["data"]

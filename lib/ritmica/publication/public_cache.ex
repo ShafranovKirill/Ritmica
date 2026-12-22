@@ -15,16 +15,78 @@ defmodule Ritmica.Publication.PublicCache do
     revision = revision(org)
     key = {:catalog, org, Repo.organization_prefix(), revision}
 
-    case get(key) do
-      {:ok, _} = result ->
-        result
+    get(key) || miss(key, org, slug, revision)
+  end
 
-      nil ->
-        with {:ok, _} = result <- Catalog.public_catalog(slug) do
-          if revision(org) == revision, do: remember(key, result)
+  # Only an explicitly replayable read may unwind the transaction. Never
+  # wait inside a command, a nested scope or the retry itself.
+  def read(fun) do
+    if Repo.in_transaction?() do
+      fun.()
+    else
+      case attempt(fun) do
+        {:pending, key} ->
+          {us, _} = :timer.tc(fn -> await_build(key) end)
+          :telemetry.execute([:ritmica, :publication, :catalog_wait], %{microseconds: us}, %{})
+          fun.()
+
+        {:done, result} ->
           result
-        end
+      end
     end
+  end
+
+  defp attempt(fun) do
+    token = make_ref()
+    Process.put({__MODULE__, :read}, token)
+
+    try do
+      {:done, fun.()}
+    catch
+      {^token, key} -> {:pending, key}
+    after
+      Process.delete({__MODULE__, :read})
+    end
+  end
+
+  defp await_build(key) do
+    GenServer.call(__MODULE__, {:await, key}, 50)
+  catch
+    :exit, _ -> :unavailable
+  end
+
+  defp miss(key, org, slug, version) do
+    case claim(key) do
+      :leader ->
+        try do
+          lookup(key) || build(key, org, slug, version)
+        after
+          GenServer.cast(__MODULE__, {:release, key, self()})
+        end
+
+      :busy ->
+        case Process.get({__MODULE__, :read}) do
+          nil -> Catalog.public_catalog(slug)
+          token -> throw({token, key})
+        end
+
+      :unavailable ->
+        Catalog.public_catalog(slug)
+    end
+  end
+
+  defp build(key, org, slug, version) do
+    with {:ok, _} = result <- Catalog.public_catalog(slug) do
+      if revision(org) == version, do: remember(key, result), else: Catalog.public_catalog(slug)
+    end
+  end
+
+  defp claim(key) do
+    GenServer.call(__MODULE__, {:claim, key}, 50)
+  catch
+    :exit, _ ->
+      GenServer.cast(__MODULE__, {:release, key, self()})
+      :unavailable
   end
 
   def configuration(version, branch_id, build) do
@@ -45,23 +107,28 @@ defmodule Ritmica.Publication.PublicCache do
   end
 
   defp get(key) do
-    case :ets.lookup(__MODULE__, key) do
-      [{^key, written, access, _, value}] ->
-        now = now()
+    lookup(key, true)
+  end
 
-        if now - written <= @ttl do
-          if now - access >= 30_000, do: GenServer.cast(__MODULE__, {:touch, key, now})
-          hit(key, :hit)
-          value
-        else
-          hit(key, :miss)
+  defp lookup(key, report? \\ false) do
+    result =
+      case :ets.lookup(__MODULE__, key) do
+        [{^key, written, access, _, value}] ->
+          now = now()
+
+          if now - written <= @ttl do
+            if now - access >= 30_000, do: GenServer.cast(__MODULE__, {:touch, key, now})
+            value
+          else
+            nil
+          end
+
+        [] ->
           nil
-        end
+      end
 
-      [] ->
-        hit(key, :miss)
-        nil
-    end
+    if report?, do: hit(key, if(result, do: :hit, else: :miss))
+    result
   rescue
     ArgumentError ->
       hit(key, :unavailable)
@@ -87,7 +154,51 @@ defmodule Ritmica.Publication.PublicCache do
     {:ok, 0}
   end
 
+  # Separate three-element rows are ignored by expiry and size eviction.
   @impl true
+  def handle_call({:claim, key}, {pid, _}, bytes) do
+    case :ets.lookup(__MODULE__, {:pending, key}) do
+      [] ->
+        ref = Process.monitor(pid)
+        Process.send_after(self(), {:expire_claim, ref, pid}, 50)
+        :ets.insert(__MODULE__, [{{:pending, key}, {pid, ref}, []}, {ref, key}])
+        {:reply, :leader, bytes}
+
+      [_] ->
+        {:reply, :busy, bytes}
+    end
+  end
+
+  def handle_call({:await, key}, from, bytes) do
+    case :ets.lookup(__MODULE__, {:pending, key}) do
+      [] ->
+        {:reply, :retry, bytes}
+
+      [{id, leader, waiting}] ->
+        :ets.insert(__MODULE__, {id, leader, [from | waiting]})
+        {:noreply, bytes}
+    end
+  end
+
+  defp release(key, pid) do
+    case :ets.lookup(__MODULE__, {:pending, key}) do
+      [{id, {^pid, ref}, waiting}] ->
+        Process.demonitor(ref, [:flush])
+        :ets.delete(__MODULE__, id)
+        :ets.delete(__MODULE__, ref)
+        Enum.each(waiting, &GenServer.reply(&1, :retry))
+
+      _ ->
+        :ok
+    end
+  end
+
+  @impl true
+  def handle_cast({:release, key, pid}, bytes) do
+    release(key, pid)
+    {:noreply, bytes}
+  end
+
   def handle_cast({:touch, key, now}, bytes) do
     :ets.update_element(__MODULE__, key, {3, now})
     {:noreply, bytes}
@@ -115,6 +226,16 @@ defmodule Ritmica.Publication.PublicCache do
   end
 
   @impl true
+  def handle_info({:DOWN, ref, :process, pid, _}, bytes) do
+    for {_, key} <- :ets.lookup(__MODULE__, ref), do: release(key, pid)
+    {:noreply, bytes}
+  end
+
+  def handle_info({:expire_claim, ref, pid}, bytes) do
+    for {_, key} <- :ets.lookup(__MODULE__, ref), do: release(key, pid)
+    {:noreply, bytes}
+  end
+
   def handle_info(:expire, bytes) do
     cutoff = now() - @ttl
 

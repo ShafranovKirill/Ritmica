@@ -17,13 +17,19 @@ defmodule Ritmica.Publication.PublishedForm do
   defdelegate published?(org), to: Forms
   defdelegate required?(org), to: Forms
   defdelegate primary_form_id(org), to: Forms
-  defdelegate with_version(ref, callback), to: Forms
+
+  def with_version(ref, {:catalog_read, callback}),
+    do: PublicCache.read(fn -> Forms.with_version(ref, callback) end)
+
+  def with_version(ref, callback), do: Forms.with_version(ref, callback)
   defdelegate reference(ref), to: Forms
   defdelegate allow_display(content, mode, origin), to: Forms
   defdelegate return_to(slug, content, url, page \\ nil), to: Forms
   defdelegate permanent_path(slug, page \\ nil), to: Forms
 
-  def booking_locations(slug) do
+  def booking_locations(slug), do: PublicCache.read(fn -> locations(slug) end)
+
+  defp locations(slug) do
     with {:ok, org} <- Forms.public_organization(slug) do
       OrganizationStorage.for_organization(org.id, fn context ->
         Repo.with_organization(context, fn ->
@@ -61,15 +67,19 @@ defmodule Ritmica.Publication.PublishedForm do
   end
 
   def form(ref, mode, origin, preselection \\ %{}) do
-    with_version(ref, fn org, page, version ->
-      content = version.content
-      branch_id = branch_id(ref)
-      root? = primary_selector?(ref)
+    with_version(
+      ref,
+      {:catalog_read,
+       fn org, page, version ->
+         content = version.content
+         branch_id = branch_id(ref)
+         root? = primary_selector?(ref)
 
-      with {:ok, preselection} <- pin_branch(preselection, branch_id) do
-        form_content(org, page, version, content, branch_id, root?, mode, origin, preselection)
-      end
-    end)
+         with {:ok, preselection} <- pin_branch(preselection, branch_id) do
+           form_content(org, page, version, content, branch_id, root?, mode, origin, preselection)
+         end
+       end}
+    )
   end
 
   defp form_content(org, page, version, content, branch_id, root?, mode, origin, preselection) do

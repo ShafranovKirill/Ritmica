@@ -3,7 +3,6 @@ defmodule Ritmica.Scheduling.BookingWeek do
 
   alias Ritmica.Scheduling.{
     Calendar,
-    Offers,
     OnlineHours,
     PersonalSlots,
     Projection,
@@ -34,38 +33,68 @@ defmodule Ritmica.Scheduling.BookingWeek do
             is_nil(allowed) or MapSet.member?(allowed, {offer.service_id, offer.performer_id}),
             do: {offer, policy}
 
-      offers = Enum.map(rows, &elem(&1, 0))
-      lock_readers(branch, offers)
+      today = Calendar.local_date(now, branch)
+      first = week || today
+      selected = day || first
 
-      policies =
-        Map.new(rows, fn {offer, policy} -> {offer.service_id, Map.merge(branch, policy)} end)
-
-      groups = policy_groups(branch, offers, service, policies)
+      groups =
+        policies(branch, rows, service)
+        |> Enum.filter(fn {policy, _} ->
+          Date.diff(first, today) in 0..policy.booking_horizon_days and
+            Date.diff(selected, first) in 0..6 and
+            Date.diff(selected, today) <= policy.booking_horizon_days
+        end)
 
       results =
-        for {policy, entries} <- groups,
-            {:ok, result} <- [read_policy(policy, entries, week, day, starts_at, now)],
-            do: result
+        batch(branch, groups, now, true, fn last ->
+          if starts_at,
+            do: Date.range(selected, selected),
+            else: Date.range(first, Enum.min([Date.add(first, 6), last], Date))
+        end)
+        |> Enum.map(fn {policy, entries, context, fixed, _} ->
+          read_policy(policy, entries, first, selected, starts_at, today, context, fixed)
+        end)
 
       merge_results(results, starts_at)
     end
   end
 
-  defp policy_groups(branch, offers, service, policies \\ %{}) do
-    policy_for = fn id ->
-      Map.get_lazy(policies, id, fn -> Ritmica.Catalog.booking_policy(branch, id) end)
-    end
+  defp policies(branch, [], service), do: [{Ritmica.Catalog.booking_policy(branch, service), []}]
 
-    if is_integer(service) or is_nil(branch.schedule_mode) or offers == [] do
-      [{policy_for.(service), offers}]
-    else
-      offers
-      |> Enum.group_by(& &1.service_id)
-      |> Enum.map(fn {id, entries} ->
-        {policy_for.(id), entries}
-      end)
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      |> Enum.map(fn {policy, batches} -> {policy, List.flatten(batches)} end)
+  defp policies(%{schedule_mode: nil} = branch, rows, nil),
+    do: [{branch, Enum.map(rows, &elem(&1, 0))}]
+
+  defp policies(branch, rows, _) do
+    rows
+    |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+    |> Enum.map(fn {policy, entries} -> {Map.merge(branch, policy), entries} end)
+  end
+
+  defp batch(_, [], _, _, _), do: []
+
+  defp batch(branch, groups, now, public?, range) do
+    offers = Enum.flat_map(groups, &elem(&1, 1))
+    lock_readers(branch, offers)
+    today = Calendar.local_date(now, branch)
+    horizon = Enum.max_by(groups, fn {policy, _} -> policy.booking_horizon_days end) |> elem(0)
+    dates = range.(Date.add(today, horizon.booking_horizon_days))
+    context = window(branch, offers, dates, now, staff: !public?) |> Map.put(:staff, !public?)
+
+    fixed =
+      PersonalSlots.open(%{horizon | booking_notice_minutes: 0}, offers, dates, now, public?)
+      |> Enum.group_by(&{&1.performer_id, &1.service_id})
+
+    for {policy, entries} <- groups do
+      personal =
+        for entry <- entries,
+            slot <- Map.get(fixed, {entry.performer_id, entry.service_id}, []),
+            Calendar.in_booking_window?(slot.starts_at, policy, now),
+            do: slot
+
+      earliest = stamp(DateTime.add(now, policy.booking_notice_minutes, :minute))
+
+      {policy, entries, %{context | earliest: earliest}, personal,
+       range.(Date.add(today, policy.booking_horizon_days))}
     end
   end
 
@@ -105,61 +134,46 @@ defmodule Ritmica.Scheduling.BookingWeek do
      }}
   end
 
-  defp read_policy(branch, offers, week, selected, starts_at, now) do
-    today = Calendar.local_date(now, branch)
+  defp read_policy(branch, offers, first, day, starts_at, today, context, fixed) do
     last = Date.add(today, branch.booking_horizon_days)
-    first = week || today
-    day = selected || first
+    people = Enum.group_by(offers, & &1.performer_id)
 
-    if Date.diff(first, today) in 0..branch.booking_horizon_days and
-         Date.diff(day, first) in 0..6 and Date.compare(day, last) != :gt do
-      through = Date.add(first, min(Date.diff(last, first), 6))
-      days = if starts_at, do: Date.range(day, day), else: Date.range(first, through)
-      context = window(branch, offers, days, now)
-      fixed = PersonalSlots.open(branch, offers, days, now, true)
-      people = Enum.group_by(offers, & &1.performer_id)
+    if starts_at do
+      policy = Map.take(branch, [:time_zone, :cancellation_notice_minutes])
 
-      if starts_at do
-        policy = Map.take(branch, [:time_zone, :cancellation_notice_minutes])
+      options =
+        for {person, own_offers} <- people,
+            starts <- starts(context, branch, person, day, starts_at),
+            offer <- own_offers,
+            fits_offer?(context, branch, person, starts, offer) do
+          Map.merge(
+            offer,
+            Map.merge(policy, %{
+              starts_at: starts,
+              ends_at: DateTime.add(starts, offer.duration_minutes, :minute)
+            })
+          )
+        end
 
-        options =
-          for {person, own_offers} <- people,
-              starts <- starts(context, branch, person, day, starts_at),
-              offer <- own_offers,
-              fits_offer?(context, branch, person, starts, offer) do
-            Map.merge(
-              offer,
-              Map.merge(policy, %{
-                starts_at: starts,
-                ends_at: DateTime.add(starts, offer.duration_minutes, :minute)
-              })
-            )
-          end
+      fixed =
+        for option <- fixed,
+            DateTime.compare(option.starts_at, starts_at) == :eq,
+            do: Map.merge(option, policy)
 
-        fixed =
-          for option <- fixed,
-              DateTime.compare(option.starts_at, starts_at) == :eq,
-              do: Map.merge(option, policy)
-
-        {:ok,
-         (fixed ++ options)
-         |> Enum.uniq_by(&{&1.performer_id, &1.service_id})
-         |> Enum.sort_by(&{&1.performer_id, &1.service_id})}
-      else
-        {:ok,
-         index(
-           branch,
-           context,
-           people,
-           Date.range(first, Date.add(first, 6)),
-           day,
-           today,
-           last,
-           fixed
-         )}
-      end
+      (fixed ++ options)
+      |> Enum.uniq_by(&{&1.performer_id, &1.service_id})
+      |> Enum.sort_by(&{&1.performer_id, &1.service_id})
     else
-      {:error, :invalid_selection}
+      index(
+        branch,
+        context,
+        people,
+        Date.range(first, Date.add(first, 6)),
+        day,
+        today,
+        last,
+        fixed
+      )
     end
   end
 
@@ -232,27 +246,19 @@ defmodule Ritmica.Scheduling.BookingWeek do
     with {:ok, branch} <- Scope.branch(:public, org, branch_id) do
       now = DateTime.utc_now()
       today = Calendar.local_date(now, branch)
-      # Fetch in weeks so branches with near-term availability need only one window.
 
-      offers =
-        Enum.filter(
-          Offers.for_service(branch, nil, :any, :public),
-          &(&1.service_type != "group" and
-              MapSet.member?(offered, {&1.service_id, &1.performer_id}))
-        )
-
-      lock_readers(branch, offers)
+      rows =
+        for {offer, _} = row <- Ritmica.Catalog.week_offers(branch, nil, :any, :public),
+            offer.service_type != "group",
+            MapSet.member?(offered, {offer.service_id, offer.performer_id}),
+            do: row
 
       times =
-        policy_groups(branch, offers, nil)
-        |> Enum.flat_map(fn {policy, entries} ->
-          limit = Date.add(today, min(6, policy.booking_horizon_days))
-          dates = Date.range(today, limit)
-          context = window(policy, entries, dates, now)
-
-          fixed =
-            PersonalSlots.open(policy, entries, dates, now, true)
-            |> Enum.group_by(& &1.performer_id, & &1.starts_at)
+        batch(branch, policies(branch, rows, nil), now, true, fn last ->
+          Date.range(today, Enum.min([last, Date.add(today, 6)], Date))
+        end)
+        |> Enum.flat_map(fn {policy, entries, context, personal, dates} ->
+          fixed = Enum.group_by(personal, & &1.performer_id, & &1.starts_at)
 
           for {person, own_offers} <- Enum.group_by(entries, & &1.performer_id) do
             choices =
@@ -280,14 +286,31 @@ defmodule Ritmica.Scheduling.BookingWeek do
     end
   end
 
-  def journal_slots(branch, offers, dates, public?) do
-    lock_readers(branch, offers)
+  def journal_slots(branch, member, service, people, dates, allowed) do
+    public? = not is_nil(allowed)
+
+    rows =
+      for {offer, _} = row <- Ritmica.Catalog.week_offers(branch, service, :any, member),
+          offer.performer_id in people and offer.service_type != "group",
+          not public? or MapSet.member?(allowed, {offer.service_id, offer.performer_id}),
+          do: row
 
     now = DateTime.utc_now()
+    today = Calendar.local_date(now, branch)
 
-    for {policy, entries} <- policy_groups(branch, offers, nil),
-        slot <- service_slots(policy, entries, dates, now, public?),
-        do: slot
+    groups =
+      policies(branch, rows, nil)
+      |> Enum.filter(fn {policy, _} ->
+        Date.diff(dates.first, today) <= policy.booking_horizon_days and
+          Date.compare(dates.last, today) != :lt
+      end)
+
+    for {policy, entries, context, fixed, days} <-
+          batch(branch, groups, now, public?, fn last ->
+            Date.range(Enum.max([today, dates.first], Date), Enum.min([last, dates.last], Date))
+          end),
+        slot <- calculate(context, policy, entries, days, today, fixed),
+        do: Map.delete(slot, :personal_session_id)
   end
 
   def service_slots(branch, offers, dates, now, public?, opts \\ []) do
@@ -384,7 +407,7 @@ defmodule Ritmica.Scheduling.BookingWeek do
         Scope.lock_performers(branch.organization_id, Enum.map(offers, & &1.performer_id), :read)
   end
 
-  defp window(branch, offers, days, now, opts \\ []) do
+  defp window(branch, offers, days, now, opts) do
     performers = Enum.uniq(Enum.map(offers, & &1.performer_id))
     {start, _} = Calendar.bounds(days.first, branch)
     {_, stop} = Calendar.bounds(days.last, branch)

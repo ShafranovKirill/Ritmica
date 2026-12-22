@@ -310,7 +310,7 @@ Organizations Ritmica.Spaces.Space branch_spaces -
 Public Inspect.Ritmica.CalendarFeed.Link - -
 Public Ritmica.CalendarFeed - active?/2,issue/2,render/1,revoke/2
 Public Ritmica.CalendarFeed.Link calendar_links -
-Public Ritmica.PublicBooking - published_day/4,availability/2,book/4,book/5,cancel/5,form/5,history/2,passes/3,preview_availability/3,repeat/3,reschedule/5
+Public Ritmica.PublicBooking - published_day/4,published_options/2,availability/2,book/4,book/5,cancel/5,form/5,history/2,passes/3,preview_availability/3,repeat/3,reschedule/5
 Public Ritmica.SlotPost - create/3,create/4
 Publication Inspect.Ritmica.Publication.Media - -
 Publication Inspect.Ritmica.Publication.Page - -

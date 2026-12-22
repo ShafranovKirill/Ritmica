@@ -135,59 +135,24 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
-  defp availability_in_form(slug, %{"view" => "groups"} = filters) do
-    Publication.with_version(slug, fn org, page, version ->
-      with true <- :group_classes in org.enabled_blocks do
-        with {:ok, week} <- group_week(org.id, org.slug, version.content, filters) do
-          branch = filters["branch_id"]
-          {:ok, branch} = id(branch)
+  @doc "Resolve response origins and catalog options from the same authorized form version."
+  def published_options(form, filters) do
+    Publication.with_version(
+      form,
+      {:catalog_read,
+       fn org, page, version ->
+         result =
+           with {:ok, scoped} <- pin_requested_branch(form, filters),
+                do: options(org, page, version, scoped)
 
-          sessions =
-            Enum.map(week.sessions, fn row ->
-              Map.put(row, :offer_token, OfferQuote.sign(page.id, version.id, branch, row))
-            end)
-
-          {:ok, %{week | sessions: sessions}}
-        end
-      else
-        false -> {:error, :not_found}
-      end
-    end)
+         {:ok, {version.content["origins"], result}}
+       end}
+    )
   end
 
-  defp availability_in_form(slug, %{"view" => view} = filters)
-       when view in ["week", "time", "matches", "nearby"] do
-    Publication.with_version(slug, fn org, page, version ->
-      with true <- BookingOptions.individual?(version.content),
-           {:ok, result} <- read_week(org.id, org.slug, version.content, filters) do
-        case view do
-          view when view in ["week", "nearby"] ->
-            {:ok, result}
-
-          "matches" ->
-            {:ok, %{form_version: version.id, options: matching_ids(result)}}
-
-          "time" ->
-            {:ok, branch} = id(filters["branch_id"])
-
-            {:ok,
-             %{
-               form_version: version.id,
-               options:
-                 Enum.map(result, fn offer ->
-                   Map.put(
-                     Map.delete(offer, :personal_session_id),
-                     :offer_token,
-                     OfferQuote.sign(page.id, version.id, branch, offer)
-                   )
-                 end)
-             }}
-        end
-      else
-        false -> {:error, :not_found}
-        error -> error
-      end
-    end)
+  defp availability_in_form(form, %{"view" => view} = filters)
+       when view in ["groups", "week", "time", "matches", "nearby"] do
+    with {:ok, {_, result}} <- published_options(form, filters), do: result
   end
 
   defp availability_in_form(slug, %{"date" => date} = filters) when is_binary(date) do
@@ -197,6 +162,59 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp availability_in_form(_, _), do: {:error, :invalid_selection}
+
+  defp options(org, page, version, %{"view" => "groups"} = filters) do
+    with true <- :group_classes in org.enabled_blocks do
+      with {:ok, week} <- group_week(org.id, org.slug, version.content, filters) do
+        branch = filters["branch_id"]
+        {:ok, branch} = id(branch)
+
+        sessions =
+          Enum.map(week.sessions, fn row ->
+            Map.put(row, :offer_token, OfferQuote.sign(page.id, version.id, branch, row))
+          end)
+
+        {:ok, %{week | sessions: sessions}}
+      end
+    else
+      false -> {:error, :not_found}
+    end
+  end
+
+  defp options(org, page, version, %{"view" => view} = filters)
+       when view in ["week", "time", "matches", "nearby"] do
+    with true <- BookingOptions.individual?(version.content),
+         {:ok, result} <- read_week(org.id, org.slug, version.content, filters) do
+      case view do
+        view when view in ["week", "nearby"] ->
+          {:ok, result}
+
+        "matches" ->
+          {:ok, %{form_version: version.id, options: matching_ids(result)}}
+
+        "time" ->
+          {:ok, branch} = id(filters["branch_id"])
+
+          {:ok,
+           %{
+             form_version: version.id,
+             options:
+               Enum.map(result, fn offer ->
+                 Map.put(
+                   Map.delete(offer, :personal_session_id),
+                   :offer_token,
+                   OfferQuote.sign(page.id, version.id, branch, offer)
+                 )
+               end)
+           }}
+      end
+    else
+      false -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp options(_, _, _, _), do: {:error, :invalid_selection}
 
   @doc "Read inside the resolved form transaction, preserving route preselection."
   def published_day(form, org, content, filters) do

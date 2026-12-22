@@ -423,34 +423,31 @@ defmodule Ritmica.Scheduling.Windows do
   def slots(actor, org, branch_id, service, people, dates, form) do
     Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Scope.branch(member, org, branch_id) do
-        offers =
-          Offers.for_service(branch, service, :any, member)
-          |> Enum.filter(&(&1.performer_id in people and &1.service_type != "group"))
-
-        offers =
+        allowed =
           cond do
-            is_nil(form) ->
-              offers
-
-            branch.schedule_mode == :pro or can_edit?(member) ->
-              published_offers(org, branch_id, form, offers)
-
-            true ->
-              []
+            is_nil(form) -> nil
+            branch.schedule_mode == :pro or can_edit?(member) -> published_pairs(org, form)
+            true -> MapSet.new()
           end
 
         {:ok,
-         Ritmica.Scheduling.BookingWeek.journal_slots(branch, offers, dates, not is_nil(form))}
+         Ritmica.Scheduling.BookingWeek.journal_slots(
+           branch,
+           member,
+           service,
+           people,
+           dates,
+           allowed
+         )}
       end
     end)
   end
 
-  defp published_offers(org, _branch, selection, offers) do
+  defp published_pairs(org, selection) do
     with :ok <- Scope.allow_public(org) do
-      pairs = selection.(Ritmica.Organizations.Directory.company!(org))
-      Enum.filter(offers, &MapSet.member?(pairs, {&1.service_id, &1.performer_id}))
+      selection.(Ritmica.Organizations.Directory.company!(org))
     else
-      _ -> []
+      _ -> MapSet.new()
     end
   end
 
@@ -468,7 +465,10 @@ defmodule Ritmica.Scheduling.Windows do
 
             form &&
                 ((branch.schedule_mode != :pro and not can_edit?(member)) or
-                   published_offers(org, branch_id, form, [offer]) == []) ->
+                   not MapSet.member?(
+                     published_pairs(org, form),
+                     {offer.service_id, offer.performer_id}
+                   )) ->
               :unpublished
 
             true ->
