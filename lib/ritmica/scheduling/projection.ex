@@ -17,6 +17,8 @@ defmodule Ritmica.Scheduling.Projection do
     field(:revision, :integer, default: 1)
     field(:generation, Ecto.UUID)
     field(:built_revision, :integer)
+    field(:claim, Ecto.UUID)
+    field(:claim_until, :utc_datetime_usec)
     field(:pending_since, :utc_datetime_usec)
     field(:projected_revision, :integer)
     field(:intervals, {:array, :map})
@@ -423,6 +425,8 @@ defmodule Ritmica.Scheduling.Projection do
               inc: [revision: 1],
               set: [
                 generation: fragment("COALESCE(?, gen_random_uuid())", p.generation),
+                claim: nil,
+                claim_until: nil,
                 pending_since: coalesce(p.pending_since, ^now)
               ]
             ],

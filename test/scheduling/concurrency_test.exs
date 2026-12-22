@@ -9,6 +9,174 @@ defmodule Ritmica.SchedulingConcurrencyTest do
   alias Ritmica.{Bookings, Customers, Publication, PublicBooking, Repo, SiteAddresses, Waitlist}
   alias Ritmica.Scheduling.{Booking, BookingEditor, Event, Groups, Occupancy, Projection, Session}
 
+  alias Ritmica.Scheduling.{AvailabilityBuild, AvailabilityScope, AvailabilityRecovery}
+
+  test "a booking commits while the old calculation is paused, new completion wins" do
+    s = setup_studio!("build-race")
+    org = s.org.id
+    b = s.branch.id
+
+    p =
+      unboxed(fn ->
+        p = performer(s)
+        shift(s, p)
+        {:ok, _} = Projection.register_day(org, b, p.id, s.day)
+
+        Repo.update_all(from(d in Projection, where: d.organization_id == ^org),
+          set: [revision: 42]
+        )
+
+        p
+      end)
+
+    parent = self()
+
+    old =
+      Task.async(fn ->
+        unboxed(fn ->
+          AvailabilityScope.rebuild(org, b, fn
+            :calculated ->
+              send(parent, :ready)
+              assert_receive :continue, 5000
+              :ok
+
+            _ ->
+              :ok
+          end)
+        end)
+      end)
+
+    assert_receive :ready, 5000
+
+    unboxed(fn ->
+      assert {:ok, :busy} = AvailabilityScope.rebuild(org, b)
+
+      {:ok, [id]} =
+        Bookings.book(s.owner.id, org, "during", s.customer.id, [
+          selection(s, moment(s, ~T[10:00:00]), p)
+        ])
+
+      visit = Repo.get!(Booking, id)
+      assert {:ok, 1} = AvailabilityScope.rebuild(org, b)
+      send(old.pid, :continue)
+      assert {:ok, 0} = Task.await(old)
+      row = Repo.get_by!(AvailabilityBuild, organization_id: org)
+      assert row.built_revision == 43 and is_nil(row.pending_since)
+      assert length(row.free) == 2
+      assert visit == Repo.get!(Booking, id)
+    end)
+  end
+
+  test "lost signals and worker termination at every boundary recover without editing days" do
+    s = setup_studio!("build-crash")
+    org = s.org.id
+    b = s.branch.id
+    p = unboxed(fn -> performer(s) end)
+
+    for {phase, i} <- Enum.with_index([:claimed, :calculated, :published]) do
+      date = Date.add(s.day, 100 + i)
+      unboxed(fn -> {:ok, _} = Projection.register_day(org, b, p.id, date) end)
+
+      {pid, ref} =
+        spawn_monitor(fn ->
+          unboxed(fn ->
+            AvailabilityScope.rebuild(
+              org,
+              b,
+              fn
+                ^phase -> exit(:stopped)
+                _ -> :ok
+              end,
+              if(phase == :published, do: 30, else: 0)
+            )
+          end)
+        end)
+
+      assert_receive {:DOWN, ^ref, :process, ^pid, :stopped}, 5000
+
+      unboxed(fn ->
+        jobs =
+          from(j in Oban.Job,
+            where:
+              j.queue == "availability" and
+                fragment("?->>'organization_id'", j.args) == ^to_string(org)
+          )
+
+        Repo.delete_all(jobs)
+        {:ok, oldest} = AvailabilityRecovery.recover(org)
+
+        if phase != :published do
+          assert oldest ==
+                   Repo.get_by!(AvailabilityBuild, organization_id: org, day: date).pending_since
+
+          assert :ok = AvailabilityScope.perform(Repo.one!(jobs))
+        else
+          assert is_nil(oldest)
+          refute Repo.exists?(jobs)
+        end
+
+        row = Repo.get_by!(AvailabilityBuild, organization_id: org, day: date)
+        assert row.free == [] and row.generation == row.built_generation
+        assert {:ok, {_, []}} = AvailabilityScope.rebuild(org, b)
+        assert row == Repo.reload!(row)
+      end)
+    end
+  end
+
+  if System.get_env("REBUILD_PEER") == "1" do
+    test "another BEAM can serve a small organization while a large claim is in flight" do
+      big = setup_studio!("large-rebuild")
+      small = setup_studio!("small-rebuild")
+
+      {:ok, peer, _} =
+        :peer.start_link(%{
+          connection: :standard_io,
+          args: [~c"+S", ~c"2", ~c"-pa" | :code.get_path()]
+        })
+
+      on_exit(fn -> if Process.alive?(peer), do: :peer.stop(peer) end)
+
+      for app <- [:ritmica, :elixir, :tzdata, :phoenix, :logger] do
+        :ok =
+          :peer.call(peer, Application, :put_all_env, [
+            [{app, Application.get_all_env(app)}],
+            [persistent: true]
+          ])
+      end
+
+      assert {:ok, _} = :peer.call(peer, Application, :ensure_all_started, [:ritmica], 15000)
+      run = fn s -> :peer.call(peer, AvailabilityScope, :rebuild, [s.org.id, s.branch.id]) end
+
+      unboxed(fn ->
+        for {s, n} <- [{big, 108}, {small, 1}] do
+          p = performer(s)
+
+          for offset <- 1..n,
+              do: Projection.register_day(s.org.id, s.branch.id, p.id, Date.add(s.day, offset))
+        end
+
+        assert {:ok, 1} =
+                 AvailabilityScope.rebuild(big.org.id, big.branch.id, fn
+                   :claimed ->
+                     assert {:ok, :busy} = run.(big)
+                     assert {:ok, 1} = run.(small)
+                     :ok
+
+                   _ ->
+                     :ok
+                 end)
+
+        {time, _} =
+          :timer.tc(fn ->
+            for _ <- 1..107, do: assert({:ok, 1} = run.(big))
+          end)
+
+        IO.puts("107 rebuilds on peer in #{time} us")
+        assert {:ok, nil} = AvailabilityRecovery.recover(big.org.id)
+      end)
+    end
+  end
+
   @endpoint RitmicaWeb.Endpoint
   test "committed schedule changes reach windows and open visits, rollback stays silent" do
     import Phoenix.ConnTest, only: [get: 2]

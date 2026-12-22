@@ -1,3 +1,7 @@
+# Масштабирование · этап 10 принят технически · 23.12.2026
+
+[Пересчёт и восстановление](schedule-reads/10-report.md) · [очередь](schedule-reads/README.md#plan) · [этап 11](schedule-reads/11-rollout.md). Ветка codex/scaling. После синхронизации схем RITMICA_AVAILABILITY_REBUILD=true включает только фон. Чтение прямое до 11.3. Для сравнения использовать AvailabilityBuild, версии C/B/R/D и общий Calendar.calculate, ограничения ручных окон загружать отдельно. Проверены два BEAM, обе схемы и остановки процесса.
+
 # Масштабирование · этап 9 принят технически · 23.12.2026
 
 [Регистрация изменений](schedule-reads/09-report.md) · [очередь](schedule-reads/README.md#plan) · [этап 10](schedule-reads/10-rebuild.md). Ветка codex/scaling. Projection.register_day/4 создаёт зависимости до снимка. AvailabilityScope ставит сигнал v2 на локацию в отключённую очередь availability. Подключить захват, публикацию и восстановление для дней и областей. Прямой путь Master и Pro сохранять до 11.3. Синхронизировать схемы по этапу 8.

@@ -61,6 +61,15 @@ defmodule Ritmica.Scheduling.Calendar do
   def period_windows(
         branch,
         performers,
+        %Date.Range{} = days,
+        ignored_occupancy
+      ) do
+    branch |> period_facts(performers, days, ignored_occupancy) |> calculate()
+  end
+
+  def period_facts(
+        branch,
+        performers,
         %Date.Range{first: first, last: last} = days,
         ignored_occupancy
       ) do
@@ -104,6 +113,10 @@ defmodule Ritmica.Scheduling.Calendar do
       )
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
+    {branch, performers, days, rules, windows, occupied, manual}
+  end
+
+  def calculate({branch, performers, days, rules, windows, occupied, manual}) do
     schedule =
       for id <- performers, day <- days, into: %{} do
         {shifts, breaks} =

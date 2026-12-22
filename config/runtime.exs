@@ -129,3 +129,15 @@ end
 if config_env() == :test and System.get_env("TAB_LOAD") == "1" do
   config :ritmica, Ritmica.Repo, queue_target: 5_000, ownership_timeout: 300_000
 end
+
+if System.get_env("RITMICA_AVAILABILITY_REBUILD") == "true" do
+  oban = Application.fetch_env!(:ritmica, Oban)
+  cron = {"* * * * *", Ritmica.Scheduling.AvailabilityRecovery, args: %{version: 2, after: 0}}
+
+  plugins =
+    Keyword.update!(oban[:plugins], Oban.Plugins.Cron, fn opts ->
+      Keyword.update!(opts, :crontab, &[cron | &1])
+    end)
+
+  config :ritmica, Oban, queues: Keyword.put(oban[:queues], :availability, 2), plugins: plugins
+end
