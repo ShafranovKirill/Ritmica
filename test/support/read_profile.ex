@@ -43,7 +43,10 @@ defmodule Ritmica.ReadProfile do
   end
 
   def managed(mode, slug \\ nil) do
-    s = provisioned_studio(slug || "audit-#{mode}", mode)
+    setup_studio(provisioned_studio(slug || "audit-#{mode}", mode))
+  end
+
+  def setup_studio(s) do
     public!(s)
 
     Repo.get!(Organizations.OwnerSetup, s.org.id)

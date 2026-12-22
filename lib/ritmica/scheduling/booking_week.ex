@@ -324,7 +324,9 @@ defmodule Ritmica.Scheduling.BookingWeek do
   end
 
   def service_slots(branch, offers, dates, now, public?, opts \\ []) do
-    context = window(branch, offers, dates, now, Keyword.put(opts, :staff, !public?))
+    context =
+      window(branch, offers, dates, now, Keyword.merge(opts, staff: !public?, consumer: :day))
+
     context = Map.put(context, :staff, !public?)
     today = Calendar.local_date(now, branch)
 
@@ -435,7 +437,15 @@ defmodule Ritmica.Scheduling.BookingWeek do
     {windows, manual, working} =
       if branch.schedule_mode || opts[:ignored] || opts[:explain] do
         {schedule, rules} =
-          Calendar.period_windows(branch, performers, range, opts[:ignored] || 0)
+          if opts[:ignored] || opts[:explain],
+            do: Calendar.period_windows(branch, performers, range, opts[:ignored] || 0),
+            else:
+              Ritmica.Scheduling.AvailabilityRead.period(
+                branch,
+                performers,
+                range,
+                opts[:consumer] || :period
+              )
 
         {Map.new(schedule, fn {key, row} -> {key, row.free} end), rules, schedule}
       else

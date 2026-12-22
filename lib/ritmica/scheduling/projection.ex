@@ -193,6 +193,14 @@ defmodule Ritmica.Scheduling.Projection do
   @spec register_day(pos_integer(), pos_integer(), pos_integer(), Date.t()) ::
           {:ok, :registered} | {:error, term()}
   def register_day(org, branch, performer, %Date{} = day) do
+    if Ritmica.Scheduling.AvailabilityRead.policy(org)[:registration] == false do
+      {:error, :disabled}
+    else
+      register_active(org, branch, performer, day)
+    end
+  end
+
+  defp register_active(org, branch, performer, day) do
     OrganizationStorage.run(org, fn ->
       with {:ok, location} <- Scope.branch(:system, org, branch, :read),
            [_] <- Scope.lock_performers(org, [performer], :read),
@@ -209,10 +217,18 @@ defmodule Ritmica.Scheduling.Projection do
           pending_since: DateTime.utc_now()
         }
 
+        company =
+          Repo.one!(
+            from(c in AvailabilityScope,
+              where: c.organization_id == ^org and is_nil(c.branch_id) and is_nil(c.performer_id),
+              select: c.generation
+            )
+          )
+
         upgrade =
-          from(p in __MODULE__,
+          from(p in Ritmica.Scheduling.AvailabilityBuild,
             where:
-              is_nil(p.generation) or
+              p.company_generation != ^company or is_nil(p.generation) or
                 (is_nil(p.pending_since) and is_nil(p.built_revision)),
             update: [
               set: [
@@ -222,7 +238,7 @@ defmodule Ritmica.Scheduling.Projection do
             ]
           )
 
-        case Repo.insert_all(__MODULE__, [row],
+        case Repo.insert_all(Ritmica.Scheduling.AvailabilityBuild, [row],
                on_conflict: upgrade,
                conflict_target: [:organization_id, :branch_id, :performer_id, :day]
              ) do

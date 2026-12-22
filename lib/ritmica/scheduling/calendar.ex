@@ -116,9 +116,13 @@ defmodule Ritmica.Scheduling.Calendar do
     {branch, performers, days, rules, windows, occupied, manual}
   end
 
-  def calculate({branch, performers, days, rules, windows, occupied, manual}) do
+  def calculate({_, performers, days, _, _, _, _} = facts) do
+    calculate(facts, for(id <- performers, day <- days, do: {id, day}))
+  end
+
+  def calculate({branch, _, _, rules, windows, occupied, manual}, keys) do
     schedule =
-      for id <- performers, day <- days, into: %{} do
+      for {id, day} <- keys, into: %{} do
         {shifts, breaks} =
           shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []))
 

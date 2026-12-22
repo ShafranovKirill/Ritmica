@@ -178,7 +178,7 @@ defmodule Ritmica.Scheduling.Journal do
   end
 
   defp period_schedule(branch, ids, dates, true, _),
-    do: Calendar.period_windows(branch, ids, dates, 0)
+    do: Ritmica.Scheduling.AvailabilityRead.period(branch, ids, dates, :journal)
 
   defp period_schedule(branch, ids, dates, false, windows) do
     {left, _} = Calendar.bounds(dates.first, branch)

@@ -88,7 +88,27 @@ defmodule Ritmica.Scheduling.AvailabilityRecovery do
   end
 
   # Explicit maintenance, independently of the recovery loop.
+  def rotate(org) do
+    OrganizationStorage.run(org, fn ->
+      query =
+        from(c in AvailabilityScope,
+          where: c.organization_id == ^org and is_nil(c.branch_id) and is_nil(c.performer_id)
+        )
+
+      {count, _} = Repo.update_all(query, set: [generation: Ecto.UUID.generate()])
+      {:ok, count}
+    end)
+  end
+
   def warm(org, branch, performer) do
+    if Ritmica.Scheduling.AvailabilityRead.policy(org)[:warm] == false do
+      {:error, :disabled}
+    else
+      warm_active(org, branch, performer)
+    end
+  end
+
+  defp warm_active(org, branch, performer) do
     with {:ok, day} <-
            OrganizationStorage.run(org, fn ->
              with {:ok, b} <- Scope.branch(:system, org, branch, :read),

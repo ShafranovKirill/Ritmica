@@ -35,6 +35,30 @@ defmodule ScheduleLoad do
 
     :ok = :telemetry.attach(__MODULE__, [:ritmica, :action], &__MODULE__.record/4, nil)
     hot = fn -> read(s, %{performer_id: "any"}) end
+
+    if System.get_env("ROLLOUT") in ["shadow", "pilot", "direct"] do
+      alias Ritmica.Scheduling.{AvailabilityScope, Projection}
+
+      mode =
+        %{"shadow" => :shadow, "pilot" => :pilot, "direct" => :direct}[
+          System.fetch_env!("ROLLOUT")
+        ]
+
+      Application.put_env(:ritmica, :availability_rollout, %{s.org.id => %{day: mode}})
+      :telemetry.attach(:rollout, [:ritmica, :scheduling, :rollout], &__MODULE__.observe/4, nil)
+
+      for {label, batch} <- [empty: [], partial: [one], ready: tl(people)] do
+        for p <- batch, offset <- -1..1 do
+          {:ok, _} = Projection.register_day(s.org.id, s.branch.id, p.id, Date.add(s.day, offset))
+        end
+
+        for _ <- 1..(length(batch) * 3)//1, do: AvailabilityScope.rebuild(s.org.id, s.branch.id)
+        hot.()
+        times = for _ <- 1..30, do: elem(:timer.tc(hot), 0)
+        IO.inspect({node, label, Process.get(:comparison), Enum.at(Enum.sort(times), 28)})
+      end
+    end
+
     for _ <- 1..5, do: hot.()
 
     overhead =
@@ -98,6 +122,26 @@ defmodule ScheduleLoad do
         {[results | acc], at + seconds * 1000, written + div(count, 40)}
       end)
 
+    if System.get_env("ROLLOUT") in ["shadow", "pilot", "direct"] do
+      {:ok, oldest} = Ritmica.Scheduling.AvailabilityRecovery.recover(s.org.id)
+
+      {:ok, pending} =
+        Ritmica.OrganizationStorage.run(s.org.id, fn ->
+          {:ok, Repo.aggregate(Ritmica.Scheduling.AvailabilityBuild.pending(s.org.id), :count)}
+        end)
+
+      IO.inspect(
+        {node, :pending, pending,
+         oldest && DateTime.diff(DateTime.utc_now(), oldest, :millisecond)}
+      )
+
+      Application.delete_env(:ritmica, :availability_rollout)
+      Process.delete(:comparison)
+      hot.()
+      nil = Process.get(:comparison)
+      IO.inspect({node, :direct})
+    end
+
     File.write!(
       Path.join(dir, node <> ".json"),
       Jason.encode!(List.flatten([overhead, cold, steps]))
@@ -126,6 +170,11 @@ defmodule ScheduleLoad do
       Process.sleep(100)
       barrier(dir)
     end
+  end
+
+  def observe(_, counts, meta, _) do
+    if meta.outcome in [:unstable, :mismatch], do: IO.inspect(meta)
+    Process.put(:comparison, {meta.outcome, counts.hits, counts.misses})
   end
 
   def record(_, values, _, _), do: Process.put(:metrics, values)

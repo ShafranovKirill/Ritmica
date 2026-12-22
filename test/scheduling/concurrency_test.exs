@@ -129,7 +129,7 @@ defmodule Ritmica.SchedulingConcurrencyTest do
       small = setup_studio!("small-rebuild")
 
       {:ok, peer, _} =
-        :peer.start_link(%{
+        :peer.start(%{
           connection: :standard_io,
           args: [~c"+S", ~c"2", ~c"-pa" | :code.get_path()]
         })

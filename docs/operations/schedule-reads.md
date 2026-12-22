@@ -2,7 +2,28 @@
 
 [Эксплуатация](README.md) · [Релиз](runbook.md#mix-release) · [Протокол](../engineering/schedule-projections.md) · [Проверки](../engineering/schedule-checks.md#measure) · [Очередь](../../development/schedule-reads/11-rollout.md)
 
-**План для внедрения.** Описанные переключатели и восстановление относятся к этапам 8–11. До первого включения дополнить этот документ реальными именами настроек, командами выпуска, доступом к метрикам, проверенными пределами и отчётом репетиции. В текущем приложении Pro и Master рассчитывают интервалы напрямую.
+**Решение [этапа 11](../../development/schedule-reads/11-report.md)** — у пользователей оставить прямой расчёт. Ниже описана репетиция на изолированном стенде.
+
+## Управление на стенде
+
+Выполнять через консоль релиза на каждом узле. Карта живёт в памяти узла, перезапуск возвращает прямую выдачу. Команды заменяют всю карту пилота. Сначала проверить охват схем и остановить старые писатели. В примере org, branch, person и day заданы по синтетической фикстуре. Отсутствие карты разрешает явную регистрацию и ручной прогрев, автоматического прогрева нет. Отключение регистрации новых дней сохраняет обязательное устаревание ранее зарегистрированных ключей при записи.
+
+```elixir
+alias Ritmica.Scheduling.{AvailabilityRead, AvailabilityRecovery, Projection}
+put = fn policy -> Application.put_env(:ritmica, :availability_rollout, %{org => policy}) end
+put.(%{registration: true, warm: false, day: :shadow})
+{:ok, :registered} = Projection.register_day(org, branch, person, day)
+put.(%{registration: true, warm: true, day: :shadow})
+:ok = AvailabilityRecovery.warm(org, branch, person)
+AvailabilityRecovery.recover(org)
+AvailabilityRead.policy(org)
+```
+
+Включать по одному ключу day, journal, period. Сначала :shadow, после чистой сверки на одном снимке — :pilot. Например, `put.(%{day: :pilot, warm: false})` оставляет журнал и период прямыми. Проверить на каждом узле через AvailabilityRead.policy/1 и следующий запрос, включая patch даты в открытом журнале. Переключение не меняет уже отправленную страницу. Событие Telemetry `[:ritmica, :scheduling, :rollout]` содержит hits, misses, direct и candidate в системных единицах времени для длительностей, mode, consumer и outcome. В пилоте эталон не запускается. Для стоимости маршрута использовать полное время ответа. При unstable считать пару несопоставимой и повторить. При mismatch остановить пилот, при любом нарушении доступа закрыть вход. Не продолжать при неполном охвате или превышении [бюджетов](../specs/schedule-reads-spec.md#budgets).
+
+Перед возвратом старого кода выполнить на всех узлах `put.(%{registration: false, warm: false})`, подтвердить отсутствие событий чтения v2 после нового запроса и остановить очередь availability. Старый образ не получает AvailabilityScope и AvailabilityRecovery. Сохранить ожидающие задания. После удаления старых писателей и проверки маршрута выполнить один раз на компанию `AvailabilityRecovery.rotate(org)`. Результат {:ok, 1} означает смену поколения, {:ok, 0} означает отсутствие родительского ключа. Повторить регистрацию нужных дат, ограниченный прогрев и теневую проверку. Поколение менять только при выключенном чтении. Колонки и исходные факты не удалять.
+
+Для повторения проверки образов собрать старый через `git archive c97550c6 | docker build -t ritmica:stage11-old -`, текущий через `docker build -t ritmica:stage11-new .`. На свежей мигрированной ritmica_test задать POSTGRES_PORT и POSTGRES_PASSWORD одноразового локального контейнера, выполнить `bash development/schedule-reads/rollout_images.sh`. Скрипт создаёт синтетические записи с фиксацией, запускает eval без HTTP, проверяет задания обоих направлений и повтор. Использовать отдельную базу от ExUnit.
 
 <a id="rebuild"></a>
 

@@ -400,6 +400,7 @@ VisitData Ritmica.Scheduling.Occupancy performer_occupancies -
 VisitData Ritmica.Scheduling.OnlineHours online_booking_hours -
 VisitData Ritmica.Scheduling.PaymentHold - -
 VisitData Ritmica.Scheduling.AvailabilityBuild availability_days -
+VisitData Ritmica.Scheduling.AvailabilityRead - -
 VisitData Ritmica.Scheduling.AvailabilityRecovery - -
 VisitData Ritmica.Scheduling.AvailabilityScope availability_scopes -
 VisitData Ritmica.Scheduling.Projection availability_days -
