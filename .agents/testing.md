@@ -10,6 +10,8 @@
 
 Для сравнения журнала и дня используй [исходный профиль и условия стенда](../development/schedule-reads/03-report.md). В CI проверяй корректность и рост SQL через read_profile_test. Два процесса с независимыми пулами запускай отдельно от CI и компиляции. Не смешивай задержки Sandbox и нагрузки.
 
+При повторе [итоговой приёмки](../development/schedule-reads/15-report.md) проверь всю группу foundation, включая классификацию служебных таблиц и передачу трассировки в фактическое задание Oban. Для двух образов сверь SHA и идентификаторы конфигураций с кандидатами до запуска rollout_images.sh. Имена stage11-old и stage11-new сами по себе не подтверждают версию.
+
 Для [периода журнала](../development/schedule-reads/04-report.md) проверяй полный HTTP и подключение в сумме, смену даты отдельно. Запускай `MIX_ENV=test mix test test/scheduling/read_profile_test.exs --max-cases 1`. При изменении состава полей проверь редактор визита, длительность и буферы услуги, список на второй странице и смену прав. Не передавай контекст Access в LiveView.
 
 Для [карточки и обновлений](../development/schedule-reads/05-report.md) добавь concurrency_test и day_overview_live_test из test/scheduling. Проверяй доставку после commit по пакету JournalRelay, откат, пропуск версии, чужую дату и отзыв прав. Отдельно запусти `TAB_LOAD=1 MIX_ENV=test mix test test/scheduling/read_profile_test.exs --max-cases 1` на изолированной базе для 1–200 вкладок. Ожидание общего соединения увеличивается только в этой пробе.

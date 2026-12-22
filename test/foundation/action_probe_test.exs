@@ -4,7 +4,7 @@ defmodule Ritmica.ActionProbeTest do
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
   import Ritmica.WorkplaceFixtures
-  alias Ritmica.{ActionProbe, QueryProbe, OrganizationStorage, Organizations, Scheduling}
+  alias Ritmica.{ActionProbe, QueryProbe, Organizations}
   @endpoint RitmicaWeb.Endpoint
 
   setup do
@@ -84,14 +84,6 @@ defmodule Ritmica.ActionProbeTest do
 
   test "queued scheduling job retains only the triggering trace" do
     s = provisioned_studio("trace-job")
-    public!(s)
-    p = performer(s)
-    shift(s, p)
-
-    {:ok, _} =
-      OrganizationStorage.run(s.org.id, fn ->
-        Scheduling.BookingWeek.read(s.org.id, s.branch.id, s.service.id, :any, s.day, s.day, nil)
-      end)
 
     {:ok, _} =
       ActionProbe.span(:command, fn ->
@@ -102,11 +94,8 @@ defmodule Ritmica.ActionProbeTest do
 
     assert_receive {:action_trace, _, _, %{kind: :command, trace: trace}}
 
-    job =
-      Enum.find(
-        Repo.all(Oban.Job),
-        &(&1.worker == "Ritmica.Scheduling.Projection" and &1.meta["action_trace"] == trace)
-      )
+    args = %{"version" => 2, "organization_id" => s.org.id, "branch_id" => s.branch.id}
+    job = Repo.get_by!(Oban.Job, worker: "Ritmica.Scheduling.AvailabilityScope", args: args)
 
     assert job.meta["action_trace"] == trace
 
