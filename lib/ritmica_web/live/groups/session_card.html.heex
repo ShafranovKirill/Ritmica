@@ -32,6 +32,14 @@
             <div><dt>{gettext("Сотрудник")}</dt><dd>{details.trainer}</dd></div>
             <div :if={session.room}><dt>{gettext("Пространство")}</dt><dd>{session.room}</dd></div>
           </dl>
+          <p :if={!@edit_path && GroupNavigation.can_schedule?(@data.org, @data.kind)} class="work-hint" id="session-edit-reason">
+            {cond do
+              session.cancelled_at -> gettext("Отменённое занятие нельзя изменить.")
+              details.closing? -> gettext("Идёт отмена занятия. Редактирование временно недоступно.")
+              session.attendance_closed_at -> gettext("Посещаемость закрыта. Изменить занятие нельзя.")
+              true -> gettext("Занятие уже началось. Изменить можно только предстоящие занятия.")
+            end}
+          </p>
           <p :if={details.series.comment not in [nil, ""] && Ritmica.Permissions.available?(@data.org, :notes)} class="schedule-summary-note">{details.series.comment}</p>
         </div>
       </:summary>

@@ -77,18 +77,10 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
 
   defp schedule_actions do
     [
+      {"edit", gettext("Изменить расписание"), "pencil"},
       {"copy", gettext("Копировать расписание"), "copy"},
-      {"edit", gettext("Редактировать расписание"), "pencil"},
       {"delete", gettext("Удалить расписание"), "trash-2"}
     ]
-  end
-
-  defp schedule_history_path(data, id) do
-    RitmicaWeb.OperationsNavigation.path(data.org.id, :audit, data.branch.id, %{
-      "subject_type" => "class_series",
-      "subject" => id,
-      "all_dates" => "1"
-    })
   end
 
   defp schedule_action_path(data, id, "edit"),

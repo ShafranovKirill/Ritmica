@@ -1,15 +1,14 @@
 defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft do
   alias RitmicaWeb.CustomerPicker
   import RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence
-  @max_occurrences RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence.limit()
   @moduledoc false
   import Phoenix.Component
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   def update_draft(socket, params, options \\ []) do
     a = socket.assigns
-    fields = ~w(service first comment query allow_extension public_booking_mode)
-    fields = if a.repeat?, do: ["last" | fields], else: fields
+    fields = ~w(service first last comment query allow_extension public_booking_mode)
+    fields = if a.partial_edit?, do: fields -- ["service", "comment"], else: fields
     fields = if options[:search?], do: ["customer_query" | fields], else: fields
 
     draft =
@@ -18,97 +17,59 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft do
       |> Enum.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 4_000 end)
       |> then(&Map.merge(a.draft, Map.new(&1)))
 
-    allowed = ~w(kind trainer start end capacity space_id)
+    fields =
+      case params["rows"] do
+        %{"1" => values} when is_map(values) -> values
+        _ -> %{}
+      end
 
-    row_params = if is_map(params["rows"]), do: params["rows"], else: %{}
+    row =
+      for {field, value} <- fields,
+          field in ~w(trainer start end capacity space_id),
+          is_binary(value),
+          byte_size(value) <= 640,
+          into: a.row,
+          do: {field, value}
 
-    rows =
-      Enum.reduce(a.rows, %{}, fn {key, row}, acc ->
-        fields = if is_map(row_params[key]), do: row_params[key], else: %{}
+    row =
+      cond do
+        a.partial_edit? && a.source[:template] ->
+          a.row
 
-        values =
-          for {field, value} <- fields,
-              field in allowed,
-              is_binary(value),
-              byte_size(value) <= 640,
-              into: %{},
-              do: {field, value}
+        draft["service"] && draft["service"] != a.draft["service"] ->
+          row
+          |> Map.put("capacity", capacity(a.catalog, draft["service"]))
+          |> Map.put("end", suggested_end(a.catalog, draft, row) || "")
 
-        row = Map.merge(row, values)
+        params["_target"] in [["rows", "1", "start"], ["rows", "1", "trainer"]] ->
+          Map.put(row, "end", suggested_end(a.catalog, draft, row) || row["end"])
 
-        row =
-          if draft["service"] && draft["service"] != a.draft["service"] do
-            row
-            |> Map.put("capacity", capacity(a.catalog, draft["service"]))
-            |> Map.put("end", suggested_end(a.catalog, draft, row) || "")
-          else
-            case {params["_target"], row["kind"]} do
-              {["rows", ^key, field], "session"} when field in ["start", "trainer"] ->
-                Map.put(row, "end", suggested_end(a.catalog, draft, row) || row["end"])
+        true ->
+          row
+      end
 
-              _ ->
-                row
-            end
-          end
-
-        Map.put(acc, key, row)
-      end)
-
-    {rows, weekday} = move_single_day_rows(a, draft, rows)
-
-    overrides =
-      case params["space_overrides"] do
-        values when is_map(values) and map_size(values) <= @max_occurrences ->
-          Map.new(values, fn {key, value} -> {key, id(value)} end)
+    days =
+      case params["weekdays"] do
+        values when is_list(values) ->
+          Enum.filter(1..7, &(to_string(&1) in values))
 
         _ ->
-          a.space_overrides
+          a.selected_days
+      end
+
+    # When a period is reduced to one date, align the weekday with that date.
+    days =
+      with true <- draft["first"] == draft["last"],
+           true <- draft["first"] != a.draft["first"] or draft["last"] != a.draft["last"],
+           {:ok, date} <- Date.from_iso8601(draft["first"]) do
+        [Date.day_of_week(date)]
+      else
+        _ -> days
       end
 
     socket
-    |> assign(
-      draft: draft,
-      rows: rows,
-      weekday: weekday,
-      space_overrides: overrides,
-      space_reviewed?: false
-    )
+    |> assign(draft: draft, row: row, selected_days: days, error: nil, conflict_dates: [])
     |> update_customer_form(params)
-  end
-
-  defp move_single_day_rows(a, draft, rows) do
-    with false <- a.repeat?,
-         true <- draft["first"] != a.draft["first"],
-         {:ok, date} <- Date.from_iso8601(draft["first"]) do
-      weekday = Date.day_of_week(date)
-      {remap_day(rows, a.weekday, weekday), weekday}
-    else
-      _ -> {rows, a.weekday}
-    end
-  end
-
-  def remap_day(rows, source, target) do
-    Map.new(ordered_rows(rows, source), fn {key, row} ->
-      {key, Map.put(row, "weekday", target)}
-    end)
-  end
-
-  def occurrence_draft(a) do
-    if a.repeat? do
-      a
-    else
-      %{
-        a
-        | draft: Map.put(a.draft, "last", a.draft["first"]),
-          rows: Map.new(ordered_rows(a.rows, a.weekday))
-      }
-    end
-  end
-
-  def ordered_rows(rows, weekday) do
-    rows
-    |> Enum.filter(fn {_, row} -> row["weekday"] == weekday end)
-    |> Enum.sort_by(fn {key, _} -> id(key) end)
   end
 
   def capacity(catalog, value) do

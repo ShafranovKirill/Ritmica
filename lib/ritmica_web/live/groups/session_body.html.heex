@@ -1,4 +1,4 @@
-<div class={["group-session-layout", @editing? && "editor-columns schedule-session-edit-grid"]} data-section={@params["tab"] || "participants"}>
+<div class={["group-session-layout", @editing? && "editor-columns schedule-editor-grid schedule-session-edit-grid"]} data-section={@params["tab"] || "participants"}>
   <RitmicaWeb.WorkplaceControls.toast :if={@notice && !cancellation_dialog?(assigns)} id="group-session-notice">
     {@notice}
   </RitmicaWeb.WorkplaceControls.toast>
@@ -56,21 +56,17 @@
         </form>
       </RitmicaWeb.Disclosure.section>
     </aside>
-    <section :if={@editing?} class="schedule-session-fields work-stack" aria-label={gettext("Сотрудник и время")}>
+    <section :if={@editing?} class="schedule-editor-timing schedule-session-fields work-stack" aria-label={gettext("Сотрудник и время")}>
       <form id={@id <> "-schedule-form"} class="work-stack" phx-change="change-schedule" phx-submit="save-schedule" phx-target={@myself}
         data-admin-editor data-dirty={if schedule_changed?(assigns), do: ""}>
-        <p class="work-hint">{details.trainer}</p>
+        <p class="work-hint">{details.trainer} · {gettext("Изменения коснутся только этого занятия.")}</p>
         <.field id={@id <> "-day"} name="day" type="date" label={gettext("Дата")}
           value={@schedule_draft["day"] || local(session.starts_at, @data.branch, "%Y-%m-%d")} required />
-        <div class="group-schedule-times">
-          <.field id={@id <> "-time"} name="time" type="time" label={gettext("Начало")}
-            value={@schedule_draft["time"] || local(session.starts_at, @data.branch, "%H:%M")} required />
-          <.field id={@id <> "-end-time"} name="end_time" type="time" label={gettext("Конец")}
-            value={@schedule_draft["end_time"] || local(session.ends_at, @data.branch, "%H:%M")} required />
-        </div>
-        <.field :if={@data.kind == :group} id={@id <> "-capacity"} name="capacity" type="number" label={gettext("Вместимость")}
-          value={@schedule_draft["capacity"] || session.capacity} min={max(1, session.capacity - details.remaining)} required />
-        <RitmicaWeb.SpaceField.field id={@id <> "-space"} name="space_id" value={@schedule_draft["space_id"] || session.space_id} spaces={@data.spaces} service_id={session.service_id} />
+        <RitmicaWeb.GroupsLive.ScheduleEditor.interval_fields session_id={@id} kind={@data.kind}
+          service_id={session.service_id} spaces={@data.spaces} space_id={@schedule_draft["space_id"] || session.space_id}
+          capacity={@schedule_draft["capacity"] || session.capacity} minimum={max(1, session.capacity - details.remaining)}
+          start={@schedule_draft["time"] || local(session.starts_at, @data.branch, "%H:%M")}
+          finish={@schedule_draft["end_time"] || local(session.ends_at, @data.branch, "%H:%M")} />
         <p :if={@schedule_error} id={@id <> "-schedule-error"} class="admin-error" role="alert"
           tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{@schedule_error}</p>
       </form>
@@ -81,7 +77,7 @@
         <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Заменить исполнителя")}</SaladUI.Button.button>
       </form>
     </section>
-    <section :if={@editing?} class="schedule-session-service work-stack" aria-label={gettext("Услуга")}>
+    <section :if={@editing?} class="schedule-session-service schedule-editor-panel work-stack" aria-label={gettext("Услуга")}>
       <h2>{gettext("Услуга")}</h2>
       <p>{details.service}</p>
       <% duration = schedule_duration(assigns) %>

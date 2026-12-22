@@ -5,9 +5,9 @@
   class={if @drawer_base, do: "work-stack", else: "work-card admin-card admin-stack group-session-notes schedule-session-actions"}>
   <h2 :if={!@drawer_base}>{gettext("Действия")}</h2>
   <div class={if @drawer_base, do: "schedule-drawer-actions", else: "schedule-session-action-list"}>
-    <.link :if={@edit_path} id="schedule-edit-date" patch={@edit_path} replace class="work-button work-outline">
+    <.link :if={@edit_path} id="schedule-edit-date" patch={@edit_path} replace class="work-button work-primary">
       <RitmicaWeb.JournalComponents.journal_icon name="pencil" />
-      {gettext("Редактировать занятие")}
+      {gettext("Изменить занятие")}
     </.link>
     <SaladUI.Button.button :if={can_cancel_session?(@data) && (!@data.operation || @data.operation.cancellation.status == :preview)}
       id="schedule-action-cancel" type="button" variant="outline" class="work-button work-outline"

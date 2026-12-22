@@ -12,9 +12,6 @@
 .group-schedule-toolbar h3 { margin: 0; }
 .group-schedule-weekdays, .group-schedule-grid, .group-schedule-times, .group-schedule-footer { display: grid; align-items: center; gap: .5rem; }
 .group-schedule-weekdays { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.group-schedule-weekdays .work-button { justify-content: center; width: 100%; min-width: 0; padding-inline: .35rem; }
-.group-schedule-weekdays [aria-pressed="true"] { background: var(--hover); border-color: var(--muted); }
-.group-schedule-day-count { font-size: .75rem; color: var(--muted); }
 .group-schedule-grid {
   grid-template-columns: minmax(6rem, 1fr) minmax(11rem, 1.6fr) minmax(5rem, 1fr) minmax(3.5rem, .5fr) minmax(8rem, 1.65fr) 4.7rem;
   padding-inline: .5rem;
@@ -29,7 +26,6 @@
 .group-schedule-trainer .work-filter-select-trigger { width: 100%; }
 .group-schedule-add-row { width: 100%; justify-content: center; border-style: dashed; }
 .group-schedule-footer .work-button { justify-content: center; }
-.group-schedule-extension { width: max-content; max-width: 100%; }
 @media (max-width: 850px) {
   .group-schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .group-schedule-labels { display: none; }
@@ -97,21 +93,6 @@
     inset: auto;
     margin: .4rem;
   }
-}
-
-@media (max-width: 760px) {
-  .group-schedule-weekdays { gap: .25rem; }
-  .group-schedule-weekdays .work-button {
-    flex-direction: column;
-    gap: .05rem;
-    min-height: 2.45rem;
-    padding: .2rem .08rem;
-    font-size: .79rem;
-    line-height: 1.15;
-    white-space: nowrap;
-    overflow-wrap: normal;
-  }
-  .group-schedule-weekdays .group-schedule-day-count { font-size: .67rem; }
 }
 
 @container group-schedules (max-width: 900px) {
@@ -334,6 +315,10 @@
 }
 
 .schedule-click-row { position:relative; }
+#groups-screen .group-schedule-table .schedule-click-row > td { background:transparent; }
+#groups-screen .group-schedule-table .schedule-click-row:is(:hover, :focus-within) {
+  background:color-mix(in srgb,var(--hover) 42%,var(--surface));
+}
 .schedule-click-row :is(a, button):not(.schedule-list-title) { position:relative; z-index:1; }
 .schedule-list-title::before { position:absolute; inset:0; content:""; }
 .schedule-list-title:focus-visible { outline-offset:.2rem; }

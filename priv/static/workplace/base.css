@@ -154,7 +154,7 @@ body:has(dialog:modal) #work-journal[data-journal-scroll] > .work-journal-result
 }
 .wide-editor > .ritmica-dialog-close {
   position:absolute; inset-inline-start:calc(100% + 3px); inset-block-start:0;
-  width:32px; height:32px; color:var(--ink);
+  width:32px; height:32px; color:var(--on-primary);
 }
 .wide-editor > .ritmica-dialog-close::before,
 .wide-editor > .ritmica-dialog-close::after { width:24px; }
@@ -167,7 +167,7 @@ body:has(dialog:modal) #work-journal[data-journal-scroll] > .work-journal-result
   .work-sheet.wide-editor {
     width:calc(100vw - 1rem); max-height:calc(100dvh - 1rem); padding:.4rem .75rem .75rem;
   }
-  .wide-editor > .ritmica-dialog-close { position:static; align-self:flex-end; margin-bottom:.3rem; }
+  .wide-editor > .ritmica-dialog-close { position:static; align-self:flex-end; margin-bottom:.3rem; color:var(--ink); }
   .wide-editor .editor-columns { display:flex; flex-direction:column; align-items:stretch; }
 }
 .work-sheet-heading { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 1.35rem 1.45rem .95rem; }

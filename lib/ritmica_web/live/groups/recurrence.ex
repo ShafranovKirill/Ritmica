@@ -6,137 +6,97 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence do
 
   @max_occurrences 104
   def occurrences(a, catalog, service) do
+    with {:ok, dates} <- dates(a),
+         true <- length(dates) in 1..@max_occurrences,
+         {:ok, mode} <- series_booking_mode(a),
+         {:ok, rule} <- validate_row(a, catalog, service) do
+      expand(dates, rule, a, mode)
+    else
+      false -> {:error, :range}
+      error -> error
+    end
+  end
+
+  def preview_count(a) do
+    case dates(a) do
+      {:ok, days} -> length(days)
+      _ -> 0
+    end
+  end
+
+  defp dates(a) do
     with {:ok, first} <- Date.from_iso8601(a.draft["first"]),
          {:ok, last} <- Date.from_iso8601(a.draft["last"]),
-         {:ok, mode} <- series_booking_mode(a),
-         true <- Date.diff(last, first) in 0..365,
-         {:ok, rules} <- validate_rows(a.rows, catalog, service, customer_count(a), a[:kind]),
-         :ok <- check_weekdays(a.rows, first, last),
-         dates = Enum.reject(Date.range(first, last), &(&1 in a.exclusions)),
-         pairs =
-           for(day <- dates, {_, rule} = entry <- rules, occurs?(day, rule, a), do: {day, entry}),
-         true <- length(pairs) in 1..@max_occurrences,
-         {:ok, {sessions, breaks}} <- expand(pairs, a, mode),
-         true <- sessions != [] do
-      {:ok, sessions, breaks}
+         true <- Date.diff(last, first) in 0..365 do
+      range = Date.range(first, last)
+      missing = a.selected_days -- Enum.uniq(Enum.map(range, &Date.day_of_week/1))
+
+      cond do
+        a.selected_days == [] -> {:error, :no_days}
+        missing != [] -> {:error, {:weekdays, missing}}
+        true -> {:ok, Enum.filter(range, &occurs?(&1, a)) -- a.exclusions}
+      end
     else
-      {:error, _} = error -> error
       _ -> {:error, :range}
     end
   end
 
-  defp occurs?(day, %{weekday: weekday, original_dates: dates}, a) do
-    if is_list(dates) && a.original_period == {a.draft["first"], a.draft["last"]},
-      do: day in dates,
-      else: Date.day_of_week(day) == weekday
+  defp occurs?(day, a) do
+    weekday = Date.day_of_week(day)
+    {first, last} = a.original_period
+    date = Date.to_iso8601(day)
+    # Keep holes in existing weeks when extending a series.
+    weekday in a.selected_days and
+      (a.action not in ["edit", "copy"] or MapSet.member?(a.original_dates, day) or
+         (!MapSet.member?(a.kept_days, day) and
+            (weekday not in a.original_weekdays or date < first or date > last)))
   end
 
-  def check_weekdays(rows, first, last) do
-    weekdays = MapSet.new(Date.range(first, last), &Date.day_of_week/1)
+  defp validate_row(a, catalog, service) do
+    row = a.row
+    performer = id(row["trainer"])
+    capacity = if a.kind == :personal, do: 1, else: id(row["capacity"])
 
-    missing =
-      rows
-      |> Map.values()
-      |> Enum.map(& &1["weekday"])
-      |> Enum.uniq()
-      |> Enum.reject(&MapSet.member?(weekdays, &1))
-      |> Enum.sort()
-
-    if missing == [], do: :ok, else: {:error, {:weekdays, missing}}
-  end
-
-  def preview_count(rows, draft, exclusions, original_period) do
-    with {:ok, first} <- Date.from_iso8601(draft["first"]),
-         {:ok, last} <- Date.from_iso8601(draft["last"]),
-         true <- Date.diff(last, first) in 0..365 do
-      days = Enum.reject(Date.range(first, last), &(&1 in exclusions))
-      context = %{draft: draft, original_period: original_period}
-
-      rows
-      |> Map.values()
-      |> Enum.filter(&(&1["kind"] == "session"))
-      |> Enum.sum_by(fn row ->
-        rule = %{weekday: row["weekday"], original_dates: row["original_dates"]}
-        Enum.count(days, &occurs?(&1, rule, context))
-      end)
+    with {:ok, start} <- parse_time(row["start"]),
+         {:ok, finish} <- parse_time(row["end"]),
+         true <- Time.compare(start, finish) == :lt,
+         true <- Enum.any?(trainers(catalog, service), &(&1.id == performer)) do
+      if capacity in 1..2_147_483_647 and capacity >= customer_count(a) do
+        {:ok,
+         %{
+           performer_id: performer,
+           start: start,
+           end: finish,
+           capacity: capacity,
+           space_id: id(row["space_id"]),
+           public_booking_mode: row["public_booking_mode"]
+         }}
+      else
+        {:error, :capacity}
+      end
+    else
+      _ -> {:error, :rows}
     end
   end
 
-  defp validate_rows(rows, catalog, service, guests, kind) do
-    group_trainers = MapSet.new(trainers(catalog, service), & &1.id)
-    active = MapSet.new(catalog.people, & &1.id)
-
-    rows
-    |> Enum.sort_by(fn {key, _} -> id(key) end)
-    |> Enum.reduce_while({:ok, []}, fn {key, row}, {:ok, acc} ->
-      with {:ok, start} <- parse_time(row["start"]),
-           {:ok, finish} <- parse_time(row["end"]),
-           true <- Time.compare(start, finish) == :lt,
-           true <- row["kind"] in ~w(session break) do
-        base = %{
-          row_key: key,
-          weekday: row["weekday"],
-          performer_id: id(row["trainer"]),
-          start: start,
-          end: finish,
-          original_dates: row["original_dates"],
-          public_booking_mode: row["public_booking_mode"]
-        }
-
-        if row["kind"] == "break" do
-          if MapSet.member?(active, base.performer_id),
-            do: {:cont, {:ok, [{:break, base} | acc]}},
-            else: {:halt, {:error, :rows}}
-        else
-          case if(kind == :personal, do: 1, else: id(row["capacity"])) do
-            capacity when capacity in 1..2_147_483_647 and capacity >= guests ->
-              if MapSet.member?(group_trainers, base.performer_id) do
-                rule = Map.merge(base, %{capacity: capacity, space_id: id(row["space_id"])})
-                {:cont, {:ok, [{:session, rule} | acc]}}
-              else
-                {:halt, {:error, :rows}}
-              end
-
-            _ ->
-              {:halt, {:error, :capacity}}
-          end
-        end
-      else
-        _ -> {:halt, {:error, :rows}}
-      end
-    end)
-  end
-
-  defp expand(pairs, a, mode) do
+  defp expand(dates, rule, a, mode) do
     now = DateTime.utc_now()
 
-    Enum.reduce_while(pairs, {:ok, {[], []}}, fn {day, {type, rule}}, {:ok, {sessions, breaks}} ->
+    Enum.reduce_while(Enum.reverse(dates), {:ok, []}, fn day, {:ok, sessions} ->
       with [start] <- Calendar.local_times(day, rule.start, a.branch),
            [finish] <- Calendar.local_times(day, rule.end, a.branch),
            true <- DateTime.after?(start, now) do
-        case type do
-          :break ->
-            {:cont, {:ok, {sessions, [Map.put(rule, :day, day) | breaks]}}}
+        spec = %{
+          performer_id: rule.performer_id,
+          capacity: rule.capacity,
+          space_id: rule.space_id,
+          public_booking_mode: mode || rule.public_booking_mode || :online,
+          starts_at: start,
+          ends_at: finish,
+          open_group_time: a.draft["allow_extension"] == "true"
+        }
 
-          :session ->
-            spec = %{
-              performer_id: rule.performer_id,
-              capacity: rule.capacity,
-              occurrence_key: "#{rule.row_key}-#{Date.to_iso8601(day)}",
-              space_id:
-                Map.get(
-                  a.space_overrides,
-                  "#{rule.row_key}-#{Date.to_iso8601(day)}",
-                  rule.space_id
-                ),
-              public_booking_mode: mode || rule.public_booking_mode || :online,
-              starts_at: start,
-              ends_at: finish,
-              open_group_time: a.draft["allow_extension"] == "true"
-            }
-
-            {:cont, {:ok, {[spec | sessions], breaks}}}
-        end
+        {:cont, {:ok, [spec | sessions]}}
       else
         false -> {:halt, {:error, {:past, day}}}
         _ -> {:halt, {:error, {:ambiguous_or_missing_local_time, [day]}}}

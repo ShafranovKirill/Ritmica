@@ -7,6 +7,75 @@ defmodule Ritmica.Browser.WorkplaceTest do
   @moduletag :browser
   @moduletag timeout: 90_000
 
+  for kind <- [:group, :personal] do
+    @kind kind
+    test "#{kind} schedule and individual date editors in Chrome" do
+      import Ritmica.SchedulingFixtures
+      alias Ritmica.Organizations.OwnerSetup
+      s = provisioned_studio("browser-#{@kind}")
+      profile = Repo.get!(OwnerSetup, s.org.id)
+
+      Repo.update!(
+        Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+      )
+
+      if @kind == :group do
+        {:ok, _} =
+          Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+            :group_classes,
+            :online_booking
+          ])
+
+        {:ok, _} =
+          Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+            service_type: "group",
+            capacity: 4
+          })
+      end
+
+      trainer = performer(s)
+      shift(s, trainer)
+      {:ok, [room]} = Ritmica.Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+
+      specs =
+        for hour <- [~T[10:00:00], ~T[12:00:00]] do
+          %{
+            starts_at: moment(s, hour),
+            performer_id: trainer.id,
+            capacity: if(@kind == :group, do: 4, else: 1),
+            space_id: room.id
+          }
+        end
+
+      {:ok, %{sessions: sessions}} =
+        Ritmica.Scheduling.create_series(s.owner.id, s.org.id, s.branch.id, s.service.id, %{
+          kind: @kind,
+          name: "Pilates",
+          sessions: specs
+        })
+
+      booked = Enum.max_by(sessions, & &1.starts_at, DateTime)
+
+      {:ok, [_]} =
+        Ritmica.Bookings.book(s.owner.id, s.org.id, "schedule-browser", s.customer.id, [
+          %{branch_id: s.branch.id, session_id: booked.id}
+        ])
+
+      :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+      path = RitmicaWeb.GroupNavigation.path(s.org.id, s.branch.id, %{"day" => s.day}, @kind)
+      conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "browser-#{@kind}@example.test")
+      cookie = get(conn, path).resp_cookies["_ritmica_work"].value
+
+      {output, status} =
+        System.cmd("node", ["test/browser/schedule_editors.mjs"],
+          stderr_to_stdout: true,
+          env: [{"COOKIE", cookie}, {"SCHEDULE_PATH", path}]
+        )
+
+      assert status == 0, output
+    end
+  end
+
   test "owner opens CRM and loyalty drawers in Chrome" do
     s = Ritmica.SchedulingFixtures.provisioned_studio("browser")
     o = s.org.id

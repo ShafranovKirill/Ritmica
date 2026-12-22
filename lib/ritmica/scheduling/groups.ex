@@ -16,7 +16,7 @@ defmodule Ritmica.Scheduling.Groups do
   alias Ritmica.Spaces
   alias Ritmica.Scheduling.Directory.Customer
   alias Ritmica.Command
-  alias Ritmica.Scheduling.{Booking, Calendar, Journal, Scope, Series, Session}
+  alias Ritmica.Scheduling.{Booking, Calendar, Journal, Scope, Series, SeriesCommands, Session}
 
   def upcoming(actor, org, branch_id, day, now) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
@@ -316,7 +316,7 @@ defmodule Ritmica.Scheduling.Groups do
   def series(actor, org, branch_id, id, kind \\ :group) do
     series_access(actor, org, kind, :read, fn member ->
       with :ok <- manager(member),
-           {:ok, _} <- series_branch(member, org, branch_id, kind),
+           {:ok, branch} <- series_branch(member, org, branch_id, kind),
            {:ok, series} <-
              Access.found(
                Repo.get_by(Series, organization_id: org, branch_id: branch_id, id: id, kind: kind)
@@ -355,8 +355,15 @@ defmodule Ritmica.Scheduling.Groups do
         sessions = Enum.map(dates, & &1.session)
         breaks = Ritmica.Scheduling.SeriesCommands.group_series_breaks(series.id)
 
-        protection =
-          Ritmica.Scheduling.SeriesCommands.group_series_protection(series, sessions, breaks)
+        protection = SeriesCommands.group_series_protection(series, sessions, breaks)
+        regular = SeriesCommands.regular_ids(sessions, branch)
+
+        editable =
+          cond do
+            protection -> SeriesCommands.editable_session_ids(series, sessions, branch)
+            breaks != [] or length(regular) != length(sessions) -> regular
+            true -> nil
+          end
 
         {:ok,
          %{
@@ -366,6 +373,8 @@ defmodule Ritmica.Scheduling.Groups do
            breaks: breaks,
            revision:
              Ritmica.Scheduling.SeriesCommands.group_series_revision(series, sessions, breaks),
+           editable_ids: editable,
+           regular_ids: regular,
            protection: protection,
            protected?: protection != nil
          }}
@@ -373,7 +382,18 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  def preview_spaces(actor, org, branch_id, kind, service, specs, excluded) do
+  def preview_spaces(actor, org, branch_id, kind, service, specs, excluded)
+      when is_list(excluded) do
+    preview_spaces(actor, org, branch_id, kind, service, specs, %{
+      exclude_sessions: excluded,
+      customers: []
+    })
+  end
+
+  def preview_spaces(actor, org, branch_id, kind, service, specs, %{
+        exclude_sessions: excluded,
+        customers: customers
+      }) do
     series_access(actor, org, kind, :read, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- series_branch(member, org, branch_id, kind) do
@@ -397,7 +417,7 @@ defmodule Ritmica.Scheduling.Groups do
 
         if length(rows) == length(specs) do
           preview = Spaces.report(org, rows, exclude_sessions: excluded)
-          {:ok, report_trainer_conflicts(org, preview, excluded)}
+          {:ok, report_conflicts(branch, preview, excluded, member, customers)}
         else
           {:error, :unavailable}
         end
@@ -405,9 +425,11 @@ defmodule Ritmica.Scheduling.Groups do
     end)
   end
 
-  defp report_trainer_conflicts(_, [], _), do: []
+  defp report_conflicts(_, [], _, _, _), do: []
 
-  defp report_trainer_conflicts(org, rows, excluded) do
+  defp report_conflicts(branch, rows, excluded, member, customers) do
+    org = branch.organization_id
+
     spans =
       Enum.map(rows, fn row ->
         {left, right} = Calendar.occupied_span(row.starts_at, row.ends_at, row)
@@ -436,6 +458,13 @@ defmodule Ritmica.Scheduling.Groups do
         )
       )
 
+    visits = customer_visits(member, customers, left, right)
+    rules = Ritmica.Scheduling.Workdays.rules_by_performer(branch, performers)
+
+    windows =
+      Ritmica.Scheduling.Window.overlapping(branch, performers, {left, right})
+      |> Enum.group_by(& &1.performer_id)
+
     {reviewed, _} =
       Enum.map_reduce(spans, booked, fn {row, left, right}, busy ->
         conflict? =
@@ -444,14 +473,56 @@ defmodule Ritmica.Scheduling.Groups do
               DateTime.before?(start, right)
           end)
 
-        if conflict? do
-          {Map.put(row, :error, row.error || "У сотрудника уже есть запись в это время"), busy}
-        else
-          {row, [{row.performer_id, left, right} | busy]}
-        end
+        customer_busy? =
+          Enum.any?(visits, fn {start, finish} ->
+            DateTime.before?(row.starts_at, finish) and DateTime.before?(start, row.ends_at)
+          end)
+
+        shifts = Map.get(rules, row.performer_id, [])
+        slots = Map.get(windows, row.performer_id, [])
+
+        fits? =
+          SeriesCommands.group_fits?(
+            branch,
+            row.service_id,
+            row,
+            {left, right},
+            slots,
+            &Calendar.working(branch, &1, shifts, slots),
+            shifts
+          )
+
+        errors =
+          [
+            row.error,
+            if(conflict?, do: "Исполнитель занят"),
+            if(customer_busy?, do: "У клиента уже есть запись"),
+            if(!fits?, do: "Вне смены, перерыв или закрытое время")
+          ]
+          |> Enum.reject(&is_nil/1)
+
+        error = if errors != [], do: Enum.join(errors, " · ")
+        {Map.put(row, :error, error), [{row.performer_id, left, right} | busy]}
       end)
 
     reviewed
+  end
+
+  defp customer_visits(_, [], _, _), do: []
+
+  defp customer_visits(member, customers, left, right) do
+    if Permissions.available?(member, :customers) and Permissions.available?(member, :book) do
+      Repo.all(
+        from([b, _] in Journal.scoped_bookings(member),
+          where:
+            b.customer_id in ^customers and b.status == :confirmed and
+              b.starts_at < ^right and b.ends_at > ^left,
+          select: {b.starts_at, b.ends_at}
+        )
+      )
+    else
+      []
+    end
   end
 
   def change_session(

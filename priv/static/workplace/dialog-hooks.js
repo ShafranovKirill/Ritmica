@@ -51,7 +51,9 @@ export const groupSheet = {
     this.showModal();
     if (this.focusWhen !== this.el.dataset.focusWhen) {
       this.focusWhen = this.el.dataset.focusWhen;
-      const field = this.el.querySelector(this.focusWhen === "edit" ? "input:not([type=hidden])" : "[data-group-close]");
+      const field = this.focusWhen === "edit"
+        ? this.el.querySelector("input:not([type=hidden])")
+        : this.el.querySelector("#schedule-edit-date") || this.el.querySelector("[data-group-close]");
       field?.focus({preventScroll: true});
     }
   },

@@ -48,7 +48,8 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     }
   end
 
-  test "the group action opens the three-column editor and creates one date", ctx do
+  test "the schedule editor separates series settings from daily intervals and creates one date",
+       ctx do
     %{studio: studio, trainer: trainer, base: base} = ctx
     conn = staff_conn(studio.owner, "single-group-editor@example.test")
     {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}")
@@ -58,11 +59,20 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert has_element?(view, "#group-schedule-dialog.wide-editor > .ritmica-dialog-close")
     refute has_element?(view, "#group-schedule-dialog .studio-create-dialog-header")
     assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-timing")
-    assert has_element?(view, @editor <> " .schedule-editor-grid > .schedule-editor-panel")
-    assert has_element?(view, ".schedule-editor-timing #group-space-1")
-    refute has_element?(view, "#group-period-end")
 
-    render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
+    assert has_element?(
+             view,
+             @editor <> " .series-editor-columns > .schedule-editor-panel #group-period-start"
+           )
+
+    assert has_element?(view, ".schedule-editor-panel #group-series-services")
+    assert has_element?(view, ".schedule-editor-panel .schedule-editor-people")
+    refute has_element?(view, ".series-editor-columns > :nth-child(3)")
+    assert has_element?(view, ".schedule-editor-timing #group-space-1")
+    assert has_element?(view, "#group-period-end")
+    refute has_element?(view, "[phx-click=repeat]")
+
+    assert has_element?(view, "#group-schedule-options #series-customer-query")
 
     render_change(element(view, @editor), %{
       "customer_query" => "Светлана Тестова",
@@ -75,6 +85,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     values = %{
       "first" => to_string(studio.day),
+      "last" => to_string(studio.day),
       "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
@@ -96,7 +107,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
        %{studio: studio, trainer: trainer, base: base} do
     conn = staff_conn(studio.owner, "group-shared-phone@example.test")
     {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}&schedule=1")
-    render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
+    assert has_element?(view, "#group-schedule-options #series-customer-query")
 
     phone = "+79990001315"
 
@@ -136,6 +147,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     values = %{
       "first" => to_string(studio.day),
+      "last" => to_string(studio.day),
       "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
@@ -171,7 +183,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     assert Enum.sort(Enum.map(participants, & &1.name)) == ["Анна Иванова", "Елена Иванова"]
   end
 
-  test "weekly repetition from the journal copies the interval and saves both weekdays", ctx do
+  test "weekly repetition uses one interval for all selected weekdays", ctx do
     %{studio: studio, trainer: trainer, base: base} = ctx
     next_day = Date.add(studio.day, 1)
     shift(studio, trainer, %{weekday: Date.day_of_week(next_day)})
@@ -181,68 +193,107 @@ defmodule Ritmica.ScheduleCreationEditorTest do
     {:ok, view, _} = live(conn, journal)
 
     assert has_element?(view, "#group-schedule-dialog.schedule-editor-modal")
-    render_click(element(view, "#group-schedule-repeat"))
     assert has_element?(view, "#group-period-end")
 
     values = %{
       "first" => to_string(studio.day),
       "last" => to_string(Date.add(studio.day, 7)),
+      "weekdays" => Enum.map([studio.day, next_day], &to_string(Date.day_of_week(&1))),
       "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
     render_change(element(view, @editor), values)
 
-    render_click(
-      element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
-    )
-
-    assert has_element?(view, ~s(input[name="rows[2][space_id]"][value="#{studio.space_id}"]))
+    refute has_element?(view, "[phx-click=copy-day]")
+    refute has_element?(view, "[phx-click=add-row]")
+    assert has_element?(view, "#group-schedule-options .schedule-editor-people")
+    assert has_element?(view, ".series-total", "Занятий: 3")
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "[role=status]", "Конфликтов нет")
+    refute has_element?(view, "#schedule-space-review")
     render_submit(element(view, @editor), Map.put(values, "rows", %{}))
 
     assert dates(studio) == [studio.day, next_day, Date.add(studio.day, 7)]
   end
 
-  test "turning off recurrence keeps the selected day's interval and ignores the former period",
+  test "the check lists only conflicts, supports exclusions and clears stale results",
+       %{studio: studio, trainer: trainer, base: base} do
+    conn = staff_conn(studio.owner, "check-weekly@example.test")
+    {:ok, view, _} = live(conn, base <> "/groups?day=#{studio.day}&schedule=1")
+    tomorrow = Date.add(studio.day, 1)
+
+    values = %{
+      "first" => to_string(studio.day),
+      "last" => to_string(Date.add(studio.day, 7)),
+      "weekdays" => [""],
+      "rows" => %{"1" => interval(trainer, studio.space_id)}
+    }
+
+    render_change(element(view, @editor), values)
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "#group-schedule-error", "Выберите хотя бы один день недели")
+
+    selected = Enum.map([studio.day, tomorrow], &to_string(Date.day_of_week(&1)))
+    render_change(element(view, @editor), %{values | "weekdays" => selected ++ selected})
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "[role=status]", "Конфликтов: 1")
+    assert has_element?(view, ".series-conflict", "Вне смены")
+    render_click(element(view, "[phx-click=exclude][phx-value-day='#{tomorrow}']"))
+    assert has_element?(view, ".series-total", "Занятий: 2")
+    assert has_element?(view, "[role=status]", "Конфликтов нет")
+    render_click(element(view, "[phx-click=restore]"))
+    assert has_element?(view, "[role=status]", "Проверить расписание")
+    render_change(element(view, @editor), %{"allow_extension" => "true"})
+    render_click(element(view, "[phx-click=check-schedule]"))
+    assert has_element?(view, "[role=status]", "Конфликтов нет")
+    render_change(element(view, @editor), %{"allow_extension" => "false"})
+    assert has_element?(view, "[role=status]", "Проверить расписание")
+    render_click(element(view, "[phx-click=check-schedule]"))
+    render_click(element(view, "[phx-click=exclude]"))
+    render_submit(element(view, @editor), %{})
+    assert dates(studio) == [studio.day, Date.add(studio.day, 7)]
+  end
+
+  test "setting equal dates selects the matching weekday and keeps one interval",
        %{studio: studio, trainer: trainer, base: base} do
     next_day = Date.add(studio.day, 1)
     shift(studio, trainer, %{weekday: Date.day_of_week(next_day)})
 
     conn = staff_conn(studio.owner, "single-after-repeat@example.test")
-    {:ok, view, _} = live(conn, base <> "/journal?day=#{studio.day}&group_schedule=1")
-
-    render_click(element(view, "#group-schedule-repeat"))
+    path = base <> "/journal?day=#{studio.day}&group_schedule=1&starts=#{studio.day}T11:00:00"
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, ~s(#group-period-end[value="#{studio.day}"]))
+    assert has_element?(view, ".series-total", "Занятий: 1")
+    assert has_element?(view, ".series-weekday input[checked]")
 
     values = %{
       "first" => to_string(studio.day),
       "last" => to_string(Date.add(studio.day, 7)),
+      "weekdays" => Enum.map([studio.day, next_day], &to_string(Date.day_of_week(&1))),
       "rows" => %{"1" => interval(trainer, studio.space_id)}
     }
 
     render_change(element(view, @editor), values)
-
-    render_click(
-      element(view, "[phx-click=copy-day][phx-value-day='#{Date.day_of_week(next_day)}']")
-    )
 
     other_interval =
       Map.merge(interval(trainer, studio.space_id), %{"start" => "14:00", "end" => "14:45"})
 
     render_change(element(view, @editor), Map.put(values, "rows", %{"2" => other_interval}))
 
-    render_click(
-      element(view, "[phx-click=week][phx-value-day='#{Date.day_of_week(studio.day)}']")
-    )
-
-    render_click(element(view, "#group-schedule-repeat"))
-    refute has_element?(view, "#group-period-end")
-
     shifted = %{
       "first" => to_string(next_day),
-      "last" => to_string(Date.add(next_day, 14)),
+      "last" => to_string(next_day),
       "rows" => %{"1" => interval(trainer, studio.space_id), "2" => other_interval}
     }
 
     render_change(element(view, @editor), shifted)
+    assert has_element?(view, ".series-total", "Занятий: 1")
+
+    assert has_element?(
+             view,
+             ".series-weekday input[checked][value='#{Date.day_of_week(next_day)}']"
+           )
+
     refute has_element?(view, "#group-schedule-row-2")
     render_submit(element(view, @editor), shifted)
 

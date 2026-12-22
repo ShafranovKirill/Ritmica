@@ -12,6 +12,7 @@ defmodule RitmicaWeb.GroupsLive.SeriesDates do
   attr(:focus_session, :integer, default: nil)
   attr(:drawer_base, :string, required: true)
   attr(:params, :map, required: true)
+  attr(:section_params, :map, default: %{})
   attr(:filter, :string, default: nil)
 
   def list(assigns) do
@@ -34,8 +35,8 @@ defmodule RitmicaWeb.GroupsLive.SeriesDates do
     end)
   end
 
-  defp filter_path(data, id, "all"), do: RitmicaWeb.GroupNavigation.series_path(data, id)
-
-  defp filter_path(data, id, filter),
-    do: RitmicaWeb.GroupNavigation.series_path(data, id, %{"series_filter" => filter})
+  defp filter_path(data, id, params, filter) do
+    params = if filter == "all", do: params, else: Map.put(params, "series_filter", filter)
+    RitmicaWeb.GroupNavigation.series_path(data, id, params)
+  end
 end

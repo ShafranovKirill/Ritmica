@@ -84,10 +84,8 @@
             </SaladUI.Table.table_cell>
             <SaladUI.Table.table_cell data-label={gettext("Действия")}>
               <div class="group-list-row-actions">
-                <RitmicaWeb.DataTable.action :if={@data.org.role == :owner} id={"#{@data.kind}-history-#{row.series.id}"}
-                  navigate={schedule_history_path(@data, row.series.id)} icon="clock" label={gettext("История расписания")} />
-                <RitmicaWeb.DataTable.action :if={!editable?} id={"#{@data.kind}-dates-#{row.series.id}"}
-                  patch={GroupNavigation.series_path(@data, row.series.id)} icon="calendar-days" label={gettext("Открыть занятия")} />
+                <RitmicaWeb.DataTable.action id={"#{@data.kind}-dates-#{row.series.id}"}
+                  patch={GroupNavigation.series_path(@data, row.series.id)} icon="eye" label={gettext("Открыть расписание")} />
                 <RitmicaWeb.DataTable.action :for={{action, label, icon} <- if(editable?, do: schedule_actions(), else: [])}
                   id={"#{@data.kind}-#{action}-#{row.series.id}"}
                   :if={action != "copy" || GroupNavigation.can_create_schedule?(@data.org, @data.kind)}

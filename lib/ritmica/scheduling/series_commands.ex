@@ -78,9 +78,24 @@ defmodule Ritmica.Scheduling.SeriesCommands do
              ),
            current_breaks = group_series_breaks(id),
            :ok <- lock_series_performers(org, sessions, current_breaks, operation),
-           :ok <- verify_group_series(member, series, sessions, current_breaks, expected),
-           :ok <- release_series_schedule(sessions, current_breaks),
-           operation = preserve_personal_series_mode(series, sessions, operation),
+           {:ok, selected, current_breaks} <-
+             replacement_scope(
+               member,
+               branch,
+               series,
+               sessions,
+               current_breaks,
+               expected,
+               operation
+             ),
+           :ok <- preserve_booked_series(branch, sessions, selected, operation),
+           :ok <- release_series_schedule(selected, current_breaks),
+           operation =
+             preserve_personal_series_mode(
+               series,
+               if(selected == [], do: sessions, else: selected),
+               operation
+             ),
            {:ok, result} <- apply_group_series(actor, branch, series, operation),
            {:ok, _} <- Audit.record(actor, org, group_series_audit(operation), id) do
         {:ok, result}
@@ -127,6 +142,7 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   defp authorize_group_change(_, _, _), do: {:error, :invalid_sessions}
 
   defp group_series_audit(:delete), do: "class_series.deleted"
+  defp group_series_audit({:edit, _, %{editable_ids: []}, _}), do: "class_series.sessions_added"
   defp group_series_audit({:edit, _, _, _}), do: "class_series.updated"
 
   def group_series_breaks(id),
@@ -231,11 +247,95 @@ defmodule Ritmica.Scheduling.SeriesCommands do
     :ok
   end
 
-  defp verify_group_series(member, series, sessions, breaks, expected) do
+  # A partial edit keeps the identity of every date with history, including
+  # cancelled bookings. Recompute the exact selection under the session locks.
+  def editable_session_ids(series, sessions, branch) do
+    ids = Enum.map(sessions, & &1.id)
+    now = DateTime.utc_now()
+
+    protected =
+      from(b in Ritmica.Scheduling.Booking, where: b.session_id in ^ids, select: b.session_id)
+      |> union(^from(n in Ritmica.Notes.Note, where: n.session_id in ^ids, select: n.session_id))
+      |> union(
+        ^from(c in Ritmica.Payments.ShiftCancellation,
+          where: c.session_id in ^ids,
+          select: c.session_id
+        )
+      )
+      |> union(
+        ^from(i in Ritmica.Payments.ShiftItem, where: i.session_id in ^ids, select: i.session_id)
+      )
+      |> Repo.all()
+      |> MapSet.new()
+
+    eligible =
+      Enum.filter(sessions, fn session ->
+        is_nil(session.cancelled_at) and is_nil(session.attendance_closed_at) and
+          DateTime.after?(session.starts_at, now) and not MapSet.member?(protected, session.id) and
+          (series.kind == :personal or session.public_booking_mode == :online)
+      end)
+
+    if series_booking_mode_protected?(series, eligible),
+      do: [],
+      else: regular_ids(eligible, branch)
+  end
+
+  # Older series and individually edited dates may have different settings.
+  # Use the most frequent local interval, breaking ties by creation order.
+  def regular_ids(sessions, branch) do
+    local = fn time -> time |> DateTime.shift_zone!(branch.time_zone) |> DateTime.to_time() end
+
+    sessions
+    |> Enum.group_by(
+      fn s ->
+        {s.performer_id, s.space_id, s.capacity, local.(s.starts_at), local.(s.ends_at),
+         s.public_booking_mode}
+      end,
+      & &1.id
+    )
+    |> Map.values()
+    |> Enum.max_by(&{length(&1), -Enum.min(&1)}, fn -> [] end)
+    |> Enum.sort()
+  end
+
+  defp replacement_scope(member, branch, series, sessions, breaks, expected, operation) do
+    if group_series_revision(series, sessions, breaks) != expected do
+      {:error, :stale_selection}
+    else
+      select_replacement(member, branch, series, sessions, breaks, operation)
+    end
+  end
+
+  defp select_replacement(
+         _,
+         branch,
+         series,
+         sessions,
+         _,
+         {:edit, service, %{editable_ids: ids} = attrs, _}
+       ) do
     cond do
-      group_series_revision(series, sessions, breaks) != expected ->
+      service != series.service_id or Map.get(attrs, :breaks, []) != [] ->
+        {:error, :series_protected}
+
+      ids == [] and series_booking_mode_protected?(series, sessions) ->
+        {:error, :series_public_booking_protected}
+
+      # An empty selection appends dates without releasing any existing slots.
+      ids == [] ->
+        {:ok, [], []}
+
+      ids != editable_session_ids(series, sessions, branch) ->
         {:error, :stale_selection}
 
+      true ->
+        selected = MapSet.new(ids)
+        {:ok, Enum.filter(sessions, &MapSet.member?(selected, &1.id)), []}
+    end
+  end
+
+  defp select_replacement(member, _branch, series, sessions, breaks, _) do
+    cond do
       reason = group_series_protection(series, sessions, breaks) ->
         {:error, reason}
 
@@ -243,9 +343,37 @@ defmodule Ritmica.Scheduling.SeriesCommands do
         {:error, :forbidden}
 
       true ->
-        :ok
+        {:ok, sessions, breaks}
     end
   end
+
+  # With clients, removing a date requires the individual cancellation workflow.
+  defp preserve_booked_series(
+         branch,
+         sessions,
+         selected,
+         {:edit, _, %{editable_ids: _, sessions: specs}, _}
+       ) do
+    ids = Enum.map(sessions, & &1.id)
+    by_day = fn rows -> Enum.frequencies_by(rows, &Calendar.local_date(&1.starts_at, branch)) end
+    counts = by_day.(specs)
+
+    reduced? =
+      Enum.any?(by_day.(selected), fn {day, count} -> Map.get(counts, day, 0) < count end)
+
+    if reduced? and
+         Repo.exists?(
+           from(b in Ritmica.Scheduling.Booking,
+             where: b.session_id in ^ids and b.status in [:confirmed, :completed]
+           )
+         ),
+       do: {:error, :booked_series_reduction},
+       else: :ok
+  end
+
+  defp preserve_booked_series(_, _, _, _), do: :ok
+
+  defp release_series_schedule([], []), do: :ok
 
   defp release_series_schedule(sessions, breaks) do
     session_ids = Enum.map(sessions, & &1.id)
@@ -260,6 +388,18 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   end
 
   defp apply_group_series(_, _, series, :delete), do: Repo.delete(series)
+
+  defp apply_group_series(
+         _,
+         branch,
+         series,
+         {:edit, service, %{editable_ids: _, sessions: specs}, _}
+       ) do
+    with :ok <- authorize_series_kind(branch, service, series.kind),
+         {:ok, sessions} <- insert_sessions(series, branch, specs) do
+      {:ok, %{series: series, sessions: sessions}}
+    end
+  end
 
   defp apply_group_series(actor, branch, series, {:edit, service, attrs, key}) do
     with :ok <- authorize_series_kind(branch, service, series.kind),
@@ -557,9 +697,9 @@ defmodule Ritmica.Scheduling.SeriesCommands do
 
   defp authorize_group_time(_, _, _), do: {:error, :invalid_sessions}
 
-  defp group_fits?(branch, service, spec, {left, right} = span, windows, free, rules) do
+  def group_fits?(branch, service, spec, {left, right} = span, windows, intervals, rules) do
     Ritmica.Scheduling.Window.permits?(windows, service, spec.starts_at, span) and
-      (Calendar.fits?(branch, span, &Map.get(free, {spec.performer_id, &1}, [])) or
+      (Calendar.fits?(branch, span, intervals) or
          (spec[:open_group_time] == true and
             group_extension?(branch, spec, left, right, windows, rules)))
   end
@@ -688,7 +828,16 @@ defmodule Ritmica.Scheduling.SeriesCommands do
   end
 
   defp session_fits?(:shifts, branch, service, spec, span, windows, rules, free),
-    do: group_fits?(branch, service, spec, span, windows, free, rules)
+    do:
+      group_fits?(
+        branch,
+        service,
+        spec,
+        span,
+        windows,
+        &Map.get(free, {spec.performer_id, &1}, []),
+        rules
+      )
 
   defp selected_sessions(series, branch, {selection, expected}) when is_list(expected) do
     with {:ok, sessions} <- selected_sessions(series, branch, selection) do

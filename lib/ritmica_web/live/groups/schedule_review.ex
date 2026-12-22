@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
   @moduledoc false
   import Phoenix.Component
+  alias Ritmica.Organizations.BranchTime
   import RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleDraft
   import RitmicaWeb.GroupsLive.ScheduleEditor.Recurrence
 
@@ -11,6 +12,10 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
           {:noreply,
            socket
            |> update(:exclusions, &Enum.uniq([value | &1]))
+           |> assign(
+             error: nil,
+             review: if(socket.assigns.review, do: Map.delete(socket.assigns.review, value))
+           )
            |> update(:conflict_dates, &List.delete(&1, value))}
         else
           {:noreply, socket}
@@ -22,14 +27,17 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
   end
 
   def review("restore", %{"day" => day}, socket) do
-    {:noreply, update(socket, :exclusions, &Enum.reject(&1, fn d -> to_string(d) == day end))}
+    {:noreply,
+     socket
+     |> assign(error: nil, conflict_dates: [], review: nil)
+     |> update(:exclusions, &Enum.reject(&1, fn d -> to_string(d) == day end))}
   end
 
-  def review("preview-spaces", _, socket) do
-    a = occurrence_draft(socket.assigns)
+  def review("check-schedule", _, socket) do
+    a = socket.assigns
 
     with %{id: service} <- chosen_service(a.catalog, a.draft),
-         {:ok, sessions, _breaks} <- occurrences(a, a.catalog, service) do
+         {:ok, sessions} <- occurrences(a, a.catalog, service) do
       excluded =
         if a.action == "edit" do
           Enum.map(a.source.dates, & &1.session.id)
@@ -44,10 +52,20 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor.ScheduleReview do
              a.kind,
              service,
              sessions,
-             excluded
+             %{exclude_sessions: excluded, customers: Enum.map(a.customers, & &1.id)}
            ) do
         {:ok, preview} ->
-          {:noreply, assign(socket, space_preview: preview, space_reviewed?: true, error: nil)}
+          conflicts =
+            for row <- preview,
+                row.error,
+                do: {BranchTime.local_date(row.starts_at, a.branch), row.error}
+
+          {:noreply,
+           assign(socket,
+             review: Map.new(conflicts),
+             conflict_dates: Enum.map(conflicts, &elem(&1, 0)),
+             error: nil
+           )}
 
         error ->
           {:error, error}

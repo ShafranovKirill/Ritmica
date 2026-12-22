@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const url = "http://localhost:4000";
+  const page = await browser.newPage({ baseURL: url });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.setDefaultTimeout(5000);
+  await page.context().addCookies([{ url, name: "_ritmica_work", value: process.env.COOKIE }]);
+  async function checkCloseButton(dialog) {
+    const { outside, color, text } = await dialog.evaluate(el => {
+      const close = el.querySelector(":scope > .ritmica-dialog-close");
+      return {
+        outside: close.getBoundingClientRect().left >= el.getBoundingClientRect().right,
+        color: getComputedStyle(close, "::before").borderTopColor,
+        text: getComputedStyle(el).color
+      };
+    });
+    assert.equal(color, outside ? "rgb(255, 255, 255)" : text);
+  }
+  async function checkLayout(width) {
+    const form = page.locator("#group-series-form");
+    const sizes = await form.evaluate(el => {
+      const grid = el.querySelector(".series-editor-columns");
+      const body = el.closest(".wide-editor-body");
+      const fields = [...el.querySelectorAll(".schedule-editor-dates input, .group-schedule-times input")];
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        overflow: [body, grid, ...grid.children, ...fields].filter(node =>
+          node.scrollWidth > node.clientWidth + 1).map(node => node.id || node.className),
+        borders: fields.map(node => getComputedStyle(node).borderColor),
+        expected: getComputedStyle(el.querySelector(".work-filter-select-trigger")).borderColor
+      };
+    });
+    assert.equal(sizes.columns, width <= 760 ? 1 : 2);
+    assert.deepEqual(sizes.overflow, [], String(width) + "px");
+    assert(sizes.borders.every(border => border === sizes.expected));
+  }
+  async function checkSeriesWidths(width) {
+    for (const size of (width === 1440 ? [320, 768, 1024, width] : [width])) {
+      await page.setViewportSize({ width: size, height: 840 });
+      await checkLayout(size);
+    }
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto(process.env.SCHEDULE_PATH);
+    await page.locator(".phx-connected").first().waitFor();
+    const card = page.locator(".schedule-click-row").first();
+    await card.waitFor();
+    assert.equal(await card.locator(".table-action").count(), 4);
+    await card.locator(".table-action").last().hover();
+    assert(await card.evaluate(el => el.matches(":hover") &&
+      [...el.cells].every(c => getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)")));
+    await page.locator("#group-create").click();
+    await page.locator("#group-period-end").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Еженедельно" }).count(), 0);
+    await page.getByText("Занятий: 4", { exact: true }).waitFor();
+    await checkCloseButton(page.locator("#group-schedule-dialog"));
+    await page.mouse.move(0, 0);
+    await checkSeriesWidths(width);
+    assert.equal(await page.locator(".series-weekday input:visible:enabled").count(), 7);
+    assert.equal(await page.locator(".series-weekday input:checked").count(), 1);
+    const second = page.locator(".series-weekday input:not(:checked)").first();
+    await second.press("Space");
+    await page.getByText("Занятий: 7", { exact: true }).waitFor();
+    assert.equal(await page.locator(".series-weekday input:checked").count(), 2);
+    assert.equal(await page.locator("#group-start-2, [phx-click=copy-day], [phx-click=add-row]").count(), 0);
+    const people = page.locator("#group-schedule-options .schedule-editor-people");
+    assert(!await people.isVisible());
+    await page.locator("#group-schedule-options .work-disclosure-trigger").press("Enter");
+    await people.waitFor();
+    const options = page.locator("#group-schedule-options");
+    const labels = await options.locator(".work-field > span:first-child, .group-schedule-extension > span")
+      .evaluateAll(nodes => nodes.map(node => {
+        const { fontSize, fontWeight, lineHeight } = getComputedStyle(node);
+        return [fontSize, fontWeight, lineHeight];
+      }));
+    assert.equal(labels.length, 3);
+    assert.deepEqual(labels[0], labels[1]);
+    assert.deepEqual(labels[0], labels[2]);
+    assert.equal(await options.locator("[phx-click=customer-search]").count(), 0);
+    const search = options.locator("#series-customer-query");
+    await page.keyboard.press("Tab");
+    await search.and(page.locator(":focus-visible")).waitFor();
+    await search.fill("Проверка поиска");
+    await options.locator("#series-customer-results-create").waitFor();
+    await search.fill("");
+    await page.keyboard.press("Tab");
+    await options.locator("#group-schedule-comment:focus").waitFor();
+    await page.keyboard.press("Tab");
+    const extension = options.locator("input[type=checkbox][name=allow_extension]");
+    await options.locator("[name=allow_extension]:focus-visible").waitFor();
+    await extension.press("Space");
+    assert(await extension.isChecked());
+    await extension.press("Space");
+    await checkLayout(width);
+    await page.locator("#group-start-1").focus();
+    await page.locator("#group-series-form .group-schedule-footer .work-primary").click();
+    await page.locator("#group-schedule-error:focus").waitFor();
+    assert(await page.locator("#group-schedule-error").evaluate(el =>
+      el.getBoundingClientRect().bottom <= el.closest("form").querySelector(".group-schedule-footer").getBoundingClientRect().top));
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
+    await page.locator("#group-create:focus").waitFor();
+    await card.locator(".schedule-list-title").press("Enter");
+    await page.locator("#group-series-tab-settings").press("Enter");
+    await page.locator("#schedule-edit-scope").waitFor();
+    assert.equal(await page.locator(".series-weekday input:visible:enabled").count(), 7);
+    await page.getByText("Занятий: 1", { exact: true }).waitFor();
+    await checkCloseButton(page.locator("#group-series-edit-dialog"));
+    await page.mouse.move(0, 0);
+    await checkSeriesWidths(width);
+    assert.equal(await page.locator("#group-start-1").inputValue(), "10:00");
+    assert.equal(await page.locator("#group-start-2").count(), 0);
+    await page.locator("#group-series-form").getByRole("button", { name: "Сохранить", exact: true }).waitFor();
+    const check = page.locator("[phx-click=check-schedule]");
+    await check.click();
+    await check.getByText("Конфликтов нет").waitFor();
+    await page.locator("#group-start-1").fill("12:00");
+    await check.getByText("Проверить расписание").waitFor();
+    await check.click();
+    await page.locator(".series-conflict", { hasText: "Исполнитель занят" }).waitFor();
+    await page.locator("#schedule-check-results:focus").waitFor();
+    assert(await page.locator(".series-conflict").evaluate(el =>
+      el.getBoundingClientRect().bottom <= el.closest("form").querySelector(".group-schedule-footer").getBoundingClientRect().top));
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Выйти без сохранения", exact: true }).click();
+    await page.locator("#group-series-tab-settings:focus").waitFor();
+    await page.locator(".schedule-date-link").last().press("Enter");
+    await page.locator("#schedule-edit-date").waitFor();
+    await checkCloseButton(page.locator("#schedule-session-drawer"));
+    await page.locator("#schedule-edit-date").press("Enter");
+    const editor = page.locator("#schedule-session-drawer.schedule-session-editor");
+    await editor.waitFor();
+    await checkCloseButton(editor);
+    assert.equal(await editor.locator("input[name=time]").inputValue(), "12:00");
+    assert(await editor.locator(".wide-editor-body").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.keyboard.press("Tab");
+    await editor.locator(":focus-visible").first().waitFor();
+    await editor.locator("input[name=end_time]").fill("11:45");
+    await editor.locator(".schedule-session-footer button").click();
+    await editor.locator("[role=alert]").first().waitFor();
+    await editor.locator("input[name=end_time]").fill("12:30");
+    await editor.locator(".schedule-session-footer button").click();
+    await page.getByText("Расписание занятия обновлено.").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#schedule-edit-date:focus").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".schedule-date-link:focus").waitFor();
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

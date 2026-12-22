@@ -3,7 +3,7 @@
   <% group_series = @data && Map.get(@data, :group_series) %>
   <% source_id = @params["source"] %>
   <% action_prefix = if @data && @data.kind == :personal, do: "personal", else: "group" %>
-  <% compact_edit? = @data && @data.kind == :personal && @params["schedule"] == "edit" && schedule_source && schedule_source.protected? %>
+  <% compact_edit? = @data && @data.kind == :personal && @params["schedule"] == "edit" && schedule_source && choose_date?(schedule_source) %>
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
@@ -51,18 +51,18 @@
           title={if compact_edit?, do: gettext("Серию нельзя изменить целиком"), else: schedule_title(@params["schedule"], @data.kind)}
           trigger={if source_id, do: "#{action_prefix}-#{@params["schedule"]}-#{source_id}", else: "group-create"}
           close_path={schedule_path(@data, %{"day" => @data.day})}>
-          <div :if={@params["schedule"] == "edit" && schedule_source.protected?} class="admin-stack">
+          <div :if={@params["schedule"] == "edit" && choose_date?(schedule_source)} class="admin-stack">
             <p class="work-hint">{if compact_edit? && schedule_source.protection == :series_protected,
               do: gettext("В серии есть прошедшие занятия, записи клиентов или история. Откройте нужное занятие, чтобы внести изменения."),
               else: protected_schedule_text(schedule_source.protection)}</p>
             <.personal_schedule_dates :if={compact_edit?} data={@data} source={schedule_source} dialog="edit" />
           </div>
-          <.live_component :if={@params["schedule"] != "edit" || !schedule_source.protected?}
+          <.live_component :if={@params["schedule"] != "edit" || !choose_date?(schedule_source)}
             module={RitmicaWeb.GroupsLive.ScheduleEditor}
             id={"groups-schedule-#{@data.org.id}-#{@data.branch.id}-#{@params["schedule"]}-#{source_id}"}
             actor={@actor} work_token={@work_token} org={@data.org} branch={@data.branch}
             day={if schedule_source, do: @data.today, else: Enum.max([@data.day, @data.today], Date)}
-            params={@params} action={@params["schedule"]} source={schedule_source} kind={@data.kind}
+            params={@params} action={@params["schedule"]} source={if @params["schedule"] == "edit", do: edit_source(schedule_source), else: schedule_source} kind={@data.kind}
             close_path={schedule_path(@data, %{"day" => @data.day})} />
           <RitmicaWeb.Disclosure.section :if={@data.kind == :personal && @params["schedule"] == "edit" && !compact_edit?} class="schedule-editor-dates"
             open={@params["show_dates"] == "1"}>
@@ -170,15 +170,30 @@
           <% close = schedule_path(@data, %{"day" => @data.day}) %>
           <% summary_path = series_path(@data, series.id, Map.take(@params, ["series_filter"])) %>
           <% focus_session = if section == "dates", do: id(@params["focus_session"]) %>
-          <RitmicaWeb.AdminFields.create_dialog :if={section == "settings"} id="group-series-edit-dialog"
-            size={:wide} title={schedule_title("edit", @data.kind)} modal_class="schedule-editor-modal"
-            trigger={"group-series-tab-settings"} fallback_trigger={series_trigger(@data, series.id)} close_path={summary_path}>
-            <.live_component module={RitmicaWeb.GroupsLive.ScheduleEditor}
-              id={"group-series-editor-#{series.id}"} actor={@actor} work_token={@work_token}
+          <% choose_date? = choose_date?(details) %>
+          <% append? = section == "add" && pro_schedule?(@data.org) %>
+          <% editing? = section == "settings" || append? %>
+          <RitmicaWeb.AdminFields.create_dialog :if={editing?} id="group-series-edit-dialog"
+            size={if choose_date?, do: :large, else: :wide}
+            title={cond do
+              choose_date? -> gettext("Выберите занятие для изменения")
+              append? || details.editable_ids == [] -> gettext("Добавить даты")
+              true -> schedule_title("edit", @data.kind)
+            end}
+            modal_class={unless choose_date?, do: "schedule-editor-modal"}
+            initial_focus={unless choose_date?, do: "group-period-start"}
+            trigger={"group-series-tab-#{section}"} fallback_trigger={series_trigger(@data, series.id)} close_path={summary_path}>
+            <div :if={choose_date?} class="admin-stack">
+              <p class="work-hint">{protected_schedule_text(details.protection)}</p>
+              <SeriesDates.list params={@params} data={@data} details={details} drawer_base={summary_path}
+                section_params={%{"series_section" => "settings"}} filter={@params["series_filter"]} />
+            </div>
+            <.live_component :if={!choose_date?} module={RitmicaWeb.GroupsLive.ScheduleEditor}
+              id={"group-series-editor-#{series.id}-#{section}"} actor={@actor} work_token={@work_token}
               org={@data.org} branch={@data.branch} day={@data.today} params={@params}
-              action="edit" source={details} kind={@data.kind} close_path={summary_path} />
+              action="edit" source={edit_source(if append?, do: %{details | editable_ids: []}, else: details)} kind={@data.kind} close_path={summary_path} />
           </RitmicaWeb.AdminFields.create_dialog>
-          <RitmicaWeb.WorkplaceControls.dialog :if={section != "settings"} id="group-schedule-dialog" phx-hook="GroupSheet"
+          <RitmicaWeb.WorkplaceControls.dialog :if={!editing?} id="group-schedule-dialog" phx-hook="GroupSheet"
             class="work-sheet schedule-record-drawer schedule-series-drawer" aria-labelledby="schedule-series-title"
             data-return-focus={series_trigger(@data, series.id)} data-return-focus-fallback="group-title"
             data-initial-focus={if focus_session, do: "group-session-#{focus_session}"}>
@@ -207,7 +222,7 @@
                 <nav class="schedule-drawer-actions" aria-label={gettext("Действия с расписанием")}>
                   <.link :for={{key, label} <- actions} id={"group-series-tab-#{key}"}
                     patch={series_section_path(@data, series.id, @params, key)}
-                    class="work-button work-outline" aria-current={if section == key, do: "page"}>{label}</.link>
+                    class={["work-button", if(key == "settings", do: "work-primary", else: "work-outline")]} aria-current={if section == key, do: "page"}>{label}</.link>
                 </nav>
               </:actions>
               <:tab :for={{key, label} <- tabs} key={key} count={if key == "dates", do: length(details.dates)}
@@ -234,10 +249,8 @@
                     <.live_component module={TrainerReplacement} id={"group-replacement-#{series.id}-#{@revision}"}
                       revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
                   <% _ -> %>
-                    <p :if={details.protected? && can_schedule?(@data.org, @data.kind)} class="work-hint schedule-series-hint">
-                      {if details.protection == :series_public_booking_protected,
-                        do: protected_schedule_text(details.protection),
-                        else: gettext("Изменения доступны для отдельных занятий. В расписании есть прошедшие даты или записи клиентов.")}
+                    <p :if={choose_date? && can_schedule?(@data.org, @data.kind)} class="work-hint schedule-series-hint">
+                      {protected_schedule_text(details.protection)}
                     </p>
                     <SeriesDates.list params={@params} data={@data} details={details} focus_session={focus_session}
                       filter={@params["series_filter"]} drawer_base={summary_path} />

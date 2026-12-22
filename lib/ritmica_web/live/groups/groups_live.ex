@@ -15,6 +15,9 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   defp series_sections(data, series, editor) do
+    append_only? = series.details.editable_ids == [] && !choose_date?(series.details)
+    edit_label = if append_only?, do: gettext("Добавить даты"), else: gettext("Изменить серию")
+
     [{"dates", gettext("Занятия")}] ++
       if(Ritmica.Permissions.available?(data.org, :notes),
         do: [{"notes", gettext("Заметки")}],
@@ -24,8 +27,8 @@ defmodule RitmicaWeb.GroupsLive do
         do: [{"history", gettext("История изменений")}],
         else: []
       ) ++
-      if(can_schedule?(data.org, data.kind) && !series.details.protected?,
-        do: [{"settings", gettext("Редактировать")}],
+      if(can_schedule?(data.org, data.kind),
+        do: [{"settings", edit_label}],
         else: []
       ) ++
       if(
@@ -34,7 +37,13 @@ defmodule RitmicaWeb.GroupsLive do
         do: [{"spaces", gettext("Изменить пространства")}],
         else: []
       ) ++
-      if(data.kind == :group && editor, do: [{"add", gettext("Добавить даты")}], else: []) ++
+      if(
+        (can_schedule?(data.org, data.kind) && !append_only? &&
+           series.details.protection != :series_public_booking_protected) ||
+          (data.kind == :group && editor && !pro_schedule?(data.org)),
+        do: [{"add", gettext("Добавить даты")}],
+        else: []
+      ) ++
       if(
         data.kind == :group && editor &&
           Enum.any?(series.details.dates, &Workspace.upcoming?(&1.session)),
@@ -56,6 +65,27 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   defp series_trigger(data, id), do: "#{data.kind}-series-open-#{id}"
+
+  defp choose_date?(%{editable_ids: [], protection: :series_public_booking_protected}), do: true
+  defp choose_date?(_), do: false
+
+  defp edit_source(%{editable_ids: ids} = details) when is_list(ids) do
+    selected = MapSet.new(ids)
+    {dates, kept} = Enum.split_with(details.dates, &MapSet.member?(selected, &1.session.id))
+
+    %{details | dates: dates, breaks: []}
+    |> Map.put(:kept_count, length(kept))
+    |> Map.put(:kept_times, Enum.map(kept, & &1.session.starts_at))
+    |> Map.put(:template, if(dates == [], do: series_template(details)))
+  end
+
+  defp edit_source(details), do: details
+
+  defp series_template(details) do
+    regular = MapSet.new(details.regular_ids)
+    newest = Enum.reverse(details.dates)
+    Enum.find(newest, List.first(newest), &MapSet.member?(regular, &1.session.id))
+  end
 
   defp series_summary(details, branch) do
     rows = details.dates

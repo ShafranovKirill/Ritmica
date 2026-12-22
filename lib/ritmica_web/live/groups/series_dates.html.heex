@@ -1,7 +1,7 @@
 <section class="schedule-dates" aria-label={gettext("Занятия")}>
   <nav :if={@details.dates != []} class="schedule-date-filters" aria-label={gettext("Фильтр занятий")}>
     <.link :for={{key, label} <- [{"all", gettext("Все")}, {"upcoming", gettext("Предстоящие")}, {"available", gettext("Есть места")}]}
-      patch={filter_path(@data, @details.series.id, key)} replace class="work-button work-outline"
+      patch={filter_path(@data, @details.series.id, @section_params, key)} replace class="work-button work-outline"
       aria-current={if @filter == key, do: "page"}>{label}</.link>
   </nav>
   <p :if={@dates == []} class="work-hint">{if @filter == "all", do: gettext("Занятий пока нет."), else: gettext("По этому фильтру занятий нет.")}</p>

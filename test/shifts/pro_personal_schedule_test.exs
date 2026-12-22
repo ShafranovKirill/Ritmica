@@ -154,17 +154,9 @@ defmodule Ritmica.ProPersonalScheduleTest do
              "Создать персональное расписание"
            )
 
-    row =
-      case Date.day_of_week(s.day) do
-        1 ->
-          "1"
-
-        weekday ->
-          render_click(element(personal, "button[phx-click=remove-row][phx-value-row='1']"))
-          render_click(element(personal, "button[phx-click=week][phx-value-day='#{weekday}']"))
-          render_click(element(personal, "button[phx-click=add-row]"))
-          "2"
-      end
+    row = "1"
+    assert has_element?(personal, "#group-schedule-options .schedule-editor-people")
+    refute has_element?(personal, "[phx-click=add-row]")
 
     assert {:error, :invalid_requests} =
              Groups.create(
@@ -767,6 +759,9 @@ defmodule Ritmica.ProPersonalScheduleTest do
     {:ok, copy, _} = live(conn, copy_path)
     assert has_element?(copy, "#group-series-form button[phx-click=customer-remove]")
     assert has_element?(copy, "#group-series-form li", s.customer.name)
+    render_click(element(copy, "[phx-click=check-schedule]"))
+    assert has_element?(copy, ".series-conflict", "У клиента уже есть запись")
+    assert has_element?(copy, ".series-conflict", "Исполнитель занят")
 
     assert {:ok, [%{series: %{id: ^id}}]} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
@@ -824,7 +819,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert {:ok, [created, original]} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{}, :personal)
 
-    assert Enum.map(created.guests, & &1.customer_id) == [s.customer.id, s.customer.id]
+    assert Enum.map(created.guests, & &1.customer_id) == [s.customer.id]
     assert [%{id: booking}, _] = original.guests
 
     assert {:ok, [_]} =
@@ -866,6 +861,31 @@ defmodule Ritmica.ProPersonalScheduleTest do
     refute has_element?(closed, "#new-booking-sheet")
   end
 
+  test "a fully booked personal series can be extended without copying the client", %{
+    s: s,
+    p: p,
+    base: base
+  } do
+    id = legacy_personal_series(s, series_attrs(s, p))
+    read = fn -> Groups.series(s.owner.id, s.org.id, s.branch.id, id, :personal) end
+    {:ok, %{dates: [%{session: slot}]}} = read.()
+
+    assert {:ok, [_]} =
+             Bookings.book(s.owner.id, s.org.id, "booked-personal", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: slot.id}
+             ])
+
+    conn = staff_conn(s.owner, "extend-personal@example.test")
+    {:ok, view, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
+    render_click(element(view, "#personal-edit-#{id}"))
+    assert has_element?(view, ".series-editor-heading h2", "Добавить даты")
+    assert has_element?(view, ~s(#group-period-start[value="#{Date.add(s.day, 7)}"]))
+    render_submit(element(view, "#group-series-form"), %{})
+    assert render(view) =~ "Расписание обновлено."
+    assert {:ok, %{dates: [%{session: ^slot, seats: 1}, %{session: added, seats: 0}]}} = read.()
+    assert added.starts_at == moment(s, ~T[10:00:00], Date.add(s.day, 7))
+  end
+
   test "personal table rows keep editing and access to individual lessons in the list",
        %{s: s, p: p, base: base} do
     assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:payments])
@@ -886,6 +906,13 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(view, schedule_row, "Осталось 1 из 1")
     assert has_element?(view, schedule_row, "10:00–10:45")
     assert has_element?(view, schedule_row, "Свободно")
+    refute has_element?(view, "#personal-history-#{id}")
+
+    assert has_element?(
+             view,
+             "#personal-dates-#{id} + #personal-edit-#{id} + #personal-copy-#{id} + #personal-delete-#{id}"
+           )
+
     assert has_element?(view, "#{schedule_row} #personal-edit-#{id}.table-action[title] svg")
     assert has_element?(view, "#{schedule_row} .schedule-staff[data-label=Исполнитель]", p.name)
     assert has_element?(view, schedule_row, "Кабинет")
@@ -983,6 +1010,11 @@ defmodule Ritmica.ProPersonalScheduleTest do
            )
 
     assert has_element?(list, "#schedule-session-back", "К расписанию")
+    assert has_element?(list, "#schedule-edit-date", "Изменить занятие")
+    render_click(element(list, "#schedule-edit-date"))
+    assert has_element?(list, ~s(#schedule-session-drawer input[name=time][value="11:00"]))
+    render_click(element(list, "#schedule-session-drawer [data-group-close]"))
+    assert has_element?(list, "#schedule-edit-date")
     refute has_element?(list, "#group-schedule-dialog")
     render_click(element(list, "#schedule-session-drawer [aria-label='Закрыть занятие']"))
     assert has_element?(list, "#group-schedule-dialog #group-session-#{slot.id}")
@@ -1096,9 +1128,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
   end
 
   defp select_client(view, customer) do
-    unless has_element?(view, "#series-customer-query") do
-      render_click(element(view, "#group-series-form button[phx-click=customer-search]"))
-    end
+    assert has_element?(view, "#group-schedule-options #series-customer-query")
 
     view
     |> form("#group-series-form", %{"customer_query" => customer.name})
