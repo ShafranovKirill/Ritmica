@@ -7,6 +7,112 @@ defmodule Ritmica.OrganizationMigratorTest do
 
   alias Ritmica.{OrganizationMigrator, Organizations, Repo}
 
+  alias Ritmica.Scheduling.Projection
+  alias Ritmica.SchedulingFixtures, as: Fixtures
+
+  @tag :database
+  test "additive availability storage keeps v25 routes and isolates legacy publication", %{
+    migrations: migrations
+  } do
+    Ecto.Migrator.run(Repo, migrations, :up,
+      to: 20_261_220_000_100,
+      log: false,
+      log_migrations_sql: false
+    )
+
+    old = seed_day(Fixtures.provisioned_studio("old-calendar"))
+    shared = seed_day(Fixtures.studio("public-calendar"))
+    Ecto.Migrator.run(Repo, migrations, :up, all: true, log: false, log_migrations_sql: false)
+    for _ <- 1..2, do: assert({:ok, _} = OrganizationMigrator.run())
+    fresh = seed_day(Fixtures.provisioned_studio("fresh-calendar"))
+    assert old.id == fresh.id
+
+    for row <- [shared, old, fresh] do
+      %{studio: studio, prefix: prefix, id: id} = row
+      org = studio.org.id
+
+      if prefix != "public",
+        do:
+          assert(
+            [[25]] ==
+              Repo.query!(
+                "SELECT schema_version FROM platform.organization_routes WHERE organization_id=$1",
+                [org]
+              ).rows
+          )
+
+      assert {:ok, [_]} = Organizations.list_branches(studio.owner.id, org)
+      table = prefix <> ".availability_days"
+
+      assert [[nil, nil]] =
+               Repo.query!("SELECT built_revision,free FROM #{table} WHERE id=$1", [id]).rows
+
+      assert :ok =
+               Projection.perform(%Oban.Job{
+                 args: %{"version" => 1, "id" => id, "revision" => 1, "organization_id" => org}
+               })
+
+      assert [[1, nil, nil]] =
+               Repo.query!(
+                 "SELECT projected_revision,built_revision,free FROM #{table} WHERE id=$1",
+                 [id]
+               ).rows
+
+      Repo.query!(
+        "UPDATE #{table} SET generation=coalesce(generation,gen_random_uuid()) WHERE id=$1",
+        [id]
+      )
+
+      Repo.query!(
+        "UPDATE #{table} SET built_generation=generation,built_revision=revision,format_version=2,
+        company_generation=gen_random_uuid(),branch_generation=gen_random_uuid(),rule_generation=gen_random_uuid(),
+        company_revision=1,branch_revision=1,rule_revision=1,working='{}',breaks='{}',free='{}',built_at=now() WHERE id=$1",
+        [id]
+      )
+
+      assert :ok = Projection.publish(id, 1, [{60, 120}], prefix: prefix)
+
+      assert [[[], 1, true, 1]] =
+               Repo.query!(
+                 "SELECT free,built_revision,generation=built_generation,cardinality(intervals) FROM #{table} WHERE id=$1",
+                 [id]
+               ).rows
+
+      assert [] ==
+               Repo.query!("SELECT free FROM #{table} WHERE day=$1", [Date.add(studio.day, 1)]).rows
+
+      scopes = prefix <> ".availability_scopes"
+
+      assert %{num_rows: 1} =
+               Repo.query!(
+                 "INSERT INTO #{scopes} (organization_id,first_day,last_day,next_day,pending_since) VALUES ($1,current_date,current_date+6,current_date,now())",
+                 [org]
+               )
+
+      assert %{num_rows: 0} =
+               Repo.query!(
+                 "INSERT INTO #{scopes} (organization_id) VALUES ($1) ON CONFLICT DO NOTHING",
+                 [org]
+               )
+
+      assert {:error, %Postgrex.Error{postgres: %{code: :check_violation}}} =
+               Repo.query("UPDATE #{scopes} SET next_day=last_day+1")
+    end
+  end
+
+  defp seed_day(studio) do
+    person = Fixtures.performer(studio)
+    prefix = Ecto.get_meta(studio.branch, :prefix) || "public"
+
+    [[id]] =
+      Repo.query!(
+        "INSERT INTO #{prefix}.availability_days (organization_id,branch_id,performer_id,day) VALUES ($1,$2,$3,$4) RETURNING id",
+        [studio.org.id, studio.branch.id, person.id, studio.day]
+      ).rows
+
+    %{studio: studio, prefix: prefix, id: id}
+  end
+
   @tag :database
   test "v25 refuses existing phone collisions without losing either customer and can retry",
        %{migrations: migrations} do

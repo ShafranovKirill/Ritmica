@@ -85,6 +85,51 @@
         "id"
       ],
       "parent_table": "public.organizations",
+      "table": "org_1.availability_scopes"
+    },
+    {
+      "cardinality": "zero_or_more",
+      "columns": [
+        "organization_id",
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (organization_id, branch_id) REFERENCES org_1.branches(organization_id, id)",
+      "parent_cardinality": "zero_or_one",
+      "parent_columns": [
+        "organization_id",
+        "id"
+      ],
+      "parent_table": "org_1.branches",
+      "table": "org_1.availability_scopes"
+    },
+    {
+      "cardinality": "zero_or_one",
+      "columns": [
+        "performer_id",
+        "organization_id",
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (performer_id, organization_id, branch_id) REFERENCES org_1.performer_branches(performer_id, organization_id, branch_id)",
+      "parent_cardinality": "zero_or_one",
+      "parent_columns": [
+        "performer_id",
+        "organization_id",
+        "branch_id"
+      ],
+      "parent_table": "org_1.performer_branches",
+      "table": "org_1.availability_scopes"
+    },
+    {
+      "cardinality": "zero_or_more",
+      "columns": [
+        "organization_id"
+      ],
+      "def": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+      "parent_cardinality": "exactly_one",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_table": "public.organizations",
       "table": "org_1.benefit_types"
     },
     {
@@ -3772,6 +3817,51 @@
       ],
       "parent_table": "public.performer_branches",
       "table": "public.availability_days"
+    },
+    {
+      "cardinality": "zero_or_more",
+      "columns": [
+        "organization_id"
+      ],
+      "def": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+      "parent_cardinality": "exactly_one",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_table": "public.organizations",
+      "table": "public.availability_scopes"
+    },
+    {
+      "cardinality": "zero_or_more",
+      "columns": [
+        "organization_id",
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (organization_id, branch_id) REFERENCES branches(organization_id, id)",
+      "parent_cardinality": "zero_or_one",
+      "parent_columns": [
+        "organization_id",
+        "id"
+      ],
+      "parent_table": "public.branches",
+      "table": "public.availability_scopes"
+    },
+    {
+      "cardinality": "zero_or_one",
+      "columns": [
+        "performer_id",
+        "organization_id",
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (performer_id, organization_id, branch_id) REFERENCES performer_branches(performer_id, organization_id, branch_id)",
+      "parent_cardinality": "zero_or_one",
+      "parent_columns": [
+        "performer_id",
+        "organization_id",
+        "branch_id"
+      ],
+      "parent_table": "public.performer_branches",
+      "table": "public.availability_scopes"
     },
     {
       "cardinality": "zero_or_more",
@@ -8196,9 +8286,130 @@
           "name": "intervals",
           "nullable": true,
           "type": "jsonb[]"
+        },
+        {
+          "default": "gen_random_uuid()",
+          "name": "generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "built_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "built_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "format_version",
+          "nullable": true,
+          "type": "integer"
+        },
+        {
+          "name": "company_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "branch_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "rule_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "company_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "branch_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "rule_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "working",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "breaks",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "free",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "built_at",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "pending_since",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "claim",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "claim_until",
+          "nullable": true,
+          "type": "timestamp with time zone"
         }
       ],
       "constraints": [
+        {
+          "columns": [
+            "built_generation",
+            "built_revision",
+            "format_version",
+            "company_revision",
+            "branch_revision",
+            "rule_revision",
+            "company_generation",
+            "branch_generation",
+            "rule_generation",
+            "working",
+            "breaks",
+            "free",
+            "built_at",
+            "generation"
+          ],
+          "def": "CHECK (((num_nonnulls(built_generation, built_revision, format_version, company_revision, branch_revision, rule_revision, company_generation, branch_generation, rule_generation, working, breaks, free, built_at) = ANY (ARRAY[0, 13])) AND (built_revision > 0) AND (format_version > 0) AND (company_revision > 0) AND (branch_revision > 0) AND (rule_revision > 0) AND ((built_generation IS NULL) OR (generation IS NOT NULL))))",
+          "name": "availability_build",
+          "referenced_table": "",
+          "table": "org_1.availability_days",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "claim",
+            "claim_until",
+            "pending_since"
+          ],
+          "def": "CHECK ((((claim IS NULL) = (claim_until IS NULL)) AND ((claim IS NULL) OR (pending_since IS NOT NULL))))",
+          "name": "availability_claim",
+          "referenced_table": "",
+          "table": "org_1.availability_days",
+          "type": "CHECK"
+        },
         {
           "columns": [
             "performer_id",
@@ -8266,9 +8477,243 @@
           "def": "CREATE UNIQUE INDEX availability_days_pkey ON org_1.availability_days USING btree (id)",
           "name": "availability_days_pkey",
           "table": "org_1.availability_days"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "pending_since",
+            "id"
+          ],
+          "def": "CREATE INDEX availability_pending ON org_1.availability_days USING btree (organization_id, pending_since, id) WHERE (pending_since IS NOT NULL)",
+          "name": "availability_pending",
+          "table": "org_1.availability_days"
         }
       ],
       "name": "org_1.availability_days",
+      "triggers": [],
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "name": "id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "organization_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "branch_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "performer_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "default": "1",
+          "name": "revision",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "default": "gen_random_uuid()",
+          "name": "generation",
+          "nullable": false,
+          "type": "uuid"
+        },
+        {
+          "name": "first_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "last_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "next_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "pending_since",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "claim",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "claim_until",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "columns": [
+            "performer_id",
+            "branch_id"
+          ],
+          "def": "CHECK (((performer_id IS NULL) OR (branch_id IS NOT NULL)))",
+          "name": "availability_scopes_check",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "first_day",
+            "last_day",
+            "next_day",
+            "pending_since"
+          ],
+          "def": "CHECK (((num_nonnulls(first_day, last_day, next_day, pending_since) = ANY (ARRAY[0, 4])) AND ((next_day >= first_day) AND (next_day <= last_day)) AND isfinite(first_day) AND isfinite(last_day)))",
+          "name": "availability_scopes_check1",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "claim",
+            "claim_until",
+            "pending_since"
+          ],
+          "def": "CHECK ((((claim IS NULL) = (claim_until IS NULL)) AND ((claim IS NULL) OR (pending_since IS NOT NULL))))",
+          "name": "availability_scopes_check2",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (organization_id, branch_id) REFERENCES org_1.branches(organization_id, id)",
+          "name": "availability_scopes_organization_id_branch_id_fkey",
+          "referenced_columns": [
+            "organization_id",
+            "id"
+          ],
+          "referenced_table": "org_1.branches",
+          "table": "org_1.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id",
+            "performer_id"
+          ],
+          "def": "UNIQUE NULLS NOT DISTINCT (organization_id, branch_id, performer_id)",
+          "name": "availability_scopes_organization_id_branch_id_performer_id_key",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "UNIQUE"
+        },
+        {
+          "columns": [
+            "organization_id"
+          ],
+          "def": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+          "name": "availability_scopes_organization_id_fkey",
+          "referenced_columns": [
+            "id"
+          ],
+          "referenced_table": "public.organizations",
+          "table": "org_1.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "performer_id",
+            "organization_id",
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (performer_id, organization_id, branch_id) REFERENCES org_1.performer_branches(performer_id, organization_id, branch_id)",
+          "name": "availability_scopes_performer_id_organization_id_branch_id_fkey",
+          "referenced_columns": [
+            "performer_id",
+            "organization_id",
+            "branch_id"
+          ],
+          "referenced_table": "org_1.performer_branches",
+          "table": "org_1.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "availability_scopes_pkey",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "revision"
+          ],
+          "def": "CHECK ((revision > 0))",
+          "name": "availability_scopes_revision_check",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "organization_id"
+          ],
+          "def": "CHECK ((organization_id = 1))",
+          "name": "studio_owner",
+          "referenced_table": "",
+          "table": "org_1.availability_scopes",
+          "type": "CHECK"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "organization_id",
+            "pending_since",
+            "id"
+          ],
+          "def": "CREATE INDEX availability_scope_pending ON org_1.availability_scopes USING btree (organization_id, pending_since, id) WHERE (pending_since IS NOT NULL)",
+          "name": "availability_scope_pending",
+          "table": "org_1.availability_scopes"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id",
+            "performer_id"
+          ],
+          "def": "CREATE UNIQUE INDEX availability_scopes_organization_id_branch_id_performer_id_key ON org_1.availability_scopes USING btree (organization_id, branch_id, performer_id) NULLS NOT DISTINCT",
+          "name": "availability_scopes_organization_id_branch_id_performer_id_key",
+          "table": "org_1.availability_scopes"
+        },
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX availability_scopes_pkey ON org_1.availability_scopes USING btree (id)",
+          "name": "availability_scopes_pkey",
+          "table": "org_1.availability_scopes"
+        }
+      ],
+      "name": "org_1.availability_scopes",
       "triggers": [],
       "type": "BASE TABLE"
     },
@@ -23318,6 +23763,10 @@
           "name": "enforce_one_active_payment_store"
         },
         {
+          "def": "CREATE TRIGGER ensure_availability_storage AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 25)) EXECUTE FUNCTION platform.ensure_availability_storage()",
+          "name": "ensure_availability_storage"
+        },
+        {
           "def": "CREATE CONSTRAINT TRIGGER require_permanent_address AFTER INSERT OR UPDATE OF source ON platform.organization_routes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.require_permanent_address()",
           "name": "require_permanent_address"
         },
@@ -24079,9 +24528,130 @@
           "name": "intervals",
           "nullable": true,
           "type": "jsonb[]"
+        },
+        {
+          "default": "gen_random_uuid()",
+          "name": "generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "built_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "built_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "format_version",
+          "nullable": true,
+          "type": "integer"
+        },
+        {
+          "name": "company_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "branch_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "rule_generation",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "company_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "branch_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "rule_revision",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "working",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "breaks",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "free",
+          "nullable": true,
+          "type": "jsonb[]"
+        },
+        {
+          "name": "built_at",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "pending_since",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "claim",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "claim_until",
+          "nullable": true,
+          "type": "timestamp with time zone"
         }
       ],
       "constraints": [
+        {
+          "columns": [
+            "built_generation",
+            "built_revision",
+            "format_version",
+            "company_revision",
+            "branch_revision",
+            "rule_revision",
+            "company_generation",
+            "branch_generation",
+            "rule_generation",
+            "working",
+            "breaks",
+            "free",
+            "built_at",
+            "generation"
+          ],
+          "def": "CHECK (((num_nonnulls(built_generation, built_revision, format_version, company_revision, branch_revision, rule_revision, company_generation, branch_generation, rule_generation, working, breaks, free, built_at) = ANY (ARRAY[0, 13])) AND (built_revision > 0) AND (format_version > 0) AND (company_revision > 0) AND (branch_revision > 0) AND (rule_revision > 0) AND ((built_generation IS NULL) OR (generation IS NOT NULL))))",
+          "name": "availability_build",
+          "referenced_table": "",
+          "table": "public.availability_days",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "claim",
+            "claim_until",
+            "pending_since"
+          ],
+          "def": "CHECK ((((claim IS NULL) = (claim_until IS NULL)) AND ((claim IS NULL) OR (pending_since IS NOT NULL))))",
+          "name": "availability_claim",
+          "referenced_table": "",
+          "table": "public.availability_days",
+          "type": "CHECK"
+        },
         {
           "columns": [
             "performer_id",
@@ -24139,9 +24709,233 @@
           "def": "CREATE UNIQUE INDEX availability_days_pkey ON public.availability_days USING btree (id)",
           "name": "availability_days_pkey",
           "table": "public.availability_days"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "pending_since",
+            "id"
+          ],
+          "def": "CREATE INDEX availability_pending ON public.availability_days USING btree (organization_id, pending_since, id) WHERE (pending_since IS NOT NULL)",
+          "name": "availability_pending",
+          "table": "public.availability_days"
         }
       ],
       "name": "public.availability_days",
+      "triggers": [],
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "name": "id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "organization_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "branch_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "performer_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "default": "1",
+          "name": "revision",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "default": "gen_random_uuid()",
+          "name": "generation",
+          "nullable": false,
+          "type": "uuid"
+        },
+        {
+          "name": "first_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "last_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "next_day",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "name": "pending_since",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "claim",
+          "nullable": true,
+          "type": "uuid"
+        },
+        {
+          "name": "claim_until",
+          "nullable": true,
+          "type": "timestamp with time zone"
+        }
+      ],
+      "constraints": [
+        {
+          "columns": [
+            "performer_id",
+            "branch_id"
+          ],
+          "def": "CHECK (((performer_id IS NULL) OR (branch_id IS NOT NULL)))",
+          "name": "availability_scopes_check",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "first_day",
+            "last_day",
+            "next_day",
+            "pending_since"
+          ],
+          "def": "CHECK (((num_nonnulls(first_day, last_day, next_day, pending_since) = ANY (ARRAY[0, 4])) AND ((next_day >= first_day) AND (next_day <= last_day)) AND isfinite(first_day) AND isfinite(last_day)))",
+          "name": "availability_scopes_check1",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "claim",
+            "claim_until",
+            "pending_since"
+          ],
+          "def": "CHECK ((((claim IS NULL) = (claim_until IS NULL)) AND ((claim IS NULL) OR (pending_since IS NOT NULL))))",
+          "name": "availability_scopes_check2",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "CHECK"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (organization_id, branch_id) REFERENCES branches(organization_id, id)",
+          "name": "availability_scopes_organization_id_branch_id_fkey",
+          "referenced_columns": [
+            "organization_id",
+            "id"
+          ],
+          "referenced_table": "public.branches",
+          "table": "public.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id",
+            "performer_id"
+          ],
+          "def": "UNIQUE NULLS NOT DISTINCT (organization_id, branch_id, performer_id)",
+          "name": "availability_scopes_organization_id_branch_id_performer_id_key",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "UNIQUE"
+        },
+        {
+          "columns": [
+            "organization_id"
+          ],
+          "def": "FOREIGN KEY (organization_id) REFERENCES organizations(id)",
+          "name": "availability_scopes_organization_id_fkey",
+          "referenced_columns": [
+            "id"
+          ],
+          "referenced_table": "public.organizations",
+          "table": "public.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "performer_id",
+            "organization_id",
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (performer_id, organization_id, branch_id) REFERENCES performer_branches(performer_id, organization_id, branch_id)",
+          "name": "availability_scopes_performer_id_organization_id_branch_id_fkey",
+          "referenced_columns": [
+            "performer_id",
+            "organization_id",
+            "branch_id"
+          ],
+          "referenced_table": "public.performer_branches",
+          "table": "public.availability_scopes",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "availability_scopes_pkey",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "revision"
+          ],
+          "def": "CHECK ((revision > 0))",
+          "name": "availability_scopes_revision_check",
+          "referenced_table": "",
+          "table": "public.availability_scopes",
+          "type": "CHECK"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "organization_id",
+            "pending_since",
+            "id"
+          ],
+          "def": "CREATE INDEX availability_scope_pending ON public.availability_scopes USING btree (organization_id, pending_since, id) WHERE (pending_since IS NOT NULL)",
+          "name": "availability_scope_pending",
+          "table": "public.availability_scopes"
+        },
+        {
+          "columns": [
+            "organization_id",
+            "branch_id",
+            "performer_id"
+          ],
+          "def": "CREATE UNIQUE INDEX availability_scopes_organization_id_branch_id_performer_id_key ON public.availability_scopes USING btree (organization_id, branch_id, performer_id) NULLS NOT DISTINCT",
+          "name": "availability_scopes_organization_id_branch_id_performer_id_key",
+          "table": "public.availability_scopes"
+        },
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX availability_scopes_pkey ON public.availability_scopes USING btree (id)",
+          "name": "availability_scopes_pkey",
+          "table": "public.availability_scopes"
+        }
+      ],
+      "name": "public.availability_scopes",
       "triggers": [],
       "type": "BASE TABLE"
     },

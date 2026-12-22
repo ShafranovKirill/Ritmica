@@ -11,3 +11,5 @@
 В ritmica_test проверь [создание новой компании](../test/foundation/organization_provisioning_test.exs), [обновление существующей и повтор миграции](../test/foundation/organization_migrator_test.exs), [совпадающие ID и фоновые задания](../test/foundation/organization_storage_test.exs). При изменении схемы проверь также чистую установку и переход с предыдущей версии на одноразовой базе. Демо для этого запрещено.
 
 В кабинете входы с явным контекстом находятся в [Access](../lib/ritmica/access.ex) — for_account, for_account_locked и for_account_in_block. Для доверенной компании используй OrganizationStorage.run/2. Даже две компании в public нельзя вкладывать в один контекст. [Матрица входов и проверка очистки](../development/modularity/07-report.md).
+
+Для [дневной проекции](../development/schedule-reads/08-report.md) номер маршрута v25 не подтверждает наличие расширения. Проверь полную синхронизацию OrganizationMigrator.run и таблицу availability_scopes в каждой схеме. Не используй projected_revision и intervals для готовности формата 2. Сохраняй тесты прежнего воркера и встречных переносов.

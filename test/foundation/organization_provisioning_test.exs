@@ -215,7 +215,8 @@ defmodule Ritmica.OrganizationProvisioningTest do
 
     assert {:ok, 1} = OrganizationSchemaFixture.create(legacy.org.id)
     target = OrganizationMigrator.target()
-    assert {:ok, ^target} = OrganizationMigrator.advance_history(legacy.org.id)
+    assert {:ok, %{errors: errors}} = OrganizationMigrator.run()
+    assert errors == %{}
     draft = draft(operator, "new-structure")
 
     assert {:ok, %{organization_id: org}} =
@@ -269,6 +270,12 @@ defmodule Ritmica.OrganizationProvisioningTest do
     assert {:ok, [%{name: "Main"}]} = Organizations.branches_for_operator(actor.id, org.id)
 
     prefix = OrganizationStorage.studio_prefix(org.id)
+
+    assert %{num_rows: 1} =
+             Repo.query!(
+               "INSERT INTO #{prefix}.availability_scopes (organization_id) VALUES ($1)",
+               [org.id]
+             )
 
     assert %{rows: [[true, false, false]]} =
              Repo.query!(

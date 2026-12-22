@@ -3,6 +3,7 @@ analytics_connections	studio	direct
 analytics_deliveries	studio	direct
 audit_events	split	optional:organization_id
 availability_days	studio	direct
+availability_scopes	studio	direct:availability
 benefit_types	studio	direct
 booking_attributions	studio	direct
 booking_categories	studio	direct

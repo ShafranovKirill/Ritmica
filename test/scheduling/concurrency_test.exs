@@ -678,6 +678,58 @@ defmodule Ritmica.SchedulingConcurrencyTest do
              end)
   end
 
+  test "opposite moves lock both locations, performers and registered days in stable order" do
+    s = setup_studio!("opposite-moves")
+
+    moves =
+      unboxed(fn ->
+        second = add_branch(s)
+        a = performer(s)
+        b = performer(s, "Other")
+
+        for p <- [b, a] do
+          offer(s, p, second)
+          shift(s, p)
+          shift(s, p, %{}, second)
+
+          for branch <- [second, s.branch] do
+            Repo.insert!(%Projection{
+              organization_id: s.org.id,
+              branch_id: branch.id,
+              performer_id: p.id,
+              day: s.day
+            })
+          end
+        end
+
+        for {from, p, to, q, time} <- [
+              {s.branch, a, second, b, ~T[10:00:00]},
+              {second, b, s.branch, a, ~T[14:00:00]}
+            ] do
+          request = %{selection(s, moment(s, time), p) | branch_id: from.id}
+
+          {:ok, [id]} =
+            Bookings.book(s.owner.id, s.org.id, "initial-#{p.id}", s.customer.id, [request])
+
+          booking = Repo.get!(Booking, id)
+          target = %{request | branch_id: to.id, performer_id: q.id}
+
+          fn ->
+            Bookings.staff_reschedule(
+              s.owner.id,
+              s.org.id,
+              "move-#{p.id}",
+              id,
+              booking.revision,
+              target
+            )
+          end
+        end
+      end)
+
+    assert [{:ok, [_]}, {:ok, [_]}] = race(moves)
+  end
+
   test "a move racing a temporary closure commits exactly one change" do
     s = setup_studio!("race-space-closure")
 

@@ -103,6 +103,7 @@ Reports public.report_boards
 Reports public.report_exports
 Reports public.report_nightly_facts
 Visits public.availability_days
+Visits public.availability_scopes
 Visits public.booking_categories
 Visits public.booking_commands
 Visits public.booking_events
