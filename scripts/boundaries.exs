@@ -4,6 +4,11 @@ policy = BoundaryPolicy.load()
 {modules, edges} = BoundaryTrace.collect()
 names = Enum.map(Map.keys(modules), &inspect/1)
 
+if path = System.get_env("RITMICA_BOUNDARY_SNAPSHOT") do
+  Code.require_file("boundaries/snapshot.exs", __DIR__)
+  BoundarySnapshot.write(path, policy, edges)
+end
+
 case BoundaryPolicy.check(policy, names, edges) ++ BoundaryPolicy.contracts() do
   [] -> :ok
   errors -> Mix.raise(Enum.join(Enum.sort(errors), "\n"))

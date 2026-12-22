@@ -8,6 +8,7 @@
 
 | Тема | Карточки и результаты | Основание |
 | --- | --- | --- |
+| Масштабирование Ritmica | [15 этапов и 42 задачи](schedule-reads/README.md) · [Аудит](reports/read-models/README.md) · [KYOP и Афина](research-notes/kyop-athena.md) | [Общее ТЗ на масштабирование и сопровождение](../docs/specs/schedule-reads-spec.md) |
 | Архитектура и единый интерфейс | [9 этапов и 39 задач](architecture/README.md) | [ТЗ](../docs/specs/architecture-spec.md) |
 | Модульность по Афине | [12 отчётов и вход в очередь](modularity/README.md) | [Карта модулей](../docs/modules/README.md) |
 | Elixir и Ecto | [3 этапа и 17 задач](../docs/specs/elixir-ecto-spec.md#порядок-выполнения) | [Аудит и замеры](reports/elixir-ecto/README.md) |

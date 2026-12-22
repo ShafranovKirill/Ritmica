@@ -56,6 +56,43 @@ defmodule Ritmica.Scheduling do
   defdelegate reschedule_availability(actor, org, branch_id, booking_id, day, performer),
     to: Ritmica.Scheduling.Availability
 
+  @type day_result :: %{
+          slots: [
+            %{
+              required(:performer_id) => pos_integer(),
+              required(:starts_at) => DateTime.t(),
+              optional(atom()) => term()
+            }
+          ],
+          sessions: [
+            %{
+              required(:session_id) => pos_integer(),
+              required(:remaining) => integer(),
+              optional(atom()) => term()
+            }
+          ]
+        }
+  @type public_error ::
+          :not_found | :block_disabled | :unsupported_organization_schema | :invalid_selection
+  @type day_reply :: {:ok, day_result()} | {:error, public_error()}
+  @type person_filter :: :any | pos_integer()
+
+  @doc """
+  Reads one location-local day in the public company scope, without reserving it.
+  The caller checks publication and form restrictions. Classic omits sessions.
+  Outside the booking horizon both lists are empty. A repeat reads current facts.
+  """
+  @spec public_availability(String.t(), pos_integer(), pos_integer(), Date.t()) :: day_reply()
+  @spec public_availability(String.t(), pos_integer(), pos_integer(), Date.t(), person_filter()) ::
+          day_reply()
+  @spec public_availability(
+          String.t(),
+          pos_integer(),
+          pos_integer(),
+          Date.t(),
+          person_filter(),
+          :public | :classic
+        ) :: day_reply()
   defdelegate public_availability(
                 slug,
                 branch_id,

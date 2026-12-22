@@ -1,5 +1,7 @@
 # Среды и сборка
 
+Для выпуска или возврата версии с дневными проекциями проверь [порядок переключения](../docs/operations/schedule-reads.md) и совместимость старых писателей и воркеров. Указанные средства управления вводятся поэтапно.
+
 - **Локальное демо.** Сначала проверь работающий экземпляр. Следуй [ограничениям запуска](../AGENTS.md) и [порядку запуска](../docs/operations/runbook.md#локальный-запуск). За запуск отвечает [demo.sh](../scripts/demo.sh). Только один экземпляр на 4000, постоянная ritmica_demo. После обновления проверь HTTP 200 на /health/ready.
 - **Редактор.** Из корня выполни `npm ci --prefix assets/workplace` при установке зависимостей и `npm --prefix assets/workplace run build:description`. Источник команды — [package.json](../assets/workplace/package.json). Сверь diff [производного файла](../priv/static/vendor/staff-description.js) с [исходником](../assets/workplace/staff-description.js). Ручные правки бандла запрещены. Проверь [экран](web.md).
 - **CI.** [backend.yml](../.github/workflows/backend.yml) управляет проверками и сборкой [Dockerfile](../Dockerfile) с Mix release. Локальная проверка сборки — `docker build -t ritmica:local .`. После mix deps.get --check-locked выполни `bash scripts/check_assets.sh` на Node 24.24.0. На Linux проверь образ командой `bash scripts/check_release.sh ritmica:local`. [Условия проверки](../docs/engineering/ci.md#проверка-кандидата).

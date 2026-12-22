@@ -76,6 +76,55 @@ defmodule Ritmica.IndividualBookingTest do
     assert Enum.all?(compact.categories, & &1.id)
   end
 
+  test "published day distinguishes omitted performer, explicit any, empty day and denial", c do
+    deploy(c, %{"excluded_any_by_branch" => %{to_string(c.s.branch.id) => [c.ira.id]}})
+    s = c.s
+    ref = {s.org.slug, {:slug, "scenarios"}, nil}
+
+    params = %{
+      "branch_id" => s.branch.id,
+      "service_id" => s.service.id,
+      "date" => Date.to_iso8601(s.day)
+    }
+
+    assert {:ok, %{slots: slots, sessions: []}} = Ritmica.PublicBooking.availability(ref, params)
+
+    assert Enum.sort(Enum.uniq(Enum.map(slots, & &1.performer_id))) ==
+             Enum.sort([c.anna.id, c.ira.id])
+
+    assert {:ok, %{slots: filtered}} =
+             Ritmica.PublicBooking.availability(ref, Map.put(params, "performer_id", "any"))
+
+    assert filtered == Enum.filter(slots, &(&1.performer_id == c.anna.id))
+
+    assert %{"slots" => json, "sessions" => []} =
+             read(c, service_id: s.service.id, performer_id: "any")
+
+    assert Enum.map(json, & &1["performer_id"]) == Enum.map(filtered, & &1.performer_id)
+
+    assert {:ok, %{slots: [], sessions: []}} =
+             Ritmica.PublicBooking.availability(ref, %{params | "date" => "2000-01-01"})
+
+    assert {:error, :invalid_selection} =
+             Ritmica.PublicBooking.availability(ref, %{params | "date" => "bad"})
+
+    assert {:error, :not_found} =
+             Ritmica.PublicBooking.availability(ref, %{params | "branch_id" => 999_999_999})
+
+    assert {:ok, %{slots: ^slots, sessions: []}} =
+             Ritmica.Scheduling.public_availability(
+               s.org.slug,
+               s.branch.id,
+               s.service.id,
+               s.day,
+               :any,
+               :public
+             )
+
+    assert {:error, :not_found} =
+             Ritmica.Scheduling.public_availability(s.org.slug, 999_999_999, s.service.id, s.day)
+  end
+
   test "time before service uses real starts, exact viable pairs and the final quoted terms", c do
     live =
       deploy(c, %{

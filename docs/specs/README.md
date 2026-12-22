@@ -12,6 +12,7 @@
 | Разделов кабинета, меню и переходов | [Навигация](workplace-navigation-spec.md) |
 | Залов и кабинетов внутри локации | [Пространства](branch-spaces-spec.md) |
 | Доступных для записи интервалов | [Окна в журнале](journal-windows-spec.md) |
+| Масштабирования, работы агентов, диагностики, журнала, записи Master и Pro, отчётов и файлов | [Общее ТЗ](schedule-reads-spec.md) · [Порядок работ](../../development/schedule-reads/README.md) · [Модули](../modules/schedule-reads.md) · [Замеры](../../development/reports/read-models/README.md) |
 | Настройки и публикации клиентской формы | [Конструктор записи](public-booking-builder-spec.md) |
 | Сценариев проверки админки | [План тестов](admin-test-spec.md) |
 

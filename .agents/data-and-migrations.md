@@ -1,5 +1,7 @@
 # Хранение и миграции
 
+При изменении источника проекции проверь [контракт хранения](../docs/engineering/schedule-projections.md#storage), владельца, совместимость схем и актуальность ранее рассчитанных дней. Сверь стадию внедрения по [очереди](../development/schedule-reads/README.md).
+
 При изменении схемы БД обнови [снимок tbls](../docs/engineering/database/README.md) командой `scripts/db_schema.sh`. Проверь изменения `schema.json` и выполни `scripts/db_schema.sh --check`. Сохраняй снимок вместе с миграцией.
 
 Для Repo, Ecto и фоновых заданий сверь [карту таблиц](../priv/organization_storage/tables.tsv) и [контракт хранения](../priv/organization_storage/README.md). Общие миграции находятся в [priv/repo/migrations](../priv/repo/migrations). Маршрут компании хранится в platform, аккаунты и очередь общие. Мигратор схем компании отвечает за версию локальных таблиц.

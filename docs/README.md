@@ -8,6 +8,8 @@
 | Разобраться в продукте и подключить бизнес | [Требования и границы продукта](product/README.md) | [Подключение компании](product/client-onboarding.md) |
 | Найти правила конкретного экрана или операции | [Указатель ТЗ](specs/README.md) | [Карточки и приёмка](../development/README.md) |
 | Выбрать модуль, найти владельца данных | [Карта модулей](modules/README.md) | [Схемы и изоляция компаний](engineering/organization-schemas.md) |
+| Найти требования к масштабированию и сопровождению | [Общее ТЗ](specs/schedule-reads-spec.md#stages) | [Очередь этапов](../development/schedule-reads/README.md#plan) · [Исследование](../development/research-notes/kyop-athena.md) |
+| Изменить журнал, свободное время или запись Master и Pro | [Единый дневной сценарий](specs/schedule-reads-spec.md#contracts) | [Модули](modules/schedule-reads.md) · [Что проверить при правке](engineering/schedule-checks.md#change-review) |
 | Настроить поставщика или разобрать ошибку API | [Справочники интеграций](integrations/README.md) | [Почта и каналы доставки](operations/README.md) |
 | Выбрать тесты и проверить сборку | [Инженерный справочник](engineering/README.md) | [Тесты административной части](specs/admin-test-spec.md) |
 | Обновить документы, переместить файл или разобрать старые материалы | [Правила документации](contributing.md) | [История решений](../development/archive/README.md) |

@@ -72,6 +72,49 @@ defmodule Ritmica.PublicBooking do
     end
   end
 
+  @type page_selector :: :default_path | :primary | {:id, pos_integer()} | {:slug, String.t()}
+  @type linked_page :: page_selector() | {:link, page_selector(), String.t()}
+  @type form_ref ::
+          String.t()
+          | {String.t(), String.t() | nil}
+          | {String.t(), linked_page() | {:branch, linked_page(), pos_integer()},
+             String.t() | nil}
+  @type week_result :: %{
+          today: Date.t(),
+          last_date: Date.t(),
+          week_start: Date.t(),
+          date: Date.t(),
+          days: [%{date: Date.t(), available: boolean(), selectable: boolean()}],
+          times: [%{starts_at: DateTime.t(), count: pos_integer()}]
+        }
+  @type group_result :: %{today: Date.t(), max_date: Date.t(), first: Date.t(), sessions: [map()]}
+  @type choices :: %{
+          form_version: pos_integer(),
+          options: [
+            %{
+              required(:service_id) => pos_integer(),
+              required(:performer_id) => pos_integer(),
+              optional(atom()) => term()
+            }
+          ]
+        }
+  @type availability_result ::
+          Scheduling.day_result()
+          | week_result()
+          | group_result()
+          | choices()
+          | %{optional(pos_integer()) => [DateTime.t()]}
+
+  @doc """
+  Reads a published form for its origin and pinned branch. With date, branch_id
+  and service_id, returns a local day. Explicit performer_id "any" applies
+  form exclusions that omission does not. Views week, groups, nearby, matches
+  and time have their own results. Only time and groups sign offers here.
+  This read neither books nor guarantees a repeatable snapshot across requests.
+  """
+  @spec availability(form_ref(), %{optional(String.t()) => String.t() | integer() | nil}) ::
+          {:ok, availability_result()}
+          | {:error, Scheduling.public_error() | :origin_forbidden}
   def availability(form, filters) when is_map(filters) do
     with {:ok, scoped} <- pin_requested_branch(form, filters),
          do: availability_in_form(form, scoped)

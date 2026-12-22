@@ -1,5 +1,7 @@
 # Проверка изменений
 
+Для изменений журнала и записи подбери [профильные проверки](../docs/engineering/schedule-checks.md#tests). Сравни стоимость до и после. Для доступности проверь общий результат Master и Pro при равных условиях и случай «любой специалист».
+
 Подбери узкую проверку по [группам CI](../docs/engineering/ci.md). Запускай ExUnit на ritmica_test. Для публикации выполни `mix test test/channels/public_booking_forms_test.exs:14` и сверь возврат всего прежнего результата после смены адреса. Для описания выполни `mix test test/catalog/editor_fields_test.exs:26` и [браузерный сценарий](web.md). При изменении интерфейса обязательны обе ширины. Обычный mix test исключает browser, зависимости Chrome указаны в [workflow](../.github/workflows/backend.yml).
 
 [DataCase](../test/support/data_case.ex) управляет владельцем SQL Sandbox. Для async-теста явно дай дочернему процессу доступ к соединению и дождись завершения до выхода. Для общей транзакции используй async: false. Не имитируй гонку на одном соединении. Образец независимых транзакций — [последнее место](../test/scheduling/concurrency_test.exs#L157).
