@@ -133,15 +133,19 @@ defmodule BoundaryPolicy do
       (source == "Bootstrap" and target in ~w(Publication Web)) or
           b in ~w(Ritmica.Publication.Runtime RitmicaWeb.Runtime) ->
         a == "Ritmica.Application" and target in Map.fetch!(policy.owners, source) and
-          ((b == "RitmicaWeb.Runtime" and op in ~w(ref endpoint/0 config_change/2)) or
+          ((b == "RitmicaWeb.Runtime" and op in ~w(ref endpoint/0 config_change/2 journal_relay/0)) or
              (b == "Ritmica.Publication.Runtime" and op in ~w(ref children/0))) and
           (op == "ref" or op in exports)
 
       {b, op} in [
         {"Ritmica.Access", "read_journal/3"},
         {"Ritmica.BranchPanel", "journal_preferences/2"},
+        {"Ritmica.Scheduling", "journal_card/4"},
         {"Ritmica.Scheduling", "journal_period/6"}
       ] and a != "Ritmica.Organizations" ->
+        false
+
+      b == "Ritmica.Payments" and op == "journal_finance/3" and a != "Ritmica.Scheduling.Visit" ->
         false
 
       b == "Ritmica.Catalog" and op == "journal_catalog/2" and a != "Ritmica.Scheduling.Journal" ->

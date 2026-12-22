@@ -40,6 +40,7 @@ defmodule Ritmica.ReadProfileTest do
     {slots, n}
   end
 
+  @tag timeout: 300_000
   test "journal growth and tab actions" do
     s = managed(:pro)
     o = s.org.id
@@ -59,35 +60,195 @@ defmodule Ritmica.ReadProfileTest do
     assert m.sql <= 60
 
     notify = fn ->
-      send(v.pid, {:notification, :journal_schedule, %{"org" => o}})
+      area = [s.branch.id, one.person.id, 0, 9_999_999_999_999_999]
+      send(v.pid, {:journal_batch, o, nil, nil, [%{"kind" => "occupancy", "areas" => [area]}]})
       render(v)
     end
 
-    probe(:notification, notify)
+    {_, notification} = probe(:notification, notify)
+    assert notification.sql in 3..15
+
+    {_, _, ignored} =
+      QueryProbe.capture(fn ->
+        send(
+          v.pid,
+          {:journal_batch, o, nil, nil,
+           [%{"kind" => "occupancy", "areas" => [[s.branch.id, one.person.id, 0, 1]]}]}
+        )
+
+        render(v)
+      end)
+
+    assert Enum.map(ignored, &QueryProbe.source/1) == ~w(workplace_sessions memberships)
+    {_, _, color} = QueryProbe.capture(fn -> render_patch(v, url <> "&color=service") end)
+
+    refute Enum.any?(
+             color,
+             &(QueryProbe.source(&1) in ~w(schedule_rules performer_occupancies bookings class_sessions))
+           )
+
+    if System.get_env("TAB_LOAD") == "1", do: tab_load(conn, url, s, one)
 
     if System.get_env("PROFILE") do
       times = for _ <- 1..31, do: elem(:timer.tc(notify), 0) / 1000
       IO.inspect(Enum.at(Enum.sort(times), 29), label: "tab p95")
     end
 
-    open(conn, "/panel/companies/#{o}/visits/#{one.id}?day=#{s.day}", :visit)
+    visit_url = "/panel/companies/#{o}/visits/#{one.id}?day=#{s.day}"
+    {card, cost} = open(conn, visit_url, :visit)
+    assert cost.sql <= 80
+
+    {html, _, history} =
+      QueryProbe.capture(fn -> render_patch(card, visit_url <> "&tab=history") end)
+
+    refute html =~ "visit-finance-"
+
+    refute Enum.any?(
+             history,
+             &(QueryProbe.source(&1) in ~w(schedule_rules payment_shares payment_stores))
+           )
+
+    render_patch(card, visit_url)
+    assert has_element?(card, "#visit-finance")
     {overview, _} = open(conn, root <> "/day-overview", :overview)
     tick = :sys.get_state(overview.pid).socket.assigns.tick
 
-    probe(:timer, fn ->
-      send(overview.pid, {:timeout, tick, :refresh_day})
-      render(overview)
-    end)
+    {_, timer} =
+      probe(:timer, fn ->
+        send(overview.pid, {:timeout, tick, :refresh_day})
+        render(overview)
+      end)
 
+    assert timer.sql < 76
     worker = account("Teacher")
     grant(s.owner, s.org, worker, :performer, [s.branch])
     {:ok, _} = Ritmica.Catalog.link_performer_account(s.owner.id, o, one.person.id, worker.id)
-    open(staff_conn(worker, "teacher@example.test"), url, :performer)
+    {_, staff} = open(staff_conn(worker, "teacher@example.test"), url, :performer)
+    assert staff.sql <= 60
+
+    assert {:ok, %{finance: nil, price_minor: nil}} =
+             Ritmica.Organizations.journal_card(worker.id, o, one.id, true)
 
     assert {:ok, [%{booking: %{id: id}}]} =
              Ritmica.Scheduling.journal(worker.id, o, s.branch.id, s.day, :day, %{})
 
     assert id == one.id
+  end
+
+  test "old and new positions include shared performers across local date boundaries" do
+    branch = %{id: 1, time_zone: "Europe/Moscow"}
+    first = ~D[2026-03-15]
+    midnight = DateTime.to_unix(~U[2026-03-15 21:00:00Z], :microsecond)
+    old = [2, 17, midnight - 60_000_000, midnight]
+    moved = [2, 17, midnight, midnight + 60_000_000]
+
+    impact = fn areas, day, ids ->
+      RitmicaWeb.JournalRelay.impact(
+        [%{"kind" => "occupancy", "areas" => areas}],
+        branch,
+        day,
+        1,
+        MapSet.new(ids)
+      )
+    end
+
+    assert impact.([old, moved], first, [17]) == :occupancy
+    assert impact.([old, moved], Date.add(first, 1), [17]) == :occupancy
+    assert impact.([old], Date.add(first, 1), [17]) == :none
+    assert impact.([moved], first, [17]) == :none
+    assert impact.([old, moved], first, [18]) == :none
+  end
+
+  test "role loss clears finance and access loss clears the whole visit" do
+    s = managed(:pro)
+    one = populate(s, 1..1)
+    desk = account("Desk")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+    url = "/panel/companies/#{s.org.id}/visits/#{one.id}?day=#{s.day}"
+    {:ok, v, _} = live(staff_conn(desk, "desk-card@example.test"), url)
+    assert has_element?(v, "#visit-finance")
+
+    assert {:ok, _} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"finance" => false},
+               :any
+             )
+
+    send(v.pid, :workplace_access_changed)
+    refute render(element(v, "#visit-sheet")) =~ "₽"
+    assert %{price_minor: nil, finance: nil} = :sys.get_state(v.pid).socket.assigns.visit
+    refute render_patch(v, url <> "&tab=history") =~ "visit-finance-"
+
+    assert {:ok, _} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"journal" => false},
+               :any
+             )
+
+    send(v.pid, :workplace_access_changed)
+    refute has_element?(v, "#visit-sheet")
+
+    assert %{visit: nil, history: [], client_path: nil, rows: []} =
+             :sys.get_state(v.pid).socket.assigns
+  end
+
+  test "missing batch forces reconciliation even when the next date is outside the period" do
+    s = managed(:pro)
+    conn = staff_conn(s.owner, "gap@example.test")
+    url = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
+    {:ok, v, _} = live(conn, url)
+    irrelevant = [%{"kind" => "occupancy", "areas" => [[s.branch.id, 1, 0, 1]]}]
+    send(v.pid, {:journal_batch, s.org.id, nil, make_ref(), irrelevant})
+    render(v)
+    one = populate(s, 1..1)
+    send(v.pid, {:journal_batch, s.org.id, make_ref(), make_ref(), irrelevant})
+    render(v)
+    assert [%{booking: %{id: id}}] = :sys.get_state(v.pid).socket.assigns.rows
+    assert id == one.id
+    {:ok, reconnected, _} = live(conn, url)
+    assert [%{booking: %{id: ^id}}] = :sys.get_state(reconnected.pid).socket.assigns.rows
+  end
+
+  defp tab_load(conn, url, s, one) do
+    org = s.org.id
+    RitmicaWeb.JournalRelay.switch(nil, org)
+
+    for count <- [1, 10, 50, 200] do
+      views =
+        for _ <- 1..count do
+          {:ok, v, _} = live(conn, url)
+          v
+        end
+
+      scope = %{
+        "org" => org,
+        "kind" => "occupancy",
+        "areas" => [[s.branch.id, one.person.id, 0, 9_999_999_999_999_999]]
+      }
+
+      {us, _} =
+        :timer.tc(fn ->
+          for _ <- 1..10,
+              do: send(RitmicaWeb.JournalRelay, {:notification, :journal_schedule, scope})
+
+          assert_receive {:journal_batch, ^org, _, version, batch}, 2000
+          assert length(batch) == 10
+
+          for v <- views do
+            render(v)
+            assert :sys.get_state(v.pid).socket.assigns.journal_version == version
+          end
+        end)
+
+      IO.inspect({count, us / 1000}, label: "10 signals to all renders")
+      for v <- views, do: GenServer.stop(v.pid, :normal)
+    end
   end
 
   defp period(s, actor, opts \\ %{}) do

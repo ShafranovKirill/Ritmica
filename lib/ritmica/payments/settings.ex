@@ -384,7 +384,7 @@ defmodule Ritmica.Payments.Settings do
 
   def webhook_route(_), do: {:error, :not_found}
 
-  defp store_rows(org, prefix \\ Repo.organization_prefix() || "public") do
+  def store_rows(org, prefix \\ Repo.organization_prefix() || "public") do
     Repo.all(
       from(s in Store,
         where: s.organization_id == ^org,

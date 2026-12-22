@@ -37,18 +37,24 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   def load(socket, :visit, %{"org" => raw_org, "id" => raw_id} = params) do
     actor = socket.assigns.actor
 
-    with {:ok, org, _branches} <- journal_context(socket, raw_org),
+    with {:ok, org_id} <- id_param(raw_org),
+         %{} = org <- Enum.find(socket.assigns.organizations, &(&1.id == org_id)),
          {:ok, id} <- id_param(raw_id),
-         {:ok, visit} <- Ritmica.Bookings.visit(actor, org.id, id),
-         {:ok, branch} <- Organizations.get_branch(actor, org.id, visit.branch_id),
-         {:ok, history} <- history(params, actor, org.id, id) do
-      params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
-
-      socket
-      |> load_journal(org, branch.id, params)
+         {:ok, visit} <-
+           Organizations.journal_card(
+             actor,
+             org.id,
+             id,
+             RitmicaWeb.TableLinks.tab(:booking, params["tab"]) == "details"
+           ),
+         {:ok, history} <- history(params, actor, org.id, id),
+         params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at))),
+         %{assigns: %{error: nil, branch: %{} = branch}} = loaded <-
+           load_journal(socket, org, visit.branch_id, params) do
+      loaded
       |> assign(new_booking: nil, session_drawer: nil, visit_drawer: nil)
       |> assign_visit(visit, history, params)
-      |> assign_client_link(actor, org.id, visit.customer.id, params)
+      |> assign_client_link(visit.client_branch, org.id, visit.customer.id, params)
       |> assign(
         group_return: group_return(org, branch, visit, params),
         conversion_return: conversion_return(org, params)
@@ -60,16 +66,6 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
 
       _ ->
         unavailable(socket)
-    end
-  end
-
-  def journal_context(socket, raw_org) do
-    case context(socket, raw_org) do
-      {:ok, org, []} = result ->
-        if Ritmica.Permissions.own_only?(org), do: {:error, :staff_profile_required}, else: result
-
-      result ->
-        result
     end
   end
 
@@ -120,6 +116,9 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
     |> subscribe_visit(nil)
     |> assign(
       visit: nil,
+      client_branch: nil,
+      client_path: nil,
+      client_return: nil,
       group_return: nil,
       conversion_return: nil,
       history: [],
@@ -197,11 +196,11 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
 
   defp group_return(_, _, _, _), do: nil
 
-  def assign_client_link(socket, actor, org, customer_id, params) do
-    case Ritmica.Customers.get(actor, org, customer_id) do
-      {:ok, customer} ->
+  def assign_client_link(socket, branch, org, customer_id, params) do
+    case branch do
+      id when is_integer(id) ->
         client_path =
-          OperationsNavigation.path(org, :clients, customer.branch_id, %{
+          OperationsNavigation.path(org, :clients, branch, %{
             "client" => customer_id,
             "standalone" => "1"
           })
@@ -211,14 +210,14 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
             OperationsNavigation.path(
               org,
               :clients,
-              customer.branch_id,
+              branch,
               RitmicaWeb.OperationsLive.CustomerCard.return_params(params, customer_id)
             )
           end
 
         assign(socket,
           client_path: client_path,
-          client_branch: customer.branch_id,
+          client_branch: branch,
           client_return: return_path
         )
 

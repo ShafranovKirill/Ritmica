@@ -122,40 +122,70 @@ defmodule Ritmica.Payments.Queries do
   def visit_finance(actor, org, booking_id) do
     Transaction.read_history(actor, org, fn member ->
       with {:ok, booking} <- VisitFacts.note_target(member, booking_id) do
-        shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
-
-        entries =
-          Enum.map(shares, fn share ->
-            entry = share_details(share)
-
-            multiple_bookings =
-              Repo.exists?(
-                from(s in Share,
-                  where: s.attempt_id == ^share.attempt_id and s.active and s.id != ^share.id
-                )
-              )
-
-            if multiple_bookings or not share.active,
-              do: restrict_share_details(entry),
-              else: entry
-          end)
-
-        paid = Enum.sum(for e <- entries, do: Balance.received(e.share, e.payment.status))
-        credit = Certificates.credit(booking.id)
-        pass = Passes.coverage(booking.id)
-        balance = Balance.calculate(booking, paid, credit, pass && pass.status)
-
-        {:ok,
-         %{
-           booking: booking,
-           entries: entries,
-           paid: paid,
-           credit: credit,
-           pass: pass,
-           balance: balance
-         }}
+        finance_details(booking)
       end
     end)
+  end
+
+  def journal_finance(member, blocks, id) do
+    money = :payments in blocks
+    benefits = :passes_and_gift_cards in blocks
+
+    with true <- money or benefits,
+         {:ok, booking} <- VisitFacts.note_target(member, id),
+         {:ok, data} <- finance_details(booking) do
+      stores =
+        if money,
+          do:
+            Enum.filter(Ritmica.Payments.Settings.store_rows(member.organization_id), & &1.active),
+          else: []
+
+      Map.merge(data, %{
+        money: money,
+        benefits: benefits,
+        stores: stores,
+        passes: if(benefits, do: Passes.candidates(booking), else: []),
+        cards: if(benefits, do: Certificates.candidates(booking), else: []),
+        refunds: money and (member.role == :owner or member.refund_payments)
+      })
+    else
+      _ -> nil
+    end
+  end
+
+  defp finance_details(booking) do
+    shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
+
+    entries =
+      Enum.map(shares, fn share ->
+        entry = share_details(share)
+
+        multiple_bookings =
+          Repo.exists?(
+            from(s in Share,
+              where: s.attempt_id == ^share.attempt_id and s.active and s.id != ^share.id
+            )
+          )
+
+        if multiple_bookings or not share.active,
+          do: restrict_share_details(entry),
+          else: entry
+      end)
+
+    paid = Enum.sum(for e <- entries, do: Balance.received(e.share, e.payment.status))
+    credit = Certificates.credit(booking.id)
+    pass = Passes.coverage(booking.id)
+    balance = Balance.calculate(booking, paid, credit, pass && pass.status)
+
+    {:ok,
+     %{
+       booking: booking,
+       entries: entries,
+       paid: paid,
+       credit: credit,
+       pass: pass,
+       balance: balance
+     }}
   end
 
   def booking_details(actor, org, booking_id) do

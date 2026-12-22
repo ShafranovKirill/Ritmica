@@ -18,6 +18,16 @@ defmodule RitmicaWeb.SpaceCalendar do
     end
   end
 
+  def select_mobile(%{spacesMode: true, resources: resources} = data, id),
+    do: %{data | mobileSpaceId: mobile_id(resources, id)}
+
+  def select_mobile(data, _), do: data
+
+  defp mobile_id(resources, id) do
+    mobile = Enum.find(resources, &(&1.id == id)) || List.first(resources)
+    mobile && mobile.id
+  end
+
   defp by_space(data, state, branch) do
     events =
       Enum.map(data.events, fn e ->
@@ -52,8 +62,6 @@ defmodule RitmicaWeb.SpaceCalendar do
         do: resources ++ [%{id: "none", title: "Не указано", extendedProps: %{archived: true}}],
         else: resources
 
-    mobile = Enum.find(resources, &(&1.id == state.mobile)) || List.first(resources)
-
     closures =
       for s <- spaces,
           c <- s.closures,
@@ -84,7 +92,7 @@ defmodule RitmicaWeb.SpaceCalendar do
       events: events,
       spacesMode: true,
       resources: resources,
-      mobileSpaceId: mobile && mobile.id,
+      mobileSpaceId: mobile_id(resources, state.mobile),
       spaceClosures: closures,
       spaceLoads: loads,
       windows: [],

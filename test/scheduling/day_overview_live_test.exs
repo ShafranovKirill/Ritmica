@@ -319,6 +319,69 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert Enum.map(upcoming, & &1.id) == Enum.slice(ids, 7, 6)
   end
 
+  test "day boundary, changed zone and stale timer are scoped to the current screen" do
+    s = today_studio("overview-clock")
+
+    {:ok, v, _} =
+      live(
+        staff_conn(s.owner, "clock@example.test"),
+        DayOverviewNavigation.path(s.org.id, s.branch.id)
+      )
+
+    a = :sys.get_state(v.pid).socket.assigns
+    # Simulate the last rendered date immediately before local midnight.
+    :sys.replace_state(v.pid, fn state ->
+      put_in(state.socket.assigns.scope.day, Date.add(a.scope.day, -1))
+    end)
+
+    send(v.pid, {:timeout, a.tick, :refresh_day})
+    render(v)
+    current = :sys.get_state(v.pid).socket.assigns
+    assert current.scope.day == s.day
+    assert current.tick != a.tick
+
+    {:ok, branch} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        time_zone: "Pacific/Kiritimati"
+      })
+
+    send(v.pid, {:timeout, current.tick, :refresh_day})
+    render(v)
+    latest = :sys.get_state(v.pid).socket.assigns
+    assert latest.scope.branch.time_zone == branch.time_zone
+    assert latest.scope.day == Calendar.local_date(DateTime.utc_now(), branch)
+    send(v.pid, {:timeout, a.tick, :refresh_day})
+    render(v)
+    assert :sys.get_state(v.pid).socket.assigns.tick == latest.tick
+  end
+
+  test "a due visit refreshes both the preview and counters" do
+    s = today_studio("overview-due")
+
+    {:ok, v, _} =
+      live(
+        staff_conn(s.owner, "due@example.test"),
+        DayOverviewNavigation.path(s.org.id, s.branch.id)
+      )
+
+    a = :sys.get_state(v.pid).socket.assigns
+
+    :sys.replace_state(v.pid, fn state ->
+      state
+      |> put_in(
+        [:socket, Access.key(:assigns), :blocks, :visits],
+        {:ok, %{upcoming: [%{starts_at: DateTime.add(DateTime.utc_now(), -1)}], pending: []}}
+      )
+      |> put_in([:socket, Access.key(:assigns), :blocks, :metrics], :error)
+    end)
+
+    send(v.pid, {:timeout, a.tick, :refresh_day})
+    render(v)
+    blocks = :sys.get_state(v.pid).socket.assigns.blocks
+    assert {:ok, %{upcoming: []}} = blocks.visits
+    assert {:ok, %{total: 0}} = blocks.metrics
+  end
+
   defp today_studio(slug) do
     s = studio(slug)
     now = DateTime.utc_now()

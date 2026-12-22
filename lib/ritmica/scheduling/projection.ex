@@ -254,11 +254,7 @@ defmodule Ritmica.Scheduling.Projection do
                where: ^filter
              )
            ) do
-      # A performer may be listed in another branch of the same organization.
-      for org <- Enum.uniq(Enum.map(spans, & &1.organization_id)),
-          do: Oban.Notifier.notify(:journal_schedule, %{org: org})
-
-      :ok
+      Ritmica.Scheduling.JournalChanges.notify(spans, :occupancy)
     end
   end
 

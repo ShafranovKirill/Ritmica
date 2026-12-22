@@ -288,6 +288,7 @@ defmodule Ritmica.Payments do
 
   defdelegate operation_details(actor, org, branch_id, attempt_id), to: Queries
   defdelegate visit_benefits(actor, org, booking_id), to: Queries
+  defdelegate journal_finance(member, blocks, id), to: Queries
   defdelegate visit_finance(actor, org, booking_id), to: Queries
   defdelegate booking_details(actor, org, booking_id), to: Queries
   defdelegate journal(actor, org, branch_id), to: Queries

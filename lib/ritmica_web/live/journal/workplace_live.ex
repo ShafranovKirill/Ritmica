@@ -25,10 +25,14 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Oban.Notifier.listen(:journal_schedule)
+    if connected?(socket), do: schedule_reconciliation()
 
     {:ok,
      assign(socket,
+       journal_org: nil,
+       journal_version: nil,
+       occupancy: nil,
+       background_key: nil,
        panel_stack: [],
        panel_back: nil,
        customer: nil,
@@ -86,12 +90,13 @@ defmodule RitmicaWeb.WorkplaceLive do
       {:noreply,
        socket
        |> assign(
+         local_patch: local_patch?(socket.assigns.params, params),
          params: params,
          pending_result: nil
        )
        |> JournalPanels.prepare(params, uri)
        |> put_result(socket.assigns.pending_result)
-       |> refresh()
+       |> refresh(:patch)
        |> JournalPanels.track()}
 
   @impl true
@@ -688,19 +693,40 @@ defmodule RitmicaWeb.WorkplaceLive do
       when message in [:visit_changed, :workplace_access_changed, :schedule_record_changed],
       do: {:noreply, refresh(socket)}
 
-  def handle_info({:notification, :journal_schedule, %{"org" => org} = scope}, socket) do
+  def handle_info(:reconcile_journal, socket) do
+    schedule_reconciliation()
+    {:noreply, refresh(socket)}
+  end
+
+  def handle_info({:journal_batch, org, previous, version, changes}, socket) do
     :telemetry.span([:ritmica, :notification], %{}, fn ->
       a = socket.assigns
 
-      result =
-        if a.organization && a.organization.id == org && a.branch &&
-             scope["branch"] in [nil, a.branch.id] do
-          {:noreply, refresh(socket)}
+      updated =
+        if a.journal_org == org && a.branch && !a.error do
+          changes = if a.journal_version && previous != a.journal_version, do: :all, else: changes
+
+          impact =
+            RitmicaWeb.JournalRelay.impact(
+              changes,
+              a.branch,
+              a.period_start,
+              period_size(a.view),
+              MapSet.new(a.performers, & &1.id)
+            )
+
+          socket = assign(socket, journal_version: version)
+
+          case impact do
+            :none -> socket
+            :occupancy -> refresh_occupancy(socket)
+            :full -> refresh(socket)
+          end
         else
-          {:noreply, socket}
+          socket
         end
 
-      {result, %{}}
+      {{:noreply, updated}, %{}}
     end)
   end
 
@@ -795,6 +821,7 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   def handle_info({:journal_saved, id}, socket) do
+    socket = assign(socket, background_key: nil)
     %{organization: org} = socket.assigns
 
     if id && org do
@@ -822,7 +849,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     params = if day in current_period, do: params, else: Map.put(params, "day", day)
 
     socket
-    |> assign(pending_result: result)
+    |> assign(pending_result: result, background_key: nil)
     |> push_patch(to: journal_path(org.id, branch.id, params), replace: true)
   end
 
@@ -837,15 +864,69 @@ defmodule RitmicaWeb.WorkplaceLive do
 
   defp work_error(:filters), do: gettext("Проверьте фильтры журнала.")
 
-  defp refresh(socket) do
-    with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
-      socket
-      |> assign(organizations: organizations, error: nil)
-      |> load(socket.assigns.live_action, socket.assigns.params)
-      |> JournalPanels.load()
+  defp schedule_reconciliation,
+    do: Process.send_after(self(), :reconcile_journal, 240_000 + :rand.uniform(120_000))
+
+  defp refresh_occupancy(socket) do
+    a = socket.assigns
+
+    if a.live_action == :journal && a.organization.role == :owner && !a.journal_operator &&
+         !a.windows_mode && !a.filters[:spaces_mode] && a.params["grouping"] != "spaces" &&
+         !a.visit_drawer && !a.session_drawer && !a.new_booking && !a.customer do
+      updated =
+        socket
+        |> assign(occupancy: {a.organization, a.branch.time_zone}, reuse_background: false)
+        |> load(:journal, a.params)
+        |> assign(occupancy: nil)
+
+      if updated.assigns.error, do: refresh(socket), else: updated
+    else
+      refresh(socket)
     end
   rescue
-    DBConnection.ConnectionError -> socket |> clear_context() |> assign(error: :read)
+    DBConnection.ConnectionError ->
+      socket |> clear_context() |> assign(error: :read, occupancy: nil) |> subscribe_journal()
+  end
+
+  defp subscribe_journal(socket) do
+    a = socket.assigns
+    org = a.organization && a.organization.id
+
+    if connected?(socket) && a.journal_org != org do
+      assign(socket,
+        journal_org: RitmicaWeb.JournalRelay.switch(a.journal_org, org),
+        journal_version: nil
+      )
+    else
+      socket
+    end
+  end
+
+  defp local_patch?(old, new) do
+    keys = ~w(color scale mobile_space tab history_page id record record_kind client)
+
+    Map.take(old, keys) != Map.take(new, keys) and
+      not Enum.any?(~w(window group_schedule new record_edit edit), &(old[&1] || new[&1]))
+  end
+
+  defp refresh(socket), do: refresh(socket, :reload)
+
+  defp refresh(socket, reason) do
+    with {:ok, organizations} <- Organizations.list_for_account(socket.assigns.actor) do
+      socket
+      |> assign(
+        organizations: organizations,
+        error: nil,
+        reuse_background:
+          reason == :patch && socket.assigns.local_patch && is_nil(socket.assigns.error)
+      )
+      |> load(socket.assigns.live_action, socket.assigns.params)
+      |> JournalPanels.load()
+      |> subscribe_journal()
+    end
+  rescue
+    DBConnection.ConnectionError ->
+      socket |> clear_context() |> assign(error: :read, occupancy: nil) |> subscribe_journal()
   end
 
   defp toggle_window(socket, entry) do

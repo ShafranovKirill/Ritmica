@@ -96,6 +96,7 @@ defmodule Ritmica.Scheduling.BookingTransition do
                  funding_transition(booking, status, initiative, elem(identity(scope), 1), reason),
                :ok <- Projection.invalidate_spans(List.wrap(span)),
                {:ok, _} <- Event.record(booking, identity(scope), status, reason) do
+            if is_nil(span), do: Ritmica.Scheduling.JournalChanges.notify([booking], :status)
             {:ok, [booking.id]}
           end
         end,

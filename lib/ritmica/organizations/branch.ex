@@ -18,6 +18,7 @@ defmodule Ritmica.Organizations.Branch do
     field(:description, :string, load_in_query: false)
     field(:schedule_mode, Ecto.Enum, values: [:master, :pro], virtual: true)
     field(:opening_hours, :map, load_in_query: false)
+    field(:journal_windows_installed, :boolean, virtual: true)
     field(:active_space_count, :integer, virtual: true, default: 0)
     field(:spaces_creation_key, :string, load_in_query: false)
     field(:spaces_creation_fingerprint, :binary, load_in_query: false)

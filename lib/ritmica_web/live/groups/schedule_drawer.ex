@@ -51,9 +51,9 @@ defmodule RitmicaWeb.ScheduleDrawer do
         %{"record" => raw, "record_kind" => "visit"} = params
       ) do
     with id when is_integer(id) <- AdminFields.id(raw),
-         {:ok, %{branch_id: ^branch} = visit} <- Ritmica.Bookings.visit(actor, org, id) do
-      tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"])
-
+         tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"]),
+         {:ok, %{branch_id: ^branch} = visit} <-
+           Ritmica.Organizations.journal_card(actor, org, id, tab == "details") do
       history =
         case tab == "history" &&
                Ritmica.Scheduling.booking_history(actor, org, id, {:page, params["history_page"]}) do
@@ -62,11 +62,11 @@ defmodule RitmicaWeb.ScheduleDrawer do
         end
 
       {customer_path, client_branch} =
-        case Ritmica.Customers.get(actor, org, visit.customer.id) do
-          {:ok, customer} ->
-            {OperationsNavigation.path(org, :clients, customer.branch_id, %{
+        case visit.client_branch do
+          branch_id when is_integer(branch_id) ->
+            {OperationsNavigation.path(org, :clients, branch_id, %{
                "client" => visit.customer.id
-             }), customer.branch_id}
+             }), branch_id}
 
           _ ->
             {nil, nil}

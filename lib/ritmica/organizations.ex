@@ -131,10 +131,26 @@ defmodule Ritmica.Organizations do
   defp save_operator_contacts(nil), do: {:ok, nil}
   defp save_operator_contacts(changeset), do: Repo.insert_or_update(changeset)
 
+  def journal_scope?(actor, org, branch) do
+    Access.read_journal(actor, org.id, fn member, company ->
+      with {:ok, current} <- Directory.schedule_branch(member, org.id, branch.id, :read, []) do
+        {:ok, same_scope?(member, company, current, org, branch.time_zone)}
+      end
+    end) == {:ok, true}
+  end
+
+  def journal_card(actor, org, id, details) when is_integer(id) and is_boolean(details) do
+    Access.read_journal(actor, org, fn member, company ->
+      Ritmica.Scheduling.journal_card(member, company.enabled_blocks, id, details)
+    end)
+  end
+
   @doc "Journal and sidebar data share a single, freshly authorized read."
   def journal_period(actor, org, branch_id, day, view, request) do
     Access.read_journal(actor, org, fn member, company ->
-      with {:ok, branch} <- Directory.schedule_branch(member, org, branch_id, :read, []),
+      with {:ok, branch} <-
+             Directory.schedule_branch(member, org, branch_id, :read, journal: true),
+           :ok <- check_refresh(request[:occupancy], member, company, branch),
            today = DateTime.to_date(DateTime.now!(branch.time_zone)),
            {:ok, period} <-
              Ritmica.Scheduling.journal_period(
@@ -145,34 +161,62 @@ defmodule Ritmica.Organizations do
                view,
                request
              ) do
-        active_count = Enum.count(period.space_state.spaces, &is_nil(&1.archived_at))
-        branch = %{branch | active_space_count: active_count}
-        branches = member_branches(member, [], %{branch.id => active_count})
-        panel = Ritmica.BranchPanel.journal_preferences(member, branch.id)
+        if request[:occupancy] do
+          {:ok, Map.merge(period, %{branch: branch, today: today})}
+        else
+          active_count = Enum.count(period.space_state.spaces, &is_nil(&1.archived_at))
+          branch = %{branch | active_space_count: active_count}
+          branches = member_branches(member, [], %{branch.id => active_count})
+          panel = Ritmica.BranchPanel.journal_preferences(member, branch.id)
 
-        setup =
-          if branch.schedule_mode,
-            do:
-              Ritmica.Organizations.OwnerSetup.journal_action(
-                member,
-                company,
-                period.catalog_ready
-              )
+          setup =
+            if branch.schedule_mode,
+              do:
+                Ritmica.Organizations.OwnerSetup.journal_action(
+                  member,
+                  company,
+                  period.catalog_ready
+                )
 
-        {:ok,
-         Map.merge(period, %{
-           branches: branches,
-           branch: branch,
-           today: today,
-           panel: panel,
-           operator_visit: is_nil(member.id),
-           setup: setup
-         })}
+          {:ok,
+           Map.merge(period, %{
+             branches: branches,
+             branch: branch,
+             today: today,
+             panel: panel,
+             operator_visit: is_nil(member.id),
+             setup: setup
+           })}
+        end
       else
         {:error, :not_found} -> {:error, :forbidden}
         error -> error
       end
     end)
+  end
+
+  defp check_refresh(nil, _, _, _), do: :ok
+
+  defp check_refresh({org, zone}, member, company, branch) do
+    if member.role == :owner && member.id && same_scope?(member, company, branch, org, zone),
+      do: :ok,
+      else: {:error, :changed}
+  end
+
+  defp same_scope?(member, company, branch, org, zone) do
+    fields = [
+      :role,
+      :role_profile,
+      :custom_role,
+      :role_policies,
+      :all_branches,
+      :view_contacts,
+      :refund_payments
+    ]
+
+    branch.time_zone == zone &&
+      company.enabled_blocks == org.enabled_blocks && company.mode == org.mode &&
+      Map.take(org, fields) == Map.take(member, fields)
   end
 
   defp member_branches(member, opts, known \\ %{}) do

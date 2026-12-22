@@ -14,6 +14,9 @@ defmodule RitmicaWeb.VisitFinance do
   end
 
   @impl true
+  def update(%{initial: data} = assigns, socket) when data != :fetch,
+    do: {:ok, socket |> assign(assigns) |> assign(:data, data)}
+
   def update(assigns, socket), do: {:ok, socket |> assign(assigns) |> refresh()}
 
   @impl true

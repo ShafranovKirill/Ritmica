@@ -7,5 +7,6 @@ defmodule RitmicaWeb.Runtime do
     RitmicaWeb.Endpoint
   end
 
+  def journal_relay, do: RitmicaWeb.JournalRelay
   defdelegate config_change(changed, removed), to: RitmicaWeb.Endpoint
 end

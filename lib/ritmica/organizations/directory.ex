@@ -86,6 +86,20 @@ defmodule Ritmica.Organizations.Directory do
         else: query
 
     query = from(b in with_schedule_mode(query), where: b.id == ^id)
+    {journal, opts} = Keyword.pop(opts, :journal, false)
+
+    query =
+      if journal do
+        table = (Repo.organization_prefix() || "public") <> ".journal_windows"
+
+        from(b in query,
+          select_merge: %{
+            journal_windows_installed: fragment("to_regclass(?) IS NOT NULL", ^table)
+          }
+        )
+      else
+        query
+      end
 
     query =
       case mode do

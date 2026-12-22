@@ -124,3 +124,8 @@ if config_env() == :test and System.get_env("RITMICA_BROWSER") == "1" do
 
   config :ritmica, :public_request_hosts, ["www.example.com", "localhost"]
 end
+
+# The optional fan-out probe serializes up to 200 views on one Sandbox owner.
+if config_env() == :test and System.get_env("TAB_LOAD") == "1" do
+  config :ritmica, Ritmica.Repo, queue_target: 5_000, ownership_timeout: 300_000
+end

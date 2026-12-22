@@ -1287,6 +1287,19 @@ defmodule Ritmica.JournalLiveTest do
     for space <- [first, second] do
       assert Enum.any?(legend, &(&1["space_id"] == space.id && &1["spaceColor"] == space.color))
     end
+
+    {_, _, reads} =
+      Ritmica.QueryProbe.capture(fn ->
+        render_patch(view, path <> "&mobile_space=#{second.id}")
+      end)
+
+    assert :sys.get_state(view.pid).socket.assigns.calendar_data.mobileSpaceId ==
+             to_string(second.id)
+
+    refute Enum.any?(
+             reads,
+             &(Ritmica.QueryProbe.source(&1) in ~w(schedule_rules performer_occupancies bookings))
+           )
   end
 
   test "a space slot prefills the booking and a room-only drop keeps the visit and trainer" do

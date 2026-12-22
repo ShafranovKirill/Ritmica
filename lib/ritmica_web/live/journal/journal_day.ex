@@ -10,6 +10,34 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
   def load_journal(socket, org, branch_id, params) do
+    a = socket.assigns
+
+    selection =
+      params
+      |> Map.take(RitmicaWeb.JournalPaths.filter_keys() -- ~w(color scale mobile_space))
+      |> Map.put_new("view", "day")
+      |> Map.put_new("spaces", "")
+
+    key = {org, branch_id, selection}
+
+    if a.reuse_background && a.background_key == key && a.branch && a.branch.id == branch_id &&
+         !a.journal_operator && !a.windows_mode && !a.new_booking &&
+         Ritmica.Organizations.journal_scope?(a.actor, org, a.branch) do
+      assign(socket,
+        params: params,
+        scale: scale(params),
+        calendar_data: SpaceCalendar.select_mobile(a.calendar_data, params["mobile_space"])
+      )
+    else
+      load_period(socket, org, branch_id, params, selection)
+    end
+  end
+
+  defp scale(params),
+    do: if(params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15)
+
+  defp load_period(socket, org, branch_id, params, selection) do
+    previous = socket.assigns
     actor = socket.assigns.actor
     day = selected_day(params["day"], nil)
 
@@ -56,7 +84,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         else: params
 
     selected = selected_statuses(filter_params)
-    scale = if params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15
+    scale = scale(params)
 
     socket =
       assign(socket,
@@ -112,6 +140,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
              day,
              @views[requested],
              %{
+               occupancy: previous[:occupancy],
                filters: filters,
                statuses: selected,
                windows: windows_mode,
@@ -129,6 +158,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
                  )
              }
            ),
+         period = complete_period(period, previous),
          branch = period.branch,
          day = day || period.today,
          space_state = Map.put(period.space_state, :mobile, params["mobile_space"]),
@@ -202,6 +232,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         })
 
       assign(socket,
+        background_key: {org, branch_id, Map.put(selection, "day", Date.to_iso8601(day))},
         journal_page: period.pagination,
         filters: Map.put(filters, :spaces_mode, space_state.mode),
         journal_spaces: Enum.reject(space_state.spaces, & &1.archived_at),
@@ -236,6 +267,9 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         feed_active?: org.role == :performer && CalendarFeed.active?(actor, org.id) == {:ok, true}
       )
     else
+      {:error, :changed} ->
+        assign(socket, error: :changed)
+
       {:error, :staff_profile_required} ->
         assign(socket, filters: %{}, error: :staff_profile_required)
 
@@ -263,6 +297,20 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         assign(socket, filters: %{}, error: :read)
     end
   end
+
+  defp complete_period(period, %{occupancy: {_, _}} = previous) do
+    Map.merge(period, %{
+      branch: %{period.branch | active_space_count: previous.branch.active_space_count},
+      branches: previous.branches,
+      services: previous.services,
+      panel: previous.journal_preferences,
+      operator_visit: previous.journal_operator,
+      setup: previous.setup_action,
+      space_state: %{period.space_state | spaces: previous.journal_spaces}
+    })
+  end
+
+  defp complete_period(period, _), do: period
 
   defp window_services(raw, _) when raw in [nil, ""], do: {:ok, []}
 

@@ -33,6 +33,8 @@ defmodule Ritmica.Scheduling.Window do
   end
 
   # Old studio schemas can serve reads while the release migrator advances their histories.
+  def installed?(%{journal_windows_installed: flag}) when is_boolean(flag), do: flag
+
   def installed?(branch) do
     case Ecto.get_meta(branch, :prefix) do
       "org_" <> _ = prefix ->

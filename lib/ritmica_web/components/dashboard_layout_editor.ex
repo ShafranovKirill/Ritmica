@@ -24,6 +24,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
     if new_scope? do
       case read_layout(socket.assigns) do
         {:ok, layout} ->
+          notify_widgets(socket, layout)
           {:ok, assign(socket, scope: scope, layout: layout, draft: nil, error: nil)}
 
         {:error, _} ->
@@ -108,9 +109,12 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   def handle_event("save", _, %{assigns: a} = socket) do
     case save_layout(a) do
       {:ok, layout} ->
+        notify_widgets(socket, layout)
         draft(assign(socket, :layout, layout), nil)
 
       {:error, {:layout_changed, latest}} ->
+        notify_widgets(socket, latest)
+
         {:noreply,
          assign(socket,
            layout: latest,
@@ -144,6 +148,18 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
   end
 
   def handle_event(_, _, socket), do: {:noreply, socket}
+
+  defp notify_widgets(socket, layout) do
+    a = socket.assigns
+
+    if a.branch_id && connected?(socket) do
+      send(
+        self(),
+        {:overview_widgets, a.org_id, a.branch_id,
+         visible_layout(layout, a.branch_id, a.available).widgets}
+      )
+    end
+  end
 
   defp read_layout(%{branch_id: nil} = a), do: Ritmica.Reports.dashboard(a.actor, a.org_id)
   defp read_layout(a), do: Ritmica.Reports.branch_overview(a.actor, a.org_id, a.branch_id)

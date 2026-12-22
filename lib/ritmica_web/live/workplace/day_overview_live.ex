@@ -15,11 +15,21 @@ defmodule RitmicaWeb.DayOverviewLive do
   @preview_size 6
 
   @impl true
-  def mount(_, _, socket), do: {:ok, assign(socket, scope: nil, blocks: %{}, tick: nil)}
+  def mount(_, _, socket),
+    do:
+      {:ok,
+       assign(socket,
+         scope: nil,
+         blocks: %{},
+         tick: nil,
+         widgets: nil,
+         journal_org: nil,
+         reconcile_at: nil
+       )}
 
   @impl true
   def handle_params(params, _, socket),
-    do: {:noreply, refresh_and_schedule(assign(socket, params: params))}
+    do: {:noreply, refresh_and_schedule(assign(socket, params: params, widgets: nil))}
 
   @impl true
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh_and_schedule(socket)}
@@ -27,20 +37,96 @@ defmodule RitmicaWeb.DayOverviewLive do
   def handle_info({:timeout, timer, :refresh_day}, %{assigns: %{tick: timer}} = socket),
     do:
       :telemetry.span([:ritmica, :timer], %{}, fn ->
-        {{:noreply, refresh_and_schedule(socket)}, %{}}
+        {{:noreply, refresh_and_schedule(socket, :clock)}, %{}}
       end)
 
   def handle_info({:timeout, _, :refresh_day}, socket), do: {:noreply, socket}
+
+  def handle_info({:overview_widgets, org, branch, widgets}, socket) do
+    a = socket.assigns
+
+    if match?(%{org: %{id: ^org}, branch: %{id: ^branch}}, a.scope) do
+      socket = assign(socket, widgets: widgets)
+
+      if a.widgets && widgets -- a.widgets != [],
+        do: {:noreply, refresh_and_schedule(socket, :change)},
+        else: {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info({:journal_batch, org, _, _, changes}, socket) do
+    a = socket.assigns
+
+    if a.journal_org == org && is_map(a.scope) &&
+         RitmicaWeb.JournalRelay.impact(changes, a.scope.branch, a.scope.day, 1, :all) != :none,
+       do: {:noreply, refresh_and_schedule(socket, :change)},
+       else: {:noreply, socket}
+  end
+
+  defp starts({:ok, %{upcoming: rows}}), do: starts({:ok, rows})
+  defp starts({:ok, [row | _]}), do: row.starts_at
+  defp starts(_), do: nil
+
+  defp boundaries(blocks),
+    do:
+      [starts(blocks[:visits]), starts(blocks[:groups]), starts(blocks[:waitlist])]
+      |> Enum.reject(&is_nil/1)
+
+  defp due?(result, now) do
+    at = starts(result)
+    at && DateTime.compare(at, now) != :gt
+  end
+
+  defp timed_blocks(a, now, reason) do
+    visits = due?(a.blocks[:visits], now) || a.blocks[:visits] == :error
+
+    for {key, result} <- a.blocks, into: %{} do
+      visible = !a.widgets || to_string(key) in a.widgets
+
+      due =
+        case key do
+          :metrics -> visits || (a.widgets && "visits" not in a.widgets)
+          :visits -> visits
+          :groups -> due?(result, now)
+          :waitlist -> true
+        end
+
+      if visible && (reason == :change || due),
+        do: {key, load(key, a.actor, a.scope, now)},
+        else: {key, result}
+    end
+  end
 
   defp refresh_and_schedule(socket, retry \\ nil) do
     if socket.assigns.tick, do: Process.cancel_timer(socket.assigns.tick)
     socket = refresh(socket, retry)
 
+    org = if is_map(socket.assigns.scope), do: socket.assigns.scope.org.id
+
+    socket =
+      if connected?(socket),
+        do:
+          assign(socket,
+            journal_org: RitmicaWeb.JournalRelay.switch(socket.assigns.journal_org, org)
+          ),
+        else: socket
+
     tick =
       if connected?(socket) && is_map(socket.assigns.scope) do
         %{day: day, branch: branch} = socket.assigns.scope
         {_, midnight} = Calendar.bounds(day, branch)
-        delay = DateTime.diff(midnight, DateTime.utc_now(), :millisecond) |> min(60_000) |> max(1)
+        now = DateTime.utc_now()
+
+        delay =
+          [midnight | boundaries(socket.assigns.blocks)]
+          |> Enum.filter(&(DateTime.compare(&1, now) == :gt))
+          |> Enum.map(&(DateTime.diff(&1, now, :millisecond) + 1))
+          |> Enum.min(fn -> 1 end)
+          |> min(60_000)
+          |> max(1)
+
         :erlang.start_timer(delay, self(), :refresh_day)
       end
 
@@ -59,14 +145,25 @@ defmodule RitmicaWeb.DayOverviewLive do
 
     case scope(actor, socket.assigns.params, now) do
       {:ok, scope} ->
-        blocks =
-          if retry && scope == socket.assigns.scope do
-            retry_block(socket.assigns.blocks, retry, actor, scope, now)
-          else
-            Map.new(visible(scope.org), &{&1, load(&1, actor, scope, now)})
-          end
+        a = socket.assigns
 
-        assign(socket, scope: scope, blocks: blocks)
+        cond do
+          scope == a.scope && is_binary(retry) ->
+            assign(socket, blocks: retry_block(a.blocks, retry, actor, scope, now))
+
+          scope == a.scope && retry in [:clock, :change] &&
+              DateTime.compare(now, a.reconcile_at) == :lt ->
+            assign(socket, blocks: timed_blocks(a, now, retry))
+
+          true ->
+            blocks = Map.new(visible(scope.org), &{&1, load(&1, actor, scope, now)})
+
+            assign(socket,
+              scope: scope,
+              blocks: blocks,
+              reconcile_at: DateTime.add(now, 240 + :rand.uniform(120))
+            )
+        end
 
       {:error, _} ->
         assign(socket, scope: nil, blocks: %{})

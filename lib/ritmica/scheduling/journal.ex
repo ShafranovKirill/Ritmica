@@ -62,12 +62,15 @@ defmodule Ritmica.Scheduling.Journal do
     filters = request.filters
 
     spaces =
-      Spaces.settings(org, branch.id,
-        availability: true,
-        include_archived: true,
-        compatibility_only: true,
-        skip_closures: not request.spaces
-      )
+      if request[:occupancy],
+        do: [],
+        else:
+          Spaces.settings(org, branch.id,
+            availability: true,
+            include_archived: true,
+            compatibility_only: true,
+            skip_closures: not request.spaces
+          )
 
     active = Enum.reject(spaces, & &1.archived_at)
     mode = request.spaces and member.role in [:owner, :admin] and length(active) > 1
@@ -94,11 +97,16 @@ defmodule Ritmica.Scheduling.Journal do
     people = Enum.filter(performers, &(&1.active and (ids == [] or &1.id in ids)))
 
     {services, catalog_ready} =
-      if Permissions.available?(member, :catalog) do
-        Ritmica.Catalog.journal_catalog(member, branch)
-      else
-        {:ok, services} = Ritmica.Scheduling.Windows.services_for(member, branch)
-        {services, false}
+      cond do
+        request[:occupancy] ->
+          {[], false}
+
+        Permissions.available?(member, :catalog) ->
+          Ritmica.Catalog.journal_catalog(member, branch)
+
+        true ->
+          {:ok, services} = Ritmica.Scheduling.Windows.services_for(member, branch)
+          {services, false}
       end
 
     grid = view != :list and not mode and (member.role != :performer or request.windows)

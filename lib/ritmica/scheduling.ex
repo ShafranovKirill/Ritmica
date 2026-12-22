@@ -300,6 +300,8 @@ defmodule Ritmica.Scheduling do
     to: Ritmica.Scheduling.WorkScheduleFacts,
     as: :list
 
+  defdelegate journal_card(member, blocks, id, details), to: Ritmica.Scheduling.Visit
+
   defdelegate journal_period(member, blocks, branch, day, view, request),
     to: Ritmica.Scheduling.Journal,
     as: :period

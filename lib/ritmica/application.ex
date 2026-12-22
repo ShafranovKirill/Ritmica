@@ -18,6 +18,7 @@ defmodule Ritmica.Application do
         [
           {Phoenix.PubSub, name: Ritmica.PubSub},
           {Oban, Application.fetch_env!(:ritmica, Oban)},
+          RitmicaWeb.Runtime.journal_relay(),
           endpoint
         ]
 

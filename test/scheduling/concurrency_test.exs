@@ -116,8 +116,11 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
     refute_receive {:notification, :journal_schedule, %{"org" => ^org}}, 150
     assert has_element?(first, "#visit-sheet [data-status=waiting]")
+    RitmicaWeb.JournalRelay.switch(nil, org)
     assert {:ok, [^id]} = write.(fn -> cancel.() end)
     assert_receive {:notification, :journal_schedule, %{"org" => ^org}}, 2000
+
+    assert_receive {:journal_batch, ^org, _, _, [%{"kind" => "occupancy"} | _]}, 2000
 
     for v <- [first, second] do
       assert has_element?(v, "#visit-sheet [data-status=cancelled]", "Отменён")

@@ -11,56 +11,76 @@ defmodule Ritmica.Scheduling.Visit do
 
   def get(actor, org, id) when is_integer(id) do
     Access.run(actor, org, :journal, fn member ->
-      with {booking, customer, performer} <- Repo.one(card_query(member, id)),
-           {:ok, branch} <- Access.branch(member, booking.branch_id) do
-        [booking] = Ritmica.Spaces.decorate([booking])
-
-        customer =
-          if Access.contacts?(member), do: customer, else: Map.drop(customer, [:phone, :email])
-
-        with {:ok, starts_at} <- DateTime.shift_zone(booking.starts_at, branch.time_zone),
-             {:ok, ends_at} <- DateTime.shift_zone(booking.ends_at, branch.time_zone) do
-          {:ok,
-           %{
-             id: booking.id,
-             branch_id: branch.id,
-             timezone: branch.time_zone,
-             starts_at: starts_at,
-             ends_at: ends_at,
-             service: booking.terms["service_name"],
-             service_id: booking.service_id,
-             price_minor: booking.price_minor,
-             discount: booking.terms["discount"],
-             currency: booking.currency,
-             session_id: booking.session_id,
-             space_id: booking.space_id,
-             room: booking.room,
-             buffer_before_minutes: booking.terms["buffer_before_minutes"] || 0,
-             performer: performer,
-             customer: customer,
-             comment: booking.comment,
-             editor_fields: booking.editor_fields,
-             duration_minutes: DateTime.diff(booking.ends_at, booking.starts_at, :minute),
-             buffer_after_minutes: booking.terms["buffer_after_minutes"] || 0,
-             status: booking.status,
-             payment_hold: booking.payment_hold,
-             attendance: attendance(booking),
-             attendance_actor_id: booking.attendance_actor_id,
-             attendance_changed_at: booking.attendance_changed_at,
-             revision: booking.revision,
-             rescheduled_from_id: booking.rescheduled_from_id,
-             rescheduled_to_id: successor(member, booking.id),
-             can_edit_comment: editable?(booking)
-           }}
-        end
-      else
-        nil -> {:error, :not_found}
-        error -> error
-      end
+      with {:ok, visit} <- card(member, id),
+           do: {:ok, %{visit | customer: Map.delete(visit.customer, :link_branch)}}
     end)
   end
 
   def get(_, _, _), do: {:error, :not_found}
+
+  def journal_card(member, blocks, id, details) do
+    with {:ok, visit} <- card(member, id) do
+      client =
+        if Ritmica.Permissions.available?(member, :customers), do: visit.customer.link_branch
+
+      visit = %{visit | customer: Map.delete(visit.customer, :link_branch)}
+
+      finance =
+        details && member.role in [:owner, :admin] &&
+          Ritmica.Permissions.available?(member, :finance)
+
+      data = if finance, do: Ritmica.Payments.journal_finance(member, blocks, id)
+      visit = if finance, do: visit, else: %{visit | price_minor: nil, discount: nil}
+      {:ok, Map.merge(visit, %{client_branch: client, finance: data})}
+    end
+  end
+
+  defp card(member, id) do
+    with {booking, customer, performer, room} <- Repo.one(card_query(member, id)),
+         {:ok, branch} <- Access.branch(member, booking.branch_id) do
+      customer =
+        if Access.contacts?(member), do: customer, else: Map.drop(customer, [:phone, :email])
+
+      with {:ok, starts_at} <- DateTime.shift_zone(booking.starts_at, branch.time_zone),
+           {:ok, ends_at} <- DateTime.shift_zone(booking.ends_at, branch.time_zone) do
+        {:ok,
+         %{
+           id: booking.id,
+           branch_id: branch.id,
+           timezone: branch.time_zone,
+           starts_at: starts_at,
+           ends_at: ends_at,
+           service: booking.terms["service_name"],
+           service_id: booking.service_id,
+           price_minor: booking.price_minor,
+           discount: booking.terms["discount"],
+           currency: booking.currency,
+           session_id: booking.session_id,
+           space_id: booking.space_id,
+           room: room,
+           buffer_before_minutes: booking.terms["buffer_before_minutes"] || 0,
+           performer: performer,
+           customer: customer,
+           comment: booking.comment,
+           editor_fields: booking.editor_fields,
+           duration_minutes: DateTime.diff(booking.ends_at, booking.starts_at, :minute),
+           buffer_after_minutes: booking.terms["buffer_after_minutes"] || 0,
+           status: booking.status,
+           payment_hold: booking.payment_hold,
+           attendance: attendance(booking),
+           attendance_actor_id: booking.attendance_actor_id,
+           attendance_changed_at: booking.attendance_changed_at,
+           revision: booking.revision,
+           rescheduled_from_id: booking.rescheduled_from_id,
+           rescheduled_to_id: successor(member, booking.id),
+           can_edit_comment: editable?(booking)
+         }}
+      end
+    else
+      nil -> {:error, :not_found}
+      error -> error
+    end
+  end
 
   def change_comment(actor, org, id, revision, key, comment)
       when is_integer(id) and is_integer(revision) do
@@ -192,6 +212,9 @@ defmodule Ritmica.Scheduling.Visit do
                      operation,
                      edit_details(operation, booking, updated)
                    ) do
+              if operation == :attendance_changed,
+                do: Ritmica.Scheduling.JournalChanges.notify([updated], :status)
+
               {:ok, [result(updated)]}
             end
 
@@ -214,15 +237,32 @@ defmodule Ritmica.Scheduling.Visit do
   end
 
   defp card_query(member, id) do
+    clients =
+      from(c in Ritmica.Customers.scoped_customers(member),
+        select: %{id: c.id, branch_id: c.branch_id}
+      )
+
     from([b, s] in Ritmica.VisitFacts.scoped_bookings(member),
+      left_join: link in subquery(clients),
+      on: link.id == b.customer_id,
+      left_join: space in Ritmica.Scheduling.Directory.Space,
+      on:
+        space.organization_id == b.organization_id and
+          space.id == coalesce(b.space_id, s.space_id),
       join: c in Customer,
       on: c.id == b.customer_id and c.organization_id == b.organization_id,
       join: p in Performer,
       on: p.id == coalesce(s.performer_id, b.performer_id),
       where: b.id == ^id,
       select:
-        {b, %{id: c.id, name: c.name, phone: c.phone, email: c.contact_email},
-         %{id: p.id, name: p.name, thumbnail_data: p.thumbnail_data}}
+        {b,
+         %{
+           link_branch: link.branch_id,
+           id: c.id,
+           name: c.name,
+           phone: c.phone,
+           email: c.contact_email
+         }, %{id: p.id, name: p.name, thumbnail_data: p.thumbnail_data}, space.name}
     )
   end
 

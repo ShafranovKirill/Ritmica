@@ -166,7 +166,7 @@
     <section :if={payment_panel} class="saved-visit-payment saved-visit-section" aria-label={gettext("Оплата")}>
       <RitmicaWeb.Disclosure.section id={"schedule-payment-#{@visit.id}"}>
         <:title>{gettext("Оплата")}</:title>
-        <.live_component module={RitmicaWeb.VisitFinance} id={"visit-finance-#{@visit.id}"}
+        <.live_component module={RitmicaWeb.VisitFinance} id={"visit-finance-#{@visit.id}"} initial={Map.get(@visit,:finance,:fetch)}
           actor={@context.actor} org={@organization.id} visit={@visit.id} work_token={@context.work_token} />
       </RitmicaWeb.Disclosure.section>
     </section>
