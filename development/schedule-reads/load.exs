@@ -5,6 +5,12 @@ defmodule ScheduleLoad do
   alias Ritmica.{ActionProbe, Bookings, Repo}
   @endpoint RitmicaWeb.Endpoint
 
+  defp steps do
+    if System.get_env("LONG_LOW_RATE") == "1",
+      do: [{10, 90}],
+      else: [{10, 10}, {50, 15}, {100, 30}]
+  end
+
   def run([node, dir]) do
     true = Mix.env() == :test
     config = Application.fetch_env!(:ritmica, Repo)
@@ -76,8 +82,7 @@ defmodule ScheduleLoad do
     start = barrier(dir)
 
     {steps, _, _} =
-      Enum.reduce([{10, 10}, {50, 15}, {100, 30}], {[], start, 0}, fn {rate, seconds},
-                                                                      {acc, at, written} ->
+      Enum.reduce(steps(), {[], start, 0}, fn {rate, seconds}, {acc, at, written} ->
         count = div(rate * seconds, 2)
 
         results =
