@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | Архитектура и единый интерфейс | [9 этапов и 39 задач](architecture/README.md) | [ТЗ](../docs/specs/architecture-spec.md) |
 | Модульность по Афине | [12 отчётов и вход в очередь](modularity/README.md) | [Карта модулей](../docs/modules/README.md) |
+| Elixir и Ecto | [3 этапа и 17 задач](../docs/specs/elixir-ecto-spec.md#порядок-выполнения) | [Аудит и замеры](reports/elixir-ecto/README.md) |
 | Бэкенд | [5 этапов](backend-stages/README.md) | [ТЗ](../docs/specs/backend-spec.md) |
 | Фронтенд и админка | [Этапы](frontend-stages/README.md) · [Карта экранов](admin/README.md) | [Навигация](../docs/specs/workplace-navigation-spec.md) |
 | Единый кабинет | [6 этапов](unified-workspace/README.md) | [ТЗ](../docs/specs/unified-workspace-spec.md) |

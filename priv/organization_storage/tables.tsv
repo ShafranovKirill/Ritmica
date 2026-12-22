@@ -113,3 +113,7 @@ report_boards	studio	direct:v7
 report_board_views	studio	direct:v7
 report_exports	studio	direct:v7
 report_nightly_facts	studio	direct:v8
+branch_spaces	studio	direct:v13
+branch_space_services	studio	direct:v13
+branch_space_closures	studio	direct:v13
+segment_members	studio	direct:v23

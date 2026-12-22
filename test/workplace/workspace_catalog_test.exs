@@ -15,6 +15,143 @@ defmodule Ritmica.WorkspaceCatalogTest do
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
 
+  test "service pass links are fetched once for the current company" do
+    s = studio("batch-passes")
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, s.org.id, [:payments, :passes_and_gift_cards])
+
+    for n <- 0..30 do
+      if n > 0 do
+        assert {:ok, _} =
+                 Catalog.create_service(s.owner.id, s.org.id, %{
+                   name: "Pass #{n}",
+                   duration_minutes: 30,
+                   payment_modes: ["pass"]
+                 })
+      end
+
+      if n in [0, 1, 10, 30] do
+        {{:ok, services}, _, queries} =
+          Ritmica.QueryProbe.capture(
+            fn -> Catalog.list_services(s.owner.id, s.org.id, with_photos: true) end,
+            self()
+          )
+
+        assert length(services) == n + 1
+        assert Enum.all?(services, &(&1.pass_type_ids == []))
+        assert length(queries) <= 9
+        assert Enum.count(queries, &String.contains?(&1.sql, "service_pass_types")) == min(n, 1)
+      end
+    end
+  end
+
+  test "pass links and active-pass-only settings use the current studio even for identical IDs" do
+    left = provisioned_studio("pass-left")
+    right = provisioned_studio("pass-right")
+    assert left.service.id == right.service.id
+    a = left.owner.id
+    o = left.org.id
+
+    {:ok, _} =
+      Organizations.set_blocks(left.operator.id, o, [:passes_and_gift_cards, :group_classes])
+
+    types =
+      for n <- 1..2 do
+        {:ok, [type]} =
+          Ritmica.BenefitTypes.create(
+            a,
+            o,
+            "type#{n}",
+            %{kind: :pass, name: "Pass #{n}", currency: "RUB"},
+            %{visits: 2}
+          )
+
+        type
+      end
+
+    {:ok, _} =
+      Catalog.update_service(a, o, left.service.id, %{
+        service_type: "group",
+        capacity: 4,
+        active_pass_only: true,
+        pass_type_ids: Enum.reverse(types)
+      })
+
+    assert {:ok, [%{pass_type_ids: ^types}]} = Catalog.list_services(a, o)
+    assert {:ok, [%{pass_type_ids: []}]} = Catalog.list_services(right.owner.id, right.org.id)
+
+    assert {:ok, %{allowed: false, types: ^types}} =
+             Ritmica.OrganizationStorage.run(o, fn ->
+               {:ok, Catalog.PassTerms.for_services(o, [left.service.id])[left.service.id]}
+             end)
+  end
+
+  test "team filters before fetching photos and keeps tied names in ID order" do
+    s = studio("filtered-team")
+    branch = add_branch(s)
+    first = performer(s, "Тёзка", branch)
+    second = performer(s, "Тёзка", branch)
+    performer(s, "Тёзка")
+
+    filters = %{
+      "team_q" => "ТЁЗ",
+      "team_role" => "none",
+      "team_status" => "active",
+      branch_id: branch.id
+    }
+
+    load = fn actor ->
+      Ritmica.TeamDirectory.load(actor, s.org.id, [s.branch, branch], filters)
+    end
+
+    {{:ok, %{team_rows: rows}}, _, qs} =
+      Ritmica.QueryProbe.capture(fn -> load.(s.owner.id) end, self())
+
+    assert Enum.map(rows, & &1.id) == [first.id, second.id]
+    assert Enum.count(qs, &(&1.rows == 2 and String.contains?(&1.sql, "thumbnail_data"))) == 1
+    assert {:error, :forbidden} = load.(account().id)
+  end
+
+  test "directory keeps the selected gallery outside the search and batches ten locations" do
+    s = studio("service-directory")
+
+    read = fn selected ->
+      Catalog.service_directory(s.owner.id, s.org.id, :network, %{
+        category: nil,
+        query: "missing",
+        selected: selected,
+        location: nil
+      })
+    end
+
+    {{:ok, %{filtered: [], services: []}}, _, queries} =
+      Ritmica.QueryProbe.capture(fn -> read.([]) end, self())
+
+    refute Enum.any?(queries, &String.contains?(&1.sql, "gallery"))
+    assert {:ok, %{filtered: [], services: [selected]}} = read.([s.service.id])
+    assert selected.id == s.service.id
+    p = performer(s)
+
+    for count <- [1, 10] do
+      if count == 10 do
+        for n <- 2..10 do
+          branch = add_branch(s, "Branch #{n}")
+          {:ok, _} = Catalog.assign_performer(s.owner.id, s.org.id, branch.id, p.id)
+        end
+      end
+
+      {{:ok, staff}, _, queries} =
+        Ritmica.QueryProbe.capture(
+          fn -> Catalog.directory_staff(s.owner.id, s.org.id) end,
+          self()
+        )
+
+      assert map_size(staff) == count
+      assert Enum.count(queries, &String.contains?(&1.sql, "performer_branches")) == 1
+    end
+  end
+
   test "workspace directories render stored service and team photos" do
     s = studio("workspace-photos")
     org = s.org.id
@@ -211,10 +348,13 @@ defmodule Ritmica.WorkspaceCatalogTest do
     {:ok, [later_visit]} = Bookings.book(owner, org, "after-preview", s.customer.id, [later])
     assert view |> form(editor) |> render_submit() =~ "Назначения или записи изменились"
     assert view |> form(editor, params) |> render_submit() =~ "требующие внимания"
+    reserved = [Repo.reload!(group), Repo.get!(Booking, visit), Repo.get!(Booking, later_visit)]
+    assert Enum.all?(reserved, & &1.space_id)
     assert has_element?(view, "#{editor} a[href*='/visits/#{later_visit}']")
     view |> form(editor) |> render_submit()
 
-    assert render(view) =~ "Нет подходящих пространств"
+    assert render(view) =~ "Услуга недоступна в этой локации"
+    assert Enum.map(reserved, &Repo.reload!/1) == reserved
     assert Assignments.assigned?(org, :service, s.service.id, a)
     assert Repo.reload!(s.service).name == s.service.name
 

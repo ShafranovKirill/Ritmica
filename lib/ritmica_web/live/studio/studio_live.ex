@@ -215,11 +215,15 @@ defmodule RitmicaWeb.StudioLive do
 
   defp enter(socket, %{action: action} = data)
        when action in [:network_services, :network_service_categories] do
-    rows = if action == :network_services, do: data.services, else: data.categories
+    all_unified =
+      if action == :network_services,
+        do: data.all_unified,
+        else: Enum.all?(data.categories, & &1.unified)
+
     branch = data.branch || List.first(data.working_branches)
 
     if branch && Ritmica.Permissions.available?(data.org, :edit_branch) &&
-         Enum.all?(rows, & &1.unified) do
+         all_unified do
       section = if action == :network_services, do: "services", else: "categories"
 
       params =
@@ -265,7 +269,7 @@ defmodule RitmicaWeb.StudioLive do
          {:ok, details} <-
            load_section(
              actor,
-             org_id,
+             if(action == :network_team, do: {org, branches}, else: org_id),
              section,
              branch,
              Map.put(params, "location", location),
@@ -340,7 +344,8 @@ defmodule RitmicaWeb.StudioLive do
   defp load_section(actor, org, "team/roles", _, _, :network_roles),
     do: Ritmica.Identity.role_settings(actor, org)
 
-  defp load_section(actor, org, "team", _, _, :network_team), do: TeamSection.load(actor, org)
+  defp load_section(actor, {org, branches}, "team", _, params, :network_team),
+    do: TeamSection.load(actor, org, branches, params)
 
   defp load_section(actor, org, "payments", _, _, :network_payments),
     do: RulesSection.load(actor, org)

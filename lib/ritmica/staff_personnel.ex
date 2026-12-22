@@ -33,23 +33,37 @@ defmodule Ritmica.StaffPersonnel do
       with true <- is_nil(profile.dismissed_at),
            :ok <- Repo.check_revision(if(record.id, do: record), revision) do
         record
-        |> cast(params, @fields)
-        |> validate_required([:gender])
-        |> validate_length(:passport, max: 2000)
-        |> Ritmica.Phone.normalize_change()
-        |> validate_length(:tax_id, max: 32)
-        |> validate_length(:insurance_number, max: 32)
-        |> validate_length(:first_name, max: 160)
-        |> validate_length(:last_name, max: 160)
-        |> validate_length(:middle_name, max: 160)
-        |> validate_length(:citizenship, max: 160)
-        |> validate_document_storage()
+        |> changeset(params)
         |> Repo.insert_or_update(log: false)
       else
         false -> {:error, :forbidden}
         error -> error
       end
     end)
+  end
+
+  @doc false
+  def changeset(record, params) do
+    record
+    |> Ritmica.TextValidation.cast_text(params, @fields,
+      first_name: 160,
+      last_name: 160,
+      middle_name: 160,
+      citizenship: 160,
+      passport: 2000,
+      tax_id: 32,
+      insurance_number: 32
+    )
+    |> validate_required([:gender])
+    |> validate_length(:passport, max: 2000)
+    |> Ritmica.Phone.normalize_change()
+    |> validate_length(:tax_id, max: 32)
+    |> validate_length(:insurance_number, max: 32)
+    |> validate_length(:first_name, max: 160)
+    |> validate_length(:last_name, max: 160)
+    |> validate_length(:middle_name, max: 160)
+    |> validate_length(:citizenship, max: 160)
+    |> validate_document_storage()
   end
 
   defp validate_document_storage(changeset) do

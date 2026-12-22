@@ -21,17 +21,11 @@ defmodule Ritmica.CRM.Segments do
   end
 
   defp write(member, segment, name, description, criteria) do
-    with true <- Ritmica.TextValidation.valid_text?(name, 100) and map_size(criteria) > 0,
+    with true <- is_map(criteria) and map_size(criteria) > 0,
          {:ok, _} <- CRM.Audience.audience(member, criteria) do
       segment
-      |> change(
-        name: String.trim(name),
-        description: String.trim(description),
-        criteria: criteria,
-        calculated_at: nil
-      )
-      |> validate_length(:description, max: 1000)
-      |> unique_constraint(:name, name: :customer_segments_organization_id_name_index)
+      |> Segment.changeset(%{name: name, description: description, criteria: criteria})
+      |> put_change(:calculated_at, nil)
       |> Repo.insert_or_update()
     else
       false -> {:error, :invalid_criteria}
@@ -39,7 +33,7 @@ defmodule Ritmica.CRM.Segments do
     end
   end
 
-  def update(actor, org, id, action) do
+  def update(actor, org, id, action) when id in 1..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with {:ok, segment} <-
              Access.found(
@@ -54,6 +48,8 @@ defmodule Ritmica.CRM.Segments do
       end
     end)
   end
+
+  def update(_, _, _, _), do: {:error, :not_found}
 
   defp apply_action(member, segment, {:edit, name, description, criteria}) do
     with {:ok, saved} <- write(member, segment, name, description, criteria) do

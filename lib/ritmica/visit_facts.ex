@@ -4,6 +4,15 @@ defmodule Ritmica.VisitFacts do
   alias Ritmica.{Access, Repo}
   alias Ritmica.Scheduling.{Booking, Scope, Session}
 
+  defmodule Series do
+    @moduledoc false
+    use Ecto.Schema
+
+    schema "class_series" do
+      field(:kind, Ecto.Enum, values: [:group, :personal])
+    end
+  end
+
   def counted(query) do
     from(b in query,
       as: :visit,
@@ -18,7 +27,7 @@ defmodule Ritmica.VisitFacts do
   def attended(query) do
     finished_groups =
       from(s in Session,
-        join: series in Ritmica.Scheduling.Series,
+        join: series in Series,
         on: series.id == s.series_id,
         where:
           series.kind == :group and is_nil(s.cancelled_at) and s.ends_at <= ^DateTime.utc_now(),

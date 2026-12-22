@@ -118,9 +118,39 @@ defmodule RitmicaWeb.AdminFields do
     <SaladUI.Label.label :if={@type != "select"} class="work-field">
       <span>{@label}</span>
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <SaladUI.Input.input :if={@type not in ["textarea", "select"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <.search_input :if={@type == "search"} name={@name} value={@value}
+        aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <SaladUI.Input.input :if={@type not in ["textarea", "select", "search"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
     </SaladUI.Label.label>
     <RitmicaWeb.WorkplaceControls.field_error :if={@type != "select" && @error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
+    """
+  end
+
+  attr(:name, :string, default: nil)
+  attr(:value, :string, default: nil)
+
+  attr(:rest, :global,
+    include: ~w(autocomplete form maxlength placeholder required readonly autofocus)
+  )
+
+  def search_input(assigns) do
+    rest =
+      assigns.rest
+      |> Map.put_new(:placeholder, gettext("Поиск"))
+      |> Map.put_new(:autocomplete, "off")
+      |> Map.put_new(:"phx-debounce", "300")
+
+    assigns = assign(assigns, :rest, rest)
+
+    ~H"""
+    <span class="ritmica-search">
+      <RitmicaWeb.WorkplaceControls.input type="search" name={@name} value={@value} {@rest} />
+      <svg class="ritmica-search-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+        fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="7.5" />
+        <path d="M16 16l5 5" />
+      </svg>
+    </span>
     """
   end
 

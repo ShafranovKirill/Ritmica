@@ -1,22 +1,17 @@
 defmodule Ritmica.CRM.Audience do
   @moduledoc false
   import Ecto.Query
+  require Ritmica.Search
   alias Ritmica.Customers
   @stages ~w(new contacted booked retained lost)
   def stages, do: @stages
 
   def matching_name(q, name) do
-    text =
-      name
-      |> String.replace("\\", "\\\\")
-      |> String.replace("%", "\\%")
-      |> String.replace("_", "\\_")
-
-    from(c in q, where: ilike(c.name, ^("%" <> text <> "%")))
+    from(c in q, where: Ritmica.Search.contains_ci(c.name, ^name))
   end
 
   @doc false
-  def audience(member, criteria) when is_map(criteria) do
+  def audience(member, criteria) when is_map(criteria) and not is_struct(criteria) do
     query = from(c in Customers.scoped_customers(member), as: :audience, order_by: c.id)
 
     Enum.reduce_while(criteria, {:ok, query}, fn
@@ -28,7 +23,12 @@ defmodule Ritmica.CRM.Audience do
         end
 
       {"tag", tag}, {:ok, q} when is_binary(tag) ->
-        {:cont, {:ok, from(c in q, where: ^tag in c.tags)}}
+        if Ritmica.TextValidation.valid_text?(tag, 60) do
+          tag = String.trim(tag)
+          {:cont, {:ok, from(c in q, where: ^tag in c.tags)}}
+        else
+          {:halt, {:error, :invalid_criteria}}
+        end
 
       {"stage", stage}, {:ok, q} when stage in @stages ->
         {:cont, {:ok, from(c in q, where: c.stage == ^stage)}}

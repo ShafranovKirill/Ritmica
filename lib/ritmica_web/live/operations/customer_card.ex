@@ -22,6 +22,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   attr(:route, :any, default: nil)
   attr(:panel_back, :any, default: nil)
   attr(:journal, :map, default: nil)
+  attr(:trigger, :string, default: nil)
   attr(:source_label, :string, default: nil)
   attr(:feedback, :string, default: nil)
   attr(:editor_id, :string, required: true)

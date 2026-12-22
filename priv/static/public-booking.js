@@ -1050,8 +1050,9 @@ import {connectParent} from "./public-booking/parent.js";
 
   function classicList(rows, label, render, grouping = null, alwaysSearch = false) {
     const list = node("div");
-    const query = node("input", {type: "search"});
-    const filter = node("label", {class: "booking-field"}, [label, query]);
+    const filter = document.getElementById("booking-search").content.firstElementChild.cloneNode(true);
+    filter.querySelector("[data-search-label]").textContent = label;
+    const query = filter.querySelector("input");
     const more = action(t("Показать ещё"), () => appendPage(true), {class: "booking-button booking-more"});
     const empty = node("p", {role: "status"}, [t("Подходящих вариантов нет.")]);
     let page = 0;

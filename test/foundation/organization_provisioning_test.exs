@@ -225,6 +225,7 @@ defmodule Ritmica.OrganizationProvisioningTest do
     new_prefix = OrganizationStorage.studio_prefix(org)
     assert OrganizationMigrator.history(legacy.org.id) == Enum.to_list(1..target)
     assert OrganizationMigrator.history(org) == Enum.to_list(1..target)
+    assert_storage_maps(new_prefix)
     assert local_catalog(old_prefix, legacy.org.id) == local_catalog(new_prefix, org)
   end
 
@@ -344,5 +345,34 @@ defmodule Ritmica.OrganizationProvisioningTest do
       })
 
     draft
+  end
+
+  defp assert_storage_maps(prefix) do
+    ownership =
+      File.stream!("development/modularity/02/tables.txt")
+      |> Enum.map(fn line ->
+        [_, table] = String.split(line)
+        table
+      end)
+
+    storage = File.stream!("priv/organization_storage/tables.tsv") |> Enum.map(&String.split/1)
+
+    shared =
+      Repo.query!(
+        "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public','platform')"
+      ).rows
+      |> List.flatten()
+
+    local =
+      Repo.query!("SELECT tablename FROM pg_tables WHERE schemaname = $1", [prefix]).rows
+      |> List.flatten()
+
+    assert Enum.sort(ownership) == Enum.sort(shared)
+
+    assert Enum.sort(Enum.map(storage, &hd/1)) ==
+             Enum.sort(Enum.map(shared, &List.last(String.split(&1, "."))))
+
+    expected = for [table, kind, _] <- storage, kind in ["studio", "split"], do: table
+    assert Enum.sort(["schema_migrations" | expected]) == Enum.sort(local)
   end
 end

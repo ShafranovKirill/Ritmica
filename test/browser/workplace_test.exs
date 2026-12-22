@@ -119,6 +119,10 @@ defmodule Ritmica.Browser.WorkplaceTest do
     {:ok, participant} =
       Ritmica.Customers.create(s.owner.id, o, b, %{name: "Participant", phone: "+79991234568"})
 
+    for n <- 1..30 do
+      {:ok, _} = Ritmica.Customers.create(s.owner.id, o, b, %{name: "Дополнительный #{n}"})
+    end
+
     {:ok, [id]} =
       Ritmica.Bookings.book(s.owner.id, o, "past-group", participant.id, [
         %{branch_id: b, session_id: session.id}
@@ -154,6 +158,7 @@ defmodule Ritmica.Browser.WorkplaceTest do
           {"OPERATOR_COOKIE", cookie},
           {"TEST_EMAIL", email},
           {"TEST_PASSWORD", password},
+          {"LOYALTY", GrowthNavigation.path(o, :loyalty, b)},
           {"SEGMENTS", GrowthNavigation.path(o, :segments, b)},
           {"CUSTOMER", s.customer.name},
           {"PASSES", FinanceNavigation.path(o, :types, b, %{"kind" => "pass"})},

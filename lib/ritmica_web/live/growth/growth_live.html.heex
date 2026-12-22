@@ -518,7 +518,13 @@
                   <% else %>
                     <h3>{gettext("Клиент и услуга")}</h3>
                     <.field name="name" label={gettext("Название скидки")} value={@draft["name"]} required maxlength="100" />
+                    <RitmicaWeb.CustomerPicker.search id="discount-customer-search" name="customer_search" data-editor-ignore label={gettext("Поиск по имени")} placeholder={gettext("Имя клиента")} value={@data.customer_search} maxlength="160" />
                     <.field name="customer" label={gettext("Клиент")} type="select" value={@draft["customer"]} options={[{gettext("Выберите клиента"), ""} | options(@data.rows)]} required />
+                    <div :if={@data.customer_next || @data.customer_history != [0]} class="work-actions">
+                      <SaladUI.Button.button id="discount-back" type="button" class="work-button work-outline" variant="outline" phx-click="discount-page" phx-value-direction="back" disabled={@data.customer_history == [0]}>{gettext("Назад")}</SaladUI.Button.button>
+                      <span role="status">{gettext("Страница %{number}", number: length(@data.customer_history))}</span>
+                      <SaladUI.Button.button id="discount-next" type="button" class="work-button work-outline" variant="outline" phx-click="discount-page" phx-value-direction="next" disabled={is_nil(@data.customer_next)}>{gettext("Далее")}</SaladUI.Button.button>
+                    </div>
                     <RitmicaWeb.Disclosure.section id="discount-services" open={@error != nil}>
                       <:title>{if @draft["service"], do: label(options(@data.services), id(@draft["service"])), else: gettext("Выберите услугу")}</:title>
                       <RitmicaWeb.ServicePicker.picker id="discount-service" name="service" query_name="query" value={@draft["service"]}

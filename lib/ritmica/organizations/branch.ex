@@ -38,20 +38,28 @@ defmodule Ritmica.Organizations.Branch do
     ]
 
     branch
-    |> cast(attrs, [
-      :name,
-      :time_zone,
-      :address,
-      :media,
-      :booking_visible,
-      :landmarks,
-      :directions,
-      :map_url,
-      :phone,
-      :logo_data,
-      :description,
-      :opening_hours | fields
-    ])
+    |> Ritmica.TextValidation.cast_text(
+      attrs,
+      [
+        :name,
+        :time_zone,
+        :address,
+        :media,
+        :booking_visible,
+        :landmarks,
+        :directions,
+        :map_url,
+        :phone,
+        :logo_data,
+        :description,
+        :opening_hours | fields
+      ],
+      name: 160,
+      address: 255,
+      landmarks: 2000,
+      directions: 4000,
+      description: 30000
+    )
     |> Ritmica.Phone.normalize_change()
     |> Ritmica.Catalog.Gallery.prepare(:media)
     |> validate_length(:landmarks, max: 2000)
@@ -82,7 +90,7 @@ defmodule Ritmica.Organizations.Branch do
       greater_than_or_equal_to: 0,
       less_than_or_equal_to: 2_147_483_647
     )
-    |> update_change(:name, &String.trim/1)
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_required([:name, :time_zone])
     |> validate_length(:name, max: 160)
     |> validate_length(:address, max: 255)

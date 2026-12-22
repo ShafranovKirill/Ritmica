@@ -12,7 +12,7 @@
     <.live_component module={CustomerEditor} id={@editor_id} data={@data} actor={@actor} work_token={@work_token} cancel_path={card} />
   </RitmicaWeb.AdminFields.create_dialog>
 <% else %>
-  <RitmicaWeb.EntityDrawer.drawer id="customer-card" trigger={"client-open-#{client.id}"} title={client.name}
+  <RitmicaWeb.EntityDrawer.drawer id="customer-card" trigger={@trigger || "client-open-#{client.id}"} title={client.name}
     caption={gettext("Клиент")} panel_back={@panel_back} close={close} back={back} actor={@actor} token={@work_token} org={org}
     zone={branch.time_zone} target={{:customer,client.id}} tab={current} tabs={client_tabs(org)} path={path}>
     <:summary>

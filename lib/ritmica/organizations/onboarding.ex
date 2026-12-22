@@ -134,7 +134,7 @@ defmodule Ritmica.Organizations.Onboarding do
   def validate_wizard(_, _, _), do: :ok
 
   defp validate_name(%{"name" => name}) when is_binary(name) do
-    if String.trim(name) != "" and String.length(name) <= 160,
+    if Ritmica.TextValidation.valid_text?(name, 160),
       do: :ok,
       else: {:error, {:invalid_field, :name}}
   end
@@ -308,17 +308,10 @@ defmodule Ritmica.Organizations.Onboarding do
   defp validate_steps(_, 0), do: :ok
 
   defp validate_steps(data, step) do
-    with true <-
-           is_binary(data["name"]) and String.trim(data["name"]) != "" and
-             String.length(data["name"]) <= 160,
+    with :ok <- validate_name(data),
          {:ok, _} <- apply_action(Directory.new_branch(branch_attrs(data), []), :validate),
          :ok <- validate_contact(data, step),
-         :ok <- validate_owner(data, step) do
-      :ok
-    else
-      false -> {:error, {:invalid_field, :name}}
-      error -> error
-    end
+         do: validate_owner(data, step)
   end
 
   defp validate_contact(_, 1), do: :ok
@@ -333,7 +326,7 @@ defmodule Ritmica.Organizations.Onboarding do
   end
 
   defp validate_owner(data, 3) do
-    with true <- is_binary(data["owner_name"]) and String.trim(data["owner_name"]) != "",
+    with true <- Ritmica.TextValidation.valid_text?(data["owner_name"], 160),
          {:ok, _} <- EmailChallenges.normalize(data["owner_email"]),
          {:ok, _} <- parse_blocks(data["blocks"]) do
       :ok

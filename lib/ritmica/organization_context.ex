@@ -1,8 +1,12 @@
 defmodule Ritmica.OrganizationStorage.Context do
   @moduledoc false
-  @type t :: %__MODULE__{organization_id: pos_integer(), source: :legacy | :studio}
+  @type t :: %__MODULE__{
+          organization_id: pos_integer(),
+          source: :legacy | :studio,
+          primary_form_id: pos_integer() | nil
+        }
   @enforce_keys [:organization_id, :source]
-  defstruct [:organization_id, :source]
+  defstruct [:organization_id, :source, :primary_form_id]
 
   @doc "Returns the explicitly selected Ecto query/insert prefix."
   def prefix(%__MODULE__{source: :legacy}), do: "public"

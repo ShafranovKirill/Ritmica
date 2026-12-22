@@ -3,8 +3,6 @@ defmodule Ritmica.Payroll.Rule do
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias Ritmica.Repo
-
   schema "payroll_rules" do
     field(:organization_id, :id)
     field(:name, :string)
@@ -14,11 +12,14 @@ defmodule Ritmica.Payroll.Rule do
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
-  def create(org, attrs) do
+  def changeset(org, attrs) do
     changeset =
       %__MODULE__{organization_id: org}
-      |> cast(attrs, [:name, :starts_on, :ends_on, :description])
-      |> update_change(:name, &String.trim/1)
+      |> Ritmica.TextValidation.cast_text(attrs, [:name, :starts_on, :ends_on, :description],
+        name: 120,
+        description: 1000
+      )
+      |> update_change(:name, &Ritmica.TextValidation.trim/1)
       |> validate_required([:name, :starts_on])
       |> validate_length(:name, max: 120)
       |> validate_length(:description, max: 1000)
@@ -34,26 +35,10 @@ defmodule Ritmica.Payroll.Rule do
           changeset
       end
 
-    case apply_action(changeset, :insert) do
-      {:ok, rule} ->
-        filters = [organization_id: org, name: rule.name, starts_on: rule.starts_on]
-
-        case Repo.get_by(__MODULE__, filters) do
-          %{ends_on: finish, description: desc} = previous
-          when finish == rule.ends_on and desc == rule.description ->
-            {:ok, previous}
-
-          _ ->
-            changeset
-            |> unique_constraint([:organization_id, :name, :starts_on],
-              error_key: :name,
-              name: :payroll_rule_identity
-            )
-            |> Repo.insert()
-        end
-
-      error ->
-        error
-    end
+    changeset
+    |> unique_constraint([:organization_id, :name, :starts_on],
+      error_key: :name,
+      name: :payroll_rule_identity
+    )
   end
 end

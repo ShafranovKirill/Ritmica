@@ -4,10 +4,11 @@ defmodule Ritmica.Catalog.SpacesConcurrencyTest do
   import Ecto.Query
   import Ritmica.TestFixtures
 
-  alias Ecto.Adapters.SQL.Sandbox
+  import Ritmica.IndependentConnections
+  import Ritmica.SchedulingFixtures
   alias Ritmica.{Organizations, Repo, Spaces}
 
-  test "two actors cannot archive the last two spaces on independent connections" do
+  test "two actors can archive both free spaces on independent connections" do
     {operator, studio, actor, rooms} =
       unboxed(fn ->
         operator = operator()
@@ -27,48 +28,63 @@ defmodule Ritmica.Catalog.SpacesConcurrencyTest do
       end)
 
     on_exit(fn -> unboxed(fn -> clean_up(operator, studio, actor) end) end)
-    caller = self()
     org = studio.org.id
     branch = studio.branch.id
-
-    tasks =
-      for {room, account} <- Enum.zip(rooms, [studio.owner, actor]) do
-        Task.async(fn ->
-          unboxed(fn ->
-            %{rows: [[backend]]} = Repo.query!("SELECT pg_backend_pid()")
-            send(caller, {:ready, self(), backend})
-            assert_receive :go, 5_000
-
-            Organizations.update_branch(account.id, org, branch, %{
-              "spaces" => [%{"id" => room.id, "archived" => true}]
-            })
-          end)
-        end)
-      end
-
-    backends =
-      for %{pid: pid} <- tasks do
-        assert_receive {:ready, ^pid, backend}, 5_000
-        backend
-      end
-
-    assert length(Enum.uniq(backends)) == 2
-    Enum.each(tasks, &send(&1.pid, :go))
-    results = Task.await_many(tasks)
-
-    assert [{:ok, _}] = Enum.filter(results, &match?({:ok, _}, &1))
-    assert [{:error, {:space, 0, changeset}}] = Enum.filter(results, &match?({:error, _}, &1))
-    assert changeset.errors[:archived]
-    assert {:ok, [_]} = unboxed(fn -> Spaces.list_spaces(studio.owner.id, org, branch) end)
+    results = archive(studio, actor, rooms)
+    assert [{:ok, _}, {:ok, _}] = results
+    assert {:ok, []} = unboxed(fn -> Spaces.list_spaces(studio.owner.id, org, branch) end)
   end
 
-  defp unboxed(fun), do: Sandbox.unboxed_run(Repo, fun)
+  test "a live reservation blocks only its own archive on concurrent connections" do
+    {studio, actor, rooms, visit} =
+      unboxed(fn ->
+        studio = studio("reserved-archive")
+        actor = account("Other owner")
+        grant(studio.operator, studio.org, actor, :owner)
+        trainer = performer(studio)
+        shift(studio, trainer)
+        first = selection(studio, moment(studio, ~T[10:00:00]), trainer)
+
+        {:ok, [visit]} =
+          Ritmica.Bookings.book(studio.owner.id, studio.org.id, "reserve", studio.customer.id, [
+            first
+          ])
+
+        {:ok, _} =
+          Organizations.update_branch(studio.owner.id, studio.org.id, studio.branch.id, %{
+            "spaces" => [%{"name" => "Free"}]
+          })
+
+        {:ok, rooms} = Spaces.list_spaces(studio.owner.id, studio.org.id, studio.branch.id)
+        {studio, actor, rooms, Repo.get!(Ritmica.Scheduling.Booking, visit)}
+      end)
+
+    on_exit(fn -> unboxed(fn -> clean_up(studio.operator, studio, actor) end) end)
+    results = archive(studio, actor, rooms)
+    assert [{:error, {:space, 0, changes}}] = Enum.filter(results, &match?({:error, _}, &1))
+    assert changes.errors[:name]
+    assert Enum.count(results, &match?({:ok, _}, &1)) == 1
+
+    unboxed(fn ->
+      assert {:ok, [room]} = Spaces.list_spaces(studio.owner.id, studio.org.id, studio.branch.id)
+      assert room.id == visit.space_id
+      assert Repo.reload!(visit) == visit
+    end)
+  end
+
+  defp archive(studio, actor, rooms) do
+    race(Enum.zip(rooms, [studio.owner, actor]), fn {room, account} ->
+      Organizations.update_branch(account.id, studio.org.id, studio.branch.id, %{
+        "spaces" => [%{"id" => room.id, "archived" => true}]
+      })
+    end)
+  end
 
   defp clean_up(operator, studio, actor) do
     org = studio.org.id
 
     for table <-
-          ~w(audit_events invitation_branches membership_branches invitations memberships branches) do
+          ~w(booking_events booking_commands bookings performer_occupancies availability_days schedule_rules customers offerings service_branches services service_categories performer_branches performers audit_events invitation_branches membership_branches invitations memberships branches) do
       Repo.delete_all(from(row in table, where: row.organization_id == ^org))
     end
 

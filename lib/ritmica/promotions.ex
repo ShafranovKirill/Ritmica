@@ -23,8 +23,8 @@ defmodule Ritmica.Promotions do
 
   def changeset(record, attrs) do
     record
-    |> cast(attrs, [:name, :percent, :active])
-    |> update_change(:name, &String.trim/1)
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :percent, :active], name: 120)
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_required([:name, :percent, :active])
     |> validate_length(:name, max: 120)
     |> validate_number(:percent, greater_than: 0, less_than_or_equal_to: 100)

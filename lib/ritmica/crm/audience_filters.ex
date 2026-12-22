@@ -15,8 +15,14 @@ defmodule Ritmica.CRM.AudienceFilters do
     end
   end
 
-  def apply(query, member, "turnover", %{"currency" => cur, "min_minor" => lo, "max_minor" => hi})
-      when is_binary(cur) and is_integer(lo) and is_integer(hi) and lo <= hi do
+  def apply(
+        query,
+        member,
+        "turnover",
+        %{"currency" => cur, "min_minor" => lo, "max_minor" => hi} = bounds
+      )
+      when map_size(bounds) == 3 and is_binary(cur) and is_integer(lo) and is_integer(hi) and
+             lo <= hi and lo >= -9_223_372_036_854_775_808 and hi <= 9_223_372_036_854_775_807 do
     cond do
       not Regex.match?(~r/\A[A-Z]{3}\z/, cur) ->
         {:error, :invalid_criteria}

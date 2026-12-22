@@ -3,7 +3,7 @@ defmodule Ritmica.Phone do
   import Ecto.Changeset
 
   def normalize(phone) when is_binary(phone) do
-    phone = String.replace(phone, ~r/[\s().-]/u, "")
+    phone = if String.valid?(phone), do: String.replace(phone, ~r/[\s().-]/u, ""), else: ""
 
     case phone do
       "+" <> digits -> international(digits)
@@ -14,6 +14,34 @@ defmodule Ritmica.Phone do
   end
 
   def normalize(_), do: {:error, :invalid_phone}
+
+  def search_patterns(search) do
+    if Regex.match?(~r/\A[0-9+().\s-]+\z/u, search) do
+      digits = String.replace(search, ~r/[^0-9]/, "")
+
+      case normalize(search) do
+        {:ok, "+" <> canonical} ->
+          case digits do
+            <<prefix, rest::binary-size(9)>> when prefix in [?7, ?8] ->
+              if String.starts_with?(search, "+"),
+                do: ["%#{canonical}%"],
+                else: ["%#{canonical}%", "7#{rest}%"]
+
+            _ ->
+              ["%#{canonical}%"]
+          end
+
+        {:error, _} ->
+          case {String.starts_with?(search, "+"), digits} do
+            {_, ""} -> []
+            {false, "8" <> rest} when byte_size(rest) in 1..9 -> ["%#{digits}%", "7#{rest}%"]
+            {_, digits} -> ["%#{digits}%"]
+          end
+      end
+    else
+      []
+    end
+  end
 
   def normalize_change(changeset, field \\ :phone) do
     case fetch_change(changeset, field) do

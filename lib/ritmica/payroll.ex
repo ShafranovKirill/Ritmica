@@ -130,10 +130,31 @@ defmodule Ritmica.Payroll do
       :manage,
       :reports_and_payroll,
       fn _ ->
-        Rule.create(org, attrs)
+        insert_rule(org, attrs)
       end,
       "FOR NO KEY UPDATE"
     )
+  end
+
+  defp insert_rule(org, attrs) do
+    changeset = Rule.changeset(org, attrs)
+
+    case Ecto.Changeset.apply_action(changeset, :insert) do
+      {:ok, rule} ->
+        filters = [organization_id: org, name: rule.name, starts_on: rule.starts_on]
+
+        case Repo.get_by(Rule, filters) do
+          %{ends_on: finish, description: desc} = previous
+          when finish == rule.ends_on and desc == rule.description ->
+            {:ok, previous}
+
+          _ ->
+            Repo.insert(changeset)
+        end
+
+      error ->
+        error
+    end
   end
 
   def preview(base, currency, adjustments) do

@@ -21,7 +21,8 @@
       <RitmicaWeb.AdminFields.page_header
         :if={@data && @data.page == :list} heading_id="group-title"
         title={cond do
-          @data.kind == :personal -> gettext("Персональные занятия")
+          @data.kind == :personal -> gettext("Серии персональных занятий")
+          pro_schedule?(@data.org) -> gettext("Серии групповых занятий")
           true -> gettext("Групповые занятия")
         end}
       />
@@ -161,7 +162,45 @@
             ip={@ip}
           />
         </.group_frame>
-        <%= if group_series && !@params["record"] do %>
+        <%= if @customer || @staff_card do %>
+          <% root = drawer_base(@data, %{}) %>
+          <% origin = id(@params["origin_series"]) %>
+          <CustomerCard.customer_card :if={@customer} data={@customer} actor={@actor} work_token={@work_token}
+            trigger={if origin, do: "series-client-#{origin}", else: if(@params["series"], do: series_trigger(@data, id(@params["series"])))}
+            editor_id={@editor_id} params={@card_params} list_params={Map.take(@card_params, ~w(client_branch))}
+            route={fn query -> customer_route(@data, @params, query) end}
+            journal={%{base: root, branch: @data.branch.id}} panel_back={customer_back(@data, @params)}
+            draft={@draft} errors={@card_errors} feedback={@card_feedback} />
+          <%= if @staff_card do %>
+            <% profile = @staff_card.profile %>
+            <% person = profile.person %>
+            <RitmicaWeb.EntityDrawer.drawer id="series-staff-card" title={profile.name} caption={gettext("Сотрудник")}
+              trigger={"series-staff-#{origin}-#{person.id}"} fallback_trigger="group-title" close={root}
+              actor={@actor} token={@work_token} org={@data.org} zone={@data.branch.time_zone}
+              target={{:performer, person.id}} tab={@params["staff_tab"]}
+              path={fn tab -> schedule_path(@data, %{"day" => @data.day, "staff" => person.id, "origin_series" => origin, "staff_tab" => tab}) end}>
+              <:summary>
+                <p :if={person.position}>{person.position}</p>
+                <p>{@data.branch.name}</p>
+              </:summary>
+              <:actions>
+                <.link navigate={RitmicaWeb.TableLinks.link(@data.org, @data.branch.id, :performer, person.id)} class="work-button work-outline">{gettext("Открыть профиль")}</.link>
+              </:actions>
+              <section :if={@staff_card.week} class="work-card admin-card admin-stack">
+                <h3>{gettext("График работы")}</h3>
+                <dl class="series-staff-week">
+                  <div :for={{day, hours} <- @staff_card.week} aria-current={if day == @data.day, do: "date"}>
+                    <dt>{RitmicaWeb.Values.date_label(day)}</dt>
+                    <dd>{if hours == "", do: gettext("Нет смены"), else: hours}</dd>
+                  </div>
+                </dl>
+                <.link class="work-inline-link" navigate={"/panel/companies/#{@data.org.id}/locations/#{@data.branch.id}/work-schedule?staff=#{person.id}&date=#{@data.day}&view=week"}>{gettext("Открыть полный график")}</.link>
+              </section>
+              <p :if={!@staff_card.week} class="work-hint">{gettext("График сотрудника недоступен.")}</p>
+            </RitmicaWeb.EntityDrawer.drawer>
+          <% end %>
+        <% end %>
+        <%= if group_series && !@params["record"] && !@customer && !@staff_card do %>
           <% details = group_series.details %>
           <% series = details.series %>
           <% editor = Workspace.series_editor(@data) %>
@@ -212,6 +251,10 @@
                   <dl class="schedule-overview">
                     <div :if={summary.period != ""}><dt>{gettext("Период")}</dt><dd>{summary.period}</dd></div>
                     <div :if={summary.weekdays != ""}><dt>{gettext("Дни и время")}</dt><dd>{summary.weekdays}<span :if={summary.times}> · <span class="schedule-summary-time">{summary.times}</span></span></dd></div>
+                    <div :if={@data.kind == :personal && details.dates != []}>
+                      <dt>{gettext("Занятия")}</dt>
+                      <dd>{gettext("Осталось %{remaining} из %{total}", remaining: Enum.count(details.dates, &Workspace.upcoming?(&1.session)), total: length(details.dates))}</dd>
+                    </div>
                     <div :if={summary.staff}><dt>{gettext("Сотрудник")}</dt><dd>{summary.staff}</dd></div>
                     <div :if={length(@data.spaces) > 1 && summary.rooms}><dt>{gettext("Пространство")}</dt><dd>{summary.rooms}</dd></div>
                   </dl>
@@ -225,7 +268,7 @@
                     class={["work-button", if(key == "settings", do: "work-primary", else: "work-outline")]} aria-current={if section == key, do: "page"}>{label}</.link>
                 </nav>
               </:actions>
-              <:tab :for={{key, label} <- tabs} key={key} count={if key == "dates", do: length(details.dates)}
+              <:tab :for={{key, label} <- tabs} key={key} count={if key == "dates" && @data.kind == :group, do: length(details.dates)}
                 patch={series_section_path(@data, series.id, @params, key)}>{label}</:tab>
               <RitmicaWeb.WorkplaceControls.toast :if={@notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
               <div class="schedule-series-body">
@@ -259,13 +302,13 @@
             </RitmicaWeb.DetailPanel.panel>
           </RitmicaWeb.WorkplaceControls.dialog>
         <% end %>
-        <%= if @data && @data.page == :list && @params["record"] do %>
+        <%= if @data && @data.page == :list && @params["record"] && !@customer && !@staff_card do %>
           <% drawer_base = drawer_base(@data, @params) %>
-          <RitmicaWeb.ScheduleDrawer.session_drawer
+          <RitmicaWeb.ScheduleDrawer.session_drawer journal_base={customer_base(@data, @params)}
             data={RitmicaWeb.ScheduleDrawer.session(@actor, @data.org, @data.branch, @params)}
             base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
             browser={@browser} ip={@ip} trigger={"group-session-#{@params["record"]}"} />
-          <RitmicaWeb.ScheduleDrawer.visit_drawer
+          <RitmicaWeb.ScheduleDrawer.visit_drawer customer_base={customer_base(@data, @params)}
             record={RitmicaWeb.ScheduleDrawer.visit(@actor, @data.org, @data.branch, @params)}
             data={@data} base={drawer_base} params={@params} actor={@actor} work_token={@work_token}
             purpose={assigns[:purpose]} trigger={"schedule-visit-#{@params["record"]}"} />

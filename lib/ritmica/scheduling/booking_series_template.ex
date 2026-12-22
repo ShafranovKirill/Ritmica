@@ -15,8 +15,10 @@ defmodule Ritmica.Scheduling.BookingSeriesTemplate do
 
   def changeset(template, attrs) do
     template
-    |> cast(attrs, [:name, :frequency, :interval, :weekdays])
-    |> update_change(:name, &String.trim/1)
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :frequency, :interval, :weekdays],
+      name: 100
+    )
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_required([:name, :frequency, :interval])
     |> validate_length(:name, max: 100)
     |> validate_inclusion(:frequency, ~w(day week month))

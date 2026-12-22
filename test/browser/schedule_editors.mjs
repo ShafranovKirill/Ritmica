@@ -81,6 +81,115 @@ try {
     await page.locator(".phx-connected").first().waitFor();
     const card = page.locator(".schedule-click-row").first();
     await card.waitFor();
+    const seriesSearch = page.locator("#group-search-input");
+    const originalTheme = await page.locator("html").getAttribute("data-theme");
+    for (const theme of ["light", "dark"]) {
+      await page.locator("html").evaluate((el, theme) => el.dataset.theme = theme, theme);
+      const borders = await page.locator("#group-search-input, #group-filter-trigger").evaluateAll(async fields => {
+        for (const el of fields) getComputedStyle(el).borderColor;
+        await Promise.all(fields.flatMap(el => el.getAnimations().map(anim => anim.finished)));
+        return fields.map(el => {
+          const css = getComputedStyle(el);
+          return [css.borderColor, css.borderWidth, css.borderStyle, css.borderRadius];
+        });
+      });
+      assert.equal(borders.length, 2);
+      assert.deepEqual(borders[0], borders[1], theme + " " + width);
+    }
+    await page.locator("html").evaluate((el, theme) => {
+      if (theme === null) delete el.dataset.theme;
+      else el.dataset.theme = theme;
+    }, originalTheme);
+    const magnifier = page.locator("#group-search .ritmica-search-icon");
+    await magnifier.waitFor();
+    const icon = await magnifier.boundingBox();
+    const field = await seriesSearch.boundingBox();
+    assert(icon.x > field.x + field.width - 40 && icon.x + icon.width < field.x + field.width);
+    assert(Math.abs(icon.y + icon.height / 2 - field.y - field.height / 2) < 1);
+    await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height / 2);
+    assert(await seriesSearch.evaluate(el => el === document.activeElement));
+    const serviceName = await card.locator(".schedule-list-title").innerText();
+    await seriesSearch.fill(serviceName);
+    assert(await magnifier.isHidden());
+    await page.waitForURL(url => url.searchParams.has("filters"));
+    const listUrl = new URL(page.url());
+    const table = await page.locator(".group-schedule-table").elementHandle();
+    const seriesTitle = await page.locator("#group-title").innerText();
+    async function checkOverlay(selector) {
+      await page.locator(selector).waitFor();
+      const current = new URL(page.url());
+      assert.equal(current.pathname, listUrl.pathname);
+      for (const key of ["day", "filters"]) {
+        assert.equal(current.searchParams.get(key), listUrl.searchParams.get(key));
+      }
+      assert.equal(await seriesSearch.inputValue(), serviceName);
+      assert(await table.evaluate(el => el.isConnected));
+      assert.equal(await page.locator("#group-title").innerText(), seriesTitle);
+      assert(await card.isVisible());
+      assert.equal(await page.locator("dialog[open]").count(), 1);
+    }
+    const staffLink = card.locator(".schedule-staff a").first();
+    await staffLink.click();
+    await checkOverlay("#series-staff-card");
+    assert.equal(await page.locator(".series-staff-week dt").count(), 7);
+    await page.keyboard.press("Escape");
+    await card.locator(".schedule-staff a:focus").waitFor();
+    if (process.env.KIND === "personal") {
+      await card.locator(".schedule-customer a").click();
+      await checkOverlay("#customer-card");
+      await page.locator("#customer-card-panel-tab-contacts").click();
+      await page.locator("#customer-consent").waitFor();
+      await checkOverlay("#customer-card");
+      await page.keyboard.press("Escape");
+      await card.locator(".schedule-customer a:focus").waitFor();
+      await card.locator(".schedule-list-title").click();
+      await page.locator(".schedule-date-state a").first().click();
+      await checkOverlay("#customer-card");
+      await page.locator("#customer-card .panel-back-arrow").click();
+      await checkOverlay("#group-schedule-dialog");
+      await page.keyboard.press("Escape");
+      await card.locator(".schedule-list-title:focus").waitFor();
+    }
+    await card.locator(".schedule-list-title").click();
+    await page.locator(".schedule-date-link").last().click();
+    await page.locator("#schedule-session-drawer [id^=client-open-]").first().click();
+    await checkOverlay("#customer-card");
+    await page.locator("#customer-card .panel-back-arrow").click();
+    await checkOverlay("#schedule-session-drawer");
+    await page.keyboard.press("Escape");
+    await page.locator(".schedule-date-link:focus").waitFor();
+    await page.keyboard.press("Escape");
+    await card.locator(".schedule-list-title:focus").waitFor();
+    const trigger = page.locator("#group-filter-trigger");
+    const star = page.locator("#branch-panel-star");
+    await seriesSearch.waitFor();
+    assert.equal(await trigger.innerText(), "");
+    assert.equal(await page.locator(".group-list-filters").evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    const starStyle = () => star.evaluate(el => {
+      const css = getComputedStyle(el);
+      return [css.backgroundColor, css.boxShadow, css.borderTopWidth, css.color];
+    });
+    const plain = ["rgba(0, 0, 0, 0)", "none", "0px"];
+    const idle = await starStyle();
+    assert.deepEqual(idle.slice(0, 3), plain);
+    await star.hover();
+    await star.evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished)));
+    const hover = await starStyle();
+    assert.deepEqual(hover.slice(0, 3), plain);
+    assert.notEqual(hover[3], idle[3]);
+    await seriesSearch.fill("Нет совпадения");
+    await card.waitFor({state: "detached"});
+    await seriesSearch.fill("");
+    await magnifier.waitFor();
+    await card.waitFor();
+    await seriesSearch.press("Tab");
+    await page.locator("#group-filter-trigger:focus-visible").waitFor();
+    await trigger.press("Enter");
+    await page.locator("#group-schedule-filters:popover-open").waitFor();
+    await page.keyboard.press("Tab");
+    await page.locator("#group-filter-trainer [role=combobox]:focus-visible").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#group-filter-trigger:focus").waitFor();
     assert.equal(await card.locator(".table-action").count(), 4);
     await card.locator(".table-action").last().hover();
     assert(await card.evaluate(el => el.matches(":hover") &&
@@ -130,9 +239,13 @@ try {
     const search = options.locator("#series-customer-query");
     await page.keyboard.press("Tab");
     await search.and(page.locator(":focus-visible")).waitFor();
+    const lookupIcon = options.locator(".ritmica-search-icon");
+    await lookupIcon.waitFor();
     await search.fill("Проверка поиска");
+    assert(await lookupIcon.isHidden());
     await options.locator("#series-customer-results-create").waitFor();
     await search.fill("");
+    await lookupIcon.waitFor();
     await page.keyboard.press("Tab");
     await options.locator("#group-schedule-comment:focus").waitFor();
     await page.keyboard.press("Tab");

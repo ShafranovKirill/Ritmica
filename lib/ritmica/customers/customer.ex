@@ -21,12 +21,12 @@ defmodule Ritmica.Customers.Customer do
 
   def changeset(customer, attrs, fields) do
     customer
-    |> cast(attrs, fields)
-    |> update_change(:name, &String.trim/1)
+    |> Ritmica.TextValidation.cast_text(attrs, fields, name: 160, contact_email: 254)
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> Phone.normalize_change()
     |> validate_required([:name])
     |> validate_length(:name, max: 160)
-    |> update_change(:contact_email, &String.trim/1)
+    |> update_change(:contact_email, &Ritmica.TextValidation.trim/1)
     |> validate_length(:contact_email, max: 254)
     |> validate_format(:contact_email, ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/u)
     |> foreign_key_constraint(:performer_id)

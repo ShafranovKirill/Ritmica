@@ -69,8 +69,7 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          true <-
            branches != [] || !Permissions.own_only?(org) || {:error, :staff_profile_required},
-         %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)),
-         {:ok, {performers, rules}} <- Scheduling.work_schedule(actor, org_id, branch_id) do
+         %{id: ^branch_id} = branch <- Enum.find(branches, &(&1.id == branch_id)) do
       now = DateTime.utc_now()
       today = Ritmica.Organizations.BranchTime.local_date(now, branch)
       anchor = parse_date(params["date"], today)
@@ -98,14 +97,14 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
       query = Map.merge(Map.take(params, ~w(date month view mode journal)), filter_query(params))
       filters = filters(if pro?, do: Map.put(params, "search", staff_search), else: params)
       contact_search? = pro? and Permissions.available?(org, :manage)
-      contact_matches = contact_matches(contact_search?, actor, org_id, branch_id, filters.search)
       periods = periods(month, anchor, view)
       days = Enum.flat_map(periods, & &1.days)
-      filtered = filter_performers(performers, filters, contact_matches, pro?)
       date_range = Date.range(hd(days), List.last(days))
-      people_ids = Enum.map(filtered, & &1.id)
 
-      with {:ok, windows} <- schedule_windows(actor, org_id, branch_id, date_range, people_ids),
+      with {:ok, {performers, filtered, rules}} <-
+             Scheduling.filtered_schedule(actor, org_id, branch_id, filters, pro?),
+           people_ids = Enum.map(filtered, & &1.id),
+           {:ok, windows} <- schedule_windows(actor, org_id, branch_id, date_range, people_ids),
            {:ok, facts} <- schedule_facts(mode, actor, org_id, branch_id, people_ids, date_range) do
         by_person = Enum.group_by(windows, & &1.performer_id)
 
@@ -311,31 +310,4 @@ defmodule RitmicaWeb.WorkScheduleLive.ScheduleData do
 
   def search_value(value) when is_binary(value), do: String.slice(value, 0, 160) |> String.trim()
   def search_value(_), do: ""
-
-  defp contact_matches(true, actor, org, branch, search) when search != "" do
-    case Scheduling.work_schedule_contact_matches(actor, org, branch, search) do
-      {:ok, ids} -> ids
-      {:error, _} -> MapSet.new()
-    end
-  end
-
-  defp contact_matches(_, _, _, _, _), do: MapSet.new()
-
-  defp filter_performers(performers, filters, contact_matches, plan?) do
-    search = search_name(filters.search, plan?)
-
-    Enum.filter(performers, fn person ->
-      (filters.staff == [] or to_string(person.id) in filters.staff) and
-        (filters.position == "" or person.position == filters.position) and
-        (filters.specialization == "" or person.specialization == filters.specialization) and
-        (search == "" or String.contains?(search_name(person.name, plan?), search) or
-           MapSet.member?(contact_matches, person.id))
-    end)
-  end
-
-  defp search_name(name, true) do
-    name |> String.normalize(:nfc) |> String.downcase() |> String.replace("ё", "е")
-  end
-
-  defp search_name(name, _), do: String.downcase(name)
 end

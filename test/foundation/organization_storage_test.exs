@@ -650,7 +650,20 @@ defmodule Ritmica.OrganizationStorageTest do
              })
 
     assert {:ok, _} = Publication.mark_ready(owner.id, org.id, draft.revision)
-    assert {:ok, _} = Publication.publish(owner.id, org.id, draft.revision, "initial-release")
+
+    assert {:ok, %{url: url}} =
+             Publication.publish(owner.id, org.id, draft.revision, "initial-release")
+
+    {{:ok, [%{published_url: ^url}]}, _, events} =
+      Ritmica.QueryProbe.capture(
+        fn ->
+          Organizations.operator_registry(operator.id, org.id)
+        end,
+        self()
+      )
+
+    assert Enum.count(events, &(Ritmica.QueryProbe.source(&1) == "organization_routes")) == 1
+    assert Repo.organization_id() == nil
 
     Map.merge(studio, %{
       host: address.host,

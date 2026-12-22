@@ -13,11 +13,11 @@ defmodule RitmicaWeb.CustomerPicker do
   attr(:value, :string, default: "")
   attr(:label, :string, default: nil)
   attr(:error, :string, default: nil)
-  attr(:rest, :global, include: ~w(autofocus form placeholder))
+  attr(:rest, :global, include: ~w(autofocus form placeholder maxlength))
 
   def search(assigns) do
     ~H"""
-    <AdminFields.field id={@id} name={@name} value={@value}
+    <AdminFields.field type="search" id={@id} name={@name} value={@value}
       label={@label || gettext("Поиск клиента")} error={@error} autocomplete="off"
       phx-debounce="250"
       placeholder={gettext("Имя, телефон или email")}

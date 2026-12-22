@@ -167,7 +167,7 @@
     >
       <:title>
         <strong>
-          {row_name(@data.services, offering.service_id)} {row_name(
+          {row_name(@data.service_options, offering.service_id)} {row_name(
             @data.performers,
             offering.performer_id
           )}
@@ -179,7 +179,7 @@
           <% end %>
         </span>
       </:title>
-      <% shared = service(@data.services, offering.service_id) %>
+      <% shared = service(@data.service_options, offering.service_id) %>
       <p class="work-hint">
         {gettext("Услуга, %{category}, %{minutes} мин. по умолчанию",
           category: if(shared.category_id, do: row_name(@data.categories, shared.category_id), else: gettext("Без категории")), minutes: shared.duration_minutes)}

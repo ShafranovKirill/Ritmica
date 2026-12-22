@@ -364,7 +364,7 @@ defmodule Ritmica.Scheduling.Journal do
   def customer_visits(actor, org, customer_id, before_id) do
     with_storage(actor, org, fn opts, member ->
       with {:ok, _} <-
-             Access.found(Repo.get(Customers.scoped_customers(member), customer_id, opts)) do
+             Customers.scoped_customer(member, customer_id, opts) do
         rows =
           Repo.all(
             from([b, s] in local_history(member, customer_id),

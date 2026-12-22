@@ -28,12 +28,41 @@ try {
       await tab.goto(url);
       await tab.locator(".phx-connected").first().waitFor();
       await tab.locator("h1").filter({ hasText: title }).first().waitFor({ state: "attached" });
+      if (title !== "Расписание") {
+        const input = tab.getByRole("searchbox").first();
+        await input.waitFor();
+        const field = input.locator("..");
+        await field.locator(".ritmica-search-icon").waitFor();
+        assert(await input.evaluate(el => parseFloat(getComputedStyle(el).paddingInlineEnd) >= 32));
+      }
       await tab.keyboard.press("Tab");
       await tab.locator(":focus-visible").first().waitFor();
       assert.equal(new URL(tab.url()).pathname, url.split("?")[0]);
     }
   }
   await admin.close();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(process.env.LOYALTY);
+    await page.locator(".phx-connected").first().waitFor();
+    const open = page.locator("#growth-open");
+    await open.focus();
+    await page.keyboard.press("Enter");
+    const form = page.locator("#growth-discount");
+    await form.locator("#discount-next").focus();
+    await page.keyboard.press("Enter");
+    await form.getByText("Страница 2").waitFor();
+    await form.locator("#discount-back").click();
+    await form.getByText("Страница 1").waitFor();
+    await form.locator("input[name=customer_search]").fill("Client");
+    await form.locator("#discount-next").waitFor({ state: "detached" });
+    assert(await form.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await form.locator("button[type=submit]").last().click();
+    assert(await form.locator("input[name=name]").evaluate(el => !el.validity.valid && !!el.validationMessage));
+    await form.locator("input[name=name]").focus();
+    await page.keyboard.press("Escape");
+    await page.locator("#growth-open:focus-visible").waitFor();
+  }
   for (const width of [1440, 390]) {
     await page.emulateMedia({ reducedMotion: width === 390 ? "reduce" : "no-preference" });
     await page.mouse.move(0, 0);

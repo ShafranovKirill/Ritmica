@@ -1,6 +1,7 @@
 defmodule Ritmica.Counterparties do
   use Ecto.Schema
   import Ecto.Query
+  require Ritmica.Search
   import Ecto.Changeset
   alias Ritmica.{Access, Audit, Identity, Repo, Workplace}
   alias Ritmica.Organizations.SetupSources.{Account, Membership, Credential}
@@ -31,8 +32,19 @@ defmodule Ritmica.Counterparties do
   def directory(actor), do: directory(actor, :all)
   def directory_page(actor, page), do: directory_page(actor, page, %{})
 
-  def directory_page(actor, page, filters),
-    do: directory(actor, {:page, page, filters})
+  def directory_page(actor, page, filters) when is_map(filters) and not is_struct(filters) do
+    term = Map.get(filters, "q", filters[:q])
+    org = Map.get(filters, "organization", filters[:organization])
+
+    if Ritmica.TextValidation.optional_text?(term, 160) and
+         (org in [nil, "", "unassigned", :unassigned] or not is_nil(organization_id(org))) do
+      directory(actor, {:page, page, filters})
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  def directory_page(_, _, _), do: {:error, :invalid_filters}
 
   def lookup(actor, id), do: directory(actor, {:id, id})
 
@@ -122,7 +134,7 @@ defmodule Ritmica.Counterparties do
   defp filter_directory(query, _), do: query
 
   defp search_directory(query, term) when is_binary(term) do
-    term = term |> String.trim() |> String.slice(0, 160) |> String.downcase()
+    term = term |> String.trim() |> String.downcase()
 
     if term == "" do
       query
@@ -131,9 +143,9 @@ defmodule Ritmica.Counterparties do
 
       from([p, a, _] in query,
         where:
-          fragment("strpos(lower(?), ?) > 0", a.name, ^term) or
+          Ritmica.Search.contains_ci(a.name, ^term) or
             (p.owner_kind in ["sole_trader", "legal_entity"] and
-               fragment("strpos(lower(?), ?) > 0", p.legal_name, ^term)) or
+               Ritmica.Search.contains_ci(p.legal_name, ^term)) or
             fragment(
               "strpos(lower(concat_ws(' ', ?, ?, ?)), ?) > 0",
               p.director_last_name,
@@ -148,11 +160,7 @@ defmodule Ritmica.Counterparties do
               p.director_patronymic,
               ^term
             ) or
-            fragment(
-              "regexp_replace(?, '[^0-9]', '', 'g') LIKE ANY(?)",
-              p.phone,
-              type(^phones, {:array, :string})
-            )
+            Ritmica.Search.phone_matches(p.phone, ^phones)
       )
     end
   end

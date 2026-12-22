@@ -16,7 +16,7 @@ defmodule Ritmica.OrganizationStorage do
 
   @doc "Resolve the route inside the caller's transaction before taking any business locks."
   def lock_context(org) do
-    with {:ok, route} <- lock_route(org, :command), do: active_context(route)
+    with {:ok, route} <- read_route(org, :command), do: active_context(route)
   end
 
   @doc "Runs a command for an organization already verified by a trusted entry point."
@@ -38,6 +38,11 @@ defmodule Ritmica.OrganizationStorage do
 
   @doc "Acquires the route lock before all other locks during provisioning and schema upgrades."
   def lock_route(organization_id, mode) when mode in [:command, :transition] do
+    with {:ok, route} <- read_route(organization_id, mode),
+         do: {:ok, Map.delete(route, :primary_form_id)}
+  end
+
+  defp read_route(organization_id, mode) do
     if not Repo.in_transaction?(), do: raise(ArgumentError, "route lock requires a transaction")
 
     query =
@@ -47,7 +52,8 @@ defmodule Ritmica.OrganizationStorage do
         select: %{
           organization_id: r.organization_id,
           source: r.source,
-          schema_version: r.schema_version
+          schema_version: r.schema_version,
+          primary_form_id: r.primary_form_id
         }
       )
 
@@ -98,10 +104,13 @@ defmodule Ritmica.OrganizationStorage do
   defp active_context(%{
          organization_id: organization_id,
          source: "studio",
+         primary_form_id: form_id,
          schema_version: version
        }) do
     if Ritmica.StudioHistory.supported?(version),
-      do: {:ok, %Context{organization_id: organization_id, source: :studio}},
+      do:
+        {:ok,
+         %Context{organization_id: organization_id, source: :studio, primary_form_id: form_id}},
       else: {:error, :unsupported_organization_schema}
   end
 end

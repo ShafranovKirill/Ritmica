@@ -52,6 +52,22 @@ try {
     assert.equal(await frame.locator("[role=listbox] input:focus").inputValue(), lang);
     await page.keyboard.press("Escape");
     await frame.locator("[data-booking-language] [role=combobox]:focus-visible").waitFor();
+    const stage = frame.locator("[data-booking-stage]");
+    await stage.locator(".booking-path").first().click();
+    if (await stage.locator(".booking-choice").count() === 1 && !await stage.locator("input[type=search]").count()) {
+      await stage.locator(".booking-choice").click();
+    }
+    const search = stage.getByRole("searchbox");
+    const icon = stage.locator(".ritmica-search-icon");
+    await icon.waitFor();
+    await search.fill("yoGA");
+    await stage.getByText("Yoga", {exact: true}).first().waitFor();
+    assert(!await stage.getByText("Pilates", {exact: true}).count());
+    assert(await icon.isHidden());
+    await search.fill("");
+    await icon.waitFor();
+    await stage.getByText("Pilates", {exact: true}).first().waitFor();
+    await search.blur();
     await page.keyboard.press("Escape");
     await page.locator("button:focus-visible").waitFor();
     assert.deepEqual(await page.evaluate(() => window.replies), [lang]);

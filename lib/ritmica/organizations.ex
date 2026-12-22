@@ -154,6 +154,14 @@ defmodule Ritmica.Organizations do
         from(b in Directory.scoped_branches(membership), order_by: [desc: b.default, asc: b.id])
 
       opts = [prefix: OrganizationStorage.prefix(context)]
+
+      query =
+        if action == :member do
+          select_merge(query, [b], %{opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)})
+        else
+          query
+        end
+
       branches = Repo.all(query, opts)
       counts = Spaces.active_counts(organization_id, Enum.map(branches, & &1.id), opts)
       {:ok, Enum.map(branches, &%{&1 | active_space_count: Map.get(counts, &1.id, 0)})}

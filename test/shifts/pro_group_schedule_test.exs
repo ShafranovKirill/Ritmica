@@ -130,6 +130,23 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     filtered = assert_patch(list)
     assert filtered =~ "filters="
+
+    list |> form("#group-search", search: "Нет совпадения") |> render_change()
+    assert_patch(list)
+    refute has_element?(list, "#group-schedule-list")
+    assert has_element?(list, ".group-filter-summary", p.name)
+    render_click(element(list, ".group-filter-summary button"))
+    assert_patch(list)
+    refute has_element?(list, ".group-filter-summary")
+    assert has_element?(list, "#group-search-input[value='Нет совпадения']")
+
+    list |> form("#group-schedule-filters form", trainer_id: to_string(p.id)) |> render_submit()
+    assert_patch(list)
+    assert has_element?(list, "#group-search-input[value='Нет совпадения']")
+    list |> form("#group-search", search: "") |> render_change()
+    assert has_element?(list, "#group-schedule-list")
+    assert_patch(list)
+
     assert has_element?(list, ".group-filter-summary", p.name)
     render_click(element(list, ".journal-days [aria-label='Следующий день']"))
     assert assert_patch(list) =~ "/groups?day=#{Date.add(s.day, 1)}&filters="
@@ -218,13 +235,31 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert matched.series.id == id
     assert matched.count == 2
 
+    for term <- [
+          s.customer.name,
+          "+7 (999) 123-45-67",
+          "89991234567",
+          "9991234567",
+          "123-45",
+          String.upcase(s.service.name)
+        ] do
+      assert {:ok, [%{series: %{id: ^id}}]} =
+               Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{search: term})
+    end
+
+    assert {:ok, []} =
+             Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{
+               search: s.service.name,
+               trainer_id: 9_223_372_036_854_775_807
+             })
+
     assert {:ok, []} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: s.day, space_id: other.id})
 
     assert {:ok, [%{count: 2}]} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: second, trainer_id: p.id})
 
-    assert {:ok, []} =
+    assert {:error, :invalid_filters} =
              Groups.schedules(s.owner.id, s.org.id, s.branch.id, %{day: second, trainer_id: -1})
 
     assert {:ok, []} =
@@ -232,6 +267,9 @@ defmodule Ritmica.ProGroupScheduleTest do
 
     admin = account("Admin without contacts")
     grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    assert {:ok, []} =
+             Groups.schedules(admin.id, s.org.id, s.branch.id, %{search: "8 (999) 123-45-67"})
 
     assert {:ok, []} =
              Groups.schedules(admin.id, s.org.id, s.branch.id, %{customer: "79991234567"})
@@ -475,7 +513,9 @@ defmodule Ritmica.ProGroupScheduleTest do
     refute has_element?(view, "#group-week-review")
     refute has_element?(view, "#group-schedule-list-sort")
     assert has_element?(view, "#group-filter-trainer [role=combobox]")
-    assert has_element?(view, "#group-schedule-filters input[name=customer]")
+    assert has_element?(view, "#group-title", "Серии групповых занятий")
+    assert has_element?(view, "#group-search input[type=search][name=search]")
+    refute has_element?(view, "#group-schedule-filters input[name=search]")
     refute has_element?(view, "#group-history-#{id}")
 
     assert has_element?(
@@ -487,7 +527,13 @@ defmodule Ritmica.ProGroupScheduleTest do
     assert has_element?(view, "#group-series-tab-history")
     assert has_element?(view, "#group-series-tab-settings", "Изменить")
     render_click(element(view, "#group-schedule-dialog [data-group-close]"))
-    assert has_element?(view, "td", "Movement")
+    direction = "#group-schedule-#{id} td[data-label='Направление']"
+    assert has_element?(view, "#{direction} .schedule-list-title", s.service.name)
+    assert has_element?(view, "#{direction} small", "Занятий: 1")
+    refute has_element?(view, direction, attrs.name)
+    refute has_element?(view, direction, "Movement")
+    refute has_element?(view, direction, p.name)
+    assert has_element?(view, "#group-schedule-#{id} .schedule-staff", p.name)
     assert has_element?(view, ".group-list-filters #group-filter-trigger + .journal-days")
     assert has_element?(view, ".group-list-filters > #group-create", "Добавить расписание")
     refute has_element?(view, ".admin-page-heading #group-create")

@@ -1,6 +1,7 @@
 defmodule Ritmica.BenefitTypes do
   @moduledoc "Reusable, organization-scoped terms for passes and gift certificates."
   import Ecto.Query
+  require Ritmica.Search
   import Ecto.Changeset
 
   alias Ritmica.LoyaltyScope
@@ -16,6 +17,18 @@ defmodule Ritmica.BenefitTypes do
   def list(actor, org, branch, mode), do: read_types(actor, org, branch, mode, &Repo.all/1)
 
   def directory_page(actor, org, branch, kind, sort, page, edit_id, name \\ nil) do
+    if kind in [nil, "", "pass", "certificate"] and
+         sort in [nil, "", "reverse", "kind", "lowest", "highest"] and
+         (is_nil(edit_id) or edit_id in 1..9_223_372_036_854_775_807) and
+         (is_nil(branch) or branch in 1..9_223_372_036_854_775_807) and
+         Ritmica.TextValidation.optional_text?(name, 120) do
+      directory(actor, org, branch, kind, sort, page, edit_id, name)
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  defp directory(actor, org, branch, kind, sort, page, edit_id, name) do
     read_types(actor, org, branch, :manage, fn base ->
       query =
         case kind do
@@ -34,7 +47,7 @@ defmodule Ritmica.BenefitTypes do
             where(
               query,
               [t],
-              fragment("strpos(lower(?), lower(?)) > 0", t.name, ^String.trim(name))
+              Ritmica.Search.contains_ci(t.name, ^String.trim(name))
             )
 
       ordered =
@@ -92,8 +105,12 @@ defmodule Ritmica.BenefitTypes do
            {:ok, record} <- editable(org, branch, id) do
         changeset =
           record
-          |> cast(attrs, [:kind, :name, :price_minor, :nominal_minor, :currency])
-          |> update_change(:name, &String.trim/1)
+          |> Ritmica.TextValidation.cast_text(
+            attrs,
+            [:kind, :name, :price_minor, :nominal_minor, :currency],
+            name: 120
+          )
+          |> update_change(:name, &Ritmica.TextValidation.trim/1)
           |> validate_required([:kind, :name, :currency])
           |> validate_length(:name, max: 120)
           |> validate_format(:currency, ~r/\A[A-Z]{3}\z/)

@@ -5,7 +5,7 @@ defmodule Ritmica.Catalog do
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
-  alias Ritmica.Catalog.Shared
+  alias Ritmica.Catalog.{ServiceRead, Shared}
   alias Ritmica.Organizations.Directory
 
   def create_performer(actor, organization_id, attrs) do
@@ -401,6 +401,19 @@ defmodule Ritmica.Catalog do
     |> Category.with_details()
   end
 
+  def discount_services(actor, org) do
+    Access.run(actor, org, :network_catalog, fn _ ->
+      {:ok,
+       Repo.all(
+         from(s in Service,
+           where: s.organization_id == ^org and is_nil(s.owner_branch_id),
+           order_by: s.id,
+           select: map(s, [:id, :name, :category_id])
+         )
+       )}
+    end)
+  end
+
   def benefit_service_options(actor, org) do
     Access.run_in_block(actor, org, :shared_benefits, :passes_and_gift_cards, fn _ ->
       {:ok,
@@ -427,11 +440,7 @@ defmodule Ritmica.Catalog do
           do: from(s in query, select_merge: %{photo_data: s.photo_data}),
           else: query
 
-      {:ok,
-       Enum.map(
-         Repo.all(Service.with_details(query)),
-         &%{&1 | pass_type_ids: Service.allowed_pass_types(&1)}
-       )}
+      {:ok, ServiceRead.attach_types(organization_id, Repo.all(ServiceRead.with_details(query)))}
     end)
   end
 
@@ -502,7 +511,156 @@ defmodule Ritmica.Catalog do
     end)
   end
 
+  def team_candidates(actor, org) do
+    Access.run(actor, org, :manage, fn _ ->
+      {:ok,
+       Repo.all(
+         from(p in Performer,
+           where: p.organization_id == ^org,
+           select: map(p, [:id, :name, :account_id, :dismissed_at])
+         )
+       )}
+    end)
+  end
+
+  def team_details(_, _, []), do: {:ok, %{}}
+
+  def team_details(actor, org, ids) do
+    Access.run(actor, org, :manage, fn _ ->
+      rows =
+        Repo.all(
+          from(p in Performer,
+            where: p.organization_id == ^org and p.id in ^ids,
+            select: {p.id, %{photo: p.thumbnail_data, position: p.position}}
+          )
+        )
+
+      {:ok, Map.new(rows)}
+    end)
+  end
+
   def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
+
+  def service_directory(actor, org, scope, filters) do
+    query = filters.query
+
+    if is_binary(query) and byte_size(query) <= 640 and String.valid?(query) and
+         String.length(query) <= 160 and not String.contains?(query, <<0>>) do
+      read_directory(actor, org, scope, filters)
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  defp read_directory(actor, org, scope, filters) do
+    permission = if scope == :network, do: :network_catalog, else: :branch_settings
+
+    Access.run(actor, org, permission, fn member ->
+      with {:ok, base} <- directory_scope(member, org, scope),
+           :ok <- check_directory_location(member, scope, filters.location) do
+        require Ritmica.Search
+
+        rows =
+          if filters.category,
+            do: where(base, [s], s.category_id == ^filters.category),
+            else: base
+
+        rows =
+          if filters.query == "",
+            do: rows,
+            else: where(rows, [s], Ritmica.Search.contains_ci(s.name, ^filters.query))
+
+        rows =
+          if scope == :network && filters.location do
+            from(s in rows,
+              join: a in "service_branches",
+              on: a.organization_id == s.organization_id and a.service_id == s.id,
+              where: a.branch_id == ^filters.location and a.active == true
+            )
+          else
+            rows
+          end
+
+        {:ok,
+         %{
+           filtered: directory_rows(rows, scope),
+           services: directory_details(base, scope, org, filters.selected),
+           service_options: directory_options(base, scope),
+           all_unified: scope == :network and not Repo.exists?(where(base, [s], not s.unified))
+         }}
+      end
+    end)
+  end
+
+  @option_fields ~w(id name owner_branch_id category_id duration_minutes unified)a
+  @row_fields @option_fields ++ [:price_min_minor, :updated_at, :photo_data]
+
+  defp directory_options(_, :network), do: []
+
+  defp directory_options(base, _),
+    do: Repo.all(from(s in base, select: struct(s, @option_fields)))
+
+  defp directory_rows(rows, scope) do
+    from(s in rows, select: struct(s, @row_fields))
+    |> with_visibility(scope)
+    |> Repo.all()
+  end
+
+  defp directory_details(_, _, _, []), do: []
+
+  defp directory_details(base, scope, org, ids) do
+    from(s in base, where: s.id in ^ids, select_merge: %{photo_data: s.photo_data})
+    |> with_visibility(scope)
+    |> ServiceRead.with_details()
+    |> Repo.all()
+    |> then(&ServiceRead.attach_types(org, &1))
+  end
+
+  defp with_visibility(query, :network), do: query
+  defp with_visibility(query, _), do: select_merge(query, [_, a], %{branch_visible: a.visible})
+
+  defp check_directory_location(member, :network, id) when not is_nil(id) do
+    with {:ok, _} <- Access.branch(member, id), do: :ok
+  end
+
+  defp check_directory_location(_, _, _), do: :ok
+
+  defp directory_scope(_, org, :network),
+    do:
+      {:ok,
+       from(s in Service,
+         where: s.organization_id == ^org and is_nil(s.owner_branch_id),
+         order_by: s.id
+       )}
+
+  defp directory_scope(member, org, id) do
+    with {:ok, branch} <- Access.branch(member, id) do
+      {:ok,
+       from(s in Service,
+         join: a in "service_branches",
+         on: a.service_id == s.id and a.organization_id == s.organization_id,
+         where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
+         order_by: [s.name, s.id]
+       )}
+    end
+  end
+
+  def directory_staff(actor, org) do
+    Access.run(actor, org, :catalog, fn member ->
+      rows =
+        from(p in visible_performers(member),
+          join: a in "performer_branches",
+          on: a.performer_id == p.id and a.organization_id == p.organization_id,
+          where:
+            is_nil(p.dismissed_at) and a.active == true and
+              a.branch_id in subquery(select(Access.branches(member), [b], b.id)),
+          order_by: [p.name, p.id],
+          select: {a.branch_id, struct(p, [:id, :name, :position, :thumbnail_data])}
+        )
+
+      {:ok, Enum.group_by(Repo.all(rows), &elem(&1, 0), &elem(&1, 1))}
+    end)
+  end
 
   def branch_service_definitions(actor, org, branch_id) do
     Access.run(actor, org, :branch_settings, fn member ->
@@ -516,7 +674,7 @@ defmodule Ritmica.Catalog do
              order_by: [s.name, s.id],
              select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
            )
-           |> Service.with_details()
+           |> ServiceRead.with_details()
          )}
       end
     end)
@@ -754,7 +912,9 @@ defmodule Ritmica.Catalog do
           order_by: s.name
         )
 
-      services = if service_opts[:with_terms], do: Service.with_terms(services), else: services
+      services =
+        if service_opts[:with_terms], do: ServiceRead.with_terms(services), else: services
+
       {:ok, Repo.all(services, opts)}
     end)
   end
@@ -1014,7 +1174,8 @@ defmodule Ritmica.Catalog do
     query =
       case schema do
         Service ->
-          from(s in query, select_merge: %{photo_data: s.photo_data}) |> Service.with_details()
+          from(s in query, select_merge: %{photo_data: s.photo_data})
+          |> ServiceRead.with_details()
 
         Performer ->
           from(p in query, select_merge: %{photo_data: p.photo_data})
@@ -1079,17 +1240,17 @@ defmodule Ritmica.Catalog do
   end
 
   defp visible_performers(member), do: Ritmica.Catalog.ScheduleStaff.performers(member)
-  defdelegate booking_policy(branch, id, lock? \\ false), to: Service, as: :apply_policy
+  defdelegate booking_policy(branch, id, lock? \\ false), to: ServiceRead, as: :apply_policy
   defdelegate inherit_branch(branch), to: Shared
 
   def booking_terms!(id) do
-    service = Repo.get!(Service.with_terms(Service), id)
+    service = Repo.get!(ServiceRead.with_terms(Service), id)
+    [service] = ServiceRead.attach_types(service.organization_id, [service])
 
     service
     |> Map.take(
-      ~w(active_pass_only payment_modes receipt_name reminder_interval auto_redeem pass_required prepayment_required trial_enabled trial_price_minor)a
+      ~w(pass_type_ids active_pass_only payment_modes receipt_name reminder_interval auto_redeem pass_required prepayment_required trial_enabled trial_price_minor)a
     )
-    |> Map.put(:pass_type_ids, Service.allowed_pass_types(service))
   end
 
   def setup_step(org, mode) do
@@ -1146,8 +1307,8 @@ defmodule Ritmica.Catalog do
     services = from(s in Service, where: s.organization_id == ^org)
 
     case mode do
-      :lock -> Service.with_terms(from(s in services, lock: "FOR NO KEY UPDATE"))
-      :list -> Service.with_terms(from(s in services, order_by: s.name))
+      :lock -> ServiceRead.with_terms(from(s in services, lock: "FOR NO KEY UPDATE"))
+      :list -> ServiceRead.with_terms(from(s in services, order_by: s.name))
       :names -> services
     end
   end

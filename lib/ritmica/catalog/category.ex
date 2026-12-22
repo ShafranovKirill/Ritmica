@@ -30,11 +30,14 @@ defmodule Ritmica.Catalog.Category do
 
   def changeset(category, attrs) do
     category
-    |> cast(attrs, [:name, :format, :color, :internal_description])
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :format, :color, :internal_description],
+      name: 160,
+      internal_description: 4000
+    )
     |> validate_inclusion(:format, ~w(individual group))
     |> validate_format(:color, ~r/\A#[0-9a-fA-F]{6}\z/)
     |> validate_length(:internal_description, max: 4000)
-    |> update_change(:name, &String.trim/1)
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
     |> unique_constraint([:owner_branch_id, :name], error_key: :name)

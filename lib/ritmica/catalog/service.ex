@@ -48,36 +48,46 @@ defmodule Ritmica.Catalog.Service do
 
   def changeset(service, attrs) do
     service
-    |> cast(attrs, [
-      :pass_type_ids,
-      :preparation,
-      :schedule_color,
-      :active_pass_only,
-      :payment_modes,
-      :booking_policy,
-      :gallery,
-      :category_id,
-      :name,
-      :public_description,
-      :public_name_en,
-      :public_name,
-      :public_description_html,
-      :price_min_minor,
-      :price_max_minor,
-      :service_type,
-      :capacity,
-      :trial_enabled,
-      :trial_price_minor,
-      :prepayment_required,
-      :pass_required,
-      :auto_redeem,
-      :receipt_name,
-      :reminder_interval,
-      :photo_data,
-      :duration_minutes,
-      :buffer_before_minutes,
-      :buffer_after_minutes
-    ])
+    |> Ritmica.TextValidation.cast_text(
+      attrs,
+      [
+        :pass_type_ids,
+        :preparation,
+        :schedule_color,
+        :active_pass_only,
+        :payment_modes,
+        :booking_policy,
+        :gallery,
+        :category_id,
+        :name,
+        :public_description,
+        :public_name_en,
+        :public_name,
+        :public_description_html,
+        :price_min_minor,
+        :price_max_minor,
+        :service_type,
+        :capacity,
+        :trial_enabled,
+        :trial_price_minor,
+        :prepayment_required,
+        :pass_required,
+        :auto_redeem,
+        :receipt_name,
+        :reminder_interval,
+        :photo_data,
+        :duration_minutes,
+        :buffer_before_minutes,
+        :buffer_after_minutes
+      ],
+      name: 160,
+      public_name: 160,
+      public_name_en: 160,
+      receipt_name: 160,
+      public_description: 2000,
+      public_description_html: 40000,
+      preparation: 4000
+    )
     |> update_change(:name, &trim_name/1)
     |> update_change(:public_name, &trim_name/1)
     |> update_change(:public_name_en, &trim_name/1)
@@ -148,71 +158,6 @@ defmodule Ritmica.Catalog.Service do
        do: add_error(changeset, :payment_modes, "prepayment requires online payment"),
        else: changeset
   end
-
-  def with_terms(query) do
-    import Ecto.Query
-
-    from(s in query,
-      select_merge: %{
-        payment_modes: fragment("to_jsonb(?) -> 'payment_modes'", s),
-        active_pass_only:
-          fragment("coalesce((to_jsonb(?) ->> 'active_pass_only')::boolean,false)", s)
-      }
-    )
-  end
-
-  def allowed_pass_types(service) do
-    import Ecto.Query
-
-    if service.active_pass_only || "pass" in (service.payment_modes || []) do
-      Ritmica.Repo.all(
-        from(t in "service_pass_types",
-          where: t.organization_id == ^service.organization_id and t.service_id == ^service.id,
-          select: t.benefit_type_id,
-          order_by: t.benefit_type_id
-        ),
-        prefix: Ecto.get_meta(service, :prefix) || Ritmica.Repo.organization_prefix() || "public"
-      )
-    else
-      []
-    end
-  end
-
-  def with_details(query) do
-    import Ecto.Query
-
-    from(s in with_terms(query),
-      select_merge: %{
-        preparation: fragment("to_jsonb(?) ->> 'preparation'", s),
-        schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", s),
-        booking_policy: fragment("to_jsonb(?) -> 'booking_policy'", s),
-        gallery:
-          fragment(
-            "coalesce(nullif(to_jsonb(?) -> 'gallery','[]'::jsonb),CASE WHEN ? IS NOT NULL THEN jsonb_build_array(jsonb_build_object('id','legacy','data',?)) ELSE '[]'::jsonb END)",
-            s,
-            s.photo_data,
-            s.photo_data
-          )
-      }
-    )
-  end
-
-  def apply_policy(branch, id, lock? \\ false)
-
-  def apply_policy(branch, id, lock?) when is_integer(id) do
-    import Ecto.Query
-
-    query =
-      from(s in __MODULE__,
-        where: s.organization_id == ^branch.organization_id and s.id == ^id,
-        select: fragment("to_jsonb(?) -> 'booking_policy'", s)
-      )
-
-    policy = Ritmica.Repo.one(if lock?, do: lock(query, "FOR SHARE"), else: query)
-    Map.merge(branch, effective_policy(branch, %{booking_policy: policy}))
-  end
-
-  def apply_policy(branch, _, _), do: branch
 
   def effective_policy(branch, service),
     do:

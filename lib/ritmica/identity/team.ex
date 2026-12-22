@@ -4,8 +4,16 @@ defmodule Ritmica.Identity.Team do
   alias Ritmica.{Access, Repo}
   alias Ritmica.Identity.{Account, Invitation, Membership}
 
-  def team(actor, org) do
+  def team(actor, org), do: read(actor, org, :editor)
+  def directory(actor, org), do: read(actor, org, :directory)
+
+  defp read(actor, org, mode) do
     Access.run(actor, org, :manage, fn _ ->
+      fields =
+        if mode == :directory,
+          do: [:id, :account_id, :role, :role_profile, :custom_role, :all_branches, :dismissed_at],
+          else: Membership.__schema__(:fields)
+
       members =
         Repo.all(
           from(m in Membership,
@@ -14,7 +22,7 @@ defmodule Ritmica.Identity.Team do
             where:
               m.organization_id == ^org and (is_nil(m.revoked_at) or not is_nil(m.dismissed_at)),
             order_by: m.id,
-            select: {m, a.name}
+            select: {struct(m, ^fields), a.name}
           )
         )
 
@@ -45,35 +53,43 @@ defmodule Ritmica.Identity.Team do
          dismissed_members: dismissed,
          grants: grants,
          invitation_grants: invitation_grants,
-         invitations: invitation_rows(org)
+         invitations:
+           if(mode == :directory, do: directory_invites(org), else: invitation_rows(org))
        }}
     end)
   end
 
-  def invitation_rows(org) do
+  defp invitations(org) do
     now = DateTime.utc_now()
 
+    from(i in Invitation,
+      join: a in Account,
+      on: a.id == i.account_id,
+      where: i.organization_id == ^org and is_nil(i.revoked_at),
+      order_by: [desc: i.id],
+      select: %{
+        id: i.id,
+        role: i.role,
+        role_profile: i.role_profile,
+        custom_role: i.custom_role,
+        performer_id: coalesce(i.studio_performer_id, i.performer_id),
+        all_branches: i.all_branches,
+        name: a.name,
+        accepted: not is_nil(i.accepted_at),
+        expired: i.expires_at <= ^now
+      }
+    )
+  end
+
+  defp directory_invites(org),
+    do: Repo.all(from(i in invitations(org), where: is_nil(i.accepted_at)))
+
+  def invitation_rows(org) do
     Repo.all(
-      from(i in Invitation,
-        join: a in Account,
-        on: a.id == i.account_id,
+      from(i in invitations(org),
         left_join: d in Ritmica.Identity.Sources.InviteDelivery,
         on: d.system_purpose == "workplace_invite" and d.system_key == fragment("?::text", i.id),
-        where: i.organization_id == ^org and is_nil(i.revoked_at),
-        order_by: [desc: i.id],
-        select: %{
-          id: i.id,
-          role: i.role,
-          role_profile: i.role_profile,
-          custom_role: i.custom_role,
-          performer_id: coalesce(i.studio_performer_id, i.performer_id),
-          all_branches: i.all_branches,
-          name: a.name,
-          recipient: d.email_recipient,
-          delivery: d.status,
-          accepted: not is_nil(i.accepted_at),
-          expired: i.expires_at <= ^now
-        }
+        select_merge: %{recipient: d.email_recipient, delivery: d.status}
       )
     )
   end

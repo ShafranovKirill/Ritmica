@@ -506,7 +506,7 @@ defmodule Ritmica.ScheduleCreationEditorTest do
 
     assert has_element?(
              view,
-             "#group-participant-#{booking_id} .table-entity-link[data-phx-link=redirect]"
+             "#group-participant-#{booking_id} .table-entity-link[data-phx-link=patch][href*='/groups?'][href*='client=#{studio.customer.id}']"
            )
 
     render_submit(element(view, form), Map.put(fields, "end_time", "11:45"))

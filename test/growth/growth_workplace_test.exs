@@ -10,6 +10,88 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "discount picker bounds 10000 customers, keeps selection and rechecks the branch" do
+    alias RitmicaWeb.GrowthLive.SectionData
+    s = studio("paged-discount")
+    a = s.owner.id
+    o = s.org.id
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, o, [:crm])
+
+    Repo.query!(
+      "INSERT INTO customers (organization_id,branch_id,name,inserted_at,updated_at) SELECT $1,$2,'Клиент',now(),now() FROM generate_series(1,9999)",
+      [o, s.branch.id]
+    )
+
+    params = %{"org" => to_string(o), "branch" => to_string(s.branch.id), "section" => "loyalty"}
+    load = fn params -> SectionData.load(%{actor: a, params: params, live_action: :crm}) end
+    {{:ok, closed}, _, qs} = Ritmica.QueryProbe.capture(fn -> load.(params) end, self())
+    assert closed.rows == []
+    refute Enum.any?(qs, &(Ritmica.QueryProbe.source(&1) == "customers"))
+
+    {{:ok, first}, _, qs} =
+      Ritmica.QueryProbe.capture(fn -> load.(Map.put(params, "new", "1")) end, self())
+
+    assert length(first.rows) == Ritmica.ListPage.size()
+    assert Enum.any?(qs, &(&1.rows == 31 and String.contains?(&1.sql, "customers")))
+    refute Enum.any?(qs, &(&1.rows > 31 or String.contains?(&1.sql, "gallery")))
+
+    assert {:ok, second} =
+             SectionData.discount_page(a, o, s.branch, "", [first.customer_next, 0], nil)
+
+    assert MapSet.disjoint?(MapSet.new(first.rows), MapSet.new(second.rows))
+
+    assert {:ok, %{rows: [selected]}} =
+             SectionData.discount_page(a, o, s.branch, "Нет совпадения", [0], s.customer.id)
+
+    assert selected.id == s.customer.id
+    other = add_branch(s)
+    assert {:error, :forbidden} = SectionData.discount_page(a, o, other, "", [0], s.customer.id)
+    conn = staff_conn(s.owner, "picker@example.test")
+
+    {:ok, view, _} =
+      live(conn, RitmicaWeb.GrowthNavigation.path(o, :loyalty, s.branch.id, %{"new" => "1"}))
+
+    view |> form("#growth-discount", %{"customer" => to_string(s.customer.id)}) |> render_change()
+    assert render_click(element(view, "#discount-next")) =~ "Страница 2"
+    assert render_click(element(view, "#discount-back")) =~ "Страница 1"
+
+    render_change(element(view, "#growth-discount"), %{
+      "customer_search" => "Missing",
+      "customer" => to_string(s.customer.id)
+    })
+
+    refute has_element?(view, "#discount-next")
+    assert has_element?(view, "#growth-discount", "Client")
+  end
+
+  test "literal search and telephone policies keep their independent matching rules" do
+    s = studio("literal-search")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, o, [:crm])
+    {:ok, other} = Ritmica.Customers.create(a, o, b, %{name: "Йога %_\\", phone: "+442079460123"})
+
+    for text <- ["й", "Йо", "%", "_", "\\"] do
+      assert {:ok, %{rows: [row]}} = Ritmica.CRM.search_page(a, o, %{"name" => text}, 0, :name)
+      assert row.id == other.id
+    end
+
+    assert {:ok, %{rows: []}} = Ritmica.CRM.search_page(a, o, %{"name" => "йога"}, 0, :name)
+
+    for value <- ["8 (999) 123-45-67", "+79991234567", "8999"] do
+      assert {:ok, %{rows: [client]}} =
+               Ritmica.Customers.search(a, o, b, Ritmica.Customers.phone_criterion(value))
+
+      assert client.id == s.customer.id
+    end
+
+    assert {:ok, %{rows: []}} = Ritmica.Customers.search(a, o, b, {:phone_prefix, "12345"})
+    assert ["%12345%"] = Ritmica.Phone.search_patterns("12345")
+    assert {:ok, %{rows: [uk]}} = Ritmica.Customers.search(a, o, b, {:phone, "+44 20 7946 0123"})
+    assert uk.id == other.id
+  end
+
   defmodule GrowthDeliveryAdapter do
     def send(:sms, _), do: {:delivered, "workplace-test"}
   end
@@ -338,6 +420,14 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     render_click(segments |> element("#growth-open"))
 
+    assert render_submit(
+             form(segments, "#growth-segment", %{
+               "segment_name" => "   ",
+               "description" => "Текст",
+               "visit_state" => "never"
+             })
+           ) =~ "Проверьте название и описание."
+
     render_submit(
       form(segments, "#growth-segment", %{
         "segment_name" => "Новый сегмент",
@@ -589,6 +679,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
            ) =~ "Скидка сохранена"
 
     refute has_element?(loyalty, "#growth-sheet")
+    assert has_element?(loyalty, "#personal-discounts", s.service.name)
     render_click(element(loyalty, "#personal-discounts .table-action"))
     assert has_element?(loyalty, "#growth-discount", "Постоянным")
     assert render_submit(form(loyalty, "#growth-discount", priority: "2")) =~ "Скидка сохранена"

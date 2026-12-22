@@ -142,6 +142,9 @@ defmodule Ritmica.ProPersonalScheduleTest do
     conn = staff_conn(s.owner, "personal-schedule-workspace@example.test")
     {:ok, personal, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
+    assert has_element?(personal, "#group-title", "Серии персональных занятий")
+    assert has_element?(personal, "#group-search input[type=search]")
+    refute has_element?(personal, "#group-schedule-filters input[name=search]")
     assert has_element?(personal, ".group-list-filters #group-filter-trigger + .journal-days")
     assert has_element?(personal, ".group-list-filters > #group-create.schedule-create")
     refute has_element?(personal, ".admin-page-heading #group-create")
@@ -233,6 +236,11 @@ defmodule Ritmica.ProPersonalScheduleTest do
            )
 
     refute has_element?(list, "#personal-schedule-list .schedule-room")
+
+    for term <- [s.customer.name, "8 (999) 123 45 67", String.upcase(s.service.name)] do
+      list |> form("#group-search", search: term) |> render_change()
+      assert has_element?(list, "#personal-schedule-list .schedule-customer", s.customer.name)
+    end
 
     {:ok, journal, _} = live(conn, base <> "/journal?day=#{s.day}")
     refute has_element?(journal, "#journal-personal-schedule")
@@ -913,7 +921,8 @@ defmodule Ritmica.ProPersonalScheduleTest do
     {:ok, view, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
 
     schedule_row = "tr#personal-schedule-#{id}"
-    assert has_element?(view, schedule_row, "Осталось 1 из 1")
+    refute has_element?(view, schedule_row, "Осталось")
+    refute has_element?(view, schedule_row, "Занятий:")
     assert has_element?(view, schedule_row, "10:00–10:45")
     assert has_element?(view, schedule_row, "Свободно")
     refute has_element?(view, "#personal-history-#{id}")
@@ -931,6 +940,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
     render_click(element(view, "#personal-series-open-#{id}"))
 
     assert has_element?(view, "#group-schedule-dialog .schedule-overview", p.name)
+    assert has_element?(view, "#group-schedule-dialog .schedule-overview", "Осталось 1 из 1")
     assert has_element?(view, "#group-schedule-dialog .schedule-dates-list li", "10:00–10:45")
     render_click(element(view, "#group-series-tab-settings"))
     assert has_element?(view, "#group-series-edit-dialog #group-series-form[data-admin-editor]")
@@ -994,7 +1004,18 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert session_id == slot.id
 
     {:ok, list, _} = live(conn, base <> "/personal-schedule?day=#{s.day}")
-    assert has_element?(list, "#{schedule_row} [data-payment=unpaid]", "Не оплачено")
+    assert has_element?(list, "#{schedule_row} #series-client-#{id}", s.customer.name)
+    render_click(element(list, "#series-client-#{id}"))
+    assert has_element?(list, "#customer-card-title", s.customer.name)
+    assert has_element?(list, "#group-title", "Серии персональных занятий")
+    refute has_element?(list, "#visit-sheet")
+    refute has_element?(list, "#group-schedule-dialog")
+    render_click(element(list, "#customer-card [data-group-close]"))
+    render_click(element(list, "#series-staff-#{id}-#{p.id}"))
+    assert has_element?(list, "#series-staff-card-title", p.name)
+    assert has_element?(list, ".series-staff-week [aria-current=date]")
+    render_click(element(list, "#series-staff-card [data-group-close]"))
+    refute has_element?(list, "#{schedule_row} [data-payment]")
     render_click(element(list, "#personal-series-open-#{id}"))
 
     assert has_element?(
@@ -1006,7 +1027,7 @@ defmodule Ritmica.ProPersonalScheduleTest do
 
     assert has_element?(
              list,
-             "#group-schedule-dialog #group-session-#{slot.id}",
+             "#group-schedule-dialog #date-client-#{slot.id}",
              s.customer.name
            )
 
@@ -1035,6 +1056,10 @@ defmodule Ritmica.ProPersonalScheduleTest do
     return_link =
       "#visit-sheet [data-close-visit][href*='record=#{slot.id}'][href*='series=#{id}']"
 
+    assert has_element?(list, return_link)
+    render_click(element(list, "#visit-sheet .saved-client-link"))
+    assert has_element?(list, "#customer-card-title", s.customer.name)
+    render_click(element(list, "#customer-card .panel-back-arrow"))
     assert has_element?(list, return_link)
     render_click(element(list, "#visit-sheet .work-visit-tabs a", "История"))
     assert has_element?(list, return_link)

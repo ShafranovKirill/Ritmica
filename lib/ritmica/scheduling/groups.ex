@@ -1,6 +1,7 @@
 defmodule Ritmica.Scheduling.Groups do
   @moduledoc "Staff projections and commands for class series and individual sessions."
   import Ecto.Query
+  require Ritmica.Search
 
   alias Ritmica.{
     Access,
@@ -68,6 +69,17 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def list(actor, org, branch_id, day, space_id \\ nil, request \\ :all) do
+    if branch_id in 1..9_223_372_036_854_775_807 and
+         (is_nil(space_id) or space_id in 1..9_223_372_036_854_775_807) and match?(%Date{}, day) and
+         (request == :all or
+            match?({:page, _, sort} when sort in [nil, "", "name", "date"], request)) do
+      read_week(actor, org, branch_id, day, space_id, request)
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  defp read_week(actor, org, branch_id, day, space_id, request) do
     Access.run_in_block(actor, org, :groups, :group_classes, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- Access.branch(member, branch_id) do
@@ -164,6 +176,33 @@ defmodule Ritmica.Scheduling.Groups do
   end
 
   def schedules(actor, org, branch_id, filters \\ %{}, kind \\ :group, request \\ :all) do
+    if branch_id in 1..9_223_372_036_854_775_807 and valid_filters?(filters) and
+         (request == :all or match?({:page, _}, request)) do
+      read_schedules(actor, org, branch_id, filters, kind, request)
+    else
+      {:error, :invalid_filters}
+    end
+  end
+
+  defp valid_filters?(filters) when is_map(filters) and not is_struct(filters) do
+    Enum.all?(filters, fn
+      {key, value} when key in [:trainer, :search, :customer] ->
+        Ritmica.TextValidation.optional_text?(value, 100)
+
+      {key, value} when key in [:trainer_id, :space_id] ->
+        is_nil(value) or value in 1..9_223_372_036_854_775_807
+
+      {:day, day} ->
+        is_nil(day) or match?(%Date{}, day)
+
+      _ ->
+        false
+    end)
+  end
+
+  defp valid_filters?(_), do: false
+
+  defp read_schedules(actor, org, branch_id, filters, kind, request) do
     series_access(actor, org, kind, :read, fn member ->
       with :ok <- manager(member),
            {:ok, branch} <- series_branch(member, org, branch_id, kind) do
@@ -171,6 +210,7 @@ defmodule Ritmica.Scheduling.Groups do
           from(series in Series,
             as: :series,
             join: service in Service,
+            as: :schedule_service,
             on: service.id == series.service_id,
             left_join: category in Category,
             on:
@@ -195,6 +235,7 @@ defmodule Ritmica.Scheduling.Groups do
               last: max(s.starts_at),
               count: count(s.id),
               trainers: fragment("array_agg(DISTINCT ?)", trainer.name),
+              trainer_ids: fragment("array_agg(DISTINCT ?)", trainer.id),
               rooms: fragment("array_agg(DISTINCT coalesce(?, ?))", space.name, "Не указано"),
               weekdays:
                 fragment(
@@ -240,7 +281,8 @@ defmodule Ritmica.Scheduling.Groups do
         |> filter_day(filters[:day], branch)
         |> filter_trainer(filters[:trainer_id], filter_term(filters, :trainer))
         |> filter_space(filters[:space_id])
-        |> filter_guest(filter_term(filters, :customer), member)
+        |> filter_schedule_search(filter_term(filters, :search), member, true)
+        |> filter_schedule_search(filter_term(filters, :customer), member, false)
 
       where(query, [], exists(subquery(matches)))
     end
@@ -253,14 +295,7 @@ defmodule Ritmica.Scheduling.Groups do
 
   defp filter_day(query, _, _), do: query
 
-  defp filter_term(filters, field) when is_map(filters) do
-    case Map.get(filters, field) do
-      value when is_binary(value) -> value |> String.trim() |> String.slice(0, 100)
-      _ -> ""
-    end
-  end
-
-  defp filter_term(_, _), do: ""
+  defp filter_term(filters, field), do: String.trim(Map.get(filters, field) || "")
 
   defp filter_trainer(query, id, _) when is_integer(id),
     do: where(query, [s], s.performer_id == ^id)
@@ -271,7 +306,7 @@ defmodule Ritmica.Scheduling.Groups do
     from(s in query,
       join: trainer in Performer,
       on: trainer.id == s.performer_id,
-      where: fragment("strpos(lower(?), lower(?)) > 0", trainer.name, ^search)
+      where: Ritmica.Search.contains_ci(trainer.name, ^search)
     )
   end
 
@@ -285,31 +320,37 @@ defmodule Ritmica.Scheduling.Groups do
     Enum.zip_with(rows, sessions, &Map.put(&1, :session, &2))
   end
 
-  defp filter_guest(query, "", _), do: query
+  defp filter_schedule_search(query, "", _, _), do: query
 
-  defp filter_guest(query, search, member) do
+  defp filter_schedule_search(query, search, member, include_service?) do
+    service_match =
+      if include_service?,
+        do:
+          dynamic(
+            [s],
+            Ritmica.Search.contains_ci(parent_as(:schedule_service).name, ^search)
+          ),
+        else: dynamic(false)
+
     if Ritmica.Permissions.available?(member, :customers) do
-      phone = String.replace(search, ~r/[^0-9]/, "")
+      patterns = if Access.contacts?(member), do: Ritmica.Phone.search_patterns(search), else: []
 
-      phone =
-        if String.starts_with?(phone, "8") && String.length(phone) == 11,
-          do: "7" <> String.slice(phone, 1..-1//1),
-          else: phone
-
-      contacts? = Access.contacts?(member)
+      guest_match =
+        dynamic(
+          [s, ..., b, c],
+          Ritmica.Search.contains_ci(c.name, ^search) or
+            Ritmica.Search.phone_matches(c.phone, ^patterns)
+        )
 
       from(s in query,
-        join: b in Booking,
+        left_join: b in Booking,
         on: b.session_id == s.id,
-        join: c in Customer,
-        on: c.id == b.customer_id,
-        where:
-          c.branch_id == parent_as(:series).branch_id and
-            (fragment("strpos(lower(?), lower(?)) > 0", c.name, ^search) or
-               (^contacts? and ^phone != "" and fragment("strpos(?, ?) > 0", c.phone, ^phone)))
+        left_join: c in Customer,
+        on: c.id == b.customer_id and c.branch_id == s.branch_id,
+        where: ^dynamic(^service_match or ^guest_match)
       )
     else
-      where(query, [], false)
+      where(query, ^service_match)
     end
   end
 
@@ -1192,6 +1233,7 @@ defmodule Ritmica.Scheduling.Groups do
              id: b.id,
              name: c.name,
              customer_id: c.id,
+             branch_id: c.branch_id,
              phone: fragment("CASE WHEN ? THEN ? ELSE NULL END", ^contacts?, c.phone),
              confirmed?: b.status == :confirmed and not b.payment_hold,
              booking: b

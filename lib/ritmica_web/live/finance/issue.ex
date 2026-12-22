@@ -39,7 +39,7 @@ defmodule RitmicaWeb.FinanceLive.Issue do
       <% selected_type = Enum.find(types, &(&1.id == id(@draft["type"]))) %>
       <p :if={types == []} class="work-empty">{gettext("Создайте подходящий вид в разделе «Виды».")}</p>
       <RitmicaWeb.FilterBar.form :if={types != []} id="finance-issue-search" phx-change="search" phx-target={@myself}>
-        <.field name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
+        <.field type="search" name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
       </RitmicaWeb.FilterBar.form>
       <form :if={types != []} id="finance-issue" phx-change="draft" phx-submit="issue" phx-target={@myself} class="finance-form finance-issue-grid">
         <section class="admin-stack">

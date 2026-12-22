@@ -16,6 +16,54 @@ defmodule Ritmica.CRMTest do
     def status(:sms, _, "sms-1"), do: :delivered
   end
 
+  test "customer projection keeps contact restrictions and a constant query count across pages" do
+    s = studio("crm-projection")
+    org = s.org.id
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, org, [:crm])
+    other = add_branch(s)
+    admin = account()
+    grant(s.owner, s.org, admin, :admin, [s.branch], view_contacts: false)
+
+    {:ok, _} =
+      Customers.create(s.owner.id, org, other.id, %{name: "Client", phone: "+79997654321"})
+
+    page = fn cursor ->
+      {{:ok, result}, _, queries} =
+        Ritmica.QueryProbe.capture(
+          fn ->
+            CRM.search_page(admin.id, org, %{"name" => "Client"}, cursor, :name)
+          end,
+          self()
+        )
+
+      assert Enum.all?(result.rows, &(is_nil(&1.phone) and is_nil(&1.contact_email)))
+      {Enum.map(result.rows, & &1.id), result.next, length(queries)}
+    end
+
+    first = s.customer.id
+    assert {[^first], nil, count} = page.(0)
+
+    ids =
+      for i <- 1..30 do
+        {:ok, customer} =
+          Customers.create(s.owner.id, org, s.branch.id, %{
+            name: "Client",
+            phone: "+79990000#{100 + i}"
+          })
+
+        customer.id
+      end
+
+    assert {rows, cursor, ^count} = page.(0)
+    assert rows == Enum.take([first | ids], 30)
+    assert cursor == List.last(rows)
+    last = List.last(ids)
+    assert {[^last], nil, ^count} = page.(cursor)
+
+    assert {:error, :forbidden} =
+             Customers.search(admin.id, org, s.branch.id, {:phone, s.customer.phone})
+  end
+
   test "organization-scoped audience, withdrawn consent and recipient restart" do
     previous = Application.get_env(:ritmica, :notification_adapter)
     Application.put_env(:ritmica, :notification_adapter, DeliveryAdapter)
@@ -41,6 +89,10 @@ defmodule Ritmica.CRMTest do
         name: "Consultation",
         phone: "+79991234500"
       })
+
+    for literal <- ["%", "_", "\\"] do
+      assert {:ok, []} = CRM.search(a.owner.id, a.org.id, %{"name" => literal})
+    end
 
     criteria = %{"stage" => "new"}
     {:ok, seg_a} = CRM.save_segment(a.owner.id, a.org.id, "New", criteria)

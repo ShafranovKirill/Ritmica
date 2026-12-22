@@ -127,6 +127,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
   attr(:record, :map, required: true)
   attr(:params, :map, required: true)
   attr(:journal_base, :string, default: nil)
+  attr(:customer_base, :string, default: nil)
   attr(:panel_back, :any, default: nil)
   attr(:base, :string, required: true)
   attr(:actor, :integer, required: true)
@@ -182,7 +183,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
       <VisitSheet.visit_sheet :if={!@editing?} visit={@record.visit} organization={@data.org}
         branch_name={@data.branch.name} context={@context} navigation={@nav} history={@record.history}
         tab={@record.tab} action={@params["visit_action"]} drawer_base={@base} trigger={@trigger}
-        host_hook?={@host_hook?} client_branch={@record.client_branch} journal_base={@journal_base} panel_back={@panel_back}
+        host_hook?={@host_hook?} client_branch={@record.client_branch} journal_base={@customer_base || @journal_base} panel_back={@panel_back}
         session_edit_path={edit_personal_visit_path(@actor, @data.org, @data.branch, @record.visit, @base, @nav.params)} />
       <RitmicaWeb.WorkplaceControls.editor_dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}
         class="booking-dialog appointment-dialog" title={gettext("Редактирование записи")}

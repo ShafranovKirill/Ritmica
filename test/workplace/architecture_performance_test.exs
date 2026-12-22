@@ -38,7 +38,10 @@ defmodule Ritmica.ArchitecturePerformanceTest do
           {conn, FinanceNavigation.path(o, :passes, b), "Выданные абонементы", 128},
           {conn, RitmicaWeb.GrowthNavigation.path(o, :categories, b), "Категории", 92}
         ] do
-      {{:ok, v, _}, _, qs} = QueryProbe.capture(fn -> live(c, path) end)
+      {response, _, http} = QueryProbe.capture(fn -> get(c, path) end)
+      {{:ok, v, _}, _, connected} = QueryProbe.capture(fn -> live(response) end)
+      qs = http ++ connected
+      assert http != [] and connected != []
       assert has_element?(v, "h1", title)
       assert length(qs) <= budget
 
@@ -715,17 +718,24 @@ defmodule Ritmica.ArchitecturePerformanceTest do
         assert has_element?(g, "#schedule-session-drawer")
 
         if key == :many do
-          {:error, {:live_redirect, %{to: to}}} =
-            g
-            |> element(".schedule-person-name a", "Client")
-            |> render_click()
+          QueryProbe.measure(:participant, fn ->
+            render_click(element(g, ".schedule-person-name a", "Client"))
+          end)
 
-          {:ok, p, _} = QueryProbe.measure(:participant, fn -> live(s.conn, to) end)
-          assert has_element?(p, "#customer-card")
-          stop(p)
-          {:ok, back, _} = QueryProbe.measure(:return_session, fn -> live(s.conn, path) end)
-          assert has_element?(back, "#schedule-session-drawer")
-          stop(back)
+          assert_patch(g)
+          assert has_element?(g, "#customer-card", "Client")
+
+          QueryProbe.measure(:return_session, fn ->
+            render_click(element(g, "#customer-card a[aria-label='Назад к занятию']"))
+          end)
+
+          returned = assert_patch(g)
+
+          assert URI.decode_query(URI.parse(returned).query) ==
+                   URI.decode_query(URI.parse(path).query)
+
+          assert has_element?(g, "#schedule-session-drawer")
+          refute has_element?(g, "#customer-card")
         else
           render_patch(g, groups <> "&series=#{s.series.id}")
         end

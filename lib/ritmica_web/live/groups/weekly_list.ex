@@ -16,15 +16,34 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
     assigns = assign(assigns, guest: List.first(clients), multiple: length(clients) > 1)
 
     ~H"""
-      <.link :if={!@multiple && @guest} id={"schedule-visit-#{@guest.id}"}
-        patch={RitmicaWeb.DrawerPaths.path(GroupNavigation.drawer_base(@data, %{}), :visit, @guest.id)}
-        class="work-inline-link" title={gettext("К записи")}>{@guest.name}</.link>
+      <RitmicaWeb.TableLinks.entity :if={!@multiple && @guest} kind={:customer} org={@data.org}
+        branch={@guest.branch_id} id={@guest.customer_id} label={@guest.name}
+        link_id={"series-client-#{@row.series.id}"}
+        patch={GroupNavigation.schedule_path(@data, %{"day" => @data.day, "client" => @guest.customer_id,
+          "client_branch" => @guest.branch_id, "origin_series" => @row.series.id})} />
       <span :if={@multiple}>{gettext("Несколько клиентов")}</span>
       <span :if={!@guest} class="personal-schedule-available">{gettext("Свободно")}</span>
       <small :if={!@multiple && @guest && @guest.phone} class="work-hint">{@guest.phone}</small>
-      <SaladUI.Badge.badge :if={@row.payment_status} class="work-badge personal-payment-status" data-payment={@row.payment_status}>
-        <span class="work-sr-only">{gettext("Оплата")}</span>{payment_label(@row.payment_status)}
-      </SaladUI.Badge.badge>
+    """
+  end
+
+  defp schedule_staff(assigns) do
+    people = Enum.filter(assigns.data.trainers, &(&1.id in assigns.row.trainer_ids))
+
+    assigns =
+      assign(assigns,
+        people: people,
+        allowed: Ritmica.Permissions.available?(assigns.data.org, :catalog)
+      )
+
+    ~H"""
+    <%= for {person, index} <- Enum.with_index(@people) do %>
+      <span :if={index > 0}>, </span>
+      <.link :if={@allowed} class="table-entity-link" aria-haspopup="dialog"
+        id={"series-staff-#{@row.series.id}-#{person.id}"}
+        patch={GroupNavigation.schedule_path(@data, %{"day" => @data.day, "staff" => person.id, "origin_series" => @row.series.id})}>{person.name}</.link>
+      <span :if={!@allowed}>{person.name}</span>
+    <% end %>
     """
   end
 
@@ -32,7 +51,7 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
     trainer = Enum.find(data.trainers, &(&1.id == filters[:trainer_id]))
     space = Enum.find(data.spaces, &(&1.id == filters[:space_id]))
 
-    [trainer && trainer.name, space && space.name, filters[:customer]]
+    [trainer && trainer.name, space && space.name]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
@@ -68,12 +87,6 @@ defmodule RitmicaWeb.GroupsLive.WeeklyList do
     </span>
     """
   end
-
-  defp payment_label(:paid), do: gettext("Оплачено")
-  defp payment_label(:partial), do: gettext("Частично оплачено")
-  defp payment_label(:unpaid), do: gettext("Не оплачено")
-  defp payment_label(:pending), do: gettext("Ожидает оплаты")
-  defp payment_label(:free), do: gettext("Без оплаты")
 
   defp schedule_actions do
     [

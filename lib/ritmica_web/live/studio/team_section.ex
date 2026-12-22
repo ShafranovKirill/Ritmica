@@ -8,7 +8,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.WorkplaceLayout, only: [role_label: 2]
 
-  alias Ritmica.{Catalog, Identity, Permissions}
+  alias Ritmica.{Identity, Permissions}
   alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
 
   embed_templates("team_section.html")
@@ -23,7 +23,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
     assigns
     |> assign(
-      rows: visible_rows(rows, filters),
+      rows: rows,
       filters: filters,
       can_open_roles:
         StudioNavigation.allowed_section?(assigns.data.org, "team/roles", :network_roles),
@@ -52,60 +52,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
   defp choice(value, options, default), do: if(value in options, do: value, else: default)
 
   defp rows(data) do
-    branch_names = Map.new(data.branches, &{&1.id, &1.name})
-    all_ids = Map.keys(branch_names)
-
-    performers =
-      for p <- data.performers do
-        member =
-          if p.dismissed_at,
-            do: data.dismissed_by_account[p.account_id],
-            else: data.members_by_account[p.account_id]
-
-        invite = if !member, do: data.pending_by_performer[p.id]
-
-        row(
-          :performer,
-          p,
-          p.name,
-          Map.get(p, :dismissed_at) != nil,
-          member || invite,
-          data.assignments[p.id] || [],
-          branch_names,
-          invite
-        )
-      end
-
-    members =
-      for {member, name} <- data.standalone_members ++ data.dismissed_standalone do
-        branches =
-          if member.role == :owner || member.all_branches,
-            do: all_ids,
-            else: data.grants[member.id] || []
-
-        row(
-          :member,
-          member,
-          name,
-          Map.get(member, :dismissed_at) != nil,
-          member,
-          branches,
-          branch_names,
-          nil
-        )
-      end
-
-    invites =
-      for invite <- data.standalone_invites do
-        branches =
-          if invite.role == :owner || invite.all_branches,
-            do: all_ids,
-            else: data.invitation_grants[invite.id] || []
-
-        row(:invite, invite, invite.name, false, invite, branches, branch_names, invite)
-      end
-
-    Enum.map(performers ++ members ++ invites, fn row ->
+    Enum.map(data.team_rows, fn row ->
       label =
         if row.role == :none,
           do: gettext("Без доступа"),
@@ -113,38 +60,6 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
 
       Map.put(row, :role_label, label)
     end)
-  end
-
-  defp row(kind, record, name, dismissed?, access, branches, names, invite) do
-    role = if access, do: Permissions.profile(access), else: :none
-
-    %{
-      kind: kind,
-      id: record.id,
-      name: name,
-      photo: Map.get(record, :thumbnail_data),
-      position: Map.get(record, :position),
-      role: role,
-      invite: invite,
-      branches: branches,
-      branch_labels: names |> Map.take(branches) |> Enum.sort_by(fn {id, name} -> {name, id} end),
-      dismissed?: dismissed?
-    }
-  end
-
-  defp visible_rows(rows, filters) do
-    branch = id(filters["team_branch"])
-    query = filters["team_q"] |> String.trim() |> String.downcase()
-
-    rows
-    |> Enum.filter(fn row ->
-      String.contains?(String.downcase(row.name), query) and
-        (filters["team_role"] == "" or filters["team_role"] == to_string(row.role)) and
-        (is_nil(branch) or branch in row.branches) and
-        (filters["team_status"] == "all" or
-           row.dismissed? == (filters["team_status"] == "dismissed"))
-    end)
-    |> Enum.sort_by(&{String.downcase(&1.name), &1.kind, &1.id})
   end
 
   defp role_path(data, role, params) do
@@ -255,38 +170,22 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
     end
   end
 
-  def load(actor, org) do
-    with {:ok, team} <- Identity.team(actor, org),
-         {:ok, performers} <- Catalog.list_performers(actor, org, include_dismissed: true),
-         {:ok, assignments} <- Catalog.performer_assignments(actor, org) do
-      linked = MapSet.new(performers, & &1.account_id)
-      active_links = performers |> Enum.reject(& &1.dismissed_at) |> MapSet.new(& &1.account_id)
+  def load(actor, org, branches, params) do
+    filters = filters(params, org.role_policies)
 
-      {:ok,
-       %{
-         grants: team.grants,
-         invitation_grants: team.invitation_grants,
-         dismissed_standalone:
-           Enum.reject(team.dismissed_members, fn {member, _} ->
-             MapSet.member?(linked, member.account_id)
-           end),
-         dismissed_by_account:
-           Map.new(team.dismissed_members, fn {member, _} -> {member.account_id, member} end),
-         standalone_members:
-           Enum.reject(team.members, fn {member, _} ->
-             MapSet.member?(active_links, member.account_id)
-           end),
-         standalone_invites:
-           Enum.filter(team.invitations, &(!&1.accepted and is_nil(&1.performer_id))),
-         pending_by_performer:
-           team.invitations
-           |> Enum.reject(&(&1.accepted or &1.expired))
-           |> Map.new(&{&1.performer_id, &1}),
-         performers: performers,
-         assignments: assignments,
-         members_by_account:
-           Map.new(team.members, fn {member, _} -> {member.account_id, member} end)
-       }}
+    with {:ok, rows} <-
+           Ritmica.TeamDirectory.load(
+             actor,
+             org.id,
+             branches,
+             Map.put(filters, :branch_id, id(filters["team_branch"]))
+           ),
+         {:ok, editor} <-
+           if(params["add_performer"] == "1" or not is_nil(params["revoke_invite"]),
+             do: Ritmica.TeamDirectory.editor(actor, org.id),
+             else: {:ok, %{}}
+           ) do
+      {:ok, Map.merge(rows, editor)}
     end
   end
 

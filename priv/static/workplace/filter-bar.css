@@ -9,6 +9,9 @@
   gap: .65rem .8rem;
   min-width: 0;
 }
+:is(.schedule-controls-plan, .group-list-filters) :is(.work-filter-period-trigger, .work-filter-select-trigger) {
+  --field-border: var(--border);
+}
 .work-filter-row > .work-field { flex: 1 1 12rem; max-width: 20rem; }
 .work-filter-select, .work-filter-period { position: relative; min-width:0; }
 .work-filter-period-trigger { white-space:normal; overflow-wrap:anywhere; }
@@ -144,6 +147,7 @@
   max-width: 28rem;
 }
 .list-tools .work-filter-row > .work-filter-period { flex: 0 1 15rem; }
+#group-search .work-field > span:first-child,
 .list-tools .work-filter-row > .work-field:has(input[type=search]) > span:first-child,
 .list-tools .work-filter-period > label, #saved-segments .work-field > span:first-child,
 .list-sort .work-field > span:first-child {

@@ -12,14 +12,14 @@ defmodule RitmicaWeb.OperatorLive.RegistryData do
   end
 
   def load(actor, :organizations, params) do
-    with {:ok, page} <- Organizations.operator_page(actor, search_term(params), params["page"]),
+    with {:ok, page} <- Organizations.operator_page(actor, params["q"], params["page"]),
          {:ok, parties} <-
            if(params["owner_setup"] == "1", do: Counterparties.directory(actor), else: {:ok, []}),
          do: {:ok, %{orgs: page.rows, page: page, parties: parties}}
   end
 
   def load(actor, :counterparties, params) do
-    filters = counterparty_filters(params)
+    filters = Map.take(params, ~w(q organization))
 
     with {:ok, page} <- Counterparties.directory_page(actor, params["page"], filters),
          {:ok, orgs} <- Counterparties.organization_options(actor) do
@@ -28,7 +28,7 @@ defmodule RitmicaWeb.OperatorLive.RegistryData do
          parties: page.rows,
          page: page,
          filter_orgs: orgs,
-         filters: filters,
+         filters: counterparty_filters(params),
          values: %{"owner_kind" => "individual"}
        }}
     end

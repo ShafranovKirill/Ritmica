@@ -9,7 +9,7 @@
     reveal_row={if @focus_session, do: &(&1.session.id == @focus_session)}
     orders={[{"date", gettext("По дате"), &DateTime.to_unix(&1.session.starts_at)}, {"latest", gettext("Сначала поздние"), &(-DateTime.to_unix(&1.session.starts_at))}, {"trainer", gettext("По исполнителю"), &String.downcase(&1.trainer || "")}]}>
     <ul class="schedule-dates-list" role="list">
-      <li :for={row <- page_rows}>
+      <li :for={row <- page_rows} class="schedule-date-row">
         <.link id={"group-session-#{row.session.id}"} class="schedule-date-link"
           patch={RitmicaWeb.DrawerPaths.path(@drawer_base, @data.kind, row.session.id, Map.put(position,"focus_session",row.session.id))}>
           <div class="schedule-date-main">
@@ -17,23 +17,25 @@
             <span>{local(row.session.starts_at, @data.branch, "%H:%M")}–{local(row.session.ends_at, @data.branch, "%H:%M")}</span>
             <small>{row.trainer}<span :if={length(@data.spaces) > 1 && row.session.room}> · {row.session.room}</span></small>
           </div>
-          <div class="schedule-date-state">
-            <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
-            <%= unless row.session.cancelled_at do %>
-              <%= if @data.kind == :group do %>
-                <span>{gettext("%{seats} из %{capacity}", seats: row.seats, capacity: row.session.capacity)}</span>
-                <small>{gettext("Свободно %{count}", count: max(row.session.capacity - row.seats, 0))}</small>
-              <% else %>
-                <span>{cond do
-                  row[:guest] -> row.guest.name
-                  row.seats > 0 -> gettext("Записано")
-                  true -> gettext("Свободно")
-                end}</span>
-              <% end %>
-            <% end %>
-          </div>
-          <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
         </.link>
+        <div class="schedule-date-state">
+          <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
+          <%= unless row.session.cancelled_at do %>
+            <%= if @data.kind == :group do %>
+              <span>{gettext("%{seats} из %{capacity}", seats: row.seats, capacity: row.session.capacity)}</span>
+              <small>{gettext("Свободно %{count}", count: max(row.session.capacity - row.seats, 0))}</small>
+            <% else %>
+              <RitmicaWeb.TableLinks.entity :if={row[:guest]} kind={:customer} org={@data.org}
+                branch={row.guest.branch_id} id={row.guest.customer_id} label={row.guest.name}
+                link_id={"date-client-#{row.session.id}"}
+                patch={RitmicaWeb.JournalPanels.customer(
+                  RitmicaWeb.GroupNavigation.series_path(@data, @details.series.id, Map.merge(position, Map.put(Map.take(@params, ["series_filter"]), "focus_session", row.session.id))),
+                  %{"client" => row.guest.customer_id, "client_branch" => row.guest.branch_id})} />
+              <span :if={!row[:guest]}>{if row.seats > 0, do: gettext("Записано"), else: gettext("Свободно")}</span>
+            <% end %>
+          <% end %>
+        </div>
+        <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
       </li>
     </ul>
   </.live_component>

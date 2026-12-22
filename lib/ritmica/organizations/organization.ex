@@ -27,9 +27,9 @@ defmodule Ritmica.Organizations.Organization do
 
   def changeset(organization, attrs) do
     organization
-    |> cast(attrs, [:name, :slug, :mode])
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :slug, :mode], name: 160, slug: 63)
     |> validate_required(:mode)
-    |> update_change(:name, &String.trim/1)
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> update_change(:slug, &normalize_slug/1)
     |> validate_required([:name, :slug])
     |> validate_length(:name, max: 160)
@@ -39,5 +39,6 @@ defmodule Ritmica.Organizations.Organization do
     |> unique_constraint(:slug)
   end
 
+  def normalize_slug(nil), do: nil
   def normalize_slug(slug), do: slug |> String.trim() |> String.downcase()
 end

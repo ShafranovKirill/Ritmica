@@ -5,8 +5,10 @@ defmodule RitmicaWeb.GroupsLive do
 
   import RitmicaWeb.GroupNavigation
   import RitmicaWeb.AdminFields, only: [id: 1]
-  import __MODULE__.Workspace, only: [refresh: 1, parse_day: 1, local: 3]
+  import __MODULE__.Workspace, only: [parse_day: 1, local: 3]
 
+  alias RitmicaWeb.JournalPanels
+  alias RitmicaWeb.OperationsLive.CustomerCard
   alias __MODULE__.{SeriesDates, SessionCard, TrainerReplacement, WeeklyList, Workspace}
 
   defp series_section_path(data, id, params, section) do
@@ -283,7 +285,7 @@ defmodule RitmicaWeb.GroupsLive do
   end
 
   @impl true
-  def handle_params(params, _, socket) do
+  def handle_params(params, uri, socket) do
     scope = {socket.assigns.actor, params["org"], params["branch"]}
 
     filters =
@@ -300,6 +302,7 @@ defmodule RitmicaWeb.GroupsLive do
 
     socket =
       socket
+      |> JournalPanels.prepare(params, uri)
       |> assign(
         params: params,
         schedule_filters: filters,
@@ -334,7 +337,110 @@ defmodule RitmicaWeb.GroupsLive do
     end
   end
 
+  defp refresh(socket) do
+    socket = Workspace.refresh(socket)
+    a = socket.assigns
+
+    customer =
+      with %{page: :list} = data <- a.data,
+           {:ok, customer} <-
+             CustomerCard.load_overlay(a.actor, data, a.card_params, a.visit_trail) do
+        customer
+      else
+        _ -> nil
+      end
+
+    staff =
+      with nil <- customer,
+           %{page: :list, trainers: trainers} = data <- a.data,
+           staff_id when is_integer(staff_id) <- id(a.params["staff"]),
+           true <- Enum.any?(trainers, &(&1.id == staff_id)),
+           {:ok, profile} <-
+             Ritmica.StaffDirectoryProfile.get(
+               a.actor,
+               data.org.id,
+               data.branch.id,
+               {:performer, staff_id}
+             ) do
+        %{profile: profile, week: staff_week(a.actor, data, staff_id)}
+      else
+        _ -> nil
+      end
+
+    assign(socket, customer: customer, staff_card: staff)
+  end
+
+  defp staff_week(actor, data, staff_id) do
+    params = %{
+      "org" => to_string(data.org.id),
+      "branch" => to_string(data.branch.id),
+      "staff" => to_string(staff_id),
+      "view" => "week",
+      "date" => Date.to_iso8601(data.day)
+    }
+
+    with true <- Ritmica.Permissions.available?(data.org, :schedule),
+         {:ok, week} <- RitmicaWeb.WorkScheduleLive.ScheduleData.load(actor, params, ""),
+         true <- Enum.any?(week.performers, &(&1.id == staff_id)) do
+      for day <- week.days do
+        intervals = week.cells[{staff_id, day}].intervals
+
+        {day,
+         Enum.map_join(
+           intervals,
+           ", ",
+           &RitmicaWeb.WorkScheduleActivities.interval_label(&1, data.branch)
+         )}
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp customer_base(data, params) do
+    extras =
+      Map.take(
+        params,
+        ~w(series series_filter dates_sort dates_page focus_session origin_series record record_kind record_tab record_focus parent_session parent_kind parent_focus people_page people_sort)
+      )
+
+    schedule_path(data, Map.put(extras, "day", data.day))
+  end
+
+  defp customer_route(data, params, card) when map_size(card) > 0,
+    do: JournalPanels.customer(customer_base(data, params), card)
+
+  defp customer_route(data, _, _), do: drawer_base(data, %{})
+
+  defp customer_back(data, params) do
+    cond do
+      params["record_kind"] == "visit" -> {customer_base(data, params), gettext("Назад к визиту")}
+      params["record"] -> {customer_base(data, params), gettext("Назад к занятию")}
+      params["series"] -> {customer_base(data, params), gettext("Назад к серии")}
+      true -> nil
+    end
+  end
+
   @impl true
+  def handle_info({:customer_saved, editor, client}, socket) do
+    case socket.assigns do
+      %{editor_id: ^editor, customer: %{client: %{id: ^client}}} = a ->
+        target =
+          customer_route(a.data, a.params, Map.take(a.card_params, ~w(client client_branch)))
+
+        {:noreply, push_patch(socket, to: target, replace: true)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_info({:empty_registry, %{"before" => before}, to}, socket) do
+    if socket.assigns.card_params["before"] == to_string(before),
+      do: {:noreply, push_patch(socket, to: to, replace: true)},
+      else: {:noreply, socket}
+  end
+
   def handle_info(
         {:group_schedule_updated, series, _day, _count},
         %{assigns: %{data: %{group_series: %{details: %{series: %{id: series}}}} = data}} = socket
@@ -435,6 +541,11 @@ defmodule RitmicaWeb.GroupsLive do
   def handle_info({:group_trainer_replaced, _}, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_event(event, params, %{assigns: %{customer: %{client: _}}} = socket)
+      when event in ["classify-customer", "save-consent"] do
+    CustomerCard.submit(socket, event, params, &refresh/1)
+  end
+
   def handle_event(event, params, socket) do
     socket = refresh(socket)
 
@@ -502,19 +613,37 @@ defmodule RitmicaWeb.GroupsLive do
     )
   end
 
-  defp command("schedule-filter", params, %{assigns: %{data: %{page: :list}}} = socket) do
-    customer =
-      if is_binary(params["customer"]),
-        do: params["customer"] |> String.trim() |> String.slice(0, 100)
+  defp command(
+         "schedule-search",
+         %{"search" => query},
+         %{assigns: %{data: %{page: :list, schedule_filters: filters}}} = socket
+       )
+       when is_binary(query) do
+    search = query |> String.trim() |> String.slice(0, 100)
+    update_schedule_filters(socket, filters |> Map.delete(:customer) |> Map.put(:search, search))
+  end
 
-    filters =
-      %{
-        customer: customer,
-        space_id: id(params["space_id"]),
-        trainer_id: id(params["trainer_id"])
-      }
-      |> Map.reject(fn {_, value} -> value in [nil, ""] end)
+  defp command("schedule-filter", params, %{assigns: %{data: %{page: :list} = data}} = socket) do
+    update_schedule_filters(socket, %{
+      search:
+        get_in(data, [:schedule_filters, :search]) || get_in(data, [:schedule_filters, :customer]),
+      space_id: id(params["space_id"]),
+      trainer_id: id(params["trainer_id"])
+    })
+  end
 
+  defp command("period", params, %{assigns: %{data: %{page: :list} = data}} = socket) do
+    branch = Enum.find(data.branches, &(&1.id == id(params["branch"]))) || data.branch
+
+    push_patch(socket,
+      to: path(data.org.id, branch.id, %{"day" => parse_day(params["day"]) || data.day})
+    )
+  end
+
+  defp command(_, _, socket), do: socket
+
+  defp update_schedule_filters(socket, filters) do
+    filters = Map.reject(filters, fn {_, value} -> value in [nil, ""] end)
     %{actor: actor, data: data, params: current} = socket.assigns
     scope = {actor, current["org"], current["branch"]}
     query = Map.take(current, ~w(day sort))
@@ -531,14 +660,4 @@ defmodule RitmicaWeb.GroupsLive do
 
     push_patch(socket, to: path(data.org.id, data.branch.id, query, data.kind), replace: true)
   end
-
-  defp command("period", params, %{assigns: %{data: %{page: :list} = data}} = socket) do
-    branch = Enum.find(data.branches, &(&1.id == id(params["branch"]))) || data.branch
-
-    push_patch(socket,
-      to: path(data.org.id, branch.id, %{"day" => parse_day(params["day"]) || data.day})
-    )
-  end
-
-  defp command(_, _, socket), do: socket
 end

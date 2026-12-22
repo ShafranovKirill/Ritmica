@@ -1,6 +1,10 @@
 defmodule Ritmica.Scheduling do
   @moduledoc "Branch schedules, group sessions and public or staff availability."
   alias Ritmica.{Access, Repo}
+
+  defdelegate filtered_schedule(actor, org, branch, filters, pro?),
+    to: Ritmica.Scheduling.WorkSchedule
+
   defdelegate work_schedule(actor, org, branch_id), to: Ritmica.Scheduling.WorkSchedule
 
   defdelegate work_schedule_contact_matches(actor, org, branch_id, search),

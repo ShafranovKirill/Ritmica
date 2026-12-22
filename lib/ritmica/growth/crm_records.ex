@@ -1,15 +1,33 @@
 defmodule Ritmica.CRM.Category do
   use Ecto.Schema
 
+  import Ecto.Changeset
+
   schema "customer_categories" do
     field(:organization_id, :id)
     field(:name, :string)
     field(:description, :string)
   end
+
+  def changeset(record, attrs) do
+    record
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :description],
+      name: 100,
+      description: 1000
+    )
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
+    |> update_change(:description, &Ritmica.TextValidation.trim/1)
+    |> validate_required([:name])
+    |> validate_length(:name, max: 100)
+    |> validate_length(:description, max: 1000)
+    |> unique_constraint(:name, name: :customer_categories_organization_id_name_index)
+  end
 end
 
 defmodule Ritmica.CRM.Segment do
   use Ecto.Schema
+
+  import Ecto.Changeset
 
   schema "customer_segments" do
     field(:organization_id, :id)
@@ -18,6 +36,20 @@ defmodule Ritmica.CRM.Segment do
     field(:criteria, :map)
     field(:enabled, :boolean, default: true)
     field(:calculated_at, :utc_datetime_usec)
+  end
+
+  def changeset(record, attrs) do
+    record
+    |> Ritmica.TextValidation.cast_text(attrs, [:name, :description, :criteria],
+      name: 100,
+      description: 1000
+    )
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
+    |> update_change(:description, &Ritmica.TextValidation.trim/1)
+    |> validate_required([:name, :criteria])
+    |> validate_length(:name, max: 100)
+    |> validate_length(:description, max: 1000)
+    |> unique_constraint(:name, name: :customer_segments_organization_id_name_index)
   end
 end
 

@@ -66,6 +66,7 @@ defmodule Ritmica.Identity do
     end)
   end
 
+  defdelegate team_directory(actor, org), to: Ritmica.Identity.Team, as: :directory
   defdelegate team(actor, org), to: Ritmica.Identity.Team
 
   defp with_policy_admin(actor, org, fun) do

@@ -126,6 +126,32 @@ defmodule RitmicaWeb.GrowthLive do
     {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
   end
 
+  def handle_event(
+        "discount-page",
+        %{"direction" => direction},
+        %{assigns: %{data: %{section: :loyalty, customer_history: history} = data}} = socket
+      ) do
+    cursors =
+      case {direction, history, data.customer_next} do
+        {"next", _, next} when is_integer(next) -> [next | history]
+        {"back", [_, previous | rest], _} -> [previous | rest]
+        _ -> history
+      end
+
+    {:noreply, change_discount_page(socket, data.customer_search, cursors)}
+  end
+
+  def handle_event(
+        "discount-draft",
+        %{"customer_search" => name} = values,
+        %{assigns: %{data: %{section: :loyalty, customer_search: old}}} = socket
+      )
+      when is_binary(name) and name != old do
+    socket = assign(socket, draft: values)
+    name = String.trim(name)
+    {:noreply, if(name == old, do: socket, else: change_discount_page(socket, name, [0]))}
+  end
+
   def handle_event("discount-draft", values, %{assigns: %{data: %{section: :loyalty}}} = socket) do
     {:noreply, assign(socket, draft: values, error: nil, notice: nil)}
   end
@@ -139,6 +165,15 @@ defmodule RitmicaWeb.GrowthLive do
        do: command(event, params, socket.assigns.data, socket),
        else: socket
      )}
+  end
+
+  defp change_discount_page(socket, name, cursors) do
+    %{data: data, actor: actor, draft: draft} = socket.assigns
+
+    case discount_page(actor, data.org.id, data.branch, name, cursors, id(draft["customer"])) do
+      {:ok, page} -> assign(socket, data: Map.merge(data, page), error: nil)
+      {:error, reason} -> assign(socket, error: message(reason))
+    end
   end
 
   defp refresh(socket) do
@@ -399,11 +434,20 @@ defmodule RitmicaWeb.GrowthLive do
     with {:ok, segment} <- result do
       patch(socket, data, %{"segment" => segment.id})
     else
-      {:error, %Ecto.Changeset{errors: [description: _]}} ->
-        assign(socket, error: gettext("Описание не должно превышать 1000 символов."))
+      {:error, %Ecto.Changeset{errors: errors}} ->
+        message =
+          cond do
+            errors[:name] && elem(errors[:name], 1)[:constraint] ->
+              gettext("Сегмент с таким названием уже есть.")
 
-      {:error, %Ecto.Changeset{}} ->
-        assign(socket, error: gettext("Сегмент с таким названием уже есть."))
+            errors[:description] && elem(errors[:description], 1)[:validation] == :length ->
+              gettext("Описание не должно превышать 1000 символов.")
+
+            true ->
+              gettext("Проверьте название и описание.")
+          end
+
+        assign(socket, error: message)
 
       {:error, reason} ->
         fail(socket, reason)

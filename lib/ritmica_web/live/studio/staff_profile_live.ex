@@ -124,7 +124,7 @@ defmodule RitmicaWeb.StaffProfileLive do
         {:ok, data} ->
           edit =
             if org.role == :owner && is_nil(profile.dismissed_at) && params["action"] == "edit" do
-              {:ok, team} = RitmicaWeb.StudioLive.TeamSection.load(actor, org_id)
+              {:ok, team} = Ritmica.TeamDirectory.editor(actor, org_id)
 
               m =
                 if profile.person,

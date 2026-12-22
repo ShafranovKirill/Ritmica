@@ -23,12 +23,14 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def save_category(actor, org, name) when is_binary(name) do
+  def save_category(actor, org, name) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
-      if valid_text?(name, 100) do
-        Repo.insert(%Category{organization_id: org, name: name},
+      changeset = Category.changeset(%Category{organization_id: org}, %{name: name})
+
+      if changeset.valid? do
+        Repo.insert(changeset,
           conflict_target: [:organization_id, :name],
-          on_conflict: [set: [name: name]],
+          on_conflict: [set: [name: get_field(changeset, :name)]],
           returning: true
         )
       else
@@ -41,11 +43,7 @@ defmodule Ritmica.CRM do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       with {:ok, category} <- category_for_write(org, category_id) do
         category
-        |> change(name: String.trim(name), description: String.trim(description))
-        |> validate_required([:name])
-        |> validate_length(:name, max: 100)
-        |> validate_length(:description, max: 1000)
-        |> unique_constraint(:name, name: :customer_categories_organization_id_name_index)
+        |> Category.changeset(%{name: name, description: description})
         |> Repo.insert_or_update()
       end
     end)
@@ -53,11 +51,13 @@ defmodule Ritmica.CRM do
 
   defp category_for_write(org, nil), do: {:ok, %Category{organization_id: org}}
 
-  defp category_for_write(org, id) when is_integer(id) do
+  defp category_for_write(org, id) when id in 1..9_223_372_036_854_775_807 do
     from(c in Category, where: c.organization_id == ^org and c.id == ^id, lock: "FOR UPDATE")
     |> Repo.one()
     |> Access.found()
   end
+
+  defp category_for_write(_, _), do: {:error, :not_found}
 
   def delete_category(actor, org, id) when is_integer(id) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
@@ -68,7 +68,7 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def category_members(actor, org, id, page, search) when is_integer(id) do
+  def category_members(actor, org, id, page, search) when id in 1..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       filters = if search, do: %{"name" => search}, else: %{"category_id" => id}
 
@@ -92,6 +92,8 @@ defmodule Ritmica.CRM do
       end
     end)
   end
+
+  def category_members(_, _, _, _, _), do: {:error, :invalid_filters}
 
   def assign_category(actor, org, customer_id, expected, category_id)
       when is_integer(customer_id) and (is_nil(category_id) or is_integer(category_id)) do
@@ -179,7 +181,8 @@ defmodule Ritmica.CRM do
   end
 
   def search_page(actor, org, criteria, cursor, sort)
-      when sort in [:id, :newest, :name] and is_integer(cursor) and cursor >= 0 do
+      when sort in [:id, :newest, :name] and is_integer(cursor) and
+             cursor in 0..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
         {:ok, Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)}
@@ -187,11 +190,15 @@ defmodule Ritmica.CRM do
     end)
   end
 
+  def search_page(_, _, _, _, _), do: {:error, :invalid_filters}
+
   def save_segment(actor, org, name, criteria) do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
-      with true <- valid_text?(name, 100),
-           {:ok, _} <- audience(member, criteria) do
-        Repo.insert(%Segment{organization_id: org, name: name, criteria: criteria},
+      with {:ok, _} <- audience(member, criteria),
+           changeset =
+             Segment.changeset(%Segment{organization_id: org}, %{name: name, criteria: criteria}),
+           true <- changeset.valid? do
+        Repo.insert(changeset,
           conflict_target: [:organization_id, :name],
           on_conflict: [set: [criteria: criteria, calculated_at: nil, enabled: true]],
           returning: true
@@ -209,16 +216,19 @@ defmodule Ritmica.CRM do
     end)
   end
 
-  def segment_members(actor, org, segment_id) when is_integer(segment_id) do
+  def segment_members(actor, org, segment_id) when segment_id in 1..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, _, query ->
       {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
     end)
   end
 
+  def segment_members(_, _, _), do: {:error, :invalid_filters}
+
   def segment_members(actor, org, segment_id, limit, after_id, sort \\ :id, name \\ nil)
 
   def segment_members(actor, org, segment_id, limit, after_id, sort, name)
-      when sort in [:id, :newest, :name] and is_integer(segment_id) and is_integer(limit) and
+      when sort in [:id, :newest, :name] and segment_id in 1..9_223_372_036_854_775_807 and
+             is_integer(limit) and
              limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, segment, query ->
@@ -250,7 +260,8 @@ defmodule Ritmica.CRM do
 
   defdelegate audience(member, criteria), to: Ritmica.CRM.Audience
 
-  def discounts(actor, org, criteria, sort, page) do
+  def discounts(actor, org, criteria, sort, page)
+      when sort in [nil, "", "name", "customer", "priority"] do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with {:ok, people} <- audience(member, criteria) do
         query =
@@ -273,6 +284,8 @@ defmodule Ritmica.CRM do
       end
     end)
   end
+
+  def discounts(_, _, _, _, _), do: {:error, :invalid_filters}
 
   def set_discount(actor, org, customer, service, name, percent, priority, combinable)
       when is_integer(service) and is_integer(percent) and percent in 0..100 and
@@ -361,7 +374,10 @@ defmodule Ritmica.CRM do
   end
 
   def bonus_balances(actor, org, branch, name, cursor, sort \\ :id)
-      when sort in [:id, :newest, :name] do
+
+  def bonus_balances(actor, org, branch, name, cursor, sort)
+      when sort in [:id, :newest, :name] and cursor in 0..9_223_372_036_854_775_807 and
+             branch in 1..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       criteria = if name in [nil, ""], do: %{}, else: %{"name" => name}
 
@@ -384,6 +400,8 @@ defmodule Ritmica.CRM do
       end
     end)
   end
+
+  def bonus_balances(_, _, _, _, _, _), do: {:error, :invalid_filters}
 
   def bonus_balance(actor, org, customer_id) do
     with_bonus(actor, org, customer_id, fn query, _member ->

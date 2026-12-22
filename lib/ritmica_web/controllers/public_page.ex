@@ -128,6 +128,12 @@ defmodule RitmicaWeb.PublicPage do
               <div class="booking-actions" data-contact-methods></div>
             </RitmicaWeb.Disclosure.section>
           </template>
+          <template id="booking-search">
+            <label class="booking-field">
+              <span data-search-label></span>
+              <RitmicaWeb.AdminFields.search_input placeholder={copy(@locale, "Поиск", "Search")} />
+            </label>
+          </template>
           <template id="booking-seat-picker">
             <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
               value="1" options={[{"1", "1"}]} />

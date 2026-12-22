@@ -12,8 +12,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
 
   def load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
     with {:ok, org, branches} <- journal_context(socket, raw_org),
-         {:ok, selected} <- branch_in(branches, raw_branch),
-         {:ok, branch} <- Organizations.get_branch(socket.assigns.actor, org.id, selected.id) do
+         {:ok, branch} <- branch_in(branches, raw_branch) do
       socket
       |> load_journal(org, branches, branch, params)
       |> clear_visit()

@@ -31,20 +31,25 @@ defmodule Ritmica.Spaces.Space do
 
   def changeset(space, attrs, branch) do
     space
-    |> cast(attrs, [
-      :name,
-      :color,
-      :mode,
-      :capacity,
-      :service_mode,
-      :service_ids,
-      :hours_mode,
-      :weekly_hours,
-      :description,
-      :photos,
-      :archived
-    ])
-    |> update_change(:name, &String.trim/1)
+    |> Ritmica.TextValidation.cast_text(
+      attrs,
+      [
+        :name,
+        :color,
+        :mode,
+        :capacity,
+        :service_mode,
+        :service_ids,
+        :hours_mode,
+        :weekly_hours,
+        :description,
+        :photos,
+        :archived
+      ],
+      name: 160,
+      description: 30000
+    )
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> prepare_name()
     |> validate_required([:name, :mode, :service_mode, :hours_mode])
     |> validate_length(:name, max: 160)

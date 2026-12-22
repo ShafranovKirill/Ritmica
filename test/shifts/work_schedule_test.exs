@@ -128,6 +128,32 @@ defmodule Ritmica.WorkScheduleTest do
              Ritmica.Scheduling.list_rules(s.owner.id, s.org.id, s.branch.id, trainer.id)
   end
 
+  test "schedule reads rules only for selected people and never exposes contacts" do
+    s = studio("filtered-people")
+    one = performer(s, "Семён")
+    two = performer(s, "Второй")
+    shift(s, one)
+    shift(s, two)
+
+    read = fn search ->
+      filters = %{staff: [], position: "", specialization: "", search: search}
+
+      Ritmica.QueryProbe.capture(
+        fn -> Scheduling.filtered_schedule(s.owner.id, s.org.id, s.branch.id, filters, true) end,
+        self()
+      )
+    end
+
+    {{:ok, {people, [row], rules}}, _, qs} = read.("семен")
+    assert length(people) == 2
+    assert row.id == one.id
+    assert Map.keys(rules) == [one.id]
+    assert Enum.all?(people, &is_nil(&1.account_id))
+    assert Enum.any?(qs, &([one.id] in &1.params))
+    {{:ok, {_, [], %{}}}, _, empty} = read.("missing")
+    refute Enum.any?(empty, &String.contains?(&1.sql, "schedule_rules"))
+  end
+
   test "monthly work schedule shows actual shifts and filters employees" do
     studio = studio("work-schedule-page")
     trainer = performer(studio, "График Тренер")

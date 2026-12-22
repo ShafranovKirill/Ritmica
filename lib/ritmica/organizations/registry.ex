@@ -1,6 +1,7 @@
 defmodule Ritmica.Organizations.Registry do
   @moduledoc false
   import Ecto.Query
+  require Ritmica.Search
   alias Ritmica.Access
   alias Ritmica.Repo
   alias Ritmica.OrganizationStorage
@@ -21,7 +22,16 @@ defmodule Ritmica.Organizations.Registry do
   end
 
   def operator_registry(actor, organization_id \\ nil), do: registry(actor, organization_id, nil)
-  def operator_page(actor, term, page), do: registry(actor, nil, {String.trim(term), page})
+
+  def operator_page(actor, term, page),
+    do:
+      if(Ritmica.TextValidation.optional_text?(term, 160),
+        do: registry(actor, nil, {String.trim(term || ""), page}),
+        else: {:error, :invalid_filters}
+      )
+
+  defp registry(_, id, _) when not is_nil(id) and id not in 1..9_223_372_036_854_775_807,
+    do: {:error, :invalid_filters}
 
   defp registry(actor, organization_id, criteria) do
     Access.run_operator(actor, fn ->
@@ -68,7 +78,7 @@ defmodule Ritmica.Organizations.Registry do
           {:ok, Enum.map(Repo.all(query), &registry_row/1)}
 
         {term, page} ->
-          query = where(query, [o], fragment("strpos(lower(?), lower(?)) > 0", o.name, ^term))
+          query = where(query, [o], Ritmica.Search.contains_ci(o.name, ^term))
           result = Ritmica.ListPage.read(query, page)
           {:ok, %{result | rows: Enum.map(result.rows, &registry_row/1)}}
       end
@@ -77,22 +87,24 @@ defmodule Ritmica.Organizations.Registry do
 
   defp registry_row(%{storage: "studio", id: org, public?: public?} = row) do
     details =
-      OrganizationStorage.run(org, fn ->
-        branch =
-          Repo.one(
-            from(b in Branch,
-              where: b.organization_id == ^org and b.default,
-              select: b.name
+      OrganizationStorage.for_organization(org, fn context ->
+        Repo.with_organization(context, fn ->
+          branch =
+            Repo.one(
+              from(b in Branch,
+                where: b.organization_id == ^org and b.default,
+                select: b.name
+              )
             )
-          )
 
-        published_url =
-          with true <- public?,
-               %{} = version <- primary_release(org),
-               do: version.release_url,
-               else: (_ -> nil)
+          published_url =
+            with true <- public?,
+                 %{} = version <- locked_release(org, context),
+                 do: version.release_url,
+                 else: (_ -> nil)
 
-        {:ok, %{branch: branch, published_url: published_url}}
+          {:ok, %{branch: branch, published_url: published_url}}
+        end)
       end)
 
     details =
@@ -105,6 +117,11 @@ defmodule Ritmica.Organizations.Registry do
   end
 
   defp registry_row(row), do: Map.drop(row, [:storage, :public?])
+
+  defp locked_release(org, %{source: :studio, primary_form_id: id}), do: release(org, id)
+
+  defp locked_release(org, %{source: :legacy}),
+    do: release(org, Repo.get!(Organization, org).primary_form_id)
 
   # The locked route selects the current studio schema. Legacy organizations keep the
   # primary page on the public organization record.
@@ -124,6 +141,10 @@ defmodule Ritmica.Organizations.Registry do
         _ -> Repo.get!(Organization, org).primary_form_id
       end
 
+    release(org, id)
+  end
+
+  defp release(org, id) do
     if id do
       Repo.one(
         from(p in Page,
@@ -146,8 +167,12 @@ defmodule Ritmica.Organizations.Registry do
   def branches_for_operator(actor, organization_id),
     do: operator_branches(actor, organization_id, nil)
 
-  def branch_page(actor, organization_id, page, selected),
-    do: operator_branches(actor, organization_id, {page, selected})
+  def branch_page(actor, organization_id, page, selected)
+      when organization_id in 1..9_223_372_036_854_775_807 and
+             (is_nil(selected) or selected in 1..9_223_372_036_854_775_807),
+      do: operator_branches(actor, organization_id, {page, selected})
+
+  def branch_page(_, _, _, _), do: {:error, :invalid_filters}
 
   defp operator_branches(actor, organization_id, criteria) do
     Access.run_operator(actor, fn ->

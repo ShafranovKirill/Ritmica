@@ -1,5 +1,6 @@
 @import "./booking-palette.css";
 @import "./workplace/dialog-close.css";
+@import "./workplace/search.css";
 @import "./workplace/text-links.css";
 :where(.booking-body, .booking-page-preview) {
   --booking-gutter: 24px;

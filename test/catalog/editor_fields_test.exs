@@ -5,6 +5,36 @@ defmodule RitmicaWeb.EditorFieldsTest do
 
   alias RitmicaWeb.{PhotoGallery, RichDescription, WeeklyHours}
 
+  test "search shares its icon, accessible error and configurable debounce across pickers" do
+    html =
+      render_component(&RitmicaWeb.AdminFields.field/1,
+        type: "search",
+        label: "Название",
+        name: "q",
+        value: "Пилатес"
+      )
+
+    assert html =~ ~s(type="search")
+    assert html =~ ~s(value="Пилатес")
+    assert html =~ ~s(phx-debounce="300")
+    assert html =~ ~s(placeholder="Поиск")
+    assert html =~ "ritmica-search-icon"
+
+    picker =
+      render_component(&RitmicaWeb.CustomerPicker.search/1,
+        id: "pick-client",
+        name: "entry[customer_query]",
+        value: "Иван",
+        error: "Уточните запрос"
+      )
+
+    assert picker =~ ~s(name="entry[customer_query]")
+    assert picker =~ ~s(phx-debounce="250")
+    assert picker =~ ~s(aria-describedby="pick-client-error")
+    assert picker =~ ~s(aria-invalid="true")
+    assert picker =~ "ritmica-search-icon"
+  end
+
   test "weekly hours preserve independent field prefixes and show an invalid enabled interval" do
     values = %{"1" => %{"enabled" => "true", "from" => "18:00", "to" => "09:00"}}
 

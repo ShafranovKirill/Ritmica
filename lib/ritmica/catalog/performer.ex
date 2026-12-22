@@ -20,15 +20,22 @@ defmodule Ritmica.Catalog.Performer do
 
   def changeset(performer, attrs) do
     performer
-    |> cast(attrs, [
-      :name,
-      :public_description,
-      :position,
-      :schedule_color,
-      :specialization,
-      :photo_data
-    ])
-    |> update_change(:name, &String.trim/1)
+    |> Ritmica.TextValidation.cast_text(
+      attrs,
+      [
+        :name,
+        :public_description,
+        :position,
+        :schedule_color,
+        :specialization,
+        :photo_data
+      ],
+      name: 160,
+      public_description: 40000,
+      position: 160,
+      specialization: 160
+    )
+    |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_format(:schedule_color, ~r/\A#[0-9a-fA-F]{6}\z/)
     |> validate_required(:name)
     |> validate_length(:name, max: 160)

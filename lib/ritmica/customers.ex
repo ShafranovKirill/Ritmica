@@ -2,6 +2,7 @@ defmodule Ritmica.Customers do
   @moduledoc "Organization customer records, staff-scoped search and explicit account ownership."
   import Ecto.Changeset
   import Ecto.Query
+  require Ritmica.Search
 
   alias Ritmica.{Access, Audit, Blocks, OrganizationStorage, Repo}
   alias Ritmica.Customers.{Consent, Customer}
@@ -206,12 +207,14 @@ defmodule Ritmica.Customers do
   end
 
   defp exact_contact(org, {:email, email}) when is_binary(email) and byte_size(email) in 3..254 do
-    {:ok,
-     from(c in Customer,
-       where:
-         c.organization_id == ^org and c.id == c.person_id and
-           fragment("lower(?) = lower(?)", c.contact_email, ^email)
-     )}
+    with :ok <- email_filter(email),
+         do:
+           {:ok,
+            from(c in Customer,
+              where:
+                c.organization_id == ^org and c.id == c.person_id and
+                  fragment("lower(?) = lower(?)", c.contact_email, ^email)
+            )}
   end
 
   defp exact_contact(_, _), do: {:error, :invalid_filters}
@@ -310,7 +313,7 @@ defmodule Ritmica.Customers do
     do: search(actor, org, branch, criteria, limit, after_id, :id)
 
   def search(actor, organization_id, branch_id, criteria, limit, after_id, sort)
-      when is_integer(branch_id) and is_integer(limit) and limit in 1..100 and
+      when branch_id in 1..9_223_372_036_854_775_807 and is_integer(limit) and limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 and
              sort in [:id, :newest, :name] do
     with_storage(actor, organization_id, :customers, fn opts, member ->
@@ -379,7 +382,7 @@ defmodule Ritmica.Customers do
 
   def customer_filter(query, member, {:phone_prefix, value})
       when is_binary(value) and byte_size(value) <= 64 do
-    digits = String.replace(value, ~r/[+ ().-]/u, "")
+    digits = if String.valid?(value), do: String.replace(value, ~r/[+ ().-]/u, ""), else: ""
 
     with :ok <- can_view_contacts(member),
          true <- Regex.match?(~r/^[0-9]{3,15}$/, digits) do
@@ -397,7 +400,7 @@ defmodule Ritmica.Customers do
 
   def customer_filter(query, member, {:email, value})
       when is_binary(value) and byte_size(value) in 1..254 do
-    with :ok <- can_view_contacts(member) do
+    with :ok <- can_view_contacts(member), :ok <- email_filter(value) do
       {:ok,
        from(c in query,
          left_join: p in Preference,
@@ -406,25 +409,32 @@ defmodule Ritmica.Customers do
          prefix: "public",
          on: p.choice == "account" and a.account_id == c.account_id and is_nil(a.revoked_at),
          where:
-           fragment("strpos(lower(?), lower(?)) > 0", c.contact_email, ^value) or
+           Ritmica.Search.contains_ci(c.contact_email, ^value) or
              (p.choice == "local" and
-                fragment("strpos(lower(?), lower(?)) > 0", p.address, ^value)) or
-             fragment("strpos(lower(?), lower(?)) > 0", a.address, ^value)
+                Ritmica.Search.contains_ci(p.address, ^value)) or
+             Ritmica.Search.contains_ci(a.address, ^value)
        )}
     end
   end
 
   def customer_filter(query, _member, {:name, value})
       when is_binary(value) and byte_size(value) <= 640 do
-    if String.valid?(value) and not String.contains?(value, <<0>>) do
+    if Ritmica.TextValidation.optional_text?(value, 160) do
       name = String.trim(value)
-      {:ok, from(c in query, where: fragment("strpos(lower(?), lower(?)) > 0", c.name, ^name))}
+      {:ok, from(c in query, where: Ritmica.Search.contains_ci(c.name, ^name))}
     else
       {:error, :invalid_filters}
     end
   end
 
   def customer_filter(_, _, _), do: {:error, :invalid_filters}
+
+  defp email_filter(value),
+    do:
+      if(Ritmica.TextValidation.valid_text?(value, 254),
+        do: :ok,
+        else: {:error, :invalid_filters}
+      )
 
   # The account comes from authentication, independently of the contact supplied here.
   def create_own(actor, organization_id, branch_id, attrs)

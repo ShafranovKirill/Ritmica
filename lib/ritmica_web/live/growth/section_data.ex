@@ -125,24 +125,27 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
         else: filter
 
     with {:ok, page} <- CRM.discounts(actor, org.id, filter, params["sort"], params["page"]),
-         {:ok, services} <- Catalog.list_services(actor, org.id),
-         {:ok, rows} <-
-           if(params["new"] == "1", do: CRM.search(actor, org.id, filter), else: {:ok, []}) do
-      selected = Enum.find(page.rows, fn {rule, _} -> rule.id == id(params["discount"]) end)
-
-      with {:ok, categories} <-
-             if(params["new"] == "1", do: Catalog.list_categories(actor, org.id), else: {:ok, []}) do
-        items = Enum.map(services, &Map.take(&1, [:id, :name, :category_id]))
-
-        {:ok,
-         %{
-           rows: rows,
-           services: items,
-           discounts: page,
-           discount: selected,
-           categories: categories
-         }}
-      end
+         selected = Enum.find(page.rows, fn {rule, _} -> rule.id == id(params["discount"]) end),
+         creating = params["new"] == "1" and is_nil(selected),
+         {:ok, services} <-
+           if(creating or page.rows != [],
+             do: Catalog.discount_services(actor, org.id),
+             else: {:ok, []}
+           ),
+         {:ok, categories} <-
+           if(creating, do: Catalog.list_categories(actor, org.id), else: {:ok, []}),
+         {:ok, picker} <-
+           if(creating,
+             do: discount_page(actor, org.id, branch, filter["name"] || "", [0], nil),
+             else: {:ok, %{rows: []}}
+           ) do
+      {:ok,
+       Map.merge(picker, %{
+         services: services,
+         discounts: page,
+         discount: selected,
+         categories: categories
+       })}
     end
   end
 
@@ -154,6 +157,38 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
 
   defp content(section, actor, org, branch, params) when section in [:connections, :sources],
     do: Advertising.load(section, actor, org, branch, params)
+
+  def discount_page(actor, org, branch, name, [cursor | _] = history, selected) do
+    criteria = if branch, do: %{"branch_id" => branch.id}, else: %{}
+    criteria = if name == "", do: criteria, else: Map.put(criteria, "name", name)
+
+    with {:ok, page} <- CRM.search_page(actor, org, criteria, cursor, :name),
+         {:ok, rows} <- keep_selected(actor, org, branch, selected, page.rows) do
+      {:ok,
+       %{
+         rows: Enum.map(rows, &Map.take(&1, [:id, :name])),
+         customer_search: name,
+         customer_history: history,
+         customer_next: page.next
+       }}
+    end
+  end
+
+  defp keep_selected(_, _, _, nil, rows), do: {:ok, rows}
+
+  defp keep_selected(actor, org, branch, selected, rows) do
+    if Enum.any?(rows, &(&1.id == selected)) do
+      {:ok, rows}
+    else
+      with {:ok, customer} <- Ritmica.Customers.get(actor, org, selected),
+           true <- is_nil(branch) or customer.branch_id == branch.id do
+        {:ok, [customer | rows]}
+      else
+        false -> {:error, :forbidden}
+        error -> error
+      end
+    end
+  end
 
   defp segment_rows(_, _, nil, %{"segment" => _}), do: {:error, :not_found}
   defp segment_rows(_, _, nil, _), do: {:ok, [], %{}, nil, nil}

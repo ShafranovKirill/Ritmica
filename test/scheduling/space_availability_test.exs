@@ -24,6 +24,9 @@ defmodule Ritmica.SpaceAvailabilityTest do
   } do
     %{sessions: [date]} = series(s, a, [moment(s, ~T[10:00:00])], 4)
     assert date.space_id
+    assert {:error, {:space, 0, conflict}} = update(s, %{id: date.space_id, archived: true})
+    assert conflict.errors[:name]
+    assert Ritmica.Repo.reload!(date).space_id == date.space_id
     assert {:error, {:space, reason}} = book(s, b, ~T[10:45:00], "inside")
     assert reason =~ "09:45"
     assert reason =~ "10:45"
