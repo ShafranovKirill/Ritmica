@@ -6,6 +6,7 @@ defmodule RitmicaWeb.JournalResults do
   import RitmicaWeb.JournalComponents
   alias RitmicaWeb.DrawerPaths
   attr(:org, :map, required: true)
+  attr(:pagination, :map, default: nil)
   attr(:rows, :list, required: true)
   attr(:group_rows, :list, required: true)
   attr(:reservation_rows, :list, default: [])
@@ -31,7 +32,7 @@ defmodule RitmicaWeb.JournalResults do
       data-has-rows={@entries != [] && "true"}
       aria-label={gettext("Визиты")}
     >
-      <.live_component :if={@entries != []} :let={page_rows} module={RitmicaWeb.TableCollection}
+      <.collection :if={@entries != []} :let={page_rows} pagination={@pagination} org={@organization_id} branch={@branch_id} params={@params}
         id="journal-list-rows" scope={{@organization_id,@branch_id,@params}} rows={@entries}
         orders={[{"date", gettext("По дате"), &journal_time/1}, {"service", gettext("По услуге"), &journal_service/1}]}>
         <RitmicaWeb.DataTable.table class="work-table journal-entries">
@@ -105,7 +106,7 @@ defmodule RitmicaWeb.JournalResults do
             <% end %>
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
-      </.live_component>
+      </.collection>
       <div :if={@entries == []} class="work-empty" role="status">
         <strong>
           {if !@filtered?,
@@ -118,6 +119,37 @@ defmodule RitmicaWeb.JournalResults do
         </strong>
       </div>
     </SaladUI.Card.card>
+    """
+  end
+
+  defp collection(%{pagination: nil} = assigns) do
+    ~H"""
+    <.live_component module={RitmicaWeb.TableCollection} id={@id} scope={@scope} rows={@rows} orders={@orders} :let={rows}>
+      {render_slot(@inner_block, rows)}
+    </.live_component>
+    """
+  end
+
+  defp collection(assigns) do
+    index =
+      Map.new(assigns.rows, fn row ->
+        kind = Enum.find([:booking, :session, :reservation], &Map.has_key?(row, &1))
+        {{kind, row[kind].id}, row}
+      end)
+
+    assigns =
+      assign(assigns, :ordered, for(key <- assigns.pagination.order, row = index[key], do: row))
+
+    ~H"""
+    <div id={@id} class="table-collection">
+      <form :if={@pagination.pages > 1 || length(@rows) > 1} phx-change="journal-sort" class="table-order-form table-order-disclosure">
+        <RitmicaWeb.FilterBar.sort id={@id <> "-sort"} value={@pagination.sort}
+          options={[{gettext("По умолчанию"), ""} | Enum.map(@orders, fn {key, label, _} -> {label, key} end)]} />
+      </form>
+      {render_slot(@inner_block, @ordered)}
+      <RitmicaWeb.Pagination.pages id={@id <> "-pages"} page={@pagination.number} pages={@pagination.pages}
+        path={fn n -> journal_path(@org, @branch, Map.merge(@params, %{"journal_page" => to_string(n), "journal_sort" => @pagination.sort})) end} />
+    </div>
     """
   end
 

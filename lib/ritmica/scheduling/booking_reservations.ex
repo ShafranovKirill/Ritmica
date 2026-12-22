@@ -173,37 +173,41 @@ defmodule Ritmica.Scheduling.BookingReservations do
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- Access.branch(member, branch_id, opts) do
-        {first, _} = Calendar.bounds(day, branch)
-        {_, last} = Calendar.bounds(Date.add(day, days - 1), branch)
-
-        q =
-          from(r in active(),
-            join: p in subquery(Scope.performers(member)),
-            on: p.id == r.performer_id,
-            join: s in Service,
-            on: s.id == r.service_id,
-            left_join: space in Ritmica.Scheduling.Directory.Space,
-            on: space.id == r.space_id and space.branch_id == r.branch_id,
-            where: r.branch_id == ^branch.id and r.starts_at < ^last and r.ends_at > ^first,
-            order_by: [r.starts_at, r.id],
-            select: %{
-              reservation: r,
-              trainer: p.name,
-              service: s.name,
-              room: space.name
-            }
-          )
-
-        q = if ids = filters[:performer_ids], do: where(q, [r], r.performer_id in ^ids), else: q
-        q = if id = filters[:performer_id], do: where(q, [r], r.performer_id == ^id), else: q
-        q = if id = filters[:service_id], do: where(q, [r], r.service_id == ^id), else: q
-
-        if Enum.any?(
-             [:payment_status, :payment_hold, :attendance, :status],
-             &Map.has_key?(filters, &1)
-           ), do: {:ok, []}, else: {:ok, Repo.all(q, opts)}
+        period(member, branch, day, days, filters, opts)
       end
     end)
+  end
+
+  def period(member, branch, day, days, filters, opts) do
+    {first, _} = Calendar.bounds(day, branch)
+    {_, last} = Calendar.bounds(Date.add(day, days - 1), branch)
+
+    q =
+      from(r in active(),
+        join: p in subquery(Scope.performers(member)),
+        on: p.id == r.performer_id,
+        join: s in Service,
+        on: s.id == r.service_id,
+        left_join: space in Ritmica.Scheduling.Directory.Space,
+        on: space.id == r.space_id and space.branch_id == r.branch_id,
+        where: r.branch_id == ^branch.id and r.starts_at < ^last and r.ends_at > ^first,
+        order_by: [r.starts_at, r.id],
+        select: %{
+          reservation: r,
+          trainer: p.name,
+          service: s.name,
+          room: space.name
+        }
+      )
+
+    q = if ids = filters[:performer_ids], do: where(q, [r], r.performer_id in ^ids), else: q
+    q = if id = filters[:performer_id], do: where(q, [r], r.performer_id == ^id), else: q
+    q = if id = filters[:service_id], do: where(q, [r], r.service_id == ^id), else: q
+
+    if Enum.any?(
+         [:payment_status, :payment_hold, :attendance, :status],
+         &Map.has_key?(filters, &1)
+       ), do: {:ok, []}, else: {:ok, Repo.all(q, opts)}
   end
 
   def get(actor, org, branch, id) do

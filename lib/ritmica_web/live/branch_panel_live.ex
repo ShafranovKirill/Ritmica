@@ -11,7 +11,13 @@ defmodule RitmicaWeb.BranchPanelLive do
     %{actor: actor, organization: org, branch: branch} = assigns
     destinations = SidebarContent.branch_destinations(org, branch)
     defaults = SidebarContent.panel_defaults(destinations)
-    preferences = BranchPanel.read(actor, org.id, branch.id, defaults)
+
+    preferences =
+      case assigns[:journal_preferences] do
+        nil -> BranchPanel.read(actor, org.id, branch.id, defaults)
+        :defaults -> %{enabled: false, favorites: Enum.uniq(defaults)}
+        prefs -> prefs
+      end
 
     {:ok,
      socket

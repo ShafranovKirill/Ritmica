@@ -49,6 +49,18 @@ defmodule Ritmica.Scheduling.Calendar do
   def schedule_windows(
         branch,
         performers,
+        %Date.Range{} = days,
+        ignored_occupancy
+      ) do
+    {schedule, _} = period_windows(branch, performers, days, ignored_occupancy)
+    schedule
+  end
+
+  def period_windows(_, [], _, _), do: {%{}, []}
+
+  def period_windows(
+        branch,
+        performers,
         %Date.Range{first: first, last: last} = days,
         ignored_occupancy
       ) do
@@ -70,8 +82,8 @@ defmodule Ritmica.Scheduling.Calendar do
       )
       |> Enum.group_by(& &1.performer_id)
 
-    windows =
-      Window.overlapping(branch, performers, {from, to}) |> Enum.group_by(& &1.performer_id)
+    manual = Window.overlapping(branch, performers, {from, to})
+    windows = Enum.group_by(manual, & &1.performer_id)
 
     occupied =
       Repo.all(
@@ -92,19 +104,22 @@ defmodule Ritmica.Scheduling.Calendar do
       )
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
-    for id <- performers, day <- days, into: %{} do
-      {shifts, breaks} =
-        shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []))
+    schedule =
+      for id <- performers, day <- days, into: %{} do
+        {shifts, breaks} =
+          shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []))
 
-      working = subtract(shifts, Enum.map(breaks, &elem(&1, 2)))
+        working = subtract(shifts, Enum.map(breaks, &elem(&1, 2)))
 
-      {{id, day},
-       %{
-         working: working,
-         free: subtract(working, Map.get(occupied, id, [])),
-         breaks: shifts |> break_segments(breaks) |> merged_breaks()
-       }}
-    end
+        {{id, day},
+         %{
+           working: working,
+           free: subtract(working, Map.get(occupied, id, [])),
+           breaks: shifts |> break_segments(breaks) |> merged_breaks()
+         }}
+      end
+
+    {schedule, manual}
   end
 
   @doc false

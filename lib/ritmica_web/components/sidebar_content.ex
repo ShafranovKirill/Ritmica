@@ -38,7 +38,10 @@ defmodule RitmicaWeb.SidebarContent do
       |> assign(
         :operator_visit,
         assigns.organization && !assigns.operator &&
-          Ritmica.Workplace.operator_visit(assigns.actor)
+          if(is_boolean(assigns[:journal_operator]),
+            do: assigns.journal_operator,
+            else: Ritmica.Workplace.operator_visit(assigns.actor)
+          )
       )
       |> assign(:groups, nav_groups(assigns))
       |> assign(:current, current_section(assigns))
@@ -326,6 +329,23 @@ defmodule RitmicaWeb.SidebarContent do
   defp panel_data(_assigns), do: nil
 
   defp workspace_choices(%{organization: nil}), do: %{branches: [], others: []}
+
+  defp workspace_choices(%{
+         journal_organizations: orgs,
+         organization: current,
+         actor: actor,
+         branches: branches
+       })
+       when is_list(orgs) do
+    others =
+      for org <- orgs,
+          org.id != current.id,
+          {:ok, available} <- [Organizations.list_branches(actor, org.id)],
+          org.role == :owner or available != [],
+          do: {org, Enum.map(available, &Map.take(&1, [:id, :name, :organization_id]))}
+
+    %{branches: branches, others: others}
+  end
 
   defp workspace_choices(%{actor: actor, organization: current}) do
     {:ok, organizations} = Organizations.list_for_account(actor)

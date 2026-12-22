@@ -1,32 +1,5 @@
 defmodule RitmicaWeb.SpaceCalendar do
   @moduledoc false
-  def load(actor, org, branch, day, params, windows) do
-    mode = !windows && params["grouping"] == "spaces" && org.role in [:owner, :admin]
-
-    with {:ok, data} <- Ritmica.Scheduling.space_calendar(actor, org.id, branch, day, mode) do
-      active = Enum.reject(data.spaces, & &1.archived_at)
-      mode = mode && length(active) > 1
-
-      ids =
-        if length(active) > 1 && is_binary(params["spaces"]) && !windows,
-          do: String.split(params["spaces"], ","),
-          else: []
-
-      selected = for s <- active, to_string(s.id) in ids, do: s.id
-      {:ok, Map.merge(data, %{selected: selected, mode: mode, mobile: params["mobile_space"]})}
-    end
-  end
-
-  def filter(rows, %{selected: []}), do: rows
-
-  def filter(rows, %{selected: ids}) do
-    Enum.filter(rows, fn
-      %{booking: b} -> b.space && b.space.id in ids
-      %{session: s} -> s.space_id in ids
-      %{reservation: r} -> r.space_id in ids
-    end)
-  end
-
   def project(nil, _, _), do: nil
 
   def project(data, state, branch) do

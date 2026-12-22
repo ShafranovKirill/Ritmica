@@ -49,13 +49,17 @@ defmodule Ritmica.Spaces.Directory do
         else: links(org, [branch])
 
     closures =
-      Repo.all(
-        from(c in Closure,
-          where: c.organization_id == ^org and c.branch_id == ^branch,
-          order_by: [c.starts_at, c.id]
+      if opts[:skip_closures] do
+        %{}
+      else
+        Repo.all(
+          from(c in Closure,
+            where: c.organization_id == ^org and c.branch_id == ^branch,
+            order_by: [c.starts_at, c.id]
+          )
         )
-      )
-      |> Enum.group_by(& &1.space_id)
+        |> Enum.group_by(& &1.space_id)
+      end
 
     Enum.map(spaces, fn space ->
       %{

@@ -24,15 +24,19 @@ defmodule Ritmica.Scheduling.Windows do
   def journal_services(actor, org, branch_id) do
     Access.run(actor, org, :journal, fn member ->
       with {:ok, branch} <- Scope.branch(member, org, branch_id) do
-        offers = Offers.for_service(branch, nil, :any, member)
-
-        services =
-          for o <- Enum.uniq_by(offers, & &1.service_id),
-              do: %{id: o.service_id, name: o.service_name, service_type: o.service_type}
-
-        {:ok, Enum.sort_by(services, & &1.name)}
+        services_for(member, branch)
       end
     end)
+  end
+
+  def services_for(member, branch) do
+    offers = Offers.for_service(branch, nil, :any, member)
+
+    services =
+      for o <- Enum.uniq_by(offers, & &1.service_id),
+          do: %{id: o.service_id, name: o.service_name, service_type: o.service_type}
+
+    {:ok, Enum.sort_by(services, & &1.name)}
   end
 
   def preview(actor, org, branch, items),

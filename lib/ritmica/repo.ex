@@ -60,8 +60,27 @@ defmodule Ritmica.Repo do
     end
   end
 
+  @doc "Restricts Ecto writes for the duration of a journal read in this process."
+  def journal_read(fun) do
+    key = {__MODULE__, :journal_read}
+    previous = Process.put(key, true)
+
+    try do
+      fun.()
+    after
+      if previous, do: Process.put(key, previous), else: Process.delete(key)
+    end
+  end
+
+  defp check_write! do
+    if Process.get({__MODULE__, :journal_read}),
+      do: raise(ArgumentError, "write during journal read")
+  end
+
   @impl true
-  def prepare_query(_operation, query, opts) do
+  def prepare_query(operation, query, opts) do
+    if operation in [:delete_all, :update_all], do: check_write!()
+
     case organization_prefix() do
       prefix when is_binary(prefix) and prefix != "public" ->
         {query, Keyword.put_new(opts, :prefix, query.prefix || prefix)}
@@ -95,6 +114,8 @@ defmodule Ritmica.Repo do
   end
 
   defp write_opts(value, opts) do
+    check_write!()
+
     case organization_prefix() do
       prefix when is_binary(prefix) and prefix != "public" ->
         Keyword.put_new_lazy(opts, :prefix, fn -> write_prefix(value, prefix) end)

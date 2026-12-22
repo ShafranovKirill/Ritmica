@@ -63,6 +63,7 @@ defmodule RitmicaWeb.WorkplaceLive do
        group_rows: [],
        session_drawer: nil,
        visit_drawer: nil,
+       journal_page: nil,
        reservation_rows: [],
        day: nil,
        today: nil,
@@ -97,6 +98,13 @@ defmodule RitmicaWeb.WorkplaceLive do
   def handle_event(event, params, %{assigns: %{customer: %{client: _}}} = socket)
       when event in ["classify-customer", "save-consent"] do
     RitmicaWeb.OperationsLive.CustomerCard.submit(socket, event, params, &refresh/1)
+  end
+
+  def handle_event("journal-sort", %{"sort" => sort}, socket)
+      when sort in ["", "date", "service"] do
+    a = socket.assigns
+    params = Map.put(journal_params(a), "journal_sort", sort)
+    {:noreply, push_patch(socket, to: journal_path(a.organization.id, a.branch.id, params))}
   end
 
   def handle_event("journal-statuses", params, socket) do

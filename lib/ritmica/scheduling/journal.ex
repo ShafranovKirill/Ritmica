@@ -14,6 +14,271 @@ defmodule Ritmica.Scheduling.Journal do
   alias Ritmica.Payments
   alias Ritmica.Scheduling.{Booking, BookingTransition, Calendar, Event, Scope, Session}
 
+  @doc "Reads one journal period under fresh grants. Only display data leaves the transaction."
+  def period(
+        %Access{} = member,
+        blocks,
+        branch,
+        %Date{} = day,
+        view,
+        %{
+          filters: filters,
+          windows: windows,
+          spaces: spaces,
+          space_ids: ids,
+          statuses: statuses,
+          page: _,
+          sort: sort
+        } = request
+      )
+      when view in [:day, :week, :list] and is_boolean(windows) and is_boolean(spaces) and
+             is_list(ids) and is_list(statuses) and sort in ["", "date", "service"] do
+    with {:ok, filters} <- validate_filters(filters),
+         true <-
+           Enum.all?(
+             statuses,
+             &(&1 in ~w(confirmed waiting acknowledged arrived completed cancelled no_show payment_hold)a)
+           ),
+         true <-
+           Map.keys(filters) --
+             ~w(performer_id performer_ids service_id status attendance payment_hold payment_status personal_only)a ==
+             [],
+         true <-
+           !Map.has_key?(filters, :payment_status) or
+             (:payments in blocks and
+                payment_reader?(member)) do
+      read_period(member, blocks, branch, day, view, request)
+    else
+      false -> {:error, :forbidden}
+      error -> error
+    end
+  end
+
+  def period(_, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp read_period(member, blocks, branch, day, requested, request) do
+    alias Ritmica.{Permissions, Spaces}
+    org = member.organization_id
+    filters = request.filters
+
+    spaces =
+      Spaces.settings(org, branch.id,
+        availability: true,
+        include_archived: true,
+        compatibility_only: true,
+        skip_closures: not request.spaces
+      )
+
+    active = Enum.reject(spaces, & &1.archived_at)
+    mode = request.spaces and member.role in [:owner, :admin] and length(active) > 1
+    selected = for s <- active, length(active) > 1, to_string(s.id) in request.space_ids, do: s.id
+    {left, right} = Calendar.bounds(day, branch)
+    spans = if mode, do: Spaces.reservations(org, [branch.id], left, right), else: []
+
+    space_state = %{
+      spaces: spaces,
+      spans: spans,
+      left: left,
+      right: right,
+      mode: mode,
+      selected: selected
+    }
+
+    view = if mode or member.role == :performer, do: :day, else: requested
+    first = if view == :week, do: Date.beginning_of_week(day), else: day
+    days = if view == :week, do: 7, else: 1
+    dates = Date.range(first, Date.add(first, days - 1))
+    scope = if member.role == :performer, do: :active, else: :history
+    performers = branch_performers(member, branch.id, scope, [])
+    ids = filters[:performer_ids] || List.wrap(filters[:performer_id])
+    people = Enum.filter(performers, &(&1.active and (ids == [] or &1.id in ids)))
+
+    {services, catalog_ready} =
+      if Permissions.available?(member, :catalog) do
+        Ritmica.Catalog.journal_catalog(member, branch)
+      else
+        {:ok, services} = Ritmica.Scheduling.Windows.services_for(member, branch)
+        {services, false}
+      end
+
+    grid = view != :list and not mode and (member.role != :performer or request.windows)
+
+    {schedule, manual} =
+      period_schedule(branch, Enum.map(people, & &1.id), dates, grid, request.windows)
+
+    calendar = %{
+      people: people,
+      windows: intervals(schedule, :free),
+      working_windows: intervals(schedule, :working),
+      breaks: intervals(schedule, :breaks)
+    }
+
+    confirmed = :confirmed in request.statuses
+
+    groups =
+      confirmed and :group_classes in blocks and Permissions.available?(member, :groups) and
+        !filters[:personal_only] and !filters[:status] and !filters[:payment_status]
+
+    personal =
+      confirmed and branch.schedule_mode == :pro and member.role in [:owner, :admin] and
+        (mode or Permissions.available?(member, :book)) and view != :list and not request.windows
+
+    kinds = for {kind, true} <- [group: groups, personal: personal], do: kind
+    sessions = period_sessions(member, branch, first, view, filters, kinds, mode)
+    {groups, personal} = Enum.split_with(sessions, &(&1.series_kind == :group))
+    groups = Enum.reject(groups, & &1.session.cancelled_at)
+    now = DateTime.utc_now()
+
+    personal =
+      Enum.filter(
+        personal,
+        &Ritmica.Scheduling.JournalSync.visible_personal_window?(&1, branch, now, mode)
+      )
+
+    {:ok, reservations} =
+      if confirmed,
+        do:
+          Ritmica.Scheduling.BookingReservations.period(member, branch, first, days, filters, []),
+        else: {:ok, []}
+
+    groups = Enum.filter(groups, &(selected == [] or &1.session.space_id in selected))
+
+    reservations =
+      Enum.filter(reservations, &(selected == [] or &1.reservation.space_id in selected))
+
+    personal = Enum.filter(personal, &(selected == [] or &1.session.space_id in selected))
+
+    {rows, groups, reservations, pagination} =
+      period_rows(member, branch, first, view, request, selected, groups, reservations)
+
+    {:ok,
+     %{
+       rows: rows,
+       groups: groups,
+       reservations: reservations,
+       personal: personal,
+       pagination: pagination,
+       space_state: space_state,
+       calendar: calendar,
+       manual: manual,
+       performers: performers,
+       services: services,
+       catalog_ready: catalog_ready,
+       first: first,
+       view: view
+     }}
+  end
+
+  defp period_schedule(branch, ids, dates, true, _),
+    do: Calendar.period_windows(branch, ids, dates, 0)
+
+  defp period_schedule(branch, ids, dates, false, windows) do
+    {left, _} = Calendar.bounds(dates.first, branch)
+    {_, right} = Calendar.bounds(dates.last, branch)
+
+    manual =
+      if windows or branch.schedule_mode == :pro,
+        do: Ritmica.Scheduling.Window.overlapping(branch, ids, {left, right}),
+        else: []
+
+    {%{}, manual}
+  end
+
+  defp period_sessions(_, _, _, _, _, [], _), do: []
+
+  defp period_sessions(member, branch, first, view, filters, kinds, mode) do
+    selection =
+      Map.take(filters, [:performer_id, :performer_ids, :service_id]) |> Map.put(:kinds, kinds)
+
+    selection =
+      if :personal in kinds and not mode,
+        do: Map.put(selection, :exclude_personal_closing, true),
+        else: selection
+
+    {:ok, sessions} = session_rows(member, branch, first, view, selection, [])
+    sessions
+  end
+
+  defp period_rows(member, branch, first, view, request, spaces, groups, reservations) do
+    query = booking_query(member, branch, first, view, request.filters)
+
+    query =
+      if spaces == [],
+        do: query,
+        else: where(query, [b, s], coalesce(s.space_id, b.space_id) in ^spaces)
+
+    statuses = Enum.map(request.statuses, &to_string/1)
+
+    query =
+      where(
+        query,
+        [b],
+        fragment(
+          "CASE WHEN ? THEN 'payment_hold' WHEN ? = 'confirmed' THEN ?::text ELSE ?::text END",
+          b.payment_hold,
+          b.status,
+          b.attendance,
+          b.status
+        ) in ^statuses
+      )
+
+    if view == :list do
+      list_page(query, member, request, groups, reservations)
+    else
+      {:ok, rows} = read_cards(query, member, [], :display, nil)
+      {rows, groups, reservations, nil}
+    end
+  end
+
+  # Merge only ordering keys before loading the page. A group replaces its participants.
+  defp list_page(query, member, request, groups, reservations) do
+    sessions = Enum.map(groups, & &1.session.id)
+    query = where(query, [b], is_nil(b.session_id) or b.session_id not in ^sessions)
+
+    keys =
+      Repo.all(
+        from(b in query, select: {b.starts_at, b.id, fragment("?->>'service_name'", b.terms)})
+      )
+
+    entries =
+      Enum.map(keys, fn {at, id, service} -> {at, id, :booking, service} end) ++
+        Enum.map(groups, &{&1.session.starts_at, &1.session.id, :session, &1.service}) ++
+        Enum.map(
+          reservations,
+          &{&1.reservation.starts_at, &1.reservation.id, :reservation, &1.service}
+        )
+
+    size = Ritmica.ListPage.size()
+    pages = max(1, ceil(length(entries) / size))
+    number = min(pages, Ritmica.ListPage.number(request.page))
+
+    visible =
+      entries
+      |> Enum.sort_by(fn {at, id, kind, service} ->
+        {if(request.sort == "service", do: String.downcase(service || "")),
+         DateTime.to_unix(at, :microsecond), id, kind}
+      end)
+      |> Enum.slice((number - 1) * size, size)
+
+    ids = for {_, id, :booking, _} <- visible, do: id
+
+    rows =
+      if ids == [] do
+        []
+      else
+        {:ok, rows} =
+          read_cards(where(query, [b], b.id in ^ids), member, [], :display, {size, nil})
+
+        rows
+      end
+
+    order = Enum.map(visible, fn {_, id, kind, _} -> {kind, id} end)
+
+    {rows, Enum.filter(groups, &({:session, &1.session.id} in order)),
+     Enum.filter(reservations, &({:reservation, &1.reservation.id} in order)),
+     %{number: number, pages: pages, order: order, sort: request.sort}}
+  end
+
   def list(actor, org, branch_id, %Date{} = day, view, filters \\ %{})
       when view in [:day, :week, :list] do
     book_rows(actor, org, branch_id, day, view, filters, nil)
@@ -121,9 +386,12 @@ defmodule Ritmica.Scheduling.Journal do
     end)
   end
 
+  defp payment_reader?(member),
+    do: member.role == :owner or (member.role == :admin and member.refund_payments)
+
   defp with_payment_access(actor, org, fun) do
     Ritmica.Access.for_account_in_block(actor, org, :journal, :payments, fn context, member ->
-      if member.role == :owner or (member.role == :admin and member.refund_payments),
+      if payment_reader?(member),
         do: fun.([prefix: OrganizationStorage.prefix(context)], member),
         else: {:error, :forbidden}
     end)
@@ -138,78 +406,101 @@ defmodule Ritmica.Scheduling.Journal do
     read_bookings(actor, org, filters, fn opts, member ->
       with {:ok, branch} <- Access.branch(member, branch_id, opts),
            {:ok, filters} <- validate_filters(filters) do
-        {from, to} = window(day, branch, view, filters)
-        contacts? = Access.contacts?(member)
-
-        query =
-          member
-          |> scoped_bookings()
-          |> where([b], b.branch_id == ^branch.id and b.starts_at < ^to and b.ends_at > ^from)
-          |> current_grid_rows(view, filters)
-          |> filter(filters)
-          |> page_query(page)
-
-        visible_customers = from(c in Ritmica.Customers.scoped_customers(member), select: c.id)
-
-        cards =
-          Repo.all(
-            from([b, s] in query,
-              join: c in Customer,
-              on: c.id == b.customer_id and c.organization_id == b.organization_id,
-              join: p in Performer,
-              on: p.id == coalesce(s.performer_id, b.performer_id),
-              left_join: service in Ritmica.Scheduling.Directory.Service,
-              on: service.id == b.service_id and service.organization_id == b.organization_id,
-              left_join: space in Ritmica.Scheduling.Directory.Space,
-              on: space.id == coalesce(s.space_id, b.space_id),
-              order_by: [b.starts_at, b.id],
-              select:
-                {b,
-                 %{
-                   id: c.id,
-                   name: c.name,
-                   phone: c.phone,
-                   branch_id: c.branch_id,
-                   card?: c.id in subquery(visible_customers)
-                 },
-                 %{
-                   id: p.id,
-                   name: p.name,
-                   schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)
-                 }, fragment("to_jsonb(?) ->> 'schedule_color'", service),
-                 struct(space, [
-                   :id,
-                   :branch_id,
-                   :organization_id,
-                   :name,
-                   :color,
-                   :capacity,
-                   :mode,
-                   :archived_at
-                 ])}
-            ),
-            opts
-          )
-          |> Enum.map(fn {booking, customer, performer, service_color, space} ->
-            customer = if contacts?, do: customer, else: Map.delete(customer, :phone)
-
-            %{
-              booking: %{booking | space: space, room: room_name(space)},
-              editor_color: booking.editor_fields["color"],
-              service_color: service_color,
-              customer: customer,
-              performer: performer,
-              colors: %{
-                status: booking.status,
-                service: booking.service_id,
-                performer: performer.id
-              }
-            }
-          end)
-
-        {:ok, cards}
+        query = booking_query(member, branch, day, view, filters)
+        read_cards(query, member, opts, :full, page)
       end
     end)
+  end
+
+  defp booking_query(member, branch, day, view, filters) do
+    {from, to} = window(day, branch, view, filters)
+
+    member
+    |> scoped_bookings()
+    |> where([b], b.branch_id == ^branch.id and b.starts_at < ^to and b.ends_at > ^from)
+    |> current_grid_rows(view, filters)
+    |> filter(filters)
+  end
+
+  defp read_cards(query, member, opts, shape, page) do
+    query = page_query(query, page)
+    contacts? = shape == :full and Access.contacts?(member)
+
+    fields =
+      if shape == :full,
+        do: Booking.__schema__(:fields),
+        else:
+          ~w(id branch_id service_id session_id performer_id space_id starts_at ends_at status payment_hold attendance revision)a
+
+    customer_fields =
+      if contacts?, do: [:id, :name, :branch_id, :phone], else: [:id, :name, :branch_id]
+
+    can_open = shape == :full or Ritmica.Permissions.available?(member, :customers)
+
+    visible_customers = from(c in Ritmica.Customers.scoped_customers(member), select: c.id)
+
+    cards =
+      Repo.all(
+        from([b, s] in query,
+          join: c in Customer,
+          on: c.id == b.customer_id and c.organization_id == b.organization_id,
+          join: p in Performer,
+          on: p.id == coalesce(s.performer_id, b.performer_id),
+          left_join: service in Ritmica.Scheduling.Directory.Service,
+          on: service.id == b.service_id and service.organization_id == b.organization_id,
+          left_join: space in Ritmica.Scheduling.Directory.Space,
+          on: space.id == coalesce(s.space_id, b.space_id),
+          order_by: [b.starts_at, b.id],
+          select:
+            {struct(b, ^fields), map(c, ^customer_fields),
+             ^can_open and c.id in subquery(visible_customers),
+             fragment("?->>'service_name'", b.terms), fragment("?->>'color'", b.editor_fields),
+             %{
+               id: p.id,
+               name: p.name,
+               schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)
+             }, fragment("to_jsonb(?) ->> 'schedule_color'", service),
+             struct(space, [
+               :id,
+               :branch_id,
+               :organization_id,
+               :name,
+               :color,
+               :capacity,
+               :mode,
+               :archived_at
+             ])}
+        ),
+        opts
+      )
+      |> Enum.map(fn {booking, customer, card, service_name, color, performer, service_color,
+                      space} ->
+        customer = Map.put(customer, :card?, card)
+
+        booking =
+          if shape == :full,
+            do: booking,
+            else: %{
+              booking
+              | terms: %{"service_name" => service_name},
+                editor_fields: %{"color" => color}
+            }
+
+        %{
+          booking: %{booking | space: space, room: room_name(space)},
+          editor_color: booking.editor_fields["color"],
+          service_color: service_color,
+          customer: customer,
+          performer: performer,
+          colors: %{
+            status: booking.status,
+            service: booking.service_id,
+            performer: performer.id
+          }
+        }
+      end)
+
+    {:ok, cards}
   end
 
   defp room_name(nil), do: nil
@@ -220,87 +511,117 @@ defmodule Ritmica.Scheduling.Journal do
     with_storage(actor, org, fn opts, member ->
       with {:ok, branch} <- Access.branch(member, branch_id, opts),
            {:ok, filters} <- validate_session_filters(filters) do
-        {from, to} = window(day, branch, view, filters)
-        performers = from(p in Scope.performers(member), select: p.id)
-
-        query =
-          from(s in Session,
-            as: :journal_session,
-            where:
-              s.organization_id == ^org and s.branch_id == ^branch.id and
-                s.starts_at < ^to and s.ends_at > ^from and s.performer_id in subquery(performers)
-          )
-
-        query =
-          Enum.reduce(filters, query, fn
-            {:category_id, id}, q ->
-              by_category(q, id)
-
-            {:days, _}, q ->
-              q
-
-            {:series_kind, kind}, q ->
-              ids =
-                from(series in Ritmica.Scheduling.Series,
-                  where: series.kind == ^kind,
-                  select: series.id
-                )
-
-              from(s in q, where: s.series_id in subquery(ids))
-
-            {:performer_ids, ids}, q ->
-              from(s in q, where: s.performer_id in ^ids)
-
-            {:exclude_closing, true}, q ->
-              where(
-                q,
-                not exists(
-                  from(i in ShiftItem, where: i.session_id == parent_as(:journal_session).id)
-                )
-              )
-
-            {field, value}, q ->
-              from(s in q, where: field(s, ^field) == ^value)
-          end)
-
-        {:ok,
-         Repo.all(
-           from([s, seat] in exclude(Session.with_seat_count(query), :select),
-             join: p in Performer,
-             on: p.id == s.performer_id,
-             join: service in Ritmica.Scheduling.Directory.Service,
-             on: service.id == s.service_id,
-             join: series in Ritmica.Scheduling.Series,
-             on: series.id == s.series_id,
-             left_join: space in Ritmica.Scheduling.Directory.Space,
-             on: space.id == s.space_id,
-             group_by: [p.id, service.id, series.id, space.id],
-             select: %{
-               session: s,
-               space:
-                 struct(space, [
-                   :id,
-                   :branch_id,
-                   :organization_id,
-                   :name,
-                   :color,
-                   :capacity,
-                   :mode,
-                   :archived_at
-                 ]),
-               series_kind: series.kind,
-               remaining: s.capacity - coalesce(sum(seat.seats), 0),
-               trainer: p.name,
-               service: service.name
-             }
-           ),
-           opts
-         )
-         |> Enum.map(fn %{session: session, space: space} = row ->
-           %{row | session: %{session | room: room_name(space), space: space}}
-         end)}
+        session_rows(member, branch, day, view, filters, opts)
       end
     end)
+  end
+
+  defp session_rows(member, branch, day, view, filters, opts) do
+    org = member.organization_id
+    {from, to} = window(day, branch, view, filters)
+    performers = from(p in Scope.performers(member), select: p.id)
+
+    query =
+      from(s in Session,
+        as: :journal_session,
+        where:
+          s.organization_id == ^org and s.branch_id == ^branch.id and
+            s.starts_at < ^to and s.ends_at > ^from and s.performer_id in subquery(performers)
+      )
+
+    query =
+      Enum.reduce(filters, query, fn
+        {:category_id, id}, q ->
+          by_category(q, id)
+
+        {:days, _}, q ->
+          q
+
+        {:series_kind, kind}, q ->
+          ids =
+            from(series in Ritmica.Scheduling.Series,
+              where: series.kind == ^kind,
+              select: series.id
+            )
+
+          from(s in q, where: s.series_id in subquery(ids))
+
+        {:performer_ids, ids}, q ->
+          from(s in q, where: s.performer_id in ^ids)
+
+        {:kinds, kinds}, q ->
+          ids =
+            from(series in Ritmica.Scheduling.Series,
+              where: series.kind in ^kinds,
+              select: series.id
+            )
+
+          where(q, [s], s.series_id in subquery(ids))
+
+        {:exclude_personal_closing, true}, q ->
+          groups =
+            from(series in Ritmica.Scheduling.Series,
+              where: series.kind == :group,
+              select: series.id
+            )
+
+          where(
+            q,
+            [s],
+            s.series_id in subquery(groups) or
+              not exists(
+                from(i in ShiftItem, where: i.session_id == parent_as(:journal_session).id)
+              )
+          )
+
+        {:exclude_closing, true}, q ->
+          where(
+            q,
+            not exists(
+              from(i in ShiftItem, where: i.session_id == parent_as(:journal_session).id)
+            )
+          )
+
+        {field, value}, q ->
+          from(s in q, where: field(s, ^field) == ^value)
+      end)
+
+    {:ok,
+     Repo.all(
+       from([s, seat] in exclude(Session.with_seat_count(query), :select),
+         join: p in Performer,
+         on: p.id == s.performer_id,
+         join: service in Ritmica.Scheduling.Directory.Service,
+         on: service.id == s.service_id,
+         join: series in Ritmica.Scheduling.Series,
+         on: series.id == s.series_id,
+         left_join: space in Ritmica.Scheduling.Directory.Space,
+         on: space.id == s.space_id,
+         group_by: [p.id, service.id, series.id, space.id],
+         select: %{
+           session: s,
+           space:
+             struct(space, [
+               :id,
+               :branch_id,
+               :organization_id,
+               :name,
+               :color,
+               :capacity,
+               :mode,
+               :archived_at
+             ]),
+           series_kind: series.kind,
+           remaining: s.capacity - coalesce(sum(seat.seats), 0),
+           trainer: p.name,
+           service: service.name
+         }
+       ),
+       opts
+     )
+     |> Enum.map(fn %{session: session, space: space} = row ->
+       %{row | session: %{session | room: room_name(space), space: space}}
+     end)}
   end
 
   @doc false

@@ -72,6 +72,32 @@ defmodule Ritmica.Access do
     end)
   end
 
+  @doc "One journal operation. No audit source is installed for this read."
+  def read_journal(actor, org, fun) when is_integer(org) and org > 0 do
+    Repo.transact(fn ->
+      Repo.journal_read(fn ->
+        with {:ok, context} <- OrganizationStorage.lock_context(org),
+             %{} = company <- Ritmica.Blocks.lock_organization(org, "FOR SHARE"),
+             {:ok, member} <- authorize(actor, org, :journal, OrganizationStorage.prefix(context)) do
+          Repo.with_organization(context, fn ->
+            primary =
+              if context.source == :studio,
+                do: context.primary_form_id,
+                else: company.primary_form_id
+
+            facts = Map.take(company, [:id, :enabled_blocks, :catalog_public, :mode])
+            fun.(member, Map.put(facts, :primary_form_id, primary))
+          end)
+        else
+          {:error, :staff_profile_required} = error -> error
+          _ -> {:error, :forbidden}
+        end
+      end)
+    end)
+  end
+
+  def read_journal(_, _, _), do: {:error, :forbidden}
+
   def lock_organization(organization_id) when is_integer(organization_id),
     do: found(Ritmica.Blocks.lock_organization(organization_id, "FOR NO KEY UPDATE"))
 

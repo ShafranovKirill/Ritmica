@@ -137,6 +137,16 @@ defmodule BoundaryPolicy do
              (b == "Ritmica.Publication.Runtime" and op in ~w(ref children/0))) and
           (op == "ref" or op in exports)
 
+      {b, op} in [
+        {"Ritmica.Access", "read_journal/3"},
+        {"Ritmica.BranchPanel", "journal_preferences/2"},
+        {"Ritmica.Scheduling", "journal_period/6"}
+      ] and a != "Ritmica.Organizations" ->
+        false
+
+      b == "Ritmica.Catalog" and op == "journal_catalog/2" and a != "Ritmica.Scheduling.Journal" ->
+        false
+
       b == "Ritmica.Access" and op == "restrict_branches/2" and
           a not in ~w(Ritmica.Access Ritmica.Organizations.Directory) ->
         false

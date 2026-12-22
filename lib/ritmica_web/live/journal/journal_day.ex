@@ -2,8 +2,6 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   @moduledoc false
   import Phoenix.Component
   alias Ritmica.CalendarFeed
-  alias Ritmica.Catalog
-  alias Ritmica.Scheduling.JournalSync
   alias RitmicaWeb.GroupNavigation
   alias RitmicaWeb.JournalCalendarData
   alias RitmicaWeb.SpaceCalendar
@@ -11,10 +9,9 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
   import RitmicaWeb.JournalComponents
 
   @views %{"day" => :day, "week" => :week, "list" => :list}
-  def load_journal(socket, org, branches, branch, params) do
+  def load_journal(socket, org, branch_id, params) do
     actor = socket.assigns.actor
-    today = branch.time_zone |> DateTime.now!() |> DateTime.to_date()
-    day = selected_day(params["day"], today)
+    day = selected_day(params["day"], nil)
 
     pro_schedule = GroupNavigation.pro_schedule?(org)
     own_availability = pro_schedule && org.role == :performer
@@ -39,7 +36,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         else: params
 
     windows_mode = RitmicaWeb.JournalPaths.windows_enabled?() and params["mode"] == "windows"
-    scope = {org.id, branch.id}
+    scope = {org.id, branch_id}
     editing_closure = pro_schedule && params["window"] == "1" && params["kind"] == "closed"
 
     socket =
@@ -60,15 +57,25 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
 
     selected = selected_statuses(filter_params)
     scale = if params["scale"] in ~w(5 10 15), do: String.to_integer(params["scale"]), else: 15
-    payments? = Ritmica.Scheduling.payment_filter_available?(actor, org.id)
 
     socket =
       assign(socket,
         organization: org,
-        branches: branches,
-        branch: branch,
+        branches: [],
+        branch: nil,
+        journal_preferences: nil,
+        journal_operator: nil,
+        journal_page: nil,
+        journal_spaces: [],
+        selected_spaces: [],
+        window_forms: [],
+        manual_windows: [],
+        window_slots: [],
+        session_drawer: nil,
+        visit_drawer: nil,
+        new_booking: nil,
         day: day,
-        today: today,
+        today: nil,
         selected_statuses: selected,
         scale: scale,
         view: "day",
@@ -88,23 +95,48 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
           )
       )
 
-    with {:ok, filters} <- journal_filters(filter_params, payments?),
+    # Parse the payment value here. Visits checks the block and the effective grant under lock.
+    with {:ok, filters} <- journal_filters(filter_params, true),
          filters = if(personal_scope, do: Map.put(filters, :personal_only, true), else: filters),
-         {:ok, space_state} <- SpaceCalendar.load(actor, org, branch, day, params, windows_mode),
-         params = Map.put(params, "spaces", Enum.join(space_state.selected, ",")),
          staff = filters[:performer_ids] || List.wrap(filters[:performer_id]),
-         view =
-           if(org.role == :performer || space_state.mode,
-             do: "day",
-             else:
-               staff_view(
-                 staff,
-                 if(windows_mode and params["view"] == "list", do: "day", else: params["view"])
-               )
+         requested =
+           staff_view(
+             staff,
+             if(windows_mode and params["view"] == "list", do: "day", else: params["view"])
            ),
-         first = period_start(view, day),
-         {:ok, performers} <- journal_performers(actor, org, branch),
-         {:ok, services} <- journal_services(actor, org, branch),
+         {:ok, period} <-
+           Ritmica.Organizations.journal_period(
+             actor,
+             org.id,
+             branch_id,
+             day,
+             @views[requested],
+             %{
+               filters: filters,
+               statuses: selected,
+               windows: windows_mode,
+               spaces: !windows_mode and params["grouping"] == "spaces",
+               space_ids:
+                 if(!windows_mode and is_binary(params["spaces"]),
+                   do: String.split(params["spaces"], ","),
+                   else: []
+                 ),
+               page: params["journal_page"],
+               sort:
+                 if(params["journal_sort"] in ["date", "service"],
+                   do: params["journal_sort"],
+                   else: ""
+                 )
+             }
+           ),
+         branch = period.branch,
+         day = day || period.today,
+         space_state = Map.put(period.space_state, :mobile, params["mobile_space"]),
+         params = Map.put(params, "spaces", Enum.join(space_state.selected, ",")),
+         view = to_string(period.view),
+         first = period.first,
+         performers = period.performers,
+         services = period.services,
          services =
            if(personal_scope,
              do: Enum.reject(services, &(&1.service_type == "group")),
@@ -116,51 +148,13 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
              do: Map.delete(params, "window_service"),
              else: Map.put(params, "window_service", Enum.join(window_services, ","))
            ),
-         {:ok, rows} <-
-           Ritmica.Scheduling.journal(actor, org.id, branch.id, first, @views[view], filters),
-         {:ok, group_rows} <- journal_groups(actor, org, branch, first, view, filters),
-         {:ok, reservations} <-
-           Ritmica.Bookings.reservations(
-             actor,
-             org.id,
-             branch.id,
-             first,
-             period_size(view),
-             filters
-           ),
-         reservations = if(:confirmed in selected, do: reservations, else: []),
-         rows = Enum.filter(rows, &(row_status(&1.booking) in selected)),
-         group_rows =
-           group_rows
-           |> Enum.filter(
-             &(&1.series_kind == :group && !&1.session.cancelled_at &&
-                 JournalCalendarData.group_display_status(&1.session) in selected)
-           ),
-         {:ok, personal_windows} <-
-           journal_personal_windows(
-             actor,
-             org,
-             branch,
-             first,
-             view,
-             filters,
-             windows_mode,
-             space_state.mode
-           ),
-         rows = SpaceCalendar.filter(rows, space_state),
-         reservations = SpaceCalendar.filter(reservations, space_state),
-         personal_windows =
-           if(:confirmed in selected,
-             do: SpaceCalendar.filter(personal_windows, space_state),
-             else: []
-           ),
-         group_rows =
-           SpaceCalendar.filter(group_rows, space_state) ++
-             if(space_state.mode, do: personal_windows, else: []),
-         personal_windows = if(space_state.mode, do: [], else: personal_windows),
+         rows = period.rows,
+         reservations = period.reservations,
+         group_rows = period.groups ++ if(space_state.mode, do: period.personal, else: []),
+         personal_windows = if(space_state.mode, do: [], else: period.personal),
          {:ok, calendar} <-
            JournalCalendarData.build(
-             actor,
+             period.calendar,
              org,
              branch,
              first,
@@ -176,17 +170,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
       people = Enum.filter(performers, &(&1.active and (staff == [] or &1.id in staff)))
       dates = Date.range(first, Date.add(first, period_size(view) - 1))
 
-      {:ok, manual} =
-        if windows_mode or pro_schedule,
-          do:
-            Ritmica.Scheduling.windows(
-              actor,
-              org.id,
-              branch.id,
-              dates,
-              Enum.map(people, & &1.id)
-            ),
-          else: {:ok, []}
+      manual = if windows_mode or pro_schedule, do: period.manual, else: []
 
       {:ok, forms} =
         if windows_mode,
@@ -218,6 +202,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         })
 
       assign(socket,
+        journal_page: period.pagination,
         filters: Map.put(filters, :spaces_mode, space_state.mode),
         journal_spaces: Enum.reject(space_state.spaces, & &1.archived_at),
         selected_spaces: space_state.selected,
@@ -235,7 +220,13 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         reservation_rows: reservations,
         performers: performers,
         services: services,
-        setup_action: setup_action(actor, org),
+        setup_action: period.setup,
+        branch: branch,
+        branches: period.branches,
+        today: period.today,
+        day: day,
+        journal_preferences: period.panel,
+        journal_operator: period.operator_visit,
         calendar_data:
           SpaceCalendar.project(
             calendar,
@@ -252,7 +243,21 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
         assign(socket, filters: %{}, error: :access)
 
       {:error, :invalid_filters} ->
-        assign(socket, filters: %{}, error: :filters)
+        with {:ok, branches} <- Ritmica.Organizations.list_branches(actor, org.id),
+             %{} = branch <- Enum.find(branches, &(&1.id == branch_id)) do
+          today = DateTime.to_date(DateTime.now!(branch.time_zone))
+
+          assign(socket,
+            filters: %{},
+            error: :filters,
+            branch: branch,
+            branches: branches,
+            day: day || today,
+            today: today
+          )
+        else
+          _ -> assign(socket, filters: %{}, error: :access)
+        end
 
       _ ->
         assign(socket, filters: %{}, error: :read)
@@ -288,91 +293,6 @@ defmodule RitmicaWeb.WorkplaceLive.JournalDay do
       slots
     else
       _ -> []
-    end
-  end
-
-  defp setup_action(actor, %{id: id, role: :owner, managed_schedule: true}) do
-    case Ritmica.Organizations.setup_progress(actor, id) do
-      {:ok, %{next: action}} -> action
-      _ -> nil
-    end
-  end
-
-  defp setup_action(_, _), do: nil
-
-  defp journal_services(actor, org, branch) do
-    if Ritmica.Permissions.available?(org, :catalog),
-      do: Catalog.branch_services(actor, org.id, branch.id),
-      else: Ritmica.Scheduling.journal_services(actor, org.id, branch.id)
-  end
-
-  defp journal_performers(actor, %{role: :performer} = org, branch),
-    do: Ritmica.Scheduling.journal_performers(actor, org.id, branch.id)
-
-  defp journal_performers(actor, org, branch),
-    do: Ritmica.Scheduling.journal_performers(actor, org.id, branch.id, :history)
-
-  defp journal_groups(actor, org, branch, day, view, filters) do
-    if !Map.has_key?(filters, :status) && !Map.has_key?(filters, :payment_status) do
-      session_filters = Map.take(filters, [:performer_id, :performer_ids, :service_id])
-
-      kinds =
-        for {kind, enabled} <- [
-              {:group, GroupNavigation.enabled?(org) && !filters[:personal_only]}
-            ],
-            enabled,
-            do: kind
-
-      Enum.reduce_while(kinds, {:ok, []}, fn kind, {:ok, rows} ->
-        case Ritmica.Scheduling.journal_sessions(
-               actor,
-               org.id,
-               branch.id,
-               day,
-               @views[view],
-               Map.put(session_filters, :series_kind, kind)
-             ) do
-          {:ok, entries} -> {:cont, {:ok, rows ++ entries}}
-          error -> {:halt, error}
-        end
-      end)
-    else
-      {:ok, []}
-    end
-  end
-
-  defp journal_personal_windows(actor, org, branch, day, view, filters, windows_mode, spaces_mode) do
-    if org.role in [:owner, :admin] && GroupNavigation.personal?(org) &&
-         (spaces_mode || Ritmica.Permissions.available?(org, :book)) && view != "list" &&
-         !windows_mode do
-      params =
-        filters
-        |> Map.take([:performer_id, :performer_ids, :service_id])
-        |> Map.merge(
-          if spaces_mode,
-            do: %{series_kind: :personal},
-            else: %{series_kind: :personal, exclude_closing: true}
-        )
-
-      now = DateTime.utc_now()
-
-      with {:ok, rows} <-
-             Ritmica.Scheduling.journal_sessions(
-               actor,
-               org.id,
-               branch.id,
-               day,
-               @views[view],
-               params
-             ) do
-        {:ok,
-         Enum.filter(
-           rows,
-           &JournalSync.visible_personal_window?(&1, branch, now, spaces_mode)
-         )}
-      end
-    else
-      {:ok, []}
     end
   end
 end

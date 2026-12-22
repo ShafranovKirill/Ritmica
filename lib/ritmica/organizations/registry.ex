@@ -125,6 +125,8 @@ defmodule Ritmica.Organizations.Registry do
 
   # The locked route selects the current studio schema. Legacy organizations keep the
   # primary page on the public organization record.
+  def primary_release(%{id: org, primary_form_id: id}), do: release(org, id)
+
   def primary_release(org) do
     route =
       Repo.one(

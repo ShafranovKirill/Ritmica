@@ -131,6 +131,72 @@ defmodule Ritmica.Organizations do
   defp save_operator_contacts(nil), do: {:ok, nil}
   defp save_operator_contacts(changeset), do: Repo.insert_or_update(changeset)
 
+  @doc "Journal and sidebar data share a single, freshly authorized read."
+  def journal_period(actor, org, branch_id, day, view, request) do
+    Access.read_journal(actor, org, fn member, company ->
+      with {:ok, branch} <- Directory.schedule_branch(member, org, branch_id, :read, []),
+           today = DateTime.to_date(DateTime.now!(branch.time_zone)),
+           {:ok, period} <-
+             Ritmica.Scheduling.journal_period(
+               member,
+               company.enabled_blocks,
+               branch,
+               day || today,
+               view,
+               request
+             ) do
+        active_count = Enum.count(period.space_state.spaces, &is_nil(&1.archived_at))
+        branch = %{branch | active_space_count: active_count}
+        branches = member_branches(member, [], %{branch.id => active_count})
+        panel = Ritmica.BranchPanel.journal_preferences(member, branch.id)
+
+        setup =
+          if branch.schedule_mode,
+            do:
+              Ritmica.Organizations.OwnerSetup.journal_action(
+                member,
+                company,
+                period.catalog_ready
+              )
+
+        {:ok,
+         Map.merge(period, %{
+           branches: branches,
+           branch: branch,
+           today: today,
+           panel: panel,
+           operator_visit: is_nil(member.id),
+           setup: setup
+         })}
+      else
+        {:error, :not_found} -> {:error, :forbidden}
+        error -> error
+      end
+    end)
+  end
+
+  defp member_branches(member, opts, known \\ %{}) do
+    query =
+      from(b in Directory.scoped_branches(member),
+        order_by: [desc: b.default, asc: b.id],
+        select_merge: %{opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)}
+      )
+
+    with_counts(query, member.organization_id, opts, known)
+  end
+
+  defp with_counts(query, organization_id, opts, known \\ %{}) do
+    branches = Repo.all(query, opts)
+    missing = for b <- branches, not Map.has_key?(known, b.id), do: b.id
+
+    counts =
+      if missing == [],
+        do: known,
+        else: Map.merge(known, Spaces.active_counts(organization_id, missing, opts))
+
+    Enum.map(branches, &%{&1 | active_space_count: Map.get(counts, &1.id, 0)})
+  end
+
   def list_branches(actor, organization_id, action \\ :member)
       when action in [
              :member,
@@ -150,21 +216,16 @@ defmodule Ritmica.Organizations do
       }[action]
 
     read = fn context, membership ->
-      query =
-        from(b in Directory.scoped_branches(membership), order_by: [desc: b.default, asc: b.id])
-
       opts = [prefix: OrganizationStorage.prefix(context)]
 
-      query =
-        if action == :member do
-          select_merge(query, [b], %{opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)})
-        else
-          query
-        end
+      if action == :member do
+        {:ok, member_branches(membership, opts)}
+      else
+        query =
+          from(b in Directory.scoped_branches(membership), order_by: [desc: b.default, asc: b.id])
 
-      branches = Repo.all(query, opts)
-      counts = Spaces.active_counts(organization_id, Enum.map(branches, & &1.id), opts)
-      {:ok, Enum.map(branches, &%{&1 | active_space_count: Map.get(counts, &1.id, 0)})}
+        {:ok, with_counts(query, organization_id, opts)}
+      end
     end
 
     if block,

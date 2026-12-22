@@ -930,17 +930,59 @@ defmodule Ritmica.Catalog do
       opts = [prefix: OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- Access.branch(membership, branch_id, opts) do
-        query =
-          from(o in Offering,
-            as: :offering,
-            where: ^Assignments.available(:offering),
-            where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
-            order_by: o.id
-          )
-
-        callback.(restrict_offerings(query, membership), opts)
+        callback.(branch_offerings(membership, branch), opts)
       end
     end)
+  end
+
+  @doc false
+  def journal_catalog(%Access{} = member, branch) do
+    ids = from(o in branch_offerings(member, branch), select: o.service_id)
+
+    # A matching active performer and category also prove the three Pro setup checks.
+    staff =
+      from(p in Ritmica.Catalog.Performer,
+        where:
+          p.organization_id == ^member.organization_id and not p.archived and
+            is_nil(p.dismissed_at),
+        select: 1
+      )
+
+    rows =
+      Repo.all(
+        from(s in Service,
+          left_join: c in Ritmica.Catalog.Category,
+          on: c.organization_id == s.organization_id and c.id == s.category_id,
+          where: s.organization_id == ^member.organization_id and s.id in subquery(ids),
+          order_by: s.name,
+          select:
+            {struct(s, [
+               :id,
+               :name,
+               :service_type,
+               :category_id,
+               :duration_minutes,
+               :buffer_before_minutes,
+               :buffer_after_minutes
+             ]), not is_nil(c.id) and exists(staff)}
+        )
+      )
+
+    {Enum.map(rows, &elem(&1, 0)), Enum.any?(rows, &elem(&1, 1))}
+  end
+
+  defp branch_offerings(membership, branch) do
+    organization_id = membership.organization_id
+
+    query =
+      from(o in Offering,
+        as: :offering,
+        where: ^Assignments.available(:offering),
+        where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
+        order_by: o.id
+      )
+
+    restrict_offerings(query, membership)
   end
 
   def public_catalog(slug) when is_binary(slug) do

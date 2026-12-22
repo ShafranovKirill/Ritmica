@@ -13,6 +13,17 @@ defmodule Ritmica.BranchPanel do
     field(:favorites, {:array, :string})
   end
 
+  @doc false
+  def journal_preferences(%Access{} = member, branch) do
+    actor = member.account_id
+    account = if member.id, do: actor, else: Workplace.audit_actor(actor)
+
+    case Repo.get_by(__MODULE__, account_id: account, branch_id: branch) do
+      nil -> :defaults
+      row -> settings(row)
+    end
+  end
+
   def read(actor, org, branch, defaults) do
     case scoped(actor, org, branch, fn account ->
            {:ok, Repo.get_by(__MODULE__, account_id: account, branch_id: branch)}

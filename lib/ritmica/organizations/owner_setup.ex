@@ -234,6 +234,31 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end)
   end
 
+  def journal_action(
+        %Access{role: :owner, account_id: actor, organization_id: org} = member,
+        company,
+        catalog_ready
+      ) do
+    with true <- Ritmica.Permissions.available?(member, :manage),
+         %__MODULE__{} = profile <-
+           Repo.one(
+             from(p in __MODULE__,
+               where: p.organization_id == ^org and p.setup_owner_id == ^actor,
+               select: struct(p, [:setup_step])
+             )
+           ) do
+      progress_for(profile, company, %{
+        branch: true,
+        catalog: catalog_ready,
+        primary: company
+      }).next
+    else
+      _ -> nil
+    end
+  end
+
+  def journal_action(_, _, _), do: nil
+
   def progress(actor, org) do
     with_owner(actor, org, fn profile ->
       business = Directory.company!(org)
@@ -242,28 +267,33 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end)
   end
 
-  defp progress_for(profile, business) do
+  defp progress_for(profile, business, facts \\ %{}) do
     org = business.id
 
     published =
       business.catalog_public and :online_booking in business.enabled_blocks and
-        not is_nil(Ritmica.Organizations.Registry.primary_release(org))
+        not is_nil(
+          case facts do
+            %{primary: company} -> Ritmica.Organizations.Registry.primary_release(company)
+            _ -> Ritmica.Organizations.Registry.primary_release(org)
+          end
+        )
 
     %{
       organization_ready?: profile.setup_step == :complete,
       published?: published,
-      next: next_action(profile, business, published)
+      next: next_action(profile, business, published, facts)
     }
   end
 
-  defp next_action(%{setup_step: :profile}, _, _), do: :profile
+  defp next_action(%{setup_step: :profile}, _, _, _), do: :profile
 
-  defp next_action(_, %{mode: mode, id: org, enabled_blocks: blocks}, published) do
+  defp next_action(_, %{mode: mode, id: org, enabled_blocks: blocks}, published, facts) do
     cond do
-      not Directory.any_branch?(org) ->
+      !facts[:branch] and not Directory.any_branch?(org) ->
         :create_branch
 
-      step = Catalog.setup_step(org, mode) ->
+      step = !facts[:catalog] && Catalog.setup_step(org, mode) ->
         step
 
       step = Ritmica.Scheduling.setup_step(org, mode) ->

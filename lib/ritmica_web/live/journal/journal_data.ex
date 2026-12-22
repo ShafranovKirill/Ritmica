@@ -11,11 +11,12 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   alias RitmicaWeb.{GrowthNavigation, GroupNavigation, JournalPaths, OperationsNavigation}
 
   def load(socket, :journal, %{"org" => raw_org, "branch" => raw_branch} = params) do
-    with {:ok, org, branches} <- journal_context(socket, raw_org),
-         {:ok, branch} <- branch_in(branches, raw_branch) do
-      socket
-      |> load_journal(org, branches, branch, params)
-      |> clear_visit()
+    with {:ok, org_id} <- id_param(raw_org),
+         %{} = org <- Enum.find(socket.assigns.organizations, &(&1.id == org_id)),
+         {:ok, branch_id} <- id_param(raw_branch),
+         %{assigns: %{error: nil, branch: branch}} = loaded <-
+           load_journal(clear_visit(socket), org, branch_id, params) do
+      loaded
       |> assign(
         session_drawer:
           RitmicaWeb.ScheduleDrawer.session(socket.assigns.actor, org, branch, params)
@@ -25,8 +26,8 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
       )
       |> assign(new_booking: new_booking(org, params, socket.assigns.actor, branch))
     else
-      {:error, :staff_profile_required} ->
-        socket |> clear_context() |> assign(error: :staff_profile_required)
+      %Phoenix.LiveView.Socket{} = loaded ->
+        loaded
 
       _ ->
         unavailable(socket)
@@ -36,7 +37,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
   def load(socket, :visit, %{"org" => raw_org, "id" => raw_id} = params) do
     actor = socket.assigns.actor
 
-    with {:ok, org, branches} <- journal_context(socket, raw_org),
+    with {:ok, org, _branches} <- journal_context(socket, raw_org),
          {:ok, id} <- id_param(raw_id),
          {:ok, visit} <- Ritmica.Bookings.visit(actor, org.id, id),
          {:ok, branch} <- Organizations.get_branch(actor, org.id, visit.branch_id),
@@ -44,7 +45,7 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
       params = Map.put_new(params, "day", Date.to_iso8601(DateTime.to_date(visit.starts_at)))
 
       socket
-      |> load_journal(org, branches, branch, params)
+      |> load_journal(org, branch.id, params)
       |> assign(new_booking: nil, session_drawer: nil, visit_drawer: nil)
       |> assign_visit(visit, history, params)
       |> assign_client_link(actor, org.id, visit.customer.id, params)
@@ -72,15 +73,6 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
     end
   end
 
-  def branch_in(branches, raw_branch) do
-    with {:ok, id} <- id_param(raw_branch),
-         %{} = branch <- Enum.find(branches, &(&1.id == id)) do
-      {:ok, branch}
-    else
-      _ -> {:error, :forbidden}
-    end
-  end
-
   def assign_visit(socket, visit, history, params) do
     tab = RitmicaWeb.TableLinks.tab(:booking, params["tab"])
     assign(socket, visit: visit, history: history, tab: tab)
@@ -105,6 +97,14 @@ defmodule RitmicaWeb.WorkplaceLive.JournalData do
       performers: [],
       services: [],
       journal_result: nil,
+      journal_page: nil,
+      journal_preferences: nil,
+      journal_spaces: [],
+      selected_spaces: [],
+      window_forms: [],
+      manual_windows: [],
+      window_slots: [],
+      window_selection: [],
       rows: [],
       group_rows: [],
       reservation_rows: [],
