@@ -78,32 +78,34 @@ defmodule Ritmica.Reports.Exports do
     do: {r["number"], Date.from_iso8601!(r["first"]), Date.from_iso8601!(r["last"]), r["filters"]}
 
   def process(org, id, action) do
-    OrganizationStorage.run(org, fn ->
-      file =
-        Repo.one(
-          from(f in __MODULE__,
-            where: f.id == ^id and f.organization_id == ^org,
-            lock: "FOR UPDATE"
+    Ritmica.Reports.Analytics.snapshot(fn ->
+      OrganizationStorage.run(org, fn ->
+        file =
+          Repo.one(
+            from(f in __MODULE__,
+              where: f.id == ^id and f.organization_id == ^org,
+              lock: "FOR UPDATE"
+            )
           )
-        )
 
-      cond do
-        is_nil(file) ->
-          {:ok, :ok}
+        cond do
+          is_nil(file) ->
+            {:ok, :ok}
 
-        unexpired(file) != :ok ->
-          Repo.delete!(file)
-          {:ok, :ok}
+          unexpired(file) != :ok ->
+            Repo.delete!(file)
+            {:ok, :ok}
 
-        action == "expire" ->
-          {:ok, {:snooze, max(1, DateTime.diff(file.expires_at, DateTime.utc_now()))}}
+          action == "expire" ->
+            {:ok, {:snooze, max(1, DateTime.diff(file.expires_at, DateTime.utc_now()))}}
 
-        file.status != :pending ->
-          {:ok, :ok}
+          file.status != :pending ->
+            {:ok, :ok}
 
-        true ->
-          generate(file)
-      end
+          true ->
+            generate(file)
+        end
+      end)
     end)
     |> Ritmica.OrganizationJobs.result()
   end

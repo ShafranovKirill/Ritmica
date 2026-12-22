@@ -183,6 +183,81 @@ defmodule Ritmica.ReportCardsTest do
     assert {:error, :unknown_report} = CardQuery.read(s.owner.id, s.org.id, 6, day, day)
   end
 
+  test "root retries keep the scheduled Moscow day including legacy jobs" do
+    alias Ritmica.Reports.Nightly
+    s = studio("pinned-night")
+    before = ~U[2026-06-01 23:59:59Z]
+    after_at = ~U[2026-06-02 00:00:00Z]
+    job = Nightly.new(%{}, scheduled_at: before) |> Ecto.Changeset.apply_changes()
+    assert Jason.decode!(Jason.encode!(job.args)) == %{"cutoff" => "2026-06-01T00:00:00Z"}
+    assert Nightly.new(%{}, scheduled_at: after_at).changes.args != job.args
+
+    assert :ok =
+             Nightly.perform(%Oban.Job{
+               args: %{},
+               inserted_at: before,
+               scheduled_at: after_at,
+               attempt: 2
+             })
+
+    assert_enqueued(worker: Nightly, args: %{org: s.org.id, cutoff: "2026-06-01T00:00:00Z"})
+  end
+
+  test "three missed nights recover all local days and an old retry cannot replace the snapshot" do
+    alias Ritmica.Reports.{Nightly, DailyFacts}
+    import Ecto.Query
+    s = studio("recover-night")
+    at = Nightly.cutoff(DateTime.utc_now())
+    old = DateTime.add(at, -4, :day)
+
+    for branch <- [s.branch, add_branch(s)] do
+      zone = if branch.id == s.branch.id, do: "Europe/Moscow", else: "America/New_York"
+
+      b =
+        Repo.update!(
+          Ecto.Changeset.change(branch,
+            time_zone: zone,
+            inserted_at:
+              DateTime.truncate(DateTime.add(old, -2, :day), :second)
+              |> Map.put(:microsecond, {0, 6})
+          )
+        )
+
+      run = fn t ->
+        Nightly.perform(%Oban.Job{
+          args: %{"org" => s.org.id, "branch" => b.id, "cutoff" => DateTime.to_iso8601(t)}
+        })
+      end
+
+      assert :ok = run.(old)
+      live = Ritmica.LocalTime.local_date(at, b)
+      assert {:updating, _} = Nightly.data(b, live, live, at, Nightly.boundary(b), 63)
+      assert :ok = run.(at)
+      assert :ok = run.(old)
+      marker = Nightly.boundary(b)
+      assert marker["cutoff"] == DateTime.to_iso8601(at)
+      assert marker["live_from"] == Date.to_iso8601(live)
+      assert is_nil(Nightly.boundary(%{b | time_zone: "Etc/UTC"}))
+      range = Date.range(Ritmica.LocalTime.local_date(b.inserted_at, b), Date.add(live, -1))
+
+      rows =
+        Repo.all(
+          from(f in Nightly.base(b),
+            where: f.kind == "daily",
+            order_by: f.day,
+            select: {f.day, f.payload}
+          )
+        )
+
+      assert rows == DailyFacts.daily(Map.put(b, :schedule_mode, :pro), range, at)
+      ready = from(f in Nightly.base(b), where: f.kind == "ready")
+      Repo.update_all(ready, set: [payload: Map.put(marker, "version", 0)])
+      assert Nightly.boundary(b) == nil
+      assert :ok = run.(at)
+      assert Nightly.boundary(b) == marker
+    end
+  end
+
   test "nightly cutoff is shared, a visit at the boundary is counted once and replay is idempotent" do
     alias Ritmica.Reports.Nightly
     assert Nightly.cutoff(~U[2026-06-01 23:59:59Z]) == ~U[2026-06-01 00:00:00Z]
@@ -240,6 +315,38 @@ defmodule Ritmica.ReportCardsTest do
 
     assert {:ok, %{rows: []}} = CardQuery.read(s.owner.id, s.org.id, 30, day, day)
     assert {:ok, %{estimate: true}} = CardQuery.read(s.owner.id, s.org.id, 63, yesterday, day)
+
+    # Dropping the middle visit leaves fewer than three. Two on the same
+    # day restore three visits and a zero gap in the median.
+    middle = Repo.get!(Ritmica.Scheduling.Booking, Enum.at(ids, 1))
+    Repo.update!(Ecto.Changeset.change(middle, attendance: :waiting))
+
+    next = fn n ->
+      Nightly.perform(%{
+        job
+        | args: Map.put(job.args, "cutoff", DateTime.to_iso8601(DateTime.add(at, n, :day)))
+      })
+    end
+
+    assert :ok = next.(1)
+    assert {:ok, %{rows: []}} = CardQuery.read(s.owner.id, s.org.id, 30, yesterday, yesterday)
+    t = moment(s, ~T[14:00:00], Date.add(day, -9))
+
+    Repo.update!(
+      Ecto.Changeset.change(Repo.get!(Ritmica.Scheduling.Booking, middle.id),
+        attendance: :arrived,
+        starts_at: t,
+        ends_at: DateTime.add(t, 30, :minute)
+      )
+    )
+
+    assert :ok = next.(2)
+
+    assert {:ok, %{rows: [%{gap_days: 8, median_days: 7.0}]}} =
+             CardQuery.read(s.owner.id, s.org.id, 30, yesterday, yesterday)
+
+    assert {:ok, %{rows: []}} =
+             CardQuery.read(s.owner.id, s.org.id, 30, Date.add(day, -2), Date.add(day, -2))
   end
 
   test "empty-hour estimate uses the paid hourly rate in the selected branch" do
@@ -289,6 +396,32 @@ defmodule Ritmica.ReportCardsTest do
 
     assert {:ok, %{state: :no_paid_analogues, totals: []}} =
              CardQuery.read(s.owner.id, s.org.id, 63, later, later, %{"hours" => [11]})
+
+    assert {:ok, file} = Exports.queue(s.owner.id, s.org.id, 63, later, later, %{"hours" => [10]})
+    assert :ok = Exports.process(s.org.id, file, "generate")
+    assert {:ok, %{bytes: bytes}} = Exports.download(s.owner.id, s.org.id, file)
+    {:ok, book} = XlsxReader.open(bytes, source: :binary)
+    {:ok, rows} = XlsxReader.sheet(book, "Ritmica")
+    assert Enum.any?(rows, &(Enum.take(&1, 4) == ["Итого", "estimated_personal", "RUB", 300_000]))
+
+    assert [
+             "Граница ночного расчёта по локациям",
+             Jason.encode!(%{s.branch.id => DateTime.to_iso8601(at)})
+           ] in rows
+
+    {:ok, _} = Bookings.cancel(s.owner.id, s.org.id, "return-hour", id, "studio")
+
+    assert :ok =
+             Nightly.perform(%Oban.Job{
+               args: %{
+                 "org" => s.org.id,
+                 "branch" => s.branch.id,
+                 "cutoff" => DateTime.to_iso8601(DateTime.add(at, 1, :day))
+               }
+             })
+
+    assert {:ok, %{state: :no_paid_analogues, totals: []}} =
+             CardQuery.read(s.owner.id, s.org.id, 63, later, later, %{"hours" => [10]})
   end
 
   test "group estimates use vacant seats and a paid seat for the same service" do

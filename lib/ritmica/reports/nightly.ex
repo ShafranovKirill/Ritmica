@@ -15,6 +15,16 @@ defmodule Ritmica.Reports.Nightly do
   @batch 100
   @snapshot_version 1
 
+  # Cron and @reboot enqueue immediately. Include the day in Oban uniqueness
+  # so a retry from yesterday cannot suppress today's dispatch.
+  @impl true
+  def new(args, opts) when map_size(args) == 0 do
+    at = opts[:scheduled_at] || DateTime.utc_now()
+    super(%{cutoff: DateTime.to_iso8601(cutoff(at))}, opts)
+  end
+
+  def new(args, opts), do: super(args, opts)
+
   def cutoff(now) do
     local = DateTime.shift_zone!(now, "Europe/Moscow")
     date = DateTime.to_date(local)
@@ -50,8 +60,8 @@ defmodule Ritmica.Reports.Nightly do
     |> Ritmica.OrganizationJobs.result()
   end
 
-  def perform(%Oban.Job{args: args}) do
-    iso = args["cutoff"] || DateTime.to_iso8601(cutoff(DateTime.utc_now()))
+  def perform(%Oban.Job{args: args, inserted_at: inserted}) do
+    iso = args["cutoff"] || DateTime.to_iso8601(cutoff(inserted))
     cursor = args["after"] || 0
 
     orgs =
@@ -75,10 +85,17 @@ defmodule Ritmica.Reports.Nightly do
   def base(b),
     do: from(f in @table, where: f.organization_id == ^b.organization_id and f.branch_id == ^b.id)
 
-  def boundary(b) do
-    case Repo.one(from(f in base(b), where: f.kind == "ready", select: f.payload)) do
-      %{"version" => @snapshot_version} = current -> current
-      _ -> nil
+  defp marker(b), do: Repo.one(from(f in base(b), where: f.kind == "ready", select: f.payload))
+
+  def boundary(b), do: compatible(marker(b), b)
+
+  defp compatible(marker, b) do
+    case marker do
+      %{"version" => @snapshot_version, "zone" => zone} = current when zone == b.time_zone ->
+        current
+
+      _ ->
+        nil
     end
   end
 
@@ -91,9 +108,11 @@ defmodule Ritmica.Reports.Nightly do
   end
 
   def refresh(b, at) do
-    current = boundary(b)
+    current = marker(b)
+    iso = DateTime.to_iso8601(at)
 
-    if current && current["cutoff"] >= DateTime.to_iso8601(at) do
+    if current &&
+         (current["cutoff"] > iso or (current["cutoff"] == iso and compatible(current, b) != nil)) do
       {:ok, :ok}
     else
       first_live = Calendar.local_date(at, b)
@@ -129,6 +148,7 @@ defmodule Ritmica.Reports.Nightly do
       Repo.insert_all(@table, [
         entry(b, "ready", first_live, %{
           "version" => @snapshot_version,
+          "zone" => b.time_zone,
           "cutoff" => DateTime.to_iso8601(at),
           "live_from" => Date.to_iso8601(first_live)
         })
