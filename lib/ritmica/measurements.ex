@@ -2,6 +2,8 @@ defmodule Ritmica.Measurements do
   @moduledoc "Low-cardinality native durations without connection, job or error data."
 
   def attach do
+    if Application.get_env(:ritmica, :action_probe, false), do: Ritmica.ActionProbe.attach()
+
     events =
       for prefix <- [[:phoenix, :router_dispatch], [:oban, :job]],
           outcome <- [:stop, :exception],

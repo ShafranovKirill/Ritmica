@@ -63,6 +63,7 @@ Catalog Ritmica.StaffDirectoryProfile - get/4,services/5,visits/6
 Catalog Ritmica.StaffDocument - cast/2,dump/3,embed_as/2,equal?/3,load/3,type/1
 Catalog Ritmica.StaffPersonnel staff_personnel read/4,save/6
 Core Inspect.Ritmica.Command - -
+Core Ritmica.ActionProbe - attach/0,job_meta/0,span/2
 Core Ritmica.BaseURL - get/0
 Core Ritmica.Command booking_commands run/6,run/7
 Core Ritmica.Gettext - lgettext/4,lgettext/5,lngettext/6,lngettext/7,locale/0,set_locale/1

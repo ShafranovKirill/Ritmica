@@ -284,7 +284,7 @@ defmodule Ritmica.Scheduling.Projection do
   defp enqueue(row) do
     {:ok, _} =
       %{version: 1, organization_id: row.organization_id, id: row.id, revision: row.revision}
-      |> new()
+      |> new(meta: Ritmica.ActionProbe.job_meta())
       |> Oban.insert()
   end
 

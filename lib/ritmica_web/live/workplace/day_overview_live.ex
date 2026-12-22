@@ -25,7 +25,10 @@ defmodule RitmicaWeb.DayOverviewLive do
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh_and_schedule(socket)}
 
   def handle_info({:timeout, timer, :refresh_day}, %{assigns: %{tick: timer}} = socket),
-    do: {:noreply, refresh_and_schedule(socket)}
+    do:
+      :telemetry.span([:ritmica, :timer], %{}, fn ->
+        {{:noreply, refresh_and_schedule(socket)}, %{}}
+      end)
 
   def handle_info({:timeout, _, :refresh_day}, socket), do: {:noreply, socket}
 

@@ -681,14 +681,19 @@ defmodule RitmicaWeb.WorkplaceLive do
       do: {:noreply, refresh(socket)}
 
   def handle_info({:notification, :journal_schedule, %{"org" => org} = scope}, socket) do
-    a = socket.assigns
+    :telemetry.span([:ritmica, :notification], %{}, fn ->
+      a = socket.assigns
 
-    if a.organization && a.organization.id == org && a.branch &&
-         scope["branch"] in [nil, a.branch.id] do
-      {:noreply, refresh(socket)}
-    else
-      {:noreply, socket}
-    end
+      result =
+        if a.organization && a.organization.id == org && a.branch &&
+             scope["branch"] in [nil, a.branch.id] do
+          {:noreply, refresh(socket)}
+        else
+          {:noreply, socket}
+        end
+
+      {result, %{}}
+    end)
   end
 
   def handle_info(

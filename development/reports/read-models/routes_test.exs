@@ -2,9 +2,10 @@ defmodule Ritmica.ReadRoutesTest do
   use Ritmica.DataCase, async: false
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Ritmica.ReadProfile, only: [managed: 1, populate: 2]
   import Ritmica.SchedulingFixtures
   import Ritmica.WorkplaceFixtures
-  alias Ritmica.{Bookings, OrganizationStorage, Organizations, QueryProbe, Scheduling}
+  alias Ritmica.{OrganizationStorage, Organizations, QueryProbe, Scheduling}
   alias Ritmica.Scheduling.BookingWeek
   alias RitmicaWeb.{FinanceNavigation, GrowthNavigation, OperationsNavigation}
   @endpoint RitmicaWeb.Endpoint
@@ -288,71 +289,6 @@ defmodule Ritmica.ReadRoutesTest do
       IO.inspect({days, added, length(qs), ms}, label: "invalidation")
       assert added == days
     end
-  end
-
-  defp managed(mode) do
-    s = provisioned_studio("audit-#{mode}", mode)
-    public!(s)
-
-    Repo.get!(Organizations.OwnerSetup, s.org.id)
-    |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
-    |> Repo.update!()
-
-    {:ok, _} =
-      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
-        address: "Тестовая 1",
-        opening_hours: %{
-          "days" => Enum.map(1..7, &to_string/1),
-          "from" => "08:00",
-          "to" => "22:00"
-        }
-      })
-
-    {:ok, _} =
-      Organizations.set_blocks(s.operator.id, s.org.id, [
-        :online_booking,
-        :group_classes,
-        :payments,
-        :passes_and_gift_cards,
-        :crm
-      ])
-
-    s
-  end
-
-  defp populate(s, range) do
-    if range.first == 1, do: shared_space!(s, 24)
-
-    for i <- range do
-      p = performer(s, "Staff #{i}")
-
-      if s.org.mode == :master do
-        rows = [
-          %{
-            kind: :open,
-            service_ids: [s.service.id],
-            performer_id: p.id,
-            starts_at: moment(s, ~T[08:00:00]),
-            ends_at: moment(s, ~T[20:00:00])
-          }
-        ]
-
-        {:ok, plan} = Scheduling.Windows.preview(s.owner.id, s.org.id, s.branch.id, rows)
-
-        {:ok, [_]} =
-          Scheduling.Windows.apply(s.owner.id, s.org.id, s.branch.id, rows, plan, "manual-#{i}")
-      else
-        shift(s, p, %{day: s.day, weekday: nil})
-      end
-
-      {:ok, [id]} =
-        Bookings.book(s.owner.id, s.org.id, "visit-#{i}", s.customer.id, [
-          selection(s, moment(s, ~T[10:00:00]), p)
-        ])
-
-      %{person: p, id: id}
-    end
-    |> hd()
   end
 
   defp open_page(key, conn, path) do

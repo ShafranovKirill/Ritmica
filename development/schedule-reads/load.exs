@@ -1,0 +1,170 @@
+defmodule ScheduleLoad do
+  import Phoenix.ConnTest
+  import Ritmica.ReadProfile
+  import Ritmica.SchedulingFixtures
+  alias Ritmica.{ActionProbe, Bookings, Repo}
+  @endpoint RitmicaWeb.Endpoint
+
+  def run([node, dir]) do
+    true = Mix.env() == :test
+    config = Application.fetch_env!(:ritmica, Repo)
+    "127.0.0.1" = config[:hostname]
+    "ritmica_test" = config[:database]
+    true = config[:port] > 1024 and config[:port] != 5432
+
+    Application.put_env(
+      :ritmica,
+      Repo,
+      Keyword.merge(config, pool: DBConnection.ConnectionPool, pool_size: 6)
+    )
+
+    Mix.Task.run("app.start")
+    if node == "2", do: await_file(Path.join(dir, "seed"), 600)
+    s = managed(:pro, "bench-#{node}")
+    if node == "1", do: File.touch!(Path.join(dir, "seed"))
+    publish(s)
+    people = for i <- 1..12, do: populate(s, i..i).person
+    one = hd(people)
+
+    days =
+      for offset <- 1..16 do
+        day = Date.add(s.day, offset)
+        for p <- people, do: shift(s, p, %{day: day, weekday: nil})
+        %{s | day: day}
+      end
+
+    :ok = :telemetry.attach(__MODULE__, [:ritmica, :action], &__MODULE__.record/4, nil)
+    hot = fn -> read(s, %{performer_id: "any"}) end
+    for _ <- 1..5, do: hot.()
+
+    overhead =
+      for round <- 1..6,
+          enabled <- if(rem(round, 2) == 0, do: [true, false], else: [false, true]) do
+        if enabled, do: ActionProbe.attach()
+        series = for _ <- 1..10, do: measure(0, if(enabled, do: :on, else: :off), hot)
+        if enabled, do: :telemetry.detach(ActionProbe)
+        series
+      end
+
+    :ok = ActionProbe.attach()
+    cold = for d <- days, do: measure(0, :cold, fn -> read(d, %{}) end)
+    File.touch!(Path.join(dir, node))
+    start = barrier(dir)
+
+    {steps, _, _} =
+      Enum.reduce([{10, 10}, {50, 15}, {100, 30}], {[], start, 0}, fn {rate, seconds},
+                                                                      {acc, at, written} ->
+        count = div(rate * seconds, 2)
+
+        results =
+          1..count
+          |> Task.async_stream(
+            fn i ->
+              target = at + div((i - 1) * 2000, rate)
+              Process.sleep(max(0, target - System.system_time(:millisecond)))
+
+              cond do
+                rem(i, 40) == 0 ->
+                  n = written + div(i, 40) - 1
+                  p = Enum.at(people, rem(n, 12))
+                  time = Time.add(~T[11:15:00], div(n, 12) * 3600)
+
+                  measure(
+                    rate,
+                    :write,
+                    fn ->
+                      ActionProbe.span(:command, fn ->
+                        {:ok, [_]} =
+                          Bookings.book(s.owner.id, s.org.id, "load-#{n}", s.customer.id, [
+                            selection(s, moment(s, time), p)
+                          ])
+                      end)
+                    end,
+                    target
+                  )
+
+                rem(i, 4) == 0 ->
+                  measure(rate, :one, fn -> read(s, %{performer_id: one.id}) end, target)
+
+                true ->
+                  measure(rate, :all, hot, target)
+              end
+            end,
+            max_concurrency: 40,
+            timeout: 30000
+          )
+          |> Enum.map(fn {:ok, row} -> row end)
+
+        {[results | acc], at + seconds * 1000, written + div(count, 40)}
+      end)
+
+    File.write!(
+      Path.join(dir, node <> ".json"),
+      Jason.encode!(List.flatten([overhead, cold, steps]))
+    )
+  end
+
+  defp await_file(_, 0), do: raise("seed timeout")
+
+  defp await_file(file, n) do
+    unless File.exists?(file) do
+      Process.sleep(100)
+      await_file(file, n - 1)
+    end
+  end
+
+  defp barrier(dir) do
+    if File.exists?(Path.join(dir, "1")) and File.exists?(Path.join(dir, "2")) do
+      file = Path.join(dir, "start")
+      File.write(file, to_string(System.system_time(:millisecond) + 1000), [:exclusive])
+
+      case File.read!(file) do
+        "" -> barrier(dir)
+        stamp -> String.to_integer(stamp)
+      end
+    else
+      Process.sleep(100)
+      barrier(dir)
+    end
+  end
+
+  def record(_, values, _, _), do: Process.put(:metrics, values)
+
+  defp read(s, filter) do
+    %{status: 200, resp_body: body} = get(build_conn(), path(s, filter))
+    true = byte_size(body) > 100
+  end
+
+  defp measure(rate, kind, fun, target \\ nil) do
+    Process.delete(:metrics)
+    start = System.system_time(:millisecond)
+
+    {us, ok} =
+      :timer.tc(fn ->
+        try do
+          fun.()
+          true
+        rescue
+          e ->
+            IO.inspect({kind, e.__struct__})
+            false
+        end
+      end)
+
+    m = Process.delete(:metrics) || %{}
+
+    %{
+      rate: rate,
+      kind: kind,
+      ok: ok,
+      ms: us / 1000,
+      lag: start - (target || start),
+      sql: m[:sql] || 0,
+      db: (m[:db] || 0) / 1_000_000,
+      pool: (m[:pool] || 0) / 1_000_000,
+      bytes: m[:bytes] || 0
+    }
+  end
+end
+
+ScheduleLoad.run(System.argv())
