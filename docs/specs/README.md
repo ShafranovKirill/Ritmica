@@ -13,7 +13,7 @@
 | Залов и кабинетов внутри локации | [Пространства](branch-spaces-spec.md) |
 | Доступных для записи интервалов | [Окна в журнале](journal-windows-spec.md) |
 | Масштабирования, работы агентов, диагностики, журнала, записи Master и Pro, отчётов и файлов | [Общее ТЗ](schedule-reads-spec.md) · [Порядок работ](../../development/schedule-reads/README.md) · [Модули](../modules/schedule-reads.md) · [Замеры](../../development/reports/read-models/README.md) |
-| Онлайн-запись мастера и одной локации компании | [Страница записи · новое ТЗ](booking-page-spec.md) · [Прежний конструктор и совместимость](public-booking-builder-spec.md) |
+| Онлайн-запись мастера и одной локации компании | [Действующее ТЗ «Онлайн-запись по локациям»](location-online-booking-spec.md) · [Первая поставка](booking-page-spec.md) · [Прежний конструктор и совместимость](public-booking-builder-spec.md) |
 | Сценариев проверки админки | [План тестов](admin-test-spec.md) |
 
 Для визуальных изменений дополнительно откройте правила [цветов](../rules/visual/colors.md), [кнопок](../rules/visual/buttons.md), [форм](../rules/visual/forms.md) или [сортировки](../rules/visual/ordering.md) по затронутому элементу.
