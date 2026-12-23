@@ -65,8 +65,17 @@ try {
         await stage.locator(".store-" + key + " .store-details").first().press("Enter");
         await stage.locator(".store-detail").waitFor();
         await layout();
+        if (key === "services") {
+          // Independent performer and service sequences can produce the same ID.
+          await page.route("**/catalog?view=catalog*", async route => {
+            const response = await route.fetch();
+            const json = await response.json();
+            json.data.performers[0].id = json.data.catalog.items[0].id;
+            await route.fulfill({response, json});
+          }, {times: 1});
+        }
         await page.goBack();
-        await stage.locator(".store-" + key + " .store-details:focus").waitFor();
+        await stage.locator(".store-" + key + " article:first-child .store-details:focus").waitFor();
       }
     }
     if (path === "staff") {

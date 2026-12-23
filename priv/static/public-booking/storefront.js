@@ -158,17 +158,17 @@ export function storefront({data, config, master, phone, staffPhoto, open, navig
   const primary = {class: "booking-button booking-primary"};
   const unavailable = () => muted(t("Запись недоступна"));
   const {service, profile} = data;
-  function card(item, content, details, select) {
+  function card(kind, item, content, details, select) {
     return node("article", {class: "store-card"}, [
-      action(content, details, {class: "booking-button store-details", "data-item": item.id}),
+      action(content, details, {class: "booking-button store-details", "data-item": kind + ":" + item.id}),
       item.bookable === false ? unavailable() : action(t("Записаться"), select,
         {...primary, "aria-label": t("Записаться") + " · " + item.name})
     ]);
   }
-  const serviceCard = item => card(item, [item.gallery[0] && image(item.gallery[0].data),
+  const serviceCard = item => card("service", item, [item.gallery[0] && image(item.gallery[0].data),
     node("span", {}, [muted(t(item.category.name)), node("strong", {}, [item.name]), conditions(item.conditions, locale, t)])
   ], () => open("service", item), () => book(item));
-  const personCard = item => card(item, [
+  const personCard = item => card("performer", item, [
     item.photo_available ? staffPhoto(item.id, "store-portrait") :
       node("span", {class: "store-initial", "aria-hidden": "true"}, [item.name.slice(0, 1)]),
     node("span", {}, [node("strong", {}, [item.name]), muted(plain(item.public_description)),
