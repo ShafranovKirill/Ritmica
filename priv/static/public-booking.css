@@ -428,3 +428,17 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .booking-performer-avatar { position:absolute; inset:0; width:100%; height:100%; aspect-ratio:1; border-radius:inherit; object-fit:cover; opacity:0; }
 .booking-performer-avatar.ready { opacity:1; }
 .booking-performer-photo { display:block; width:min(100%, 16rem); aspect-ratio:1; object-fit:cover; margin:0 auto 1rem; border-radius:.75rem; }
+
+.booking-body .booking-page.visit-page { max-width: 680px; border: 0; }
+.visit-page .booking-stage { min-width: 0; }
+.visit-page .booking-button, .visit-page .booking-back { min-width: 44px; min-height: 44px; }
+.visit-card, .visit-month { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 16px; }
+.visit-month strong::first-letter { text-transform: uppercase; }
+.visit-days { display: flex; position: relative; overflow-x: auto; gap: 6px; margin-top: 12px; padding: 4px; }
+.visit-days .booking-button { flex: 1 0 3rem; padding-inline: 4px; }
+.visit-days [aria-current=date] strong { text-decoration: underline; text-underline-offset: 4px; }
+.visit-days strong, .visit-times small { display: block; }
+.visit-results { min-height: 12rem; margin-top: 20px; }
+.visit-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 8px; }
+.visit-times .booking-button { padding-inline: 4px; }
+.visit-page :focus-visible { outline: 2px solid var(--booking-focus); outline-offset: 2px; }

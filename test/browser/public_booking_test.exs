@@ -27,4 +27,82 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
     assert status == 0, output
   end
+
+  test "three individual paths save one visit per selected time and person" do
+    alias Ritmica.{Publication, SiteAddresses}
+    alias Ritmica.Scheduling.Booking
+
+    for mode <- [:pro, :master] do
+      s = studio("visit-#{mode}", mode)
+      public!(s)
+      {:ok, address} = SiteAddresses.claim(s.operator.id, s.org.id, :subdomain, s.org.slug)
+      {:ok, _} = SiteAddresses.verify(s.operator.id, s.org.id, address.id)
+      {:ok, _} = SiteAddresses.set_primary(s.operator.id, s.org.id, address.id)
+      anna = performer(s, "Анна")
+      shift(s, anna, %{weekday: nil, day: s.day})
+
+      ira =
+        if mode == :pro do
+          person = performer(s, "Ира")
+          offer(s, person, s.branch, %{price_minor: 200_000, public: true})
+          shift(s, person, %{weekday: nil, day: s.day})
+          person
+        end
+
+      {:ok, page} =
+        Publication.create_form(s.owner.id, s.org.id, %{
+          "name" => "Visit",
+          "slug" => "visit",
+          "type" => "classic",
+          "branch_ids" => [s.branch.id]
+        })
+
+      if mode == :master do
+        {:ok, _} =
+          Publication.save_draft(
+            s.owner.id,
+            s.org.id,
+            page.id,
+            %{
+              "consents" => [
+                %{
+                  "purpose" => "terms",
+                  "version" => "1",
+                  "text" => "Правила",
+                  "required" => true
+                },
+                %{
+                  "purpose" => "marketing",
+                  "version" => "1",
+                  "text" => "Реклама",
+                  "required" => false
+                }
+              ]
+            },
+            1
+          )
+      end
+
+      revision = if mode == :master, do: 2, else: 1
+      {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, revision, nil)
+
+      {:ok, _} =
+        Publication.publish(s.operator.id, s.org.id, page.id, revision, "visit-#{mode}", nil)
+
+      {output, status} =
+        System.cmd("node", ["test/browser/visit.mjs", to_string(mode), to_string(s.day)],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, output
+      bookings = Repo.all(Booking) |> Enum.filter(&(&1.branch_id == s.branch.id))
+      assert length(bookings) == if(mode == :pro, do: 2, else: 1)
+      assert Enum.all?(bookings, &(&1.service_id == s.service.id and &1.status == :confirmed))
+      assert Enum.any?(bookings, &(&1.performer_id == anna.id and &1.price_minor == 150_000))
+
+      if ira,
+        do:
+          assert(Enum.any?(bookings, &(&1.performer_id == ira.id and &1.price_minor == 200_000)))
+    end
+  end
 end

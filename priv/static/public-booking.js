@@ -1,3 +1,4 @@
+import {visitFlow} from "./public-booking/visit.js";
 import {installPhoneFields, phoneValue, preparePhone} from "./workplace/phone-field.js";
 import {formatting} from "./public-booking/format.js";
 import {initialSelection, matchingOffers, compactOffers, entity, unique} from "./public-booking/selection.js";
@@ -114,6 +115,7 @@ import {connectParent} from "./public-booking/parent.js";
   let visitCommand = null;
   let classicPath = null;
   let weekStart = null;
+  let visit;
   let calendarRequest = null;
   let calendarData = null;
   let individualTime = null;
@@ -147,7 +149,7 @@ import {connectParent} from "./public-booking/parent.js";
     languageURL.searchParams.set("lang", language);
     try {
       sessionStorage.setItem(languageStateKey, JSON.stringify({
-        url: languageURL.href, version: config.version, expires: Date.now() + 60_000,
+        visit: visit?.snapshot(), url: languageURL.href, version: config.version, expires: Date.now() + 60_000,
         step: currentStep, starts: optionStart, branch: branch?.id, service: service?.id, performer: performer?.id,
         classicPath, date, weekStart, datePicked, individualTime, individualEdit,
         groupMode, modeChosen, groupPresetUsed, groupDay, branchView, selected,
@@ -196,7 +198,7 @@ import {connectParent} from "./public-booking/parent.js";
   }
 
   if (navigation && !preview) navigation.append(action(t("Мои записи"), () => {
-    historyBack = currentStep === "contact" ? contacts : next;
+    historyBack = currentStep === "contact" ? contacts : visit ? visit.restore : next;
     history();
   }, {class: "booking-button booking-quiet"}));
 
@@ -284,6 +286,7 @@ import {connectParent} from "./public-booking/parent.js";
   }
 
   function show(step, title, elements, previous) {
+    visit?.stop();
     calendarRequest?.abort();
     calendarRequest = null;
     currentStep = step;
@@ -314,11 +317,11 @@ import {connectParent} from "./public-booking/parent.js";
     stage.dataset.step = step;
     rendered++;
     const heading = node("h2", {tabindex: "-1"}, [title]);
-    const selection = classic && ["service", "performer", "availability", "options"].includes(step)
+    const selection = !visit && classic && ["service", "performer", "availability", "options"].includes(step)
       ? classicSelection(step) : null;
     stage.replaceChildren(node("section", {class: "booking-stage"}, [
       previous && action(t("← Назад"), previous, {class: "booking-back"}), heading,
-      individualProgress(step),
+      !visit && individualProgress(step),
       selection ? node("div", {class: "booking-flow-grid"}, [
         node("div", {class: "booking-flow-main"}, [elements]), selection
       ]) : elements
@@ -1495,7 +1498,7 @@ import {connectParent} from "./public-booking/parent.js";
     const first = selected[0];
     const zone = first.time_zone || branch.time_zone;
     const changeBranch = !locked.branch_id && entity(offers, "branch").length > 1;
-    const edit = (step, fallback) => editable && single &&
+    const edit = (step, fallback) => visit ? editable && step === "time" && visit.change : editable && single &&
       (individual ? !individualFixed(step) && (() => individualStep(step, true)) : classic && fallback);
     const dateTime = row => [
       visitTime(row.starts_at, row.time_zone || zone),
@@ -1546,10 +1549,11 @@ import {connectParent} from "./public-booking/parent.js";
 
   function receipt(visits) {
     const totals = new Map();
+    const pinnedBranch = visit && branch;
     const rows = visits.map(visit => {
       const [min, max] = totals.get(visit.currency) || [0, 0];
       totals.set(visit.currency, [min + visit.price_minor, max + (visit.price_ceiling_minor == null ? visit.price_minor : visit.price_ceiling_minor * visit.seats)]);
-      const address = [visit.branch_name, visit.branch_address].filter((value, i, all) =>
+      const address = [visit.branch_name, pinnedBranch ? pinnedBranch.address : visit.branch_address].filter((value, i, all) =>
         value && all.indexOf(value) === i).join(" ");
       return node("div", {class: "booking-summary"}, [
         summaryRow(visit.session_id ? "Занятие" : "Услуга", serviceName(visit, visit.service_name)),
@@ -1580,6 +1584,7 @@ import {connectParent} from "./public-booking/parent.js";
       ]);
       return;
     }
+    if (visit) window.history.replaceState(null, "");
     publishConfirmation(ids);
     dirty = false;
     trialServiceId = null;
@@ -1587,7 +1592,10 @@ import {connectParent} from "./public-booking/parent.js";
     details = {name: "", phone: "", email: "", comment: ""};
     emailVerified = false;
     emailAttempt = null;
-    show("success", t("Запись подтверждена"), [visitSummary, node("p", {class: "booking-result-number"}, [
+    show("success", t(visit ? "Вы записаны" : "Запись подтверждена"), [visitSummary,
+      visit && branch?.address && (branch.landmarks || branch.directions) &&
+        node("p", {}, [[branch.landmarks, branch.directions].filter(Boolean).join(" · ")]),
+      visit && aboutDialog?.querySelector('a[href^="tel:"]')?.cloneNode(true), node("p", {class: "booking-result-number"}, [
       ids.length === 1 ? t("Номер записи: ") + ids[0] : t("Номера записей: ") + ids.join(", ")
     ]), action(t("Мои записи"), () => {
       historyBack = newBooking;
@@ -1608,6 +1616,7 @@ import {connectParent} from "./public-booking/parent.js";
     classicPath = null;
     individualTime = null;
     weekStart = null;
+    if (visit) return visit.reset();
     next();
   }
 
@@ -1829,7 +1838,7 @@ import {connectParent} from "./public-booking/parent.js";
           storage.remove(paymentKey);
           selected = [];
           command = null;
-          if (branch && service) availability(); else next();
+          if (visit) visit.reset(); else if (branch && service) availability(); else next();
         })
       ])
     ]);
@@ -1885,7 +1894,9 @@ import {connectParent} from "./public-booking/parent.js";
   }
 
   function confirmButton(form) {
-    const label = paymentPolicy() && !passId ? t("Перейти к предоплате") : t("Подтвердить запись");
+    const label = visit ? paymentPolicy() && !passId
+      ? t("Перейти к оплате") + " · " + money(selectionTotal(), selected[0].currency) : t("Записаться")
+      : paymentPolicy() && !passId ? t("Перейти к предоплате") : t("Подтвердить запись");
     const button = node("button", {type: "submit", class: "booking-button booking-primary"}, [label]);
     form.addEventListener("submit", event => {
       event.preventDefault();
@@ -1934,6 +1945,11 @@ import {connectParent} from "./public-booking/parent.js";
             await groupSchedule();
             setStatus(errorText(error));
             return;
+          }
+          if (visit && ["unavailable", "offer_changed"].includes(error.error)) {
+            selected = [];
+            command = null;
+            return visit.conflict(error.error === "offer_changed");
           }
           if (quoted && !groupMode && error.error === "offer_changed") {
             const starts = selected[0].starts_at;
@@ -2010,6 +2026,22 @@ import {connectParent} from "./public-booking/parent.js";
         autocomplete: {name: "name", phone: "tel"}[key]
       }));
     }
+    if (visit) form.addEventListener("invalid", event => {
+      const field = event.target;
+      const message = field.type === "checkbox" ? t("Проверьте обязательные согласия.") : field.validationMessage;
+      const id = "visit-error-" + Array.from(form.elements).indexOf(field);
+      if (!document.getElementById(id)) {
+        const error = node("span", {id, class: "booking-field-error"}, [message]);
+        (field.closest("label") || field.parentElement).append(error);
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", id);
+        field.addEventListener("input", () => {
+          error.remove();
+          field.removeAttribute("aria-invalid");
+          field.removeAttribute("aria-describedby");
+        }, {once: true});
+      }
+    }, true);
     const consents = node("div", {class: "booking-stack booking-consents"});
     for (const consent of content.consents) {
       const label = node("span", {}, [consent.text || consentLabels[consent.purpose] || consent.purpose]);
@@ -2049,19 +2081,19 @@ import {connectParent} from "./public-booking/parent.js";
       else if (policy) form.append(node("p", {class: "booking-muted"}, [
         policy.available
           ? [t("Предоплата"), " · ", money(selectionTotal(), trialPrice() == null ? selected[0].currency : "RUB"),
-              " ", t("Запись подтвердится после полной предоплаты.")]
+              " ", t("Запись подтвердится после полной предоплаты."), visit && " " + t("Остаток после оплаты") + " · " + money(0, selected[0].currency)]
           : t("Предоплата сейчас недоступна. Свяжитесь со студией.")
       ]));
       if ((passMode() !== "required" || passId) && !undefinedAmount && (!policy || policy.available)) primary = confirmButton(form);
     }
     if (consents.childElementCount) form.append(consents);
     form.append(bookingTotal(primary));
-    show("contact", t("Проверьте запись"), classic
+    show("contact", t("Проверьте запись"), !visit && classic
       ? node("div", {class: "booking-flow-grid booking-contact-layout"}, [
           node("aside", {class: "booking-contact-summary"}, [summary()]),
           form
         ])
-      : [summary(), form], availability);
+      : [summary(), form], visit ? visit.change : availability);
   }
 
   async function flow() {
@@ -2151,7 +2183,12 @@ import {connectParent} from "./public-booking/parent.js";
     }
     await flow();
     if (method === "email") return emailLogin(back, done);
-    attempt = await api("/login/" + method, {phone: details.phone});
+    try {
+      attempt = await api("/login/" + method, {phone: details.phone});
+    } catch (error) {
+      stage.querySelector('input[name="phone"]')?.focus();
+      throw error;
+    }
     if (attempt.action === "redirect") {
       if (forHistory) storage.set(historyKey, "1");
       else storage.set(tokenKey + ":selection", JSON.stringify({
@@ -2248,6 +2285,29 @@ import {connectParent} from "./public-booking/parent.js";
         return;
       }
     }
+    if (quoted && !preview && !groups && !groupMode && groupKind !== "mixed" &&
+        languageURL.searchParams.get("booking") === "1" && entity(offers, "branch").length === 1) {
+      branch = entity(offers, "branch")[0];
+      root.closest(".booking-page").classList.add("visit-page");
+      visit = visitFlow({api, branch, config, locale, t, show, loading, stage, status: setStatus,
+        blocked: () => stage.inert || currentStep === "payment",
+        clear() {
+          selected = [];
+          service = performer = null;
+          trialServiceId = passId = passOptions = null;
+        },
+        phone: aboutDialog?.querySelector('a[href^="tel:"]'),
+        offers: offers.filter(item => item.service.service_type !== "group"),
+        checkout(item, staff, day, quote) {
+          service = item;
+          performer = staff;
+          date = day;
+          selected = [quote];
+          setStatus("");
+          contacts();
+        }
+      });
+    }
     const openHistory = historyRequested || storage.get(historyKey) === "1";
     storage.remove(historyKey);
     const payment = openHistory ? null : storage.get(paymentKey);
@@ -2289,11 +2349,18 @@ import {connectParent} from "./public-booking/parent.js";
             for (const step of saved.funnelSteps || []) funnelSteps.add(step);
           }
           selected = saved.selected;
-          if (branch && service && selected.length) return contacts();
+          if (branch && service && selected.length) return visit ? visit.restore() : contacts();
         } catch { /* The current catalogue remains usable. */ }
       }
     }
 
+    if (!openHistory && visit) {
+      if (languageState?.visit) {
+        ({details, agreements, command, emailVerified} = languageState);
+        window.history.replaceState({visit: languageState.visit, version: config.version}, "");
+      }
+      return visit.restore();
+    }
     if (!openHistory && restoreLanguage()) return;
 
     if (!branch) {

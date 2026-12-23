@@ -105,7 +105,12 @@ defmodule Ritmica.Scheduling.Availability do
       branch = Ritmica.Catalog.booking_policy(branch, service_id)
       now = DateTime.utc_now()
 
-      if Date.diff(day, Calendar.local_date(now, branch)) in 0..branch.booking_horizon_days do
+      today = Calendar.local_date(now, branch)
+      starts? = match?({:starts, _}, day)
+      day = if starts?, do: elem(day, 1), else: day
+      last = Date.add(today, branch.booking_horizon_days)
+
+      if Date.diff(day, today) in 0..branch.booking_horizon_days do
         offers = Offers.for_service(branch, service_id, performer, scope)
         offers = if allow, do: Enum.filter(offers, allow), else: offers
 
@@ -113,24 +118,32 @@ defmodule Ritmica.Scheduling.Availability do
 
         lock_offers(org, offers)
 
-        slots =
+        result =
           individual_slots(
             branch,
             individual,
             Date.range(day, day),
             now,
             not match?(%Access{}, scope),
+            day_state: if(starts?, do: day),
             ignored: ignored
           )
 
-        sessions =
-          if scope == :classic or offers == [] or not is_nil(allow),
-            do: [],
-            else: sessions(branch, service_id, day, offers, now)
+        if starts? do
+          {slots, closed} = result
+          {:ok, %{slots: slots, closed: closed, last_date: last}}
+        else
+          sessions =
+            if scope == :classic or offers == [] or not is_nil(allow),
+              do: [],
+              else: sessions(branch, service_id, day, offers, now)
 
-        {:ok, %{slots: slots, sessions: sessions}}
+          {:ok, %{slots: result, sessions: sessions}}
+        end
       else
-        {:ok, %{slots: [], sessions: []}}
+        if starts?,
+          do: {:ok, %{slots: [], closed: false, last_date: last}},
+          else: {:ok, %{slots: [], sessions: []}}
       end
     end
   end
@@ -142,7 +155,7 @@ defmodule Ritmica.Scheduling.Availability do
   defp lock_offers(org, offers),
     do: Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
 
-  defp individual_slots(_, [], _, _, _, _), do: []
+  defp individual_slots(_, [], _, _, _, opts), do: if(opts[:day_state], do: {[], false}, else: [])
 
   defp individual_slots(branch, offers, dates, now, public?, opts) do
     Ritmica.Scheduling.BookingWeek.service_slots(
@@ -153,7 +166,13 @@ defmodule Ritmica.Scheduling.Availability do
       public?,
       [performers_locked?: true] ++ opts
     )
-    |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
+    |> sort_slots()
+  end
+
+  defp sort_slots({slots, closed}), do: {sort_slots(slots), closed}
+
+  defp sort_slots(slots) do
+    slots |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
   end
 
   defp sessions(branch, service_id, day, offers, now) do

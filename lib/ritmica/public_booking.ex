@@ -233,7 +233,7 @@ defmodule Ritmica.PublicBooking do
          {:ok, result} <- day(org, content, filters, channel) do
       {:ok,
        result
-       |> Map.take([:date, :continue_after])
+       |> Map.take([:date, :continue_after, :closed, :last_date])
        |> Map.put(:starts, Ritmica.PublicBooking.Starts.group(result.slots))}
     else
       false -> {:error, :not_found}
@@ -273,7 +273,8 @@ defmodule Ritmica.PublicBooking do
 
       case filters["search"] do
         nil ->
-          Scheduling.form_day(org, branch, service, date, person, scope, allow, channel)
+          day = if filters["view"] == "starts", do: {:starts, date}, else: date
+          Scheduling.form_day(org, branch, service, day, person, scope, allow, channel)
 
         "next" ->
           Scheduling.form_day(org, branch, service, {:next, date}, person, scope, allow, channel)

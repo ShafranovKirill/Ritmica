@@ -72,6 +72,30 @@ defmodule Ritmica.Scheduling.MasterProTest do
         shift(s, p, work)
       end
 
+      assert {:ok, %{closed: true, slots: []}} =
+               Scheduling.form_day(
+                 o,
+                 b,
+                 s.service.id,
+                 {:starts, Date.add(s.day, -1)},
+                 p.id,
+                 :classic,
+                 nil,
+                 :preview
+               )
+
+      assert {:ok, %{closed: false, slots: [_ | _], last_date: %Date{}}} =
+               Scheduling.form_day(
+                 o,
+                 b,
+                 s.service.id,
+                 {:starts, s.day},
+                 p.id,
+                 :classic,
+                 nil,
+                 :preview
+               )
+
       times = Enum.map(0..6, &Time.add(~T[10:00:00], &1 * 30, :minute))
       assert_times(s, p, times)
       # Managed schedules still use primary facts even if a legacy projection is warm.
