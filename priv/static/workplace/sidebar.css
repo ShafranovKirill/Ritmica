@@ -45,6 +45,12 @@
     }
   }
 }
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item:has(> .work-nav-icon > use[href$="#settings"]) {
+  width:auto; margin-inline:4px; gap:.5rem;
+}
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item > .work-nav-icon:has(> use[href$="#settings"]) {
+  color:inherit; transform:scale(1.1);
+}
 .work-shell:not(.journal-rail-compact) .work-sidebar-brand,
 .work-shell.sidebar-expanded .work-sidebar-brand { flex:none; padding:.5rem; }
 .work-shell:not(.journal-rail-compact) .work-sidebar-brand :is(.work-brand,.work-branch-trigger),
