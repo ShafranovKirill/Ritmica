@@ -69,6 +69,10 @@ defmodule RitmicaDemo.Fixtures do
   alias Ritmica.Workplace.Credential
 
   @sorella_group_price 130_000
+  @sorella_booking_slug "online-booking"
+  @sorella_booking_key "local-demo-online-booking"
+  @sorella_portrait_crop %{"x" => 0, "y" => 0, "width" => 1, "height" => 0.8, "rotation" => 0}
+  @sorella_old_crop Map.put(@sorella_portrait_crop, "y", 0.1)
   @studios [
     {"ritmica-demo", "Ритмика · Движение", "pro", "Елена Волкова", "studio.owner", "legal_entity",
      "Пилатес на реформере", "reformer"},
@@ -138,10 +142,146 @@ defmodule RitmicaDemo.Fixtures do
         expand_sorella()
         complete_demo_profiles()
         complete_demo_counterparties()
-        {:ok, :ready}
+        complete_sorella_portraits()
+        {:ok, complete_sorella_booking_page()}
       end,
       timeout: 180_000
     )
+  end
+
+  defp complete_sorella_portraits do
+    with true <- Ritmica.Media.Storage.configured?(),
+         %Organization{id: org} <-
+           Repo.get_by(Organization, creation_key: "sorella-space", mode: :pro),
+         %OwnerSetup{setup_owner_id: owner} <- Repo.get(OwnerSetup, org),
+         {:ok, staff} <- Catalog.list_performers(owner, org, with_photos: true) do
+      # Match both the seeded staff name and the exact original photo. Once manually
+      # recropped or replaced, an S3 asset no longer carries its legacy digest.
+      portraits =
+        for {_, trainers} <- @sorella_team,
+            {portrait, name, _, _, _, _} <- trainers,
+            into: %{},
+            do: {name, portrait}
+
+      portraits = Map.merge(portraits, %{"Алёна Светлова" => "03", "Максим Смирнов" => "04"})
+
+      for trainer <- staff,
+          portrait = portraits[trainer.name],
+          portrait != nil do
+        data = photo("team/" <> portrait)
+        digest = :crypto.hash(:sha256, data)
+
+        case Ritmica.Media.status(owner, org, trainer.id) do
+          {:ok, %{active: nil, pending: nil}} when trainer.photo_data == data ->
+            {:ok, _} = Ritmica.Media.queue_legacy(org, trainer.id, @sorella_portrait_crop)
+
+          {:ok, %{active: %{id: id, legacy_digest: ^digest, crop: crop}, pending: nil}}
+          when crop == @sorella_old_crop ->
+            {:ok, _} =
+              Ritmica.Media.recrop(
+                owner,
+                org,
+                trainer.id,
+                Map.put(@sorella_portrait_crop, "asset_id", id)
+              )
+
+          _ ->
+            :ok
+        end
+      end
+    end
+  end
+
+  defp complete_sorella_booking_page do
+    with %Organization{id: org, slug: slug} <-
+           Repo.get_by(Organization, creation_key: "sorella-space", mode: :pro),
+         %OwnerSetup{setup_owner_id: owner} <- Repo.get(OwnerSetup, org),
+         %Credential{account_id: operator} <-
+           Repo.get_by(Credential, address: "owner@example.test"),
+         {:ok, branches} <- Organizations.list_branches(owner, org),
+         %{id: branch_id} <- Enum.find(branches, &(&1.name == "Sorella Space · Центр")),
+         {:ok, branch} <- Organizations.get_branch(owner, org, branch_id, :branch_settings),
+         {:ok, pages} <- Publication.list_forms(owner, org) do
+      {:ok, existing} =
+        OrganizationStorage.run(org, fn ->
+          {:ok,
+           Repo.one(
+             from(p in Publication.Page,
+               left_join: v in Publication.Version,
+               on: v.form_id == p.id and v.release_key == ^@sorella_booking_key,
+               where:
+                 p.organization_id == ^org and
+                   (p.slug == ^@sorella_booking_slug or not is_nil(v.id)),
+               order_by: [asc: p.id],
+               limit: 1
+             )
+           )}
+        end)
+
+      case existing do
+        %{archived_at: nil, version_id: version} = page when is_integer(version) ->
+          Publication.PublishedForm.permanent_path(slug, page)
+
+        nil ->
+          unless Enum.any?(pages, & &1.converted_workspace) do
+            page = create_sorella_booking_page(owner, operator, org, branch_id)
+
+            if (branch.works || %{})["location"] in [nil, []] do
+              photos =
+                for image <- ~w(mat-pilates hatha-yoga stretching),
+                    do: %{"data" => photo("classes/" <> image)}
+
+              {:ok, _} =
+                Organizations.update_branch(owner, org, branch_id, %{
+                  works: %{"location" => photos}
+                })
+            end
+
+            Publication.PublishedForm.permanent_path(slug, page)
+          end
+
+        _ ->
+          nil
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp create_sorella_booking_page(owner, operator, org, branch) do
+    {:ok, page} =
+      Publication.create_form(owner, org, %{
+        "name" => "Онлайн-запись — Центр",
+        "slug" => @sorella_booking_slug,
+        "type" => "classic",
+        "branch_ids" => [branch]
+      })
+
+    {:ok, cover} =
+      Publication.upload_cover(owner, org, page.id, photo_bytes("classes/reformer"), nil)
+
+    theme = %{
+      "name" => "Sorella Space · Центр",
+      "description" =>
+        "Студия движения в Москве. Пилатес, йога, стретчинг и индивидуальные тренировки.",
+      "performers" => "Тренеры",
+      "services" => "Тренировки",
+      "button_color" => "#344e43",
+      "gradient_color" => "#526857",
+      "selection_color" => "#344e43",
+      "icon_color" => "#344e43",
+      "background_color" => "#f7f5f0",
+      "media" => %{"cover" => Publication.Appearance.frames(cover, "cover")}
+    }
+
+    {:ok, saved} =
+      Publication.save_draft(owner, org, page.id, %{"theme" => theme}, page.revision)
+
+    {:ok, _} = Publication.mark_ready(owner, org, page.id, saved.revision, nil)
+    {:ok, _} = Publication.publish(operator, org, page.id, saved.revision, @sorella_booking_key)
+    {:ok, plan} = Publication.plan_legacy_transition(operator, org)
+    {:ok, _} = Publication.switch_booking_page(operator, org, page.id, plan.fingerprint)
+    page
   end
 
   defp complete_demo_counterparties do
@@ -1515,14 +1655,16 @@ Application.put_env(:ritmica, :mail_adapter, RitmicaDemo.Mail)
 Application.put_env(:ritmica, :site_address_verifier, RitmicaDemo.Address)
 Application.put_env(:ritmica, :demo_home, true)
 {:ok, _} = Application.ensure_all_started(:ritmica)
-{:ok, :ready} = RitmicaDemo.Fixtures.prepare()
+{:ok, booking_path} = RitmicaDemo.Fixtures.prepare()
 
 if Ritmica.Media.Storage.configured?() do
   Oban.insert!(Ritmica.Media.Backfill.new(%{}))
 end
 
 if System.get_env("RITMICA_DEMO_CONTAINER") == "1" do
-  File.write!("/tmp/ritmica-demo-ready", "ready")
+  File.write!("/tmp/ritmica-demo-ready", booking_path || "")
 end
 
 IO.puts("Демо готово: http://127.0.0.1:4000/admin")
+
+if booking_path, do: IO.puts("Sorella Space · Центр: http://127.0.0.1:4000#{booking_path}")

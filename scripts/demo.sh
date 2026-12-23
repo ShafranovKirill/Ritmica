@@ -8,3 +8,7 @@ docker volume create ritmica-demo-data >/dev/null
 docker volume create ritmica-demo-media-data >/dev/null
 docker compose up --build --wait --wait-timeout 300
 echo "Демо готово: http://127.0.0.1:4000/admin"
+booking_path="$(docker compose exec -T app cat /tmp/ritmica-demo-ready)"
+if [[ -n "$booking_path" ]]; then
+  echo "Sorella Space · Центр: http://127.0.0.1:4000$booking_path"
+fi

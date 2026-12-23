@@ -237,7 +237,7 @@ defmodule Ritmica.Media do
   end
 
   @doc false
-  def queue_legacy(org, performer_id) do
+  def queue_legacy(org, performer_id, crop \\ %{"fit" => "center"}) do
     OrganizationStorage.run(org, fn ->
       with {:ok, person} <- lock_performer(org, performer_id),
            false <-
@@ -259,7 +259,7 @@ defmodule Ritmica.Media do
           preset_version: preset.version,
           mime_type: mime_type,
           size: byte_size(bytes),
-          crop: %{"fit" => "center"},
+          crop: crop,
           legacy_digest: digest(person.photo_data),
           source_key: source_key(org, id, mime_type)
         }

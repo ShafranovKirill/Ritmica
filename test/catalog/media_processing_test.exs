@@ -503,6 +503,26 @@ defmodule Ritmica.MediaProcessingTest do
     assert {:ok, %{active: nil, pending: nil}} = Media.status(actor, org, person.id)
   end
 
+  test "legacy portrait processing supports a top-aligned square and skips repeated requests" do
+    s = provisioned_business("legacy-top-portrait")
+    org = s.org.id
+    actor = s.owner.id
+    bytes = image(480, 600)
+    legacy = "data:image/png;base64," <> Base.encode64(bytes)
+    crop = %{"x" => 0, "y" => 0, "width" => 1, "height" => 0.8, "rotation" => 0}
+    {:ok, person} = Catalog.create_performer(actor, org, %{name: "Trainer", photo_data: legacy})
+
+    assert {:ok, pending} = Media.queue_legacy(org, person.id, crop)
+    assert {:ok, :skipped} = Media.queue_legacy(org, person.id, crop)
+    assert :ok = perform_job(Worker, %{org: org, id: pending.id})
+    assert {:ok, %{active: active, pending: nil}} = Media.status(actor, org, person.id)
+    assert active.crop == crop
+    assert {:ok, ^bytes} = TestMediaStorage.get(active.source_key)
+    assert {:ok, client} = TestMediaStorage.get(active.variants["client"]["key"])
+    assert dimensions(client) == "480 480"
+    assert {:ok, :skipped} = Media.queue_legacy(org, person.id, crop)
+  end
+
   defp attrs(bytes), do: %{mime_type: "image/png", size: byte_size(bytes), crop: @crop}
 
   defp stage(actor, org, performer_id, bytes) do
