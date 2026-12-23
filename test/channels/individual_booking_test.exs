@@ -216,6 +216,75 @@ defmodule Ritmica.IndividualBookingTest do
     assert visit.terms["booking_form"] == %{"form_id" => c.page.id, "version_id" => live.version}
   end
 
+  test "one restricted publication retains its links, widget and theme across switch and return",
+       c do
+    org = c.s.org.id
+    actor = c.s.operator.id
+    id = c.page.id
+    origin = "https://partner.example.test"
+
+    link = %{
+      "mode" => "fixed",
+      "branch_id" => c.s.branch.id,
+      "service_id" => c.s.service.id,
+      "performer_id" => c.anna.id
+    }
+
+    attrs = %{
+      "branch_ids" => [c.s.branch.id],
+      "origins" => [origin],
+      "theme" => %{"button_color" => "#123456", "phone" => "+79990001122"},
+      "individual" => Map.put(IndividualScenario.defaults(), "links", %{"anna" => link})
+    }
+
+    {:ok, _} = Publication.save_draft(c.s.owner.id, org, id, attrs, 1)
+    {:ok, _} = Publication.mark_ready(c.s.owner.id, org, id, 2, nil)
+    {:ok, live} = Publication.publish(actor, org, id, 2, "restricted")
+    {:ok, plan} = Publication.plan_legacy_transition(actor, org)
+    path = c.path <> "/l/anna"
+
+    check = fn ->
+      data =
+        form(
+          path <>
+            "?performer_id=#{c.ira.id}&mode=inline&embed_origin=#{URI.encode_www_form(origin)}&utm_source=partner"
+        )
+
+      assert data["locked"]["performer_id"] == c.anna.id
+      assert data["content"]["theme"]["button_color"] == "#123456"
+      assert data["content"]["theme"]["phone"] == "+79990001122"
+      refute data["content"]["theme"]["gradient_color"]
+      assert [offer] = data["catalog"]["offerings"]
+      assert offer["performer"]["id"] == c.anna.id
+      assert get(build_conn(), c.path <> "/l/unknown").status == 404
+    end
+
+    check.()
+    {:ok, switched} = Publication.switch_booking_page(actor, org, id, plan.fingerprint)
+    check.()
+    assert {:ok, forms} = Publication.list_forms(c.s.owner.id, org)
+    refute Enum.any?(forms, & &1.converted_workspace)
+
+    {:ok, updated} =
+      Publication.save_draft(
+        c.s.owner.id,
+        org,
+        id,
+        %{"theme" => Map.put(attrs["theme"], "name", "New")},
+        2
+      )
+
+    {:ok, _} = Publication.mark_ready(c.s.owner.id, org, id, updated.revision, nil)
+
+    {:ok, released} =
+      Publication.publish(actor, org, id, updated.revision, "new-name", switched.version)
+
+    assert form(path)["content"]["booking_page"]
+    check.()
+    {:ok, _} = Publication.rollback(actor, org, id, live.version, released.version)
+    check.()
+  end
+
   test "the links route keeps constraints across HTML, looks ups and bookings", c do
     deploy(c, %{
       "category_ids" => [c.s.service.category_id],

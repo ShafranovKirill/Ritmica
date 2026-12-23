@@ -66,6 +66,23 @@ defmodule Ritmica.LegacyBookingTransitionTest do
              }
            ] = plan.forms
 
+    [entry] = plan.forms
+
+    assert Enum.map(entry.page_drafts, & &1.content["branch_ids"]) == [
+             [first.s.branch.id],
+             [first.b.id]
+           ]
+
+    assert {:error, {:blocked, reasons}} =
+             Publication.switch_booking_page(
+               first.s.operator.id,
+               first.s.org.id,
+               entry.id,
+               plan.fingerprint
+             )
+
+    assert :choose_location in reasons
+    assert form(first.s, "/form")["version"] == first.version
     assert raw == %{"service_id" => first.s.service.id, "performer_id" => first.a_person.id}
 
     {:ok, draft} =

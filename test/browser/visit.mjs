@@ -26,7 +26,7 @@ async function layout() {
 }
 try {
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
-    await page.goto(url);
+    await page.goto(url.split("?")[0]);
     await button("Записаться · Pilates").waitFor();
     await layout();
     if (path === "master") {

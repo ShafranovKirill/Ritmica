@@ -36,7 +36,7 @@
           </div>
           <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioNavigation.availability_path(@data.org.id, nil)} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
           <.link :if={@data.editor && @data.page} navigate={"/panel/companies/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
-          <SaladUI.Card.card class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
+          <SaladUI.Card.card :if={!@data.editor || @data.can_create || length(@data.forms) > 1} class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <:title>
                 <span>{gettext("Формы")} <span class="work-hint">({length(@data.forms)})</span></span>
@@ -111,7 +111,7 @@
             aria-label={gettext("Настройки онлайн-записи")}
           >
             <.link
-              :for={{key, title} <- editor_tabs(@live_action)}
+              :for={{key, title} <- editor_tabs(@data)}
               patch={editor_path(@live_action, @data, key)}
               aria-current={if key == section, do: "page"}
             >
@@ -121,7 +121,7 @@
 
           <form :if={@data.editor && @data.page} id="publication-section-picker" class="publication-section-picker" phx-change="editor-section">
             <RitmicaWeb.SelectField.select id="publication-live-section" name="section" label={gettext("Раздел настроек")}>
-                <:option :for={{key, title} <- editor_tabs(@live_action)} value={key} selected={key == section} label={title} />
+                <:option :for={{key, title} <- editor_tabs(@data)} value={key} selected={key == section} label={title} />
               </RitmicaWeb.SelectField.select>
           </form>
 
@@ -130,7 +130,7 @@
             <SaladUI.Button.button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
               data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">{gettext("Предпросмотр")}</SaladUI.Button.button>
             <div class="admin-stack publication-settings-pane" data-editor-pane>
-          <SaladUI.Card.card :if={@live_action == :staff && @data.can_create && section == "address"} class="work-card admin-card admin-stack">
+          <SaladUI.Card.card :if={@live_action == :staff && @data.editor && section == "address"} class="work-card admin-card admin-stack">
             <h2>{gettext("Адрес и публикация")}</h2>
             <SaladUI.Card.card :for={address <- @data.addresses} class="admin-detail admin-card admin-stack" role="article">
               <strong>{address.host}<span :if={address.primary}> {gettext(" Основной")}</span></strong>
@@ -150,12 +150,13 @@
               <a class="work-inline-link" href={"/panel/companies/#{@data.org.id}/network/settings/profile"}>{gettext("Профиль и контакты")}</a>
               <a :if={@data.branch} class="work-inline-link" href={"/panel/companies/#{@data.org.id}/settings/locations?branch=#{@data.branch.id}"}>{gettext("Карточка, адрес и примеры работ")}</a>
               <a class="work-inline-link" href={"/panel/companies/#{@data.org.id}/network/services"}>{gettext("Услуги и цены")}</a>
-              <.link patch={editor_path(@live_action,@data,"scenario")} class="work-inline-link">{gettext("Правила записи")}</.link>
+              <.link patch={editor_path(@live_action,@data,if(@data.can_create, do: "scenario", else: "fields"))} class="work-inline-link">{gettext("Правила записи")}</.link>
             </div>
             <p :if={@data.preview && @data.preview.offerings == []} role="status">{gettext("Сейчас нет услуг для онлайн-записи. Проверьте каталог и доступ сотрудников.")}</p>
             <div id={"page-cover-#{@data.form_id}"} phx-hook="PageCover" data-form={@data.form_id} class="admin-stack">
               <RitmicaWeb.PhotoUpload.crop_dialog id="page-cover" cover />
               <% cover = @values["media"]["cover"] %>
+              <p :if={cover && @values["media"]["background"]} class="work-hint">{gettext("Оставьте одно изображение для страницы записи. Оба снимка можно сравнить в разделе «Оформление».")}</p>
               <form phx-change="upload-media" id="page-cover-upload">
                 <.live_file_input upload={@uploads.cover} hidden />
                 <p :for={problem <- upload_errors(@uploads.cover)} role="alert">{BookingAppearance.error(problem)}</p>
@@ -165,6 +166,7 @@
               <div class="admin-actions">
                 <SaladUI.Button.button type="button" class="work-button work-outline" data-cover-new disabled={!!@media_task}>{if cover, do: gettext("Заменить"), else: gettext("Загрузить обложку")}</SaladUI.Button.button>
                 <SaladUI.Button.button :if={cover} type="button" class="work-button work-outline" data-cover-original={"#{BookingAppearance.media_path(@live_action,@data)}/#{cover["id"]}/original"} disabled={!!@media_task}>{gettext("Изменить кадр")}</SaladUI.Button.button>
+                <SaladUI.Button.button :if={@values["media"]["background"]} type="button" class="work-button work-outline" phx-click="remove-media" phx-value-kind="background" disabled={!!@media_task}>{gettext("Убрать фотофон")}</SaladUI.Button.button>
                 <SaladUI.Button.button :if={cover} type="button" class="work-button work-outline" phx-click="remove-media" phx-value-kind="cover" disabled={!!@media_task}>{gettext("Убрать")}</SaladUI.Button.button>
               </div>
             </div>

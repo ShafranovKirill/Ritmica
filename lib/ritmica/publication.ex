@@ -50,6 +50,7 @@ defmodule Ritmica.Publication do
   def create_form(actor, org, %{"name" => name, "slug" => slug, "type" => type} = attrs) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization),
+           true <- not converted_workspace?(pages(org)),
            {:ok, name} <- form_name(name),
            {:ok, slug} <- form_slug(slug),
            true <- type in ["classic", "custom"],
@@ -99,9 +100,32 @@ defmodule Ritmica.Publication do
   def list_forms(actor, org) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization) do
-        {:ok, Enum.map(pages(org), &result(organization, &1))}
+        forms = pages(org)
+        converted = converted_workspace?(forms)
+
+        {:ok,
+         Enum.map(forms, &Map.put(result(organization, &1), :converted_workspace, converted))}
       end
     end)
+  end
+
+  defp converted_workspace?([]), do: false
+
+  defp converted_workspace?(forms) do
+    active = for page <- forms, page.version_id, do: page.version_id
+    withdrawn = for page <- forms, is_nil(page.version_id), do: page.id
+
+    converted =
+      Repo.all(
+        from(v in Version,
+          where: v.id in ^active or v.form_id in ^withdrawn,
+          distinct: v.form_id,
+          order_by: [asc: v.form_id, desc: v.number],
+          select: fragment("? ->> 'booking_page'", v.content)
+        )
+      )
+
+    length(converted) == length(forms) and Enum.all?(converted, &(&1 == "true"))
   end
 
   def published_links(actor, org) do
@@ -579,6 +603,50 @@ defmodule Ritmica.Publication do
     end
   end
 
+  @doc "Switch one reviewed publication without writing the editor's draft."
+  def switch_booking_page(actor, org, id, fingerprint)
+      when is_integer(id) and is_binary(fingerprint) do
+    with :ok <- Access.operator(actor) do
+      manage(actor, org, fn organization ->
+        with {:ok, plan, _} <- legacy_transition(organization),
+             {:ok, page} <- get_page(org, id),
+             entry when not is_nil(entry) <- Enum.find(plan.forms, &(&1.id == id)) do
+          cond do
+            entry.booking_page ->
+              {:ok, %{version: page.version_id, url: entry.url}}
+
+            plan.fingerprint != fingerprint ->
+              {:error, :stale_transition}
+
+            entry.page_blockers != [] ->
+              {:error, {:blocked, entry.page_blockers}}
+
+            true ->
+              source = Repo.get!(Version, page.version_id)
+              content = Map.put(source.content, "booking_page", true)
+
+              with :ok <- Ritmica.Publication.Media.validate(id, content),
+                   :ok <- Release.validate_release(organization, content),
+                   {:ok, version} <-
+                     Versions.insert(
+                       actor,
+                       page,
+                       source.draft_revision,
+                       nil,
+                       source.release_url,
+                       content
+                     ) do
+                activate(actor, organization, page, version)
+              end
+          end
+        else
+          nil -> {:error, :not_found}
+          error -> error
+        end
+      end)
+    end
+  end
+
   defp legacy_transition(organization) do
     org = organization.id
 
@@ -609,10 +677,23 @@ defmodule Ritmica.Publication do
           payment_policies = ConditionalPaths.policies(org, target, offers)
           preselection = PublishedForm.form_selection(org, offers, target, %{})
 
+          locations =
+            case target["branch_ids"] do
+              [_ | _] = ids -> ids
+              _ -> offers |> Enum.map(& &1.branch.id) |> Enum.uniq() |> Enum.sort()
+            end
+
           entry = %{
             id: page.id,
             slug: page.slug,
             source_version: source.id,
+            booking_page: source.content["booking_page"] == true,
+            page_blockers: LegacyTransition.page_blockers(source.content),
+            page_drafts:
+              for(
+                branch <- locations,
+                do: %{branch_id: branch, content: Map.put(target, "branch_ids", [branch])}
+              ),
             source_url: source.release_url,
             permanent_path: PublishedForm.permanent_path(organization.slug, page),
             widget_origins: source.content["origins"],

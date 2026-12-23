@@ -95,7 +95,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
          forms: if(editor, do: forms, else: link_forms),
          releases: Map.new(link_forms, &{&1.id, &1}),
          editor: editor && (is_nil(form_id) || !is_nil(page)),
-         can_create: editor,
+         can_create: editor and not Enum.any?(forms, & &1.converted_workspace),
          published: published,
          link_selection: link_selection,
          catalog: catalog,

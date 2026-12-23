@@ -3,6 +3,23 @@ defmodule Ritmica.Publication.LegacyTransition do
 
   alias Ritmica.Publication.{ConditionalPaths, IndividualScenario, PublishedForm}
 
+  def page_blockers(content) do
+    media = content["theme"]["media"] || %{}
+
+    standard =
+      content["form_type"] == "classic" or
+        (content["form_type"] == "custom" and ConditionalPaths.kind(content) == "individual" and
+           match?(
+             %{"format" => "menu", "order" => ["service", "performer", "time"]},
+             IndividualScenario.active(content)
+           ))
+
+    []
+    |> check(not match?([_], content["branch_ids"]), :choose_location)
+    |> check(not standard, :review_scenario)
+    |> check(is_map(media["background"]) and is_map(media["cover"]), :choose_image)
+  end
+
   def compare(org, catalog, old, target) do
     before = PublishedForm.catalog_for_content(org.id, catalog, old).offerings
     after_conversion = PublishedForm.catalog_for_content(org.id, catalog, target).offerings

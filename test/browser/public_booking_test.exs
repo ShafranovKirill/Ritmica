@@ -131,6 +131,11 @@ defmodule Ritmica.Browser.PublicBookingTest do
       {:ok, _} =
         Publication.publish(s.operator.id, s.org.id, page.id, revision, "visit-#{mode}", nil)
 
+      {:ok, plan} = Publication.plan_legacy_transition(s.operator.id, s.org.id)
+
+      {:ok, %{version: switched}} =
+        Publication.switch_booking_page(s.operator.id, s.org.id, page.id, plan.fingerprint)
+
       path = "/panel/companies/#{s.org.id}/online-booking?form=#{page.id}&branch=#{s.branch.id}"
       conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "editor-#{mode}@example.test")
 
@@ -151,9 +156,10 @@ defmodule Ritmica.Browser.PublicBookingTest do
       assert draft.revision == revision + 1
       assert get_in(draft.content, ["theme", "media", "cover", "id"])
 
-      assert {:ok, %{current: current, versions: [published]}} =
+      assert {:ok, %{current: current, versions: [published, original]}} =
                Publication.versions(s.owner.id, s.org.id, page.id)
 
+      assert current == switched
       assert published.id == current
       assert {:ok, before} = Publication.preview_version(s.owner.id, s.org.id, current, page.id)
       refute get_in(before, ["theme", "media", "cover", "id"])
@@ -166,11 +172,14 @@ defmodule Ritmica.Browser.PublicBookingTest do
       assert status == 0, output
       assert {:ok, _} = Publication.unpublish(s.owner.id, s.org.id, page.id, current)
 
-      assert {:ok, %{current: nil, versions: [^published]}} =
+      assert {:ok, %{current: nil, versions: [^published, ^original]}} =
                Publication.versions(s.owner.id, s.org.id, page.id)
 
       assert {:ok, %{version: ^current}} =
                Publication.rollback(s.owner.id, s.org.id, page.id, current, nil)
+
+      assert {:ok, _} =
+               Publication.rollback(s.operator.id, s.org.id, page.id, original.id, current)
 
       bookings = Repo.all(Booking) |> Enum.filter(&(&1.branch_id == s.branch.id))
       assert length(bookings) == if(mode == :pro, do: 2, else: 1)

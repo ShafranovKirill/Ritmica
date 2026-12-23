@@ -47,6 +47,7 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
   }
   function save(done = false) {
     const url = new URL(location.href);
+    if (state.view && !done) url.searchParams.set("booking", "1");
     if (state.view || url.searchParams.has("view")) {
       for (const [key, param] of Object.entries(fields)) {
         if (!done && state[key] != null && state[key] !== "") url.searchParams.set(param, state[key]);

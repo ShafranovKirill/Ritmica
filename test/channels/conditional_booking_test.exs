@@ -518,6 +518,16 @@ defmodule Ritmica.ConditionalBookingTest do
     {:ok, _} =
       Payments.set_prepaid(c.s.owner.id, c.s.org.id, c.s.service.id, %{store_id: store.id})
 
+    {:ok, single} =
+      Publication.create_form(c.s.owner.id, c.s.org.id, %{
+        "type" => "classic",
+        "slug" => "single",
+        "name" => "Single",
+        "branch_ids" => [c.s.branch.id]
+      })
+
+    individual = publish(c, single)
+
     page =
       draft(c, "payment", %{"kind" => "group", "max_seats" => 2}, %{
         "contact_required" => true,
@@ -565,6 +575,35 @@ defmodule Ritmica.ConditionalBookingTest do
              |> put_req_header("accept", "application/json")
              |> get(status_path)
              |> json_response(200)
+
+    actor = c.s.operator.id
+    org = c.s.org.id
+    {:ok, plan} = Publication.plan_legacy_transition(actor, org)
+
+    assert {:error, {:blocked, reasons}} =
+             Publication.switch_booking_page(actor, org, page.id, plan.fingerprint)
+
+    assert :review_scenario in reasons
+
+    assert {:ok, %{version: next}} =
+             Publication.switch_booking_page(actor, org, single.id, plan.fingerprint)
+
+    for action <- [:switched, :returned] do
+      if action == :returned do
+        assert {:ok, _} = Publication.rollback(actor, org, single.id, individual.version, next)
+      end
+
+      assert %{"data" => %{"status" => "pending", "booking_ids" => nil}} =
+               build_conn()
+               |> put_req_header("accept", "application/json")
+               |> get(status_path)
+               |> json_response(200)
+
+      assert Repo.get_by!(Attempt, reference: ref).amount_minor == 300_000
+
+      assert get(build_conn(), f.path) |> json_response(200) |> get_in(["data", "version"]) ==
+               f.version
+    end
 
     assert [%Booking{payment_hold: true, seats: 2}] = Repo.all(Booking)
     assert Repo.aggregate(Event, :count) == 0

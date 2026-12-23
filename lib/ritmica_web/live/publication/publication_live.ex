@@ -206,7 +206,7 @@ defmodule RitmicaWeb.PublicationLive do
   defp edit("editor-section", %{"section" => section}, socket) do
     %{data: data, live_action: role} = socket.assigns
 
-    if Enum.any?(editor_tabs(role), &(elem(&1, 0) == section)),
+    if Enum.any?(editor_tabs(data), &(elem(&1, 0) == section)),
       do: push_patch(socket, to: editor_path(role, data, section)),
       else: socket
   end
@@ -454,7 +454,14 @@ defmodule RitmicaWeb.PublicationLive do
         {%{editor: true}, {:ok, {:ok, id}}} when kind == "page_cover" ->
           {:noreply,
            socket
-           |> update(:values, &put_in(&1, ["media", "cover"], Appearance.frames(id, "cover")))
+           |> update(:values, fn values ->
+             values =
+               if socket.assigns.data.can_create,
+                 do: values,
+                 else: update_in(values, ["media"], &Map.delete(&1, "background"))
+
+             put_in(values, ["media", "cover"], Appearance.frames(id, "cover"))
+           end)
            |> update_live_preview()}
 
         {%{editor: true}, {:ok, {:ok, id}}} when kind == "logo" ->
@@ -694,6 +701,11 @@ defmodule RitmicaWeb.PublicationLive do
     [{gettext("Любой"), ""} | Enum.map(branches, &{&1.name, &1.id})]
   end
 
+  defp editor_tabs(%{editor: true, can_create: false}) do
+    Enum.reject(localized_tabs(), &(elem(&1, 0) in ~w(scenario layout theme))) ++
+      [{"address", gettext("Адрес и публикация")}]
+  end
+
   defp editor_tabs(_) do
     localized_tabs() ++
       [{"address", gettext("Адрес и публикация")}]
@@ -702,7 +714,7 @@ defmodule RitmicaWeb.PublicationLive do
   defp tab(data, requested, role) do
     allowed =
       cond do
-        data.editor && data.page -> Enum.map(editor_tabs(role), &elem(&1, 0))
+        data.editor && data.page -> Enum.map(editor_tabs(data), &elem(&1, 0))
         data.can_create && role == :staff -> ["address"]
         true -> ["links"]
       end

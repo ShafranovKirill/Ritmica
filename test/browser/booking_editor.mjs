@@ -17,6 +17,7 @@ const button = name => stage.getByRole("button", {name, exact: true});
 try {
   await page.goto(process.env.EDITOR);
   await page.locator(".phx-connected [data-cover-new]").waitFor();
+  assert.equal(await page.locator("#publication-new-form, .publication-section-tabs a[href*='tab=scenario']").count(),0);
   await button("Записаться · Pilates").waitFor();
   assert.equal(await page.locator('[name="settings[performers]"]').count() > 0, process.argv[2] === "pro");
   for (const width of [320,390,768,1440]) {
@@ -61,6 +62,7 @@ try {
   await page.locator('[name="settings[button_color]"]').fill("#132435");
   await frame.locator('.visit-page[style*="#132435"]').waitFor();
   await page.getByText("Добавить второй цвет",{exact:true}).click();
+  await frame.locator('.visit-page[style*="515151"]').waitFor();
   await page.locator('[name="settings[gradient_color]"]').fill("#ffffff");
   await page.getByText(/Текст не читается/).first().waitFor();
   await page.getByText("Сбросить цвета",{exact:true}).click();

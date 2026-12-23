@@ -82,6 +82,11 @@ defmodule Ritmica.BookingAppearanceTest do
     assert {:ok, _} = Publication.mark_ready(actor, org, first.id, 2, nil)
     assert {:ok, release} = Publication.publish(s.operator.id, org, first.id, 2, "one")
 
+    {:ok, plan} = Publication.plan_legacy_transition(s.operator.id, org)
+
+    assert {:error, {:blocked, [:choose_image]}} =
+             Publication.switch_booking_page(s.operator.id, org, first.id, plan.fingerprint)
+
     assert response(get(build_conn(), old_url), 200)
     assert response(get(build_conn(), fresh_url), 404)
     assert response(get(build_conn(), String.replace(old_url, s.org.slug, other.org.slug)), 404)
@@ -104,6 +109,15 @@ defmodule Ritmica.BookingAppearanceTest do
     assert get_resp_header(get(owner, preview), "cache-control") == ["no-store"]
     assert html_response(html_get(path), 200) =~ fresh_url
 
+    assert {:ok, _} = Publication.mark_ready(actor, org, first.id, 4, nil)
+    assert {:ok, _} = Publication.publish(s.operator.id, org, first.id, 4, "chosen")
+    {:ok, plan} = Publication.plan_legacy_transition(s.operator.id, org)
+
+    assert {:ok, _} =
+             Publication.switch_booking_page(s.operator.id, org, first.id, plan.fingerprint)
+
+    assert html_response(html_get(path), 200) =~ cover
+    refute html_response(html_get(path), 200) =~ fresh_url
     assert {:ok, _} = Publication.rollback(s.operator.id, org, first.id, release.version)
     assert html_response(html_get(path), 200) =~ old_url
     assert {:ok, _} = Publication.unpublish(s.operator.id, org, first.id)

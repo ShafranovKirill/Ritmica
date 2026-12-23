@@ -69,7 +69,8 @@ import {connectParent} from "./public-booking/parent.js";
   const preset = {...config.session, ...config.preselection};
   const booking = content.blocks.booking || {};
   const scenario = content.paths[0];
-  const groups = config.groups && content.paths.includes("group_schedule");
+  const bookingPage = content.booking_page || languageURL.searchParams.get("booking") === "1";
+  const groups = !content.booking_page && config.groups && content.paths.includes("group_schedule");
   const tokenKey = "ritmica-booking:" + catalog.slug + (config.url?.includes("/f/") ? ":" + config.form_id : "");
   const paymentKey = tokenKey + ":payment";
   const historyKey = tokenKey + ":history-login";
@@ -2291,14 +2292,14 @@ import {connectParent} from "./public-booking/parent.js";
         return;
       }
     }
-    if (quoted && !groups && offers.length === 0 && languageURL.searchParams.get("booking") === "1") {
+    if (quoted && !groups && offers.length === 0 && bookingPage) {
       const phone = aboutDialog?.querySelector('a[href^="tel:"]');
       return show("store", t("Сейчас нет услуг для онлайн-записи."), [
         phone && (preview ? phone.textContent : phone.cloneNode(true))
       ]);
     }
     if (quoted && !groups && !groupMode && groupKind !== "mixed" &&
-        languageURL.searchParams.get("booking") === "1" && entity(offers, "branch").length === 1) {
+        bookingPage && entity(offers, "branch").length === 1) {
       branch = entity(offers, "branch")[0];
       root.closest(".booking-page").classList.add("visit-page");
       document.body.classList.remove("booking-dark");

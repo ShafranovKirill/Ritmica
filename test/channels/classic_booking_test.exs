@@ -4,7 +4,7 @@ defmodule Ritmica.ClassicBookingTest do
   import Phoenix.ConnTest
   import Plug.Conn, only: [put_req_header: 3]
   import Ritmica.SchedulingFixtures
-  import Ritmica.TestFixtures, only: [add_branch: 2]
+  import Ritmica.TestFixtures, only: [add_branch: 2, account: 1, grant: 4]
 
   alias Ritmica.{Bookings, Identity, Publication, Repo, SiteAddresses}
   alias Ritmica.Scheduling.{Booking, BookingWeek, Calendar, Projection}
@@ -31,6 +31,78 @@ defmodule Ritmica.ClassicBookingTest do
     {page, path} = publish(studio, "classic", [studio.branch.id])
 
     %{studio: studio, anna: anna, ira: ira, path: path, page: page}
+  end
+
+  test "reviewed page switch preserves all paths, access, live shifts and bookings", c do
+    s = c.studio
+    actor = s.operator.id
+    org = s.org.id
+    id = c.page.id
+    {:ok, plan} = Publication.plan_legacy_transition(actor, org)
+
+    assert [%{page_blockers: [], page_drafts: [%{branch_id: branch}], source_version: old}] =
+             plan.forms
+
+    assert branch == s.branch.id
+    assert {:error, _} = Publication.switch_booking_page(s.owner.id, org, id, plan.fingerprint)
+    assert {:error, :stale_transition} = Publication.switch_booking_page(actor, org, id, "old")
+    host = URI.parse(plan.address).host
+
+    check = fn version ->
+      for path <- [
+            "/",
+            "/form",
+            "/f/classic",
+            "/" <> SiteAddresses.branch_path(org, branch),
+            c.path,
+            "/public/#{s.org.slug}/form"
+          ] do
+        conn =
+          if String.starts_with?(path, "/public/"),
+            do: build_conn(),
+            else: %{build_conn() | host: host}
+
+        data =
+          get(conn, path, %{service_id: s.service.id, performer_id: c.anna.id})
+          |> json_response(200)
+          |> Map.fetch!("data")
+
+        assert data["version"] == version
+        assert data["preselection"]["performer_id"] == c.anna.id
+        assert data["content"]["booking_page"] == true == (version != old)
+        assert get(conn, path, %{branch_id: 999_999}).status in [400, 404, 422]
+
+        assert get(conn, path, %{mode: "inline", embed_origin: "https://denied.example.test"}).status in [
+                 403,
+                 404
+               ]
+      end
+    end
+
+    check.(old)
+
+    assert {:ok, %{version: next}} =
+             Publication.switch_booking_page(actor, org, id, plan.fingerprint)
+
+    assert {:ok, %{version: ^next}} =
+             Publication.switch_booking_page(actor, org, id, plan.fingerprint)
+
+    assert {:ok, %{versions: [_, _]}} = Publication.versions(actor, org, id)
+    check.(next)
+    attrs = %{"type" => "classic", "name" => "New", "slug" => "new"}
+    assert {:error, _} = Publication.create_form(s.owner.id, org, attrs)
+    assert %{"data" => [visit]} = book(c, hd(options(c)), "after-switch") |> json_response(200)
+    second = account("Second owner")
+    grant(s.operator, s.org, second, :owner)
+    {:ok, _} = Identity.revoke_member(s.owner.id, org, second.id)
+    added = shift(s, c.anna, %{weekday: nil, day: Date.add(s.day, 2)})
+    assert {:error, {:stale, ^next}} = Publication.rollback(actor, org, id, old, old)
+    assert {:ok, %{version: ^old}} = Publication.rollback(actor, org, id, old, next)
+    check.(old)
+    assert {:error, :forbidden} = Publication.preview(second.id, org, id)
+    assert Repo.get!(Booking, visit).status == :confirmed
+    assert Repo.get!(added.__struct__, added.id).id == added.id
+    assert {:ok, _} = Publication.create_form(s.owner.id, org, attrs)
   end
 
   test "published staff photos are exposed only for offerings in the selected branch", c do

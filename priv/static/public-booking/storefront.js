@@ -55,7 +55,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, navig
   let name = master?.name || theme.name?.trim() || branch.name;
   const mounts = [];
   const refresh = new Map();
-  const cover = document.querySelector(".booking-studio .booking-photo-cover img");
+  const cover = document.querySelector(".booking-studio .booking-photo-cover img") || document.querySelector(".booking-photo-band img");
   const logo = document.querySelector(".booking-brand .booking-logo");
   const portrait = master?.photo_available ? staffPhoto(master.id, "store-portrait") :
     logo && !logo.hidden && logo.cloneNode();
