@@ -190,6 +190,14 @@ function clockMinutes(time) {
 
 export const journalCalendar = {
   mounted() {
+    try {
+      this.mountCalendar();
+    } catch (error) {
+      this.failCalendar(error);
+    }
+  },
+
+  mountCalendar() {
     this.interactions = new AbortController();
     this.gridResize = new ResizeObserver(() => this.fitTimeGrid());
     const {signal} = this.interactions;
@@ -253,13 +261,13 @@ export const journalCalendar = {
   },
 
   destroyed() {
-    this.interactions.abort();
-    this.gridResize.disconnect();
+    this.interactions?.abort();
+    this.gridResize?.disconnect();
     cancelAnimationFrame(this.fitFrame);
     cancelAnimationFrame(this.nowFrame);
-    this.slots.close();
-    this.preview.close();
-    if (this.calendar) window.EventCalendar.destroy(this.calendar);
+    this.slots?.close();
+    this.preview?.close();
+    if (this.calendar) window.EventCalendar?.destroy(this.calendar);
   },
 
   remember(id) {
@@ -413,12 +421,28 @@ export const journalCalendar = {
     return {domNodes: [card]};
   },
 
+  failCalendar(error) {
+    this.el.classList.remove("journal-calendar-ready", "work-client-ready");
+    this.el.classList.add("work-client-failed");
+    this.el.removeAttribute("data-ready");
+    if (error) console.error("Journal calendar failed", error);
+  },
+
   updateCalendar() {
-    if (!window.EventCalendar) return;
+    if (!window.EventCalendar) return this.failCalendar();
+    try {
+      this.renderCalendar();
+    } catch (error) {
+      this.failCalendar(error);
+    }
+  },
+
+  renderCalendar() {
     const signature = this.el.dataset.calendar;
     const color = this.el.dataset.color;
     const mobile = this.mobileSpaces.matches;
-    if (signature === this.signature && color === this.color && mobile === this.mobile) {
+    if (!this.el.classList.contains("work-client-failed") &&
+        signature === this.signature && color === this.color && mobile === this.mobile) {
       this.positionNow();
       this.el.setAttribute("data-ready", "");
       return;
@@ -496,9 +520,11 @@ export const journalCalendar = {
     this.data = data;
     this.preview.close();
     this.slots.close();
-    if (!this.calendar || previous.branch !== data.branch || previous.view !== data.view ||
+    if (!this.calendar || this.el.classList.contains("work-client-failed") ||
+        previous.branch !== data.branch || previous.view !== data.view ||
         previous.spacesMode !== spaces || previous.windowsMode !== data.windowsMode) {
       if (this.calendar) window.EventCalendar.destroy(this.calendar);
+      this.el.querySelector(":scope > ritmica-loading-watch")?.remove();
       this.slotHeight = spaces ? 33 : 18;
       this.calendar = window.EventCalendar.create(this.el, {
         ...selectedDates,
@@ -703,7 +729,8 @@ export const journalCalendar = {
       }
     });
     this.positionNow();
-    this.el.classList.add("journal-calendar-ready");
+    this.el.classList.remove("work-client-failed");
+    this.el.classList.add("journal-calendar-ready", "work-client-ready");
     this.el.setAttribute("data-ready", "");
   }
 };

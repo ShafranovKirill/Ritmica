@@ -8456,3 +8456,6 @@ msgstr "To assign a staff member, add them to the location's team."
 
 msgid "Это время недоступно. Проверьте часы локации и пересечения."
 msgstr "This time is unavailable. Check location hours and overlapping bookings."
+
+msgid "Календарь не загрузился. Обновите страницу для повторной попытки."
+msgstr "The calendar failed to load. Reload the page to try again."

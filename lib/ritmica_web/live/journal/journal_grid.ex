@@ -183,7 +183,7 @@ defmodule RitmicaWeb.JournalGrid do
       id="journal-calendar"
       phx-hook="JournalCalendar"
       phx-update="ignore"
-      class="work-card journal-calendar"
+      class="work-card journal-calendar work-client-region"
       data-now={@calendar_data.now}
       data-calendar={
         encode_calendar(
@@ -199,7 +199,13 @@ defmodule RitmicaWeb.JournalGrid do
       data-color={@color}
       aria-label={gettext("Календарь визитов")}
     >
+      <ritmica-loading-watch>
+        <RitmicaWeb.Loading.skeleton type={if @view == "list", do: :table, else: :calendar} />
+      </ritmica-loading-watch>
     </SaladUI.Card.card>
+    <p class="work-client-fallback-message work-hint" role="status">
+      {gettext("Календарь не загрузился. Обновите страницу для повторной попытки.")}
+    </p>
     """
   end
 

@@ -14,6 +14,71 @@ try {
   await page.locator("button[value=skip]").click();
   await page.waitForURL("**/panel/companies/**");
 
+  // Loading must preserve the layout and never expose the fallback before the calendar is ready.
+  const loadingProbe = await browser.newPage({ baseURL: "http://localhost:4000" });
+  await loadingProbe.context().addCookies(await page.context().cookies());
+  const journalPath = process.env.LOCATION + process.env.GROUP_PATH.split("&record=")[0];
+  const fallback = loadingProbe.locator(".work-journal-results[data-has-rows]");
+  const calendar = loadingProbe.locator("#journal-calendar");
+  const skeleton = calendar.locator(".work-skeleton-shapes");
+  let releaseModule;
+  const moduleHeld = new Promise(resolve => { releaseModule = resolve; });
+  const workplaceModule = "**/work-assets/workplace.js";
+  await loadingProbe.route(workplaceModule, async route => {
+    await moduleHeld;
+    await route.continue();
+  });
+  await loadingProbe.goto("http://localhost:4000" + journalPath, {waitUntil: "commit"});
+  await skeleton.waitFor();
+  assert.equal(await fallback.count(), 1);
+  assert.equal(await fallback.isVisible(), false);
+  assert.equal(await calendar.getAttribute("aria-busy"), "true");
+  const pendingBounds = await calendar.boundingBox();
+  releaseModule();
+  await loadingProbe.locator("#journal-calendar.work-client-ready").waitFor();
+  assert.equal(await skeleton.count(), 0);
+  assert.equal(await fallback.isVisible(), false);
+  const readyBounds = await calendar.boundingBox();
+  assert(Math.abs(pendingBounds.height - readyBounds.height) < 4);
+  await loadingProbe.unroute(workplaceModule);
+
+  // A superseded LiveView navigation may never emit its stop event.
+  const progress = loadingProbe.locator("#work-navigation-loading");
+  await loadingProbe.evaluate(() => {
+    const start = detail => dispatchEvent(new CustomEvent("phx:page-loading-start", {detail}));
+    start({kind: "redirect"});
+    window.loadingProbeNavigation = {kind: "redirect"};
+    start(window.loadingProbeNavigation);
+  });
+  await progress.waitFor();
+  await loadingProbe.evaluate(() => {
+    dispatchEvent(new CustomEvent("phx:page-loading-stop", {detail: window.loadingProbeNavigation}));
+  });
+  await progress.waitFor({state: "hidden"});
+
+  const calendarScript = "**/work-assets/vendor/event-calendar/event-calendar.min.js";
+  await loadingProbe.route(calendarScript, route => route.abort());
+  await loadingProbe.reload();
+  await fallback.waitFor();
+  assert.equal(await calendar.isVisible(), false);
+  assert.equal(await loadingProbe.locator(".work-client-fallback-message").isVisible(), true);
+  await loadingProbe.unroute(calendarScript);
+
+  // If the entire LiveView module fails, the independent watchdog still restores the server list.
+  await loadingProbe.route(workplaceModule, route => route.abort());
+  await loadingProbe.reload();
+  await fallback.waitFor({timeout: 12000});
+  assert.equal(await calendar.isVisible(), false);
+  await loadingProbe.close();
+
+  const noScript = await browser.newContext({javaScriptEnabled: false});
+  await noScript.addCookies(await page.context().cookies());
+  const noScriptPage = await noScript.newPage();
+  await noScriptPage.goto("http://localhost:4000" + journalPath);
+  assert.equal(await noScriptPage.locator(".work-journal-results[data-has-rows]").isVisible(), true);
+  assert.equal(await noScriptPage.locator("#journal-calendar").isVisible(), false);
+  await noScript.close();
+
   const admin = await browser.newPage({ baseURL: "http://localhost:4000" });
   await admin.context().addCookies([{
     url: "http://localhost:4000", name: "_ritmica_work", value: process.env.OPERATOR_COOKIE
