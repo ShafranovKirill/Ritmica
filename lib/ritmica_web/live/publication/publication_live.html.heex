@@ -550,7 +550,7 @@
                   <small class="work-hint" id="booking-logo-hint">{gettext("Квадратный PNG, JPEG или WebP, от 128 × 128 px, до 4 МиБ")}</small>
                 </SaladUI.Label.label>
                 <p :if={@logo_error} class="admin-error" role="alert">{@logo_error}</p>
-                <p :if={match?({:booking_media, _, "logo"}, @media_task)} role="status">{gettext("Обработка логотипа…")}</p>
+                <RitmicaWeb.Loading.skeleton :if={match?({:booking_media, _, "logo"}, @media_task)} type={:cards} visible_label label={gettext("Обработка логотипа…")} />
                 <div :for={entry <- @uploads.logo.entries} class="admin-actions">
                   <progress value={entry.progress} max="100">{entry.progress}%</progress>
                   <span :for={error <- upload_errors(@uploads.logo, entry)} class="admin-error">

@@ -5,6 +5,37 @@ defmodule RitmicaWeb.EditorFieldsTest do
 
   alias RitmicaWeb.{PhotoGallery, RichDescription, WeeklyHours}
 
+  import Phoenix.Component, only: [sigil_H: 2]
+
+  test "loading presets share accessible status and decorative shapes" do
+    for type <- [:calendar, :table, :cards, :form, :dashboard, :list] do
+      html = render_component(&RitmicaWeb.Loading.skeleton/1, type: type, label: "Загрузка")
+      assert html =~ "work-skeleton-#{type}"
+      assert html =~ ~s(role="status")
+      assert html =~ ~s(aria-hidden="true")
+      assert html =~ "Загрузка"
+    end
+  end
+
+  test "shared table keeps ready data and renders a skeleton only while loading" do
+    ready = render_component(&table_loading_fixture/1, loading: false)
+    loading = render_component(&table_loading_fixture/1, loading: true)
+
+    assert ready =~ "Данные таблицы"
+    refute ready =~ "work-skeleton-table"
+    assert loading =~ "work-skeleton-table"
+    assert loading =~ ~s(aria-busy="true")
+    refute loading =~ "Данные таблицы"
+  end
+
+  defp table_loading_fixture(assigns) do
+    ~H"""
+    <RitmicaWeb.DataTable.table loading={@loading}>
+      <tbody><tr><td>Данные таблицы</td></tr></tbody>
+    </RitmicaWeb.DataTable.table>
+    """
+  end
+
   test "search shares its icon, accessible error and configurable debounce across pickers" do
     html =
       render_component(&RitmicaWeb.AdminFields.field/1,

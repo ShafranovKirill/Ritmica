@@ -107,6 +107,13 @@ defmodule Ritmica.JournalLiveTest do
     for mode <- ["day", "week"] do
       html = render_patch(view, path <> "&view=#{mode}")
       assert has_element?(view, "#work-journal[data-journal-scroll] #journal-calendar")
+
+      assert has_element?(
+               view,
+               "#journal-calendar.work-client-region ritmica-loading-watch .work-skeleton-calendar[role=status]"
+             )
+
+      assert has_element?(view, ".work-journal-results[data-has-rows]")
       refute has_element?(view, "#schedule-summary")
 
       [calendar] =

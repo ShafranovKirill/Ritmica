@@ -3,18 +3,6 @@ defmodule RitmicaWeb.WorkplaceControls do
   @moduledoc "Shared form controls for the administrative workplaces."
   use Phoenix.Component
 
-  attr(:class, :string, default: "work-loading")
-  attr(:label, :string, default: nil)
-
-  def loading(assigns) do
-    ~H"""
-    <div class={["work-loading-region", @class]} role="status">
-      <span class="work-sr-only">{@label || gettext("Загрузка данных")}</span>
-      <span class="work-spinner" aria-hidden="true"></span>
-    </div>
-    """
-  end
-
   attr(:id, :string, default: nil)
   slot(:inner_block, required: true)
 

@@ -55,29 +55,28 @@ if (csrf) {
   window.addEventListener("offline", setBrowserConnection);
   setBrowserConnection();
 
-  const pageLoads = new Set();
-  function centerPageSpinner() {
-    const region = document.querySelector(".work-loading");
-    if (!region) return;
-    const bounds = region.parentElement.getBoundingClientRect();
-    const top = Math.max(0, bounds.top);
-    const bottom = Math.min(innerHeight, bounds.bottom);
-    region.style.setProperty("--loading-center", ((top + bottom) / 2 - bounds.top) + "px");
+  let activeNavigation;
+  const navigationLoading = document.getElementById("work-navigation-loading");
+  let navigationTimer;
+  function clearNavigationLoading() {
+    clearTimeout(navigationTimer);
+    activeNavigation = null;
+    if (navigationLoading) navigationLoading.hidden = true;
   }
   window.addEventListener("phx:page-loading-start", ({detail}) => {
     if (!["initial", "patch", "redirect"].includes(detail.kind)) return;
-    pageLoads.add(detail);
-    document.documentElement.classList.add("work-page-loading");
-    centerPageSpinner();
-    window.addEventListener("resize", centerPageSpinner);
-    window.addEventListener("scroll", centerPageSpinner, true);
+    activeNavigation = detail;
+    clearTimeout(navigationTimer);
+    if (navigationLoading?.hidden) {
+      navigationTimer = setTimeout(() => {
+        navigationLoading.hidden = false;
+      }, 200);
+    }
   });
   window.addEventListener("phx:page-loading-stop", ({detail}) => {
-    if (!pageLoads.delete(detail) || pageLoads.size) return;
-    document.documentElement.classList.remove("work-page-loading");
-    window.removeEventListener("resize", centerPageSpinner);
-    window.removeEventListener("scroll", centerPageSpinner, true);
+    if (detail === activeNavigation) clearNavigationLoading();
   });
+  window.addEventListener("offline", clearNavigationLoading);
   const bookingStepOrder = sortableOrder({
     rows: "[data-step]",
     handle: "[data-step-grip]",
@@ -358,6 +357,8 @@ if (csrf) {
       FilterSelect: filterSelect
     }
   });
+  socket.getSocket().onClose(clearNavigationLoading);
+  socket.getSocket().onError(clearNavigationLoading);
   socket.connect();
 }
 

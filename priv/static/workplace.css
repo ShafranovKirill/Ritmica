@@ -5,6 +5,7 @@
 @import "./workplace/theme.css";
 @import "./workplace/status-colors.css";
 @import "./workplace/base.css";
+@import "./workplace/loading.css";
 @import "./workplace/disclosure.css";
 @import "./workplace/journal-editor.css";
 @import "./workplace/journal-list.css";

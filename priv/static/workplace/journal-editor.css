@@ -10,7 +10,15 @@
 .journal-performer-tools details .work-stack { padding-top: .65rem; }
 .journal-filter { position: relative; min-height: 2.5rem; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: .5rem; }
 .journal-calendar { overflow: hidden; min-width: 0; }
-.journal-calendar-ready ~ .work-journal-results[data-has-rows] { display: none; }
+/* Keep the server-rendered list available without scripts or after a calendar failure. */
+.journal-calendar.work-client-region:not(.work-client-ready) { display:none; }
+html.work-client-loading .journal-calendar.work-client-region:not(.work-client-ready,.work-client-failed) { display:block; }
+html.work-client-loading .journal-calendar.work-client-region:not(.work-client-failed) ~ .work-journal-results[data-has-rows],
+.journal-calendar-ready ~ .work-journal-results[data-has-rows] { display:none; }
+.journal-calendar.work-client-region:not(.work-client-ready) > ritmica-loading-watch,
+.journal-calendar.work-client-region:not(.work-client-ready) .work-skeleton { display:block; height:100%; min-height:12rem; }
+.work-client-fallback-message { display:none; }
+.journal-calendar.work-client-failed + .work-client-fallback-message { display:block; }
 .journal-calendar .ec {
   --ec-bg-color: var(--surface);
   --ec-day-bg-color: var(--surface);

@@ -36,7 +36,6 @@
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack finance-main">
-        <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте локацию.")}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>

@@ -3,16 +3,18 @@ defmodule RitmicaWeb.DataTable do
   use Phoenix.Component
 
   attr(:class, :string, default: "")
+  attr(:loading, :boolean, default: false)
+  attr(:loading_label, :string, default: nil)
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
   def table(assigns) do
     ~H"""
-    <div class="data-table-scroll" tabindex="0">
+    <RitmicaWeb.Loading.region class="data-table-scroll" tabindex="0" type={:table} loading={@loading} label={@loading_label}>
       <SaladUI.Table.table class={"data-table " <> @class} {@rest}>
         {render_slot(@inner_block)}
       </SaladUI.Table.table>
-    </div>
+    </RitmicaWeb.Loading.region>
     """
   end
 

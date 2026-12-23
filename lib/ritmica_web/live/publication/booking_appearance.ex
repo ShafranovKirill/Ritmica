@@ -17,7 +17,7 @@ defmodule RitmicaWeb.BookingAppearance do
     ~H"""
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Фон и обложка")}</h2>
-      <p :if={@processing} role="status">{gettext("Обработка фотографии…")}</p>
+      <RitmicaWeb.Loading.skeleton :if={@processing} type={:cards} visible_label label={gettext("Обработка фотографии…")} />
       <div class="publication-images">
         <div :for={{kind, title} <- [{:background, gettext("Фотофон страницы")}, {:cover, gettext("Обложка в шапке")}]} class="admin-stack">
           <% name = Atom.to_string(kind) %>

@@ -13,7 +13,6 @@
 
       <main class="work-main admin-main admin-stack finance-main">
         <RitmicaWeb.BranchSettingsNavigation.tabs :if={@data} org={@data.org} branch_id={@data.branch && @data.branch.id} current={:stores} />
-        <RitmicaWeb.WorkplaceControls.loading />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">

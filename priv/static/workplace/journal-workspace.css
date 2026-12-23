@@ -10,15 +10,17 @@
   #workplace:has(#work-journal):has(> .schedule-record-drawer:modal)::after { opacity:1; }
 }
 #work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 52px - var(--journal-inset)); }
-#work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])):not(:has(> .journal-calendar:not(.journal-calendar-ready))) {
+#work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])),
+html.work-client-loading #work-journal[data-journal-scroll]:has(> .journal-calendar:not(.work-client-failed)) {
   display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--workspace-inset);
 }
 #work-journal[data-journal-scroll] > :not(.journal-calendar,.work-journal-results) { flex-shrink:0; }
-#work-journal[data-journal-scroll] > .journal-calendar-ready {
+#work-journal[data-journal-scroll] > .journal-calendar-ready,
+html.work-client-loading #work-journal[data-journal-scroll] > .journal-calendar:not(.work-client-failed) {
   --journal-calendar-height:100%; flex:1 1 0; min-height:0;
 }
 #work-journal[data-journal-scroll] .ec-main { overscroll-behavior:contain; }
-#work-journal[data-journal-scroll]:not(:has(> .journal-calendar)) > .work-journal-results[data-has-rows] {
+#work-journal[data-journal-scroll] > .work-journal-results[data-has-rows] {
   flex:1 1 0; min-height:0; overflow:auto; overscroll-behavior:contain;
 }
 #work-journal[data-journal-scroll] > .journal-own-availability {
