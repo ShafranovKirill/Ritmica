@@ -11,6 +11,15 @@ defmodule Ritmica.Organizations.Directory do
   def new_branch(attrs, fields), do: Branch.changeset(struct!(Branch, fields), attrs)
   def company!(id), do: Repo.get!(Organization, id)
 
+  def booking_company!(id),
+    do:
+      Repo.get!(
+        from(o in Organization,
+          select_merge: %{translations: o.translations, booking_english: o.booking_english}
+        ),
+        id
+      )
+
   def default_branch!(org, opts),
     do: Repo.get_by!(Branch, [organization_id: org, default: true], opts)
 
@@ -35,7 +44,17 @@ defmodule Ritmica.Organizations.Directory do
     do:
       from(o in Organization,
         select:
-          map(o, [:id, :name, :slug, :mode, :role_policies, :catalog_public, :enabled_blocks])
+          map(o, [
+            :id,
+            :name,
+            :booking_english,
+            :translations,
+            :slug,
+            :mode,
+            :role_policies,
+            :catalog_public,
+            :enabled_blocks
+          ])
       )
 
   def scoped_branches(member), do: Access.restrict_branches(Branch, member)
@@ -44,6 +63,40 @@ defmodule Ritmica.Organizations.Directory do
 
   def branch_directory,
     do: from(b in Branch, select: map(b, [:id, :name, :organization_id, :time_zone]))
+
+  def booking_location(org, id, lock?) do
+    query =
+      from(b in Branch,
+        where: b.organization_id == ^org and b.id == ^id,
+        join: o in Organization,
+        prefix: "public",
+        on: o.id == b.organization_id,
+        select: %{
+          id: b.id,
+          name: b.name,
+          translations: b.translations,
+          phone: b.phone,
+          address: b.address,
+          booking_visible: b.booking_visible,
+          company: map(o, [:id, :slug, :name, :catalog_public])
+        }
+      )
+
+    Repo.one!(
+      if lock?,
+        do: from([b, _] in query, lock: fragment("FOR NO KEY UPDATE OF ?", b)),
+        else: query
+    )
+  end
+
+  def set_booking_visibility(org, id, visible) do
+    {1, _} =
+      Repo.update_all(from(b in Branch, where: b.organization_id == ^org and b.id == ^id),
+        set: [booking_visible: visible, updated_at: DateTime.utc_now()]
+      )
+
+    :ok
+  end
 
   def bookable_branches, do: Branch.visible_for_booking(Branch)
   def branch(id), do: Repo.get(Branch, id)
@@ -128,6 +181,18 @@ defmodule Ritmica.Organizations.Directory do
   end
 
   # Called inside the resolved organization's scope, with IDs from permitted offers only.
+  def booking_card(org, branch) do
+    Repo.one(
+      from(b in Branch,
+        left_join: profile in "organization_profiles",
+        prefix: "public",
+        on: profile.organization_id == b.organization_id,
+        where: b.id == ^branch and b.organization_id == ^org,
+        select: %{phone: b.phone, logo: coalesce(b.logo_data, profile.logo_url)}
+      )
+    )
+  end
+
   def public_works(org, branch, key, allowed) do
     photos =
       Repo.one(
@@ -154,6 +219,7 @@ defmodule Ritmica.Organizations.Directory do
         id: b.id,
         organization_id: b.organization_id,
         name: b.name,
+        translations: b.translations,
         time_zone: b.time_zone,
         address: b.address,
         booking_horizon_days: b.booking_horizon_days,

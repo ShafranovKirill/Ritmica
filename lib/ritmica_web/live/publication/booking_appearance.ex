@@ -103,7 +103,7 @@ defmodule RitmicaWeb.BookingAppearance do
 
   attr(:role, :atom, required: true)
   attr(:org, :integer, required: true)
-  attr(:form, :integer, required: true)
+  attr(:form, :any, required: true)
   attr(:name, :string, required: true)
   attr(:revision, :integer, default: nil)
   attr(:saved_at, :any, default: nil)

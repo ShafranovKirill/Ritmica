@@ -140,6 +140,7 @@ defmodule RitmicaWeb.StaffProfileLive do
                   actor: actor,
                   org: org_id,
                   token: socket.assigns.work_token,
+                  booking_english: org.booking_english,
                   scope: "card",
                   section: "team",
                   action: :network_team

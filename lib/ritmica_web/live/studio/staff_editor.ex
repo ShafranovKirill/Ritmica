@@ -43,7 +43,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       values = %{
         "name" => input.name,
         "position" => person && person.position,
+        "specialization" => person && person.specialization,
         "schedule_color" => person && person.schedule_color,
+        "booking_visible" => is_nil(person) or person.booking_visible,
         "public_description" => person && person.public_description,
         "role" => if(role, do: to_string(Permissions.profile(role)), else: "none"),
         "access_method" => "invite",
@@ -232,11 +234,13 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       assigned = if person, do: a.data.assignments[person.id] || [], else: []
 
       updated =
-        Map.merge(values, %{
+        Map.merge(Map.delete(values, "translations"), %{
           "profile_id" => target,
           "name" => if(person, do: person.name, else: a.name),
           "position" => person && person.position,
+          "specialization" => person && person.specialization,
           "schedule_color" => person && person.schedule_color,
+          "booking_visible" => is_nil(person) or person.booking_visible,
           "public_description" => person && person.public_description,
           "branch_ids" => Enum.map(assigned, &to_string/1)
         })
@@ -267,7 +271,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       socket.assigns.values,
       Map.take(
         params,
-        ~w(name position schedule_color public_description role access_method email scope branch_ids grant_ids profile_id)
+        ~w(name position specialization translations schedule_color booking_visible public_description role access_method email scope branch_ids grant_ids profile_id)
       )
     )
   end
@@ -365,12 +369,22 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       <p :if={@errors["photo"] || @errors["photo_data"]} role="alert" class="admin-error">{gettext("Не удалось сохранить фотографию. Проверьте загрузку и попробуйте снова.")}</p>
       <div class="staff-editor-fields">
         <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="name" label={gettext("Имя сотрудника")}  />
         <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="position" label={gettext("Должность")}  />
+        <.field name="specialization" label={gettext("Специализация")} value={@values["specialization"]} maxlength="160" error={@errors["specialization"]}/>
+        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="specialization" label={gettext("Специализация")}  />
       </div>
       <AdminFields.schedule_palette id={@id <> "-color"} value={@values["schedule_color"]} sample={@values["name"]} error={@errors["schedule_color"]} />
+    <SaladUI.Label.label class="service-toggle" :if={:online_booking in @data.org.enabled_blocks}>
+      <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
+        checked={@values["booking_visible"] in [true, "true"]} />
+      {gettext("Онлайн-запись во всех локациях компании")}
+    </SaladUI.Label.label>
       <RitmicaWeb.RichDescription.editor id={@id <> "-description-" <> to_string(@person && @person.id)}
         name="public_description" label={gettext("Описание для онлайн-записи")}
         value={@values["public_description"]} error={@errors["public_description"]} />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="public_description" label={gettext("Описание для онлайн-записи")} rich />
       <.branches name="branch_ids" label={gettext("Локации")} branches={@data.branches} selected={@values["branch_ids"]}/>
       <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
         options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>

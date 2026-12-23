@@ -15,6 +15,25 @@ defmodule RitmicaWeb.PublicationNavigation do
   def release_path(org, branch, form),
     do: with_query("/panel/companies/#{org}/online-booking/release", branch, %{form: form})
 
+  def resolve(actor, org, branches, params) do
+    case params do
+      %{"branch" => raw} ->
+        {:ok, RitmicaWeb.AdminFields.id(raw)}
+
+      %{"form" => raw} ->
+        case Ritmica.Publication.location_for_form(actor, org, RitmicaWeb.AdminFields.id(raw)) do
+          {:error, :choose_location} -> choose(branches)
+          result -> result
+        end
+
+      _ ->
+        choose(branches)
+    end
+  end
+
+  defp choose([branch]), do: {:ok, branch.id}
+  defp choose(_), do: {:error, :choose_location}
+
   def workspace_branch(branches, branch_id, page) do
     case {branch_id, page && page.content["branch_ids"]} do
       {nil, [only]} -> Enum.find(branches, &(&1.id == only))

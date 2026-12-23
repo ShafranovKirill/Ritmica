@@ -1,4 +1,9 @@
 window.ritmicaBookingEnglish = {
+  "Нажимая „Записаться“, вы подтверждаете указанные данные и условия записи": "By clicking “Book now”, you confirm the details you entered and the booking terms",
+  "Нажимая „Перейти к оплате“, вы подтверждаете указанные данные и условия записи": "By clicking “Pay now”, you confirm the details you entered and the booking terms",
+  "Оплата": "Payment",
+  "Онлайн": "Online",
+  "На месте": "In person",
   "Без предпочтений": "No preference",
   "Любой зал": "Any hall",
   "Любое место": "Any place",

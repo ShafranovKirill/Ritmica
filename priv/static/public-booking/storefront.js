@@ -23,17 +23,27 @@ export function conditions({prices, min_minutes: min, max_minutes: max}, locale,
   return amounts.join(" / ") + " · " + (min === max ? min : min + "–" + max) + t(" мин");
 }
 
-export function viewer(works, index, trigger, t, label = "Примеры работ") {
+export function viewer(works, index, trigger, t, label = "Примеры работ", booking) {
   const title = node("h2", {id: "work-title", "aria-live": "polite"});
   const photo = image(works[index].data);
   const close = action(t("Закрыть"), () => dialog.close(), {autofocus: true});
+  const details = node("div", {"aria-live": "polite"});
   const move = delta => {
     index = (index + delta + works.length) % works.length;
     title.textContent = t(label) + " " + (index + 1) + " / " + works.length;
     photo.src = works[index].data;
+    const item = works[index].service;
+    if (item && booking) {
+      details.replaceChildren(node("strong", {}, [item.name]),
+        node("p", {}, [conditions(item.conditions, booking.locale, t)]),
+        action(t("Записаться"), () => {
+          dialog.close();
+          booking.select(item);
+        }, {class: "booking-button booking-primary"}));
+    } else details.replaceChildren();
   };
   const dialog = node("dialog", {class: "booking-dialog store-viewer", "aria-labelledby": title.id}, [
-    node("div", {class: "booking-dialog-heading"}, [title, close]), photo,
+    node("div", {class: "booking-dialog-heading"}, [title, close]), photo, details,
     works.length > 1 && node("div", {class: "booking-actions"}, [
       action(t("Назад"), () => move(-1)), action(t("Вперёд"), () => move(1))
     ])
@@ -56,7 +66,10 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   const mounts = [];
   const refresh = new Map();
   const cover = document.querySelector(".booking-studio .booking-photo-cover img") || document.querySelector(".booking-photo-band img");
-  const logo = document.querySelector(".booking-brand .booking-logo");
+  if (data.card?.phone?.startsWith("tel:")) {
+    phone = {href: data.card.phone, textContent: data.card.phone.slice(4)};
+  }
+  const logo = data.card?.logo ? image(data.card.logo) : document.querySelector(".booking-brand .booking-logo");
   const portrait = master?.photo_available ? staffPhoto(master.id, "store-portrait") :
     logo && !logo.hidden && logo.cloneNode();
   const description = plain(data.master_description || branch.description || theme.description);
@@ -175,8 +188,8 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       item.conditions && conditions(item.conditions, locale, t)])
   ], () => open("profile", service, item), () => service ? book(service, item) : choose(item.id));
   const photos = works.map((work, index) =>
-    action(image(work.thumb || work.data), event => viewWork(work, event.currentTarget),
-      {class: "booking-button store-card store-details", "aria-label": examples + " " + (index + 1)}));
+    action([image(work.thumb || work.data), work.service?.name], event => viewWork(work, event.currentTarget),
+      {class: "booking-button store-card store-details", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
   const workRail = () => rail("works", examples, works.length, photos);
   const serviceRail = () => rail("services", services, catalog.total, catalog.items.map(serviceCard));
   let elements;

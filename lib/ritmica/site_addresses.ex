@@ -149,6 +149,31 @@ defmodule Ritmica.SiteAddresses do
   defdelegate verify(actor, org, id), to: Address
   defdelegate set_primary(actor, org, id, expected \\ :any), to: Address
 
+  def location_link(org, branch) do
+    address =
+      Address.permanent(org) ||
+        Repo.get_by(Address, organization_id: org, primary: true, kind: :subdomain)
+
+    path = branch_path(org, branch)
+
+    cond do
+      is_nil(address) ->
+        {:error, :missing_address}
+
+      not Address.ready?(address) ->
+        {:error, :address_not_ready}
+
+      is_nil(path) ->
+        {:error, :missing_path}
+
+      Application.get_env(:ritmica, :local_site_addresses, false) ->
+        {:ok, "http://#{address.host}:4000/#{path}"}
+
+      true ->
+        {:ok, "https://#{address.host}/#{path}"}
+    end
+  end
+
   def ready_url(org) do
     case Repo.get_by(Address, organization_id: org, primary: true) do
       address ->
@@ -201,6 +226,27 @@ defmodule Ritmica.SiteAddresses do
   end
 
   @doc false
+  def publish_branch_path(org, id) do
+    lock_branch_paths(org)
+
+    {1, _} =
+      Repo.update_all(
+        from(p in "organization_branch_paths",
+          prefix: "platform",
+          where: p.organization_id == ^org and p.branch_id == ^id,
+          update: [
+            set: [
+              currently_published: true,
+              first_published_at: fragment("COALESCE(?, now())", p.first_published_at)
+            ]
+          ]
+        ),
+        []
+      )
+
+    :ok
+  end
+
   def ensure_branch_path(organization_id, branch_id, branch_name) do
     prefix = Repo.organization_prefix()
 

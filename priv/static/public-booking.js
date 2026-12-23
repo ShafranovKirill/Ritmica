@@ -56,7 +56,16 @@ import {connectParent} from "./public-booking/parent.js";
     });
   }
 
-  document.querySelector("[data-preview-reset]")?.addEventListener("click", () => location.reload());
+  document.querySelector("[data-preview-reset]")?.addEventListener("click", () => {
+    if (preview?.editor) {
+      const url = new URL(location.href);
+      for (const key of ["view","service_id","performer_id","terms","category_id","q","branch_id","date","starts_at"]) {
+        url.searchParams.delete(key);
+      }
+      window.history.replaceState(null, "", url);
+    }
+    location.reload();
+  });
   for (const image of document.querySelectorAll(".booking-photo img, .booking-logo")) {
     image.addEventListener("error", () => { image.hidden = true; });
     if (image.complete && !image.naturalWidth) image.hidden = true;
@@ -80,7 +89,8 @@ import {connectParent} from "./public-booking/parent.js";
   const scenario = content.paths[0];
   const bookingPage = content.booking_page || languageURL.searchParams.get("booking") === "1";
   const groups = !content.booking_page && config.groups && content.paths.includes("group_schedule");
-  const tokenKey = "ritmica-booking:" + catalog.slug + (config.url?.includes("/f/") ? ":" + config.form_id : "");
+  const guestOnly = content.guest_only === true;
+  const tokenKey = "ritmica-booking:" + catalog.slug + (guestOnly || config.url?.includes("/f/") ? ":" + config.form_id : "");
   const paymentKey = tokenKey + ":payment";
   const historyKey = tokenKey + ":history-login";
   const historyRequested = !preview && new URLSearchParams(location.search).get("history") === "1";
@@ -116,7 +126,7 @@ import {connectParent} from "./public-booking/parent.js";
     set(key, value) { if (preview) return; try { sessionStorage.setItem(key, value); } catch { /* optional */ } },
     remove(key) { if (preview) return; try { sessionStorage.removeItem(key); } catch { /* optional */ } }
   };
-  let token = window.top === window ? storage.get(tokenKey) : null;
+  let token = !guestOnly && window.top === window ? storage.get(tokenKey) : null;
   let identity = null;
   let emailVerified = false;
   let emailAttempt = null;
@@ -544,7 +554,11 @@ import {connectParent} from "./public-booking/parent.js";
         node("strong", {}, [money(selectionTotal(), trialPrice() == null ? selected[0].currency : "RUB"),
           selectionTotal(true) > selectionTotal() && "–" + money(selectionTotal(true), selected[0].currency)])
       ]),
-      primary
+      primary,
+      guestOnly && primary && node("small", {class: "booking-muted"}, [
+        paymentPolicy() ? t("Нажимая „Перейти к оплате“, вы подтверждаете указанные данные и условия записи")
+          : t("Нажимая „Записаться“, вы подтверждаете указанные данные и условия записи")
+      ])
     ]);
   }
 
@@ -991,7 +1005,7 @@ import {connectParent} from "./public-booking/parent.js";
     const loadDescription = async () => {
       description.textContent = "";
       try {
-        const data = await api("/catalog?" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
+        const data = await api("/catalog?lang=" + locale + "&" + new URLSearchParams({detail: type, id, branch_id: branch.id}));
         if (data.description_html) description.innerHTML = data.description_html;
         else if (data.public_description) description.append(node("p", {}, [data.public_description]));
         if (type === "performer" && data.photo_available) {
@@ -1529,7 +1543,7 @@ import {connectParent} from "./public-booking/parent.js";
       node("div", {class: "booking-summary"}, [
         summaryRow(groupMode ? "Занятие" : "Услуга", serviceName(service, first.service_name || service?.name),
           edit("service", () => classicServices(contacts)), "Изменить услугу"),
-        summaryRow("Специалист", first.performer_name || performerName(first),
+        summaryRow("Специалист", lookup("performer", first.performer_id)?.name || first.performer_name || performerName(first),
           edit("performer", () => classicPerformers(contacts, true)), "Изменить специалиста"),
         summaryRow("Когда и где", [
           single && node("div", {}, [dateTime(first)]),
@@ -1568,11 +1582,12 @@ import {connectParent} from "./public-booking/parent.js";
     const rows = visits.map(visit => {
       const [min, max] = totals.get(visit.currency) || [0, 0];
       totals.set(visit.currency, [min + visit.price_minor, max + (visit.price_ceiling_minor == null ? visit.price_minor : visit.price_ceiling_minor * visit.seats)]);
-      const address = [visit.branch_name, pinnedBranch ? pinnedBranch.address : visit.branch_address].filter((value, i, all) =>
+      const location = pinnedBranch || lookup("branch", visit.branch_id);
+      const address = [location?.name || visit.branch_name, location ? location.address : visit.branch_address].filter((value, i, all) =>
         value && all.indexOf(value) === i).join(" ");
       return node("div", {class: "booking-summary"}, [
-        summaryRow(visit.session_id ? "Занятие" : "Услуга", serviceName(visit, visit.service_name)),
-        summaryRow("Специалист", visit.performer_name),
+        summaryRow(visit.session_id ? "Занятие" : "Услуга", serviceName(lookup("service", visit.service_id) || visit, visit.service_name)),
+        summaryRow("Специалист", lookup("performer", visit.performer_id)?.name || visit.performer_name),
         summaryRow("Когда и где", [
           node("div", {}, [visitTime(visit.starts_at, visit.time_zone), "–", clock(visit.ends_at, visit.time_zone)]),
           node("div", {}, [address]),
@@ -1905,6 +1920,13 @@ import {connectParent} from "./public-booking/parent.js";
     return Object.fromEntries(keys.filter(key => query.has(key)).map(key => [key, query.get(key)]));
   }
 
+  function bookingKey() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    // Local HTTP subdomains expose getRandomValues but not randomUUID.
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
   function confirmButton(form) {
     const label = visit ? paymentPolicy() && !passId
       ? t("Перейти к оплате") + " · " + money(selectionTotal(), selected[0].currency) : t("Записаться")
@@ -1929,7 +1951,7 @@ import {connectParent} from "./public-booking/parent.js";
           payload.funnel = funnelToken;
         }
         const fingerprint = JSON.stringify(payload);
-        if (command?.fingerprint !== fingerprint) command = {fingerprint, key: crypto.randomUUID()};
+        if (command?.fingerprint !== fingerprint) command = {fingerprint, key: bookingKey()};
         try {
           button.textContent = label;
           const result = await submitBooking(payload, command.key);
@@ -2284,7 +2306,7 @@ import {connectParent} from "./public-booking/parent.js";
     if (quoted) {
       show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")));
       try {
-        offers = compactOffers(await api("/catalog?format=compact"));
+        offers = compactOffers(await api("/catalog?lang=" + locale + "&format=compact"));
         branch = lookup("branch", preset.branch_id);
         service = lookup("service", preset.service_id);
         performer = lookup("performer", preset.performer_id);
@@ -2340,7 +2362,7 @@ import {connectParent} from "./public-booking/parent.js";
         }
       });
     }
-    const openHistory = historyRequested || storage.get(historyKey) === "1";
+    const openHistory = !guestOnly && (historyRequested || storage.get(historyKey) === "1");
     storage.remove(historyKey);
     const payment = openHistory ? null : storage.get(paymentKey);
     if (payment) {

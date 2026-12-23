@@ -297,11 +297,14 @@ defmodule Ritmica.StudioWorkplaceTest do
 
   test "one service form saves online settings, group capacity and inherited staff terms" do
     s = studio("service-tabs")
+    {:ok, _} = Ritmica.Organizations.set_booking_english(s.owner.id, s.org.id, true)
+    public!(s)
     person = performer(s)
     key = "#{s.branch.id}-#{person.id}"
     conn = staff_conn(s.owner, "service-tabs@example.test")
     {:ok, view, _} = live(conn, "/panel/companies/#{s.org.id}/network/services?add_service=1")
     form_id = "#editor-service-new"
+    assert has_element?(view, "input[name='translations[en][public_name]']")
     assert has_element?(view, "dialog [role=tab]", "Расширенные настройки")
 
     options = %{
@@ -329,7 +332,9 @@ defmodule Ritmica.StudioWorkplaceTest do
         "duration_part" => "15",
         "trial_price" => "0",
         "capacity" => "8",
+        "booking_visible" => "false",
         "public_name" => "Растяжка",
+        "translations" => %{"en" => %{"public_name" => "Stretching"}},
         "receipt_name" => "Занятие",
         "public_description_html" => description,
         "reminder_interval" => "2m",
@@ -351,6 +356,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     render_submit(element(view, form_id), params)
     refute has_element?(view, "dialog")
     service = Ritmica.Repo.get_by!(Ritmica.Catalog.Service, name: params["name"])
+    assert service.translations["en"]["public_name"] == "Stretching"
 
     assert %{
              price_min_minor: 80000,
@@ -359,6 +365,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              capacity: 8,
              duration_minutes: 75,
              trial_price_minor: 0,
+             booking_visible: false,
              public_name: "Растяжка",
              public_description: "Описание",
              receipt_name: "Занятие",

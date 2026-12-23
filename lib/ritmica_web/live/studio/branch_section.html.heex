@@ -13,7 +13,7 @@
       id="editor-organization-new"
       undo_kind={:organization_name} undo_id={@data.org.id}
       context={@context}
-      save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name"]))}
+      save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name","translations"]))}
     >
       <.field
         name="name"
@@ -23,6 +23,7 @@
         maxlength="160"
         required
       />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={"company"} values={values} errors={errors} record={@data.org} field="name" label={gettext("Название компании")}  />
     </.editor>
   </div>
 </SaladUI.Card.card>

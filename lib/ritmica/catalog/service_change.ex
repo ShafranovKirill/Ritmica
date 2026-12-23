@@ -100,7 +100,11 @@ defmodule Ritmica.Catalog.ServiceChange do
       case new_category(
              actor,
              org,
-             %{"name" => params["category_name"], "format" => params["service_type"]},
+             %{
+               "name" => params["category_name"],
+               "translations" => params["category_translations"] || %{},
+               "format" => params["service_type"]
+             },
              scope
            ) do
         {:ok, category} ->
@@ -111,7 +115,10 @@ defmodule Ritmica.Catalog.ServiceChange do
            %{
              changeset
              | errors:
-                 Enum.map(changeset.errors, fn {:name, error} -> {:category_name, error} end)
+                 Enum.map(changeset.errors, fn {field, error} ->
+                   {if(field == :translations, do: :category_translations, else: :category_name),
+                    error}
+                 end)
            }}
 
         error ->

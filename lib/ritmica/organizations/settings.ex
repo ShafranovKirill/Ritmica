@@ -5,9 +5,22 @@ defmodule Ritmica.Organizations.Settings do
   alias Ritmica.{Access, Audit, Repo, OrganizationStorage}
   alias Ritmica.Organizations.{Directory, OnboardingCard, Rename, SetupSources}
 
+  def set_booking_english(actor, id, enabled) when is_boolean(enabled) do
+    Access.run_locked(actor, id, :edit_organization, "FOR NO KEY UPDATE", fn
+      %{role: :owner} ->
+        with {:ok, org} <-
+               Directory.booking_company!(id) |> change(booking_english: enabled) |> Repo.update(),
+             {:ok, _} <- Audit.record(actor, id, "organization.updated", id),
+             do: {:ok, org}
+
+      _ ->
+        {:error, :forbidden}
+    end)
+  end
+
   def update_name(actor, organization_id, attrs) do
     Access.run_locked(actor, organization_id, :edit_organization, "FOR NO KEY UPDATE", fn _ ->
-      org = Directory.company!(organization_id)
+      org = Directory.booking_company!(organization_id)
 
       with {:ok, org} <- org |> Rename.name_changeset(attrs) |> Repo.update(),
            {:ok, _} <- Audit.record(actor, organization_id, "organization.updated", org.id) do

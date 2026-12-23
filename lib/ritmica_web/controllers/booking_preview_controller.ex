@@ -83,6 +83,8 @@ defmodule RitmicaWeb.BookingPreviewController do
   def catalog(conn, params) do
     result =
       with {:ok, org, page, content, catalog} <- context(conn, params) do
+        catalog = RitmicaWeb.PublicPage.localized_catalog(catalog, content, params["lang"])
+
         if Map.has_key?(params, "view") do
           with {:ok, view} <-
                  Publication.BookingCatalog.resolve(
@@ -129,7 +131,7 @@ defmodule RitmicaWeb.BookingPreviewController do
     conn = PublicFormRequest.private_headers(conn)
 
     with {:ok, actor, org, form} <- actor_scope(conn, params),
-         {:ok, {bytes, crop}} <- Publication.cover_original(actor, org, form, asset) do
+         {:ok, {bytes, crop}} <- asset(actor, org, form, asset, "original", role(conn)) do
       conn
       |> put_resp_header("x-cover-frame", Jason.encode!(crop))
       |> put_resp_content_type("application/octet-stream", nil)
@@ -142,7 +144,7 @@ defmodule RitmicaWeb.BookingPreviewController do
   def media(conn, %{"asset" => asset, "size" => size} = params) do
     result =
       with {:ok, actor, org, form} <- actor_scope(conn, params) do
-        Ritmica.Publication.private_variant(actor, org, form, asset, size, role(conn))
+        asset(actor, org, form, asset, size, role(conn))
       end
 
     send_media(PublicFormRequest.private_headers(conn), result)
@@ -157,6 +159,15 @@ defmodule RitmicaWeb.BookingPreviewController do
 
     send_media(PublicFormRequest.private_headers(conn), result)
   end
+
+  defp asset(actor, org, "location-" <> token, id, size, :staff),
+    do: Publication.location_asset(actor, org, token, id, size)
+
+  defp asset(actor, org, form, id, "original", _),
+    do: Publication.cover_original(actor, org, form, id)
+
+  defp asset(actor, org, form, id, size, role),
+    do: Publication.private_variant(actor, org, form, id, size, role)
 
   defp context(conn, params) do
     with {:ok, actor, org, form} <- actor_scope(conn, params),
@@ -187,12 +198,17 @@ defmodule RitmicaWeb.BookingPreviewController do
     with {:ok, %{account_id: actor}} <-
            Workplace.authenticate(get_session(conn, "workplace_" <> purpose), purpose),
          {:ok, org} <- positive_id(params["org"]),
-         {:ok, form} <- positive_id(params["form"]) do
+         {:ok, form} <- preview_id(params["form"], role(conn)) do
       {:ok, actor, org, form}
     else
       _ -> {:error, :not_found}
     end
   end
+
+  defp preview_id("location-" <> token = path, :staff) when byte_size(token) == 24,
+    do: {:ok, path}
+
+  defp preview_id(value, _), do: positive_id(value)
 
   defp positive_id(value) when is_binary(value) do
     case Integer.parse(value) do

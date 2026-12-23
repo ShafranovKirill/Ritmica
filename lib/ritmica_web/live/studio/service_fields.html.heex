@@ -68,6 +68,7 @@
         value={@values["category_name"]}
         error={@errors["category_name"]}
       />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={nil} field="name" label={gettext("Название категории")} :if={cat == "new"} group="category_translations" />
     </div>
     <div class="service-field-grid service-commercial">
       <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
@@ -246,7 +247,13 @@
   >
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-online"}>{gettext("Онлайн-запись")}</h3>
     <.field name="preparation" label={gettext("Что взять с собой")} type="textarea" value={@v["preparation"]} error={@errors["preparation"]} />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={@service} field="preparation" label={gettext("Что взять с собой")} max={4000} />
     <RitmicaWeb.AdminFields.schedule_palette id={@id <> "-color"} sample={@v["name"]} value={@v["schedule_color"]} error={@errors["schedule_color"]} />
+    <SaladUI.Label.label class="service-toggle" :if={:online_booking in @data.org.enabled_blocks}>
+      <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
+        checked={@v["booking_visible"] in [true, "true"]} />
+      {gettext("Онлайн-запись во всех локациях компании")}
+    </SaladUI.Label.label>
     <% modes = @v["payment_modes"] || if(@service && @service.prepayment_required, do: ["onsite", "online"], else: ["onsite"]) %>
     <fieldset id={@id <> "-payment-modes"} tabindex="-1"><legend>{gettext("Способы оплаты")}</legend>
       <input type="hidden" name="payment_modes[]" value="" />
@@ -273,16 +280,12 @@
       value={@v["public_name"]}
       error={@errors["public_name"]}
     />
-    <.field
-      name="public_name_en"
-      label={gettext("Название для онлайн-записи на английском")}
-      value={@v["public_name_en"]}
-      error={@errors["public_name_en"]}
-    />
+<RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={@service} field="public_name" label={gettext("Название для онлайн-записи")}  />
     <RitmicaWeb.RichDescription.editor id={@id <> "-description"} name="public_description_html"
       label={gettext("Описание для онлайн-записи")}
       value={@v["public_description_html"] || @v["public_description"]}
       error={if @errors["public_description"] || @errors["public_description_html"], do: gettext("Проверьте описание услуги.")} />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={@service} field="public_description_html" label={gettext("Описание для онлайн-записи")} rich />
     <div class="service-option-block">
       <.toggle
         switch

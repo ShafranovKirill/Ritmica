@@ -4,6 +4,40 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
   @moduletag :browser
   @moduletag timeout: 90_000
+  test "location editor guards navigation and saves only the source branch" do
+    alias Ritmica.{Publication, SiteAddresses}
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+    s = studio("location-editor")
+    public!(s)
+    trainer = performer(s)
+    shift(s, trainer, %{weekday: nil, day: s.day})
+    other = add_branch(s)
+    org = s.org.id
+    {:ok, address} = SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
+    {:ok, _} = SiteAddresses.verify(s.operator.id, org, address.id)
+    {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, address.id)
+    path = "/panel/companies/#{org}/online-booking?branch=#{s.branch.id}"
+    conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "location-editor@example.test")
+
+    cookie =
+      Phoenix.ConnTest.dispatch(conn, RitmicaWeb.Endpoint, :get, path, nil).resp_cookies[
+        "_ritmica_work"
+      ].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/location_booking.mjs"],
+        stderr_to_stdout: true,
+        env: [{"COOKIE", cookie}, {"EDITOR", path}, {"OTHER", to_string(other.id)}]
+      )
+
+    assert status == 0, output
+
+    assert {:ok, %{values: %{"services" => "Курсы"}}} =
+             Publication.location_page(s.owner.id, org, s.branch.id)
+
+    assert {:ok, %{new: true}} = Publication.location_page(s.owner.id, org, other.id)
+  end
+
   test "public booking mounts once inside the bilingual modal" do
     s = studio("browser-booking")
     public!(s)
@@ -47,6 +81,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
       {:ok, _} =
         Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+          logo_data: photo,
           address: "Secret-street",
           landmarks: "Hidden-door",
           map_point: %{
@@ -57,6 +92,13 @@ defmodule Ritmica.Browser.PublicBookingTest do
           },
           works: %{"location" => if(mode == :master, do: [%{"data" => photo}], else: [])}
         })
+
+      if mode == :master do
+        {:ok, _} =
+          Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+            gallery: [%{"data" => photo}]
+          })
+      end
 
       anna = performer(s, "Анна")
       shift(s, anna, %{weekday: nil, day: s.day})
@@ -157,15 +199,17 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
       assert {:ok, draft} = Publication.preview(s.owner.id, s.org.id, page.id)
       assert draft.revision == revision + 1
-      assert draft.content["bilingual"] == (mode == :master)
+      assert Map.get(draft.content, "bilingual", false) == (mode == :pro)
       assert get_in(draft.content, ["theme", "media", "cover", "id"])
 
-      assert {:ok, %{current: current, versions: [published, original]}} =
+      assert {:ok, %{current: current, versions: [published, prior, original]}} =
                Publication.versions(s.owner.id, s.org.id, page.id)
 
-      assert current == switched
+      assert prior.id == switched
+      refute current == switched
+      refute Enum.any?(Repo.all(Booking), &(&1.branch_id == s.branch.id))
       assert published.id == current
-      assert {:ok, before} = Publication.preview_version(s.owner.id, s.org.id, current, page.id)
+      assert {:ok, before} = Publication.preview_version(s.owner.id, s.org.id, switched, page.id)
       refute get_in(before, ["theme", "media", "cover", "id"])
 
       {output, status} =
@@ -176,7 +220,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
       assert status == 0, output
       assert {:ok, _} = Publication.unpublish(s.owner.id, s.org.id, page.id, current)
 
-      assert {:ok, %{current: nil, versions: [^published, ^original]}} =
+      assert {:ok, %{current: nil, versions: [^published, ^prior, ^original]}} =
                Publication.versions(s.owner.id, s.org.id, page.id)
 
       assert {:ok, %{version: ^current}} =

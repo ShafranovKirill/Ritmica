@@ -5,7 +5,9 @@ defmodule Ritmica.Catalog.Performer do
   schema "performers" do
     field(:organization_id, :id)
     field(:account_id, :id)
+    field(:translations, :map, default: %{})
     field(:name, :string)
+    field(:booking_visible, :boolean, default: true)
     field(:public_description, :string)
     field(:schedule_color, :string, load_in_query: false)
     field(:position, :string)
@@ -24,6 +26,7 @@ defmodule Ritmica.Catalog.Performer do
       attrs,
       [
         :name,
+        :booking_visible,
         :public_description,
         :position,
         :schedule_color,
@@ -37,6 +40,12 @@ defmodule Ritmica.Catalog.Performer do
     )
     |> update_change(:name, &Ritmica.TextValidation.trim/1)
     |> validate_format(:schedule_color, ~r/\A#[0-9a-fA-F]{6}\z/)
+    |> Ritmica.BookingText.cast(attrs,
+      name: 160,
+      position: 160,
+      specialization: 160,
+      public_description: 40000
+    )
     |> validate_required(:name)
     |> validate_length(:name, max: 160)
     |> validate_length(:public_description, max: 40_000)

@@ -8,7 +8,7 @@ export const publicationForms = {
 
 export const publicationWorkbench = {
   mounted() {
-    const dirty = () => this.el.closest("[data-unsaved=true]");
+    const dirty = () => !this.el.hasAttribute("data-location-editor") && this.el.closest("[data-unsaved=true]");
     this.guard = event => {
       const link = event.target.closest("a[href]");
       if (!link || !dirty() || link.target === "_blank") return;
@@ -75,18 +75,22 @@ export const pageCover = {
   mounted() {
     this.el.addEventListener("click", async event => {
       const opener = event.target.closest("[data-cover-new],[data-cover-original]");
+      if (event.target.closest('[phx-click="remove-media"]')) this.choice = null;
       if (!opener) return;
+      const choice = this.choice = Symbol();
+      const current = () => choice === this.choice && this.el.isConnected;
       const error = this.el.querySelector("[data-gallery-error]");
       error.textContent = "";
       const edit = async (file, previous) => {
+        if (!current()) return;
         if (file.size > 10000000) {
           error.textContent = t("Выберите изображение до 10 МБ.");
           return;
         }
         const frame = await chooseFrame(this.el, file, previous, opener);
-        if (!frame || !this.el.isConnected) return;
+        if (!frame || !current()) return;
         this.pushEvent("cover-frame", {form: this.el.dataset.form, frame}, () => {
-          if (this.el.isConnected) this.upload("cover", [file]);
+          if (current()) this.upload("cover", [file]);
         });
       };
       if (opener.dataset.coverOriginal) {
@@ -97,7 +101,7 @@ export const pageCover = {
           const ext = ({137: "png", 255: "jpeg", 82: "webp"})[new Uint8Array(bytes)[0]];
           await edit(new File([bytes], "cover." + ext, {type: "image/" + ext}), JSON.parse(result.headers.get("x-cover-frame")));
         } catch {
-          error.textContent = t("Не удалось открыть оригинал. Повторите попытку.");
+          if (current()) error.textContent = t("Не удалось открыть оригинал. Повторите попытку.");
         }
       } else {
         const picker = document.createElement("input");

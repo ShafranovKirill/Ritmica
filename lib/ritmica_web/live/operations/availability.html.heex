@@ -8,7 +8,7 @@
     <% expired = Date.after?(first, entry.to_date) %>
     <% short_period = Date.diff(entry.to_date, first) < 8 %>
     <section id="wait-entry-picker" class="admin-stack">
-      <.link patch={@list_path} class="work-inline-link wait-back" replace>
+      <.link patch={@list_path} class="work-inline-link work-back-link wait-back" replace>
         <span aria-hidden="true">←</span> {gettext("К списку")}
       </.link>
       <header class="wait-client">

@@ -55,6 +55,47 @@ defmodule Ritmica.Scheduling.MasterProTest do
         do: assert(Enum.map(slots, & &1.starts_at) == expected)
   end
 
+  test "location rules stay local and the service can override its start step" do
+    s = studio("rules-two")
+    public!(s)
+    other = Ritmica.TestFixtures.add_branch(s, "Park")
+
+    for branch <- [s.branch, other] do
+      trainer = performer(s, branch.name, branch)
+      shift(s, trainer, %{}, branch)
+    end
+
+    starts = fn branch ->
+      {:ok, %{slots: slots}} =
+        Scheduling.public_availability(s.org.slug, branch.id, s.service.id, s.day)
+
+      Enum.map(slots, & &1.starts_at)
+    end
+
+    first = starts.(s.branch)
+    assert length(first) > 2
+
+    update = fn attrs ->
+      {:ok, _} = Organizations.update_branch(s.owner.id, s.org.id, other.id, attrs)
+    end
+
+    update.(%{booking_step_minutes: 60, booking_horizon_days: 0, booking_notice_minutes: 60})
+    assert starts.(other) == []
+    assert starts.(s.branch) == first
+    update.(%{booking_horizon_days: 7})
+    [a, b | _] = starts.(other)
+    assert DateTime.diff(b, a) == 3600
+    assert starts.(s.branch) == first
+
+    {:ok, _} =
+      Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+        booking_policy: %{"booking_step_minutes" => 30}
+      })
+
+    [a, b | _] = starts.(other)
+    assert DateTime.diff(b, a) == 1800
+  end
+
   for mode <- [:master, :pro] do
     @mode mode
     test "#{@mode} day gives seven, then four starts and restores them on cancellation" do

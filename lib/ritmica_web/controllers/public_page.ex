@@ -15,6 +15,7 @@ defmodule RitmicaWeb.PublicPage do
       </head>
       <body class="booking-body">
         <main class="booking-page">
+          <a :if={@options[:bilingual]} class="booking-button" href={if @locale=="en",do: "?lang=ru",else: "?lang=en"}>{copy(@locale,"English","Русский")}</a>
           <div :if={@name} class="booking-studio"><strong>{@name}</strong></div>
           <section class="booking-stage">
             <h2 :if={@locations != []}>{copy(@locale, "Выберите локацию", "Choose a location")}</h2>
@@ -24,6 +25,8 @@ defmodule RitmicaWeb.PublicPage do
                 <small :if={location.branch.address}>{location.branch.address}</small>
               </span>
             </a>
+            <p :if={@options[:card] && @options[:card].address}>{@options[:card].address}</p>
+            <p :if={@options[:card] && @options[:card].phone}>{@options[:card].phone}</p>
             <p :if={@options[:closed?]}>
               {copy(@locale, "Локация не принимает новые записи.", "This location is no longer accepting bookings.")}
             </p>
@@ -48,7 +51,8 @@ defmodule RitmicaWeb.PublicPage do
   attr(:funnel_token, :string, default: nil)
 
   def document(assigns) do
-    form = assigns.form
+    form = localized_form(assigns.form, assigns[:locale])
+    assigns = Map.put(assigns, :form, form)
 
     compact =
       form.form_type == "classic" ||
@@ -464,6 +468,65 @@ defmodule RitmicaWeb.PublicPage do
     {:ok, <<red, green, blue>>} = Base.decode16(hex, case: :mixed)
     luminance = 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
     if luminance > 0.179, do: "#000", else: "#fff"
+  end
+
+  def localized_form(form, lang) do
+    content = language_settings(form.catalog, form.content)
+    catalog = localized_catalog(form.catalog, content, lang)
+    %{form | catalog: catalog, content: content}
+  end
+
+  defp language_settings(%{booking_english: enabled}, content) when is_boolean(enabled),
+    do: Map.merge(content, %{"bilingual" => enabled, "locale" => "ru"})
+
+  defp language_settings(_, content), do: content
+
+  def localized_catalog(catalog, content, lang) do
+    english = locale(lang, language_settings(catalog, content)) == "en"
+
+    offers =
+      for offer <- catalog.offerings do
+        Enum.reduce([:branch, :service, :category, :performer], offer, fn key, row ->
+          Map.update!(row, key, &localized_item(&1, english))
+        end)
+      end
+
+    catalog
+    |> localized_item(english)
+    |> Map.delete(:booking_english)
+    |> Map.put(:offerings, offers)
+  end
+
+  def localized_item(nil, _), do: nil
+
+  def localized_item(item, english) do
+    en = if english, do: get_in(item, [:translations, "en"]) || %{}, else: %{}
+    base = Map.delete(item, :translations)
+
+    translated =
+      Enum.reduce(
+        ~w(name address landmarks directions description position specialization preparation public_name public_description public_description_html)a,
+        base,
+        fn field, acc ->
+          value = text(en[Atom.to_string(field)])
+
+          if value && Map.has_key?(item, field) &&
+               (field not in [:address, :directions, :landmarks] || item[field] != nil),
+             do: Map.put(acc, field, value),
+             else: acc
+        end
+      )
+
+    if Map.has_key?(item, :public_name_en) do
+      name = if english, do: text(en["public_name"]) || text(item.public_name_en)
+      translated = %{translated | public_name: name || item.public_name, public_name_en: name}
+
+      if english && text(en["public_description_html"]),
+        do: %{translated | public_description: translated.public_description_html},
+        else: translated
+    else
+      translated
+    end
   end
 
   def locale(value, %{"bilingual" => true}) when value in ~w(ru en), do: value

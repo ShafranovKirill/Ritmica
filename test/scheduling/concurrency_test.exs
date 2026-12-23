@@ -11,6 +11,39 @@ defmodule Ritmica.SchedulingConcurrencyTest do
 
   alias Ritmica.Scheduling.{AvailabilityBuild, AvailabilityScope, AvailabilityRecovery}
 
+  test "concurrent first saves create one page without a primary form" do
+    s = setup_studio!("location-race")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+
+    page =
+      unboxed(fn ->
+        public!(s)
+        {:ok, address} = SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
+        {:ok, _} = SiteAddresses.verify(s.operator.id, org, address.id)
+        {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, address.id)
+        {:ok, page} = Publication.location_page(actor, org, branch)
+        page
+      end)
+
+    results =
+      race(
+        for name <- ["Курсы", "Занятия"] do
+          fn ->
+            Publication.save_location_page(actor, org, branch, page.stamp, %{"services" => name})
+          end
+        end
+      )
+
+    assert [{:error, :stale}, {:ok, saved}] = Enum.sort(results)
+
+    unboxed(fn ->
+      assert {:ok, [%{primary: false}]} = Publication.list_forms(actor, org)
+      assert {:ok, ^saved} = Publication.location_page(actor, org, branch)
+    end)
+  end
+
   test "a booking commits while the old calculation is paused, new completion wins" do
     s = setup_studio!("build-race")
     org = s.org.id
@@ -685,6 +718,20 @@ defmodule Ritmica.SchedulingConcurrencyTest do
     end)
   end
 
+  test "only one guest on the location page takes the last start" do
+    s = setup_studio!("race-location")
+
+    {_, form, payload} =
+      unboxed(fn ->
+        public!(s)
+        trainer = performer(s)
+        shift(s, trainer)
+        location_checkout(s, trainer)
+      end)
+
+    assert_single_winner(s, form, payload)
+  end
+
   test "a classic quote races on one exact performer and its winner replays" do
     s = setup_studio!("race-classic")
 
@@ -731,6 +778,10 @@ defmodule Ritmica.SchedulingConcurrencyTest do
         {form, %{"name" => "Гость", "phone" => "+79991234569", "requests" => [request]}}
       end)
 
+    assert_single_winner(s, form, payload)
+  end
+
+  defp assert_single_winner(s, form, payload) do
     commands =
       for {key, phone} <- [{"first", "+79991234569"}, {"second", "+79991234568"}],
           do: fn -> PublicBooking.book(form, nil, key, %{payload | "phone" => phone}) end

@@ -83,13 +83,16 @@ defmodule Ritmica.Catalog.ScheduleOffers do
   end
 
   defp restrict(query, :classic),
-    do: from([o, s] in query, where: o.public and s.service_type != "group")
+    do:
+      from([o, s, p] in query,
+        where: o.public and s.booking_visible and p.booking_visible and s.service_type != "group"
+      )
 
   defp restrict(query, scope) when scope in [:guest, :public],
-    do: from([o] in query, where: o.public)
+    do: from([o, s, p] in query, where: o.public and s.booking_visible and p.booking_visible)
 
   defp restrict(query, {:customer, _}),
-    do: from([o] in query, where: o.public)
+    do: from([o, s, p] in query, where: o.public and s.booking_visible and p.booking_visible)
 
   defp restrict(query, %Ritmica.Access{} = member) do
     if Ritmica.Permissions.own_only?(member),

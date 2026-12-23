@@ -105,7 +105,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
 
   function localizedCatalog(data) {
     if (locale === "en") {
-      for (const item of [data.service, ...(data.catalog?.items || [])]) {
+      for (const item of [data.service, ...(data.catalog?.items || []), ...(data.works || []).map(work => work.service)]) {
         const name = item && service(item.id)?.public_name_en;
         if (name) item.name = name;
       }
@@ -122,7 +122,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
       if (current.q) search.set("q", current.q);
       if (current.category) search.set("category_id", current.category);
       if (offset) search.set("offset", offset);
-      const data = await api("/catalog?" + search, null, null, controller.signal);
+      const data = await api("/catalog?" + search + "&lang=" + locale, null, null, controller.signal);
       if (controller.signal.aborted || current !== state) throw new Error("cancelled");
       if (data.version !== config.version) {
         outdated();
@@ -133,7 +133,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
     try {
       const data = await read(0);
       if (data.destination === "confirm_terms") return confirm(data);
-      if ((data.destination === "unavailable" && state.view !== "profile") ||
+      if (data.destination === "unavailable" ||
           (state.view === "gallery" && !data.works.length)) return unavailable();
       if (data.service) state.marker = data.service.terms;
       const catalog = data.catalog;
@@ -156,8 +156,8 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
         try {
           const {works} = await read(0, gallery);
           const index = works.findIndex(row => row.id === work.id);
-          if (index < 0) return render(current);
-          if (trigger.isConnected && !stage.querySelector("dialog[open]")) viewer(works, index, trigger, t);
+          if (index < 0) return work.service ? unavailable() : render(current);
+          if (trigger.isConnected && !stage.querySelector("dialog[open]")) viewer(works, index, trigger, t, undefined, {locale, select: item => open("book", item)});
         } catch (error) {
           if (controller.signal.aborted) return;
           if (error.error === "not_found") return unavailable();
@@ -220,7 +220,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
     show("loading", t("Выберите дату и время"), loading("calendar", t("Загружаем расписание…")), back);
     const controller = request = new AbortController();
     try {
-      const result = localizedCatalog(await api("/catalog?" + params, null, null, controller.signal));
+      const result = localizedCatalog(await api("/catalog?" + params + "&lang=" + locale, null, null, controller.signal));
       if (controller.signal.aborted) return;
       if (result.version !== config.version) return outdated();
       if (result.destination === "unavailable") return unavailable();

@@ -1,7 +1,6 @@
 defmodule Ritmica.Publication.PublicCache do
   @moduledoc false
   use GenServer
-  import Ecto.Query
 
   alias Ritmica.{Catalog, Repo}
 
@@ -12,7 +11,7 @@ defmodule Ritmica.Publication.PublicCache do
 
   # Scope and publication are checked by the caller before consulting the cache.
   def catalog(org, slug) do
-    revision = revision(org)
+    revision = Catalog.public_revision(org)
     key = {:catalog, org, Repo.organization_prefix(), revision}
 
     get(key) || miss(key, org, slug, revision)
@@ -77,7 +76,9 @@ defmodule Ritmica.Publication.PublicCache do
 
   defp build(key, org, slug, version) do
     with {:ok, _} = result <- Catalog.public_catalog(slug) do
-      if revision(org) == version, do: remember(key, result), else: Catalog.public_catalog(slug)
+      if Catalog.public_revision(org) == version,
+        do: remember(key, result),
+        else: Catalog.public_catalog(slug)
     end
   end
 
@@ -95,15 +96,6 @@ defmodule Ritmica.Publication.PublicCache do
        branch_id}
 
     get(key) || remember(key, build.())
-  end
-
-  defp revision(org) do
-    Repo.one(
-      from(r in "public_catalog_revisions",
-        where: r.organization_id == ^org,
-        select: r.revision
-      )
-    )
   end
 
   defp get(key) do

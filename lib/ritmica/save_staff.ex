@@ -4,7 +4,17 @@ defmodule Ritmica.SaveStaff do
 
   def save(a, values, branches, password) do
     %{actor: actor, org: org} = a.context
-    attrs = Map.take(values, ["name", "position", "public_description", "schedule_color"])
+
+    attrs =
+      Map.take(values, [
+        "name",
+        "position",
+        "specialization",
+        "translations",
+        "booking_visible",
+        "public_description",
+        "schedule_color"
+      ])
 
     Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
       with :ok <- valid_link(a, values),

@@ -233,6 +233,7 @@ defmodule Ritmica.Organizations.BranchSetup do
         map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
         logo_data: b.logo_data,
         description: b.description,
+        translations: b.translations,
         opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
       }
     )

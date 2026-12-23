@@ -51,7 +51,7 @@ defmodule Ritmica.Publication.BookingCatalog do
 
         staff =
           if mode == :pro,
-            do: profiles(if(service, do: selected, else: published), selected, context, service),
+            do: profiles(selected, context, service),
             else: []
 
         profile = if person && mode == :pro, do: Enum.find(staff, &(&1.id == person.id))
@@ -72,14 +72,21 @@ defmodule Ritmica.Publication.BookingCatalog do
 
         works =
           if catalog[:organization_id] && scoped != [] && view in ~w(catalog gallery profile) do
-            key = if person && mode == :pro, do: to_string(person.id), else: "location"
-            Ritmica.Catalog.public_works(catalog.organization_id, offers, key)
+            if person && mode == :pro do
+              Ritmica.Catalog.public_works(catalog.organization_id, scoped, to_string(person.id))
+            else
+              service_works(scoped, context, view)
+            end
           else
             []
           end
 
         {:ok,
          %{
+           card:
+             if(view == "catalog" && scoped != [] && catalog[:organization_id],
+               do: booking_card(catalog.organization_id, offers)
+             ),
            view: view,
            destination: destination,
            branch:
@@ -116,6 +123,21 @@ defmodule Ritmica.Publication.BookingCatalog do
     end
   end
 
+  defp service_works(offers, context, view) do
+    groups = Enum.group_by(offers, & &1.service.id)
+
+    for %{service: service} <- Enum.uniq_by(offers, & &1.service.id),
+        service.gallery != [],
+        card = service_card(groups[service.id], context, true),
+        photo <- service.gallery do
+      %{
+        id: "#{service.id}:#{photo["id"]}",
+        data: if(view == "gallery", do: photo["data"], else: photo["thumb"] || photo["data"]),
+        service: Map.take(card, [:id, :name, :terms, :conditions])
+      }
+    end
+  end
+
   defp offset(nil), do: {0, ""}
   defp offset(value) when is_binary(value), do: Integer.parse(value)
   defp offset(_), do: :error
@@ -129,10 +151,10 @@ defmodule Ritmica.Publication.BookingCatalog do
     end)
   end
 
-  defp profiles(published, offers, context, service) do
+  defp profiles(offers, context, service) do
     by_id = Enum.group_by(offers, & &1.performer.id)
 
-    for %{performer: person} <- Enum.uniq_by(published, & &1.performer.id),
+    for %{performer: person} <- Enum.uniq_by(offers, & &1.performer.id),
         is_nil(context.person) or context.person.id == person.id do
       matches = Map.get(by_id, person.id, [])
 
@@ -243,5 +265,18 @@ defmodule Ritmica.Publication.BookingCatalog do
       end)
 
     %{prices: prices, min_minutes: short, max_minutes: long}
+  end
+
+  defp booking_card(org, offers) do
+    case Ritmica.Catalog.booking_card(org, offers) do
+      %{phone: phone, logo: logo} ->
+        %{
+          phone: phone && Ritmica.Publication.ContactLinks.phone_href(phone),
+          logo: if(Ritmica.Catalog.Photo.valid_data_url?(logo), do: logo)
+        }
+
+      _ ->
+        nil
+    end
   end
 end

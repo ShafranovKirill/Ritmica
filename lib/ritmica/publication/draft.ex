@@ -25,6 +25,14 @@ defmodule Ritmica.Publication.Draft do
 
   def defaults, do: @defaults
 
+  defp valid_guest_page?(%{"guest_only" => true} = content) do
+    content["form_type"] == "classic" and match?([_], content["branch_ids"]) and
+      content["fields"] == @defaults["fields"] ++ [%{"key" => "comment", "required" => false}] and
+      Enum.all?(~w(contact_required vk call sms telegram email_login), &(content[&1] == false))
+  end
+
+  defp valid_guest_page?(content), do: not Map.has_key?(content, "guest_only")
+
   def persist(actor, page, content) do
     org = page.organization_id
 
@@ -64,8 +72,9 @@ defmodule Ritmica.Publication.Draft do
 
     if Map.keys(content) --
          (Map.keys(@defaults) ++
-            ~w(form_type branch_ids individual conditional metrica_enabled address_visible bilingual)) ==
+            ~w(guest_only form_type branch_ids individual conditional metrica_enabled address_visible bilingual)) ==
          [] and
+         valid_guest_page?(content) and
          Map.get(content, "address_visible", true) in [true, false] and
          Map.get(content, "bilingual", false) in [true, false] and
          content["locale"] in ~w(ru en) and content["metrica_enabled"] in [nil, true, false] and

@@ -5,6 +5,7 @@ defmodule Ritmica.Organizations.Branch do
 
   schema "branches" do
     field(:organization_id, :id)
+    field(:translations, :map, load_in_query: false)
     field(:name, :string)
     field(:time_zone, :string)
     field(:address, :string)
@@ -82,6 +83,13 @@ defmodule Ritmica.Organizations.Branch do
         do: [],
         else: [opening_hours: "invalid opening hours"]
     end)
+    |> Ritmica.BookingText.cast(attrs,
+      name: 160,
+      address: 255,
+      landmarks: 2000,
+      directions: 4000,
+      description: 30000
+    )
     |> validate_required(fields)
     |> validate_number(:booking_step_minutes, greater_than: 0, less_than_or_equal_to: 1440)
     |> validate_number(:booking_horizon_days,

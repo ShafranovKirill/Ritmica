@@ -30,6 +30,7 @@ defmodule Ritmica.Catalog.UndoCategory do
   defp category_data(category) do
     %{
       "name" => category.name,
+      "translations" => category.translations,
       "position" => category.position,
       "branch_ids" => category.branch_ids,
       "owner_branch_id" => category.owner_branch_id,
@@ -75,6 +76,7 @@ defmodule Ritmica.Catalog.UndoCategory do
   defp restore(%{kind: "category", before: before}, %Category{} = category) do
     category
     |> Category.changeset(%{name: before["name"]})
+    |> Ritmica.BookingText.restore(before)
     |> Ecto.Changeset.change(
       position: before["position"],
       branch_ids: before["branch_ids"],

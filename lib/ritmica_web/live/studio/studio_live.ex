@@ -132,6 +132,7 @@ defmodule RitmicaWeb.StudioLive do
       actor: actor,
       token: token,
       org: data.org.id,
+      booking_english: data.org[:booking_english],
       section: data.section,
       action: data.action
     }
@@ -168,6 +169,17 @@ defmodule RitmicaWeb.StudioLive do
 
     push_navigate(socket, to: target, replace: true)
   end
+
+  defp enter(
+         %{assigns: %{params: %{"via" => "booking"}}} = socket,
+         %{
+           org: %{mode: :master, role: :owner},
+           action: :settings,
+           section: "branches",
+           branch_profile: %{}
+         } = data
+       ),
+       do: assign(socket, data: data)
 
   defp enter(socket, %{org: %{mode: :master} = org, action: action, section: "branches"} = data)
        when action in [:network_branches, :settings] do
@@ -258,7 +270,7 @@ defmodule RitmicaWeb.StudioLive do
          %{id: ^org_id} = org <- Enum.find(orgs, &(&1.id == org_id)),
          true <- allowed_section?(org, section, action),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
-         {:ok, branch} <- choose(branches, params["branch"], action),
+         {:ok, branch} <- choose_workspace(actor, org_id, branches, params, action),
          working_branches = branches,
          {:ok, branches} <-
            if(directory_scope(action) == :member,
@@ -283,11 +295,7 @@ defmodule RitmicaWeb.StudioLive do
          working_branches: working_branches,
          branches: branches,
          branch: branch,
-         workspace_branch:
-           if(action == :online_availability && !Map.has_key?(params, "branch"),
-             do: List.first(working_branches),
-             else: branch
-           )
+         workspace_branch: branch
        })}
     else
       {:error, _} = error -> error
@@ -308,6 +316,19 @@ defmodule RitmicaWeb.StudioLive do
 
   def allowed_section?(org, section, action),
     do: RitmicaWeb.StudioNavigation.allowed_section?(org, section, action)
+
+  defp choose_workspace(actor, org, branches, params, action) do
+    if action == :online_availability or
+         (action == :network_payments and params["via"] == "booking") do
+      case RitmicaWeb.PublicationNavigation.resolve(actor, org, branches, params) do
+        {:ok, id} -> Access.found(Enum.find(branches, &(&1.id == id)))
+        {:error, :choose_location} -> {:ok, nil}
+        error -> error
+      end
+    else
+      choose(branches, params["branch"], action)
+    end
+  end
 
   defp choose(items, nil, action)
        when action in [:network_settings, :network_profile, :network_team, :network_roles],
@@ -411,6 +432,20 @@ defmodule RitmicaWeb.StudioLive do
               space_services: services,
               space_categories: categories
             }}
+  end
+
+  defp command(
+         "booking-language",
+         %{"value" => value},
+         %{
+           assigns: %{actor: actor, data: %{section: "languages", org: %{role: :owner} = org}}
+         } = socket
+       )
+       when value in ["true", "false"] do
+    case Organizations.set_booking_english(actor, org.id, value == "true") do
+      {:ok, _} -> {:noreply, socket |> assign(status: gettext("Сохранено.")) |> refresh()}
+      _ -> {:noreply, assign(socket, status: gettext("Не удалось сохранить настройки."))}
+    end
   end
 
   defp command("retry", _, socket), do: {:noreply, socket |> assign(status: nil) |> refresh()}
@@ -640,6 +675,7 @@ defmodule RitmicaWeb.StudioLive do
   defp create_actions(_), do: []
 
   defp title("promotions"), do: gettext("Акции")
+  defp title("languages"), do: gettext("Языки")
   defp title(:settings_index), do: gettext("Настройки")
   defp title(section), do: List.keyfind(localized_sections(), section, 0) |> elem(1)
 end

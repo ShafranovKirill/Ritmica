@@ -1008,6 +1008,10 @@ defmodule Ritmica.Catalog do
     restrict_offerings(query, membership)
   end
 
+  def booking_card(org, [%{branch: branch} | _] = offers) do
+    if Enum.all?(offers, &(&1.branch.id == branch.id)), do: Directory.booking_card(org, branch.id)
+  end
+
   @doc "Portfolio for an already resolved, single-location public offer list."
   def public_works(org, [%{branch: branch} | _] = offers, key) do
     allowed = Enum.map(offers, &to_string(&1.performer.id))
@@ -1044,6 +1048,17 @@ defmodule Ritmica.Catalog do
     OrganizationStorage.run(org, fn -> public_catalog_query(query) end)
   end
 
+  def public_revision(org) do
+    Repo.one(
+      from(r in "public_catalog_revisions",
+        join: o in subquery(Directory.company_directory()),
+        on: o.id == r.organization_id,
+        where: r.organization_id == ^org,
+        select: {r.revision, o.booking_english, o.translations}
+      )
+    )
+  end
+
   defp public_catalog_query(organizations) do
     # Resolve visibility and build the public projection in a single database snapshot.
     prefix = Repo.organization_prefix() || "public"
@@ -1052,6 +1067,13 @@ defmodule Ritmica.Catalog do
       from(offer in Offering,
         as: :offering,
         where: ^Assignments.available(:offering),
+        join: person in Performer,
+        on: person.id == offer.performer_id and person.organization_id == offer.organization_id,
+        join: item in Service,
+        on: item.id == offer.service_id and item.organization_id == offer.organization_id,
+        where:
+          person.booking_visible and item.booking_visible and not person.archived and
+            not person.dismissed and is_nil(person.dismissed_at),
         join: b in subquery(Directory.bookable_branches()),
         on: b.id == offer.branch_id and b.organization_id == offer.organization_id
       )
@@ -1085,12 +1107,13 @@ defmodule Ritmica.Catalog do
           asc: performer.id
         ],
         select: {
-          map(o, [:slug, :name]),
+          map(o, [:slug, :name, :booking_english, :translations]),
           %{
             branch:
               map(branch, [
                 :id,
                 :name,
+                :translations,
                 :time_zone,
                 :address,
                 :booking_horizon_days,
@@ -1102,13 +1125,14 @@ defmodule Ritmica.Catalog do
                 :media,
                 :description
               ]),
-            category: map(category, [:id, :name]),
+            category: map(category, [:id, :name, :translations]),
             service:
               merge(
                 map(service, [
                   :id,
                   :name,
                   :public_description,
+                  :translations,
                   :public_name_en,
                   :public_name,
                   :public_description_html,
@@ -1143,7 +1167,14 @@ defmodule Ritmica.Catalog do
               ),
             performer:
               merge(
-                map(performer, [:id, :name, :public_description, :specialization, :position]),
+                map(performer, [
+                  :id,
+                  :name,
+                  :translations,
+                  :public_description,
+                  :specialization,
+                  :position
+                ]),
                 %{photo_available: not is_nil(performer.thumbnail_data)}
               ),
             duration_minutes: coalesce(offer.duration_minutes, service.duration_minutes),

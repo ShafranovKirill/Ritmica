@@ -54,6 +54,7 @@
            checked={Map.get(values,"shared",to_string(!!(category && category.unified)))=="true"} existing={!!(category && category.unified)} />
         <.field name="name" label={gettext("Название категории")} value={value(values, category, "name")}
           required maxlength="160" error={errors["name"]} />
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={"category"} values={values} errors={errors} record={category} field="name" label={gettext("Название категории")}  />
         <.field name="format" id={"category-format-#{if category, do: category.id, else: "new"}"} type="select"
           label={gettext("Формат услуг")} value={value(values, category, "format")}
           options={[{gettext("Без ограничения"), ""}, {gettext("Персональные"), "individual"}, {gettext("Групповые"), "group"}]} error={errors["format"]} />

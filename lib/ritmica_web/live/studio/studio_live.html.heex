@@ -2,6 +2,7 @@
   <% network = network?(@live_action)
      booking_origin = (@live_action == :online_availability && @params["via"] != "settings") ||
         (@live_action == :network_payments && @params["via"] == "booking") %>
+  <RitmicaWeb.LocationBookingLive.leave_dialog :if={booking_origin} />
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
@@ -31,7 +32,7 @@
           :channel_site -> gettext("Сайт")
           :channel_app -> gettext("Приложение")
           :network_profile -> gettext("Профиль компании")
-          :online_availability -> gettext("Доступное время для онлайн-записи")
+          :online_availability -> if booking_origin, do: gettext("Онлайн-запись"), else: gettext("Доступное время для онлайн-записи")
           :network_payments -> gettext("Правила оплаты")
           _ -> title(@data.section)
         end}
@@ -61,14 +62,32 @@
           <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
             <p>{gettext("В разработке")}</p>
           </SaladUI.Card.card>
+          <.link :if={@params["via"] == "booking" && @data.workspace_branch && !booking_origin && RitmicaWeb.PublicationNavigation.enabled?(@data.org)}
+            class="work-inline-link work-back-link" navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id,@data.workspace_branch.id)}>{gettext("Вернуться в онлайн-запись")}</.link>
+          <nav :if={booking_origin && @live_action == :online_availability && @data.workspace_branch && RitmicaWeb.PublicationNavigation.enabled?(@data.org)} class="admin-tabs" aria-label={gettext("Онлайн-запись")}>
+            <.link navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id,@data.workspace_branch.id)}>{gettext("Страница")}</.link>
+            <.link navigate={@current_path} aria-current="page">{gettext("Правила записи")}</.link>
+          </nav>
+          <.link :if={booking_origin && @live_action == :online_availability && @data.workspace_branch} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@data.org.id,:payments,@data.workspace_branch.id,%{"via"=>"booking"})}>{gettext("Правила отмены")}</.link>
           <RitmicaWeb.BranchSettingsNavigation.tabs
-            :if={@live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section in ["branches", "spaces"])}
+            :if={!(@live_action == :online_availability && booking_origin) && @live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section in ["branches", "spaces", "languages"])}
             org={@data.org} branch_id={@data.workspace_branch && @data.workspace_branch.id} booking_origin={booking_origin}
             current={cond do
               @live_action == :settings -> @data.section
               @live_action == :network_payments && (@params["via"] in ["booking", "settings"] || :payments not in @data.org.enabled_blocks) -> :cancellation
               true -> @live_action
             end} />
+          <SaladUI.Card.card :if={@data.section == "languages"}
+            id="booking-languages" class="work-card admin-card admin-stack">
+            <h2>{gettext("Языки онлайн-записи")}</h2>
+            <p>{gettext("Настройка действует во всех локациях компании.")}</p>
+            <p>{gettext("Русский включён всегда.")}</p>
+            <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+              role="switch" aria-checked={to_string(!!@data.org.booking_english)} aria-label={gettext("Английский язык")}
+              phx-click="booking-language" value={to_string(!@data.org.booking_english)}>
+              {if @data.org.booking_english, do: gettext("Английский включён"), else: gettext("Английский выключен")}
+            </SaladUI.Button.button>
+          </SaladUI.Card.card>
           <nav :if={@data.section == :settings_index}
             class="studio-settings-grid"
             aria-label={gettext("Разделы настроек")}>
@@ -112,8 +131,9 @@
             context={editor_context(assigns)}
           />
 
+          <p :if={booking_origin && !@data.workspace_branch}>{gettext("Выберите локацию в боковом меню.")}</p>
           <RulesSection.section
-            :if={@data.section in ["availability", "payments"]}
+            :if={@data.section in ["availability", "payments"] && (!booking_origin || @data.workspace_branch)}
             data={@data}
             context={editor_context(assigns)}
           />

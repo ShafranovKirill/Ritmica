@@ -55,6 +55,7 @@ defmodule Ritmica.StaffProfileTest do
 
   test "information editor preserves a legacy biography and saves formatted text in the card" do
     studio = studio("profile-biography")
+    public!(studio)
     person = performer(studio)
 
     {:ok, _} =
@@ -64,6 +65,7 @@ defmodule Ritmica.StaffProfileTest do
         public_description: "Прежний текст"
       })
 
+    {:ok, _} = Ritmica.Organizations.set_booking_english(studio.owner.id, studio.org.id, true)
     conn = staff_conn(studio.owner, "profile-bio@example.test")
     path = "/panel/companies/#{studio.org.id}/network/team/#{person.id}"
     {:ok, view, _} = live(conn, path)
@@ -72,6 +74,9 @@ defmodule Ritmica.StaffProfileTest do
     assert has_element?(view, ".staff-extra dd", "Без доступа")
     view |> element(".staff-section-heading #staff-edit") |> render_click()
     assert has_element?(view, "input[name=public_description][value='Прежний текст']")
+
+    assert has_element?(view, "input[name=booking_visible][checked]")
+    assert has_element?(view, "input[name='translations[en][specialization]']")
 
     document = %{
       type: "doc",
@@ -89,11 +94,17 @@ defmodule Ritmica.StaffProfileTest do
 
     view
     |> form("#editor-performer-#{person.id}")
-    |> render_submit(%{"public_description" => value})
+    |> render_submit(%{
+      "translations" => %{"en" => %{"specialization" => "Pilates"}},
+      "public_description" => value,
+      "booking_visible" => "false"
+    })
 
     assert {:ok, reopened, _} = live(conn, path)
     assert has_element?(reopened, ".staff-biography strong", "Описание сотрудника")
     reopened |> element("#staff-edit") |> render_click()
+    refute has_element?(reopened, "input[name=booking_visible][checked]")
+    assert has_element?(reopened, "input[name='translations[en][specialization]'][value=Pilates]")
     assert has_element?(reopened, "input[name=public_description][value^='tiptap:']")
   end
 

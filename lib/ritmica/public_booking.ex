@@ -603,6 +603,9 @@ defmodule Ritmica.PublicBooking do
 
   defp with_context(slug, token, fun), do: ClientLogin.with_version(slug, token, fun)
 
+  defp booking_field_errors({:error, :customer_exists}, %{"guest_only" => true}),
+    do: {:error, {:invalid_fields, [:phone]}}
+
   defp booking_field_errors(result, %{"form_type" => kind}) when kind in ["classic", "custom"],
     do: Ritmica.Customers.public_errors(result)
 

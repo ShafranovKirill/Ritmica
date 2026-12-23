@@ -6,7 +6,7 @@ defmodule Ritmica.UndoService do
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
   alias Ritmica.Undo.Receipt
 
-  @fields ~w(category_id name public_description public_name_en public_name
+  @fields ~w(translations category_id name booking_visible public_description public_name_en public_name
     public_description_html price_min_minor price_max_minor service_type capacity
     trial_enabled trial_price_minor prepayment_required pass_required auto_redeem
     receipt_name reminder_interval photo_data duration_minutes buffer_before_minutes
@@ -123,7 +123,8 @@ defmodule Ritmica.UndoService do
         )
 
       case service
-           |> Service.changeset(attrs)
+           |> Service.changeset(Map.delete(attrs, "translations"))
+           |> Ritmica.BookingText.restore(attrs)
            |> Repo.update() do
         {:error, _} -> {:error, :undo_conflict}
         result -> result

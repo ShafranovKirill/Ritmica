@@ -98,7 +98,7 @@ defmodule Ritmica.Access.Forms do
 
         query
         |> Repo.all()
-        |> Enum.sort_by(fn {page, _} -> {page.id != primary_id, page.id} end)
+        |> restrict_exact(branch_id, primary_id, Ritmica.PublicURL.demo_form_id(org, branch_id))
       else
         List.wrap(Repo.one(query))
       end
@@ -119,6 +119,16 @@ defmodule Ritmica.Access.Forms do
           _ -> nil
         end
     end)
+  end
+
+  # A missing target on the local page must not fall through to a network link.
+  defp restrict_exact(candidates, id, primary_id, binding) do
+    case Enum.filter(candidates, fn {_, version} -> version.content["branch_ids"] == [id] end) do
+      [] -> Enum.sort_by(candidates, fn {page, _} -> {page.id != primary_id, page.id} end)
+      [exact] -> [exact]
+      # An explicitly selected primary resolves a tie. Never infer one from insertion order.
+      multiple -> Enum.filter(multiple, fn {page, _} -> page.id == (binding || primary_id) end)
+    end
   end
 
   def published_versions(org) do

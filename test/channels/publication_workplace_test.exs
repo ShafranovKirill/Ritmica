@@ -168,7 +168,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert render(view) =~ "new-address.ritmica.local"
     owner = staff_conn(s.owner, "address-owner@example.test")
     {:ok, editor, _} = live(owner, "/panel/companies/#{org}/online-booking?tab=address")
-    assert render(editor) =~ "new-address.ritmica.local"
+    assert has_element?(editor, "h1", "Онлайн-запись")
 
     for {section, label} <- [{"site", "Сайт"}, {"app", "Приложение"}] do
       path = "/panel/companies/#{org}/network/channels/#{section}"
@@ -365,45 +365,25 @@ defmodule Ritmica.PublicationWorkplaceTest do
     shift(s, trainer)
 
     owner = staff_conn(s.owner, "site-owner@example.test")
-    editor = "/panel/companies/#{org}/online-booking"
-    site = editor <> "/release"
-
-    {:ok, owner_view, _} = live(owner, editor)
-
-    assert render_submit(owner_view, "save", %{"settings" => publication_settings("Студия A")}) =~
-             "Черновик сохранён"
-
-    assert {:ok, %{revision: 1}} = Publication.preview(s.owner.id, org)
-    owner_view |> render_patch(editor <> "?tab=preview")
-    assert render_submit(owner_view, "ready", %{"revision" => "1"}) =~ "Готово к выпуску"
-
-    {:ok, release_view, _} = live(owner, site)
+    {:ok, _} = Publication.save_draft(s.owner.id, org, %{"theme" => %{"name" => "Студия A"}})
     {:ok, address} = SiteAddresses.change_subdomain(actor, org, s.org.slug)
     {:ok, _} = SiteAddresses.verify(actor, org, address.id)
     {:ok, _} = SiteAddresses.set_primary(actor, org, address.id)
-    assert render_click(release_view, "review", %{}) =~ "Студия A"
-
-    render_patch(owner_view, editor)
-
-    assert render_submit(owner_view, "save", %{"settings" => publication_settings("Студия B")}) =~
-             "Черновик сохранён"
-
-    assert render_submit(release_view, "publish", %{"revision" => "1"}) =~ "Данные изменились"
+    {:ok, _} = Publication.mark_ready(s.owner.id, org, 1)
+    {:ok, _} = Publication.save_draft(s.owner.id, org, %{"theme" => %{"name" => "Студия B"}}, 1)
+    assert {:error, {:stale, 2}} = Publication.publish(s.owner.id, org, 1, "stale")
     assert {:error, :not_found} = Publication.current(org)
 
     {:ok, %{revision: 3}} =
       Publication.save_draft(s.owner.id, org, %{"origins" => ["https://studio.example"]}, 2)
 
     assert {:ok, _} = Publication.mark_ready(s.owner.id, org, 3)
-    assert render_click(release_view, "review", %{}) =~ "Студия B"
     {:ok, draft} = Publication.preview(s.owner.id, org)
     review = "/panel/companies/#{org}/booking-preview/#{draft.id}?booking=1&revision=3"
-    assert has_element?(release_view, ~s(#site-reviewed iframe[src="#{review}"]))
     assert html_response(get(owner, review), 200) =~ ~s(data-first-step="classic")
     assert html_response(get(owner, review), 200) =~ "booking-page-classic"
 
-    assert render_submit(release_view, "publish", %{"revision" => "3"}) =~
-             "Версия 1 опубликована"
+    assert {:ok, _} = Publication.publish(s.owner.id, org, 3, "legacy")
 
     path = Publication.permanent_path(s.org.slug)
     page = build_conn() |> put_req_header("accept", "text/html") |> get(path)
@@ -477,13 +457,13 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert journal_html =~ "Расписание"
     assert journal_html =~ "Публичный клиент"
 
-    assert render_click(release_view, "unpublish", %{}) =~ "Форма снята с публикации"
+    assert {:ok, _} = Publication.unpublish(s.owner.id, org)
     assert html_response(build_conn() |> put_req_header("accept", "text/html") |> get(path), 404)
 
-    assert render_click(release_view, "version-preview", %{"id" => "#{version}"}) =~ "Студия B"
+    assert {:ok, %{"theme" => %{"name" => "Студия B"}}} =
+             Publication.preview_version(s.owner.id, org, version)
 
-    assert render_click(release_view, "rollback", %{"id" => "#{version}"}) =~
-             "Версия восстановлена"
+    assert {:ok, _} = Publication.rollback(s.owner.id, org, version)
 
     assert html_response(build_conn() |> put_req_header("accept", "text/html") |> get(path), 200) =~
              "Студия B"
@@ -502,57 +482,62 @@ defmodule Ritmica.PublicationWorkplaceTest do
     editor = "/panel/companies/#{org}/online-booking"
     owner = staff_conn(s.owner, "forms-owner@example.test")
     {:ok, view, html} = live(owner, editor)
-    assert html =~ "Какую форму записи создать?"
-
-    render_submit(view, "create-form", %{
-      "form" => %{
-        "type" => "classic",
-        "name" => "Запись на Арбате",
-        "slug" => "arbat",
-        "branch_ids" => ["#{s.branch.id}"]
-      }
-    })
-
-    assert {:ok, [page]} = Publication.list_forms(s.owner.id, org)
-    selected = editor <> "?form=#{page.id}"
-
-    assert_patch(
-      view,
-      editor <> "?" <> URI.encode_query(%{form: page.id, branch: s.branch.id, tab: "scenario"})
-    )
-
-    {:ok, second_tab, _} = live(owner, selected)
-
-    assert render_submit(view, "save", %{"settings" => publication_settings("Арбат")}) =~
-             "Черновик сохранён"
-
-    assert render_submit(second_tab, "save", %{
-             "settings" => publication_settings("Старые данные")
-           }) =~
-             "Черновик изменился"
-
-    assert has_element?(second_tab, "button[phx-click=reload]")
-    render_click(second_tab, "reload")
-    assert has_element?(second_tab, "input[name='settings[name]'][value='Арбат']")
-
+    assert html =~ "Выберите локацию"
+    refute has_element?(view, "#publication-settings")
+    {:ok, page} = Publication.save_draft(s.owner.id, org, %{})
     {:ok, address} = SiteAddresses.claim(operator, org, :subdomain, s.org.slug)
     {:ok, _} = SiteAddresses.verify(operator, org, address.id)
     {:ok, _} = SiteAddresses.set_primary(operator, org, address.id)
 
-    render_patch(view, selected <> "&tab=preview")
-    assert render_submit(view, "ready", %{"revision" => "2"}) =~ "Готово к выпуску"
+    {:ok, _} = Publication.mark_ready(s.owner.id, org, 1)
+    {:ok, _} = Publication.publish(s.owner.id, org, 1, "shared")
+    {:ok, _, before} = Publication.current(org)
+    {:ok, shared, _} = live(owner, editor <> "/release?form=#{page.id}")
+    refute has_element?(shared, "#publication-settings")
+    selected = editor <> "?branch=#{s.branch.id}"
+    {:ok, first, _} = live(owner, selected)
+    {:ok, second, _} = live(owner, selected)
 
-    release_path =
-      editor <> "/release?" <> URI.encode_query(%{form: page.id, branch: s.branch.id})
+    assert render_change(first, "change", %{"settings" => %{"services" => "Курсы"}}) =~
+             "data-unsaved"
 
-    {:ok, release, _} =
-      view
-      |> element("a[href='#{release_path}']")
-      |> render_click()
-      |> follow_redirect(owner, release_path)
+    assert render_submit(first, "save", %{"settings" => %{"services" => "Курсы"}}) =~
+             "Настройки сохранены"
 
-    assert render_click(release, "review") =~ "Арбат"
-    assert render_submit(release, "publish", %{"revision" => "2"}) =~ "Версия 1 опубликована"
+    assert render_submit(second, "save", %{"settings" => %{"services" => "Занятия"}}) =~
+             "Страница изменилась"
+
+    assert {:ok, _, ^before} = Publication.current(org)
+    assert {:ok, [_, local]} = Publication.list_forms(s.owner.id, org)
+    assert local.content["branch_ids"] == [s.branch.id]
+    assert local.content["theme"]["services"] == "Курсы"
+    assert {:ok, %{new: true}} = Publication.location_page(s.owner.id, org, second_branch.id)
+    assert {:ok, reopened, _} = live(owner, editor <> "/release?form=#{local.id}")
+    assert has_element?(reopened, "#publication-settings", "Курсы")
+
+    for link <- ["Услуги", "Сотрудники", "Профиль", "Настройки локации"] do
+      {:ok, current, _} = live(owner, selected)
+
+      {:ok, related, _} =
+        current |> element("main a", link) |> render_click() |> follow_redirect(owner)
+
+      assert has_element?(related, "main a[href='#{selected}']", "Вернуться в онлайн-запись")
+      assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
+    end
+
+    {:ok, reopened, _} = live(owner, selected)
+    refute has_element?(reopened, "#site-review")
+
+    render_submit(reopened, "save", %{
+      "settings" => %{"branch_id" => to_string(second_branch.id), "services" => "Занятия"}
+    })
+
+    refute has_element?(reopened, "#publication-settings")
+
+    assert {:ok, %{values: %{"services" => "Курсы"}}} =
+             Publication.location_page(s.owner.id, org, s.branch.id)
+
+    assert {:ok, %{new: true}} = Publication.location_page(s.owner.id, org, second_branch.id)
 
     {:ok, custom} =
       Publication.create_form(s.owner.id, org, %{
@@ -599,10 +584,19 @@ defmodule Ritmica.PublicationWorkplaceTest do
              "#work-branch-menu a[data-workspace-option='#{second_branch.id}']"
            )
 
-    assert admin_html =~ "Запись на Арбате"
+    {:ok, %{url: url}} = Publication.location_page(s.owner.id, org, s.branch.id)
+    assert is_binary(url)
+    assert has_element?(admin_view, "#publication-link[value='#{url}']")
+    assert has_element?(admin_view, "a[href='#{url}']", "Открыть")
+    assert has_element?(admin_view, "[data-copy-field=publication-link]", "Скопировать")
+    refute has_element?(admin_view, "#location-visible")
+    refute admin_html =~ "Курсы"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")
-    assert has_element?(admin_view, "#publication-link[value$='?branch_id=#{s.branch.id}']")
+
+    assert {:error, :forbidden} =
+             Publication.save_location_page(admin.id, org, s.branch.id, nil, %{})
+
     assert {:error, :forbidden} = Publication.publish(admin.id, org, page.id, 2, "forged")
 
     render_patch(admin_view, editor <> "?form=#{custom.id}")
@@ -630,6 +624,221 @@ defmodule Ritmica.PublicationWorkplaceTest do
       refute has_element?(denied, "#site-review, #site-publish, #publication-settings")
       refute has_element?(denied, "main a[href*='/f/sokol'], main input[value*='/f/sokol']")
     end
+  end
+
+  test "Master uses the journal workspace and a revoked session cannot create a location page" do
+    s = studio("location-master", :master)
+    public!(s)
+    owner = staff_conn(s.owner, "single-owner@example.test")
+    base = "/panel/companies/#{s.org.id}"
+    {:ok, journal, _} = live(owner, base <> "/locations/#{s.branch.id}/journal")
+    {:ok, editor, _} = live(owner, base <> "/online-booking")
+    assert sidebar_destinations(editor) == sidebar_destinations(journal)
+    assert has_element?(editor, "#publication-settings")
+    refute has_element?(editor, "[name='settings[performers]']")
+    {:ok, page} = Ritmica.Publication.location_page(s.owner.id, s.org.id, s.branch.id)
+    other = account("Second owner")
+    grant(s.operator, s.org, other, :owner)
+    {:ok, _} = Ritmica.Identity.revoke_member(other.id, s.org.id, s.owner.id)
+
+    assert {:error, :forbidden} =
+             Ritmica.Publication.save_location_page(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               page.stamp,
+               page.values
+             )
+
+    assert_redirect(editor, "/panel/sign-in")
+    assert_redirect(journal, "/panel/sign-in")
+    assert {:ok, []} = Ritmica.Publication.list_forms(other.id, s.org.id)
+  end
+
+  test "a first cover is private until atomic save, and a failed replacement preserves the release" do
+    alias Ritmica.Publication
+    s = studio("first-cover")
+    public!(s)
+    performer(s)
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    {:ok, _} = Publication.save_draft(actor, org, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    {:ok, page} = Publication.location_page(actor, org, branch)
+    original = File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png")
+    assert {:ok, asset} = Publication.prepare_cover(original, nil)
+
+    values =
+      Map.merge(page.values, %{
+        "cover" => asset.id,
+        "button_color" => "#232323",
+        "gradient_color" => "#515151"
+      })
+
+    {:ok, content} = Publication.configure_location(page.draft, values)
+
+    token =
+      Publication.put_preview(
+        {actor, org, :location},
+        {branch, nil, page.revision, content, asset}
+      )
+
+    assert {:ok, {^original, _}} =
+             Publication.location_asset(actor, org, token, asset.id, "original")
+
+    assert {:error, :not_found} =
+             Publication.location_asset(s.operator.id, org, token, asset.id, "original")
+
+    assert {:ok, %{new: true}} = Publication.location_page(actor, org, branch)
+
+    assert {:ok, saved} =
+             Publication.save_location_page(actor, org, branch, page.stamp, values, asset)
+
+    assert {:error, :not_found} =
+             Publication.location_asset(actor, org, token, asset.id, "original")
+
+    assert {:ok, {^original, _}} = Publication.cover_original(actor, org, saved.form, asset.id)
+    assert {:error, _} = Publication.prepare_cover("invalid", nil)
+
+    assert {:error, {:invalid_branding, _}} =
+             Publication.save_location_page(
+               actor,
+               org,
+               branch,
+               saved.stamp,
+               Map.put(values, "gradient_color", "#ffffff")
+             )
+
+    assert {:ok, ^saved} = Publication.location_page(actor, org, branch)
+    assert {:ok, _} = Publication.public_variant(s.org.slug, saved.form, asset.id, "480")
+
+    {:ok, hidden} =
+      Publication.save_location_page(actor, org, branch, saved.stamp, %{"visible" => "false"})
+
+    assert {:error, :not_found} =
+             Publication.public_variant(s.org.slug, saved.form, asset.id, "480")
+
+    assert {:ok, {^original, _}} = Publication.cover_original(actor, org, hidden.form, asset.id)
+
+    assert {:ok, ^saved} =
+             Publication.save_location_page(actor, org, branch, hidden.stamp, %{
+               "visible" => "true"
+             })
+
+    assert {:ok, _} = Publication.public_variant(s.org.slug, saved.form, asset.id, "480")
+
+    assert {:ok, removed} =
+             Publication.save_location_page(
+               actor,
+               org,
+               branch,
+               saved.stamp,
+               Map.put(values, "cover", nil)
+             )
+
+    refute removed.values["cover"]
+    assert removed.values["gradient_color"] == "#515151"
+    assert {:ok, {^original, _}} = Publication.cover_original(actor, org, saved.form, asset.id)
+  end
+
+  test "the demo binding edits only its own release alongside an older local page" do
+    alias Ritmica.Publication
+    s = studio("demo-binding")
+    public!(s)
+    performer(s)
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    {:ok, _} = Publication.save_draft(actor, org, %{})
+    {:ok, primary} = publish_site(s.operator, s.owner, s.org)
+    {:ok, initial} = Publication.location_page(actor, org, branch)
+
+    {:ok, original} =
+      Publication.save_location_page(actor, org, branch, initial.stamp, initial.values)
+
+    {:ok, legacy} =
+      Publication.create_form(actor, org, %{
+        "type" => "classic",
+        "name" => "Training",
+        "slug" => "training",
+        "branch_ids" => [branch]
+      })
+
+    {:ok, _} = Publication.mark_ready(actor, org, legacy.id, 1, nil)
+    {:ok, old} = Publication.publish(actor, org, legacy.id, 1, "training", nil)
+    assert {:ok, %{status: :review}} = Publication.location_page(actor, org, branch)
+    previous = Application.fetch_env(:ritmica, :demo_location_forms)
+
+    on_exit(fn ->
+      case previous do
+        :error -> Application.delete_env(:ritmica, :demo_location_forms)
+        {:ok, value} -> Application.put_env(:ritmica, :demo_location_forms, value)
+      end
+    end)
+
+    Application.put_env(:ritmica, :demo_location_forms, %{{org, branch} => original.form})
+    assert {:ok, page} = Publication.location_page(actor, org, branch)
+    assert page.form == original.form
+
+    assert {:ok, saved} =
+             Publication.save_location_page(actor, org, branch, page.stamp, %{
+               "services" => "Курсы"
+             })
+
+    assert saved.values["services"] == "Курсы"
+    assert saved.form == original.form
+    host = URI.parse(primary.url).host
+
+    read = fn path ->
+      get(%{build_conn() | host: host, scheme: :https, port: 443}, path)
+      |> json_response(200)
+      |> Map.fetch!("data")
+    end
+
+    assert read.("/f/training")["version"] == old.version
+    assert read.("/form")["version"] == primary.version
+
+    assert read.("/" <> Ritmica.SiteAddresses.branch_path(org, branch))["form_id"] ==
+             original.form
+
+    Application.put_env(:ritmica, :demo_location_forms, %{{org, branch} => -1})
+    assert {:ok, %{status: :review}} = Publication.location_page(actor, org, branch)
+  end
+
+  test "withdrawn pages, divergent drafts and ambiguous mappings never overwrite history" do
+    alias Ritmica.Publication
+    s = studio("location-history")
+    public!(s)
+    performer(s)
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    other = add_branch(s)
+    {:ok, _} = Publication.save_draft(actor, org, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    {:ok, page} = Publication.location_page(actor, org, branch)
+    {:ok, local} = Publication.save_location_page(actor, org, branch, page.stamp, page.values)
+    {_, _, form, revision, version, _} = local.stamp
+
+    assert {:error, :stale} =
+             Publication.save_location_page(actor, org, other.id, local.stamp, page.values)
+
+    assert {:ok, _} = Publication.unpublish(actor, org, form)
+    assert {:ok, ^branch} = Publication.location_for_form(actor, org, form)
+    assert {:ok, %{status: :review}} = Publication.location_page(actor, org, branch)
+
+    assert {:ok, _} =
+             Publication.save_draft(actor, org, form, %{"branch_ids" => [other.id]}, revision)
+
+    assert {:error, :choose_location} = Publication.location_for_form(actor, org, form)
+
+    for id <- [branch, other.id] do
+      assert {:ok, %{status: :review}} = Publication.location_page(actor, org, id)
+    end
+
+    assert {:ok, %{"branch_ids" => [^branch]}} =
+             Publication.preview_version(actor, org, version, form)
   end
 
   test "a location needs a public offer but no shifts for the first release" do
@@ -683,30 +892,5 @@ defmodule Ritmica.PublicationWorkplaceTest do
       [href] = LazyHTML.attribute(link, "href")
       {href, String.trim(LazyHTML.text(link))}
     end)
-  end
-
-  defp publication_settings(name) do
-    %{
-      "scenario" => "service_first",
-      "groups" => "true",
-      "specific" => "false",
-      "mode" => "guest",
-      "name" => name,
-      "description" => "",
-      "contacts" => "",
-      "color" => "#593f70",
-      "service" => "",
-      "performer" => "",
-      "vk" => "true",
-      "call" => "true",
-      "sms" => "true",
-      "telegram" => "false",
-      "email_login" => "false",
-      "branding" => "true",
-      "fields" => %{
-        "name" => %{"visible" => "true", "required" => "true"},
-        "phone" => %{"visible" => "true", "required" => "true"}
-      }
-    }
   end
 end

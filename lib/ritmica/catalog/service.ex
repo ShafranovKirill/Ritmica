@@ -16,7 +16,9 @@ defmodule Ritmica.Catalog.Service do
     field(:owner_branch_id, :id)
     field(:organization_id, :id)
     field(:category_id, :id)
+    field(:translations, :map, default: %{})
     field(:name, :string)
+    field(:booking_visible, :boolean, default: true)
     field(:public_description, :string)
     field(:public_name_en, :string)
     field(:public_name, :string)
@@ -61,6 +63,7 @@ defmodule Ritmica.Catalog.Service do
         :gallery,
         :category_id,
         :name,
+        :booking_visible,
         :public_description,
         :public_name_en,
         :public_name,
@@ -93,6 +96,11 @@ defmodule Ritmica.Catalog.Service do
     |> update_change(:public_name, &trim_name/1)
     |> update_change(:public_name_en, &trim_name/1)
     |> update_change(:receipt_name, &trim_name/1)
+    |> Ritmica.BookingText.cast(attrs,
+      public_name: 160,
+      public_description_html: 40000,
+      preparation: 4000
+    )
     |> validate_required([
       :name,
       :duration_minutes,

@@ -33,8 +33,8 @@ try {
   const language = frame.locator("[data-booking-language] [role=combobox]");
   const bilingual = process.argv[2] === "pro";
   assert.equal(await language.count(), bilingual ? 1 : 0);
-  await page.locator('#booking-languages [role=switch]').click();
-  await language.waitFor({state: bilingual ? "detached" : "visible"});
+  assert.equal(await page.locator("#booking-languages").count(), 0);
+  await page.locator('[phx-click=device][value=phone][aria-pressed=true]').waitFor();
   await page.locator('[phx-click=device][value=desktop]').click();
   await page.locator('#publication-live-preview iframe').evaluate(el => el.getBoundingClientRect().width);
   await page.locator('[phx-click=device][value=phone]').click();
@@ -75,14 +75,35 @@ try {
   await page.getByText(/Текст не читается/).first().waitFor();
   await page.getByText("Сбросить цвета",{exact:true}).click();
   await page.locator('[name="settings[gradient_color]"]').waitFor({state:"detached"});
-  assert.equal(await crop.getAttribute("data-cover-original"), original);
-  await button("Записаться · Pilates").click();
-  if (process.argv[2] === "pro") await button("Анна").click();
-  await button("Найти ближайшее время").click();
-  await stage.locator(".visit-times button").last().click();
-  await stage.locator("[name=name]").waitFor();
-  await page.locator("#publication-settings").getByText("Сохранить черновик", {exact:true}).click();
-  await page.getByText("Черновик сохранён.", {exact:true}).first().waitFor();
+  assert.equal((await crop.getAttribute("data-cover-original")).split("/").at(-2), original.split("/").at(-2));
+  for (const device of ["desktop", "phone"]) {
+    await page.locator(`[phx-click=device][value=${device}]`).click();
+    await stage.locator(".store-info > img").waitFor();
+    await stage.locator(".store-identity img").waitFor();
+    if (bilingual) {
+      await stage.locator(".store-services .store-details").filter({hasText:"Pilates"}).click();
+      await stage.locator(".detail-staff .store-details").filter({hasText:"Анна"}).click();
+    }
+    await stage.locator("[data-all=works]").click();
+    await stage.locator(".store-grid button").first().click();
+    await stage.locator("dialog[open]").waitFor();
+    await page.keyboard.press("Escape");
+    await frame.locator("[data-preview-reset]").click();
+    await button("Записаться · Pilates").click();
+    if (process.argv[2] === "pro") await button("Анна").click();
+    await button("Найти ближайшее время").click();
+    await stage.locator(".visit-times button").last().click();
+    await stage.locator("[name=name]").waitFor();
+    await frame.locator("[data-preview-reset]").click();
+    await button("Записаться · Pilates").waitFor();
+  }
+  await page.locator('button[form="publication-settings"]').click();
+  await page.getByText("Настройки сохранены.", {exact:true}).first().waitFor();
+  await stage.locator(".store-info > img").evaluate(img => img.decode());
+  await page.getByRole("button", {name:"Убрать",exact:true}).click();
+  await page.locator("#publication-settings[data-dirty]").waitFor();
+  await stage.locator(".store-info > img").waitFor({state:"detached"});
+  await button("Записаться · Pilates").waitFor();
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error(errors, (await page.locator("body").innerText()).slice(-800), await stage.innerText({timeout:500}).catch(() => ""));

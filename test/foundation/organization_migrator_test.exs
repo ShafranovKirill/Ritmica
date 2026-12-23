@@ -20,8 +20,13 @@ defmodule Ritmica.OrganizationMigratorTest do
       log_migrations_sql: false
     )
 
-    old = seed_day(Fixtures.provisioned_studio("old-calendar"))
-    shared = seed_day(Fixtures.studio("public-calendar"))
+    old = seed_legacy_day(provisioned_business("old-calendar"))
+
+    shared =
+      seed_legacy_day(
+        Ritmica.TestFixtures.business(Ritmica.TestFixtures.operator(), "public-calendar")
+      )
+
     Ecto.Migrator.run(Repo, migrations, :up, all: true, log: false, log_migrations_sql: false)
     for _ <- 1..2, do: assert({:ok, _} = OrganizationMigrator.run())
     fresh = seed_day(Fixtures.provisioned_studio("fresh-calendar"))
@@ -45,6 +50,10 @@ defmodule Ritmica.OrganizationMigratorTest do
 
       for {table, field} <- [
             {"branches", "works"},
+            {"branches", "translations"},
+            {"services", "translations"},
+            {"performers", "translations"},
+            {"service_categories", "translations"},
             {"branches", "map_point"},
             {"services", "gallery_sources"},
             {"booking_media", "crop"}
@@ -53,6 +62,14 @@ defmodule Ritmica.OrganizationMigratorTest do
                  Repo.query!(
                    "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 AND column_name=$3)",
                    [prefix, table, field]
+                 ).rows
+      end
+
+      for source <- ["services", "performers"] do
+        assert [[true]] =
+                 Repo.query!(
+                   "SELECT booking_visible FROM #{prefix}.#{source} WHERE organization_id=$1",
+                   [org]
                  ).rows
       end
 
@@ -114,8 +131,32 @@ defmodule Ritmica.OrganizationMigratorTest do
     end
   end
 
-  defp seed_day(studio) do
-    person = Fixtures.performer(studio)
+  # Seed the historical columns without asking today's schemas to write future fields.
+  defp seed_legacy_day(studio) do
+    prefix = Ecto.get_meta(studio.branch, :prefix) || "public"
+
+    Repo.query!(
+      "INSERT INTO #{prefix}.services (organization_id,name,duration_minutes,inserted_at,updated_at) VALUES ($1,'Pilates',30,now(),now())",
+      [studio.org.id]
+    )
+
+    [[id]] =
+      Repo.query!(
+        "INSERT INTO #{prefix}.performers (organization_id,name,inserted_at,updated_at) VALUES ($1,'Trainer',now(),now()) RETURNING id",
+        [studio.org.id]
+      ).rows
+
+    Repo.query!(
+      "INSERT INTO #{prefix}.performer_branches (organization_id,performer_id,branch_id) VALUES ($1,$2,$3)",
+      [studio.org.id, id, studio.branch.id]
+    )
+
+    seed_day(Map.put(studio, :day, Date.add(Date.utc_today(), 7)), %{id: id})
+  end
+
+  defp seed_day(studio), do: seed_day(studio, Fixtures.performer(studio))
+
+  defp seed_day(studio, person) do
     prefix = Ecto.get_meta(studio.branch, :prefix) || "public"
 
     [[id]] =

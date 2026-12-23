@@ -43,10 +43,11 @@ try {
   }
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
     await page.goto(url.split("?")[0]);
+    await stage.locator(".store-info > img").evaluate(img => img.decode());
     await button("Записаться · Pilates").waitFor();
     await layout();
     if (path === "master") {
-      assert.equal(await stage.locator(".store-staff, .store-info > img, .store-address").count(), 0);
+      assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
       assert.equal(await stage.locator('a[href^="tel:"]').getAttribute("href"), "tel:+79990000123");
       await stage.locator('a[href^="tel:"]').evaluate(link => link.addEventListener("click", e => e.preventDefault()));
       await stage.locator('a[href^="tel:"]').click();
@@ -54,7 +55,8 @@ try {
       await button("Скопировать номер").click();
       await stage.getByText("Скопировано").waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "+79990000123");
-      await button("Примеры работ 1").press("Enter");
+      await stage.locator(".store-works button").first().press("Enter");
+      await stage.locator("dialog[open]").getByRole("button", {name: "Записаться"}).waitFor();
       await stage.locator("dialog[open]").waitFor();
       await page.keyboard.press("Escape");
       await stage.locator(".store-works button:focus").waitFor();
@@ -99,7 +101,13 @@ try {
       await button("Записаться · Pilates").waitFor();
       assert.equal(await stage.locator("[data-date]").count(), 0);
     }
-    await button("Записаться · Pilates").press("Enter");
+    if (path === "master") {
+      await button("Примеры работ 1 · Pilates").press("Enter");
+      const viewer = stage.locator("dialog[open]");
+      await viewer.getByText("Pilates", {exact: true}).waitFor();
+      assert.match(await viewer.innerText(), /1\s?500\s*₽/);
+      await viewer.getByRole("button", {name: "Записаться"}).press("Enter");
+    } else await button("Записаться · Pilates").press("Enter");
     await stage.locator("[data-date]").first().waitFor();
     assert.equal(await stage.locator("[data-date]").count(), 7);
     await page.locator(".booking-utilities").getByRole("button", {name: "Назад"}).waitFor();
@@ -118,7 +126,7 @@ try {
       assert.equal(await days.first().getAttribute("data-date"), first);
       await button("Анна").click();
       assert.equal(await button("Анна").getAttribute("aria-pressed"), "true");
-      await button("Любой специалист").click();
+      await button("Любой тренер").click();
       let release;
       const slow = new Promise(resolve => { release = resolve; });
       const endpoint = "**/availability?view=starts*";
@@ -159,10 +167,10 @@ try {
       await stage.locator("[name=name]").fill("Гость");
       await stage.locator("[name=phone]").pressSequentially("9991234569");
       await page.goBack();
-      await button("Изменить специалиста").click();
+      await button("Тренеры").click();
       await stage.locator(".store-staff .booking-primary:focus").waitFor();
       await button("Записаться · Ира").click();
-      await stage.getByText("Услуги 1 · Ира").waitFor();
+      await stage.getByText("Занятия 1 · Ира").waitFor();
       assert.equal(await stage.locator("[data-date], [name=name]").count(), 0);
       await page.goBack();
       await button("Записаться · Анна").click();
@@ -308,7 +316,7 @@ async function crowdedStore() {
   await button("Развернуть").click();
   await button("Свернуть").click();
   await stage.getByText("Запись недоступна").waitFor();
-  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Специалисты 4", "Услуги 19", "Примеры работ 7"]);
+  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Тренеры 4", "Занятия 19", "Примеры работ 7"]);
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
@@ -320,7 +328,7 @@ async function crowdedStore() {
       const next = button("Примеры работ · Вперёд");
       if (await next.isEnabled()) await next.press("Enter");
       await page.waitForFunction(() => document.querySelector(".store-works").scrollLeft > 0);
-      await button("Специалисты · Вперёд").waitFor({state: width === 768 ? "visible" : "hidden"});
+      await button("Тренеры · Вперёд").waitFor({state: width === 768 ? "visible" : "hidden"});
     } else assert.equal(await stage.locator(".store-arrows:visible").count(), 0);
     for (const track of await stage.locator(".store-track").all()) {
       const last = track.locator(".store-details:visible").last();
@@ -355,7 +363,7 @@ async function crowdedStore() {
 async function catalogPaths() {
   await page.goto(url);
   await stage.locator("[data-all=services]").click();
-  await stage.getByText("Услуги 69").waitFor();
+  await stage.getByText("Занятия 69").waitFor();
   await page.route("**/catalog?view=catalog*", route => route.abort(), {times: 1});
   await button("Показать ещё · 57").click();
   await button("Повторить").click();
@@ -417,7 +425,7 @@ async function catalogPaths() {
   assert.equal(await stage.locator(".detail-staff article").count(), 1);
   await button("Записаться · Анна").click();
   await stage.locator("[data-date]").first().waitFor();
-  assert.equal(await button("Любой специалист").count(), 0);
+  assert.equal(await button("Любой тренер").count(), 0);
   const changed = new URL(profile);
   changed.searchParams.set("terms", "old");
   await page.goto(changed.href);

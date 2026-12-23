@@ -121,6 +121,7 @@
   background:var(--surface); box-shadow:0 6px 24px var(--shadow-popover);
 }
 .work-branch-group { padding:.55rem .85rem .7rem; }
+[data-workspace-panel="branches"] nav,
 [data-workspace-panel="organizations"] nav { display:grid; gap:8px; }
 .work-organization-summary {
   margin:0 .85rem; padding:.85rem 0 .7rem; border-bottom:1px solid var(--border);

@@ -46,6 +46,30 @@ defmodule Ritmica.Publication do
   import Ritmica.Publication.EditorScope, only: [find_page: 2, get_page: 2, online: 1, manage: 3]
 
   def defaults, do: Draft.defaults()
+  defdelegate location_page(actor, org, id), to: Ritmica.Publication.LocationPage, as: :read
+
+  defdelegate location_for_form(actor, org, form),
+    to: Ritmica.Publication.LocationPage,
+    as: :resolve
+
+  defdelegate save_location_page(actor, org, id, stamp, values),
+    to: Ritmica.Publication.LocationPage,
+    as: :save
+
+  defdelegate save_location_page(actor, org, id, stamp, values, pending),
+    to: Ritmica.Publication.LocationPage,
+    as: :save
+
+  defdelegate configure_location(draft, values),
+    to: Ritmica.Publication.LocationPage,
+    as: :configure
+
+  def location_asset(actor, org, token, id, size) do
+    preview = Ritmica.Publication.LocationPage.preview(actor, org, token)
+    Ritmica.Publication.Media.preview_asset(actor, org, preview, id, size)
+  end
+
+  defdelegate prepare_cover(bytes, frame), to: Ritmica.Publication.Media
 
   def create_form(actor, org, %{"name" => name, "slug" => slug, "type" => type} = attrs) do
     manage(actor, org, fn organization ->
@@ -260,6 +284,9 @@ defmodule Ritmica.Publication do
   end
 
   defp draft_page(org, id), do: get_page(org, id)
+
+  # Only LocationPage creates a guest contract. The legacy editor cannot switch it.
+  defp save_page(_, _, _, %{"guest_only" => _}, _), do: {:error, :invalid_publication}
 
   defp save_page(actor, organization, page, attrs, revision) do
     org = organization.id
@@ -849,7 +876,10 @@ defmodule Ritmica.Publication do
         with version_id when is_integer(version_id) <- page.version_id,
              %Version{} = version <- Repo.get(Version, version_id),
              {:ok, catalog} <- PublishedForm.catalog(organization, version.content) do
-          Enum.map(catalog.offerings, & &1.branch.id)
+          case version.content do
+            %{"booking_page" => true, "branch_ids" => [id]} -> [id]
+            _ -> Enum.map(catalog.offerings, & &1.branch.id)
+          end
         else
           _ -> []
         end
@@ -928,6 +958,22 @@ defmodule Ritmica.Publication do
   defp with_preview(actor, org, form, params, role, fun) do
     with :ok <- preview_editor(actor, org, role),
          do: load_preview(actor, org, form, params, role, fun)
+  end
+
+  defp load_preview(actor, org, "location-" <> token = path, _, :staff, fun) do
+    with {:ok, {_, revision, content, _}} <-
+           Ritmica.Publication.LocationPage.preview(actor, org, token) do
+      manage(actor, org, fn organization ->
+        with :ok <- online(organization), {:ok, catalog} <- Catalog.preview_catalog(org) do
+          fun.(
+            organization,
+            %{id: path, revision: revision},
+            content,
+            PublishedForm.catalog_for_content(org, catalog, content)
+          )
+        end
+      end)
+    end
   end
 
   defp load_preview(actor, org, form, params, role, fun) do
@@ -1010,6 +1056,8 @@ defmodule Ritmica.Publication do
 
   defdelegate legacy_catalog(slug), to: PublishedForm
   defdelegate published_catalog(org, content), to: Ritmica.Publication.PublishedForm, as: :catalog
+
+  defdelegate unavailable_location(slug, path), to: PublishedForm
 
   defdelegate booking_locations(slug),
     to: Ritmica.Publication.PublishedForm,

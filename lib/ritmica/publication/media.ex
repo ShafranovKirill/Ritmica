@@ -45,6 +45,58 @@ defmodule Ritmica.Publication.Media do
          do: save(actor, org, form, "cover", bytes, Map.put(variants, :crop, crop))
   end
 
+  def prepare_cover(bytes, frame) do
+    with {:ok, variants, crop} <- ImageVariants.framed(:cover, bytes, frame) do
+      {:ok,
+       Map.merge(variants, %{id: Ecto.UUID.generate(), crop: crop, original: bytes, kind: "cover"})}
+    end
+  end
+
+  def attach_cover(_, _, nil), do: :ok
+
+  def attach_cover(actor, page, pending) do
+    asset =
+      struct!(
+        __MODULE__,
+        Map.merge(pending, %{form_id: page.id, attached_at: DateTime.utc_now()})
+      )
+
+    with {:ok, _} <- Repo.insert(asset, log: false),
+         {:ok, _} <-
+           Ritmica.Audit.record(
+             actor,
+             page.organization_id,
+             "booking_media.uploaded",
+             asset.id,
+             nil,
+             "booking_media"
+           ),
+         do: :ok
+  end
+
+  def preview_asset(actor, org, preview, id, size) do
+    with {:ok, {form, _, content, pending}} <-
+           preview,
+         true <-
+           Enum.any?(content["theme"]["media"] || %{}, fn {_, asset} -> asset["id"] == id end) do
+      case {pending, size} do
+        {%{id: ^id}, "original"} ->
+          {:ok, {pending.original, pending.crop}}
+
+        {%{id: ^id}, _} ->
+          with {:ok, key} <- Map.fetch(@variants, size), do: Map.fetch(pending, key)
+
+        {_, "original"} ->
+          original(actor, org, form, id)
+
+        _ ->
+          private_variant(actor, org, form, id, size)
+      end
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   def original(actor, org, form, id) do
     Ritmica.OrganizationStorage.run(org, fn ->
       with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
@@ -52,7 +104,7 @@ defmodule Ritmica.Publication.Media do
         Access.found(
           Repo.one(
             from(m in __MODULE__,
-              where: m.form_id == ^form and m.id == ^uuid and m.kind == "cover",
+              where: m.form_id == ^form and m.id == ^uuid and m.kind in ["cover", "background"],
               select: {m.original, m.crop}
             )
           )
@@ -160,9 +212,19 @@ defmodule Ritmica.Publication.Media do
   def public_variant(org, form, id, variant) do
     with {:ok, id} <- Ecto.UUID.cast(id),
          {:ok, field} <- Map.fetch(@variants, variant) do
-      PublishedForm.with_version({org, {:id, form}, nil}, fn _, page, version ->
+      PublishedForm.with_version({org, {:id, form}, nil}, fn company, page, version ->
+        visible =
+          case version.content["branch_ids"] do
+            [branch] ->
+              Ritmica.Organizations.booking_location(company.id, branch, false).booking_visible
+
+            _ ->
+              true
+          end
+
         # Keep historical bytes for rollback, authorize only the current release.
-        if Enum.any?(@kinds, &(get_in(version.content, ["theme", "media", &1, "id"]) == id)) do
+        if visible and
+             Enum.any?(@kinds, &(get_in(version.content, ["theme", "media", &1, "id"]) == id)) do
           bytes(page.id, id, field)
         else
           {:error, :not_found}

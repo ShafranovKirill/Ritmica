@@ -53,6 +53,42 @@ defmodule Ritmica.Publication.PublishedForm do
     end
   end
 
+  # A closed page exposes only its own public contact fields. No form,
+  # booking token or alternative location is returned by this read.
+  def unavailable_location(slug, path) do
+    with {:ok, org} <- Forms.public_organization(slug),
+         {:ok, %{branch_id: id}} <- SiteAddresses.resolve_branch_path(org.id, path) do
+      OrganizationStorage.for_organization(org.id, fn context ->
+        Repo.with_organization(context, fn ->
+          with :ok <- Forms.allow_public(org.id),
+               [{_, version}] <-
+                 Forms.published_versions(org.id)
+                 |> where(
+                   [_, v],
+                   fragment("?->'branch_ids' = jsonb_build_array(?::bigint)", v.content, ^id)
+                 )
+                 |> limit(2)
+                 |> Repo.all(),
+               true <- version.content["booking_page"],
+               {:ok, %{offerings: []} = empty} <- catalog(org, version.content) do
+            card =
+              Ritmica.Organizations.booking_location(org.id, id, false)
+              |> Map.take([:name, :phone, :address, :booking_visible, :translations])
+              |> Map.put(:booking_english, empty[:booking_english])
+
+            {:ok,
+             if(version.content["address_visible"] == false,
+               do: %{card | address: nil},
+               else: card
+             )}
+          else
+            _ -> {:error, :not_found}
+          end
+        end)
+      end)
+    end
+  end
+
   def booking_locations(slug), do: PublicCache.read(fn -> locations(slug) end)
 
   defp locations(slug) do
@@ -79,7 +115,13 @@ defmodule Ritmica.Publication.PublishedForm do
               |> Enum.sort_by(&{not &1.primary?, &1.branch.name, &1.branch.id})
               |> Enum.uniq_by(& &1.branch.id)
 
-            {:ok, %{name: org.name, locations: locations}}
+            {:ok,
+             %{
+               name: org.name,
+               translations: catalog[:translations],
+               booking_english: catalog[:booking_english],
+               locations: locations
+             }}
           end
         end)
       end)

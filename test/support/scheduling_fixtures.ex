@@ -71,6 +71,46 @@ defmodule Ritmica.SchedulingFixtures do
     {:ok, _} = Organizations.set_catalog_public(studio.operator.id, studio.org.id, true)
   end
 
+  def location_checkout(s, trainer) do
+    alias Ritmica.{Publication, PublicBooking, SiteAddresses}
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    {:ok, address} = SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
+    {:ok, _} = SiteAddresses.verify(s.operator.id, org, address.id)
+    {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, address.id)
+    {:ok, initial} = Publication.location_page(actor, org, branch)
+
+    {:ok, page} =
+      Publication.save_location_page(actor, org, branch, initial.stamp, initial.values)
+
+    form = {s.org.slug, {:branch, :primary, branch}, nil}
+
+    request = %{
+      "branch_id" => branch,
+      "performer_id" => trainer.id,
+      "service_id" => s.service.id,
+      "starts_at" => DateTime.to_iso8601(moment(s, ~T[10:00:00]))
+    }
+
+    {:ok, %{options: [quote]}} =
+      PublicBooking.availability(
+        form,
+        Map.merge(
+          request,
+          %{"view" => "time", "date" => to_string(s.day), "week_start" => to_string(s.day)}
+        )
+      )
+
+    attrs = %{
+      "name" => "Гость",
+      "phone" => "+79991234569",
+      "requests" => [Map.put(request, "offer_token", quote.offer_token)]
+    }
+
+    {page, form, attrs}
+  end
+
   def rule(studio, performer, attrs, branch \\ nil) do
     {:ok, rule} =
       Scheduling.save_rule(

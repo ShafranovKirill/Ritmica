@@ -44,7 +44,10 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
          {:online_availability, gettext("Правила записи"),
           StudioNavigation.availability_path(org.id, bid, %{"via" => via}), owner},
          {:cancellation, gettext("Правила отмены"),
-          NetworkWorkspace.path(org.id, :payments, bid, %{"via" => via}), owner}
+          NetworkWorkspace.path(org.id, :payments, bid, %{"via" => via}), owner},
+         {"languages", gettext("Языки"),
+          StudioNavigation.path(org.id, "languages", bid, %{"via" => via}),
+          StudioNavigation.allowed_section?(org, "languages", :settings)}
        ]},
       {gettext("Финансы"), "wallet",
        [
@@ -99,7 +102,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
     ~H"""
     <div class="admin-stack">
-      <.link navigate={elem(@back, 0)} class="work-inline-link">
+      <.link navigate={elem(@back, 0)} class="work-inline-link work-back-link">
         <span aria-hidden="true">←</span> {elem(@back, 1)}
       </.link>
       <nav :if={length(@links) > 1} id="branch-settings-tabs" class="admin-tabs" aria-label={gettext("Настройки")}>

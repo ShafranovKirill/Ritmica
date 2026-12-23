@@ -7,6 +7,147 @@ defmodule Ritmica.PublicBranchPathsTest do
 
   @endpoint RitmicaWeb.Endpoint
 
+  test "company languages override links and cached versions without changing offer terms" do
+    alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
+    s = studio("language-scope")
+    public!(s)
+    person = performer(s, "Анна")
+    org = s.org.id
+    actor = s.owner.id
+    patch = fn values -> %{"translations" => %{"en" => values}} end
+    {:ok, _} = Publication.save_draft(actor, org, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    path = "/form/catalog?view=catalog&lang=en"
+    read = fn -> page(host, path) end
+
+    assert {:error, _} =
+             Organizations.set_booking_english(
+               Ritmica.TestFixtures.account("Visitor").id,
+               org,
+               true
+             )
+
+    {:ok, _} =
+      Catalog.update_service(actor, org, s.service.id, %{
+        "public_name_en" => "Legacy",
+        "public_description" => "Описание"
+      })
+
+    refute hd(read.()["catalog"]["items"])["name"] == "Legacy"
+    {:ok, _} = Organizations.set_booking_english(actor, org, true)
+    assert %{"name" => "Legacy", "terms" => terms} = hd(read.()["catalog"]["items"])
+    {:ok, _} = Organizations.update_name(actor, org, patch.(%{"name" => "Company"}))
+    {:ok, _} = Organizations.update_branch(actor, org, s.branch.id, patch.(%{"name" => "Center"}))
+
+    {:ok, _} =
+      Catalog.update_performer(
+        actor,
+        org,
+        person.id,
+        patch.(%{"name" => "Anna", "specialization" => "Coach"})
+      )
+
+    {:ok, category} =
+      Catalog.create_category(
+        actor,
+        org,
+        Map.put(patch.(%{"name" => "Fitness"}), "name", "Спорт")
+      )
+
+    {:ok, _} =
+      Catalog.update_service(
+        actor,
+        org,
+        s.service.id,
+        Map.put(
+          patch.(%{"public_name" => "Reformer", "preparation" => "Socks"}),
+          "category_id",
+          category.id
+        )
+      )
+
+    assert %{
+             "branch" => %{"name" => "Center"},
+             "performers" => [%{"name" => "Anna"}],
+             "catalog" => %{
+               "items" => [
+                 %{"name" => "Reformer", "terms" => ^terms, "category" => %{"name" => "Fitness"}}
+               ]
+             }
+           } = page(host, path <> "&q=REFORMER")
+
+    assert %{"service" => %{"public_description" => "Описание"}} =
+             page(host, "/form/catalog?view=service&lang=en&service_id=#{s.service.id}")
+
+    assert %{"name" => "Company"} = page(host, "/form/catalog?format=compact&lang=en")
+    {:ok, _} = Organizations.set_booking_english(actor, org, false)
+    refute read.()["branch"]["name"] == "Center"
+    assert page(host, path <> "&q=reformer")["catalog"]["matched"] == 0
+    {:ok, _} = Catalog.update_service(actor, org, s.service.id, %{"public_name" => "Тренировка"})
+    {:ok, _} = Organizations.set_booking_english(actor, org, true)
+    assert hd(read.()["catalog"]["items"])["name"] == "Reformer"
+
+    {:ok, service} =
+      Catalog.update_service(actor, org, s.service.id, patch.(%{"public_name" => ""}))
+
+    assert hd(read.()["catalog"]["items"])["name"] == "Тренировка"
+    assert service.translations["en"]["preparation"] == "Socks"
+    assert service.translations["ru"]["public_name"] == "Тренировка"
+
+    for {lang, field} <- [{"ru", "Русский"}, {"en", "English"}] do
+      rich =
+        "tiptap:" <>
+          Jason.encode!(%{
+            type: "doc",
+            content: [
+              %{
+                type: "paragraph",
+                content: [
+                  %{
+                    type: "text",
+                    text: field <> "<script>",
+                    marks: [
+                      %{type: "bold"},
+                      %{type: "link", attrs: %{href: "javascript:alert(1)"}}
+                    ]
+                  }
+                ]
+              }
+            ]
+          })
+
+      attrs = %{"public_description_html" => rich}
+
+      {:ok, _} =
+        Catalog.update_service(
+          actor,
+          org,
+          s.service.id,
+          if(lang == "ru", do: attrs, else: patch.(attrs))
+        )
+
+      details =
+        page(
+          host,
+          "/form/catalog?detail=service&id=#{s.service.id}&branch_id=#{s.branch.id}&lang=#{lang}"
+        )
+
+      assert details["description_html"] =~ "<strong>#{field}&lt;script&gt;</strong>"
+      refute details["description_html"] =~ "javascript:"
+    end
+
+    for input <- [
+          %{"de" => %{}},
+          %{"en" => %{"price" => ""}},
+          %{"en" => %{"public_name" => String.duplicate("x", 161)}},
+          %{"en" => %{"public_description_html" => "tiptap:bad"}}
+        ] do
+      assert {:error, _} =
+               Catalog.update_service(actor, org, s.service.id, %{"translations" => input})
+    end
+  end
+
   test "root keeps branch choice, direct paths pin one branch, and closed paths stay known" do
     alias Ritmica.{Publication, SiteAddresses}
 
@@ -405,6 +546,117 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert read.("&category_id=&q=") == all
   end
 
+  test "global switches intersect local assignments, service galleries and separate portfolios" do
+    alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
+    s = studio("global-switches")
+    public!(s)
+    owner = s.owner.id
+    org = s.org.id
+    a = performer(s)
+    second = add_branch(s, "Park")
+    offer(s, a, second)
+    b = performer(s, "Maria", second)
+
+    data =
+      "data:image/png;base64," <>
+        Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+
+    photo = %{"data" => data}
+    {:ok, _} = Catalog.update_service(owner, org, s.service.id, %{gallery: [photo, photo]})
+
+    for visible <- [true, false] do
+      {:ok, item} =
+        Catalog.create_service(owner, org, %{
+          name: "Extra #{visible}",
+          duration_minutes: 30,
+          gallery: [photo],
+          booking_visible: visible
+        })
+
+      offer(%{s | service: item}, a, s.branch)
+    end
+
+    for branch <- [s.branch, second] do
+      {:ok, _} =
+        Organizations.update_branch(owner, org, branch.id, %{works: %{to_string(a.id) => [photo]}})
+    end
+
+    {:ok, _} =
+      Publication.save_draft(owner, org, %{
+        "form_type" => "custom",
+        "individual" => Ritmica.Publication.IndividualScenario.defaults(),
+        "branch_ids" => [s.branch.id, second.id]
+      })
+
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    first = "/" <> SiteAddresses.branch_path(org, s.branch.id)
+    park = "/" <> SiteAddresses.branch_path(org, second.id)
+    gallery = "?view=gallery&performer_id=#{a.id}"
+    assert [one, two, three] = page(host, first <> "?view=gallery")["works"]
+    assert one["service"]["name"] == "Pilates"
+    {:ok, _} = Organizations.set_booking_english(owner, org, true)
+
+    {:ok, _} =
+      Catalog.update_service(owner, org, s.service.id, %{
+        "translations" => %{"en" => %{"public_name" => "Mat class"}}
+      })
+
+    for location <- [first, park] do
+      translated = page(host, location <> "?view=gallery&lang=en")["works"]
+      assert hd(translated)["service"]["name"] == "Mat class"
+      assert hd(translated)["service"]["id"] == s.service.id
+    end
+
+    assert one["service"] == two["service"]
+    assert one["id"] != two["id"]
+    assert three["service"]["name"] == "Extra true"
+
+    assert one["service"]["conditions"]["prices"] == [
+             %{"currency" => "RUB", "kind" => "from", "price_minor" => 150_000}
+           ]
+
+    refute one["original"]
+    assert [left] = page(host, first <> gallery)["works"]
+    assert [right] = page(host, park <> gallery)["works"]
+    assert left["id"] != right["id"]
+    assert {:ok, _} = Catalog.update_performer(owner, org, a.id, %{booking_visible: false})
+
+    for path <- [first, park] do
+      assert response(request(host, path <> gallery), 404)
+      assert response(request(host, path <> "?view=profile&performer_id=#{a.id}"), 404)
+    end
+
+    assert [%{"id" => id}] = page(host, park <> "?view=catalog")["performers"]
+    assert id == b.id
+    assert {:ok, _} = Catalog.update_performer(owner, org, a.id, %{booking_visible: true})
+    assert {:ok, _} = Catalog.update_service(owner, org, s.service.id, %{booking_visible: false})
+    assert [^three] = page(host, first <> "?view=gallery")["works"]
+
+    for path <- [first, park] do
+      assert response(request(host, path <> "?view=book&service_id=#{s.service.id}"), 404)
+    end
+
+    assert {:ok, _} = Catalog.update_service(owner, org, s.service.id, %{booking_visible: true})
+
+    assert {:ok, plan} =
+             Catalog.preview_assignments(owner, org, :performer, a.id, [second.id], :any)
+
+    assert {:ok, _} =
+             Catalog.replace_assignments(
+               owner,
+               org,
+               :performer,
+               a.id,
+               [second.id],
+               :any,
+               plan.token
+             )
+
+    assert response(request(host, first <> gallery), 404)
+    assert [^right] = page(host, park <> gallery)["works"]
+  end
+
   test "direct views revalidate pairs and distinguish explicit booking from automatic assignment" do
     alias Ritmica.{Catalog, Publication, SiteAddresses}
     s = studio("catalog-links")
@@ -465,7 +717,7 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert {:ok, _} = save.(%{"location" => [%{"from" => key, "id" => work["id"]}]})
     assert {:ok, _} = save.(%{key => []})
     assert [] == page(host, "/?view=gallery&performer_id=#{b.id}")["works"]
-    assert [^work] = page(host, "/?view=gallery")["works"]
+    assert [] = page(host, "/?view=gallery")["works"]
     service = "&service_id=#{s.service.id}"
     pair = service <> "&performer_id=#{b.id}"
     detail = page(host, "/?view=service" <> service)

@@ -12,7 +12,9 @@ defmodule Ritmica.Organizations.Organization do
   schema "organizations" do
     field(:role_policies, :map, default: %{})
     field(:mode, Ecto.Enum, values: [:master, :pro], default: :pro)
+    field(:translations, :map, load_in_query: false)
     field(:name, :string)
+    field(:booking_english, :boolean, load_in_query: false)
     field(:slug, :string)
     field(:created_by_id, :id)
     field(:creation_key, :string, redact: true)

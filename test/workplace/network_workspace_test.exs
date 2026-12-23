@@ -276,6 +276,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
              Organizations.set_blocks(operator.id, org, [
                :reports_and_payroll,
                :advertising,
+               :online_booking,
                :passes_and_gift_cards,
                :crm
              ])
@@ -303,6 +304,13 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     refute has_element?(settings, sidebar, "Расчёт зарплат")
     refute has_element?(settings, "#branch-settings-tabs")
+    refute has_element?(settings, "#booking-languages")
+    languages = StudioNavigation.path(org, "languages", branch, %{"via" => "settings"})
+    assert has_element?(settings, ~s(.studio-settings-card a[href="#{languages}"]), "Языки")
+    {:ok, language_page, _} = live(conn, languages)
+    assert has_element?(language_page, "#branch-settings-tabs a[aria-current=page]", "Языки")
+    assert has_element?(language_page, "#booking-languages", "Русский включён всегда.")
+    assert has_element?(language_page, "#booking-languages [role=switch][aria-checked=false]")
     assert has_element?(settings, "main .studio-settings-card", "Команда")
     assert has_element?(settings, "main .studio-settings-card", "История изменений")
     refute has_element?(settings, "#{sidebar} a", "Общие услуги")
@@ -364,6 +372,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(customers, analytics <> " > a:first-child[aria-current=page]", "Клиенты")
 
     {:ok, disabled, _} = live(conn, settings_path)
+    refute has_element?(disabled, "main .studio-settings-grid a", "Языки")
     refute has_element?(disabled, "main .studio-settings-grid a", "Рекламные подключения")
   end
 

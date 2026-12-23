@@ -25,6 +25,7 @@ defmodule Ritmica.Organizations.UndoProfile do
              select_merge: %{
                logo_data: b.logo_data,
                description: b.description,
+               translations: b.translations,
                opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
              },
              lock: "FOR NO KEY UPDATE"
@@ -45,12 +46,23 @@ defmodule Ritmica.Organizations.UndoProfile do
   end
 
   def snapshot(:organization_name, org, org, _) do
-    case Repo.one(from(o in Organization, where: o.id == ^org, lock: "FOR NO KEY UPDATE")) do
+    case Repo.one(
+           from(o in Organization,
+             where: o.id == ^org,
+             select_merge: %{translations: o.translations},
+             lock: "FOR NO KEY UPDATE"
+           )
+         ) do
       nil ->
         {:error, :not_found}
 
       organization ->
-        {:ok, %{"name" => organization.name, "revision" => Repo.revision(organization)}}
+        {:ok,
+         %{
+           "name" => organization.name,
+           "translations" => organization.translations,
+           "revision" => Repo.revision(organization)
+         }}
     end
   end
 
@@ -65,6 +77,7 @@ defmodule Ritmica.Organizations.UndoProfile do
       :time_zone,
       :logo_data,
       :description,
+      :translations,
       :default,
       :opening_hours,
       :booking_step_minutes,
@@ -91,6 +104,7 @@ defmodule Ritmica.Organizations.UndoProfile do
              select_merge: %{
                logo_data: b.logo_data,
                description: b.description,
+               translations: b.translations,
                opening_hours: fragment("to_jsonb(?) -> 'opening_hours'", b)
              }
            ),
@@ -102,7 +116,13 @@ defmodule Ritmica.Organizations.UndoProfile do
   end
 
   defp locked_snapshot(%{kind: "organization_name", organization_id: org, subject_id: org}) do
-    case Repo.one(from(o in Organization, where: o.id == ^org, lock: "FOR UPDATE")) do
+    case Repo.one(
+           from(o in Organization,
+             where: o.id == ^org,
+             select_merge: %{translations: o.translations},
+             lock: "FOR UPDATE"
+           )
+         ) do
       nil -> {:error, :undo_conflict}
       organization -> {:ok, organization}
     end
@@ -126,7 +146,15 @@ defmodule Ritmica.Organizations.UndoProfile do
   end
 
   defp same?(%Organization{} = current, expected),
-    do: compare_data(%{"name" => current.name, "revision" => Repo.revision(current)}, expected)
+    do:
+      compare_data(
+        %{
+          "name" => current.name,
+          "translations" => current.translations,
+          "revision" => Repo.revision(current)
+        },
+        expected
+      )
 
   defp compare_data(actual, expected) do
     if actual == expected, do: :ok, else: {:error, :undo_conflict}
@@ -135,6 +163,7 @@ defmodule Ritmica.Organizations.UndoProfile do
   defp restore(%{kind: "organization_name", before: before}, %Organization{} = organization) do
     organization
     |> Ritmica.Organizations.Rename.name_changeset(%{name: before["name"]})
+    |> Ritmica.BookingText.restore(before)
     |> Repo.update()
   end
 
@@ -178,7 +207,11 @@ defmodule Ritmica.Organizations.UndoProfile do
       )
 
     with :ok <- restore_branch_path(branch, before["path"], after_data["path"]),
-         {:ok, restored} <- branch |> Branch.changeset(changes) |> Repo.update() do
+         {:ok, restored} <-
+           branch
+           |> Branch.changeset(changes)
+           |> Ritmica.BookingText.restore(before)
+           |> Repo.update() do
       if branch.time_zone != restored.time_zone or branch.opening_hours != restored.opening_hours,
         do: {:ok, {:calendar_changed, restored}},
         else: {:ok, restored}

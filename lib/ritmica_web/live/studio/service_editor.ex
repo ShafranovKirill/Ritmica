@@ -270,7 +270,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
   defp amount(nil), do: ""
   defp amount(n), do: RitmicaWeb.Values.decimal(n, ",")
 
-  @online_fields ~w(preparation schedule_color gallery public_name public_name_en public_description public_description_html payment_modes active_pass_only pass_type_ids prepayment_required pass_required)
+  @online_fields ~w(translations booking_visible preparation schedule_color gallery public_name public_name_en public_description public_description_html payment_modes active_pass_only pass_type_ids prepayment_required pass_required)
   @extra_fields ~w(receipt_name reminder_interval auto_redeem)
   defp section_error?("main", errors),
     do: map_size(Map.drop(errors, @online_fields ++ @extra_fields)) > 0

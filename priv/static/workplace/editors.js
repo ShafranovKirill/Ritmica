@@ -33,7 +33,7 @@ function start(form) {
 function sync(form) {
   let state = editors.get(owner(form));
   if (!state || state.key !== form.dataset.editorKey) state = start(form);
-  const dirty = state.touched && values(form) !== state.initial;
+  const dirty = form.dataset.serverDirty === "true" || state.touched && values(form) !== state.initial;
   form.toggleAttribute("data-dirty", dirty);
   form.dispatchEvent(new CustomEvent("editor:change", {detail:{dirty}, bubbles:true}));
 }
@@ -52,6 +52,32 @@ function drafts(root, keepComment = false) {
 
 export function hasChanges(root) {
   return drafts(root).length > 0;
+}
+
+function locationExit(dialog, form, signal) {
+  return new Promise(resolve => {
+    const listeners = new AbortController();
+    const options = {signal: listeners.signal};
+    const finish = ok => {
+      listeners.abort();
+      dialog.close();
+      resolve(ok);
+    };
+    signal.addEventListener("abort", () => finish(false), options);
+    dialog.addEventListener("cancel", () => finish(false), options);
+    dialog.querySelector("[data-stay]").addEventListener("click", () => finish(false), options);
+    dialog.querySelector("[data-discard]").addEventListener("click", () => finish(true), options);
+    dialog.querySelector("[data-save]").addEventListener("click", () => {
+      dialog.close();
+      for (const result of ["saved", "invalid"]) {
+        window.addEventListener("phx:editor:" + result, event => {
+          if (event.detail.id === form.id) finish(result === "saved");
+        }, options);
+      }
+      form.requestSubmit();
+    }, options);
+    dialog.showModal();
+  });
 }
 
 let asking = false;
@@ -75,7 +101,8 @@ export async function confirmExit(event, root, resume, message, keepComment = fa
     root.querySelector("[data-group-close]")?.focus({preventScroll:true});
   }
   try {
-    const ok = await askConfirmation(t(message || "Выйти без сохранения?"), {
+    const dialog = pending.length === 1 && pending[0].matches(selector) && document.getElementById("location-leave");
+    const ok = dialog ? await locationExit(dialog, pending[0], controller.signal) : await askConfirmation(t(message || "Выйти без сохранения?"), {
       signal:controller.signal, description:t("Несохранённые изменения будут потеряны."),
       cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения")
     });

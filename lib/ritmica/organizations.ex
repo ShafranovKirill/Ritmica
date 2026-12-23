@@ -8,6 +8,19 @@ defmodule Ritmica.Organizations do
   alias Ritmica.Organizations.SetupSources.Membership
   alias Ritmica.Organizations.{Directory, OnboardingCard, Settings}
 
+  defdelegate booking_location(org, id, lock?), to: Directory
+
+  def set_booking_visibility(actor, member, id, visible) when is_boolean(visible) do
+    with :owner <- member.role,
+         {:ok, _} <- Access.branch(member, id),
+         :ok <- Directory.set_booking_visibility(member.organization_id, id, visible),
+         {:ok, _} <- Audit.record(actor, member.organization_id, "branch.updated", id) do
+      :ok
+    else
+      _ -> {:error, :forbidden}
+    end
+  end
+
   def validate_branch(nil, attrs), do: Directory.new_branch(attrs, %{})
   def validate_branch(branch, attrs), do: Directory.change_branch(branch, attrs)
 
@@ -28,14 +41,23 @@ defmodule Ritmica.Organizations do
   def list_for_account(actor) when is_integer(actor) do
     case Ritmica.Workplace.operator_visit(actor) do
       %{organization_id: id} ->
-        org = Directory.company!(id)
+        org = Directory.booking_company!(id)
         membership = Access.visit_membership(actor, id)
         profile = Repo.get(Ritmica.Organizations.OwnerSetup, id)
 
         {:ok,
          [
            Map.merge(
-             Map.take(org, [:id, :name, :slug, :mode, :role_policies, :enabled_blocks])
+             Map.take(org, [
+               :id,
+               :name,
+               :booking_english,
+               :translations,
+               :slug,
+               :mode,
+               :role_policies,
+               :enabled_blocks
+             ])
              |> Map.put(:managed_schedule, profile != nil and not is_nil(profile.setup_owner_id))
              |> Map.put(:policy_admin, true),
              Map.take(membership, [
@@ -69,6 +91,8 @@ defmodule Ritmica.Organizations do
         select: %{
           id: o.id,
           name: o.name,
+          booking_english: o.booking_english,
+          translations: o.translations,
           slug: o.slug,
           policy_admin: account.operator,
           setup_pending:
@@ -91,6 +115,7 @@ defmodule Ritmica.Organizations do
     {:ok, Enum.map(Repo.all(query), &Ritmica.Permissions.apply_flags(&1, &1.role_policies))}
   end
 
+  defdelegate set_booking_english(actor, org, enabled), to: Settings
   defdelegate update_name(actor, organization_id, attrs), to: Settings
 
   defdelegate name_changeset(org, attrs), to: Ritmica.Organizations.Rename

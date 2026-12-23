@@ -967,18 +967,11 @@ defmodule Ritmica.WorkplaceAccessTest do
     for form <- [other_form, shared_form] do
       {:ok, view, _} = live(conn, local_editor <> "&form=#{form.id}")
       assert_working_sidebar(view, expected, branch, journal, local_editor)
-      assert has_element?(view, "#publication-settings")
+      assert has_element?(view, "main", "Требуется сверить")
     end
 
-    release_link = "main a[href^='#{booking}/release']"
-    assert has_element?(editor, release_link <> "[href*='branch=#{branch}']")
-
-    {:ok, release, _} =
-      editor |> element(release_link) |> render_click() |> follow_redirect(conn)
-
-    assert_working_sidebar(release, expected, branch, journal, local_editor)
-    assert has_element?(release, "main #site-review")
-
+    refute has_element?(editor, "main a[href*='/release']")
+    assert has_element?(editor, "h1", "Онлайн-запись")
     # Old bookmarks recover the uniquely bound location and explicit branch takes precedence.
     for target <- [
           booking <> "/release?form=#{local_form.id}",
@@ -987,18 +980,10 @@ defmodule Ritmica.WorkplaceAccessTest do
         ] do
       {:ok, view, _} = live(conn, target)
       assert_working_sidebar(view, expected, branch, journal, local_editor)
-      assert has_element?(view, "main #site-review")
+      refute has_element?(view, "main #site-review")
     end
 
-    assert has_element?(
-             release,
-             "header a[href*='branch=#{branch}'][href*='form=#{local_form.id}']"
-           )
-
-    {:ok, returned, _} =
-      release |> element("a", "Вернуться к оформлению") |> render_click() |> follow_redirect(conn)
-
-    assert_working_sidebar(returned, expected, branch, journal, local_editor)
+    returned = editor
 
     for section <- ~w(page scenario fields login theme layout links preview address) do
       render_patch(returned, local_editor <> "&form=#{local_form.id}&tab=#{section}")
@@ -1049,22 +1034,18 @@ defmodule Ritmica.WorkplaceAccessTest do
       end
     end
 
-    # Legacy all-locations rules retain both forms, while the sidebar has a working location.
+    # A bookmark without a location requires an explicit choice.
     first_journal = base <> "/locations/#{first}/journal"
     {:ok, first_view, _} = live(conn, first_journal)
     first_expected = sidebar_destinations(first_view)
     {:ok, all_rules, _} = live(conn, availability)
 
-    assert_working_sidebar(
-      all_rules,
-      first_expected,
-      first,
-      first_journal,
-      booking <> "?branch=#{first}"
-    )
-
-    assert has_element?(all_rules, "#editor-availability-#{first}")
-    assert has_element?(all_rules, "#editor-availability-#{branch}")
+    assert has_element?(all_rules, "main", "Выберите локацию")
+    refute has_element?(all_rules, "form[id^=editor-availability]")
+    {:ok, old_rules, _} = live(conn, availability <> "?form=#{local_form.id}")
+    assert_working_sidebar(old_rules, expected, branch, journal, local_editor)
+    assert has_element?(old_rules, "#editor-availability-#{branch}")
+    refute has_element?(old_rules, "#editor-availability-#{first}")
 
     # Favorites created in the editor survive a publication-route transition.
     {:ok, editor, _} = live(conn, local_editor <> "&form=#{local_form.id}")

@@ -92,6 +92,10 @@ defmodule RitmicaWeb.StudioNavigation do
   def allowed_section?(%{mode: :master}, "spaces", _), do: false
 
   def allowed_section?(org, "availability", :online_availability), do: org.role == :owner
+
+  def allowed_section?(org, "languages", :settings),
+    do: org.role == :owner and :online_booking in org.enabled_blocks
+
   def allowed_section?(org, "rules", :settings), do: org.role == :owner
   def allowed_section?(org, "team", :settings), do: org.role == :owner
 

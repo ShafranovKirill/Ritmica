@@ -405,6 +405,234 @@ defmodule Ritmica.PublicBookingFormsTest do
            |> Enum.sort() == [{"maps", 1}, {"site", 1}]
   end
 
+  test "a local page overrides primary and closes direct, embedded and stale booking requests" do
+    s = studio("location-visible")
+    public!(s)
+    org = s.org.id
+    actor = s.owner.id
+    first_person = performer(s)
+    shift(s, first_person)
+    other = add_branch(s, "Park")
+    person = performer(s, "Local trainer", other)
+    shift(s, person, %{}, other)
+    {:ok, _} = Publication.save_draft(actor, org, %{"form_type" => nil})
+    {:ok, primary} = publish_site(s.operator, s.owner, s.org)
+    {:ok, initial} = Publication.location_page(actor, org, other.id)
+
+    host = URI.parse(primary.url).host
+    first = "/" <> SiteAddresses.branch_path(org, s.branch.id)
+    path = "/" <> SiteAddresses.branch_path(org, other.id)
+
+    available = fn url, branch, trainer ->
+      params = %{
+        branch_id: branch.id,
+        service_id: s.service.id,
+        performer_id: trainer.id,
+        date: to_string(s.day)
+      }
+
+      slots =
+        get(site(host), url <> "/availability", params)
+        |> json_response(200)
+        |> get_in(["data", "slots"])
+
+      assert [_ | _] = slots
+      slots
+    end
+
+    preselection = fn ->
+      form(site(host), path <> "?service_id=#{s.service.id}&performer_id=#{person.id}")[
+        "preselection"
+      ]
+    end
+
+    before_first = available.(first, s.branch, first_person)
+    before_other = available.(path, other, person)
+    selected = preselection.()
+
+    assert selected == %{
+             "branch_id" => other.id,
+             "service_id" => s.service.id,
+             "performer_id" => person.id
+           }
+
+    {:ok, local} =
+      Publication.save_location_page(actor, org, other.id, initial.stamp, initial.values)
+
+    assert %{host: ^host, path: ^path} = URI.parse(local.url)
+    assert preselection.() == selected
+    assert available.(first, s.branch, first_person) == before_first
+    assert available.(path, other, person) == before_other
+    assert form(site(host), path)["form_id"] == local.form
+    assert form(site(host), first)["version"] == primary.version
+    assert form(site(host), "/form")["version"] == primary.version
+    attrs = booking(s, other, person)
+
+    {:ok, closed} =
+      Publication.save_location_page(actor, org, other.id, local.stamp, %{"visible" => "false"})
+
+    assert closed.url == local.url
+    refute closed.visible
+    assert {:ok, ^closed} = Publication.location_page(actor, org, other.id)
+
+    assert {:error, :stale} =
+             Publication.save_location_page(actor, org, other.id, local.stamp, local.values)
+
+    html = get(put_req_header(site(host), "accept", "text/html"), path) |> html_response(200)
+    assert html =~ "Сейчас записаться нельзя"
+    assert html =~ "Park"
+    refute html =~ "Выбрать другую локацию"
+    refute html =~ "Local trainer"
+
+    for suffix <- [
+          "",
+          "/catalog",
+          "?service_id=#{s.service.id}",
+          "?performer_id=#{person.id}",
+          "/availability?branch_id=#{other.id}&date=#{s.day}"
+        ] do
+      assert response(get(site(host), path <> suffix), 404)
+    end
+
+    refute response(get(site(host), "/form/catalog"), 200) =~ "Local trainer"
+    assert response(book(site(host), path, attrs, "closed-direct"), 404)
+    assert book(site(host), "/form", attrs, "closed-widget").status in [404, 422]
+    assert Repo.aggregate(Booking, :count) == 0
+    assert Repo.aggregate("booking_reservations", :count) == 0
+    assert form(site(host), first)["version"] == primary.version
+    {:ok, _} = Ritmica.Organizations.update_branch(actor, org, other.id, %{name: "Renamed"})
+
+    {:ok, opened} =
+      Publication.save_location_page(actor, org, other.id, closed.stamp, %{"visible" => "true"})
+
+    assert opened.url == local.url
+    assert preselection.() == selected
+    assert available.(first, s.branch, first_person) == before_first
+    assert available.(path, other, person) == before_other
+    assert form(site(host), path)["form_id"] == local.form
+    assert form(site(host), "/form")["version"] == primary.version
+    assert response(book(site(host), "/form", attrs, "open-widget"), 200)
+  end
+
+  test "ambiguous exact pages keep named links and never select the lowest id" do
+    s = studio("ambiguous-location")
+    public!(s)
+    performer(s)
+    actor = s.owner.id
+    org = s.org.id
+    {:ok, _} = Publication.save_draft(actor, org, %{})
+    {:ok, primary} = publish_site(s.operator, s.owner, s.org)
+    host = URI.parse(primary.url).host
+    direct = "/" <> SiteAddresses.branch_path(org, s.branch.id)
+
+    [first, second] =
+      for slug <- ["local-one", "local-two"] do
+        {:ok, page} =
+          Publication.create_form(actor, org, %{
+            "type" => "classic",
+            "name" => slug,
+            "slug" => slug,
+            "branch_ids" => [s.branch.id]
+          })
+
+        {:ok, _} = Publication.mark_ready(actor, org, page.id, 1, nil)
+        {:ok, _} = Publication.publish(actor, org, page.id, 1, slug, nil)
+        page.id
+      end
+
+    assert {:ok, %{status: :review}} = Publication.location_page(actor, org, s.branch.id)
+    assert response(get(site(host), direct), 404)
+    assert response(get(site(host), direct <> "/catalog"), 404)
+    assert form(site(host), "/form")["version"] == primary.version
+    assert form(site(host), "/f/local-one")["form_id"] == first
+    assert form(site(host), "/f/local-two")["form_id"] == second
+    assert {:ok, _} = Publication.set_primary(s.operator.id, org, second)
+    assert form(site(host), direct)["form_id"] == second
+  end
+
+  test "a first exact page with no offers has a permanent path and keeps the global catalog" do
+    s = studio("empty-local")
+    public!(s)
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    {:ok, page} = Publication.location_page(actor, org, branch)
+    assert page.reason == :missing_address
+    {:ok, address} = SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
+    {:ok, _} = SiteAddresses.verify(s.operator.id, org, address.id)
+    {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, address.id)
+    {:ok, opened} = Publication.save_location_page(actor, org, branch, page.stamp, page.values)
+    assert opened.empty
+    %{host: host, path: path} = URI.parse(opened.url)
+    html = get(put_req_header(site(host), "accept", "text/html"), path) |> html_response(200)
+    assert html =~ "Нет доступных услуг"
+
+    {:ok, closed} =
+      Publication.save_location_page(actor, org, branch, opened.stamp, %{"visible" => "false"})
+
+    assert closed.url == opened.url
+    assert Ritmica.Organizations.publication_company(org).catalog_public
+    assert is_nil(Ritmica.Publication.PublishedForm.primary_form_id(org))
+
+    assert get(put_req_header(site(host), "accept", "text/html"), path) |> html_response(200) =~
+             "Сейчас записаться нельзя"
+  end
+
+  test "guest contact never opens an account or changes an existing customer" do
+    s = studio("guest-local")
+    public!(s)
+    trainer = performer(s)
+    shift(s, trainer)
+    {page, ref, attrs} = location_checkout(s, trainer)
+    %{host: host, path: path} = URI.parse(page.url)
+
+    assert %{"available_login_methods" => ["guest"], "content" => %{"guest_only" => true}} =
+             form(site(host), path)
+
+    assert {:error, :not_found} = Ritmica.ClientLogin.begin(ref, %{})
+    phone = s.customer.phone
+    original = Repo.reload!(s.customer)
+
+    for {field, value} <- [{"name", " "}, {"phone", phone}, {"phone", "123"}] do
+      assert %{"error" => "invalid_input", "fields" => [^field]} =
+               book(site(host), path, Map.put(attrs, field, value), "guest") |> json_response(422)
+    end
+
+    assert Repo.reload!(s.customer) == original
+    assert Repo.aggregate(Booking, :count) == 0
+
+    assert %{"data" => [id], "visits" => [_]} =
+             book(site(host), path, attrs, "guest") |> json_response(200)
+
+    assert %{status: :confirmed, attendance: :waiting, payment_hold: false} =
+             visit = Repo.get!(Booking, id)
+
+    assert visit.branch_id == s.branch.id and visit.performer_id == trainer.id
+    assert is_nil(Repo.get!(Ritmica.Customers.Customer, visit.customer_id).account_id)
+    assert {:error, :not_found} = Ritmica.PublicBooking.history(ref, phone)
+    assert {:error, :not_found} = Ritmica.PublicBooking.cancel(ref, phone, "cancel", id, "test")
+
+    assert {:error, :not_found} =
+             Ritmica.PublicBooking.reschedule(ref, phone, "move", id, hd(attrs["requests"]))
+
+    assert Repo.reload!(visit) == visit
+  end
+
+  test "hiding the service invalidates a signed guest start" do
+    s = studio("guest-hidden")
+    public!(s)
+    trainer = performer(s)
+    shift(s, trainer)
+    {_, ref, attrs} = location_checkout(s, trainer)
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{booking_visible: false})
+
+    assert {:error, _} = Ritmica.PublicBooking.book(ref, nil, "hidden", attrs)
+    assert Repo.aggregate(Booking, :count) == 0
+    assert Repo.aggregate("booking_reservations", :count) == 0
+  end
+
   defp form(conn, path), do: get(conn, path) |> json_response(200) |> Map.fetch!("data")
 
   defp site(host), do: %{build_conn() | host: host, scheme: :https, port: 443}

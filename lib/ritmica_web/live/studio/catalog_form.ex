@@ -21,7 +21,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogForm do
       actor,
       org,
       category,
-      Map.take(params, ["name", "format", "color", "internal_description"]),
+      Map.take(params, ["name", "format", "color", "internal_description", "translations"]),
       form_ids(params),
       params["revision"]
     )

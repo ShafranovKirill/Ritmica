@@ -331,7 +331,7 @@
             <SaladUI.Card.card class="work-card admin-card admin-stack">
               <div class="growth-heading">
                 <h2>{gettext("Кампания №")}{campaign.id}</h2>
-                <.link patch={towards(@data,Map.take(@params,~w(page)))} class="work-inline-link">{gettext("К списку")}</.link>
+                <.link patch={towards(@data,Map.take(@params,~w(page)))} class="work-inline-link work-back-link">{gettext("К списку")}</.link>
               </div>
               <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p>
               <p class="growth-message">{campaign.body}</p>

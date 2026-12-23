@@ -16,7 +16,8 @@ defmodule Ritmica.ClientLogin.Session do
     PublishedForm.with_version(slug, fn org, page, version ->
       content = version.content
 
-      with {:ok, return_to, branch_id} <-
+      with :ok <- allow_login(content),
+           {:ok, return_to, branch_id} <-
              flow_return(slug, org, content, attrs["return_to"], page),
            {:ok, selection} <- select_offering.(org, content) do
         token = Tokens.generate()
@@ -41,6 +42,9 @@ defmodule Ritmica.ClientLogin.Session do
       end
     end)
   end
+
+  defp allow_login(%{"guest_only" => true}), do: {:error, :not_found}
+  defp allow_login(_), do: :ok
 
   def status(slug, token) do
     with_flow(slug, token, fn flow, _, _ -> {:ok, summary(flow)} end)
@@ -89,7 +93,8 @@ defmodule Ritmica.ClientLogin.Session do
 
   def with_version(ref, token, callback, purpose \\ "booking") do
     PublishedForm.with_version(ref, fn org, page, version ->
-      with {:ok, flow} <- load(org.id, token, purpose),
+      with :ok <- allow_login(version.content),
+           {:ok, flow} <- load(org.id, token, purpose),
            true <- matches_form?(flow, page) and matches_branch?(ref, flow) do
         as_client(flow, fn -> callback.(flow, org, page, version) end)
       else

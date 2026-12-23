@@ -162,7 +162,12 @@ defmodule Ritmica.Organizations.Registry do
 
   def get_for_operator(actor, organization_id) when is_integer(organization_id) do
     Access.run_operator(actor, fn ->
-      Access.found(Repo.get(Organization, organization_id))
+      Access.found(
+        Repo.get(
+          from(o in Organization, select_merge: %{booking_english: o.booking_english}),
+          organization_id
+        )
+      )
     end)
   end
 

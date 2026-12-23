@@ -15,7 +15,7 @@
   text-decoration: none;
 
   /* Reserve the arrow beside the last word. Row-wide hit areas use ::before. */
-  &:not(.schedule-drawer-back, :disabled)::after {
+  &:not(.work-back-link, .schedule-drawer-back, :disabled)::after {
     content: "\00a0↗" / "";
     color: var(--link-ink, var(--ink));
     opacity: 0;

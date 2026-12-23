@@ -353,6 +353,72 @@ defmodule Ritmica.PaymentsTest do
              :succeeded
   end
 
+  test "a closed location cannot start a payment from an earlier quote",
+       %{s: s, trainer: trainer} = ctx do
+    activate(ctx)
+    {page, ref, attrs} = location_checkout(s, trainer)
+
+    {:ok, _} =
+      Publication.save_location_page(s.owner.id, s.org.id, s.branch.id, page.stamp, %{
+        "visible" => "false"
+      })
+
+    assert {:error, :not_found} = Ritmica.PublicBooking.book(ref, nil, "closed-prepaid", attrs)
+    assert Repo.aggregate(Booking, :count) == 0
+    assert Repo.aggregate(Attempt, :count) == 0
+    assert Repo.aggregate("booking_reservations", :count) == 0
+  end
+
+  test "location guest retries one hold and receives only the verified paid visit",
+       %{s: s, trainer: trainer, store: store} = ctx do
+    activate(ctx)
+    {original, ref, attrs} = location_checkout(s, trainer)
+
+    save = fn page, values ->
+      Publication.save_location_page(s.owner.id, s.org.id, s.branch.id, page.stamp, values)
+    end
+
+    submit = fn -> Ritmica.PublicBooking.book(ref, nil, "guest-prepaid", attrs) end
+    assert {:ok, %{status: :pending, payment_reference: reference} = checkout} = submit.()
+    assert {:ok, ^checkout} = submit.()
+    assert [%Booking{id: id, payment_hold: true}] = Repo.all(Booking)
+    assert Repo.aggregate(Event, :count) == 0
+
+    snapshot = fn ->
+      {Repo.all(Booking), Repo.all(Attempt), Repo.all(Event),
+       Repo.all(Ritmica.Scheduling.BookingReservations), Repo.all(Occupancy)}
+    end
+
+    pending = snapshot.()
+    assert {:ok, changed} = save.(original, %{"services" => "Курсы"})
+    assert changed.revision > original.revision
+    assert {:error, :stale} = save.(original, original.values)
+    assert pending == snapshot.()
+    assert {:ok, ^checkout} = Payments.status(reference)
+    payload = success(get_attempt(checkout), store)
+    Process.put(:provider, fn {:fetch, :payment, _, _} -> {:ok, payload} end)
+    assert webhook(store.webhook_token, payload).status == 200
+    assert :ok = job(:inbox, Repo.one!(Inbox).id)
+
+    assert {:ok, %{status: :succeeded, booking_ids: [^id], visits: [_]}} =
+             Payments.status(reference)
+
+    paid = snapshot.()
+    assert {:ok, restored} = save.(changed, original.values)
+    assert restored.values == original.values
+    assert restored.form == original.form
+    assert restored.url == original.url
+    assert restored.revision > changed.revision
+    assert paid == snapshot.()
+
+    assert {:ok, %{status: :succeeded, booking_ids: [^id]}} = submit.()
+
+    assert [%Booking{id: ^id, status: :confirmed, payment_hold: false, attendance: :waiting}] =
+             Repo.all(Booking)
+
+    assert Repo.aggregate(Attempt, :count) == 1
+  end
+
   test "Classic and Custom require a payment hold for a quoted visit with mandatory prepayment",
        %{s: s, trainer: trainer} = ctx do
     activate(ctx)

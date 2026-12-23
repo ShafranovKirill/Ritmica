@@ -48,11 +48,22 @@ defmodule RitmicaWeb.FormController do
         |> vary_accept()
         |> redirect(to: path_with_locale(path, params["lang"]))
 
-      {:ok, %{name: name, locations: [_, _ | _] = locations}} ->
+      {:ok, %{locations: [_, _ | _] = locations} = index} ->
         if Enum.all?(locations, & &1.primary?) do
           show_form(conn, params, true)
         else
-          locator_page(conn, name, locations)
+          english = index.booking_english == true and params["lang"] == "en"
+          company = RitmicaWeb.PublicPage.localized_item(index, english)
+
+          rows =
+            Enum.map(locations, fn row ->
+              Map.update!(row, :branch, &RitmicaWeb.PublicPage.localized_item(&1, english))
+            end)
+
+          locator_page(conn, company.name, rows,
+            locale: if(english, do: "en", else: "ru"),
+            bilingual: index.booking_english
+          )
         end
 
       _ ->
@@ -98,7 +109,13 @@ defmodule RitmicaWeb.FormController do
             params["invite"]
           )
 
-        reply.(conn, result)
+        case result do
+          {:ok, %{catalog: _} = data} when not html? ->
+            reply.(conn, {:ok, RitmicaWeb.PublicPage.localized_form(data, params["lang"])})
+
+          _ ->
+            reply.(conn, result)
+        end
       end,
       reply
     )
@@ -109,6 +126,8 @@ defmodule RitmicaWeb.FormController do
       result =
         Ritmica.Publication.with_form(form, fn org, version, content ->
           with {:ok, catalog} <- Ritmica.Publication.published_catalog(org, content) do
+            catalog = RitmicaWeb.PublicPage.localized_catalog(catalog, content, params["lang"])
+
             if Map.has_key?(params, "view") do
               with {:ok, page} <-
                      Ritmica.Publication.BookingCatalog.resolve(
@@ -200,6 +219,32 @@ defmodule RitmicaWeb.FormController do
     |> html(Phoenix.HTML.Safe.to_iodata(body))
   end
 
+  defp page_response(%{path_params: %{"branch_path" => path}} = conn, {:error, reason}, "page")
+       when reason in [:not_found, :branch_closed, :invalid_preselection] do
+    with {:ok, slug} <- RitmicaWeb.PublicFormRequest.organization_slug(conn.host, nil, false),
+         {:ok, card} <- Ritmica.Publication.unavailable_location(slug, path) do
+      english = card.booking_english == true and conn.query_params["lang"] == "en"
+      card = RitmicaWeb.PublicPage.localized_item(card, english)
+
+      message =
+        case {english, card.booking_visible} do
+          {true, true} -> "No services available"
+          {true, false} -> "Booking is currently unavailable"
+          {false, true} -> "Нет доступных услуг"
+          _ -> "Сейчас записаться нельзя"
+        end
+
+      locator_page(conn, card.name, [],
+        message: message,
+        card: card,
+        locale: if(english, do: "en", else: "ru"),
+        bilingual: card.booking_english
+      )
+    else
+      _ -> page_response(conn, {:error, reason}, :fallback)
+    end
+  end
+
   defp page_response(conn, {:error, :branch_closed}, _) do
     fallback? = match?({:ok, %{locations: [_ | _]}}, booking_locations(conn))
     locator_page(conn, nil, [], closed?: true, fallback?: fallback?)
@@ -251,8 +296,8 @@ defmodule RitmicaWeb.FormController do
     locator_page(put_status(conn, status), nil, [], title: title, message: message)
   end
 
-  defp locator_page(conn, name, locations, options \\ []) do
-    locale = RitmicaWeb.PublicPage.locale(conn.query_params["lang"], %{})
+  defp locator_page(conn, name, locations, options) do
+    locale = options[:locale] || RitmicaWeb.PublicPage.locale(conn.query_params["lang"], %{})
 
     body =
       RitmicaWeb.PublicPage.location_document(%{

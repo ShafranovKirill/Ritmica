@@ -202,42 +202,54 @@ defmodule RitmicaDemo.Fixtures do
          %{id: branch_id} <- Enum.find(branches, &(&1.name == "Sorella Space · Центр")),
          {:ok, branch} <- Organizations.get_branch(owner, org, branch_id, :branch_settings),
          {:ok, pages} <- Publication.list_forms(owner, org) do
-      {:ok, existing} =
+      # Only the release created by this fixture may disambiguate old demo forms.
+      {:ok, seeded} =
         OrganizationStorage.run(org, fn ->
           {:ok,
            Repo.one(
-             from(p in Publication.Page,
-               left_join: v in Publication.Version,
-               on: v.form_id == p.id and v.release_key == ^@sorella_booking_key,
-               where:
-                 p.organization_id == ^org and
-                   (p.slug == ^@sorella_booking_slug or not is_nil(v.id)),
-               order_by: [asc: p.id],
-               limit: 1
+             from(v in Publication.Version,
+               where: v.organization_id == ^org and v.release_key == ^@sorella_booking_key,
+               select: v.form_id,
+               distinct: true
              )
            )}
         end)
 
-      case existing do
-        %{archived_at: nil, version_id: version} = page when is_integer(version) ->
+      case Enum.find(pages, &(&1.id == seeded)) do
+        %{version_id: version, content: %{"branch_ids" => [^branch_id]}} = page
+        when is_integer(version) ->
+          Application.put_env(:ritmica, :demo_location_forms, %{{org, branch_id} => page.id})
           Publication.PublishedForm.permanent_path(slug, page)
 
-        nil ->
-          unless Enum.any?(pages, & &1.converted_workspace) do
-            page = create_sorella_booking_page(owner, operator, org, branch_id)
+        nil when is_nil(seeded) ->
+          case Publication.location_page(owner, org, branch_id) do
+            {:ok, %{status: :editor, new: false, form: form}} ->
+              page = Enum.find(pages, &(&1.id == form))
+              Publication.PublishedForm.permanent_path(slug, page)
 
-            if (branch.works || %{})["location"] in [nil, []] do
-              photos =
-                for image <- ~w(mat-pilates hatha-yoga stretching),
-                    do: %{"data" => photo("classes/" <> image)}
+            {:ok, %{status: :editor, new: true}} ->
+              unless Enum.any?(
+                       pages,
+                       &(&1.converted_workspace or &1.slug == @sorella_booking_slug)
+                     ) do
+                page = create_sorella_booking_page(owner, operator, org, branch_id)
 
-              {:ok, _} =
-                Organizations.update_branch(owner, org, branch_id, %{
-                  works: %{"location" => photos}
-                })
-            end
+                if (branch.works || %{})["location"] in [nil, []] do
+                  photos =
+                    for image <- ~w(mat-pilates hatha-yoga stretching),
+                        do: %{"data" => photo("classes/" <> image)}
 
-            Publication.PublishedForm.permanent_path(slug, page)
+                  {:ok, _} =
+                    Organizations.update_branch(owner, org, branch_id, %{
+                      works: %{"location" => photos}
+                    })
+                end
+
+                Publication.PublishedForm.permanent_path(slug, page)
+              end
+
+            _ ->
+              nil
           end
 
         _ ->
