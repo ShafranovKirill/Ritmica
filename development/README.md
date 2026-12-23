@@ -16,7 +16,7 @@
 | Фронтенд и админка | [Этапы](frontend-stages/README.md) · [Карта экранов](admin/README.md) | [Навигация](../docs/specs/workplace-navigation-spec.md) |
 | Единый кабинет | [6 этапов](unified-workspace/README.md) | [ТЗ](../docs/specs/unified-workspace-spec.md) |
 | Пространства локации | [3 этапа](branch-spaces/README.md) | [ТЗ](../docs/specs/branch-spaces-spec.md) |
-| Онлайн-запись | [Прежний конструктор и 7 отчётов](booking-builder/README.md) | [ТЗ страницы записи](../docs/specs/booking-page-spec.md) |
+| Онлайн-запись | [10 этапов страницы записи](booking-page/README.md) · [Прежний конструктор и 7 отчётов](booking-builder/README.md) | [ТЗ страницы записи](../docs/specs/booking-page-spec.md) |
 | Схемы компаний | [Хранилище, репетиция и переход](organization-schema-stages/README.md) | [Изоляция данных](../docs/engineering/organization-schemas.md) |
 | Master и Pro | [Порядок поставки и приёмка](../docs/specs/master-pro-spec.md) | [Подключение бизнеса](../docs/product/client-onboarding.md) |
 

@@ -7,6 +7,7 @@
 | Задача или путь | Что открыть по порядку | Что проверить |
 | --- | --- | --- |
 | Документация, новый отчёт, перенос материалов | [Правила документации](../docs/contributing.md) → [Справочник](../docs/README.md) → [Очереди](../development/README.md) | Ссылки, якоря, пути в командах, тестах и скриптах |
+| Этап N онлайн-записи Ritmica | [Очередь и карточки](../development/booking-page/README.md) → [ТЗ](../docs/specs/booking-page-spec.md) → [Макеты](../development/design/README.md) | Сценарии §10 выбранного этапа и правила затронутых путей |
 | Этап N или задача N.M масштабирования Ritmica | [Очередь и статусы](../development/schedule-reads/README.md#plan) → [Общее ТЗ](../docs/specs/schedule-reads-spec.md#stages) → выбранная карточка и профильные документы | Подтвердить входы, выполнить только указанный объём, приложить [отчёт](../development/schedule-reads/README.md#result) |
 | Журнал, занятия, запись или изменение влияющих на них фактов, правил, прав и запросов | [Владельцы](../docs/modules/schedule-reads.md) → [Нужный раздел ТЗ](../docs/specs/schedule-reads-spec.md#contracts) → [Проверка влияния](../docs/engineering/schedule-checks.md#change-review) | Общий день Master и Pro, зависимости старого и нового положения, доступ после изменения, число запросов и актуальность при остановленной очереди |
 | Интеграции, API, диагностика | [Каталог поставщиков](../docs/integrations/README.md) → [Охват компаний](../docs/operations/README.md#coverage) → [Доступ](security.md) | Владелец подключения, фактическое состояние, повторы и ошибки |
