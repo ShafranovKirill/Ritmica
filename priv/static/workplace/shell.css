@@ -103,7 +103,7 @@
 .work-branch-trigger {
   display:flex; align-items:center; gap:.65rem; min-width:0; flex:1; margin:.55rem .5rem;
   justify-content:flex-start; height:40px; padding:6px; border:0; border-radius:var(--radius); background:transparent; color:var(--ink);
-  text-align:left; font:inherit; font-weight:650;
+  text-align:left; font:inherit;
 }
 .work-branch-trigger:hover { background:var(--hover); }
 .work-branch-trigger img { flex:none; width:28px; height:28px; }
