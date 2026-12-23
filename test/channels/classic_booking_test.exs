@@ -81,6 +81,15 @@ defmodule Ritmica.ClassicBookingTest do
 
     assert Enum.find(ira_times, &(&1["starts_at"] == starts(c)))["count"] == 1
 
+    assert %{"form_version" => version, "starts" => groups} =
+             read(c, view: "starts", date: c.studio.day)
+
+    assert is_integer(version)
+    assert [group] = Enum.filter(groups, &(&1["starts_at"] == starts(c)))
+    assert group["choice_required"]
+    assert group["price_from_minor"] == 300_000
+    assert Enum.map(group["options"], & &1["performer_id"]) == [c.anna.id, c.ira.id]
+
     assert [anna, ira] = options(c)
 
     assert {anna["performer_id"], anna["price_minor"], anna["duration_minutes"]} ==
@@ -189,6 +198,31 @@ defmodule Ritmica.ClassicBookingTest do
     assert [%{"performer" => %{"id" => anna}}] = catalog(c)["offerings"]
     assert anna == c.anna.id
     assert options(c) == []
+  end
+
+  test "repeated local hours stay distinct and only differing terms require choice" do
+    first = DateTime.shift_zone!(~U[2026-10-25 00:30:00Z], "Europe/Berlin")
+    second = DateTime.shift_zone!(~U[2026-10-25 01:30:00Z], "Europe/Berlin")
+    assert DateTime.to_time(first) == DateTime.to_time(second)
+
+    row = %{
+      starts_at: first,
+      performer_id: 1,
+      duration_minutes: 60,
+      price_minor: 150_000,
+      currency: "RUB",
+      prepayment_required: false
+    }
+
+    other = %{row | performer_id: 2}
+
+    assert [%{choice_required: false, options: [^row, ^other]}, %{starts_at: ^second}] =
+             Ritmica.PublicBooking.Starts.group([row, other, %{row | starts_at: second}])
+
+    for change <- [%{duration_minutes: 75}, %{prepayment_required: true}, %{currency: "EUR"}] do
+      assert [%{choice_required: true, price_from_minor: nil}] =
+               Ritmica.PublicBooking.Starts.group([row, Map.merge(other, change)])
+    end
   end
 
   test "online-only payment requires a new signed confirmation", c do

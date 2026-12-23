@@ -139,7 +139,7 @@ defmodule RitmicaWeb.FormController do
   def catalog_view(catalog, _, _), do: {:ok, catalog}
 
   def availability(conn, %{"view" => view} = params)
-      when view in ["groups", "time", "week", "matches", "nearby"],
+      when view in ["starts", "groups", "time", "week", "matches", "nearby"],
       do: serve(conn, params, {:options, params})
 
   def availability(conn, params),

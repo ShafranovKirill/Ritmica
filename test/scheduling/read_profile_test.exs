@@ -54,6 +54,16 @@ defmodule Ritmica.ReadProfileTest do
       {slots, n} = day(s, %{}, {:day, range.last})
       {^slots, m} = day(s, %{search: "next", date: Date.add(s.day, -1)}, {:next, range.last})
       assert length(slots) == 38 * range.last
+
+      {response, grouped} =
+        probe({:pro, {:starts, range.last}}, fn ->
+          get(build_conn(), path(s, %{view: "starts"}))
+        end)
+
+      starts = json_response(response, 200)["data"]["starts"]
+      assert length(starts) == 38
+      assert Enum.flat_map(starts, & &1["options"]) == slots
+      assert grouped.sql <= 18
       assert n.sql <= 18 and m.sql <= 18
     end
   end

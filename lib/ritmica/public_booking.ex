@@ -100,6 +100,7 @@ defmodule Ritmica.PublicBooking do
         }
   @type availability_result ::
           Scheduling.day_result()
+          | %{starts: [map()], form_version: pos_integer()}
           | week_result()
           | group_result()
           | choices()
@@ -108,7 +109,7 @@ defmodule Ritmica.PublicBooking do
   @doc """
   Reads a published form for its origin and pinned branch. With date, branch_id
   and service_id, returns a local day. Omitted performer_id and "any" both apply
-  automatic assignment exclusions for the day. Views week, groups, nearby, matches
+  automatic assignment exclusions for the day. View starts groups exact instants without reserving them. Views week, groups, nearby, matches
   and time have their own results. Only time and groups sign offers here.
   This read neither books nor guarantees a repeatable snapshot across requests.
   """
@@ -151,7 +152,7 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp availability_in_form(form, %{"view" => view} = filters)
-       when view in ["groups", "week", "time", "matches", "nearby"] do
+       when view in ["starts", "groups", "week", "time", "matches", "nearby"] do
     with {:ok, {_, result}} <- published_options(form, filters), do: result
   end
 
@@ -162,6 +163,11 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp availability_in_form(_, _), do: {:error, :invalid_selection}
+
+  defp options(org, _page, version, %{"view" => "starts"} = filters) do
+    with {:ok, result} <- starts(org.id, version.content, filters, :published),
+         do: {:ok, Map.put(result, :form_version, version.id)}
+  end
 
   defp options(org, page, version, %{"view" => "groups"} = filters) do
     with true <- :group_classes in org.enabled_blocks do
@@ -220,6 +226,19 @@ defmodule Ritmica.PublicBooking do
   def published_day(form, org, content, filters) do
     with {:ok, scoped} <- pin_requested_branch(form, filters),
          do: day(org, content, scoped, :published)
+  end
+
+  defp starts(org, content, filters, channel) do
+    with true <- BookingOptions.individual?(content),
+         {:ok, result} <- day(org, content, filters, channel) do
+      {:ok,
+       result
+       |> Map.take([:date, :continue_after])
+       |> Map.put(:starts, Ritmica.PublicBooking.Starts.group(result.slots))}
+    else
+      false -> {:error, :not_found}
+      error -> error
+    end
   end
 
   defp day(org, content, filters, channel) do
@@ -331,6 +350,9 @@ defmodule Ritmica.PublicBooking do
 
   defp scenario_catalog(org, nil), do: Catalog.preview_catalog(org)
   defp scenario_catalog(org, slug), do: Publication.scenario_catalog(org, slug)
+
+  def preview_availability(org, content, %{"view" => "starts"} = filters),
+    do: starts(org, content, filters, :preview)
 
   def preview_availability(org, content, %{"view" => "groups"} = filters),
     do: group_week(org, nil, content, filters)

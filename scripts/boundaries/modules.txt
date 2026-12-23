@@ -756,6 +756,7 @@ VisitData Ritmica.Scheduling.BookingReceipt.Performer performers -
 VisitData Ritmica.Scheduling.BookingReceipt.Service services -
 Visits Ritmica.Scheduling.CustomerSchedule - all_groups?/2,group_rows/2,history/4,own_selection/3,receipt/2,service_accepts_pass?/2,week/4
 Visits Ritmica.Scheduling.CustomerSchedule.Service services -
+Public Ritmica.PublicBooking.Starts - -
 Public Ritmica.PublicBooking.Branch branches -
 Growth Ritmica.Analytics.Facts.Connection analytics_connections -
 Growth Ritmica.Analytics.Facts.Cost direct_costs -

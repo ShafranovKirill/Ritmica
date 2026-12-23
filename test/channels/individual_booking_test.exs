@@ -141,6 +141,10 @@ defmodule Ritmica.IndividualBookingTest do
     assert %{"date" => date, "slots" => [slot]} = read(c, params)
     assert date == Date.to_iso8601(c.s.day)
     assert slot["performer_id"] == c.anna.id
+
+    assert %{"date" => ^date, "starts" => [%{"options" => [^slot], "choice_required" => false}]} =
+             read(c, params ++ [view: "starts"])
+
     assert read(c, params ++ [performer_id: "any"])["slots"] == [slot]
     assert %{"slots" => [direct]} = read(c, params ++ [performer_id: c.ira.id])
     assert direct["performer_id"] == c.ira.id
