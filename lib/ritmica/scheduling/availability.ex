@@ -65,6 +65,40 @@ defmodule Ritmica.Scheduling.Availability do
 
   defp available(scope, org, branch_id, service_id, day, performer, ignored \\ nil, allow \\ nil)
 
+  # A continuation is the last inspected local date, never a promise of availability.
+  defp available(scope, org, branch_id, service, {:next, after_date}, performer, nil, allow) do
+    with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
+      branch = Ritmica.Catalog.booking_policy(branch, service)
+      now = DateTime.utc_now()
+      today = Calendar.local_date(now, branch)
+      first = max(0, Date.diff(after_date, today) + 1)
+      last = min(first + 13, branch.booking_horizon_days)
+      empty = %{date: nil, continue_after: nil, slots: [], sessions: []}
+
+      if first > last do
+        {:ok, empty}
+      else
+        offers =
+          Offers.for_service(branch, service, performer, scope)
+          |> Enum.reject(&(&1.service_type == "group"))
+          |> Enum.filter(allow || fn _ -> true end)
+
+        lock_offers(org, offers)
+        dates = Date.range(Date.add(today, first), Date.add(today, last))
+
+        case individual_slots(branch, offers, dates, now, true, first_available: true) do
+          [] ->
+            more = if offers != [] and last < branch.booking_horizon_days, do: dates.last
+            {:ok, %{empty | continue_after: more}}
+
+          [slot | _] = rows ->
+            date = Calendar.local_date(slot.starts_at, branch)
+            {:ok, %{empty | date: date, slots: rows}}
+        end
+      end
+    end
+  end
+
   defp available(scope, org, branch_id, service_id, day, performer, ignored, allow)
        when is_integer(service_id) and (performer == :any or is_integer(performer)) do
     with {:ok, branch} <- Scope.branch(scope, org, branch_id) do
@@ -75,26 +109,19 @@ defmodule Ritmica.Scheduling.Availability do
         offers = Offers.for_service(branch, service_id, performer, scope)
         offers = if allow, do: Enum.filter(offers, allow), else: offers
 
-        if offers != [],
-          do: Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
-
         individual = Enum.reject(offers, &(&1.service_type == "group"))
 
+        lock_offers(org, offers)
+
         slots =
-          if individual == [] do
-            []
-          else
-            Ritmica.Scheduling.BookingWeek.service_slots(
-              branch,
-              individual,
-              Date.range(day, day),
-              now,
-              not match?(%Access{}, scope),
-              performers_locked?: true,
-              ignored: ignored
-            )
-          end
-          |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
+          individual_slots(
+            branch,
+            individual,
+            Date.range(day, day),
+            now,
+            not match?(%Access{}, scope),
+            ignored: ignored
+          )
 
         sessions =
           if scope == :classic or offers == [] or not is_nil(allow),
@@ -109,6 +136,25 @@ defmodule Ritmica.Scheduling.Availability do
   end
 
   defp available(_, _, _, _, _, _, _, _), do: {:error, :invalid_selection}
+
+  defp lock_offers(_, []), do: :ok
+
+  defp lock_offers(org, offers),
+    do: Scope.lock_performers(org, Enum.map(offers, & &1.performer_id), :read)
+
+  defp individual_slots(_, [], _, _, _, _), do: []
+
+  defp individual_slots(branch, offers, dates, now, public?, opts) do
+    Ritmica.Scheduling.BookingWeek.service_slots(
+      branch,
+      offers,
+      dates,
+      now,
+      public?,
+      [performers_locked?: true] ++ opts
+    )
+    |> Enum.sort_by(&{DateTime.to_unix(&1.starts_at, :microsecond), &1.performer_id})
+  end
 
   defp sessions(branch, service_id, day, offers, now) do
     {left, right} = Calendar.bounds(day, branch)

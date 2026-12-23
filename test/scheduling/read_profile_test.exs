@@ -45,6 +45,19 @@ defmodule Ritmica.ReadProfileTest do
     end
   end
 
+  test "one day and next available day keep a constant query budget for twenty performers" do
+    s = managed(:pro)
+    publish(s)
+
+    for range <- [1..1, 2..20] do
+      populate(s, range)
+      {slots, n} = day(s, %{}, {:day, range.last})
+      {^slots, m} = day(s, %{search: "next", date: Date.add(s.day, -1)}, {:next, range.last})
+      assert length(slots) == 38 * range.last
+      assert n.sql <= 18 and m.sql <= 18
+    end
+  end
+
   test "nearby and journal share period queries across service policies" do
     s = managed(:pro)
     s = %{s | day: Date.add(s.day, -1)}

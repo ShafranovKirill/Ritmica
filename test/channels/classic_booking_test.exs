@@ -191,6 +191,27 @@ defmodule Ritmica.ClassicBookingTest do
     assert options(c) == []
   end
 
+  test "online-only payment requires a new signed confirmation", c do
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(c.studio.operator.id, c.studio.org.id, [
+        :online_booking,
+        :payments
+      ])
+
+    [old | _] = options(c)
+    assert old["prepayment_required"] == false
+    s = c.studio
+
+    assert {:ok, _} =
+             Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               payment_modes: ["online"]
+             })
+
+    assert %{"error" => "offer_changed"} = book(c, old, "payment-change") |> json_response(409)
+    assert Repo.aggregate(Booking, :count) == 0
+    assert hd(options(c))["prepayment_required"]
+  end
+
   test "contact errors identify the form field without allocating a visit", c do
     [offer | _] = options(c)
 

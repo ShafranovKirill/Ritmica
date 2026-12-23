@@ -6,6 +6,7 @@ defmodule Ritmica.Scheduling.OfferQuote do
   @terms [
     :personal_session_id,
     :price_minor,
+    :prepayment_required,
     :price_ceiling_minor,
     :currency,
     :duration_minutes,
@@ -30,8 +31,12 @@ defmodule Ritmica.Scheduling.OfferQuote do
     selection = selection(request.branch_id, request)
 
     case Ritmica.Signing.verify(@salt, token, max_age: @max_age) do
-      {:ok, {^form, ^version, ^selection, terms}} -> {:ok, terms}
-      _ -> {:error, :offer_changed}
+      {:ok, {^form, ^version, ^selection, terms}}
+      when is_map_key(request, :session_id) or is_map_key(terms, :prepayment_required) ->
+        {:ok, terms}
+
+      _ ->
+        {:error, :offer_changed}
     end
   end
 
@@ -39,7 +44,12 @@ defmodule Ritmica.Scheduling.OfferQuote do
   def validate(_, _, true), do: {:error, :offer_changed}
 
   def matches?(expected, offer, branch) do
-    expected == Map.merge(Map.take(offer, @terms), Map.take(branch, @policy))
+    fields =
+      if Map.has_key?(expected, :prepayment_required),
+        do: @terms,
+        else: @terms -- [:prepayment_required]
+
+    expected == Map.merge(Map.take(offer, fields), Map.take(branch, @policy))
   end
 
   defp selection(branch, %{session_id: id}), do: {branch, :session, id}

@@ -13,6 +13,13 @@ defmodule Ritmica.Catalog.ScheduleOffers do
     else
       Repo.all(query)
     end
+    |> Enum.map(&payment_terms/1)
+  end
+
+  defp payment_terms(row) do
+    {modes, offer} = Map.pop(row, :payment_modes)
+    online_only = "online" in (modes || []) and "onsite" not in modes
+    %{offer | prepayment_required: offer.prepayment_required || online_only}
   end
 
   def for_week(branch, service_id, performer, scope) do
@@ -23,7 +30,7 @@ defmodule Ritmica.Catalog.ScheduleOffers do
     )
     |> Repo.all()
     |> Enum.map(fn row ->
-      {Map.delete(row, :booking_policy), Service.effective_policy(branch, row)}
+      {payment_terms(Map.delete(row, :booking_policy)), Service.effective_policy(branch, row)}
     end)
   end
 
@@ -53,6 +60,8 @@ defmodule Ritmica.Catalog.ScheduleOffers do
           duration_minutes: coalesce(o.duration_minutes, s.duration_minutes),
           buffer_before_minutes: s.buffer_before_minutes,
           buffer_after_minutes: s.buffer_after_minutes,
+          prepayment_required: s.prepayment_required,
+          payment_modes: fragment("to_jsonb(?) -> 'payment_modes'", s),
           currency: o.currency,
           price_minor: o.price_minor
         }

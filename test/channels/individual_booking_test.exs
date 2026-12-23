@@ -135,6 +135,41 @@ defmodule Ritmica.IndividualBookingTest do
              Ritmica.Scheduling.public_availability(s.org.slug, 999_999_999, s.service.id, s.day)
   end
 
+  test "next searches one bounded period with the same exclusions and explicit selection", c do
+    deploy(c, %{"excluded_any_by_branch" => %{to_string(c.s.branch.id) => [c.ira.id]}})
+    params = [search: "next", date: Date.add(c.s.day, -1), service_id: c.s.service.id]
+    assert %{"date" => date, "slots" => [slot]} = read(c, params)
+    assert date == Date.to_iso8601(c.s.day)
+    assert slot["performer_id"] == c.anna.id
+    assert read(c, params ++ [performer_id: "any"])["slots"] == [slot]
+    assert %{"slots" => [direct]} = read(c, params ++ [performer_id: c.ira.id])
+    assert direct["performer_id"] == c.ira.id
+
+    assert %{"date" => nil, "slots" => [], "continue_after" => nil} =
+             read(c, params ++ [date: Date.add(c.s.day, 400)])
+
+    assert %{"date" => nil, "slots" => [], "continue_after" => cursor} =
+             read(c, params ++ [date: c.s.day])
+
+    assert cursor == Date.to_iso8601(Date.add(c.s.day, 14))
+
+    # No projection worker runs between the empty response and this change.
+    next = Date.add(c.s.day, 3)
+    shift(c.s, c.anna, %{weekday: nil, day: next, starts_at: ~T[09:45:00], ends_at: ~T[10:45:00]})
+
+    shift(c.s, c.anna, %{
+      weekday: nil,
+      day: Date.add(next, 1),
+      starts_at: ~T[09:45:00],
+      ends_at: ~T[10:45:00]
+    })
+
+    assert %{"date" => found, "slots" => [fresh]} = read(c, params ++ [date: c.s.day])
+    assert found == Date.to_iso8601(next)
+    assert fresh["performer_id"] == c.anna.id
+    assert %{"slots" => []} = read(c, params ++ [date: c.s.day, performer_id: c.ira.id])
+  end
+
   test "time before service uses real starts, exact viable pairs and the final quoted terms", c do
     live =
       deploy(c, %{
@@ -145,7 +180,7 @@ defmodule Ritmica.IndividualBookingTest do
 
     data = read(c, view: "week")
     assert hd(data["days"])["available"]
-    assert Enum.find(data["times"], &(&1["starts_at"] == starts(c)))["count"] == 2
+    assert Enum.find(data["times"], &(&1["starts_at"] == starts(c)))["count"] == 1
 
     assert %{"form_version" => version, "options" => options} =
              read(c, view: "matches", starts_at: starts(c))
@@ -153,8 +188,7 @@ defmodule Ritmica.IndividualBookingTest do
     assert version == live.version
 
     assert options == [
-             %{"performer_id" => c.anna.id, "service_id" => c.s.service.id},
-             %{"performer_id" => c.ira.id, "service_id" => c.s.service.id}
+             %{"performer_id" => c.anna.id, "service_id" => c.s.service.id}
            ]
 
     assert %{"options" => []} =

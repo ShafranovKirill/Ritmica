@@ -333,7 +333,18 @@ defmodule Ritmica.Scheduling.BookingWeek do
     fixed =
       if opts[:ignored], do: [], else: PersonalSlots.open(branch, offers, dates, now, public?)
 
-    calculate(context, branch, offers, dates, today, fixed)
+    if opts[:first_available] do
+      personal = Enum.group_by(fixed, &Calendar.local_date(&1.starts_at, branch))
+
+      Enum.find_value(dates, [], fn day ->
+        case calculate(context, branch, offers, [day], today, Map.get(personal, day, [])) do
+          [] -> nil
+          slots -> slots
+        end
+      end)
+    else
+      calculate(context, branch, offers, dates, today, fixed)
+    end
     |> Enum.map(&Map.delete(&1, :personal_session_id))
   end
 

@@ -252,7 +252,16 @@ defmodule Ritmica.PublicBooking do
           end
         end
 
-      Scheduling.form_day(org, branch, service, date, person, scope, allow, channel)
+      case filters["search"] do
+        nil ->
+          Scheduling.form_day(org, branch, service, date, person, scope, allow, channel)
+
+        "next" ->
+          Scheduling.form_day(org, branch, service, {:next, date}, person, scope, allow, channel)
+
+        _ ->
+          {:error, :invalid_selection}
+      end
     else
       false -> {:error, :not_found}
       _ -> {:error, :invalid_selection}
@@ -300,10 +309,9 @@ defmodule Ritmica.PublicBooking do
     scenario = IndividualSettings.active(content)
 
     excluded =
-      if filters["performer_id"] == "any" or
-           (filters["view"] == "time" and is_nil(filters["performer_id"])),
-         do: BookingOptions.any_exclusions(scenario, branch),
-         else: []
+      if filters["performer_id"] in [nil, "any"],
+        do: BookingOptions.any_exclusions(scenario, branch),
+        else: []
 
     with {:ok, catalog} <- scenario_catalog(org, slug),
          {:ok, service} <- optional_id(filters["service_id"]),
