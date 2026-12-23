@@ -696,7 +696,7 @@ defmodule RitmicaWeb.NewJournalEntry do
 
   defp glyph(assigns) do
     ~H"""
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href={"/work-assets/vendor/lucide.svg#" <> @name} /></svg>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><use href={"#ritmica-icon-" <> @name} /></svg>
     """
   end
 

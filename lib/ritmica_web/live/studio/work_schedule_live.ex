@@ -610,7 +610,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                         <SaladUI.Button.button id="schedule-staff-trigger" type="button" variant="outline" class="work-filter-period-trigger"
                           {%{popovertarget: "schedule-staff-list"}} aria-controls="schedule-staff-list">
                           <span>{staff_selection(@data)}</span>
-                          <svg width="15" height="15" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#chevron-down" /></svg>
+                          <svg width="15" height="15" aria-hidden="true"><use href="#ritmica-icon-chevron-down" /></svg>
                         </SaladUI.Button.button>
                         <div id="schedule-staff-list" popover="auto" class="work-schedule-people" role="group" aria-label={gettext("Сотрудники")}>
                           <.link :if={@data.pro? && @data.all_performers != []}

@@ -103,7 +103,7 @@ defmodule RitmicaWeb.SidebarStaff do
     ~H"""
     <svg class="work-nav-icon" width="18" height="18" fill="none" stroke="currentColor"
       stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <use href={"/work-assets/vendor/lucide.svg#" <> @name} />
+      <use href={"#ritmica-icon-" <> @name} />
     </svg>
     """
   end

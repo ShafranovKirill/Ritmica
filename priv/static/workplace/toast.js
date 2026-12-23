@@ -94,4 +94,5 @@ class RitmicaToast extends HTMLElement {
   }
 }
 
+await window.ritmicaWorkplaceReady;
 customElements.define("ritmica-toast", RitmicaToast);

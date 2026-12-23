@@ -273,7 +273,7 @@ export const workspaceSwitcher = {
   }
 };
 
-export function installSidebar() {
+function installSidebar() {
   document.addEventListener("submit", event => {
     if (event.target.matches("[data-language-form]")) {
       event.target.elements.return_to.value = location.pathname + location.search + location.hash;
@@ -347,17 +347,26 @@ export function installSidebar() {
   window.addEventListener("phx:navigate", () => closePreview());
   window.addEventListener("phx:page-loading-stop", () => {
     const shell = document.querySelector(".work-shell");
-    if (shell && sessionStorage.getItem("work-rail-compact") === "true") {
-      shell.classList.add("journal-rail-compact");
-      syncJournalRail(shell);
-    }
+    if (shell) syncJournalRail(shell);
   });
   customElements.define("ritmica-calendar", SidebarCalendar);
   customElements.define("ritmica-rail-toggle", class extends HTMLElement {
     connectedCallback() {
       const shell = this.closest(".work-shell");
-      shell.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
-      syncJournalRail(shell);
+      try {
+        shell.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
+      } catch { /* Storage is optional. */ }
+      // An async module can define this element before its button is parsed.
+      if (this.querySelector("[data-journal-rail]")) syncJournalRail(shell);
+      else {
+        const observer = new MutationObserver(() => {
+          if (this.querySelector("[data-journal-rail]")) {
+            observer.disconnect();
+            syncJournalRail(shell);
+          }
+        });
+        observer.observe(this, {childList: true, subtree: true});
+      }
     }
   });
   document.addEventListener("click", event => {
@@ -381,7 +390,10 @@ export function installSidebar() {
       if (window.matchMedia("(max-width:760px)").matches) {
         toggleRail(shell, !shell.classList.contains("sidebar-expanded"));
       } else {
-        sessionStorage.setItem("work-rail-compact", String(shell.classList.toggle("journal-rail-compact")));
+        const compact = shell.classList.toggle("journal-rail-compact");
+        try {
+          sessionStorage.setItem("work-rail-compact", String(compact));
+        } catch { /* Storage is optional. */ }
         syncJournalRail(shell);
       }
       return;
@@ -473,3 +485,9 @@ export function installSidebar() {
     else syncJournalRail(shell);
   });
 }
+
+// The desktop rail and mobile navigation work even if the LiveView bundle is still loading.
+installSidebar();
+document.documentElement.classList.add("work-sidebar-ready");
+document.documentElement.classList.remove("work-sidebar-failed");
+window.dispatchEvent(new Event("ritmica:sidebar-ready"));

@@ -154,7 +154,7 @@ defmodule RitmicaWeb.TodayDashboard do
 
   defp icon(assigns) do
     ~H"""
-    <svg class="today-icon" aria-hidden="true"><use href={"/work-assets/vendor/lucide.svg#" <> @name} /></svg>
+    <svg class="today-icon" aria-hidden="true"><use href={"#ritmica-icon-" <> @name} /></svg>
     """
   end
 end

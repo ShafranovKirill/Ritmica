@@ -19,9 +19,12 @@ import {filterSelect, filterPeriod, listFilters} from "./workplace/filter-bar.js
 import {journalCalendar} from "./workplace/journal-calendar.js";
 import {planCalendar} from "./workplace/plan-calendar.js";
 import {workplace} from "./workplace/journal-workplace.js";
-import {installSidebar, journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
+import {journalDateCalendar, sidebarJournalCalendar, workspaceSwitcher} from "./workplace/sidebar.js";
 import {installWorkTooltip} from "./workplace/tooltip.js";
 import {installScheduleActivities} from "./workplace/schedule-activities.js";
+
+// The first paint uses critical CSS, and layout-sensitive hooks start after the complete cascade.
+await window.ritmicaWorkplaceReady;
 
 function syncStaffPhoto(image) {
   if (image instanceof HTMLImageElement && image.matches(".staff-avatar img")) {
@@ -93,7 +96,12 @@ if (csrf) {
         if (from.matches("details.journal-settings[open]") && to.matches("details.journal-settings")) to.open = true;
         if (to.matches('input[type="tel"]')) queueMicrotask(() => preparePhone(from));
         if (from.matches(".work-shell") && to.matches(".work-shell")) {
-          to.classList.toggle("journal-rail-compact", sessionStorage.getItem("work-rail-compact") === "true");
+          to.classList.toggle("journal-rail-compact", from.classList.contains("journal-rail-compact"));
+          to.classList.toggle("sidebar-expanded", from.classList.contains("sidebar-expanded"));
+        }
+        if (from.matches(".work-workspace") && to.matches(".work-workspace")) to.inert = from.inert;
+        if (from.matches("[data-journal-rail],[data-sidebar-toggle]") && to.matches("[data-journal-rail],[data-sidebar-toggle]")) {
+          to.setAttribute("aria-expanded", from.getAttribute("aria-expanded"));
         }
         if (from.matches('dialog[phx-hook="GroupSheet"]:modal') && from.id === to.id) to.open = true;
         if (from.matches(".work-disclosure") && from.id === to.id &&
@@ -363,5 +371,4 @@ if (csrf) {
 }
 
 installPhoneFields();
-installSidebar();
 installWorkTooltip();

@@ -121,7 +121,7 @@ defmodule RitmicaWeb.BranchPanelUI do
   defp icon(assigns) do
     ~H"""
     <svg aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor"
-      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href={"/work-assets/vendor/lucide.svg#" <> @name} /></svg>
+      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href={"#ritmica-icon-" <> @name} /></svg>
     """
   end
 
