@@ -221,8 +221,10 @@ export function storefront({data, config, master, phone, staffPhoto, open, navig
   ];
   function mount(stage) {
     const heading = stage.querySelector("h2");
+    // Moving the heading drops focus. Preserve show()'s decision for editor previews.
+    const refocus = document.activeElement === heading;
     stage.querySelector(".store-identity div, .store-detail .store-copy")?.prepend(heading);
-    heading.focus({preventScroll: true});
+    if (refocus) heading.focus({preventScroll: true});
     const observer = new ResizeObserver(entries => {
       if (!heading.isConnected) return observer.disconnect();
       for (const {target} of entries) {
