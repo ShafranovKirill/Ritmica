@@ -1,6 +1,6 @@
 # Очередь онлайн-записи · 23.12.2026
 
-[10 этапов](booking-page/README.md) по [ТЗ](../docs/specs/booking-page-spec.md) на основе develop 97359790. [Этап 1 принят](booking-page/01-report.md), код a01e94ec. 130 тестов и повтор 9 целевых без ошибок, границы и xref прошли. Следующий шаг — [каталог и ссылки](booking-page/02.md). Тестовая база ritmica-booking-test на 127.0.0.1:55439, POSTGRES_DB=ritmica_test. Открытые вопросы §3.1 и §9.2 сохранены.
+[10 этапов](booking-page/README.md) по [ТЗ](../docs/specs/booking-page-spec.md) на основе develop 97359790. [Этап 1 принят](booking-page/01-report.md), код a01e94ec. 130 тестов и повтор 9 целевых без ошибок, границы и xref прошли. [Этап 2 принят](booking-page/02-report.md), код 5f91dafa. Каталог и прямые ссылки, 133 теста и повтор 7 целевых без ошибок, 837 модулей без исключений и циклов. Далее [этап 3](booking-page/03.md). Тестовая база ritmica-booking-test на 127.0.0.1:55439, POSTGRES_DB=ritmica_test. Открытые вопросы §3.1 и §9.2 сохранены.
 
 ## Страница онлайн-записи · 23.12.2026
 
