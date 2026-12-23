@@ -1585,7 +1585,7 @@ import {connectParent} from "./public-booking/parent.js";
       ]);
       return;
     }
-    if (visit) window.history.replaceState(null, "");
+    visit?.finish();
     publishConfirmation(ids);
     dirty = false;
     trialServiceId = null;
@@ -2294,7 +2294,7 @@ import {connectParent} from "./public-booking/parent.js";
       if (!content.theme.color && !content.theme.button_color) {
         root.closest(".booking-page").classList.add("visit-graphite");
       }
-      visit = visitFlow({api, staffPhoto, classicDetails, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
+      visit = visitFlow({api, staffPhoto, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
         blocked: () => stage.inert || currentStep === "payment",
         clear() {
           selected = [];

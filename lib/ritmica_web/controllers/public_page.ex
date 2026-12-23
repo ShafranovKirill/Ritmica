@@ -134,6 +134,10 @@ defmodule RitmicaWeb.PublicPage do
               <RitmicaWeb.AdminFields.search_input placeholder={copy(@locale, "Поиск", "Search")} />
             </label>
           </template>
+          <template id="booking-category-picker">
+            <RitmicaWeb.SelectField.select id="booking-category" name="category" label={copy(@locale, "Категория", "Category")}
+              value="" options={[{copy(@locale, "Все категории", "All categories"), ""}]} />
+          </template>
           <template id="booking-seat-picker">
             <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
               value="1" options={[{"1", "1"}]} />

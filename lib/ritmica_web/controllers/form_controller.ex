@@ -18,6 +18,16 @@ defmodule RitmicaWeb.FormController do
   @selection ~w(branch_id service_id performer_id session_id starts_at)
   @preselection_headers "authorization, content-type, idempotency-key"
 
+  # Keep the JSON contract for catalog clients. The browser validates the
+  # destination through the same scoped catalog after loading the shell.
+  def show(conn, %{"booking" => "1", "view" => _} = params) do
+    if Enum.any?(get_req_header(conn, "accept"), &String.contains?(&1, "text/html")) do
+      show(conn, Map.drop(params, ~w(view service_id performer_id)))
+    else
+      catalog(conn, params)
+    end
+  end
+
   def show(conn, %{"view" => _} = params), do: catalog(conn, params)
 
   def show(conn, params) do

@@ -1,4 +1,4 @@
-import {storefront} from "./storefront.js";
+import {storefront, conditions, viewer} from "./storefront.js";
 import {node, action, choice} from "./dom.js";
 import {formatting} from "./format.js";
 import {entity} from "./selection.js";
@@ -6,7 +6,7 @@ import {entity} from "./selection.js";
 const terms = row => ["price_minor", "price_ceiling_minor", "currency", "duration_minutes", "prepayment_required"]
   .map(key => row[key] ?? null).join("|");
 
-export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
+export function visitFlow({api, staffPhoto, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
   const {today, addDays, dateLabel, clock, price} = formatting(locale);
   const zone = branch.time_zone;
   const first = today(zone);
@@ -28,19 +28,46 @@ export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, 
   const startDay = /^\d{4}-\d\d-\d\d$/.test(suggested) && suggested >= first && suggested <= horizon &&
     Number.isFinite(Date.parse(suggested)) && addDays(suggested, 0) === suggested ? suggested : first;
   const start = {service: initial.service_id, pinned: initial.performer_id, date: startDay, start: raw};
-  const save = () => history.replaceState({visit: state, version: config.version}, "");
+  const query = new URLSearchParams(location.search);
+  const fields = {view: "view", service: "service_id", pinned: "performer_id", marker: "terms",
+    category: "category_id", q: "q", branch: "branch_id"};
+  if (query.has("view")) {
+    for (const [key, param] of Object.entries(fields)) {
+      const value = query.get(param);
+      if (value !== null && ["service", "pinned"].includes(key)) {
+        start[key] = /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : -1;
+      } else start[key] = value ?? undefined;
+    }
+    if (!start.view || ["id", "work_id", "session_id"].some(key => query.has(key))) start.view = "invalid";
+  }
+  function save(done = false) {
+    const url = new URL(location.href);
+    if (state.view || url.searchParams.has("view")) {
+      for (const [key, param] of Object.entries(fields)) {
+        if (!done && state[key] != null && state[key] !== "") url.searchParams.set(param, state[key]);
+        else url.searchParams.delete(param);
+      }
+    }
+    history.replaceState(done ? null : {visit: state, version: config.version}, "", url);
+  }
   const stop = () => request?.abort();
   const back = () => state.depth ? history.back() : render({});
-  const changeStaff = () => {
-    if (state.depth >= 2) history.go(-2);
-    else reset();
-  };
   const reset = () => render({});
+  const changeStaff = () => state.homeDepth != null && state.depth > state.homeDepth
+    ? history.go(state.homeDepth - state.depth) : push({});
+  const controls = () => [...stage.querySelectorAll("button")].filter(button => button.getClientRects().length);
   function push(next) {
+    if (!next.view && !next.service && state.homeDepth != null && state.depth > state.homeDepth) {
+      return history.go(state.homeDepth - state.depth);
+    }
     state.scroll = window.scrollY;
+    state.focus = controls().indexOf(document.activeElement);
+    const card = document.activeElement.closest(".store-card");
+    state.item = card?.querySelector("[data-item]")?.dataset.item;
+    state.action = document.activeElement.classList.contains("booking-primary");
     save();
     history.pushState(null, "");
-    return render({...next, depth: (state.depth || 0) + 1});
+    return render({...next, homeDepth: state.homeDepth, depth: (state.depth || 0) + 1});
   }
   function restore() {
     const saved = history.state;
@@ -55,35 +82,95 @@ export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, 
   });
   history.scrollRestoration = "manual";
 
-  async function list() {
-    if (state.pinned) {
-      const rows = offers.filter(row => row.performer.id === state.pinned);
-      show("service", person(state.pinned)?.name || t("Услуги"), entity(rows, "service").map(item => {
-        const name = item.public_name || item.name;
-        return node("div", {class: "visit-card"}, [
-          node("strong", {}, [name]), action(t("Записаться"),
-            () => push({service: item.id, pinned: state.pinned, date: startDay}),
-            {"aria-label": t("Записаться") + " · " + name})
-        ]);
-      }), !fixed.performer_id && back);
-      window.scrollTo(0, state.scroll || 0);
-      return;
-    }
-    show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")));
+  function unavailable() {
+    show("store", t("Запись недоступна"), [
+      state.pinned && state.service && action(t("К услугам специалиста"),
+        () => push({view: "catalog", pinned: state.pinned})),
+      !fixed.performer_id && action(t("К локации"), reset)
+    ], back);
+  }
+
+  function confirm(data) {
+    show("store", t("Условия изменились"), [
+      node("p", {}, [data.service.name, " · ", data.profile?.name, " ", conditions(data.service.conditions, locale, t)]),
+      action(t("Подтвердить условия"), () => render({...state, marker: data.service.terms, option: null, start: null}))
+    ], back);
+  }
+
+  async function list(params) {
+    show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")), state.view && back);
     const controller = request = new AbortController();
+    const current = state;
+    const read = async (offset, source = params) => {
+      const search = new URLSearchParams(source);
+      if (current.q) search.set("q", current.q);
+      if (current.category) search.set("category_id", current.category);
+      if (offset) search.set("offset", offset);
+      const data = await api("/catalog?" + search, null, null, controller.signal);
+      if (controller.signal.aborted || current !== state) throw new Error("cancelled");
+      if (data.version !== config.version) {
+        outdated();
+        throw new Error("version");
+      }
+      return data;
+    };
     try {
-      const data = await api("/catalog?view=catalog&branch_id=" + branch.id, null, null, controller.signal);
-      if (controller.signal.aborted) return;
-      if (data.version !== config.version) return outdated();
-      const store = storefront({data, config, master: master && people[0], phone, staffPhoto,
-        classicDetails, navigation, t, locale, state, save,
-        book: id => push({service: id, date: startDay}), choose: id => push({pinned: id})});
-      show("store", store.name, store.elements);
+      const data = await read(0);
+      if (data.destination === "confirm_terms") return confirm(data);
+      if ((data.destination === "unavailable" && state.view !== "profile") ||
+          (state.view === "gallery" && !data.works.length)) return unavailable();
+      if (data.service) state.marker = data.service.terms;
+      const catalog = data.catalog;
+      for (let i = 1; i < state.pages && catalog.remaining; i++) {
+        const next = (await read(catalog.items.length)).catalog;
+        catalog.items.push(...next.items);
+        catalog.remaining = next.remaining;
+      }
+      save();
+      const open = (view, item, staff) => {
+        if (view === "profile" && item) Object.assign(state, {pinned: staff.id, marker: staff.terms});
+        push(view ? {view, service: item?.id, pinned: staff?.id ?? state.pinned,
+          marker: staff?.terms || item?.terms, date: startDay} : {});
+      };
+      async function viewWork(work, trigger) {
+        const gallery = new URLSearchParams({view: "gallery", branch_id: branch.id});
+        if (current.pinned) gallery.set("performer_id", current.pinned);
+        if (trigger.hasAttribute("aria-busy")) return;
+        trigger.setAttribute("aria-busy", "true");
+        try {
+          const {works} = await read(0, gallery);
+          const index = works.findIndex(row => row.id === work.id);
+          if (index < 0) return render(current);
+          if (trigger.isConnected && !stage.querySelector("dialog[open]")) viewer(works, index, trigger, t);
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          if (error.error === "not_found") return unavailable();
+          status(t("Не удалось загрузить фото"));
+        } finally {
+          trigger.removeAttribute("aria-busy");
+        }
+      }
+      const store = storefront({data, viewWork, config, master: master && people[0], phone, staffPhoto,
+        open, navigation, t, locale, state, save, loading, fetchPage: async offset => (await read(offset)).catalog,
+        book: (item, staff) => open("book", item, staff), choose: id => push({view: "catalog", pinned: id})});
+      // show() cancels the previous screen. Keep the controller for paging and photos.
+      request = null;
+      show("store", store.name, store.elements, state.view && back);
+      request = controller;
       store.mount(stage);
       window.scrollTo(0, state.scroll || 0);
+      if (state.focus >= 0) {
+        const buttons = controls();
+        const match = state.item && buttons.find(button => button.dataset.item === state.item);
+        const target = (match && state.action && match.closest("article").querySelector(".booking-primary")) ||
+          match || buttons[Math.min(state.focus, buttons.length - 1)];
+        target?.focus({preventScroll: true});
+        target?.scrollIntoView({block: "nearest", inline: "nearest"});
+      }
     } catch (error) {
-      if (!controller.signal.aborted) show("loading", t("Не удалось загрузить услуги"),
-        action(t("Повторить"), () => render(state)));
+      if (controller.signal.aborted) return;
+      if (error.error === "not_found") return unavailable();
+      show("loading", t("Не удалось загрузить услуги"), action(t("Повторить"), () => render(state)), back);
     }
   }
 
@@ -97,18 +184,32 @@ export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, 
     }
     if (fixed.performer_id) state.pinned = initial.performer_id;
     if (fixed.service_id) state.service = initial.service_id;
+    if (!state.view && state.pinned && !state.service) state.view = "catalog";
+    if (!state.view && !state.service) state.homeDepth = state.depth || 0;
+    if (state.view) state.branch ??= branch.id;
     save();
     status(conflictMessage || "");
     conflictMessage = null;
-    if (!state.service) return list();
-    const params = new URLSearchParams({view: "book", service_id: state.service, branch_id: branch.id});
+    const view = state.view || (state.service ? "book" : "catalog");
+    if (state.branch != null && String(state.branch) !== String(branch.id)) return unavailable();
+    const params = new URLSearchParams({view, branch_id: branch.id});
+    if (state.service) params.set("service_id", state.service);
+    if (state.marker) params.set("terms", state.marker);
     if (state.pinned) params.set("performer_id", state.pinned);
+    if (view === "book" && !state.service && state.pinned) {
+      params.set("view", "catalog");
+      state.view = "catalog";
+    }
+    if (params.get("view") !== "book") return list(params);
     show("loading", t("Выберите дату и время"), loading("calendar", t("Загружаем расписание…")), back);
     const controller = request = new AbortController();
     try {
       const result = await api("/catalog?" + params, null, null, controller.signal);
       if (controller.signal.aborted) return;
-      if (result.version !== config.version || result.destination === "unavailable") return outdated();
+      if (result.version !== config.version) return outdated();
+      if (result.destination === "unavailable") return unavailable();
+      if (result.destination === "confirm_terms") return confirm(result);
+      state.marker = result.service.terms;
       if (!service(state.service) || (result.performer_id && !person(result.performer_id))) return outdated();
       page = result;
       const staff = page.performers.filter(item => item.bookable);
@@ -120,7 +221,8 @@ export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, 
         staff.find(item => item.id === state.filter)?.id || (auto ? "any" : null));
       state.date ||= first;
       calendar();
-    } catch {
+    } catch (error) {
+      if (!controller.signal.aborted && error.error === "not_found") return unavailable();
       if (!controller.signal.aborted) show("loading", t("Не удалось загрузить услуги"),
         action(t("Повторить"), () => render(state)), back);
     }
@@ -330,5 +432,5 @@ export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, 
     calendar();
     status(message);
   }
-  return {restore, change, conflict, reset, stop, snapshot: () => state};
+  return {restore, finish: () => save(true), change, conflict, reset, stop, snapshot: () => state};
 }

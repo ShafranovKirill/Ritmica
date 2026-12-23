@@ -1,3 +1,4 @@
+import {catalogList} from "./catalog.js";
 import {node, action, icon} from "./dom.js";
 import {showPoint} from "./map.js";
 
@@ -22,13 +23,13 @@ export function conditions({prices, min_minutes: min, max_minutes: max}, locale,
   return amounts.join(" / ") + " · " + (min === max ? min : min + "–" + max) + t(" мин");
 }
 
-export function viewer(works, index, trigger, t) {
+export function viewer(works, index, trigger, t, label = "Примеры работ") {
   const title = node("h2", {id: "work-title", "aria-live": "polite"});
   const photo = image(works[index].data);
   const close = action(t("Закрыть"), () => dialog.close(), {autofocus: true});
   const move = delta => {
     index = (index + delta + works.length) % works.length;
-    title.textContent = t("Примеры работ") + " " + (index + 1) + " / " + works.length;
+    title.textContent = t(label) + " " + (index + 1) + " / " + works.length;
     photo.src = works[index].data;
   };
   const dialog = node("dialog", {class: "booking-dialog store-viewer", "aria-labelledby": title.id}, [
@@ -47,11 +48,11 @@ export function viewer(works, index, trigger, t) {
   dialog.showModal();
 }
 
-export function storefront({data, config, master, phone, staffPhoto, classicDetails, navigation,
+export function storefront({data, config, master, phone, staffPhoto, open, navigation, viewWork, fetchPage, loading,
   t, locale, state, save, book, choose}) {
   const {branch, catalog, performers, works} = data;
   const theme = config.content.theme;
-  const name = master?.name || theme.name?.trim() || branch.name;
+  let name = master?.name || theme.name?.trim() || branch.name;
   const mounts = [];
   const refresh = new Map();
   const cover = document.querySelector(".booking-studio .booking-photo-cover img");
@@ -144,36 +145,73 @@ export function storefront({data, config, master, phone, staffPhoto, classicDeta
     });
     refresh.set(track, update);
     return node("section", {class: "store-section"}, [
-      node("div", {class: "store-heading"}, [node("h3", {}, [label, " ", muted(count)]), arrows]), track
+      node("div", {class: "store-heading"}, [node("h3", {}, [label, " ", muted(count)]),
+        key !== "staff" && action(t("Смотреть все"), () => open(key === "services" ? "catalog" : "gallery"),
+          {...quiet, "data-all": key}), arrows]), track
     ]);
   }
 
-  function card(item, type, content, select, terms) {
-    const available = item.bookable !== false;
-    const details = action(content, event => classicDetails(item.name, type, item.id,
-      terms ? [node("p", {}, [terms])] : [], available && select, event.currentTarget),
-    {class: "booking-button store-details"});
-    return node("article", {class: "store-card"}, [details, available ?
-      action(t("Записаться"), select, {class: "booking-button booking-primary",
-        "aria-label": t("Записаться") + " · " + item.name}) : muted(t("Запись недоступна"))]);
-  }
   const labels = config.content.terminology || {};
-  const elements = [info,
-    !master && rail("staff", t(labels.performers || "Специалисты"), performers.length, performers.map(item =>
-      card(item, "performer", [
-        item.photo_available ? staffPhoto(item.id, "store-portrait") :
-          node("span", {class: "store-initial", "aria-hidden": "true"}, [item.name.slice(0, 1)]),
-        node("strong", {}, [item.name]), muted(plain(item.public_description))
-      ], () => choose(item.id)))),
-    rail("services", t(labels.services || "Услуги"), catalog.total, catalog.items.map(item => {
-      const terms = conditions(item.conditions, locale, t);
-      return card(item, "service", [item.gallery[0] && image(item.gallery[0].data),
-        node("span", {}, [muted(item.category.name), node("strong", {}, [item.name]), terms])
-      ], () => book(item.id), terms);
-    })),
-    rail("works", t("Примеры работ"), works.length, works.map((work, index) =>
-      action(image(work.thumb || work.data), event => viewer(works, index, event.currentTarget, t),
-        {class: "booking-button store-card store-details", "aria-label": t("Примеры работ") + " " + (index + 1)}))),
+  const services = t(labels.services || "Услуги");
+  const staff = t(labels.performers || "Специалисты");
+  const examples = t("Примеры работ");
+  const primary = {class: "booking-button booking-primary"};
+  const unavailable = () => muted(t("Запись недоступна"));
+  const {service, profile} = data;
+  function card(item, content, details, select) {
+    return node("article", {class: "store-card"}, [
+      action(content, details, {class: "booking-button store-details", "data-item": item.id}),
+      item.bookable === false ? unavailable() : action(t("Записаться"), select,
+        {...primary, "aria-label": t("Записаться") + " · " + item.name})
+    ]);
+  }
+  const serviceCard = item => card(item, [item.gallery[0] && image(item.gallery[0].data),
+    node("span", {}, [muted(t(item.category.name)), node("strong", {}, [item.name]), conditions(item.conditions, locale, t)])
+  ], () => open("service", item), () => book(item));
+  const personCard = item => card(item, [
+    item.photo_available ? staffPhoto(item.id, "store-portrait") :
+      node("span", {class: "store-initial", "aria-hidden": "true"}, [item.name.slice(0, 1)]),
+    node("span", {}, [node("strong", {}, [item.name]), muted(plain(item.public_description)),
+      item.conditions && conditions(item.conditions, locale, t)])
+  ], () => open("profile", service, item), () => service ? book(service, item) : choose(item.id));
+  const photos = works.map((work, index) =>
+    action(image(work.thumb || work.data), event => viewWork(work, event.currentTarget),
+      {class: "booking-button store-card store-details", "aria-label": examples + " " + (index + 1)}));
+  const workRail = () => rail("works", examples, works.length, photos);
+  const serviceRail = () => rail("services", services, catalog.total, catalog.items.map(serviceCard));
+  let elements;
+  if (state.view === "catalog") {
+    name = [services + " " + catalog.total, profile?.name].filter(Boolean).join(" · ");
+    elements = catalogList({catalog, state, save, t, serviceCard, fetchPage, loading});
+  } else if (state.view === "gallery") {
+    name = [examples + " " + works.length, profile?.name].filter(Boolean).join(" · ");
+    elements = [node("div", {class: "store-grid"}, photos)];
+  } else if (state.view === "profile" || state.view === "service") {
+    const isProfile = state.view === "profile";
+    const item = isProfile ? profile : service;
+    name = item.name;
+    const pictures = isProfile ? item.photo_available && staffPhoto(item.id, "store-portrait") :
+      item.gallery.length && node("div", {class: "store-track detail-photos"}, item.gallery.map((photo, index) =>
+        action(image(photo.data), event => viewer(item.gallery, index, event.currentTarget, t, item.name),
+          {class: "booking-button store-details", "aria-label": item.name + " " + (index + 1)})));
+    const copy = node("div", {class: "store-copy"}, [
+      muted(isProfile ? branch.name : t(item.category.name)),
+      plain(item.public_description),
+      service && isProfile && action(service.name, () => open("service", service), quiet),
+      service && conditions(service.conditions, locale, t),
+      item.bookable === false ? unavailable() : action(t("Записаться"),
+        () => service ? book(service) : choose(profile.id), primary),
+      profile && !config.locked?.performer_id && action(t("К локации"), () => open(null), quiet)
+    ]);
+    elements = [node("div", {class: "store-info store-detail"}, [pictures || null, copy]),
+      isProfile ? [workRail(), serviceRail()] : !master && performers.length &&
+        node("section", {class: "store-section"}, [
+          node("div", {class: "store-heading"}, [node("h3", {}, [staff + " " + performers.length])]),
+          node("div", {class: "store-staff detail-staff"}, performers.map(personCard))
+        ])];
+  } else elements = [info,
+    !master && rail("staff", staff, performers.length, performers.map(personCard)),
+    serviceRail(), workRail(),
     node("footer", {class: "store-section"}, [
       config.content.consents.filter(row => row.required).map(row => row.url?.startsWith("https://")
         ? node("a", {href: row.url, target: "_blank", rel: "noopener"}, [row.text || t("Условия")])
@@ -182,16 +220,17 @@ export function storefront({data, config, master, phone, staffPhoto, classicDeta
     ])
   ];
   function mount(stage) {
-    info.querySelector(".store-identity div").prepend(stage.querySelector("h2"));
-    info.querySelector("h2").focus({preventScroll: true});
+    const heading = stage.querySelector("h2");
+    stage.querySelector(".store-identity div, .store-detail .store-copy")?.prepend(heading);
+    heading.focus({preventScroll: true});
     const observer = new ResizeObserver(entries => {
-      if (!info.isConnected) return observer.disconnect();
+      if (!heading.isConnected) return observer.disconnect();
       for (const {target} of entries) {
         if (target === bio && !bio.classList.contains("expanded")) expand.hidden = bio.scrollHeight <= bio.clientHeight + 1;
         else refresh.get(target)?.();
       }
     });
-    if (description) observer.observe(bio);
+    if (bio.isConnected) observer.observe(bio);
     mounts.forEach(start => start(observer));
     for (const img of stage.querySelectorAll("img")) {
       img.onerror = () => { img.hidden = true; };

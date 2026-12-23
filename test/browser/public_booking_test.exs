@@ -64,6 +64,26 @@ defmodule Ritmica.Browser.PublicBookingTest do
           person = performer(s, "Ира")
           offer(s, person, s.branch, %{price_minor: 200_000, public: true})
           shift(s, person, %{weekday: nil, day: s.day})
+
+          {:ok, _} =
+            Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+              works: %{to_string(anna.id) => [%{"data" => photo}, %{"data" => photo}]}
+            })
+
+          {:ok, category} =
+            Ritmica.Catalog.create_category(s.owner.id, s.org.id, %{name: "Additional"})
+
+          for n <- 1..68 do
+            {:ok, item} =
+              Ritmica.Catalog.create_service(s.owner.id, s.org.id, %{
+                name: if(n <= 18, do: "Service #{n}", else: "Услуга #{rem(n, 25)}"),
+                duration_minutes: 30,
+                category_id: if(n <= 18, do: category.id)
+              })
+
+            offer(%{s | service: item}, anna, s.branch)
+          end
+
           person
         end
 

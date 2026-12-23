@@ -51,7 +51,7 @@ defmodule Ritmica.Publication.BookingCatalog do
 
         staff =
           if mode == :pro,
-            do: profiles(if(service, do: selected, else: published), scoped, context, service),
+            do: profiles(if(service, do: selected, else: published), selected, context, service),
             else: []
 
         profile = if person && mode == :pro, do: Enum.find(staff, &(&1.id == person.id))
@@ -184,6 +184,7 @@ defmodule Ritmica.Publication.BookingCatalog do
     card = %{
       id: item.id,
       name: name(item),
+      terms: fingerprint(offers),
       category: category(first),
       conditions: conditions(offers, context.from_price),
       any_allowed: context.any and Enum.any?(offers, &(&1.performer.id not in context.excluded)),
@@ -198,8 +199,7 @@ defmodule Ritmica.Publication.BookingCatalog do
     if detail? do
       Map.merge(card, %{
         public_description: item.public_description,
-        public_description_html: item.public_description_html,
-        terms: fingerprint(offers)
+        public_description_html: item.public_description_html
       })
     else
       card

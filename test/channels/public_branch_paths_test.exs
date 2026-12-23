@@ -391,6 +391,12 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert %{"id" => "none", "name" => "Без категории"} in all["categories"]
     filter = "&category_id=none&q=" <> URI.encode("УСЛУГА")
     pages = for offset <- [0, 12, 24, 36, 48], do: read.(filter <> "&offset=#{offset}")
+    first = hd(hd(pages)["items"])
+    detail = page(host, "/form/catalog?view=service&service_id=#{first["id"]}")
+    assert [staff] = detail["performers"]
+    assert staff["terms"] == first["terms"]
+    assert staff["conditions"]["max_minutes"] == first["conditions"]["max_minutes"]
+
     assert Enum.map(pages, & &1["remaining"]) == [38, 26, 14, 2, 0]
     assert Enum.all?(pages, &(&1["matched"] == 50))
     assert Enum.flat_map(pages, fn p -> Enum.map(p["items"], & &1["id"]) end) == ids
