@@ -4,7 +4,7 @@
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
-      branch={@data && @data.branch}
+      branch={@data && @data.workspace_branch}
       branches={if @data, do: @data.branches, else: []}
       network={true} section={:publication}
     />
@@ -15,12 +15,6 @@
           <SaladUI.Badge.badge variant="secondary" :if={@data.published} class="admin-tag">
             {gettext("Версия")} {@data.published.number} {gettext("опубликована")}
           </SaladUI.Badge.badge>
-          <.link
-            class="work-inline-link"
-            navigate={"/panel/companies/#{@data.org.id}/network/settings"}
-          >
-            {gettext("К компании")}
-          </.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -34,8 +28,8 @@
             <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="published-page-url">{gettext("Скопировать")}</SaladUI.Button.button>
             <span data-copy-feedback role="status"></span>
           </div>
-          <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioNavigation.availability_path(@data.org.id, nil)} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
-          <.link :if={@data.editor && @data.page} navigate={"/panel/companies/#{@data.org.id}/online-booking/release?form=#{@data.page.id}"} class="work-button work-primary">{gettext("Публикация формы")}</.link>
+          <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioNavigation.availability_path(@data.org.id, @data.workspace_branch && @data.workspace_branch.id, %{"via" => "booking"})} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
+          <.link :if={@data.editor && @data.page} navigate={release_path(@data.org.id, @data.workspace_branch && @data.workspace_branch.id, @data.page.id)} class="work-button work-primary">{gettext("Публикация формы")}</.link>
           <SaladUI.Card.card :if={!@data.editor || @data.can_create || length(@data.forms) > 1} class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <:title>
@@ -125,7 +119,7 @@
               </RitmicaWeb.SelectField.select>
           </form>
 
-          <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench" data-branch={@data.branch && @data.branch.id}>
+          <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench" data-branch={@data.workspace_branch && @data.workspace_branch.id}>
             <p hidden tabindex="-1" role="alert" data-discard-warning>{gettext("Перед переходом сохраните черновик или отмените изменения.")}</p>
             <SaladUI.Button.button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
               data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">{gettext("Предпросмотр")}</SaladUI.Button.button>
@@ -147,9 +141,9 @@
             <h2>{gettext("Карточка и правила записи")}</h2>
             <p class="work-hint">{gettext("Карточка, адрес, работы, доступность и цены меняются сразу. Для оформления сохраните черновик и выпустите страницу.")}</p>
             <div class="admin-actions">
-              <a class="work-inline-link" href={"/panel/companies/#{@data.org.id}/network/settings/profile"}>{gettext("Профиль и контакты")}</a>
-              <a :if={@data.branch} class="work-inline-link" href={"/panel/companies/#{@data.org.id}/settings/locations?branch=#{@data.branch.id}"}>{gettext("Карточка, адрес и примеры работ")}</a>
-              <a class="work-inline-link" href={"/panel/companies/#{@data.org.id}/network/services"}>{gettext("Услуги и цены")}</a>
+              <a class="work-inline-link" href={RitmicaWeb.NetworkWorkspace.path(@data.org.id, "settings/profile", @data.workspace_branch && @data.workspace_branch.id)}>{gettext("Профиль и контакты")}</a>
+              <a :if={@data.workspace_branch} class="work-inline-link" href={"/panel/companies/#{@data.org.id}/settings/locations?branch=#{@data.workspace_branch.id}"}>{gettext("Карточка, адрес и примеры работ")}</a>
+              <a class="work-inline-link" href={RitmicaWeb.NetworkWorkspace.path(@data.org.id, :services, @data.workspace_branch && @data.workspace_branch.id)}>{gettext("Услуги и цены")}</a>
               <.link patch={editor_path(@live_action,@data,if(@data.can_create, do: "scenario", else: "fields"))} class="work-inline-link">{gettext("Правила записи")}</.link>
             </div>
             <p :if={@data.preview && @data.preview.offerings == []} role="status">{gettext("Сейчас нет услуг для онлайн-записи. Проверьте каталог и доступ сотрудников.")}</p>

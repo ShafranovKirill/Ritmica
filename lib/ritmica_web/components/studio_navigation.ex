@@ -57,9 +57,10 @@ defmodule RitmicaWeb.StudioNavigation do
     end
   end
 
-  def availability_path(org, branch) do
-    "/panel/companies/#{org}/online-booking/availability" <>
-      if(branch, do: "?branch=#{branch}", else: "")
+  def availability_path(org, branch, params \\ %{}) do
+    base = "/panel/companies/#{org}/online-booking/availability"
+    query = if branch, do: Map.put(params, "branch", branch), else: params
+    if query == %{}, do: base, else: base <> "?" <> Plug.Conn.Query.encode(query)
   end
 
   def network?(action), do: Map.has_key?(@network_sections, action)

@@ -53,7 +53,7 @@
             <.link :if={@setup_action == :create_service} class="work-button work-outline" navigate={RitmicaWeb.NetworkWorkspace.path(@organization.id, :services, @branch.id, %{"add_service" => "1"})}>{gettext("Добавить первую услугу")}</.link>
             <.link :if={@setup_action == :open_window} class="work-button work-outline" patch={journal_path(@organization.id,@branch.id, Map.merge(params,%{"mode" => "windows","window" => "1"}))}>{gettext("Открыть первое время для записи")}</.link>
             <.link :if={@setup_action == :set_schedule} class="work-button work-outline" navigate={"/panel/companies/#{@organization.id}/locations/#{@branch.id}/work-schedule?date=#{@day}"}>{gettext("Настроить смены")}</.link>
-            <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationNavigation.path(@organization.id)}>{gettext("Проверить онлайн-запись")}</.link>
+            <.link :if={@setup_action == :preview_booking} class="work-button work-outline" navigate={RitmicaWeb.PublicationNavigation.path(@organization.id, @branch.id)}>{gettext("Проверить онлайн-запись")}</.link>
           </div>
           <RitmicaWeb.WorkplaceControls.toast :if={@journal_result} id={"journal-result-#{@result_token}"} class="journal-save-result" kind={if @journal_result == :personal_window_unavailable, do: "error", else: "success"} close_event="dismiss-journal-result" close_token={@result_token}
             data-visit-id={if is_tuple(@journal_result), do: elem(@journal_result, 1)}>

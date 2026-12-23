@@ -882,6 +882,294 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(view, ".branch-panel-grid a[href='#{schedule}']") == schedule_visible
   end
 
+  test "a managed Pro sidebar preserves every destination through promotion and workspace navigation" do
+    alias Ritmica.Publication
+
+    alias RitmicaWeb.{
+      FinanceNavigation,
+      GroupNavigation,
+      GrowthNavigation,
+      OperationsNavigation,
+      ReportNavigation,
+      StudioNavigation
+    }
+
+    s = Ritmica.ReadProfile.managed(:pro, "managed-sidebar")
+
+    {:ok, west} =
+      Organizations.create_branch(s.owner.id, s.org.id, %{
+        name: "West location",
+        address: "West street 1",
+        time_zone: "Europe/Moscow",
+        spaces: [Ritmica.Spaces.default_attrs()]
+      })
+
+    performer(s)
+    performer(s, "West staff", west)
+
+    org = s.org.id
+    branch = west.id
+    first = s.branch.id
+
+    assert {:ok, _} =
+             Organizations.set_blocks(s.operator.id, org, [
+               :online_booking,
+               :group_classes,
+               :payments,
+               :passes_and_gift_cards,
+               :crm,
+               :advertising,
+               :reports_and_payroll
+             ])
+
+    {:ok, other_form} =
+      Publication.create_form(s.owner.id, org, %{
+        "name" => "Other location's form",
+        "slug" => "east",
+        "type" => "classic",
+        "branch_ids" => [first]
+      })
+
+    {:ok, local_form} =
+      Publication.create_form(s.owner.id, org, %{
+        "name" => "West form",
+        "slug" => "west",
+        "type" => "classic",
+        "branch_ids" => [branch]
+      })
+
+    {:ok, shared_form} =
+      Publication.create_form(s.owner.id, org, %{
+        "name" => "Shared form",
+        "slug" => "shared",
+        "type" => "classic"
+      })
+
+    base = "/panel/companies/#{org}"
+    booking = base <> "/online-booking"
+    local_editor = booking <> "?branch=#{branch}"
+    journal = base <> "/locations/#{branch}/journal"
+    settings = StudioNavigation.path(org, :settings_index, branch)
+    conn = staff_conn(s.owner, "managed-sidebar-owner@example.test")
+    {:ok, journal_view, _} = live(conn, journal)
+    expected = sidebar_destinations(journal_view)
+
+    assert_pro_schedule_group(journal_view, journal)
+    assert has_element?(journal_view, "#work-sidebar-nav a", "Онлайн-запись")
+    assert has_element?(journal_view, "#work-sidebar-nav a", "Источники и расходы")
+    assert has_element?(journal_view, "#work-sidebar-nav a", "Финансовые операции")
+
+    {:ok, editor, _} = live(conn, local_editor <> "&form=#{local_form.id}")
+    assert_working_sidebar(editor, expected, branch, journal, local_editor)
+    refute has_element?(editor, "header a[href*='/network/settings']", "К компании")
+
+    # The form can refer to a different or shared working scope. The navigation still belongs to West.
+    for form <- [other_form, shared_form] do
+      {:ok, view, _} = live(conn, local_editor <> "&form=#{form.id}")
+      assert_working_sidebar(view, expected, branch, journal, local_editor)
+      assert has_element?(view, "#publication-settings")
+    end
+
+    release_link = "main a[href^='#{booking}/release']"
+    assert has_element?(editor, release_link <> "[href*='branch=#{branch}']")
+
+    {:ok, release, _} =
+      editor |> element(release_link) |> render_click() |> follow_redirect(conn)
+
+    assert_working_sidebar(release, expected, branch, journal, local_editor)
+    assert has_element?(release, "main #site-review")
+
+    # Old bookmarks recover the uniquely bound location and explicit branch takes precedence.
+    for target <- [
+          booking <> "/release?form=#{local_form.id}",
+          booking <> "/release?branch=#{branch}&form=#{other_form.id}",
+          booking <> "/release?branch=#{branch}&form=#{shared_form.id}"
+        ] do
+      {:ok, view, _} = live(conn, target)
+      assert_working_sidebar(view, expected, branch, journal, local_editor)
+      assert has_element?(view, "main #site-review")
+    end
+
+    assert has_element?(
+             release,
+             "header a[href*='branch=#{branch}'][href*='form=#{local_form.id}']"
+           )
+
+    {:ok, returned, _} =
+      release |> element("a", "Вернуться к оформлению") |> render_click() |> follow_redirect(conn)
+
+    assert_working_sidebar(returned, expected, branch, journal, local_editor)
+
+    for section <- ~w(page scenario fields login theme layout links preview address) do
+      render_patch(returned, local_editor <> "&form=#{local_form.id}&tab=#{section}")
+      assert_working_sidebar(returned, expected, branch, journal, local_editor)
+    end
+
+    availability = booking <> "/availability"
+    assert has_element?(returned, "main a[href^='#{availability}'][href*='branch=#{branch}']")
+
+    {:ok, rules, _} =
+      returned
+      |> element("main a[href^='#{availability}']")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert_working_sidebar(rules, expected, branch, journal, local_editor)
+    assert has_element?(rules, "#editor-availability-#{branch}")
+    refute has_element?(rules, "#editor-availability-#{first}")
+
+    for {target, active} <- [
+          {availability <> "?branch=#{branch}&via=settings", settings},
+          {base <> "/network/payments?branch=#{branch}&via=booking", local_editor},
+          {base <> "/network/channels/site?branch=#{branch}",
+           base <> "/network/channels/site?branch=#{branch}"},
+          {base <> "/network/channels/app?branch=#{branch}",
+           base <> "/network/channels/app?branch=#{branch}"},
+          {GrowthNavigation.path(org, :sources, branch),
+           GrowthNavigation.path(org, :sources, branch)},
+          {GrowthNavigation.path(org, :conversions, branch),
+           GrowthNavigation.path(org, :conversions, branch)},
+          {OperationsNavigation.path(org, :clients, branch),
+           OperationsNavigation.path(org, :clients, branch)},
+          {FinanceNavigation.path(org, :cash, branch),
+           FinanceNavigation.path(org, :cash, branch)},
+          {ReportNavigation.path(org, :network_report, branch),
+           ReportNavigation.path(org, :network_report, branch)},
+          {base <> "/network/settings/profile?branch=#{branch}", settings},
+          {settings, settings},
+          {GroupNavigation.path(org, branch), GroupNavigation.path(org, branch)},
+          {base <> "/locations/#{branch}/work-schedule",
+           base <> "/locations/#{branch}/work-schedule"}
+        ] do
+      {:ok, view, _} = live(conn, target)
+      assert_working_sidebar(view, expected, branch, journal, active)
+
+      if String.contains?(target, "/network/channels/") do
+        assert has_element?(view, "main", "В разработке")
+      end
+    end
+
+    # Legacy all-locations rules retain both forms, while the sidebar has a working location.
+    first_journal = base <> "/locations/#{first}/journal"
+    {:ok, first_view, _} = live(conn, first_journal)
+    first_expected = sidebar_destinations(first_view)
+    {:ok, all_rules, _} = live(conn, availability)
+
+    assert_working_sidebar(
+      all_rules,
+      first_expected,
+      first,
+      first_journal,
+      booking <> "?branch=#{first}"
+    )
+
+    assert has_element?(all_rules, "#editor-availability-#{first}")
+    assert has_element?(all_rules, "#editor-availability-#{branch}")
+
+    # Favorites created in the editor survive a publication-route transition.
+    {:ok, editor, _} = live(conn, local_editor <> "&form=#{local_form.id}")
+
+    render_click(with_target(editor, "#workplace-sidebar"), "panel-favorite", %{
+      "key" => "publication",
+      "selected" => "true"
+    })
+
+    render_click(element(editor, "#work-account-menu button[phx-value-enabled=true]"))
+
+    {:ok, favorite_release, _} =
+      live(conn, booking <> "/release?form=#{local_form.id}&branch=#{branch}")
+
+    assert has_element?(favorite_release, "nav[aria-label='Быстрая панель']")
+
+    assert has_element?(
+             favorite_release,
+             "#work-nav-favorites a[href='#{local_editor}'][aria-current=page]"
+           )
+
+    assert render(element(favorite_release, "#branch-panel-star-portal")) =~
+             "Убрать из избранного"
+
+    assert has_element?(favorite_release, "#sidebar-journal-calendar")
+
+    {:ok, changed, _} =
+      favorite_release
+      |> element("#work-branch-menu a[data-workspace-option='#{first}']")
+      |> render_click()
+      |> follow_redirect(conn, booking <> "?branch=#{first}")
+
+    assert_working_sidebar(
+      changed,
+      first_expected,
+      first,
+      first_journal,
+      booking <> "?branch=#{first}"
+    )
+
+    assert render(element(changed, "#branch-panel-star-portal")) =~ "Добавить в избранное"
+  end
+
+  defp sidebar_destinations(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#work-sidebar-nav a")
+    |> Enum.map(fn link ->
+      [href] = LazyHTML.attribute(link, "href")
+      {href, String.trim(LazyHTML.text(link))}
+    end)
+  end
+
+  defp assert_working_sidebar(view, expected, branch, journal, active) do
+    assert has_element?(view, "#workplace-sidebar[data-workspace-branch='#{branch}']")
+    assert sidebar_destinations(view) == expected
+    assert_pro_schedule_group(view, journal)
+
+    assert has_element?(
+             view,
+             "#work-branch-menu a[data-workspace-option='#{branch}'][aria-current=true]"
+           )
+
+    assert has_element?(view, "#work-sidebar-nav a[href='#{active}'][aria-current=page]")
+
+    calendar_path = if String.ends_with?(active, "/groups"), do: active, else: journal
+    assert has_element?(view, "#sidebar-journal-calendar[data-journal^='#{calendar_path}']")
+    assert has_element?(view, "#branch-panel-star-portal")
+  end
+
+  defp assert_pro_schedule_group(view, journal) do
+    group = "#work-nav-schedule [aria-label='Расписание']"
+    assert has_element?(view, group <> " details")
+
+    expected =
+      for suffix <- ~w(journal groups personal-schedule work-schedule) do
+        String.replace_suffix(journal, "journal", suffix)
+      end
+
+    links =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query(group <> " .work-nav-children a")
+      |> LazyHTML.attribute("href")
+
+    assert links == expected
+
+    for {path, label} <-
+          Enum.zip(expected, [
+            "Журнал записей",
+            "Групповые занятия",
+            "Персональные занятия",
+            "График работы"
+          ]) do
+      assert has_element?(view, group <> " a[href='#{path}']", label)
+    end
+
+    refute has_element?(
+             view,
+             "#work-sidebar-nav > .work-nav-group:not(#work-nav-schedule) a[href='#{List.last(expected)}']"
+           )
+  end
+
   test "a performer with one membership goes to their working day" do
     s = studio("single-performer-workplace")
     user = account("Only performer")

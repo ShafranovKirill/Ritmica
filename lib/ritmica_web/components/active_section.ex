@@ -4,6 +4,17 @@ defmodule RitmicaWeb.WorkplaceSidebar.ActiveSection do
   def current_section(%{section: section}) when section in ["services", "categories"],
     do: section
 
+  def current_section(%{section: section, organization: org, branch: branch})
+      when section in [:network_services, :network_service_categories] and not is_nil(org) and
+             not is_nil(branch) do
+    local = if section == :network_services, do: "services", else: "categories"
+
+    if Ritmica.Permissions.available?(org, :edit_branch) &&
+         List.keymember?(RitmicaWeb.ServiceNavigation.links(org, branch), local, 0),
+       do: local,
+       else: section
+  end
+
   def current_section(%{section: "promotions"}), do: :branch_promotions
   def current_section(%{section: section}) when is_binary(section), do: :settings_index
 
@@ -17,6 +28,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.ActiveSection do
              :connections,
              :network_profile,
              :network_team,
+             :team,
              :network_roles,
              :network_payments,
              :stores,

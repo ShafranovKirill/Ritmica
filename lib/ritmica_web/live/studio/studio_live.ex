@@ -189,13 +189,13 @@ defmodule RitmicaWeb.StudioLive do
 
   defp enter(socket, %{section: "rules"} = data) do
     push_navigate(socket,
-      to: availability_path(data.org.id, data.branch && data.branch.id),
+      to: availability_path(data.org.id, data.branch && data.branch.id, %{"via" => "settings"}),
       replace: true
     )
   end
 
   defp enter(socket, %{action: :network_promotions} = data) do
-    case data.branch || List.first(data.working_branches) do
+    case data.branch do
       nil ->
         assign(socket, data: nil, status: error_message(:forbidden))
 
@@ -220,7 +220,7 @@ defmodule RitmicaWeb.StudioLive do
         do: data.all_unified,
         else: Enum.all?(data.categories, & &1.unified)
 
-    branch = data.branch || List.first(data.working_branches)
+    branch = data.branch
 
     if branch && Ritmica.Permissions.available?(data.org, :edit_branch) &&
          all_unified do
@@ -282,7 +282,12 @@ defmodule RitmicaWeb.StudioLive do
          action: action,
          working_branches: working_branches,
          branches: branches,
-         branch: branch
+         branch: branch,
+         workspace_branch:
+           if(action == :online_availability && !Map.has_key?(params, "branch"),
+             do: List.first(working_branches),
+             else: branch
+           )
        })}
     else
       {:error, _} = error -> error

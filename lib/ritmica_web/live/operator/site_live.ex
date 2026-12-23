@@ -4,7 +4,8 @@ defmodule RitmicaWeb.SiteLive do
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [id: 1]
-  alias Ritmica.{Access, Publication, SiteAddresses}
+  alias Ritmica.{Access, Organizations, Publication, SiteAddresses}
+  alias RitmicaWeb.PublicationNavigation
   alias RitmicaWeb.SiteLive.SiteReview
 
   @impl true
@@ -25,6 +26,7 @@ defmodule RitmicaWeb.SiteLive do
      |> assign(
        org: id(raw),
        form_id: if(Map.has_key?(params, "form"), do: id(params["form"]) || 0),
+       branch_id: if(Map.has_key?(params, "branch"), do: id(params["branch"]) || 0),
        notice: nil,
        site_review: nil,
        version_preview: nil
@@ -41,7 +43,8 @@ defmodule RitmicaWeb.SiteLive do
   def handle_event(event, params, socket) do
     %{actor: actor} = socket.assigns
 
-    with org when is_integer(org) <- socket.assigns.org,
+    with %{} <- socket.assigns.data,
+         org when is_integer(org) <- socket.assigns.org,
          {:ok, _} <- Access.authorize(actor, org, :manage) do
       command(event, params, socket)
     else
@@ -159,10 +162,12 @@ defmodule RitmicaWeb.SiteLive do
 
   defp command(_, _, socket), do: {:noreply, refresh(socket)}
 
-  defp refresh(%{assigns: %{actor: actor, org: org, form_id: form_id}} = socket) do
-    case load(actor, org, form_id) do
+  defp refresh(
+         %{assigns: %{actor: actor, org: org, form_id: form_id, branch_id: branch_id}} = socket
+       ) do
+    case load(actor, org, form_id, branch_id) do
       {:ok, data} ->
-        assign(socket, data: data)
+        assign(socket, data: data, branch_id: data.branch && data.branch.id)
 
       _ ->
         assign(socket,
@@ -174,10 +179,12 @@ defmodule RitmicaWeb.SiteLive do
     end
   end
 
-  defp load(actor, id, form_id) do
+  defp load(actor, id, form_id, branch_id) do
     with true <- is_integer(id),
          {:ok, member, org} <- Publication.review_organization(actor, id),
-         true <- RitmicaWeb.PublicationNavigation.enabled?(org),
+         true <- PublicationNavigation.enabled?(org),
+         {:ok, branches} <- Organizations.list_branches(actor, id),
+         true <- is_nil(branch_id) || Enum.any?(branches, &(&1.id == branch_id)),
          {:ok, forms} <- Publication.list_forms(actor, id),
          {:ok, versions} <- Publication.versions(actor, id, form_id),
          {:ok, catalog} <- Publication.preview_catalog(actor, id) do
@@ -202,6 +209,8 @@ defmodule RitmicaWeb.SiteLive do
          name: org.name,
          enabled_blocks: org.enabled_blocks,
          organization: Map.merge(org, Map.take(member, [:role, :role_profile, :custom_role])),
+         branch: PublicationNavigation.workspace_branch(branches, branch_id, page),
+         branches: branches,
          forms: forms,
          page: page,
          versions: versions.versions,

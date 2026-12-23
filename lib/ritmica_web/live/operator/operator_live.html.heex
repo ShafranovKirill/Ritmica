@@ -1,6 +1,6 @@
 <div class="admin-screen" id="operator-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} operator section={cond do
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} operator branch={nil} branches={[]} section={cond do
       @live_action in [:counterparty,:counterparties] -> :counterparties
       @live_action == :integrations -> :integrations
       true -> :organizations

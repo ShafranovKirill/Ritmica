@@ -110,13 +110,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       {"calendar-days", journal_title, schedule_links},
       {"book-user", gettext("Клиенты"),
        clients ++ growth_links(crm, org.id, bid) ++ notifications},
-      {"clipboard-list", gettext("Услуги"),
-       if(branch && Ritmica.Permissions.available?(org, :edit_branch),
-         do:
-           ServiceNavigation.links(org, branch) ++
-             current_shared_catalog(org, bid, assigns.section),
-         else: shared_catalog(org, bid)
-       )},
+      {"clipboard-list", gettext("Услуги"), catalog_links(org, branch, bid)},
       {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
       {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
       {"wallet", gettext("Финансы"),
@@ -219,11 +213,16 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
         do: {key, label, NetworkWorkspace.path(org.id, section, bid)}
   end
 
-  defp current_shared_catalog(org, bid, section)
-       when section in [:network_services, :network_service_categories],
-       do: shared_catalog(org, bid)
+  defp catalog_links(org, branch, bid) do
+    local =
+      if branch && Ritmica.Permissions.available?(org, :edit_branch),
+        do: ServiceNavigation.links(org, branch),
+        else: []
 
-  defp current_shared_catalog(_, _, _), do: []
+    if Enum.any?(local, &(elem(&1, 0) in ["services", "categories"])),
+      do: local,
+      else: local ++ shared_catalog(org, bid)
+  end
 
   def shared_catalog(org, bid) do
     if Ritmica.Permissions.available?(org, :network_catalog),
@@ -268,7 +267,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
         org.role == :owner ->
           [
             {:publication, gettext("Онлайн-запись"),
-             StudioNavigation.availability_path(org.id, branch)}
+             StudioNavigation.availability_path(org.id, branch, %{"via" => "booking"})}
           ]
 
         true ->

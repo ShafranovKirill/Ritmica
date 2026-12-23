@@ -6,11 +6,12 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     GrowthNavigation,
     NetworkWorkspace,
     OperationsNavigation,
+    PublicationNavigation,
     StoreNavigation,
     StudioNavigation
   }
 
-  def groups(org, bid) do
+  def groups(org, bid, via \\ "settings") do
     network = fn section -> NetworkWorkspace.path(org.id, section, bid) end
     owner = org.role == :owner
     payments = network.(:payments)
@@ -41,9 +42,9 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
       {gettext("Онлайн-запись"), "calendar-days",
        [
          {:online_availability, gettext("Правила записи"),
-          StudioNavigation.availability_path(org.id, bid), owner},
+          StudioNavigation.availability_path(org.id, bid, %{"via" => via}), owner},
          {:cancellation, gettext("Правила отмены"),
-          NetworkWorkspace.path(org.id, :payments, bid, %{"via" => "booking"}), owner}
+          NetworkWorkspace.path(org.id, :payments, bid, %{"via" => via}), owner}
        ]},
       {gettext("Финансы"), "wallet",
        [
@@ -75,19 +76,31 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
   attr(:org, :map, required: true)
   attr(:branch_id, :integer, default: nil)
   attr(:current, :any, required: true)
+  attr(:booking_origin, :boolean, default: false)
 
   def tabs(assigns) do
+    via = if assigns.booking_origin, do: "booking", else: "settings"
+
     links =
-      Enum.find_value(groups(assigns.org, assigns.branch_id), [], fn {_, _, links} ->
+      Enum.find_value(groups(assigns.org, assigns.branch_id, via), [], fn {_, _, links} ->
         if List.keymember?(links, assigns.current, 0), do: links
       end)
 
-    assigns = assign(assigns, :links, links)
+    back =
+      if assigns.booking_origin && PublicationNavigation.enabled?(assigns.org),
+        do:
+          {PublicationNavigation.path(assigns.org.id, assigns.branch_id),
+           gettext("Онлайн-запись")},
+        else:
+          {StudioNavigation.path(assigns.org.id, :settings_index, assigns.branch_id),
+           gettext("Назад к настройкам")}
+
+    assigns = assign(assigns, links: links, back: back)
 
     ~H"""
     <div class="admin-stack">
-      <.link navigate={StudioNavigation.path(@org.id,:settings_index,@branch_id)} class="work-inline-link">
-        <span aria-hidden="true">←</span> {gettext("Назад к настройкам")}
+      <.link navigate={elem(@back, 0)} class="work-inline-link">
+        <span aria-hidden="true">←</span> {elem(@back, 1)}
       </.link>
       <nav :if={length(@links) > 1} id="branch-settings-tabs" class="admin-tabs" aria-label={gettext("Настройки")}>
         <.link :for={{key, label, path} <- @links} navigate={path} aria-current={if key == @current, do: "page"}>

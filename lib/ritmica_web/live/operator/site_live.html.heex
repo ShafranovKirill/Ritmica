@@ -1,10 +1,10 @@
 <div class="admin-screen" id="site-screen" phx-hook="AdminForms">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} network={true} section={:publication} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} network={true} section={:publication} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
-          <.link navigate={RitmicaWeb.PublicationNavigation.path(@data.org) <> if(@data.page, do: "?form=#{@data.page.id}", else: "")} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
+          <.link navigate={PublicationNavigation.path(@data.org, @data.branch && @data.branch.id, %{form: @data.page && @data.page.id})} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -18,7 +18,7 @@
       <nav :if={@data.forms != []} class="admin-tabs" aria-label={gettext("Формы записи")}>
         <.link
           :for={form <- @data.forms}
-          patch={"/panel/companies/#{@data.org}/online-booking/release?form=#{form.id}"}
+          patch={PublicationNavigation.release_path(@data.org, @data.branch && @data.branch.id, form.id)}
           aria-current={if @data.page && @data.page.id == form.id, do: "page"}
         >
           {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>

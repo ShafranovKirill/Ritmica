@@ -55,6 +55,7 @@ defmodule RitmicaWeb.StoresLive do
         data: %{
           org: organization,
           stores: stores,
+          branches: branches,
           branch: RitmicaWeb.NetworkWorkspace.source(branches, socket.assigns.source)
         }
       )

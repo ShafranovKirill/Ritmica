@@ -91,14 +91,14 @@ defmodule RitmicaWeb.PublicationLive do
     org = id(raw)
     form_id = if Map.has_key?(params, "form"), do: id(params["form"]) || 0
 
-    branch_id = id(params["branch"])
+    branch_id = if Map.has_key?(params, "branch"), do: id(params["branch"]) || 0
     selected = socket.assigns.data
 
     same_form? = socket.assigns[:form_id] == form_id || (selected && selected.form_id == form_id)
 
     same_branch? =
       socket.assigns[:branch_id] == branch_id ||
-        (selected && selected.branch && selected.branch.id == branch_id)
+        (selected && selected.workspace_branch && selected.workspace_branch.id == branch_id)
 
     socket =
       if socket.assigns[:org] == org && same_form? && same_branch? do
@@ -134,6 +134,7 @@ defmodule RitmicaWeb.PublicationLive do
        org: org,
        form_id: form_id,
        branch_id: branch_id,
+       workspace_branch_id: branch_id,
        tab: params["tab"] || "page"
      )
      |> refresh()
@@ -599,14 +600,18 @@ defmodule RitmicaWeb.PublicationLive do
              org: org,
              live_action: role,
              branch_id: branch_id,
+             workspace_branch_id: workspace_branch_id,
              form_id: form_id
            }
          } = socket
        ) do
-    case load(actor, org, role, branch_id, form_id) do
+    case load(actor, org, role, branch_id, form_id, workspace_branch_id) do
       {:ok, data} ->
         socket
-        |> assign(:data, data)
+        |> assign(
+          data: data,
+          workspace_branch_id: data.workspace_branch && data.workspace_branch.id
+        )
         |> assign(:group_opening_week_empty, group_opening_week_empty?(socket, data))
         |> assign_new_values(data)
         |> assign(:funnel, funnel_report(socket, data))
@@ -723,12 +728,10 @@ defmodule RitmicaWeb.PublicationLive do
   end
 
   defp editor_path(_role, data, tab) do
-    base = path(data.org.id)
-
-    query = %{tab: tab}
-    query = if data.branch, do: Map.put(query, :branch, data.branch.id), else: query
-    query = if data.form_id, do: Map.put(query, :form, data.form_id), else: query
-    base <> "?" <> URI.encode_query(query)
+    path(data.org.id, data.workspace_branch && data.workspace_branch.id, %{
+      tab: tab,
+      form: data.form_id
+    })
   end
 
   defp link(url, params) when map_size(params) == 0, do: url

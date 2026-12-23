@@ -18,12 +18,14 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
   alias Ritmica.Publication
   alias Ritmica.SiteAddresses
   alias Ritmica.Publication.BookingOptions
+  alias RitmicaWeb.PublicationNavigation
 
-  def load(actor, org, :staff, branch_id, form_id) when is_integer(org) do
+  def load(actor, org, :staff, branch_id, form_id, workspace_branch_id) when is_integer(org) do
     with {:ok, organization} <- Publication.editor_organization(actor, org),
-         true <- RitmicaWeb.PublicationNavigation.enabled?(organization) do
-      branches = result(Organizations.list_branches(actor, org)) || []
-
+         true <- PublicationNavigation.enabled?(organization),
+         {:ok, branches} <- Organizations.list_branches(actor, org),
+         true <-
+           is_nil(workspace_branch_id) || Enum.any?(branches, &(&1.id == workspace_branch_id)) do
       branch = Enum.find(branches, &(&1.id == branch_id)) || List.first(branches)
       editor = organization.role == :owner
       forms = if editor, do: result(Publication.list_forms(actor, org)) || [], else: []
@@ -40,6 +42,9 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
 
       form_id = if is_nil(form_id) and length(matches) == 1, do: hd(matches).id, else: form_id
       page = if editor, do: result(Publication.preview(actor, org, form_id))
+
+      workspace_branch =
+        PublicationNavigation.workspace_branch(branches, workspace_branch_id, page)
 
       branch =
         case page && page.content["branch_ids"] do
@@ -90,6 +95,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
            ),
          branches: branches,
          branch: branch,
+         workspace_branch: workspace_branch,
          page: page,
          form_id: form_id,
          forms: if(editor, do: forms, else: link_forms),
@@ -117,7 +123,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
     end
   end
 
-  def load(_, _, _, _, _), do: :error
+  def load(_, _, _, _, _, _), do: :error
 
   def result({:ok, page}), do: page
   def result(_), do: nil

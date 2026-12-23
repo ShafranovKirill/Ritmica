@@ -1,6 +1,6 @@
 <div id="workplace" phx-hook="Workplace">
   <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branches={@branches} section={@live_action} />
+    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branch={nil} branches={@branches} section={@live_action} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header title={cond do
         @setup -> gettext("Начало работы")

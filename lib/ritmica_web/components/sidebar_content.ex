@@ -6,8 +6,6 @@ defmodule RitmicaWeb.SidebarContent do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  alias Ritmica.Organizations
-
   alias RitmicaWeb.{
     FinanceNavigation,
     GroupNavigation,
@@ -46,7 +44,6 @@ defmodule RitmicaWeb.SidebarContent do
       |> assign(:groups, nav_groups(assigns))
       |> assign(:current, current_section(assigns))
       |> assign(:calendar_date, calendar_date(assigns))
-      |> assign(:choices, workspace_choices(assigns))
 
     assigns =
       assigns
@@ -102,7 +99,7 @@ defmodule RitmicaWeb.SidebarContent do
               </.link>
             </div>
             <nav aria-label={if Map.get(@organization,:mode) == :master, do: gettext("Панель управления"), else: gettext("Локации")}>
-              <.link :for={item <- @choices.branches} :if={target = WorkplaceScope.branch_entry_path(@organization, item.id, @journal_context)} navigate={target}
+              <.link :for={item <- @choices.branches} :if={target = workspace_branch_path(@organization, item.id, @section, @journal_context)} navigate={target}
                 data-visit-exit
                 data-workspace-option={item.id} class="work-nav-item"
                 aria-current={if !@network && @branch && @branch.id == item.id, do: "true"}>
@@ -330,38 +327,21 @@ defmodule RitmicaWeb.SidebarContent do
 
   defp panel_data(_assigns), do: nil
 
-  defp workspace_choices(%{organization: nil}), do: %{branches: [], others: []}
+  defp workspace_branch_path(org, branch, :publication, context) do
+    cond do
+      RitmicaWeb.PublicationNavigation.enabled?(org) ->
+        RitmicaWeb.PublicationNavigation.path(org.id, branch)
 
-  defp workspace_choices(%{
-         journal_organizations: orgs,
-         organization: current,
-         actor: actor,
-         branches: branches
-       })
-       when is_list(orgs) do
-    others =
-      for org <- orgs,
-          org.id != current.id,
-          {:ok, available} <- [Organizations.list_branches(actor, org.id)],
-          org.role == :owner or available != [],
-          do: {org, Enum.map(available, &Map.take(&1, [:id, :name, :organization_id]))}
+      org.role == :owner ->
+        StudioNavigation.availability_path(org.id, branch, %{"via" => "booking"})
 
-    %{branches: branches, others: others}
+      true ->
+        WorkplaceScope.branch_entry_path(org, branch, context)
+    end
   end
 
-  defp workspace_choices(%{actor: actor, organization: current}) do
-    {:ok, organizations} = Organizations.list_for_account(actor)
-    branches = actor |> Organizations.workplace_branches() |> Enum.group_by(& &1.organization_id)
-
-    others =
-      for org <- organizations,
-          org.id != current.id,
-          available = Map.get(branches, org.id, []),
-          org.role == :owner or available != [],
-          do: {org, available}
-
-    %{branches: Map.get(branches, current.id, []), others: others}
-  end
+  defp workspace_branch_path(org, branch, _, context),
+    do: WorkplaceScope.branch_entry_path(org, branch, context)
 
   defp organization_target(org, [branch | _]),
     do: WorkplaceScope.branch_entry_path(org, branch.id) || "/panel/companies/#{org.id}"

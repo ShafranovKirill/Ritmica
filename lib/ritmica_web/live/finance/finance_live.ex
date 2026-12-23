@@ -61,7 +61,7 @@ defmodule RitmicaWeb.FinanceLive do
          %{assigns: %{live_action: :network_catalog, data: %{org: org} = d, params: params}} =
            socket
        ) do
-    case d.branch || List.first(d.working_branches) do
+    case d.branch do
       nil ->
         assign(socket, data: nil, load_error: message(:forbidden))
 

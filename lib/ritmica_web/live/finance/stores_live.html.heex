@@ -4,7 +4,7 @@
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
-      branch={@data && @data.branch} network={true}
+      branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} network={true}
       section={:stores}
     />
     <div class="work-workspace">

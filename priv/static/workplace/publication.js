@@ -14,7 +14,7 @@ export const publicationWorkbench = {
       if (!link || !dirty() || link.target === "_blank") return;
       const next = new URL(link.href);
       if (next.pathname === location.pathname && next.searchParams.get("form") === this.el.id.split("-")[2] &&
-          next.searchParams.get("branch") === this.el.dataset.branch) return;
+          next.searchParams.get("branch") === (this.el.dataset.branch ?? null)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const notice = this.el.querySelector("[data-discard-warning]");

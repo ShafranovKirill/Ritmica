@@ -1,13 +1,16 @@
 <div class="admin-screen" id="studio-screen" phx-hook="AdminForms">
-  <% network = network?(@live_action) %>
+  <% network = network?(@live_action)
+     booking_origin = (@live_action == :online_availability && @params["via"] != "settings") ||
+        (@live_action == :network_payments && @params["via"] == "booking") %>
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
-      branch={@data && @data.branch}
+      branch={@data && @data.workspace_branch}
       branches={if @data, do: @data.working_branches, else: []}
       section={cond do
+        booking_origin -> :publication
         network -> @live_action
         @live_action == :online_availability -> :online_availability
         true -> @data && @data.section
@@ -33,9 +36,6 @@
           _ -> title(@data.section)
         end}
       >
-        <:action :if={@live_action == :online_availability && RitmicaWeb.PublicationNavigation.enabled?(@data.org)}>
-          <.link navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id, @data.branch && @data.branch.id)} class="work-button work-outline">{gettext("Онлайн-запись")}</.link>
-        </:action>
         <:action :for={{label, key} <- create_actions(@data)}>
           <.link id={key <> "-trigger"} class="work-button work-primary"
             aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
@@ -63,10 +63,10 @@
           </SaladUI.Card.card>
           <RitmicaWeb.BranchSettingsNavigation.tabs
             :if={@live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section in ["branches", "spaces"])}
-            org={@data.org} branch_id={@data.branch && @data.branch.id}
+            org={@data.org} branch_id={@data.workspace_branch && @data.workspace_branch.id} booking_origin={booking_origin}
             current={cond do
               @live_action == :settings -> @data.section
-              @live_action == :network_payments && (@params["via"] == "booking" || :payments not in @data.org.enabled_blocks) -> :cancellation
+              @live_action == :network_payments && (@params["via"] in ["booking", "settings"] || :payments not in @data.org.enabled_blocks) -> :cancellation
               true -> @live_action
             end} />
           <nav :if={@data.section == :settings_index}

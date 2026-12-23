@@ -50,6 +50,7 @@
   outline:2px solid var(--on-primary); outline-offset:-3px;
 }
 .work-nav-group:not(.is-active) .work-nav-disclosure details[open] > summary { background:var(--hover); }
+.work-nav-group:not(.is-active) .work-nav-disclosure summary:is(:hover,:focus-visible) { color:var(--ink); }
 .work-nav-disclosure summary svg, .work-nav-group.is-active > a.work-nav-item svg { color:inherit; }
 .work-nav-children { display:grid; gap:2px; padding:3px 4px; }
 .work-nav-children a {

@@ -542,7 +542,8 @@ defmodule Ritmica.PublicationWorkplaceTest do
     render_patch(view, selected <> "&tab=preview")
     assert render_submit(view, "ready", %{"revision" => "2"}) =~ "Готово к выпуску"
 
-    release_path = editor <> "/release?form=#{page.id}"
+    release_path =
+      editor <> "/release?" <> URI.encode_query(%{form: page.id, branch: s.branch.id})
 
     {:ok, release, _} =
       view
@@ -564,10 +565,40 @@ defmodule Ritmica.PublicationWorkplaceTest do
     {:ok, _} = Publication.mark_ready(s.owner.id, org, custom.id, 1, nil)
     {:ok, _} = Publication.publish(operator, org, custom.id, 1, "sokol")
 
+    assert {:ok, %{primary: true}} = Publication.preview(s.owner.id, org, page.id)
+    invalid_branch = max(s.branch.id, second_branch.id) + 1
+
+    {:ok, denied_release, _} =
+      live(owner, editor <> "/release?branch=#{invalid_branch}&form=#{custom.id}")
+
+    refute has_element?(denied_release, "#site-review, #site-publish")
+    render_click(denied_release, "primary-form", %{"id" => to_string(custom.id)})
+    assert {:ok, %{primary: true}} = Publication.preview(s.owner.id, org, page.id)
+    assert {:ok, %{primary: false}} = Publication.preview(s.owner.id, org, custom.id)
+
     admin = account("Администратор")
     grant(s.owner, s.org, admin, :admin, [s.branch])
     admin_conn = staff_conn(admin, "forms-admin@example.test")
-    {:ok, admin_view, admin_html} = live(admin_conn, editor)
+    journal = "/panel/companies/#{org}/locations/#{s.branch.id}/journal"
+    editor_location = editor <> "?branch=#{s.branch.id}"
+    {:ok, admin_journal, _} = live(admin_conn, journal)
+    expected_menu = sidebar_destinations(admin_journal)
+
+    {:ok, admin_view, admin_html} = live(admin_conn, editor_location)
+    assert sidebar_destinations(admin_view) == expected_menu
+    assert has_element?(admin_view, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
+    assert has_element?(admin_view, "#sidebar-journal-calendar[data-journal^='#{journal}']")
+
+    assert has_element?(
+             admin_view,
+             "#work-sidebar-nav a[href='#{editor_location}'][aria-current=page]"
+           )
+
+    refute has_element?(
+             admin_view,
+             "#work-branch-menu a[data-workspace-option='#{second_branch.id}']"
+           )
+
     assert admin_html =~ "Запись на Арбате"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")
@@ -577,6 +608,28 @@ defmodule Ritmica.PublicationWorkplaceTest do
     render_patch(admin_view, editor <> "?form=#{custom.id}")
     refute has_element?(admin_view, "#publication-links")
     refute render(admin_view) =~ "Запись на Соколе"
+
+    for target <- [
+          editor_location <> "&form=#{custom.id}",
+          editor <> "?branch=#{second_branch.id}&form=#{custom.id}",
+          editor <> "/release?form=#{page.id}",
+          editor <> "/release?branch=#{second_branch.id}&form=#{custom.id}"
+        ] do
+      {:ok, denied, _} = live(admin_conn, target)
+
+      refute has_element?(
+               denied,
+               "#workplace-sidebar[data-workspace-branch='#{second_branch.id}']"
+             )
+
+      refute has_element?(
+               denied,
+               "#work-branch-menu a[data-workspace-option='#{second_branch.id}']"
+             )
+
+      refute has_element?(denied, "#site-review, #site-publish, #publication-settings")
+      refute has_element?(denied, "main a[href*='/f/sokol'], main input[value*='/f/sokol']")
+    end
   end
 
   test "a location needs a public offer but no shifts for the first release" do
@@ -619,6 +672,17 @@ defmodule Ritmica.PublicationWorkplaceTest do
     |> LazyHTML.attribute("data-config")
     |> List.first()
     |> Jason.decode!()
+  end
+
+  defp sidebar_destinations(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#work-sidebar-nav a")
+    |> Enum.map(fn link ->
+      [href] = LazyHTML.attribute(link, "href")
+      {href, String.trim(LazyHTML.text(link))}
+    end)
   end
 
   defp publication_settings(name) do

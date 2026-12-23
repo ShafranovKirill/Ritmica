@@ -1260,12 +1260,15 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(local_categories, visibility, "Отключить в этой локации")
     assert {:ok, service_view, _} = live(conn, "/panel/companies/#{org}/network/services")
 
+    local_service_path = RitmicaWeb.StudioNavigation.path(org, "services", branch)
+
     assert has_element?(
              service_view,
-             "details[open] + div .work-nav-children a[aria-current=page]",
-             "Общие услуги"
+             "#work-sidebar-nav [aria-label='Услуги'].work-nav-disclosure details[open] + div a[aria-current=page][href='#{local_service_path}']",
+             "Услуги"
            )
 
+    refute has_element?(service_view, "#work-sidebar-nav a[href*='/network/services']")
     refute has_element?(service_view, "#add_category-trigger")
     render_click(element(service_view, "#add_service-trigger"))
     create = "#editor-service-new"
@@ -1569,7 +1572,8 @@ defmodule Ritmica.StudioWorkplaceTest do
         no_show_refund_percent: 0
       })
 
-    path = "/panel/companies/#{org}/online-booking/availability?branch=#{s.branch.id}"
+    path =
+      "/panel/companies/#{org}/online-booking/availability?branch=#{s.branch.id}&via=settings"
 
     conn = staff_conn(s.owner, "payment-rules@example.test")
 
