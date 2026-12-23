@@ -314,6 +314,7 @@ import {connectParent} from "./public-booking/parent.js";
     }
     const stepChanged = rendered === 0 || stage.dataset.step !== step;
     const headingHadFocus = stage.contains(document.activeElement) && document.activeElement.matches("h2");
+    stage.closest(".booking-page").classList.toggle("store-page", step === "store");
     stage.dataset.step = step;
     rendered++;
     const heading = node("h2", {tabindex: "-1"}, [title]);
@@ -1001,11 +1002,11 @@ import {connectParent} from "./public-booking/parent.js";
     dialog.append(node("h3", {id: "booking-detail-title"}, [title]), description, ...body,
       node("div", {class: "booking-actions"}, [
         action(t("Закрыть"), () => dialog.close(), {autofocus: true}),
-        action(t("Выбрать"), () => { dialog.close(); choose(); }, {class: "booking-button booking-primary"})
+        choose && action(t("Выбрать"), () => { dialog.close(); choose(); }, {class: "booking-button booking-primary"})
       ]));
     dialog.addEventListener("close", () => {
       dialog.remove();
-      if (trigger.isConnected) trigger.focus({preventScroll: true});
+      if (trigger.isConnected && (!visit || document.activeElement === document.body)) trigger.focus({preventScroll: true});
     });
     stage.append(dialog);
     dialog.showModal();
@@ -2289,7 +2290,11 @@ import {connectParent} from "./public-booking/parent.js";
         languageURL.searchParams.get("booking") === "1" && entity(offers, "branch").length === 1) {
       branch = entity(offers, "branch")[0];
       root.closest(".booking-page").classList.add("visit-page");
-      visit = visitFlow({api, branch, config, locale, t, show, loading, stage, status: setStatus,
+      document.body.classList.remove("booking-dark");
+      if (!content.theme.color && !content.theme.button_color) {
+        root.closest(".booking-page").classList.add("visit-graphite");
+      }
+      visit = visitFlow({api, staffPhoto, classicDetails, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
         blocked: () => stage.inert || currentStep === "payment",
         clear() {
           selected = [];

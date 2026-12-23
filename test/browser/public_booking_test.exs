@@ -38,6 +38,24 @@ defmodule Ritmica.Browser.PublicBookingTest do
       {:ok, address} = SiteAddresses.claim(s.operator.id, s.org.id, :subdomain, s.org.slug)
       {:ok, _} = SiteAddresses.verify(s.operator.id, s.org.id, address.id)
       {:ok, _} = SiteAddresses.set_primary(s.operator.id, s.org.id, address.id)
+
+      photo =
+        "data:image/png;base64," <>
+          Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+
+      {:ok, _} =
+        Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+          address: "Secret-street",
+          landmarks: "Hidden-door",
+          map_point: %{
+            "address" => "Secret-street",
+            "lat" => 55.12345,
+            "lon" => 37.12345,
+            "confirmed" => true
+          },
+          works: %{"location" => if(mode == :master, do: [%{"data" => photo}], else: [])}
+        })
+
       anna = performer(s, "Анна")
       shift(s, anna, %{weekday: nil, day: s.day})
 
@@ -64,6 +82,8 @@ defmodule Ritmica.Browser.PublicBookingTest do
             s.org.id,
             page.id,
             %{
+              "address_visible" => false,
+              "theme" => %{"phone" => "+79990000123"},
               "consents" => [
                 %{
                   "purpose" => "terms",

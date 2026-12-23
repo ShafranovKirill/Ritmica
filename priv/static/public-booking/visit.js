@@ -1,3 +1,4 @@
+import {storefront} from "./storefront.js";
 import {node, action, choice} from "./dom.js";
 import {formatting} from "./format.js";
 import {entity} from "./selection.js";
@@ -5,7 +6,7 @@ import {entity} from "./selection.js";
 const terms = row => ["price_minor", "price_ceiling_minor", "currency", "duration_minutes", "prepayment_required"]
   .map(key => row[key] ?? null).join("|");
 
-export function visitFlow({api, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
+export function visitFlow({api, staffPhoto, classicDetails, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
   const {today, addDays, dateLabel, clock, price} = formatting(locale);
   const zone = branch.time_zone;
   const first = today(zone);
@@ -54,18 +55,36 @@ export function visitFlow({api, branch, offers, config, locale, t, show, loading
   });
   history.scrollRestoration = "manual";
 
-  function list() {
-    const rows = offers.filter(row => !state.pinned || row.performer.id === state.pinned);
-    const card = (name, select) => node("div", {class: "visit-card"}, [
-      node("strong", {}, [name]), action(t("Записаться"), select, {"aria-label": t("Записаться") + " · " + name})
-    ]);
-    show(state.pinned ? "service" : "menu", person(state.pinned)?.name || t("Услуги"), [
-      entity(rows, "service").map(item => card(item.public_name || item.name,
-        () => push({service: item.id, pinned: state.pinned, date: startDay}))),
-      !master && !state.pinned && [node("h3", {}, [t("Специалисты")]),
-        people.map(item => card(item.name, () => push({pinned: item.id})))]
-    ], state.pinned && !fixed.performer_id && back);
-    window.scrollTo(0, state.scroll || 0);
+  async function list() {
+    if (state.pinned) {
+      const rows = offers.filter(row => row.performer.id === state.pinned);
+      show("service", person(state.pinned)?.name || t("Услуги"), entity(rows, "service").map(item => {
+        const name = item.public_name || item.name;
+        return node("div", {class: "visit-card"}, [
+          node("strong", {}, [name]), action(t("Записаться"),
+            () => push({service: item.id, pinned: state.pinned, date: startDay}),
+            {"aria-label": t("Записаться") + " · " + name})
+        ]);
+      }), !fixed.performer_id && back);
+      window.scrollTo(0, state.scroll || 0);
+      return;
+    }
+    show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")));
+    const controller = request = new AbortController();
+    try {
+      const data = await api("/catalog?view=catalog&branch_id=" + branch.id, null, null, controller.signal);
+      if (controller.signal.aborted) return;
+      if (data.version !== config.version) return outdated();
+      const store = storefront({data, config, master: master && people[0], phone, staffPhoto,
+        classicDetails, navigation, t, locale, state, save,
+        book: id => push({service: id, date: startDay}), choose: id => push({pinned: id})});
+      show("store", store.name, store.elements);
+      store.mount(stage);
+      window.scrollTo(0, state.scroll || 0);
+    } catch (error) {
+      if (!controller.signal.aborted) show("loading", t("Не удалось загрузить услуги"),
+        action(t("Повторить"), () => render(state)));
+    }
   }
 
   async function render(next) {

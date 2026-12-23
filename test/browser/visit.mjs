@@ -4,11 +4,18 @@ import {chromium} from "playwright-core";
 const [, , mode, day] = process.argv;
 const browser = await chromium.launch({channel: "chrome"});
 const url = "http://localhost:4000/public/visit-" + mode + "/f/visit?booking=1";
-const page = await browser.newPage({timezoneId: "America/New_York"});
+const page = await browser.newPage({hasTouch: true, timezoneId: "America/New_York"});
 page.setDefaultTimeout(3000);
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("response", res => { if (res.status() >= 400) console.error(res.status(), res.url()); });
+let maps = 0;
+const responses = [];
+await page.route("https://www.openstreetmap.org/**", route => { maps++; return route.abort(); });
+page.on("response", response => {
+  if (mode === "master" && ["document", "fetch"].includes(response.request().resourceType()))
+    responses.push(response.text().catch(() => ""));
+});
 const stage = page.locator("[data-booking-stage]");
 const button = name => stage.getByRole("button", {name, exact: true});
 async function layout() {
@@ -22,6 +29,38 @@ try {
     await page.goto(url);
     await button("Записаться · Pilates").waitFor();
     await layout();
+    if (path === "master") {
+      assert.equal(await stage.locator(".store-staff, .store-info > img, .store-address").count(), 0);
+      assert.equal(await stage.locator('a[href^="tel:"]').getAttribute("href"), "tel:+79990000123");
+      await stage.locator('a[href^="tel:"]').evaluate(link => link.addEventListener("click", e => e.preventDefault()));
+      await stage.locator('a[href^="tel:"]').click();
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await button("Скопировать номер").click();
+      await stage.getByText("Скопировано").waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "+79990000123");
+      await button("Примеры работ 1").press("Enter");
+      await stage.locator("dialog[open]").waitFor();
+      await page.keyboard.press("Escape");
+      await stage.locator(".store-works button:focus").waitFor();
+      await stage.getByText("Правила").waitFor();
+    }
+    if (path === "service") {
+      assert.equal(maps, 0);
+      assert.equal(await stage.locator(".store-works").count(), 0);
+      const requested = page.waitForRequest("**/export/embed.html*");
+      await button("На карте").press("Enter");
+      await stage.locator("iframe").waitFor();
+      await requested;
+      assert.equal(maps, 1);
+      await page.keyboard.press("Escape");
+      await stage.locator(".store-address button:focus").waitFor();
+      for (const key of ["staff", "services"]) {
+        await stage.locator(".store-" + key + " .store-details").first().press("Enter");
+        await stage.locator("dialog[open]").waitFor();
+        await page.keyboard.press("Escape");
+        await stage.locator(".store-" + key + " .store-details:focus").waitFor();
+      }
+    }
     if (path === "staff") {
       await button("Записаться · Анна").click();
       await button("Записаться · Pilates").waitFor();
@@ -47,7 +86,9 @@ try {
       const endpoint = "**/availability?view=starts*";
       await page.route(endpoint, async route => {
         await slow;
-        await route.fulfill({json: {data: {form_version: -1}}});
+        await route.fulfill({json: {data: {form_version: -1}}}).catch(error => {
+          if (!error.message.includes("already handled")) throw error;
+        });
       }, {times: 1});
       const sent = page.waitForRequest(endpoint);
       await days.nth(1).click();
@@ -165,8 +206,87 @@ try {
     await stage.getByText("В этот день нет приёма").waitFor();
     assert.match(await stage.locator(".visit-month").innerText(), /декабрь — январь/i);
   }
+  if (mode === "master") {
+    await page.reload();
+    await stage.locator(".store-info").waitFor();
+    assert.equal(maps, 0);
+    await button("Мои записи").click();
+    await stage.getByRole("heading", {name: "Мои записи"}).waitFor();
+    assert.doesNotMatch((await Promise.all(responses)).join(""), /Secret-street|Hidden-door|55\.12345|37\.12345/);
+  }
+  if (mode === "pro") await crowdedStore();
   assert.deepEqual(errors, []);
 } catch (error) {
-  console.error(await page.locator("body").innerText());
+  console.error(await page.locator("body").innerText().then(text => text.slice(-400)));
   throw error;
 } finally { await browser.close(); }
+
+async function crowdedStore() {
+  const img = "/work-assets/brand/ritmica-icon.svg";
+  await page.route("**/catalog?view=catalog*", async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const data = json.data;
+    const repeat = (item, count) => Array.from({length: count}, (_, i) =>
+      ({...item, id: i + 1, name: i ? "Карточка " + i : "Оченьдлинноеназвание".repeat(4)}));
+    data.branch.description = "Описание ".repeat(120);
+    data.performers = repeat(data.performers[0], 4);
+    data.performers[0].public_description = data.branch.description;
+    data.performers[1].bookable = false;
+    data.catalog.items = repeat({...data.catalog.items[0], gallery: [{data: img}]}, 12);
+    data.catalog.total = 19;
+    data.works = repeat({thumb: img, data: img}, 7);
+    await route.fulfill({response, json});
+  });
+  await page.route(url + "&wide=1", async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, body: (await response.text()).replace('<div class="booking-studio">',
+      '<div class="booking-studio"><picture class="booking-photo booking-photo-cover"><img src="' + img + '"></picture>')});
+  });
+  await page.goto(url + "&wide=1");
+  await stage.locator(".store-info > img").waitFor();
+  await button("Развернуть").click();
+  await button("Свернуть").click();
+  await stage.getByText("Запись недоступна").waitFor();
+  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Специалисты 4", "Услуги 19", "Примеры работ 7"]);
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    await page.evaluate(() => document.documentElement.style.fontSize = "125%");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await stage.locator(".store-services article:visible").count(), width >= 768 ? 3 : 12);
+    assert(await stage.locator(".store-card:visible").evaluateAll(cards =>
+      cards.every(card => card.scrollWidth <= card.clientWidth + 1)));
+    if (width >= 768) {
+      const next = button("Примеры работ · Вперёд");
+      if (await next.isEnabled()) await next.press("Enter");
+      await page.waitForFunction(() => document.querySelector(".store-works").scrollLeft > 0);
+      await button("Специалисты · Вперёд").waitFor({state: width === 768 ? "visible" : "hidden"});
+    } else assert.equal(await stage.locator(".store-arrows:visible").count(), 0);
+    for (const track of await stage.locator(".store-track").all()) {
+      const last = track.locator(".store-details:visible").last();
+      await last.focus();
+      await page.waitForFunction(el => {
+        const rect = el.getBoundingClientRect();
+        const area = el.closest(".store-track").getBoundingClientRect();
+        return rect.right <= area.right + 1 && rect.left >= area.left - 1;
+      }, await last.elementHandle());
+    }
+  }
+  await button("Примеры работ 7").press("Enter");
+  await page.keyboard.press("ArrowLeft");
+  await stage.getByText("Примеры работ 6 / 7").waitFor();
+  await page.keyboard.press("Escape");
+  await stage.locator(".store-works button:focus").waitFor();
+  const first = stage.locator(".store-services article").first();
+  await first.locator(".store-details").focus();
+  await first.scrollIntoViewIfNeeded();
+  const {x, y, width} = await first.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  for (const [type, fraction] of [["touchStart", .9], ["touchMove", .55], ["touchMove", .1], ["touchEnd", 0]]) {
+    await cdp.send("Input.dispatchTouchEvent", {type, touchPoints: fraction ? [{x: x + fraction * width, y: y + 40}] : []});
+  }
+  await page.waitForFunction(() => {
+    const track = document.querySelector(".store-services");
+    return Math.abs(track.scrollLeft - track.firstChild.offsetWidth - 16) < 2;
+  });
+}

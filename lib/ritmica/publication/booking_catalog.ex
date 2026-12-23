@@ -94,6 +94,10 @@ defmodule Ritmica.Publication.BookingCatalog do
                :description
              ]),
            business_mode: mode,
+           master_description:
+             if(mode == :master and view == "catalog",
+               do: hd(published).performer[:public_description]
+             ),
            profile: profile,
            service: detail,
            catalog: page,
