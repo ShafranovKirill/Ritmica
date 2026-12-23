@@ -138,13 +138,16 @@ defmodule RitmicaWeb.PublicPage do
             <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
               value="1" options={[{"1", "1"}]} />
           </template>
+          <template :for={type <- [:list, :calendar, :table]} id={"booking-loading-#{type}"}>
+            <.booking_loading type={type} locale={@locale} />
+          </template>
           <div id="public-booking" data-mode={@mode} data-api={@api} data-frame-origins={Jason.encode!(Map.get(@form, :frame_ancestors, []))} data-funnel-token={@funnel_token} data-first-step={@first} data-config={Jason.encode!(@browser_form)} data-preview={@preview && Jason.encode!(@preview)}>
             <noscript>{copy(@locale, "Для записи включите JavaScript в браузере.", "Enable JavaScript to book online.")}</noscript>
             <RitmicaWeb.WorkplaceControls.toast><span data-booking-status></span></RitmicaWeb.WorkplaceControls.toast>
             <div data-booking-stage>
               <section :if={@compact} class="booking-stage">
                 <h2>{copy(@locale, "Онлайн-запись", "Online booking")}</h2>
-                <p role="status">{copy(@locale, "Загружаем услуги…", "Loading services…")}</p>
+                <.booking_loading type={:list} locale={@locale} class="booking-initial-loading" label={copy(@locale, "Загружаем услуги…", "Loading services…")} />
               </section>
             </div>
           </div>
@@ -152,6 +155,23 @@ defmodule RitmicaWeb.PublicPage do
         </main>
       </body>
     </html>
+    """
+  end
+
+  attr(:type, :atom, required: true)
+  attr(:locale, :string, required: true)
+  attr(:class, :string, default: nil)
+  attr(:label, :string, default: nil)
+
+  defp booking_loading(assigns) do
+    ~H"""
+    <div class={["booking-loading", @class]}>
+      <RitmicaWeb.Loading.skeleton type={@type} visible_label label={@label} />
+      <div class="booking-loading-overdue" role="status">
+        <p>{copy(@locale, "Загрузка задерживается. Попробуйте обновить страницу.", "Loading is taking longer than usual. Try reloading the page.")}</p>
+        <a class="booking-button" href="">{copy(@locale, "Обновить страницу", "Reload the page")}</a>
+      </div>
+    </div>
     """
   end
 

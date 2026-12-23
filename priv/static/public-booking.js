@@ -260,15 +260,25 @@ import {connectParent} from "./public-booking/parent.js";
     })[error.error] || t("Не удалось выполнить действие. Повторите попытку.");
   }
 
+  function loading(type, label) {
+    const skeleton = document.getElementById("booking-loading-" + type).content.firstElementChild.cloneNode(true);
+    skeleton.querySelector("[data-skeleton-label]").textContent = label;
+    return skeleton;
+  }
+
   async function pending(button, work) {
     if (button.disabled) return;
     button.disabled = true;
+    button.classList.add("work-action-pending");
+    button.setAttribute("aria-busy", "true");
     pendingActions++;
     setStatus("");
     try { await work(); }
     catch (error) { setStatus(errorText(error)); }
     finally {
       pendingActions--;
+      button.classList.remove("work-action-pending");
+      button.removeAttribute("aria-busy");
       button.disabled = false;
     }
   }
@@ -485,7 +495,7 @@ import {connectParent} from "./public-booking/parent.js";
       node("p", {}, [t("Расписание сейчас недоступно.")]), groupBack);
     const query = new URLSearchParams({view: "groups", branch_id: branch.id});
     if (date) query.set("date", date);
-    const outlet = renderGroupWeek(node("p", {role: "status"}, [t("Загружаем расписание…")]), focusKey);
+    const outlet = renderGroupWeek(loading("calendar", t("Загружаем расписание…")), focusKey);
     calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
@@ -1250,7 +1260,7 @@ import {connectParent} from "./public-booking/parent.js";
     };
     if (isWeek && calendarData?.context === context) updateNavigation({...calendarData.data, date}, focusKey);
     outlet.setAttribute("aria-busy", "true");
-    outlet.replaceChildren(node("p", {role: "status"}, [t("Загружаем расписание…")]));
+    outlet.replaceChildren(loading("calendar", t("Загружаем расписание…")));
     calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
@@ -1459,7 +1469,7 @@ import {connectParent} from "./public-booking/parent.js";
     if (quoted) return classicWeek();
     if (!date) date = today(branch.time_zone);
     show("availability", groupMode ? t("Расписание занятий") : t("Выберите время"), [datePicker(),
-      node("p", {role: "status"}, [t("Загружаем расписание…")])], selectService);
+      loading("calendar", t("Загружаем расписание…"))], selectService);
     const request = rendered;
     try {
       const data = await api("/availability?" + searchParams(date));
@@ -1605,7 +1615,7 @@ import {connectParent} from "./public-booking/parent.js";
     setStatus("");
     if (!token) return historyLogin();
 
-    show("history", t("Мои записи"), node("p", {role: "status"}, [t("Загружаем записи…")]), historyBack);
+    show("history", t("Мои записи"), loading("list", t("Загружаем записи…")), historyBack);
     const request = rendered;
     try {
       const visits = await api("/bookings");
@@ -1708,7 +1718,7 @@ import {connectParent} from "./public-booking/parent.js";
     const field = node("input", {type: "date", value: day, min: today(visit.time_zone)});
     field.addEventListener("change", () => { if (field.value && field.checkValidity()) rescheduleVisit(visit, field.value); });
     const dates = node("label", {class: "booking-field"}, [t("Новая дата"), field]);
-    const options = node("div", {class: "booking-stack"}, [node("p", {role: "status"}, [t("Загружаем время…")])]);
+    const options = node("div", {class: "booking-stack"}, [loading("list", t("Загружаем время…"))]);
     show("history-edit", t("Перенести запись"), [
       node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " ", visit.branch_name]), dates, options
     ], history);
@@ -2223,7 +2233,7 @@ import {connectParent} from "./public-booking/parent.js";
 
   async function start() {
     if (quoted) {
-      show("loading", t("Онлайн-запись"), node("p", {role: "status"}, [t("Загружаем услуги…")]));
+      show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")));
       try {
         offers = compactOffers(await api("/catalog?format=compact"));
         branch = lookup("branch", preset.branch_id);
