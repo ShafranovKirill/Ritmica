@@ -27,6 +27,32 @@ defmodule Ritmica.Publication.PublishedForm do
   defdelegate return_to(slug, content, url, page \\ nil), to: Forms
   defdelegate permanent_path(slug, page \\ nil), to: Forms
 
+  # The legacy catalog can exist before a form is published. It has no
+  # page selector, so respect every live restriction for the same branch.
+  def legacy_catalog(slug) do
+    with {:ok, org} <- Forms.public_organization(slug) do
+      OrganizationStorage.for_organization(org.id, fn context ->
+        Repo.with_organization(context, fn ->
+          with {:ok, catalog} <- Catalog.public_catalog(org.slug) do
+            hidden =
+              for {_, version} <- Repo.all(Forms.published_versions(org.id)),
+                  version.content["address_visible"] == false,
+                  do: version.content
+
+            offers =
+              for offer <- catalog.offerings do
+                if Enum.any?(hidden, &branch?(&1, offer.branch.id)),
+                  do: Ritmica.Publication.BookingOptions.hide_address(offer),
+                  else: offer
+              end
+
+            {:ok, %{catalog | offerings: offers}}
+          end
+        end)
+      end)
+    end
+  end
+
   def booking_locations(slug), do: PublicCache.read(fn -> locations(slug) end)
 
   defp locations(slug) do
@@ -94,6 +120,7 @@ defmodule Ritmica.Publication.PublishedForm do
 
       {:ok,
        Map.merge(form, %{
+         business_mode: org.mode,
          schema_version: version.schema_version,
          version_number: version.number,
          url: form_url(org, page, content, branch_id),
@@ -126,7 +153,7 @@ defmodule Ritmica.Publication.PublishedForm do
       version: version,
       groups: :group_classes in org.enabled_blocks,
       group_branch_ids: ConditionalPaths.booking_branches(org, content, catalog.offerings),
-      content: configuration,
+      content: scoped_configuration(configuration, catalog.offerings),
       catalog: catalog,
       preselection: selection,
       locked: IndividualScenario.locked(content),
@@ -137,6 +164,31 @@ defmodule Ritmica.Publication.PublishedForm do
       available_login_methods: available_login_methods(org.id, content)
     }
   end
+
+  # Version configuration is cached, live assignments are not part of its key.
+  defp scoped_configuration(%{"individual" => scenario} = config, offers) do
+    by_branch = Enum.group_by(offers, &to_string(&1.branch.id), & &1.performer.id)
+    visible = MapSet.new(offers, & &1.performer.id)
+
+    exclusions =
+      for {key, ids} <- scenario["excluded_any_by_branch"] || %{},
+          staff = by_branch[key],
+          into: %{} do
+        {key, Enum.filter(ids, &(&1 in staff))}
+      end
+
+    scenario =
+      scenario
+      |> Map.put("excluded_any_by_branch", exclusions)
+      |> Map.put(
+        "excluded_any_ids",
+        Enum.filter(scenario["excluded_any_ids"] || [], &MapSet.member?(visible, &1))
+      )
+
+    Map.put(config, "individual", scenario)
+  end
+
+  defp scoped_configuration(config, _), do: config
 
   def public_configuration(content) do
     content

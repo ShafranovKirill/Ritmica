@@ -35,7 +35,12 @@ defmodule Ritmica.Scheduling.BookingReceipt do
           public_name_en: service.public_name_en,
           performer_name: coalesce(fragment("?->>'performer_name'", b.terms), performer.name),
           branch_name: branch.name,
-          branch_address: branch.address,
+          branch_address:
+            fragment(
+              "CASE WHEN ? #>> '{booking_form,address_visible}' = 'false' THEN NULL ELSE ? END",
+              b.terms,
+              branch.address
+            ),
           time_zone: coalesce(fragment("?->'policy'->>'time_zone'", b.terms), branch.time_zone)
         }
       )

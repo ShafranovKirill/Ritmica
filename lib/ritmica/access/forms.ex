@@ -5,12 +5,14 @@ defmodule Ritmica.Access.Forms do
   alias Ritmica.Access.Company
   alias Ritmica.Access.Forms.{Page, Version, Address}
 
-  def public_organization(slug) when is_binary(slug) do
-    query = from(c in Company, select: map(c, [:id, :slug, :name, :enabled_blocks]))
+  def public_organization(slug), do: organization(slug, [:id, :slug, :name, :enabled_blocks])
+
+  defp organization(slug, fields) when is_binary(slug) do
+    query = from(c in Company, select: map(c, ^fields))
     Access.found(Repo.get_by(query, slug: slug |> String.trim() |> String.downcase()))
   end
 
-  def public_organization(_), do: {:error, :not_found}
+  defp organization(_, _), do: {:error, :not_found}
 
   def allow_public(id) do
     case Ritmica.Blocks.lock_organization(id, "FOR SHARE") do
@@ -51,6 +53,18 @@ defmodule Ritmica.Access.Forms do
       end
 
     query = published_versions(org)
+
+    # Check live visibility in the same statement as the published version.
+    query =
+      if branch_id do
+        from([p, _] in query,
+          join: b in Ritmica.Access.Branch,
+          on: b.organization_id == p.organization_id and b.id == ^branch_id,
+          where: fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b)
+        )
+      else
+        query
+      end
 
     {selector, link} =
       case selector do
@@ -110,7 +124,7 @@ defmodule Ritmica.Access.Forms do
   def published_versions(org) do
     from(p in Page,
       join: v in Version,
-      on: p.version_id == v.id and p.id == v.form_id,
+      on: p.version_id == v.id and p.id == v.form_id and p.organization_id == v.organization_id,
       where: p.organization_id == ^org and is_nil(p.archived_at),
       select: {struct(p, [:id, :slug, :default_path]), v}
     )
@@ -149,7 +163,7 @@ defmodule Ritmica.Access.Forms do
   def with_version(ref, callback) do
     {slug, selector, origin} = reference(ref)
 
-    with {:ok, org} <- public_organization(slug) do
+    with {:ok, org} <- organization(slug, [:id, :slug, :name, :enabled_blocks, :mode]) do
       OrganizationStorage.for_organization(org.id, fn context ->
         Repo.with_organization(context, fn ->
           with :ok <- allow_public(org.id),

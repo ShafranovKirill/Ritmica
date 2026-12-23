@@ -73,6 +73,12 @@ defmodule Ritmica.PublicBookingFormsTest do
     org = studio.org.id
     operator = studio.operator.id
     owner = studio.owner.id
+
+    {:ok, _} =
+      Ritmica.Organizations.update_branch(owner, org, studio.branch.id, %{
+        address: "Private-street"
+      })
+
     first = performer(studio, "Анна")
     shift(studio, first)
 
@@ -83,6 +89,7 @@ defmodule Ritmica.PublicBookingFormsTest do
     {:ok, legacy_page} =
       Publication.save_draft(owner, org, %{
         "form_type" => nil,
+        "address_visible" => false,
         "paths" => ["performer_first"],
         "branch_ids" => [studio.branch.id],
         "theme" => %{"name" => "Арбат"}
@@ -211,9 +218,23 @@ defmodule Ritmica.PublicBookingFormsTest do
              404
            )
 
+    direct = "/" <> SiteAddresses.branch_path(org, studio.branch.id)
+
+    forged =
+      booking(studio, second_branch, second)
+      |> Map.merge(%{
+        "slug" => other.org.slug,
+        "version" => live.version,
+        "form_slug" => "classes"
+      })
+
+    assert response(book(site(host), direct, forged, "wrong-location"), 404)
+    assert form(site(host), direct <> "?version=#{live.version}")["version"] == legacy.version
+    assert response(get(site(host), direct <> "?performer_id=#{second.id}"), 422)
+
     assert Repo.aggregate(Booking, :count) == 0
 
-    assert %{"data" => [first_visit]} =
+    assert %{"data" => [first_visit], "visits" => [%{"branch_address" => nil}]} =
              book(site(host), "/form", attrs, "legacy-visit") |> json_response(200)
 
     assert %{"data" => [second_visit]} =

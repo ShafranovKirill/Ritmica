@@ -613,6 +613,15 @@ defmodule Ritmica.Publication do
             id: page.id,
             slug: page.slug,
             source_version: source.id,
+            source_url: source.release_url,
+            permanent_path: PublishedForm.permanent_path(organization.slug, page),
+            widget_origins: source.content["origins"],
+            booking_links: get_in(source.content, ["individual", "links"]) || %{},
+            source_scope:
+              Map.take(source.content, ~w(branch_ids paths conditional address_visible)),
+            individual_scope:
+              Map.drop(source.content["individual"] || %{}, ~w(links branch_locations)),
+            source_kind: ConditionalPaths.kind(source.content),
             draft_revision: page.revision,
             source_type: source.content["form_type"] || "legacy",
             target_type: target["form_type"],
@@ -912,6 +921,7 @@ defmodule Ritmica.Publication do
     to: Ritmica.Publication.Media,
     as: :public_variant
 
+  defdelegate legacy_catalog(slug), to: PublishedForm
   defdelegate published_catalog(org, content), to: Ritmica.Publication.PublishedForm, as: :catalog
 
   defdelegate booking_locations(slug),

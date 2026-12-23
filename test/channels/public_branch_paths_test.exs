@@ -22,6 +22,7 @@ defmodule Ritmica.PublicBranchPathsTest do
 
     root = request(host, "/") |> json_response(200)
     assert root["data"]["preselection"]["branch_id"] == studio.branch.id
+    assert root["data"]["business_mode"] == "pro"
 
     second = add_branch(studio, "Downtown")
     offer(studio, trainer, second)
@@ -48,6 +49,7 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert Enum.map(paths, & &1.branch_id) == Enum.sort([studio.branch.id, second.id])
 
     root = request(host, "/") |> json_response(200)
+    old_version = root["data"]["version"]
     assert is_nil(root["data"]["preselection"]["branch_id"])
 
     branch_ids =
@@ -101,6 +103,11 @@ defmodule Ritmica.PublicBranchPathsTest do
     closed_branch = request(host, "/#{closed_path}") |> json_response(404)
     assert closed_branch["error"] == "branch_closed"
 
+    assert response(request(host, "/#{closed_path}/catalog?version=#{old_version}"), 404)
+    current = json_response(request(host, "/?version=#{old_version}"), 200)["data"]
+    refute current["version"] == old_version
+    assert Enum.all?(current["catalog"]["offerings"], &(&1["branch"]["id"] == studio.branch.id))
+
     closed_with_alternative =
       build_conn()
       |> Map.put(:host, host)
@@ -149,6 +156,188 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert result["data"]["preselection"]["branch_id"] == studio.branch.id
     assert response(request(host, "/panel/sign-in"), 404)
     assert response(request(host, "/_ritmica_public_location/panel"), 404)
+  end
+
+  test "a branch path isolates the full payload, compact catalog, photos and live visibility" do
+    alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
+    s = studio("isolated-path")
+    public!(s)
+    shared = performer(s)
+    populate_location(s, shared)
+    second = add_branch(s, "Neighbor-only")
+    offer(s, shared, second)
+    {:ok, category} = Catalog.create_category(s.owner.id, s.org.id, %{name: "Neighbor-category"})
+
+    {:ok, service} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Neighbor-service",
+        duration_minutes: 45,
+        category_id: category.id
+      })
+
+    neighbor = performer(%{s | service: service}, "Neighbor-staff", second)
+
+    photo =
+      "data:image/webp;base64," <>
+        Base.encode64(File.read!("scripts/demo_assets/sorella/team/01.webp"))
+
+    {:ok, _} = Catalog.update_performer(s.owner.id, s.org.id, neighbor.id, %{photo_data: photo})
+
+    scenario =
+      Ritmica.Publication.IndividualScenario.defaults()
+      |> Map.put("excluded_any_by_branch", %{to_string(second.id) => [neighbor.id]})
+      |> Map.put("excluded_any_ids", [neighbor.id])
+
+    {:ok, _} =
+      Publication.save_draft(s.owner.id, s.org.id, %{
+        "form_type" => "custom",
+        "individual" => scenario,
+        "branch_ids" => [s.branch.id, second.id]
+      })
+
+    {:ok, live} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    first = "/" <> SiteAddresses.branch_path(s.org.id, s.branch.id)
+    other = "/" <> SiteAddresses.branch_path(s.org.id, second.id)
+
+    html =
+      build_conn()
+      |> Map.put(:host, host)
+      |> put_req_header("accept", "text/html")
+      |> get(first)
+      |> html_response(200)
+
+    refute html =~ "Neighbor-"
+
+    for suffix <- ["", "/catalog", "/catalog?format=compact", "/catalog?branch_id=#{second.id}"] do
+      refute response(request(host, first <> suffix), 200) =~ "Neighbor-"
+    end
+
+    data = json_response(request(host, first), 200)["data"]
+    offers = data["catalog"]["offerings"]
+    assert length(Enum.uniq_by(offers, & &1["service"]["id"])) == 19
+    assert length(Enum.uniq_by(offers, & &1["performer"]["id"])) == 4
+    assert data["content"]["individual"]["excluded_any_by_branch"] == %{}
+    assert data["content"]["individual"]["excluded_any_ids"] == []
+    assert data["content"]["branch_ids"] == [s.branch.id]
+    {:ok, plan} = Publication.plan_legacy_transition(s.operator.id, s.org.id)
+    assert [entry] = plan.forms
+    assert entry.source_version == live.version
+    assert entry.source_scope["branch_ids"] == [s.branch.id, second.id]
+    assert entry.individual_scope["excluded_any_ids"] == [neighbor.id]
+    assert entry.permanent_path == "/public/#{s.org.slug}/form"
+    assert entry.widget_origins == []
+    photo_path = "/staff-photo?id=#{neighbor.id}&branch_id=#{second.id}&version=#{live.version}"
+    assert <<"RIFF", _::binary>> = response(request(host, other <> photo_path), 200)
+    assert response(request(host, first <> photo_path), 404) == ""
+
+    assert response(
+             request(host, first <> "/staff-photo?id=#{neighbor.id}&branch_id=#{s.branch.id}"),
+             404
+           ) == ""
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, second.id, %{booking_visible: false})
+
+    for suffix <- [
+          "",
+          "/catalog",
+          photo_path,
+          "/availability?date=#{s.day}&branch_id=#{second.id}"
+        ] do
+      assert response(request(host, other <> suffix), 404)
+    end
+
+    refute response(request(host, "/"), 200) =~ "Neighbor-"
+  end
+
+  test "master profile and hidden address apply to the page and catalog" do
+    alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
+    s = studio("master-hidden", :master)
+    public!(s)
+    person = performer(s)
+
+    {:ok, service} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Second",
+        duration_minutes: 45,
+        category_id: s.service.category_id
+      })
+
+    offer(%{s | service: service}, person, s.branch)
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Secret-street",
+        landmarks: "Secret-place",
+        directions: "Secret-door",
+        map_url: "https://yandex.ru/maps/?text=Secret-map"
+      })
+
+    scenario =
+      Map.put(Ritmica.Publication.IndividualScenario.defaults(), "branch_locations", %{
+        to_string(s.branch.id) => %{"lat" => 55.12345, "lon" => 37.12345}
+      })
+
+    {:ok, _} =
+      Publication.save_draft(s.owner.id, s.org.id, %{
+        "form_type" => "custom",
+        "individual" => scenario,
+        "address_visible" => false
+      })
+
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    data = json_response(request(host, "/"), 200)["data"]
+    assert data["business_mode"] == "master"
+    assert length(data["catalog"]["offerings"]) == 2
+    assert data["locations"] == %{}
+
+    html =
+      build_conn()
+      |> Map.put(:host, host)
+      |> put_req_header("accept", "text/html")
+      |> get("/")
+      |> html_response(200)
+
+    refute html =~ "Secret-"
+    refute html =~ "55.12345"
+
+    for path <- [
+          "/",
+          "/form/catalog",
+          "/form/catalog?format=compact",
+          "/public/#{s.org.slug}/catalog"
+        ] do
+      body = response(request(host, path), 200)
+      refute body =~ "Secret-"
+      refute body =~ "55.12345"
+    end
+  end
+
+  defp populate_location(s, shared) do
+    alias Ritmica.Catalog
+    {:ok, category} = Catalog.create_category(s.owner.id, s.org.id, %{name: "Additional"})
+
+    for n <- 1..3 do
+      person = performer(s, "Trainer #{n}")
+
+      {:ok, _} =
+        Catalog.update_performer(s.owner.id, s.org.id, person.id, %{
+          public_description: String.duplicate("Description ", n * 3)
+        })
+    end
+
+    for n <- 2..19 do
+      {:ok, service} =
+        Catalog.create_service(s.owner.id, s.org.id, %{
+          name: "Service #{n}",
+          duration_minutes: 30,
+          category_id: category.id
+        })
+
+      offer(%{s | service: service}, shared, s.branch)
+    end
   end
 
   defp request(host, path) do

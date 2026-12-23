@@ -4,7 +4,7 @@ defmodule RitmicaWeb.CatalogController do
   def show(conn, %{"slug" => slug}) do
     catalog =
       with {:ok, ^slug} <- RitmicaWeb.PublicFormRequest.organization_slug(conn.host, slug),
-           do: Ritmica.Catalog.public_catalog(slug)
+           do: Ritmica.Publication.legacy_catalog(slug)
 
     case catalog do
       {:ok, catalog} -> json(conn, catalog)

@@ -13,9 +13,14 @@ defmodule Ritmica.Publication.IndividualScenario do
       (get_in(scenario, ["excluded_any_by_branch", to_string(branch)]) || [])
   end
 
+  def locations(%{"address_visible" => false}, _), do: %{}
+
   def locations(content, offers) do
     scenario = active(content) || %{}
-    keys = Enum.map(offers, &to_string(&1.branch.id))
+
+    keys =
+      for offer <- offers, do: to_string(offer.branch.id)
+
     Map.take(scenario["branch_locations"] || %{}, keys)
   end
 

@@ -429,7 +429,7 @@ defmodule Ritmica.PublicBooking do
              contact =
                Map.merge(contact, %{
                  consents: consents,
-                 booking_form: %{form_id: page.id, version_id: version.id},
+                 booking_form: booking_form(page, version),
                  legacy_form: page.slug == "form",
                  classic: booking_content["form_type"] == "classic",
                  conditional_path: conditional_path
@@ -460,6 +460,14 @@ defmodule Ritmica.PublicBooking do
         end
       end)
     end
+  end
+
+  defp booking_form(page, version) do
+    form = %{form_id: page.id, version_id: version.id}
+
+    if version.content["address_visible"] == false,
+      do: Map.put(form, :address_visible, false),
+      else: form
   end
 
   def passes(slug, token, attrs) do

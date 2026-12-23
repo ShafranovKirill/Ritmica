@@ -69,9 +69,18 @@ defmodule Ritmica.Publication.BookingOptions do
     %{
       catalog
       | offerings:
-          Enum.filter(catalog.offerings, fn offer ->
-            branch?(content, offer.branch.id) and IndividualScenario.allows?(content, offer)
-          end)
+          for offer <- catalog.offerings,
+              branch?(content, offer.branch.id),
+              IndividualScenario.allows?(content, offer) do
+            if content["address_visible"] == false, do: hide_address(offer), else: offer
+          end
+    }
+  end
+
+  def hide_address(%{branch: branch} = offer) do
+    %{
+      offer
+      | branch: Map.merge(branch, %{address: nil, landmarks: nil, directions: nil, map_url: nil})
     }
   end
 
