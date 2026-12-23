@@ -3,7 +3,53 @@ defmodule RitmicaWeb.WorkplaceLayout do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
+  @sprite_path Path.expand("../../../priv/static/vendor/lucide.svg", __DIR__)
+  @external_resource @sprite_path
+  @sprite_html @sprite_path
+               |> File.read!()
+               |> String.replace(
+                 "<svg ",
+                 "<svg aria-hidden=\"true\" focusable=\"false\" width=\"0\" height=\"0\" style=\"position:absolute;overflow:hidden\" "
+               )
+               |> String.replace("<symbol id=\"", "<symbol id=\"ritmica-icon-")
+
+  @theme_css_path Path.expand("../../../priv/static/workplace/theme.css", __DIR__)
+  @startup_css_path Path.expand("../../../priv/static/workplace/shell-startup.css", __DIR__)
+  @theme_js_path Path.expand("../../../priv/static/vendor/theme.js", __DIR__)
+  @bootstrap_js_path Path.expand("../../../priv/static/workplace/loading-bootstrap.js", __DIR__)
+  @external_resource @theme_css_path
+  @external_resource @startup_css_path
+  @external_resource @theme_js_path
+  @external_resource @bootstrap_js_path
+  @critical_assets "<style>" <>
+                     File.read!(@theme_css_path) <>
+                     File.read!(@startup_css_path) <>
+                     "</style><script>" <>
+                     File.read!(@theme_js_path) <>
+                     File.read!(@bootstrap_js_path) <> "</script>"
+
+  # This subset follows the main cascade and is also loaded by workplace.css.
+  @shell_styles ~w(
+    workplace/salad-utilities.css workplace/status-colors.css workplace/base.css
+    workplace/disclosure.css workplace/shell.css workplace/journal-workspace.css
+    workplace/sidebar.css workplace/branch-panel.css workplace/filter-bar.css workplace/compact-lists.css
+    workplace/text-links.css
+  )
+
+  @styles ~w(
+    workplace.css staff_profile.css work_schedule.css public-booking.css
+    workplace/focus-visibility.css vendor/event-calendar/event-calendar.min.css
+    workplace/toast.css
+  )
+
   def root(assigns) do
+    assigns =
+      assigns
+      |> assign(:icon_sprite, Phoenix.HTML.raw(@sprite_html))
+      |> assign(:critical_assets, Phoenix.HTML.raw(@critical_assets))
+      |> assign(:styles, @styles)
+      |> assign(:shell_styles, @shell_styles)
+
     ~H"""
     <!doctype html>
     <html lang={Ritmica.Gettext.locale()}>
@@ -13,23 +59,90 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
         <title>{gettext("Панель управления — Ritmica")}</title>
-        <script src="/work-assets/vendor/theme.js"></script>
-        <script src="/work-assets/workplace/loading-bootstrap.js"></script>
+        <meta name="workplace-shell-styles" content={length(@shell_styles)} />
+        {@critical_assets}
+        <script id="work-sidebar-module" type="module" async fetchpriority="high" src="/work-assets/workplace/sidebar.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
-        <link rel="stylesheet" href="/work-assets/workplace.css" />
-        <link rel="stylesheet" href="/work-assets/staff_profile.css" />
-        <link rel="stylesheet" href="/work-assets/work_schedule.css" />
-        <link rel="stylesheet" href="/work-assets/public-booking.css" />
-        <RitmicaWeb.WorkplaceControls.focus_assets />
+        <link :for={style <- @shell_styles} rel="stylesheet" media="print" fetchpriority="high"
+          href={"/work-assets/" <> style} data-workplace-shell-style
+          onload="ritmicaStyleSettled(this, true)" onerror="ritmicaStyleSettled(this, false)" />
+        <link :for={style <- @styles} rel="stylesheet" media="print" fetchpriority="low"
+          href={"/work-assets/" <> style} data-workplace-style
+          onload="ritmicaStyleSettled(this, true)" onerror="ritmicaStyleSettled(this, false)" />
+        <noscript>
+          <link :for={style <- @styles} rel="stylesheet" href={"/work-assets/" <> style} />
+        </noscript>
+        <script defer src="/work-assets/workplace/focus-visibility.js"></script>
         <script defer src="/work-assets/phoenix.min.js"></script>
         <script defer src="/work-assets/phoenix_live_view.min.js"></script>
-        <link rel="stylesheet" href="/work-assets/vendor/event-calendar/event-calendar.min.css" />
         <script defer src="/work-assets/vendor/event-calendar/event-calendar.min.js"></script>
         <script type="module" src="/work-assets/workplace.js"></script>
-        <RitmicaWeb.WorkplaceControls.toast_assets />
+        <script type="module" src="/work-assets/workplace/toast.js"></script>
       </head>
-      <body data-ritmica-focus-scope><RitmicaWeb.WorkplaceControls.validation_template /><RitmicaWeb.Loading.navigation />{@inner_content}</body>
+      <body data-ritmica-focus-scope>
+        <.shell_startup />
+        <noscript><span hidden data-sidebar-no-js></span></noscript>
+        {@icon_sprite}
+        <RitmicaWeb.WorkplaceControls.validation_template />
+        <RitmicaWeb.Loading.navigation />
+        {@inner_content}
+      </body>
     </html>
+    """
+  end
+
+  defp shell_startup(assigns) do
+    ~H"""
+    <div id="work-shell-startup" role="status">
+      <span class="work-startup-status">{gettext("Загрузка данных")}</span>
+      <div class="work-startup-frame" aria-hidden="true">
+        <aside class="work-startup-rail">
+          <div class="work-startup-brand-shell">
+            <span class="work-startup-brand"></span>
+            <span class="work-startup-context">
+              <i></i><span><b></b><b></b></span><i></i>
+            </span>
+          </div>
+          <div class="work-startup-scroll">
+            <div class="work-startup-calendar">
+              <div class="work-startup-calendar-header"><b></b></div>
+              <div class="work-startup-calendar-days">
+                <span :for={_ <- 1..42} class="work-startup-calendar-day"></span>
+              </div>
+            </div>
+            <div class="work-startup-shortcuts">
+              <span :for={_ <- 1..4} class="work-startup-shortcut"><i></i><b></b><b></b></span>
+            </div>
+            <div class="work-startup-rows">
+              <div :for={_ <- 1..10} class="work-startup-group">
+                <span class="work-startup-row"><i></i><b></b></span>
+              </div>
+            </div>
+          </div>
+          <div class="work-startup-footer">
+            <div class="work-startup-account"><i></i><b></b><i></i></div>
+          </div>
+        </aside>
+        <div class="work-startup-heading">
+          <span class="work-startup-toggle"></span>
+          <span class="work-startup-journal-modes"></span>
+          <svg class="work-startup-title" viewBox="0 0 120 34" preserveAspectRatio="none" focusable="false">
+            <rect width="120" height="34" rx="8" fill="currentColor" />
+          </svg>
+          <span class="work-startup-journal-controls">
+            <b class="work-startup-journal-staff"></b>
+            <b class="work-startup-journal-filters"></b>
+            <i class="work-startup-journal-intervals"></i>
+          </span>
+          <span class="work-startup-action"></span>
+          <span class="work-startup-journal-tools"><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div class="work-startup-error" role="alert">
+        <p>{gettext("Не удалось загрузить оформление")}</p>
+        <a href="">{gettext("Повторить")}</a>
+      </div>
+    </div>
     """
   end
 

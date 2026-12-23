@@ -43,7 +43,7 @@ defmodule RitmicaWeb.FilterBar do
       class="work-button work-outline filter-toggle" title={gettext("Фильтры")}
       aria-label={gettext("Фильтры")} aria-controls={@id} aria-haspopup="dialog" {%{popovertarget: @id}}>
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-        <use href="/work-assets/vendor/lucide.svg#settings-2" />
+        <use href="#ritmica-icon-settings-2" />
       </svg>
       <span :if={@count > 0} class="filter-count">{@count}</span>
     </SaladUI.Button.button>
@@ -53,7 +53,7 @@ defmodule RitmicaWeb.FilterBar do
         <strong>{gettext("Фильтры")}</strong>
         <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline table-action"
           aria-label={gettext("Закрыть")} {%{popovertarget: @id, popovertargetaction: "hide"}}>
-          <svg width="16" height="16" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="/work-assets/vendor/lucide.svg#x" /></svg>
+          <svg width="16" height="16" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#ritmica-icon-x" /></svg>
         </SaladUI.Button.button>
       </header>
       <div class="list-filter-fields">{render_slot(@inner_block)}</div>
@@ -177,11 +177,11 @@ defmodule RitmicaWeb.FilterBar do
         <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-filter-period-trigger" variant="outline"
           data-period-trigger aria-labelledby={@id <> "-label " <> @id <> "-value"} aria-expanded="false" aria-controls={@panel_id}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <use href="/work-assets/vendor/lucide.svg#calendar-days" />
+            <use href="#ritmica-icon-calendar-days" />
           </svg>
           <span id={@id <> "-value"} data-period-value>{period_value(@from, @to, @presets)}</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-            <use href="/work-assets/vendor/lucide.svg#chevron-down" />
+            <use href="#ritmica-icon-chevron-down" />
           </svg>
         </SaladUI.Button.button>
       </SaladUI.Popover.popover_trigger>
@@ -198,7 +198,7 @@ defmodule RitmicaWeb.FilterBar do
             data-period-custom-toggle aria-expanded="false" aria-controls={@id <> "-custom"}>
             {gettext("За период")}
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <use href="/work-assets/vendor/lucide.svg#chevron-down" />
+              <use href="#ritmica-icon-chevron-down" />
             </svg>
           </SaladUI.Button.button>
           <div id={@id <> "-custom"} class="work-filter-period-dates" data-period-custom hidden

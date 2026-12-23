@@ -95,6 +95,70 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
   end
 
+  @tag timeout: 180_000
+  test "the sidebar is ready independently of the workplace bundle in Chrome" do
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    operator =
+      Ritmica.WorkplaceFixtures.work_conn(
+        Ritmica.TestFixtures.operator(),
+        "sidebar-startup@example.test",
+        "operator"
+      )
+
+    response = get(operator, "/admin")
+    assert html_response(response, 200) =~ ~s(id="ritmica-icon-panel-left")
+    cookie = response.resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/sidebar_startup.mjs"],
+        stderr_to_stdout: true,
+        env: [{"OPERATOR_COOKIE", cookie}]
+      )
+
+    assert status == 0, output
+  end
+
+  test "the sidebar and header skeletons follow the real layout in Chrome" do
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    operator =
+      Ritmica.WorkplaceFixtures.work_conn(
+        Ritmica.TestFixtures.operator(),
+        "sidebar-skeleton@example.test",
+        "operator"
+      )
+
+    cookie = get(operator, "/admin").resp_cookies["_ritmica_work"].value
+
+    studio = Ritmica.SchedulingFixtures.provisioned_studio("sidebar-startup-journal")
+    profile = Repo.get!(Ritmica.Organizations.OwnerSetup, studio.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: studio.owner.id, setup_step: :complete)
+    )
+
+    journal_path =
+      "/panel/companies/#{studio.org.id}/locations/#{studio.branch.id}/journal?day=2026-12-23"
+
+    staff = Ritmica.WorkplaceFixtures.staff_conn(studio.owner, "sidebar-journal@example.test")
+    journal = get(staff, journal_path)
+    assert html_response(journal, 200) =~ ~s(data-startup-weeks="5")
+    staff_cookie = journal.resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/sidebar_skeleton.mjs"],
+        stderr_to_stdout: true,
+        env: [
+          {"OPERATOR_COOKIE", cookie},
+          {"STAFF_COOKIE", staff_cookie},
+          {"JOURNAL_PATH", journal_path}
+        ]
+      )
+
+    assert status == 0, output
+  end
+
   test "owner opens CRM and loyalty drawers in Chrome" do
     s = Ritmica.SchedulingFixtures.provisioned_studio("browser")
     o = s.org.id

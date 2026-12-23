@@ -1,0 +1,202 @@
+/* Included in the first HTML with the theme. The shell can paint before any stylesheet or script request finishes. */
+#work-shell-startup { display:none; }
+html.work-shell-loading body { margin:0; background:var(--background); }
+html.work-shell-loading body > :not(#work-shell-startup) { display:none !important; }
+html.work-shell-loading #work-shell-startup {
+  display:block; min-height:100dvh;
+  --startup-placeholder:color-mix(in srgb,var(--border) 70%,transparent);
+}
+#work-shell-startup * { box-sizing:border-box; }
+.work-startup-status {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.work-startup-frame {
+  display:grid; grid-template-columns:16rem minmax(0,1fr); min-height:100dvh; align-items:start;
+}
+/* Match the sidebar's inset card, brand, button and account geometry. */
+.work-startup-rail {
+  height:calc(100dvh - 1rem); margin:.5rem; border:1px solid var(--border);
+  border-radius:.75rem; background:var(--surface); box-shadow:0 2px 8px var(--shadow-subtle);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.work-startup-brand-shell { flex:none; height:4rem; display:flex; align-items:center; padding:1rem; }
+.work-startup-brand { display:block; width:137px; max-width:100%; height:2rem; border-radius:8px; }
+.work-startup-context { display:none; align-items:center; gap:.6rem; width:100%; height:3rem; padding:.375rem .5rem; border-radius:8px; }
+body:has(.work-branch-trigger) .work-startup-brand-shell { padding:.5rem; }
+body:has(.work-branch-trigger) .work-startup-brand { display:none; }
+body:has(.work-branch-trigger) .work-startup-context { display:flex; }
+body:has(.work-sidebar-brand .work-brand):not(:has(.work-sidebar-brand .work-brand-full)) .work-startup-brand { width:2rem; }
+.work-startup-context > i:first-child { width:28px; height:28px; border-radius:6px; flex:none; }
+.work-startup-context > span { display:grid; gap:4px; flex:1; min-width:0; }
+.work-startup-context b { width:85%; height:.7rem; border-radius:4px; }
+.work-startup-context b + b { display:none; width:60%; height:.55rem; }
+body:has(.work-branch-location) .work-startup-context b + b { display:block; }
+.work-startup-context > i:last-child { width:.9rem; height:.9rem; border-radius:4px; flex:none; }
+.work-startup-scroll { min-height:0; flex:1; overflow:hidden; }
+.work-startup-rows { display:grid; align-content:start; gap:4px; padding:.2rem .8rem .8rem; }
+.work-startup-group { display:none; min-width:0; }
+body:not(:has(.work-sidebar-nav)) .work-startup-group:nth-child(-n+3) { display:block; }
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(1))) .work-startup-group:nth-child(1),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(2))) .work-startup-group:nth-child(2),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(3))) .work-startup-group:nth-child(3),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(4))) .work-startup-group:nth-child(4),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(5))) .work-startup-group:nth-child(5),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(6))) .work-startup-group:nth-child(6),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(7))) .work-startup-group:nth-child(7),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(8))) .work-startup-group:nth-child(8),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(9))) .work-startup-group:nth-child(9),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(10))) .work-startup-group:nth-child(10) { display:block; }
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(1) .work-nav-disclosure)) .work-startup-group:nth-child(1),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(2) .work-nav-disclosure)) .work-startup-group:nth-child(2),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(3) .work-nav-disclosure)) .work-startup-group:nth-child(3),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(4) .work-nav-disclosure)) .work-startup-group:nth-child(4),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(5) .work-nav-disclosure)) .work-startup-group:nth-child(5),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(6) .work-nav-disclosure)) .work-startup-group:nth-child(6),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(7) .work-nav-disclosure)) .work-startup-group:nth-child(7),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(8) .work-nav-disclosure)) .work-startup-group:nth-child(8),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(9) .work-nav-disclosure)) .work-startup-group:nth-child(9),
+body:has(:where(.work-sidebar-nav > .work-nav-group:nth-child(10) .work-nav-disclosure)) .work-startup-group:nth-child(10) { padding:4px; }
+.work-startup-row { display:flex; gap:.6rem; align-items:center; height:34px; padding:.35rem .6rem; border-radius:8px; }
+.work-startup-row i { width:1.15rem; height:1.15rem; border-radius:4px; flex:none; }
+.work-startup-row b { width:66%; height:.75rem; border-radius:4px; }
+.work-startup-group:nth-child(even) .work-startup-row b { width:50%; }
+/* The first month has the same 7-column grid and number of weeks as its calendar. */
+.work-startup-calendar { display:none; margin:0 .9rem .45rem; padding:.35rem .15rem calc(.55rem + 1px); }
+body:has(:where(#sidebar-journal-calendar)) .work-startup-calendar { display:block; }
+.work-startup-calendar-header { display:flex; align-items:center; justify-content:center; height:1.75rem; margin-bottom:calc(2px + 1.1725rem); }
+.work-startup-calendar-header b { width:40%; height:.75rem; border-radius:4px; }
+.work-startup-calendar-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; }
+.work-startup-calendar-day { display:grid; place-items:center; height:1.45rem; }
+.work-startup-calendar-day::before { content:""; width:.4rem; height:.4rem; border-radius:50%; background:var(--startup-placeholder); }
+body:has(#sidebar-journal-calendar[data-startup-weeks="4"]) .work-startup-calendar-day:nth-child(n+29),
+body:has(#sidebar-journal-calendar[data-startup-weeks="5"]) .work-startup-calendar-day:nth-child(n+36) { display:none; }
+
+/* Quick navigation shares the same optional tiles and list rows as the sidebar. */
+.work-startup-shortcuts { display:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:0 .8rem; margin-bottom:4px; }
+body:has(.branch-panel-grid) .work-startup-shortcuts { display:grid; }
+.work-startup-shortcut { display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:64px; border-radius:.65rem; padding:4px; }
+body:has(.branch-panel-grid > .branch-panel-shortcut:nth-child(1)) .work-startup-shortcut:nth-child(1),
+body:has(.branch-panel-grid > .branch-panel-shortcut:nth-child(2)) .work-startup-shortcut:nth-child(2),
+body:has(.branch-panel-grid > .branch-panel-shortcut:nth-child(3)) .work-startup-shortcut:nth-child(3),
+body:has(.branch-panel-grid > .branch-panel-shortcut:nth-child(4)) .work-startup-shortcut:nth-child(4) { display:flex; }
+.work-startup-shortcut i { width:1.15rem; height:1.15rem; border-radius:4px; }
+.work-startup-shortcut b { width:65%; height:.6rem; border-radius:4px; }
+.work-startup-shortcut b + b { width:45%; }
+body:has(.branch-quick-panel):not(:has(#work-nav-journal)) .work-startup-group:nth-child(3) { display:none; }
+.work-startup-footer { flex:none; border-top:1px solid var(--border); padding:.5rem; }
+.work-startup-account { display:flex; align-items:center; gap:.6rem; height:40px; padding:.45rem .65rem; border-radius:8px; }
+.work-startup-account i:first-child { width:24px; height:24px; border-radius:6px; flex:none; }
+.work-startup-account i:last-child { width:.9rem; height:.9rem; border-radius:4px; flex:none; margin-inline-start:auto; }
+.work-startup-account b { width:60%; height:.75rem; border-radius:4px; }
+
+.work-startup-heading {
+  --startup-header-height:2.25rem;
+  min-height:50px; padding:6px 12px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:8px;
+}
+.work-startup-toggle { width:var(--startup-header-height); height:var(--startup-header-height); margin-inline-end:4px; border-radius:8px; flex:none; position:relative; }
+.work-startup-toggle::after { content:""; position:absolute; height:24px; width:1px; background:var(--border); top:50%; right:-7px; transform:translateY(-50%); }
+.work-startup-title { width:min(8rem,30vw); height:var(--startup-header-height); flex:none; color:var(--startup-placeholder); }
+.work-startup-action { width:min(13.5rem,33vw); height:var(--startup-header-height); border-radius:8px; margin-inline-start:auto; flex:none; }
+body:has(.work-shell):not(:has(.admin-page-heading .admin-actions,.journal-topline .journal-topline-end)) .work-startup-action { display:none; }
+body:has(.journal-topline) .work-startup-heading { flex-wrap:wrap; }
+body:has(.journal-topline) .work-startup-title { width:min(13.5rem,36vw); }
+body:has(.journal-topline) .work-startup-action { width:min(10.25rem,28vw); }
+body:has(.journal-topline):not(:has(.journal-topline-end > :not(.journal-header-icons))) .work-startup-action { display:none; }
+.work-startup-journal-modes,.work-startup-journal-controls,.work-startup-journal-tools { display:none; align-items:center; gap:5px; }
+body:has(.journal-topline .journal-modes) .work-startup-journal-modes { display:block; }
+body:has(.journal-topline :is(.journal-staff-picker,.journal-window-filters,.schedule-intervals)) .work-startup-journal-controls,
+body:has(.journal-topline) .work-startup-journal-tools { display:flex; }
+.work-startup-journal-modes,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
+  height:var(--startup-header-height); width:var(--startup-header-height); border-radius:8px; flex:none;
+}
+.work-startup-journal-modes { width:min(9rem,25vw); }
+.work-startup-journal-controls > * { display:none; }
+body:has(.journal-topline .journal-staff-picker) .work-startup-journal-staff,
+body:has(.journal-topline .journal-window-filters) .work-startup-journal-filters,
+body:has(.journal-topline .schedule-intervals) .work-startup-journal-intervals,
+.work-startup-journal-tools i { display:block; }
+.work-startup-journal-controls b { width:min(7rem,20vw); }
+.work-startup-row,.work-startup-context,.work-startup-account,.work-startup-shortcut {
+  background:color-mix(in srgb,var(--border) 32%,transparent);
+}
+.work-startup-brand,.work-startup-row :is(i,b),.work-startup-account :is(i,b),
+.work-startup-context :is(i,b),.work-startup-calendar :is(i,b),.work-startup-shortcut :is(i,b),
+.work-startup-toggle,.work-startup-action,.work-startup-journal-modes,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
+  background:var(--startup-placeholder);
+}
+.work-startup-brand,.work-startup-context,.work-startup-row,.work-startup-calendar-header,
+.work-startup-calendar-days,.work-startup-shortcut,.work-startup-account,
+.work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-journal-modes,.work-startup-journal-controls,.work-startup-journal-tools {
+  animation:work-first-frame-pulse 1.8s ease-in-out infinite;
+}
+@keyframes work-first-frame-pulse { 50% { opacity:.5; } }
+@media (prefers-reduced-motion:reduce) {
+  #work-shell-startup * { animation:none; }
+}
+@media (min-width:761px) {
+  html.work-startup-compact .work-startup-frame { grid-template-columns:3.6rem minmax(0,1fr); }
+  html.work-startup-compact .work-startup-rail { margin:0; height:100dvh; border-radius:0; }
+  html.work-startup-compact .work-startup-brand-shell { padding:.5rem .35rem; justify-content:center; }
+  html.work-startup-compact .work-startup-brand { width:2rem; margin-inline:auto; }
+  html.work-startup-compact .work-startup-context { padding-inline:0; justify-content:center; }
+  html.work-startup-compact .work-startup-context > span,
+  html.work-startup-compact .work-startup-context > i:last-child { display:none; }
+  html.work-startup-compact .work-startup-rows { padding-inline:.35rem; }
+  html.work-startup-compact .work-startup-group { padding:0; }
+  html.work-startup-compact .work-startup-shortcuts { grid-template-columns:1fr; gap:4px; padding-inline:.35rem; }
+  html.work-startup-compact .work-startup-shortcut { min-height:28px; }
+  html.work-startup-compact .work-startup-footer { padding-inline:.35rem; }
+  html.work-startup-compact .work-startup-row,
+  html.work-startup-compact .work-startup-account { justify-content:center; padding-inline:0; }
+  html.work-startup-compact .work-startup-row b,
+  html.work-startup-compact .work-startup-account b,
+  html.work-startup-compact .work-startup-account i:last-child,
+  html.work-startup-compact .work-startup-calendar,
+  html.work-startup-compact .work-startup-shortcut b { display:none; }
+}
+@media (max-width:760px) {
+  .work-startup-frame { grid-template-columns:minmax(0,1fr); }
+  .work-startup-rail { display:none; }
+  .work-startup-heading { min-height:45px; padding:5px 4px; gap:6px; }
+  body:has(.journal-topline) .work-startup-heading { flex-wrap:wrap; gap:4px 2px; }
+  .work-startup-title { width:min(7rem,30vw); }
+  .work-startup-action { width:min(8rem,35vw); }
+  body:has(.journal-topline) .work-startup-title { width:min(7rem,30vw); }
+  body:has(.journal-topline) .work-startup-action { width:min(8rem,35vw); }
+  .work-startup-journal-controls b { width:min(5rem,18vw); }
+}
+.work-startup-error { display:none; }
+html.work-styles-degraded:not(.work-shell-loading) #work-shell-startup { display:block; }
+html.work-styles-degraded:not(.work-shell-loading) .work-startup-frame,
+html.work-styles-degraded:not(.work-shell-loading) .work-startup-status { display:none; }
+html.work-styles-degraded:not(.work-shell-loading) .work-startup-error {
+  display:block; margin:clamp(1rem,5vw,4rem); padding:1rem; color:var(--ink);
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+}
+.work-startup-error a {
+  display:inline-flex; align-items:center; min-height:2.25rem; padding:.4rem .8rem;
+  color:var(--on-primary); background:var(--primary); border-radius:8px; text-decoration:none;
+}
+
+/* The live shell is visible as soon as its own styles and handler are ready.
+   Leave the heading, its controls and the path to it in the layout while the
+   page styles finish. This includes the journal heading nested in its main. */
+html.work-page-loading .work-workspace :not(.admin-page-heading,.journal-topline):not(:has(.admin-page-heading,.journal-topline)):not(:is(.admin-page-heading,.journal-topline) *) {
+  display:none !important;
+}
+html.work-page-loading #operator-screen .work-workspace::after {
+  content:"";
+  display:block;
+  width:min(calc(100% - 2rem),60rem);
+  height:5rem;
+  margin:2rem auto;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:linear-gradient(to right,var(--border) 0 38%, transparent 38% 100%) 1rem 1rem / calc(100% - 2rem) .7rem no-repeat,
+             linear-gradient(to right,var(--border) 0 64%, transparent 64% 100%) 1rem 2.25rem / calc(100% - 2rem) .7rem no-repeat,
+             var(--surface);
+}
+html.work-page-loading :is(dialog,[role="dialog"],[role="alertdialog"]):not(.work-sidebar *) {
+  display:none !important;
+}

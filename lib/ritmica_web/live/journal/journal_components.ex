@@ -277,7 +277,7 @@ defmodule RitmicaWeb.JournalComponents do
   def journal_icon(assigns) do
     ~H"""
     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <use href={"/work-assets/vendor/lucide.svg#" <> @name} />
+      <use href={"#ritmica-icon-" <> @name} />
     </svg>
     """
   end

@@ -61,11 +61,12 @@ defmodule RitmicaWeb.SidebarContent do
       data-workspace-actor={if @organization, do: @actor}
       data-workspace-org={@organization && @organization.id}
       data-workspace-branch={if !@network && @branch, do: @branch.id}>
+      <ritmica-sidebar-watch class="work-skeleton-sr-only" role="status">{gettext("Загрузка данных")}</ritmica-sidebar-watch>
       <div class="work-sidebar-brand">
         <SaladUI.Button.button :if={@organization} type="button" class="work-branch-trigger"
           {%{popovertarget: "work-branch-menu"}} aria-controls="work-branch-menu" aria-expanded="false"
           aria-label={gettext("Выбор рабочего пространства, %{name}", name: @workspace_name)}>
-          <img src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
+          <img src={RitmicaWeb.SidebarControls.brand_source(:mark)} alt="" width="32" height="32" />
           <span class="work-nav-label work-branch-label" title={@workspace_name}>
             <span>{@organization.name}</span>
             <span :if={@branch_label} class="work-branch-location">{@branch_label}</span>
@@ -73,8 +74,8 @@ defmodule RitmicaWeb.SidebarContent do
           <RitmicaWeb.SidebarControls.icon name="chevrons-up-down" />
         </SaladUI.Button.button>
         <.link :if={!@organization} navigate={@home} class="work-brand" aria-label="Ritmica">
-          <img :if={@operator} src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="" width="137" height="32" />
-          <img :if={!@operator} src="/work-assets/brand/ritmica-graphite.svg" alt="" width="32" height="32" />
+          <img :if={@operator} class="work-brand-full" src={RitmicaWeb.SidebarControls.brand_source(:wordmark)} alt="" width="137" height="32" />
+          <img class={@operator && "work-brand-mark"} src={RitmicaWeb.SidebarControls.brand_source(:mark)} alt="" width="32" height="32" />
         </.link>
         <SaladUI.Button.button type="button" variant="outline" class="work-sidebar-toggle work-menu-toggle" data-sidebar-toggle aria-controls="work-sidebar-nav"
           aria-label={gettext("Развернуть или свернуть меню")} aria-expanded="false" data-tooltip={gettext("Развернуть или свернуть меню")}>
@@ -142,7 +143,8 @@ defmodule RitmicaWeb.SidebarContent do
       <ritmica-calendar :if={@branch && !@network && Ritmica.Permissions.available?(@organization, :journal)}
         id="sidebar-journal-calendar" phx-hook="SidebarJournalCalendar"
         data-navigation={if @calendar_patch, do: "patch", else: "navigate"}
-        data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}></ritmica-calendar>
+        data-journal={@calendar_path || journal(@organization, @branch)} data-day={@calendar_date} data-week-start={@week_start}
+        data-startup-weeks={calendar_weeks(@calendar_date)}></ritmica-calendar>
       <RitmicaWeb.BranchPanelUI.navigation :if={@panel && @panel.prefs.enabled} panel={@panel} />
       <nav :if={!@panel || !@panel.prefs.enabled} class="work-sidebar-nav" id="work-sidebar-nav" aria-label={gettext("Рабочие разделы")}>
         <.nav_group :for={group <- @groups} group={group} current={@current}
@@ -426,6 +428,13 @@ defmodule RitmicaWeb.SidebarContent do
     <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.photo} />
     """
   end
+
+  defp calendar_weeks(%Date{} = day) do
+    first = Date.beginning_of_month(day)
+    div(Date.day_of_week(first) - 1 + Date.days_in_month(first) + 6, 7)
+  end
+
+  defp calendar_weeks(nil), do: nil
 
   defp calendar_date(%{branch: nil}), do: nil
   defp calendar_date(%{day: %Date{} = day}), do: day

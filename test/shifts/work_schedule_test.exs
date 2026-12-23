@@ -199,7 +199,7 @@ defmodule Ritmica.WorkScheduleTest do
 
     assert has_element?(
              view,
-             "#schedule-filter-toggle[aria-label='Фильтры'] use[href$='#settings-2']"
+             "#schedule-filter-toggle[aria-label='Фильтры'] use[href='#ritmica-icon-settings-2']"
            )
 
     assert has_element?(view, "#schedule-filter-panel #schedule-staff-trigger")
