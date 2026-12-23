@@ -214,6 +214,18 @@ defmodule Ritmica.PublicBranchPathsTest do
     end
 
     data = json_response(request(host, first), 200)["data"]
+    assert page(host, first <> "?view=catalog")["catalog"]["total"] == 19
+
+    for query <- [
+          "profile&performer_id=#{neighbor.id}",
+          "gallery&performer_id=#{neighbor.id}",
+          "service&service_id=#{service.id}",
+          "catalog&branch_id=#{second.id}",
+          "book&performer_id=any"
+        ] do
+      assert response(request(host, first <> "?view=" <> query), 404)
+    end
+
     offers = data["catalog"]["offerings"]
     assert length(Enum.uniq_by(offers, & &1["service"]["id"])) == 19
     assert length(Enum.uniq_by(offers, & &1["performer"]["id"])) == 4
@@ -291,6 +303,10 @@ defmodule Ritmica.PublicBranchPathsTest do
     data = json_response(request(host, "/"), 200)["data"]
     assert data["business_mode"] == "master"
     assert length(data["catalog"]["offerings"]) == 2
+    detail = page(host, "/?view=service&service_id=#{service.id}")
+    assert detail["performer_id"] == person.id
+    assert detail["performers"] == []
+    assert response(request(host, "/?view=profile&performer_id=#{person.id}"), 404)
     assert data["locations"] == %{}
 
     html =
@@ -339,6 +355,153 @@ defmodule Ritmica.PublicBranchPathsTest do
       offer(%{s | service: service}, shared, s.branch)
     end
   end
+
+  test "catalog filters the full ordered set before paging, keeping distinct IDs" do
+    alias Ritmica.{Catalog, Publication, SiteAddresses}
+    s = studio("catalog-pages")
+    public!(s)
+    person = performer(s)
+    populate_location(s, person)
+
+    ids =
+      for n <- 1..50 do
+        {:ok, item} =
+          Catalog.create_service(s.owner.id, s.org.id, %{
+            name: "Услуга #{rem(n, 25)}",
+            duration_minutes: 30
+          })
+
+        offer(%{s | service: item}, person, s.branch)
+        item.id
+      end
+
+    {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    path = "/form/catalog?view=catalog"
+    read = fn suffix -> page(host, path <> suffix)["catalog"] end
+    assert %{"total" => 69, "matched" => 69, "remaining" => 57} = all = read.("")
+    assert %{"id" => "none", "name" => "Без категории"} in all["categories"]
+    filter = "&category_id=none&q=" <> URI.encode("УСЛУГА")
+    pages = for offset <- [0, 12, 24, 36, 48], do: read.(filter <> "&offset=#{offset}")
+    assert Enum.map(pages, & &1["remaining"]) == [38, 26, 14, 2, 0]
+    assert Enum.all?(pages, &(&1["matched"] == 50))
+    assert Enum.flat_map(pages, fn p -> Enum.map(p["items"], & &1["id"]) end) == ids
+    assert read.(filter <> "%201")["matched"] == 22
+    assert read.("&category_id=none&q=Service")["matched"] == 0
+    assert read.("&category_id=&q=") == all
+  end
+
+  test "direct views revalidate pairs and distinguish explicit booking from automatic assignment" do
+    alias Ritmica.{Catalog, Publication, SiteAddresses}
+    s = studio("catalog-links")
+    public!(s)
+    a = performer(s)
+    b = performer(s, "Second")
+    offer(s, b, s.branch, %{price_minor: 0, duration_minutes: 90, public: true})
+
+    {:ok, group} =
+      Catalog.create_service(s.owner.id, s.org.id, %{
+        name: "Group",
+        duration_minutes: 30,
+        service_type: "group",
+        capacity: 3
+      })
+
+    empty = performer(%{s | service: group}, "Group only")
+
+    scenario =
+      Map.put(Ritmica.Publication.IndividualScenario.defaults(), "excluded_any_ids", [b.id])
+
+    {:ok, _} =
+      Publication.save_draft(s.owner.id, s.org.id, %{
+        "form_type" => "custom",
+        "individual" => scenario
+      })
+
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+
+    for view <- ["profile", "book"] do
+      assert page(host, "/?view=#{view}&performer_id=#{empty.id}")["destination"] == "unavailable"
+    end
+
+    assert page(host, "/?view=book&performer_id=#{b.id}")["destination"] == "choose_service"
+    assert page(host, "/?view=gallery&performer_id=#{b.id}")["works"] == []
+    service = "&service_id=#{s.service.id}"
+    pair = service <> "&performer_id=#{b.id}"
+    detail = page(host, "/?view=service" <> service)
+    assert detail["performer_count"] == 2
+    assert detail["destination"] == "service"
+    assert detail["service"]["conditions"]["max_minutes"] == 90
+    assert detail["service"]["conditions"]["min_minutes"] == s.service.duration_minutes
+    assert Enum.find(detail["performers"], & &1["any_allowed"])["id"] == a.id
+    selected = page(host, "/?view=profile" <> pair)
+    assert selected["performer_count"] == 1
+
+    assert Enum.find(detail["performers"], &(&1["id"] == b.id))["terms"] ==
+             selected["service"]["terms"]
+
+    assert page(host, "/?view=service" <> pair)["service"] == selected["service"]
+
+    assert [%{"kind" => "exact", "price_minor" => 150_000}] =
+             page(host, "/?view=service" <> service <> "&performer_id=#{a.id}")["service"][
+               "conditions"
+             ]["prices"]
+
+    refute selected["profile"]["any_allowed"]
+    assert [%{"kind" => "free"}] = selected["service"]["conditions"]["prices"]
+    url = "/?view=book" <> pair <> "&terms=" <> selected["service"]["terms"]
+    assert page(host, url)["destination"] == "calendar"
+    offer(s, b, s.branch, %{price_minor: 100, public: true})
+    assert page(host, url)["destination"] == "confirm_terms"
+    offer(s, b, s.branch, %{price_minor: 100, public: false})
+    assert response(request(host, url), 404)
+    assert response(request(host, "/?view=gallery&performer_id=#{b.id}"), 404)
+    remaining = page(host, "/?view=service" <> service)
+    assert remaining["performer_count"] == 1
+
+    assert [%{"kind" => "from", "price_minor" => 150_000}] =
+             remaining["service"]["conditions"]["prices"]
+
+    assert Ritmica.Repo.aggregate(Ritmica.Scheduling.Booking, :count) == 0
+  end
+
+  test "missing price stays unknown and a sole excluded performer requires explicit selection" do
+    offer = %{
+      branch: %{id: 1, name: "Studio"},
+      performer: %{id: 2, name: "Trainer"},
+      service: %{
+        id: 3,
+        name: "Service",
+        public_name: nil,
+        service_type: "individual",
+        gallery: [],
+        public_description: nil,
+        public_description_html: nil
+      },
+      category: nil,
+      duration_minutes: 30,
+      price_minor: nil,
+      currency: "RUB"
+    }
+
+    content = %{
+      "form_type" => "custom",
+      "individual" => %{"excluded_any_by_branch" => %{"1" => [2]}}
+    }
+
+    assert {:ok, page} =
+             Ritmica.Publication.BookingCatalog.resolve(%{offerings: [offer]}, content, :pro, %{
+               "view" => "book",
+               "service_id" => "3"
+             })
+
+    assert page.destination == "choose_performer"
+    assert [%{kind: "unknown", price_minor: nil}] = page.service.conditions.prices
+  end
+
+  defp page(host, path), do: json_response(request(host, path), 200)["data"]
 
   defp request(host, path) do
     build_conn()

@@ -18,6 +18,8 @@ defmodule RitmicaWeb.FormController do
   @selection ~w(branch_id service_id performer_id session_id starts_at)
   @preselection_headers "authorization, content-type, idempotency-key"
 
+  def show(conn, %{"view" => _} = params), do: catalog(conn, params)
+
   def show(conn, params) do
     html? = Enum.any?(get_req_header(conn, "accept"), &String.contains?(&1, "text/html"))
 
@@ -95,9 +97,20 @@ defmodule RitmicaWeb.FormController do
   def catalog(conn, params) do
     serve(conn, params, fn conn, form ->
       result =
-        Ritmica.Publication.with_form(form, fn org, _, content ->
+        Ritmica.Publication.with_form(form, fn org, version, content ->
           with {:ok, catalog} <- Ritmica.Publication.published_catalog(org, content) do
-            catalog_view(catalog, content, params)
+            if Map.has_key?(params, "view") do
+              with {:ok, page} <-
+                     Ritmica.Publication.BookingCatalog.resolve(
+                       catalog,
+                       content,
+                       org.mode,
+                       params
+                     ),
+                   do: {:ok, Map.put(page, :version, version)}
+            else
+              catalog_view(catalog, content, params)
+            end
           end
         end)
 
