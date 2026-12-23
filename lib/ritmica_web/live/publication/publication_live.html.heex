@@ -190,8 +190,8 @@
               <h2>{gettext("Цвета")}</h2>
               <% {errors, _} = Ritmica.Publication.Branding.review(@values, previous_theme(@data)) %>
               <div :for={{key,label} <- [{"icon_color",gettext("Цвет иконок")},{"button_color",gettext("Цвет кнопок")},{"gradient_color",gettext("Второй цвет")}]} :if={key != "gradient_color" || @values[key] != ""} class="admin-form-grid">
-                <.field type="color" name={"sample_#{key}"} label={label} value={if @values[key] in [nil,""] || errors[key], do: "#292929", else: @values[key]} />
-                <.field name={"settings[#{key}]"} label="HEX" value={@values[key]} placeholder="#292929" error={errors[key]} />
+                <.field type="color" name={"sample_#{key}"} label={label} value={if @values[key] in [nil,""] || errors[key], do: Publication.Branding.default_color(key), else: @values[key]} />
+                <.field name={"settings[#{key}]"} label="HEX" value={@values[key]} placeholder={Publication.Branding.default_color(key)} error={errors[key]} />
               </div>
               <div class="admin-actions">
                 <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="page-colors" value={if @values["gradient_color"] == "",do: "add",else: "remove"}>{if @values["gradient_color"] == "",do: gettext("Добавить второй цвет"),else: gettext("Убрать второй цвет")}</SaladUI.Button.button>

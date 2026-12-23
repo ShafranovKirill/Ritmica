@@ -215,7 +215,7 @@ defmodule Ritmica.Publication.LocationPage do
 
     draft = initial(page, id)
     theme = draft["theme"]
-    colors = Map.new(~w(icon_color button_color gradient_color), &{&1, theme[&1] || ""})
+    colors = Branding.page_colors(theme)
 
     values =
       values

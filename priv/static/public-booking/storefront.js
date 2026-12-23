@@ -26,8 +26,8 @@ export function conditions({prices, min_minutes: min, max_minutes: max}, locale,
 export function viewer(works, index, trigger, t, label = "Примеры работ", booking) {
   const title = node("h2", {id: "work-title", "aria-live": "polite"});
   const photo = image(works[index].data);
-  const close = action(t("Закрыть"), () => dialog.close(), {autofocus: true});
-  const details = node("div", {"aria-live": "polite"});
+  const close = action(icon("close"), () => dialog.close(), {...quiet, autofocus: true, "aria-label": t("Закрыть")});
+  const details = node("div", {class: "store-viewer-details", "aria-live": "polite"});
   const move = delta => {
     index = (index + delta + works.length) % works.length;
     title.textContent = t(label) + " " + (index + 1) + " / " + works.length;
@@ -43,10 +43,14 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
     } else details.replaceChildren();
   };
   const dialog = node("dialog", {class: "booking-dialog store-viewer", "aria-labelledby": title.id}, [
-    node("div", {class: "booking-dialog-heading"}, [title, close]), photo, details,
-    works.length > 1 && node("div", {class: "booking-actions"}, [
-      action(t("Назад"), () => move(-1)), action(t("Вперёд"), () => move(1))
-    ])
+    node("div", {class: "booking-dialog-heading"}, [title, close]),
+    node("div", {class: "store-frame"}, [
+      photo,
+      works.length > 1 && [
+        action(icon("previous"), () => move(-1), {...quiet, "aria-label": t("Назад")}),
+        action(icon("next"), () => move(1), {...quiet, "aria-label": t("Вперёд")})
+      ]
+    ]), details
   ]);
   dialog.onkeydown = event => {
     if (event.key === "ArrowLeft") move(-1);
@@ -66,6 +70,8 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   const mounts = [];
   const refresh = new Map();
   const cover = document.querySelector(".booking-studio .booking-photo-cover img") || document.querySelector(".booking-photo-band img");
+  const background = cover && !cover.hidden && cover.cloneNode();
+  if (background) background.style.cssText = cover.closest("picture").style.cssText;
   if (data.card?.phone?.startsWith("tel:")) {
     phone = {href: data.card.phone, textContent: data.card.phone.slice(4)};
   }
@@ -81,12 +87,15 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   }, {...quiet, hidden: true, "aria-expanded": "false"});
   const copy = (value, label) => {
     const result = node("span", {role: "status"});
-    return node("span", {}, [action(t(label), async () => {
+    let timeout;
+    return node("span", {class: "store-copy-action"}, [action(icon("copy"), async () => {
       try {
         await navigator.clipboard.writeText(value);
         result.textContent = t("Скопировано");
       } catch { result.textContent = t("Не удалось скопировать"); }
-    }, quiet), result]);
+      clearTimeout(timeout);
+      timeout = setTimeout(() => { result.textContent = ""; }, 2500);
+    }, {...quiet, "aria-label": t(label), title: t(label)}), result]);
   };
   const map = node("div", {class: "store-map", hidden: true});
   const toggle = action(t("На карте"), () => {
@@ -100,27 +109,39 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       if (!showPoint(map, branch.map_point)) map.append(t("Карта недоступна"));
       map.append(action(t("Закрыть"), () => toggle.click(), quiet));
     }
-  }, {"aria-expanded": "false"});
+  }, {...quiet, "aria-expanded": "false"});
+  const directions = [branch.landmarks, branch.directions].filter(Boolean);
+  const route = branch.address && directions.length > 0 &&
+    document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
+  if (route) {
+    route.querySelector("[data-contact-title]").textContent = t("Как пройти");
+    route.querySelector("[data-contact-methods]").replaceChildren(...directions.map(muted));
+  }
   const address = branch.address && node("div", {class: "store-address"}, [
-    node("div", {}, [icon("pin"), " ", branch.address]),
-    node("div", {class: "store-actions"}, [
-      branch.map_point?.confirmed && toggle, copy(branch.address, "Скопировать адрес"),
-      branch.map_url?.startsWith("https://") && node("a", {class: "booking-button",
-        href: branch.map_url, target: "_blank", rel: "noopener noreferrer"}, [t("Открыть карту")])
-    ]), map, muted([branch.landmarks, branch.directions].filter(Boolean).join(" · "))
+    node("div", {class: "store-contact"}, [
+      icon("pin"), node("span", {}, [branch.address]), copy(branch.address, "Скопировать адрес")
+    ]),
+    branch.map_point?.confirmed && toggle,
+    branch.map_url?.startsWith("https://") && node("a", {class: "booking-button booking-quiet",
+      href: branch.map_url, target: "_blank", rel: "noopener noreferrer"}, [t("Открыть карту"), icon("next")]),
+    map, route
   ]);
   if (address) address.onkeydown = event => {
     if (!map.hidden && event.key === "Escape") toggle.click();
   };
-  const info = node("div", {class: "store-info"}, [
-    cover && !cover.hidden && image(cover.currentSrc || cover.src),
+  const info = node("div", {class: "store-info store-hero"}, [
+    background,
     node("div", {class: "store-copy"}, [
       node("div", {class: "store-identity"}, [portrait, node("div", {}, [master && muted(master.specialization)])]),
-      description && [bio, expand],
-      phone && node("div", {class: "store-actions"}, [
-        node("a", {class: "booking-button", href: phone.href}, [icon("phone"), " ", t("Позвонить"), " ", phone.textContent]),
+      description && [bio, expand]
+    ]),
+    (phone || address) && node("div", {class: "store-contacts"}, [
+      phone && node("div", {class: "store-contact"}, [
+        node("a", {class: "booking-button booking-quiet", href: phone.href, "aria-label": t("Позвонить") + " " + phone.textContent},
+          [icon("phone"), phone.textContent.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, "+7 $1 $2-$3-$4")]),
         copy(phone.textContent, "Скопировать номер")
-      ]), address
+      ]),
+      address
     ])
   ]);
 
@@ -159,7 +180,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     refresh.set(track, update);
     return node("section", {class: "store-section"}, [
       node("div", {class: "store-heading"}, [node("h3", {}, [label, " ", muted(count)]),
-        key !== "staff" && action(t("Смотреть все"), () => open(key === "services" ? "catalog" : "gallery"),
+        key !== "staff" && action([t("Смотреть все"), icon("next")], () => open(key === "services" ? "catalog" : "gallery"),
           {...quiet, "data-all": key}), arrows]), track
     ]);
   }
@@ -188,8 +209,8 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       item.conditions && conditions(item.conditions, locale, t)])
   ], () => open("profile", service, item), () => service ? book(service, item) : choose(item.id));
   const photos = works.map((work, index) =>
-    action([image(work.thumb || work.data), work.service?.name], event => viewWork(work, event.currentTarget),
-      {class: "booking-button store-card store-details", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
+    action([image(work.thumb || work.data), work.service && node("span", {}, [work.service.name])], event => viewWork(work, event.currentTarget),
+      {class: "booking-button store-card store-details store-work", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
   const workRail = () => rail("works", examples, works.length, photos);
   const serviceRail = () => rail("services", services, catalog.total, catalog.items.map(serviceCard));
   let elements;
@@ -209,12 +230,12 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
           {class: "booking-button store-details", "aria-label": item.name + " " + (index + 1)})));
     const copy = node("div", {class: "store-copy"}, [
       muted(isProfile ? branch.name : t(item.category.name)),
-      plain(item.public_description),
-      service && isProfile && action(service.name, () => open("service", service), quiet),
-      service && conditions(service.conditions, locale, t),
+      item.public_description && node("div", {}, [plain(item.public_description)]),
+      service && isProfile && action([service.name, icon("next")], () => open("service", service), quiet),
+      service && node("strong", {}, [conditions(service.conditions, locale, t)]),
       item.bookable === false ? unavailable() : action(t("Записаться"),
         () => service ? book(service) : choose(profile.id), primary),
-      profile && !config.locked?.performer_id && action(t("К локации"), () => open(null), quiet)
+      profile && !config.locked?.performer_id && action([icon("previous"), t("К локации")], () => open(null), quiet)
     ]);
     elements = [node("div", {class: "store-info store-detail"}, [pictures || null, copy]),
       isProfile ? [workRail(), serviceRail()] : !master && performers.length &&
@@ -227,7 +248,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     serviceRail(), workRail(),
     config.content.consents.some(row => row.required) && node("footer", {class: "store-section"}, [
       config.content.consents.filter(row => row.required).map(row => row.url?.startsWith("https://")
-        ? node("a", {href: row.url, target: "_blank", rel: "noopener"}, [row.text || t("Условия")])
+        ? node("a", {class: "booking-text-link", href: row.url, target: "_blank", rel: "noopener"}, [row.text || t("Условия")])
         : node("p", {}, [row.text || t("Условия")]))
     ])
   ];

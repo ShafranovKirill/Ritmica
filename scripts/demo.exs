@@ -278,10 +278,8 @@ defmodule RitmicaDemo.Fixtures do
         "Студия движения в Москве. Пилатес, йога, стретчинг и индивидуальные тренировки.",
       "performers" => "Тренеры",
       "services" => "Тренировки",
-      "button_color" => "#344e43",
-      "gradient_color" => "#526857",
-      "selection_color" => "#344e43",
-      "icon_color" => "#344e43",
+      "button_color" => Publication.Branding.default_color("button_color"),
+      "icon_color" => Publication.Branding.default_color("icon_color"),
       "background_color" => "#f7f5f0",
       "media" => %{"cover" => Publication.Appearance.frames(cover, "cover")}
     }

@@ -2333,10 +2333,9 @@ import {connectParent} from "./public-booking/parent.js";
       const page = root.closest(".booking-page");
       const {icon_color, button_color, gradient_color, button_ink} = content.theme;
       const valid = color => /^#[0-9a-f]{6}$/i.test(color);
-      page.classList.add("visit-graphite");
       if (valid(icon_color)) page.style.setProperty("--visit-icon", icon_color);
       if (valid(button_ink)) {
-        const first = valid(button_color) ? button_color : "#292929";
+        const first = valid(button_color) ? button_color : "var(--booking-default)";
         page.style.setProperty("--visit-accent", first);
         page.style.setProperty("--booking-button", valid(gradient_color) ?
           "linear-gradient(to right in srgb, " + first + ", " + gradient_color + ")" : first);

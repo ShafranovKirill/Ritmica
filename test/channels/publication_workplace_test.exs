@@ -714,6 +714,9 @@ defmodule Ritmica.PublicationWorkplaceTest do
     {:ok, _} = Publication.save_draft(actor, org, %{})
     {:ok, _} = publish_site(s.operator, s.owner, s.org)
     {:ok, page} = Publication.location_page(actor, org, branch)
+    assert page.values["button_color"] == "#48010C"
+    assert page.values["icon_color"] == "#48010C"
+    assert page.values["gradient_color"] == ""
     original = File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png")
     assert {:ok, asset} = Publication.prepare_cover(original, nil)
 

@@ -21,6 +21,17 @@ try {
     await open.press("Enter");
     const frame = page.frames().find(f => f.parentFrame());
     await frame.locator("[data-booking-mounted]").waitFor();
+    const caption = frame.locator(".booking-footer > span");
+    assert.equal(await caption.innerText(), lang === "ru" ? "В партнерстве с" : "In partnership with");
+    const signature = frame.getByRole("link", {name: "Ritmica", exact: true});
+    await signature.locator("img").evaluate(img => img.decode());
+    assert(await signature.evaluate(link => link.scrollWidth <= link.parentElement.clientWidth));
+    const captionColor = await caption.evaluate(el => getComputedStyle(el).color);
+    await signature.hover();
+    assert.equal(await signature.evaluate(el => getComputedStyle(el, "::after").backgroundColor), "rgb(181, 25, 45)");
+    assert.equal(await caption.evaluate(el => getComputedStyle(el).color), captionColor);
+    await caption.hover();
+    assert.equal(await signature.locator("img").evaluate(el => getComputedStyle(el).opacity), "1");
     await frame.evaluate(() => import("/work-assets/public-booking.js?again"));
     await page.evaluate(() => {
       window.replies = [];

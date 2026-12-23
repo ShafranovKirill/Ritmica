@@ -181,9 +181,9 @@ defmodule RitmicaWeb.LocationBookingLive do
       ) do
     fields =
       case action do
-        "add" -> %{"gradient_color" => "#515151"}
+        "add" -> %{"gradient_color" => Publication.Branding.default_color("gradient_color")}
         "remove" -> %{"gradient_color" => ""}
-        "reset" -> Map.new(@colors, &{&1, ""})
+        "reset" -> Publication.Branding.page_colors(%{})
         _ -> %{}
       end
 
@@ -596,7 +596,7 @@ defmodule RitmicaWeb.LocationBookingLive do
           label={label}
           value={
             if @values[key] in [nil, ""] || @errors[key],
-              do: "#292929",
+              do: Publication.Branding.default_color(key),
               else: @values[key]
           }
         />
@@ -604,7 +604,7 @@ defmodule RitmicaWeb.LocationBookingLive do
           name={"settings[#{key}]"}
           label={gettext("HEX · %{name}", name: label)}
           value={@values[key]}
-          placeholder="#292929"
+          placeholder={Publication.Branding.default_color(key)}
           error={@errors[key]}
         />
       </div>

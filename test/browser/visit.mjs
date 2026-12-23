@@ -292,6 +292,7 @@ async function crowdedStore() {
     const repeat = (item, count) => Array.from({length: count}, (_, i) =>
       ({...item, id: i + 1, name: i ? "Карточка " + i : "Оченьдлинноеназвание".repeat(4)}));
     data.branch.description = "Описание ".repeat(120);
+    data.branch.directions = "Вход со двора";
     data.performers = repeat(data.performers[0], 4);
     data.performers[0].public_description = data.branch.description;
     data.performers[1].bookable = false;
@@ -315,17 +316,33 @@ async function crowdedStore() {
   await stage.locator(".store-info > img").waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
+  const directions = stage.locator(".store-address summary");
+  await directions.press("Enter");
+  await stage.getByText("Вход со двора").waitFor();
+  await directions.press("Space");
+  await stage.getByText("Вход со двора").waitFor({state: "hidden"});
   await stage.getByText("Запись недоступна").waitFor();
   assert.deepEqual(await stage.locator("h3").allTextContents(), ["Тренеры 4", "Занятия 19", "Примеры работ 7"]);
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert(await stage.locator(".store-hero > img").evaluate(cover =>
+      cover.offsetWidth === cover.parentElement.clientWidth && getComputedStyle(cover).objectFit === "cover"));
+    assert(await stage.locator(".store-work img").evaluateAll(images => images.every(image =>
+      image.offsetWidth > 0 && image.offsetWidth === image.offsetHeight && getComputedStyle(image).objectFit === "cover")));
+    assert(await stage.locator(".store-heading [data-all]").evaluateAll(links =>
+      links.every(link => getComputedStyle(link).textDecorationLine === "none")));
+    assert(await stage.locator(".store-staff .booking-primary").first().evaluate(button =>
+      button.offsetHeight >= 44 && button.offsetWidth >= button.parentElement.clientWidth - 24));
     assert.equal(await stage.locator(".store-services article:visible").count(), width >= 768 ? 3 : 12);
     assert(await stage.locator(".store-card:visible").evaluateAll(cards =>
       cards.every(card => card.scrollWidth <= card.clientWidth + 1)));
     if (width >= 768) {
       const next = button("Примеры работ · Вперёд");
+      await next.hover();
+      assert(await next.evaluate(button =>
+        getComputedStyle(button).borderWidth === "0px" && getComputedStyle(button).boxShadow === "none"));
       if (await next.isEnabled()) await next.press("Enter");
       await page.waitForFunction(() => document.querySelector(".store-works").scrollLeft > 0);
       await button("Тренеры · Вперёд").waitFor({state: width === 768 ? "visible" : "hidden"});

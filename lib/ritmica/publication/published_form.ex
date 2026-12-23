@@ -376,7 +376,7 @@ defmodule Ritmica.Publication.PublishedForm do
 
   defp put_branding(%{"branding" => true} = config) do
     Map.put(config, "signature", %{
-      text: "Сделано с помощью Ritmica",
+      text: "В партнерстве с Ritmica",
       url: Application.get_env(:ritmica, :branding_url, "https://ritmica.local")
     })
   end

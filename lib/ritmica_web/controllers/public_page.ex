@@ -447,16 +447,16 @@ defmodule RitmicaWeb.PublicPage do
   defp signature(assigns) do
     ~H"""
     <footer :if={@content["branding"]} class="booking-footer">
-      <a href={signature_url(@content)} target="_blank" rel="noopener">{copy(@locale, "Сделано с помощью Ritmica", "Powered by Ritmica")}</a>
+      <span>{copy(@locale, "В партнерстве с", "In partnership with")}</span>
+      <a href={signature_url(@content)} target="_blank" rel="noopener">
+        <img src="/work-assets/brand/ritmica-badge-gray.svg" width="82" height="20" alt="Ritmica" />
+      </a>
     </footer>
     """
   end
 
-  def color(value) when is_binary(value) do
-    hex_color(value) || "#2457C5"
-  end
-
-  def color(_), do: "#2457C5"
+  def color(value),
+    do: hex_color(value) || Ritmica.Publication.Branding.default_color("button_color")
 
   defp accent_style(value), do: color_style("accent", color(value))
 

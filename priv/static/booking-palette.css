@@ -4,13 +4,16 @@
   --booking-field: #f5f6f8;
   --booking-text: #18202a;
   --booking-muted: #505d6b;
+  --booking-signature: #707070;
+  --booking-signature-hover: #b5192d;
   --booking-border: #d7dce3;
   --booking-control-border: #818d9c;
-  --booking-focus: #2457c5;
+  --booking-default: #48010c;
+  --booking-focus: var(--booking-default);
   --booking-error: #a12036;
   --booking-success: #23804c;
   --booking-shadow: rgb(0 0 0 / 18%);
-  --booking-accent: #2457c5;
+  --booking-accent: var(--booking-default);
   --booking-accent-ink: #fff;
   --booking-button: var(--booking-accent);
   --booking-button-ink: var(--booking-accent-ink);
@@ -28,6 +31,8 @@
   --booking-field: #1b2027;
   --booking-text: #f5f6f8;
   --booking-muted: #c4ccd6;
+  --booking-signature: #c4ccd6;
+  --booking-signature-hover: #f45b6b;
   --booking-border: #454f5e;
   --booking-control-border: #8290a1;
   --booking-focus: #a8c8ff;

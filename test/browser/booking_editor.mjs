@@ -92,7 +92,7 @@ try {
   await closePreview();
   await page.getByText("Добавить второй цвет",{exact:true}).click();
   await openPreview();
-  await frame.locator('.visit-page[style*="515151"]').waitFor();
+  await frame.locator('.visit-page[style*="78273B"]').waitFor();
   await closePreview();
   const gradient = page.locator('[name="settings[gradient_color]"]');
   await gradient.fill("");
@@ -101,6 +101,9 @@ try {
   await page.getByText(/Текст не читается/).first().waitFor();
   await page.getByText("Сбросить цвета",{exact:true}).click();
   await page.locator('[name="settings[gradient_color]"]').waitFor({state:"detached"});
+  for (const key of ["button_color", "icon_color"]) {
+    assert.equal(await page.locator('[name="settings[' + key + ']"]').inputValue(), "#48010C");
+  }
   assert.equal((await crop.getAttribute("data-cover-original")).split("/").at(-2), original.split("/").at(-2));
   await page.locator(".booking-cover img").evaluate(img => img.decode());
   await openPreview();
@@ -108,6 +111,8 @@ try {
     await page.locator(`[phx-click=device][value=${device}]`).click();
     await stage.locator(".store-info > img").waitFor();
     await stage.locator(".store-identity img").waitFor();
+    assert.equal(await stage.locator(".store-services .booking-primary").first().evaluate(el =>
+      getComputedStyle(el).backgroundColor), "rgb(72, 1, 12)");
     if (bilingual) {
       await stage.locator(".store-services .store-details").filter({hasText:"Pilates"}).click();
       await stage.locator(".detail-staff .store-details").filter({hasText:"Анна"}).click();

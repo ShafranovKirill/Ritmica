@@ -271,19 +271,16 @@ defmodule RitmicaWeb.PublicationLive do
     update(socket, :values, fn values ->
       case action do
         "add" ->
-          Map.put(values, "gradient_color", "#515151")
+          Map.put(values, "gradient_color", Publication.Branding.default_color("gradient_color"))
 
         "remove" ->
           Map.put(values, "gradient_color", "")
 
         "reset" ->
-          Map.merge(values, %{
-            "icon_color" => "",
-            "button_color" => "",
-            "gradient_color" => "",
-            "selection_color" => "",
-            "color" => "#292929"
-          })
+          values
+          |> Map.merge(Publication.Branding.page_colors(%{}))
+          |> Map.put("selection_color", "")
+          |> Map.put("color", Publication.Branding.default_color("button_color"))
 
         _ ->
           values

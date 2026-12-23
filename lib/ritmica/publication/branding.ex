@@ -4,13 +4,32 @@ defmodule Ritmica.Publication.Branding do
 
   @text_limits %{"name" => 100, "description" => 500}
   alias Ritmica.Publication.ContactLinks
+  @burgundy "#48010C"
   @colors ~w(button_color selection_color background_color icon_color gradient_color)
   @performers ~w(Специалисты Тренеры Врачи Мастера Стилисты Преподаватели Инструкторы Нотариусы Солярии Места Залы Боксы/Посты)
   @services ~w(Услуги Тренировки Занятия Мероприятия Курсы) ++ ["Индивидуальные занятия"]
   def headings, do: %{"performers" => @performers, "services" => @services}
 
+  @doc "Цвет образца для редактора и публичной страницы. Не читает настройки компании."
+  @spec default_color(String.t()) :: String.t()
+  def default_color("gradient_color"), do: "#78273B"
+  def default_color(_), do: @burgundy
+
+  @doc """
+  Возвращает цвета полей редактора из переданной темы. Пустая тема сбрасывает
+  цвета и выключает градиент. Не проверяет права и не сохраняет изменения.
+  """
+  @spec page_colors(%{optional(String.t()) => term()}) :: %{required(String.t()) => String.t()}
+  def page_colors(theme) do
+    %{
+      "button_color" => theme["button_color"] || @burgundy,
+      "icon_color" => theme["icon_color"] || @burgundy,
+      "gradient_color" => theme["gradient_color"] || ""
+    }
+  end
+
   def ink(theme) do
-    first = if theme["button_color"] in [nil, ""], do: "#292929", else: theme["button_color"]
+    first = if theme["button_color"] in [nil, ""], do: @burgundy, else: theme["button_color"]
     last = if theme["gradient_color"] in [nil, ""], do: first, else: theme["gradient_color"]
 
     if Enum.all?([first, last], &(is_binary(&1) and Regex.match?(~r/\A#[a-f0-9]{6}\z/i, &1))) do

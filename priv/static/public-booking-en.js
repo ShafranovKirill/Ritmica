@@ -55,6 +55,7 @@ window.ritmicaBookingEnglish = {
   "Карта недоступна": "Map unavailable",
   "Скопировать адрес": "Copy address",
   "Открыть карту": "Open map",
+  "Как пройти": "Directions",
   "Позвонить": "Call",
   "Скопировать номер": "Copy number",
   "Запись недоступна": "Booking unavailable",

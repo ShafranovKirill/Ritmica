@@ -8,7 +8,7 @@
 :is(a.table-entity-link, .work-inline-link, .team-cell-link, .team-open,
     .schedule-list-title, .schedule-drawer-back, .loyalty-secondary, .studio-time-zone > button,
     .booking-brand-name, .booking-edit, a.booking-text-link, a.booking-map-credit,
-    .booking-contact-links a, .booking-footer a) {
+    .booking-contact-links a) {
   color: color-mix(in srgb, var(--link-ink, var(--ink)) 65%, var(--link-muted, var(--muted)));
   font-weight: 500;
   cursor: pointer;
