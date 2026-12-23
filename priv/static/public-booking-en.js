@@ -1,4 +1,5 @@
 window.ritmicaBookingEnglish = {
+  "Яндекс Карты": "Yandex Maps",
   "Нажимая „Записаться“, вы подтверждаете указанные данные и условия записи": "By clicking “Book now”, you confirm the details you entered and the booking terms",
   "Нажимая „Перейти к оплате“, вы подтверждаете указанные данные и условия записи": "By clicking “Pay now”, you confirm the details you entered and the booking terms",
   "Оплата": "Payment",

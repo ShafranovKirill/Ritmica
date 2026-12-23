@@ -176,6 +176,11 @@ try {
   await page.goto(process.env.EDITOR);
   await page.locator(".phx-connected #publication-settings").waitFor();
   await page.getByRole("link",{name:"Настройки локации"}).click();
+  const telegram = page.locator('form[id^=editor-branch] [name=telegram_url]');
+  await telegram.fill("https://vk.com/wrong");
+  await page.locator('form[id^=editor-branch] button[type=submit]').first().click();
+  await page.getByText("Укажите HTTPS-ссылку на страницу в этом сервисе.").waitFor();
+  await telegram.fill("https://t.me/central");
   const translate = page.getByRole("button",{name:"Перевод на английский · Название",exact:true});
   await translate.focus();
   await page.keyboard.press("Enter");
@@ -188,6 +193,7 @@ try {
   await page.locator('form[id^=editor-branch] button[type=submit]').first().click();
   await page.getByText("Сохранено.",{exact:true}).first().waitFor();
   await guest.reload();
+  await guest.locator('.store-socials a[href="https://t.me/central"]').waitFor();
   await guest.getByText("Central studio",{exact:true}).filter({visible:true}).first().waitFor();
   await guest.close();
   await page.goto(process.env.EDITOR);

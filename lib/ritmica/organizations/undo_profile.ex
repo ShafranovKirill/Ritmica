@@ -23,6 +23,10 @@ defmodule Ritmica.Organizations.UndoProfile do
            from(b in Branch,
              where: b.id == ^id and b.organization_id == ^organization_id,
              select_merge: %{
+               instagram_url: b.instagram_url,
+               vk_url: b.vk_url,
+               telegram_url: b.telegram_url,
+               yandex_url: b.yandex_url,
                logo_data: b.logo_data,
                description: b.description,
                translations: b.translations,
@@ -73,6 +77,10 @@ defmodule Ritmica.Organizations.UndoProfile do
       :id,
       :name,
       :address,
+      :instagram_url,
+      :vk_url,
+      :telegram_url,
+      :yandex_url,
       :phone,
       :time_zone,
       :logo_data,
@@ -102,6 +110,10 @@ defmodule Ritmica.Organizations.UndoProfile do
              where: b.id == ^id and b.organization_id == ^org,
              lock: "FOR UPDATE",
              select_merge: %{
+               instagram_url: b.instagram_url,
+               vk_url: b.vk_url,
+               telegram_url: b.telegram_url,
+               yandex_url: b.yandex_url,
                logo_data: b.logo_data,
                description: b.description,
                translations: b.translations,
@@ -203,7 +215,7 @@ defmodule Ritmica.Organizations.UndoProfile do
     changes =
       before
       |> Map.take(
-        ~w(name address phone time_zone logo_data description opening_hours booking_step_minutes booking_horizon_days booking_notice_minutes cancellation_notice_minutes)
+        ~w(name address phone instagram_url vk_url telegram_url yandex_url time_zone logo_data description opening_hours booking_step_minutes booking_horizon_days booking_notice_minutes cancellation_notice_minutes)
       )
 
     with :ok <- restore_branch_path(branch, before["path"], after_data["path"]),

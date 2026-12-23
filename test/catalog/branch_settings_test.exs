@@ -5,6 +5,32 @@ defmodule Ritmica.Catalog.BranchSettingsTest do
   alias Ritmica.{Catalog, Organizations}
   alias Ritmica.Catalog.Category
 
+  test "public contacts belong to one location and can be cleared" do
+    s = studio()
+    other = add_branch(s)
+    update = &Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, &1)
+    assert {:ok, _} = update.(%{phone: "+79991234567", telegram_url: " https://t.me/one "})
+
+    assert {:ok, %{telegram_url: "https://t.me/one", phone: "+79991234567"}} =
+             Organizations.get_branch(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, %{telegram_url: nil, phone: nil}} =
+             Organizations.get_branch(s.owner.id, s.org.id, other.id)
+
+    assert {:error, changes} =
+             update.(%{
+               instagram_url: "https://instagram.com.evil.test/x",
+               telegram_url: "javascript:alert(1)",
+               vk_url: "https://vk.com@evil.test/x",
+               yandex_url: "https://yandex.ru/search/"
+             })
+
+    for field <- [:instagram_url, :telegram_url, :vk_url, :yandex_url],
+        do: assert(changes.errors[field])
+
+    assert {:ok, %{telegram_url: nil}} = update.(%{telegram_url: ""})
+  end
+
   test "a legacy service form receives a field error for an incompatible category" do
     s = studio()
 

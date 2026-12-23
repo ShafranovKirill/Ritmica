@@ -1,7 +1,7 @@
 <div class="branch-profile-fields admin-stack">
   <% key = if @branch, do: @branch.id, else: "new" %>
   <% sections = [
-    {"branch-main-#{key}", gettext("Основное"), !!(@errors["name"] || @errors["phone"])},
+    {"branch-main-#{key}", gettext("Основное"), Enum.any?(~w(name phone instagram_url vk_url telegram_url yandex_url), &@errors[&1])},
     {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url landmarks directions opening_hours), &@errors[&1])},
     {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])},
   ] ++ if(@branch, do: [], else: [{"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}]) %>
@@ -21,6 +21,7 @@
         hint_id={"branch-visible-hint-#{key}"} />
       <p class="work-hint" id={"branch-visible-hint-#{key}"}>{gettext("В скрытую локацию нельзя записаться через сайт или виджет.")}</p>
     </div>
+    <RitmicaWeb.AdminFields.booking_links values={@values} errors={@errors} branch={@branch} />
   </SaladUI.Card.card>
   <SaladUI.Card.card id={"branch-location-#{key}"} tabindex="-1" class="work-card branch-settings-card">
     <h3>{gettext("Адрес и время")}</h3>

@@ -81,7 +81,17 @@ defmodule Ritmica.OwnerSetupTest do
                    time_zone: "Europe/Moscow"
                  })
       else
-        assert [%{default: true}] = branches
+        assert [%{default: true} = branch] = branches
+
+        assert {:ok, _} =
+                 Organizations.save_owner_setup(op, org, 3, %{
+                   "time_zone" => branch.time_zone,
+                   "previous_zone" => branch.time_zone,
+                   "vk_url" => "https://vk.com/master"
+                 })
+
+        assert {:ok, %{vk_url: "https://vk.com/master"}} =
+                 Organizations.get_branch(owner, org, branch.id)
 
         assert {:error, :mode_restricted} =
                  Ritmica.Catalog.create_performer(owner, org, %{name: "Второй мастер"})

@@ -46,6 +46,18 @@ try {
     await stage.locator(".store-info > img").evaluate(img => img.decode());
     await button("Записаться · Pilates").waitFor();
     await layout();
+    const socials = stage.locator(".store-hero .store-socials a");
+    assert.deepEqual(await socials.evaluateAll(links => links.map(a => a.getAttribute("aria-label"))),
+      mode === "pro" ? ["Instagram", "VK", "Telegram", "Яндекс Карты"] : ["Instagram", "Telegram"]);
+    assert.equal(await socials.first().getAttribute("href"), "https://www.instagram.com/studio/");
+    await socials.first().focus();
+    await page.keyboard.press("Tab");
+    assert(await socials.nth(1).evaluate(a => a.matches(":focus-visible") && getComputedStyle(a).outlineWidth !== "0px"));
+    assert(await socials.evaluateAll(links => links.every(a => {
+      const svg = a.querySelector("svg");
+      return a.target === "_blank" && svg.getBBox().width > 0 && getComputedStyle(svg).fill === getComputedStyle(svg).color;
+    })));
+    if (mode === "pro") assert.equal(await stage.locator('.store-hero a[href^="tel:"]').getAttribute("href"), "tel:+79991234567");
     if (path === "master") {
       assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
       assert.equal(await stage.locator('a[href^="tel:"]').getAttribute("href"), "tel:+79990000123");

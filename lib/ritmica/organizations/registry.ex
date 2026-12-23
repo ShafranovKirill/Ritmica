@@ -188,7 +188,19 @@ defmodule Ritmica.Organizations.Registry do
           from(b in Branch,
             where: b.organization_id == ^organization_id,
             order_by: [desc: b.default, asc: b.name, asc: b.id],
-            select: map(b, [:id, :name, :address, :time_zone, :phone, :default])
+            select:
+              map(b, [
+                :id,
+                :name,
+                :address,
+                :time_zone,
+                :phone,
+                :default,
+                :instagram_url,
+                :vk_url,
+                :telegram_url,
+                :yandex_url
+              ])
           )
 
         opts = [prefix: OrganizationStorage.prefix(context)]

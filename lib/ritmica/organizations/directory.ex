@@ -26,7 +26,16 @@ defmodule Ritmica.Organizations.Directory do
   def lock_default(org),
     do:
       Repo.one(
-        from(b in Branch, where: b.organization_id == ^org and b.default, lock: "FOR UPDATE")
+        from(b in Branch,
+          where: b.organization_id == ^org and b.default,
+          select_merge: %{
+            instagram_url: b.instagram_url,
+            vk_url: b.vk_url,
+            telegram_url: b.telegram_url,
+            yandex_url: b.yandex_url
+          },
+          lock: "FOR UPDATE"
+        )
       )
 
   def any_branch?(org), do: Repo.exists?(from(b in Branch, where: b.organization_id == ^org))
@@ -188,7 +197,16 @@ defmodule Ritmica.Organizations.Directory do
         prefix: "public",
         on: profile.organization_id == b.organization_id,
         where: b.id == ^branch and b.organization_id == ^org,
-        select: %{phone: b.phone, logo: coalesce(b.logo_data, profile.logo_url)}
+        select: %{
+          phone: b.phone,
+          logo: coalesce(b.logo_data, profile.logo_url),
+          links: %{
+            instagram: b.instagram_url,
+            vk: b.vk_url,
+            telegram: b.telegram_url,
+            yandex: b.yandex_url
+          }
+        }
       )
     )
   end

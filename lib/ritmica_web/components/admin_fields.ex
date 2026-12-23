@@ -295,6 +295,29 @@ defmodule RitmicaWeb.AdminFields do
   def id(_), do: nil
 
   def options(items), do: Enum.map(items, &{&1.name, &1.id})
+  attr(:values, :map, required: true)
+  attr(:errors, :map, required: true)
+  attr(:branch, :map, default: nil)
+
+  def booking_links(assigns) do
+    ~H"""
+    <div class="admin-stack">
+      <h3>{gettext("Ссылки для онлайн-записи")}</h3>
+      <p class="work-hint">{gettext("В шапке страницы появятся иконки только для заполненных ссылок.")}</p>
+      <div class="branch-contact-grid">
+        <.field :for={{field, label, example} <- [
+          {:instagram_url, "Instagram", "https://www.instagram.com/studio/"},
+          {:vk_url, gettext("ВКонтакте"), "https://vk.com/studio"},
+          {:telegram_url, "Telegram", "https://t.me/studio"},
+          {:yandex_url, gettext("Яндекс Карты"), "https://yandex.ru/maps/org/…"}
+        ]} name={to_string(field)} type="url" label={label} placeholder={example} maxlength="2048"
+          value={Map.get(@values, to_string(field), @branch && Map.get(@branch, field))}
+          error={@errors[to_string(field)]} />
+      </div>
+    </div>
+    """
+  end
+
   def zones, do: Tzdata.zone_list() |> Enum.sort()
 
   def errors({:error, {:space, index, changeset}}),
@@ -340,6 +363,10 @@ defmodule RitmicaWeb.AdminFields do
 
   defp validation_message("can't be blank"), do: gettext("Заполните поле.")
   defp validation_message("has already been taken"), do: gettext("Значение уже используется.")
+
+  defp validation_message("invalid social link"),
+    do: gettext("Укажите HTTPS-ссылку на страницу в этом сервисе.")
+
   defp validation_message("must be an IANA time zone"), do: gettext("Выберите часовой пояс IANA.")
 
   defp validation_message("provide a phone number or email"),

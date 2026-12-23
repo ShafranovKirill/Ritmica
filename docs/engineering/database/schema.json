@@ -11596,6 +11596,26 @@
           "type": "jsonb"
         },
         {
+          "name": "instagram_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "vk_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "telegram_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "yandex_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
           "default": "'{\"en\": {}, \"ru\": {}}'::jsonb",
           "name": "translations",
           "nullable": false,
@@ -23827,6 +23847,10 @@
           "name": "ensure_booking_photos"
         },
         {
+          "def": "CREATE TRIGGER ensure_booking_social_links AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 25)) EXECUTE FUNCTION platform.ensure_booking_social_links()",
+          "name": "ensure_booking_social_links"
+        },
+        {
           "def": "CREATE TRIGGER ensure_booking_translations AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 25)) EXECUTE FUNCTION platform.ensure_booking_translations()",
           "name": "ensure_booking_translations"
         },
@@ -27751,6 +27775,26 @@
           "name": "translations",
           "nullable": false,
           "type": "jsonb"
+        },
+        {
+          "name": "instagram_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "vk_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "telegram_url",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "yandex_url",
+          "nullable": true,
+          "type": "text"
         }
       ],
       "constraints": [

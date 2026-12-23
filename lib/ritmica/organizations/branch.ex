@@ -17,6 +17,10 @@ defmodule Ritmica.Organizations.Branch do
     field(:can_edit_works, :boolean, virtual: true, default: false)
     field(:works, :map, load_in_query: false, redact: true)
     field(:map_url, :string, load_in_query: false)
+    field(:instagram_url, :string, load_in_query: false)
+    field(:vk_url, :string, load_in_query: false)
+    field(:telegram_url, :string, load_in_query: false)
+    field(:yandex_url, :string, load_in_query: false)
     field(:phone, :string)
     field(:logo_data, :string, load_in_query: false)
     field(:description, :string, load_in_query: false)
@@ -55,6 +59,10 @@ defmodule Ritmica.Organizations.Branch do
         :directions,
         :map_point,
         :map_url,
+        :instagram_url,
+        :vk_url,
+        :telegram_url,
+        :yandex_url,
         :phone,
         :logo_data,
         :description,
@@ -62,10 +70,15 @@ defmodule Ritmica.Organizations.Branch do
       ],
       name: 160,
       address: 255,
+      instagram_url: 2048,
+      vk_url: 2048,
+      telegram_url: 2048,
+      yandex_url: 2048,
       landmarks: 2000,
       directions: 4000,
       description: 30000
     )
+    |> validate_links()
     |> normalize_point()
     |> Ritmica.Phone.normalize_change()
     |> Ritmica.Catalog.Gallery.prepare(:media)
@@ -113,6 +126,33 @@ defmodule Ritmica.Organizations.Branch do
         {:ok, _} -> []
         {:error, _} -> [time_zone: "must be an IANA time zone"]
       end
+    end)
+  end
+
+  @networks [
+    instagram_url: ~w(instagram.com www.instagram.com),
+    vk_url: ~w(vk.com www.vk.com m.vk.com vk.ru m.vk.ru www.vk.ru),
+    telegram_url: ~w(t.me telegram.me www.t.me),
+    yandex_url: ~w(yandex.ru yandex.com ya.ru yandex.kz yandex.by yandex.uz)
+  ]
+
+  defp validate_links(changeset) do
+    Enum.reduce(@networks, changeset, fn {field, hosts}, cs ->
+      cs
+      |> update_change(field, &Ritmica.TextValidation.trim/1)
+      |> validate_change(field, fn _, url ->
+        with true <- byte_size(url) <= 2048,
+             {:ok, %URI{scheme: "https", host: host, port: 443, userinfo: nil, path: path}} <-
+               URI.new(url),
+             true <- host in hosts and path not in [nil, "/"],
+             true <-
+               field != :yandex_url or
+                 String.starts_with?(path, ["/maps/", "/profile/", "/sprav/"]) do
+          []
+        else
+          _ -> [{field, "invalid social link"}]
+        end
+      end)
     end)
   end
 

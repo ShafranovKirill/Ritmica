@@ -202,6 +202,19 @@ defmodule RitmicaDemo.Fixtures do
          %{id: branch_id} <- Enum.find(branches, &(&1.name == "Sorella Space · Центр")),
          {:ok, branch} <- Organizations.get_branch(owner, org, branch_id, :branch_settings),
          {:ok, pages} <- Publication.list_forms(owner, org) do
+      links =
+        missing_fields(branch, %{
+          instagram_url: "https://www.instagram.com/instagram/",
+          vk_url: "https://vk.com/team",
+          telegram_url: "https://t.me/telegram",
+          yandex_url:
+            "https://yandex.ru/maps/?text=" <> URI.encode_www_form("Москва, Лесная улица, 12")
+        })
+
+      if links != %{} do
+        {:ok, _} = Organizations.update_branch(owner, org, branch_id, links)
+      end
+
       # Only the release created by this fixture may disambiguate old demo forms.
       {:ok, seeded} =
         OrganizationStorage.run(org, fn ->

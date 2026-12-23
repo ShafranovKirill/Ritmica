@@ -129,19 +129,25 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   if (address) address.onkeydown = event => {
     if (!map.hidden && event.key === "Escape") toggle.click();
   };
+  const links = data.card?.links || {};
+  const socials = [["instagram", "Instagram"], ["vk", "VK"], ["telegram", "Telegram"], ["yandex", t("Яндекс Карты")]]
+    .filter(([key]) => links[key]?.startsWith("https://"))
+    .map(([key, label]) => node("a", {class: "booking-button booking-quiet", href: links[key],
+      target: "_blank", rel: "noopener noreferrer", "aria-label": label, title: label}, [icon(key)]));
   const info = node("div", {class: "store-info store-hero"}, [
     background,
     node("div", {class: "store-copy"}, [
       node("div", {class: "store-identity"}, [portrait, node("div", {}, [master && muted(master.specialization)])]),
       description && [bio, expand]
     ]),
-    (phone || address) && node("div", {class: "store-contacts"}, [
+    (phone || address || socials.length > 0) && node("div", {class: "store-contacts"}, [
       phone && node("div", {class: "store-contact"}, [
         node("a", {class: "booking-button booking-quiet", href: phone.href, "aria-label": t("Позвонить") + " " + phone.textContent},
           [icon("phone"), phone.textContent.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, "+7 $1 $2-$3-$4")]),
         copy(phone.textContent, "Скопировать номер")
       ]),
-      address
+      address,
+      socials.length > 0 && node("div", {class: "store-socials"}, socials)
     ])
   ]);
 

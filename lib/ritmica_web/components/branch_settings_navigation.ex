@@ -14,11 +14,11 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
   }
 
   def groups(org, bid) do
-    for {name, _, icon, links} <- sections(org, bid, nil), do: {name, icon, links}
+    for {name, _, icon, links} <- sections(org, bid), do: {name, icon, links}
   end
 
   def active(org, bid, current) do
-    Enum.find_value(sections(org, bid, current), fn {_, title, _, links} ->
+    Enum.find_value(sections(org, bid), fn {_, title, _, links} ->
       if List.keymember?(links, current, 0) do
         %{
           title: title,
@@ -30,23 +30,27 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     end)
   end
 
-  defp sections(org, bid, current) do
+  defp sections(org, bid) do
+    settings =
+      if org.mode == :master, do: gettext("Настройки мастера"), else: gettext("Настройки локации")
+
     network = fn section -> NetworkWorkspace.path(org.id, section, bid) end
     owner = org.role == :owner
     payments = network.(:payments)
     benefits = FinanceNavigation.benefit_sections(org) != []
 
     [
-      {gettext("Моя локация"), gettext("Настройки локации"), "building-2",
+      {if(org.mode == :master, do: gettext("Мастер"), else: gettext("Моя локация")), settings,
+       "building-2",
        [
-         {"branches", gettext("Настройки локации"),
+         {"branches", settings,
           StudioNavigation.path(
             org.id,
             "branches",
             bid,
-            if(org.mode == :master, do: %{"via" => "booking"}, else: %{})
+            if(org.mode == :master, do: %{"via" => "settings"}, else: %{})
           ),
-          (org.mode != :master || (owner && current == "branches")) &&
+          (org.mode != :master || owner) &&
             StudioNavigation.allowed_section?(org, "branches", :settings)},
          {"spaces", gettext("Пространства"), StudioNavigation.path(org.id, "spaces", bid),
           StudioNavigation.allowed_section?(org, "spaces", :settings)}

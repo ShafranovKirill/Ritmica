@@ -85,7 +85,7 @@ defmodule Ritmica.Publication.BookingCatalog do
          %{
            card:
              if(view == "catalog" && scoped != [] && catalog[:organization_id],
-               do: booking_card(catalog.organization_id, offers)
+               do: booking_card(catalog.organization_id, offers, content)
              ),
            view: view,
            destination: destination,
@@ -267,10 +267,14 @@ defmodule Ritmica.Publication.BookingCatalog do
     %{prices: prices, min_minutes: short, max_minutes: long}
   end
 
-  defp booking_card(org, offers) do
+  defp booking_card(org, [%{branch: branch} | _] = offers, content) do
     case Ritmica.Catalog.booking_card(org, offers) do
-      %{phone: phone, logo: logo} ->
+      %{phone: phone, logo: logo, links: links} ->
         %{
+          links:
+            links
+            |> Map.put(:yandex, yandex_link(content, links.yandex, branch[:map_url]))
+            |> Map.reject(fn {_, url} -> is_nil(url) end),
           phone: phone && Ritmica.Publication.ContactLinks.phone_href(phone),
           logo: if(Ritmica.Catalog.Photo.valid_data_url?(logo), do: logo)
         }
@@ -279,4 +283,12 @@ defmodule Ritmica.Publication.BookingCatalog do
         nil
     end
   end
+
+  defp yandex_link(%{"address_visible" => false}, _, _), do: nil
+
+  defp yandex_link(_, nil, url) do
+    if Ritmica.Organizations.LocationDetails.map_provider(url) == :yandex, do: url
+  end
+
+  defp yandex_link(_, url, _), do: url
 end

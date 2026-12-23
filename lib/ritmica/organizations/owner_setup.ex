@@ -140,7 +140,11 @@ defmodule Ritmica.Organizations.OwnerSetup do
   end
 
   def operator_save(actor, org, revision, attrs) do
-    attrs = Map.take(attrs, ~w(name email phone logo_data time_zone previous_zone))
+    attrs =
+      Map.take(
+        attrs,
+        ~w(name email phone logo_data time_zone previous_zone instagram_url vk_url telegram_url yandex_url)
+      )
 
     operator_change(actor, org, fn p, business ->
       cond do
@@ -160,23 +164,27 @@ defmodule Ritmica.Organizations.OwnerSetup do
                  business
                  |> Ritmica.Organizations.Rename.name_changeset(%{name: saved.name})
                  |> Repo.update(),
-               :ok <- save_master_zone(business, p, attrs),
+               :ok <- save_master_settings(business, p, attrs),
                do: {:ok, saved}
       end
     end)
   end
 
-  defp save_master_zone(
+  defp save_master_settings(
          %{mode: :master, id: org},
          %{setup_step: :complete},
-         %{"time_zone" => zone} = attrs
+         %{"time_zone" => _} = attrs
        ) do
     branch =
       Directory.lock_default(org)
 
     with %{} <- branch,
          true <- attrs["previous_zone"] == branch.time_zone,
-         changes = Directory.change_branch(branch, %{"time_zone" => zone}),
+         changes =
+           Directory.change_branch(
+             branch,
+             Map.take(attrs, ~w(time_zone instagram_url vk_url telegram_url yandex_url))
+           ),
          {:ok, saved} <- Repo.update(changes) do
       if changed?(changes, :time_zone),
         do: Ritmica.Scheduling.invalidate_branch(saved),
@@ -188,7 +196,7 @@ defmodule Ritmica.Organizations.OwnerSetup do
     end
   end
 
-  defp save_master_zone(_, _, _), do: :ok
+  defp save_master_settings(_, _, _), do: :ok
 
   defp operator_change(actor, org, fun) do
     Access.run_operator(actor, fn ->

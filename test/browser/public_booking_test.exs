@@ -82,6 +82,11 @@ defmodule Ritmica.Browser.PublicBookingTest do
       {:ok, _} =
         Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
           logo_data: photo,
+          phone: if(mode == :pro, do: "+79991234567"),
+          instagram_url: "https://www.instagram.com/studio/",
+          telegram_url: "https://t.me/studio",
+          vk_url: if(mode == :pro, do: "https://vk.com/studio"),
+          yandex_url: "https://yandex.ru/maps/org/studio/123/",
           address: "Secret-street",
           landmarks: "Hidden-door",
           map_point: %{

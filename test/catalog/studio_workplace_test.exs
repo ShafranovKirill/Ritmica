@@ -142,6 +142,27 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(view, "#category-order strong", "Второе название")
   end
 
+  test "a master edits public contacts from settings and can undo them" do
+    s = studio("master-contacts", :master)
+    owner = staff_conn(s.owner, "master-contacts@example.test")
+    base = "/panel/companies/#{s.org.id}/settings"
+    {:ok, view, _} = live(owner, base <> "?branch=#{s.branch.id}")
+    path = base <> "/locations?branch=#{s.branch.id}&via=settings"
+    assert has_element?(view, "a[href='#{path}']", "Настройки мастера")
+    {:ok, editor, _} = live(owner, path)
+    form_id = "#editor-branch-#{s.branch.id}"
+
+    for field <- ~w(instagram_url vk_url telegram_url yandex_url) do
+      assert has_element?(editor, "#{form_id} input[name=#{field}]")
+    end
+
+    editor |> form(form_id, %{telegram_url: "https://t.me/master"}) |> render_submit()
+    read = fn -> Ritmica.Organizations.get_branch(s.owner.id, s.org.id, s.branch.id) end
+    assert {:ok, %{telegram_url: "https://t.me/master"}} = read.()
+    editor |> element("[phx-click=undo-studio]") |> render_click()
+    assert {:ok, %{telegram_url: nil}} = read.()
+  end
+
   test "branch profile and slug save and undo together" do
     s = studio("branch-profile-slug")
     conn = staff_conn(s.owner, "slug-profile@example.test")

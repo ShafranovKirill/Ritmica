@@ -30,7 +30,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
     socket =
       socket
       |> assign(assigns)
-      |> assign(profile: profile)
+      |> assign(profile: profile, branch: branch)
       |> assign_new(:original_zone, fn -> branch && branch.time_zone end)
       |> assign_new(:values, fn ->
         Map.new(
@@ -104,7 +104,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
     params =
       Map.take(
         params,
-        ~w(name phone email time_zone previous_zone)
+        ~w(name phone email time_zone previous_zone instagram_url vk_url telegram_url yandex_url)
       )
 
     case a.uploads.logo.entries do
@@ -141,6 +141,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
             <AdminFields.field name="email" type="email" label={if @data.organization.mode == :master, do: gettext("Контактная почта мастера"), else: gettext("Контактная почта компании")} value={@values["email"]} error={@errors["email"]} />
           </div>
         </div>
+        <AdminFields.booking_links :if={@branch && @data.organization.mode == :master && @profile.setup_step == :complete} values={@values} errors={@errors} branch={@branch} />
         <.live_component :if={@profile.setup_owner_id && @data.organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="operator-master-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
         <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={if @data.organization.mode == :master, do: gettext("Логотип мастера"), else: gettext("Логотип компании")} width="80" />
         <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.logo} class="work-sr-only" /></SaladUI.Label.label>

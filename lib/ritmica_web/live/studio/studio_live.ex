@@ -171,14 +171,15 @@ defmodule RitmicaWeb.StudioLive do
   end
 
   defp enter(
-         %{assigns: %{params: %{"via" => "booking"}}} = socket,
+         %{assigns: %{params: %{"via" => via}}} = socket,
          %{
            org: %{mode: :master, role: :owner},
            action: :settings,
            section: "branches",
            branch_profile: %{}
          } = data
-       ),
+       )
+       when via in ["booking", "settings"],
        do: assign(socket, data: data)
 
   defp enter(socket, %{org: %{mode: :master} = org, action: action, section: "branches"} = data)
