@@ -122,7 +122,12 @@ defmodule Ritmica.GroupsWorkplaceTest do
       assert has_element?(view, "#branch-service-tabs a", label)
     end
 
-    assert has_element?(view, "#branch-service-tabs a[aria-current=page]", "Групповые занятия")
+    assert has_element?(
+             view,
+             "header #branch-service-tabs a[aria-current=page]",
+             "Групповые занятия"
+           )
+
     refute has_element?(view, "#work-sidebar-nav", "Курсы и серии")
     assert has_element?(view, ".work-toolbar > #group-create", "Создать занятие")
     refute has_element?(view, ".admin-page-heading #group-create")

@@ -22,7 +22,7 @@ async function visibleBoxes(locator) {
 }
 
 async function assertHeaderHeights(page) {
-  const controls = page.locator(".work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-journal-modes,.work-startup-journal-controls > *,.work-startup-journal-tools > *");
+  const controls = page.locator(".work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-tabs > *,.work-startup-journal-controls > *,.work-startup-journal-tools > *");
   const heights = (await visibleBoxes(controls)).map(box => box.height);
   assert(heights.length >= 2 && heights.every(height => Math.abs(height - heights[0]) < 1),
     JSON.stringify(heights));
@@ -127,6 +127,7 @@ try {
       const skeletonCalendar = page.locator(".work-startup-calendar");
       await page.locator(".work-startup-heading").waitFor();
       await assertHeaderHeights(page);
+      assert.equal(await page.locator(".work-startup-tabs").isVisible(), await page.locator(".journal-modes").count() > 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       const showCalendar = width > 760 && !compact;
       assert.equal(await skeletonCalendar.isVisible(), showCalendar);

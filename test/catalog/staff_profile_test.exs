@@ -35,7 +35,7 @@ defmodule Ritmica.StaffProfileTest do
     assert has_element?(view, "main", studio.branch.name)
     assert has_element?(view, ".staff-section-heading #staff-edit", "Изменить")
     refute has_element?(view, "main form")
-    view |> element(".staff-profile-tabs a", "Услуги") |> render_click()
+    view |> element("header .staff-profile-tabs a", "Услуги") |> render_click()
     assert has_element?(view, ".staff-profile-rows li", studio.service.name)
     refute has_element?(view, "#staff-edit")
     view |> element(".staff-profile-tabs a", "Записи") |> render_click()

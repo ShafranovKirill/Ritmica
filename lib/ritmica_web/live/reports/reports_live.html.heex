@@ -1,3 +1,4 @@
+<% detail = @data && @data.content && @data.section not in [:staff_analytics, :network_report, :personal_stats] && AnalyticsComponents.filters(@params).detail %>
 <.shell
   actor={@actor}
   work_token={@work_token}
@@ -7,15 +8,20 @@
 >
   <:header>
     <AdminFields.page_header :if={@data} title={if network_report?(@data.section), do: @data.title <> " · " <> @data.org.name, else: @data.title}>
+      <:action :if={detail}>
+        <AdminFields.back_link patch={AnalyticsComponents.link(@data, @params, %{"detail" => nil})} label={gettext("Вернуться к показателям")} />
+      </:action>
+      <:navigation :if={network_report?(@data.section)}>
+        <AdminFields.header_tabs id="analytics-tabs" label={gettext("Сводная аналитика")}>
+          <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика компании"),staff_analytics: gettext("Сотрудники")]}
+            navigate={path(@data.org.id,key,@data.branch && @data.branch.id,navigation_params(@data.section,key,@params))}
+            aria-current={if key == @data.section, do: "page"}>{label}</.link>
+        </AdminFields.header_tabs>
+      </:navigation>
     </AdminFields.page_header>
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
-    <nav :if={network_report?(section)} class="admin-tabs" aria-label={gettext("Сводная аналитика")}>
-      <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика компании"),staff_analytics: gettext("Сотрудники")]}
-        navigate={path(@data.org.id,key,@data.branch && @data.branch.id,navigation_params(section,key,@params))}
-        aria-current={if key == section, do: "page"}>{label}</.link>
-    </nav>
     <RitmicaWeb.FilterBar.form :if={section == :network_report && length(@data.branches) > 1} id="today-filter" phx-submit="today-filter" class="work-card">
       <RitmicaWeb.FilterBar.branch name="location" branches={@data.branches} value={@params["location"]} />
       <SaladUI.Button.button class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
@@ -47,7 +53,6 @@
       <% network = network_report?(section) %>
       <% compact = compact?(@data, @params) %>
       <% report = @data.content.totals %>
-      <% detail = AnalyticsComponents.filters(@params).detail %>
       <AnalyticsComponents.details :if={detail} data={@data} params={@params} />
       <div :if={!detail} class="admin-stack">
         <AnalyticsComponents.overview data={@data} params={@params} compact={compact} />

@@ -515,13 +515,26 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, reopened, _} = live(owner, editor <> "/release?form=#{local.id}")
     assert has_element?(reopened, "#publication-settings", "Курсы")
 
-    for link <- ["Услуги", "Сотрудники", "Профиль", "Настройки локации"] do
+    for link <- [
+          "Правила записи",
+          "Правила отмены",
+          "Языки",
+          "Услуги",
+          "Сотрудники",
+          "Профиль компании",
+          "Настройки локации"
+        ] do
       {:ok, current, _} = live(owner, selected)
 
       {:ok, related, _} =
-        current |> element("main a", link) |> render_click() |> follow_redirect(owner)
+        current
+        |> element("header .booking-tabs a", link)
+        |> render_click()
+        |> follow_redirect(owner)
 
-      assert has_element?(related, "main a[href='#{selected}']", "Вернуться в онлайн-запись")
+      assert has_element?(related, ".booking-tabs a[href='#{selected}']", "Страница")
+      assert has_element?(related, "header .booking-tabs a[aria-current=page]", link)
+      refute has_element?(related, "#branch-settings-tabs")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
 
@@ -589,7 +602,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert has_element?(admin_view, "#publication-link[value='#{url}']")
     assert has_element?(admin_view, "a[href='#{url}']", "Открыть")
     assert has_element?(admin_view, "[data-copy-field=publication-link]", "Скопировать")
-    refute has_element?(admin_view, "#location-visible")
+    refute has_element?(admin_view, "#location-visible, .booking-tabs, #location-preview-trigger")
     refute admin_html =~ "Курсы"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")
@@ -636,6 +649,12 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert sidebar_destinations(editor) == sidebar_destinations(journal)
     assert has_element?(editor, "#publication-settings")
     refute has_element?(editor, "[name='settings[performers]']")
+    refute has_element?(editor, ".booking-tabs a", "Сотрудники")
+    refute has_element?(editor, "iframe")
+    editor |> element("#location-preview-trigger") |> render_click()
+    assert has_element?(editor, "dialog#publication-live-preview iframe")
+    editor |> element("#publication-live-preview [data-group-close]") |> render_click()
+    refute has_element?(editor, "iframe")
     {:ok, page} = Ritmica.Publication.location_page(s.owner.id, s.org.id, s.branch.id)
     other = account("Second owner")
     grant(s.operator, s.org, other, :owner)

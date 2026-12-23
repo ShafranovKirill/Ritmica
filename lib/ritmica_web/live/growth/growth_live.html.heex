@@ -12,6 +12,9 @@
     />
     <div class="work-workspace">
       <AdminFields.page_header :if={@data} title={@data.title}>
+        <:action :if={@data.section == :campaigns && @data.result}>
+          <AdminFields.back_link patch={towards(@data, Map.take(@params, ~w(page)))} label={gettext("К списку")} />
+        </:action>
         <:action :if={@data.org.role == :owner && @data.section in [:categories, :segments, :loyalty, :campaigns]}>
           <.link id="growth-open" patch={towards(@data, Map.merge(Map.take(@params, if(@data.section in [:categories, :segments], do: ~w(page), else: @criteria_keys ++ ~w(segment name sort page after))), %{"new" => "1", "op" => @key}))}
             class="work-button work-primary">
@@ -23,10 +26,15 @@
             end}
           </.link>
         </:action>
+        <:action :if={@data.section == :connections}>
+          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
+        </:action>
+        <:navigation :if={@data.section == :connections}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:connections} />
+        </:navigation>
       </AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack growth-main">
-        <RitmicaWeb.BranchSettingsNavigation.tabs :if={@data && @data.section == :connections} org={@data.org} branch_id={@data.branch && @data.branch.id} current={:connections} />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
         <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
@@ -329,10 +337,7 @@
           <section :if={section == :campaigns && @data.result} class="admin-stack" id="growth-campaign-result">
             <% %{campaign: campaign, counts: counts, page: page} = @data.result %>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
-              <div class="growth-heading">
-                <h2>{gettext("Кампания №")}{campaign.id}</h2>
-                <.link patch={towards(@data,Map.take(@params,~w(page)))} class="work-inline-link work-back-link">{gettext("К списку")}</.link>
-              </div>
+              <h2>{gettext("Кампания №")}{campaign.id}</h2>
               <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p>
               <p class="growth-message">{campaign.body}</p>
               <dl class="growth-metrics">

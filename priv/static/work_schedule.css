@@ -227,12 +227,11 @@
   .schedule-content .schedule-legend {column-gap:.85rem; margin-bottom:.65rem; font-size:.8rem}
 }
 .schedule-controls.schedule-controls-plan {
-  display:grid; grid-template-columns:minmax(0,1fr) max-content;
-  grid-template-areas:"mode period" "filters filters";
+  display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"period" "filters";
   align-items:center; gap:.75rem; margin-bottom:.8rem; font-size:.93rem
 }
-.schedule-controls-plan .schedule-mode {grid-area:mode; justify-self:start}
-.schedule-controls-plan .work-schedule-toolbar {grid-area:period; justify-self:end; gap:1rem}
+.schedule-controls-plan .work-schedule-toolbar {grid-area:period; justify-self:stretch; justify-content:space-between; gap:1rem}
 .schedule-controls-plan .work-schedule-filter-form {grid-area:filters; min-width:0; margin:0}
 .schedule-controls-plan .schedule-availability {flex:none; margin:0}
 .schedule-activity-controls {display:flex; align-items:center; gap:.6rem; max-width:100%}
@@ -279,12 +278,11 @@
 }
 .work-schedule-pro thead th[aria-current=date] b {min-width:1.3rem; height:1.3rem}
 .schedule-controls.schedule-controls-plan[data-compact] {
-  grid-template-columns:max-content minmax(0,1fr) max-content;
-  grid-template-areas:"mode search filter-toggle" "period period period"
+  grid-template-columns:minmax(0,1fr) max-content;
+  grid-template-areas:"search filter-toggle" "period period"
 }
 .schedule-controls-plan[data-compact] :is(.work-schedule-filter-form,.work-filter-row) {display:contents}
 .schedule-controls-plan[data-compact] .schedule-filter-toggle {grid-area:filter-toggle}
-.schedule-controls-plan[data-compact] .work-schedule-toolbar {justify-self:stretch; justify-content:space-between}
 .schedule-controls-plan[data-compact] .schedule-activity-controls {display:grid}
 .work-schedule-table-wrap[data-mode=actual] {position:relative}
 

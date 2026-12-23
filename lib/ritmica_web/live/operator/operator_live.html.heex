@@ -36,6 +36,14 @@
             <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Войти в кабинет")}</SaladUI.Button.button>
           </form>
         </:action>
+        <:navigation :if={@live_action == :organization}>
+          <RitmicaWeb.AdminFields.header_tabs id="operator-company-tabs" label={gettext("Карточка компании")}>
+            <.link :for={{tab, label} <- [{"profile", gettext("Основные данные")}, {"owners", gettext("Владельцы")}, {"branches", gettext("Локации")}, {"blocks", gettext("Модули")}, {"site", gettext("Сайт и запись")}]}
+              :if={tab != "branches" || @data.organization.mode != :master}
+              patch={organization_tab(@data.organization.id, tab, @params)}
+              aria-current={if tab == active_section(@data.tab), do: "page"}>{label}</.link>
+          </RitmicaWeb.AdminFields.header_tabs>
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main">
@@ -323,12 +331,6 @@
     </section>
 
     <section :if={@live_action == :organization && @data} class="admin-stack">
-      <nav class="admin-tabs" aria-label={gettext("Карточка компании")}>
-        <.link :for={{tab, label} <- [{"profile", gettext("Основные данные")}, {"owners", gettext("Владельцы")}, {"branches", gettext("Локации")}, {"blocks", gettext("Модули")}, {"site", gettext("Сайт и запись")}]}
-          :if={tab != "branches" || @data.organization.mode != :master}
-          patch={organization_tab(@data.organization.id, tab, @params)}
-          aria-current={if tab == active_section(@data.tab), do: "page"}>{label}</.link>
-      </nav>
       <div :if={@data.tab in ["owners", "add_owner"]} class="admin-heading operator-section-heading">
         <h2>{gettext("Владельцы компании")}</h2>
         <.link id="add-owner" patch={organization_tab(@data.organization.id, "add_owner", @params)}

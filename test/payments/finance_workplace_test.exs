@@ -200,7 +200,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert has_element?(
              profile,
-             "main a[href='#{RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, branch.id)}']",
+             "header a[href='#{RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, branch.id)}']",
              "Назад к настройкам"
            )
 

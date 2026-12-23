@@ -99,18 +99,18 @@ body:has(.branch-quick-panel):not(:has(#work-nav-journal)) .work-startup-group:n
 .work-startup-title { width:min(8rem,30vw); height:var(--startup-header-height); flex:none; color:var(--startup-placeholder); }
 .work-startup-action { width:min(13.5rem,33vw); height:var(--startup-header-height); border-radius:8px; margin-inline-start:auto; flex:none; }
 body:has(.work-shell):not(:has(.admin-page-heading .admin-actions,.journal-topline .journal-topline-end)) .work-startup-action { display:none; }
-body:has(.journal-topline) .work-startup-heading { flex-wrap:wrap; }
+body:has(.journal-topline, .header-tabs) .work-startup-heading { flex-wrap:wrap; }
 body:has(.journal-topline) .work-startup-title { width:min(13.5rem,36vw); }
 body:has(.journal-topline) .work-startup-action { width:min(10.25rem,28vw); }
 body:has(.journal-topline):not(:has(.journal-topline-end > :not(.journal-header-icons))) .work-startup-action { display:none; }
-.work-startup-journal-modes,.work-startup-journal-controls,.work-startup-journal-tools { display:none; align-items:center; gap:5px; }
-body:has(.journal-topline .journal-modes) .work-startup-journal-modes { display:block; }
+.work-startup-tabs,.work-startup-journal-controls,.work-startup-journal-tools { display:none; align-items:center; gap:5px; }
+body:has(.header-tabs) .work-startup-tabs { display:flex; flex:0 0 100%; }
 body:has(.journal-topline :is(.journal-staff-picker,.journal-window-filters,.schedule-intervals)) .work-startup-journal-controls,
 body:has(.journal-topline) .work-startup-journal-tools { display:flex; }
-.work-startup-journal-modes,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
+.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
   height:var(--startup-header-height); width:var(--startup-header-height); border-radius:8px; flex:none;
 }
-.work-startup-journal-modes { width:min(9rem,25vw); }
+.work-startup-tabs i { height:var(--startup-header-height); width:min(7rem,30vw); border-radius:8px; }
 .work-startup-journal-controls > * { display:none; }
 body:has(.journal-topline .journal-staff-picker) .work-startup-journal-staff,
 body:has(.journal-topline .journal-window-filters) .work-startup-journal-filters,
@@ -122,12 +122,12 @@ body:has(.journal-topline .schedule-intervals) .work-startup-journal-intervals,
 }
 .work-startup-brand,.work-startup-row :is(i,b),.work-startup-account :is(i,b),
 .work-startup-context :is(i,b),.work-startup-calendar :is(i,b),.work-startup-shortcut :is(i,b),
-.work-startup-toggle,.work-startup-action,.work-startup-journal-modes,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
+.work-startup-toggle,.work-startup-action,.work-startup-tabs i,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
   background:var(--startup-placeholder);
 }
 .work-startup-brand,.work-startup-context,.work-startup-row,.work-startup-calendar-header,
 .work-startup-calendar-days,.work-startup-shortcut,.work-startup-account,
-.work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-journal-modes,.work-startup-journal-controls,.work-startup-journal-tools {
+.work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-tabs,.work-startup-journal-controls,.work-startup-journal-tools {
   animation:work-first-frame-pulse 1.8s ease-in-out infinite;
 }
 @keyframes work-first-frame-pulse { 50% { opacity:.5; } }

@@ -2,9 +2,6 @@
 .staff-profile { max-width:1100px; width:100%; margin:0 auto; }
 .staff-profile-header { display:flex; align-items:center; gap:1.2rem; margin:1.3rem 0 1.5rem; }
 .staff-profile-header p { margin:.25rem 0 0; color:var(--muted); }
-.staff-profile-tabs { display:flex; flex-wrap:wrap; gap:.4rem 1.25rem; border-bottom:1px solid var(--border); margin-bottom:1.25rem; }
-.staff-profile-tabs a { display:inline-flex; min-height:2.75rem; align-items:center; border-bottom:2px solid transparent; color:var(--muted); text-decoration:none; }
-.staff-profile-tabs a[aria-current] { border-color:var(--primary); color:var(--ink); font-weight:650; }
 .staff-profile-card { padding:1.5rem; }
 .staff-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; margin-bottom:1.25rem; }
 .staff-section-heading h2 { margin:0; }

@@ -233,7 +233,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert has_element?(report, "#report-visit-details tbody tr", "№#{completed}")
     assert has_element?(report, "#report-visit-details tbody tr", "№#{cancelled}")
     refute has_element?(report, "#report-trend")
-    render_click(element(report, "#analytics-detail a", "Вернуться к показателям"))
+    render_click(element(report, "header a", "Вернуться к показателям"))
     assert_patch(report, branch_path)
     assert has_element?(report, "#report-trend")
 
@@ -366,7 +366,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     assert has_element?(
              analytics,
-             ~s(main .admin-tabs a[href="#{ReportsLive.path(org, :staff_analytics, branch, subset)}"]),
+             ~s(header .header-tabs a[href="#{ReportsLive.path(org, :staff_analytics, branch, subset)}"]),
              "Сотрудники"
            )
 

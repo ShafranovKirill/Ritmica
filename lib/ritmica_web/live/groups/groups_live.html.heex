@@ -25,7 +25,11 @@
           pro_schedule?(@data.org) -> gettext("Серии групповых занятий")
           true -> gettext("Групповые занятия")
         end}
-      />
+      >
+        <:navigation :if={!pro_schedule?(@data.org)}>
+          <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={:groups} />
+        </:navigation>
+      </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
@@ -40,8 +44,6 @@
           </SaladUI.Button.button>
         </div>
 
-        <RitmicaWeb.ServiceNavigation.tabs :if={@data && @data.page == :list && !pro_schedule?(@data.org)}
-          org={@data.org} branch={@data.branch} current={:groups} />
         <RitmicaWeb.AdminFields.create_dialog
           :if={@data && @data.page == :list && !group_series &&
             (if(@params["schedule"] == "edit", do: can_schedule?(@data.org, @data.kind), else: can_create_schedule?(@data.org, @data.kind))) &&
@@ -101,30 +103,6 @@
           session={@data.page == :session}
           focus={focus_after_close(@data, @params)}
         >
-          <nav
-            :if={@data.page not in [:list, :session]}
-            class="admin-tabs"
-            aria-label={gettext("Занятия")}
-          >
-            <.link
-              navigate={journal_path(@data, @params)}
-              data-group-close={
-                @data.page == :session && (@params["from"] == "journal" || !manager?(@data.org)) &&
-                  "true"
-              }
-            >
-              {gettext("Расписание")}
-            </.link>
-            <.link
-              :if={manager?(@data.org)}
-              patch={schedule_path(@data, %{"day" => @data.day})}
-              aria-current={if @data.page == :list, do: "page"}
-              data-group-close={@data.page == :create && "true"}
-            >
-              {if @data.kind == :personal, do: gettext("Персональные занятия"), else: gettext("Групповые занятия")}
-            </.link>
-          </nav>
-
           <RitmicaWeb.WorkplaceControls.toast :if={@notice && !group_series} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
 
 
@@ -132,6 +110,14 @@
             sidebar={false} :if={@data.page in [:session, :create]} heading_id="group-title"
             title={if @data.page == :create, do: gettext("Создать занятие"), else: @data.details.service}
           >
+            <:navigation :if={@data.page == :create}>
+              <RitmicaWeb.AdminFields.header_tabs id="group-create-tabs" label={gettext("Занятия")}>
+                <.link navigate={journal_path(@data, @params)}>{gettext("Расписание")}</.link>
+                <.link :if={manager?(@data.org)} patch={schedule_path(@data, %{"day" => @data.day})} data-group-close="true">
+                  {if @data.kind == :personal, do: gettext("Персональные занятия"), else: gettext("Групповые занятия")}
+                </.link>
+              </RitmicaWeb.AdminFields.header_tabs>
+            </:navigation>
             <:action :if={@data.page == :session}>
               <.link
                 navigate={session_return(@data, @params)}

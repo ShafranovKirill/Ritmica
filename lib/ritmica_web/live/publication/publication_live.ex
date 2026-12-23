@@ -204,14 +204,6 @@ defmodule RitmicaWeb.PublicationLive do
   defp edit("change-create-form", %{"form" => params}, socket),
     do: assign(socket, creation: params, creation_error: nil)
 
-  defp edit("editor-section", %{"section" => section}, socket) do
-    %{data: data, live_action: role} = socket.assigns
-
-    if Enum.any?(editor_tabs(data), &(elem(&1, 0) == section)),
-      do: push_patch(socket, to: editor_path(role, data, section)),
-      else: socket
-  end
-
   defp edit("move-booking-step", %{"step" => step} = params, socket) do
     update(socket, :values, fn values ->
       with %{"order" => order, "format" => format} <- values["individual"],

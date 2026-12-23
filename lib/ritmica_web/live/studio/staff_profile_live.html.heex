@@ -2,11 +2,16 @@
   <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network} />
   <div class="work-workspace">
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
-      <:action><.link navigate={back_path(assigns)} replace class="work-button work-outline">← {gettext("Назад")}</.link></:action>
+      <:action><RitmicaWeb.AdminFields.back_link navigate={back_path(assigns)} replace label={gettext("Назад")} /></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
         <SaladUI.Button.button id="staff-more" type="button" class="work-button work-outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</SaladUI.Button.button>
         <div popover id="staff-actions"><SaladUI.Button.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} class="work-button work-danger">{gettext("Уволить")}</SaladUI.Button.button></div>
       </:action>
+      <:navigation>
+        <RitmicaWeb.AdminFields.header_tabs id="staff-profile-tabs" class="staff-profile-tabs" label={gettext("Разделы сотрудника")}>
+          <.link :for={{key, label} <- @tabs} patch={path(assigns, key)} aria-current={if @tab == key, do: "page"}>{label}</.link>
+        </RitmicaWeb.AdminFields.header_tabs>
+      </:navigation>
     </RitmicaWeb.AdminFields.page_header>
     <RitmicaWeb.AdminFields.create_dialog :if={@profile && @edit} id="staff-edit-dialog" trigger="staff-edit" title={gettext("Изменить сотрудника")} close_path={path(assigns,@tab)}>
       <.live_component module={RitmicaWeb.StudioLive.StaffEditor} id="staff-card-editor" form_id={if @profile.person, do: "editor-performer-#{@profile.person.id}", else: "editor-access-#{elem(@target,1)}"} context={@edit.context} data={@edit.data} person={@profile.person} member={@edit.member} name={@profile.name} pending={@edit.pending}/>
@@ -42,9 +47,6 @@
             <p :if={@profile.dismissed_at}>{gettext("Уволен")} {Calendar.strftime(@profile.dismissed_at, "%d.%m.%Y")}</p>
           </div>
         </header>
-        <nav class="staff-profile-tabs" aria-label={gettext("Разделы сотрудника")}>
-          <.link :for={{key, label} <- @tabs} patch={path(assigns, key)} aria-current={if @tab == key, do: "page"}>{label}</.link>
-        </nav>
         <SaladUI.Card.card :if={@tab == "info"} class="staff-profile-card work-card">
           <header class="staff-section-heading">
             <h2>{gettext("Информация")}</h2>

@@ -16,8 +16,14 @@
           </.link>
         </:action>
         <:action :if={@data[:journal_return]}>
-          <.link navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в расписание")}</.link>
+          <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в расписание")} />
         </:action>
+        <:action :if={@data.section == :audit}>
+          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
+        </:action>
+        <:navigation :if={@data.section == :audit}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:audit} />
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main admin-stack">
@@ -28,7 +34,6 @@
     </div>
     <div :if={@data} class="admin-stack">
       <% %{org: org, branch: branch, section: section} = @data %>
-      <RitmicaWeb.BranchSettingsNavigation.tabs :if={section == :audit} org={org} branch_id={branch.id} current={:audit} />
       <section
         :if={section == :clients && !@data[:exchange_kind] && !@data[:back] && !@data[:standalone]}
         class="admin-stack"

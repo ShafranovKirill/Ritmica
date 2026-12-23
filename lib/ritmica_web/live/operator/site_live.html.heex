@@ -4,8 +4,19 @@
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
-          <.link navigate={PublicationNavigation.path(@data.org, @data.branch && @data.branch.id, %{form: @data.page && @data.page.id})} class="work-button work-outline">{gettext("Вернуться к оформлению")}</.link>
+          <RitmicaWeb.AdminFields.back_link navigate={PublicationNavigation.path(@data.org, @data.branch && @data.branch.id, %{form: @data.page && @data.page.id})} label={gettext("Вернуться к оформлению")} />
         </:action>
+        <:navigation :if={@data.forms != []}>
+          <RitmicaWeb.AdminFields.header_tabs id="publication-form-tabs" label={gettext("Формы записи")}>
+            <.link
+              :for={form <- @data.forms}
+              patch={PublicationNavigation.release_path(@data.org, @data.branch && @data.branch.id, form.id)}
+              aria-current={if @data.page && @data.page.id == form.id, do: "page"}
+            >
+              {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>
+            </.link>
+          </RitmicaWeb.AdminFields.header_tabs>
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
   <main class="work-main admin-main">
@@ -15,16 +26,6 @@
     </p>
 
     <section :if={@data} class="admin-stack">
-      <nav :if={@data.forms != []} class="admin-tabs" aria-label={gettext("Формы записи")}>
-        <.link
-          :for={form <- @data.forms}
-          patch={PublicationNavigation.release_path(@data.org, @data.branch && @data.branch.id, form.id)}
-          aria-current={if @data.page && @data.page.id == form.id, do: "page"}
-        >
-          {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>
-        </.link>
-      </nav>
-
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h2>{gettext("Публикация формы")}</h2>
         <div :if={@data.published} class="admin-actions">

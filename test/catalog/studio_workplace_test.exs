@@ -1466,7 +1466,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, directory, _} =
              history
-             |> element("main a", "Назад к настройкам")
+             |> element("header a", "Назад к настройкам")
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1501,7 +1501,7 @@ defmodule Ritmica.StudioWorkplaceTest do
              |> render_click()
              |> follow_redirect(owner_conn)
 
-    back_link = ~s(main a[href="#{root}#{query}"])
+    back_link = ~s(header a[href="#{root}#{query}"])
 
     assert {:ok, returned, _} =
              rules

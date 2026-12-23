@@ -710,7 +710,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              |> render_click()
              |> follow_redirect(page)
 
-    assert has_element?(rules, "main a", "Back to settings")
+    assert has_element?(rules, "header .work-back-link", "Back to settings")
     assert has_element?(rules, "h1", "Location settings")
 
     russian = post(recycle(page), "/panel/language", %{"locale" => "ru", "return_to" => path})
@@ -824,7 +824,12 @@ defmodule Ritmica.WorkplaceAccessTest do
 
       if path == journal do
         refute has_element?(view, ".journal-add-person")
-        assert has_element?(view, ".journal-modes a[aria-current=page]", "Записи")
+
+        assert has_element?(
+                 view,
+                 "header .journal-modes.header-tabs a[aria-current=page]",
+                 "Записи"
+               )
       else
         refute has_element?(view, ".journal-topline")
       end
@@ -991,11 +996,15 @@ defmodule Ritmica.WorkplaceAccessTest do
     end
 
     availability = booking <> "/availability"
-    assert has_element?(returned, "main a[href^='#{availability}'][href*='branch=#{branch}']")
+
+    assert has_element?(
+             returned,
+             "header .booking-tabs a[href^='#{availability}'][href*='branch=#{branch}']"
+           )
 
     {:ok, rules, _} =
       returned
-      |> element("main a[href^='#{availability}']")
+      |> element("header .booking-tabs a[href^='#{availability}']")
       |> render_click()
       |> follow_redirect(conn)
 

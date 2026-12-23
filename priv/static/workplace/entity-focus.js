@@ -28,7 +28,9 @@ export function installEntityFocus() {
     const link = event.target.closest("a[data-phx-link]");
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || !location.pathname.startsWith("/panel/companies/")) return;
     const next = key(new URL(link.href));
-    if (next === current || link.closest("#staff-profile-screen .admin-page-heading, .work-visit-tabs") || link.matches("[data-group-close],[data-close-visit],.schedule-drawer-back")) return;
+    // Section switches and return links are not entry points into a record.
+    if (next === current || link.closest("#workplace-sidebar, .header-tabs, .work-visit-tabs") ||
+        link.matches("[data-group-close],[data-close-visit],.schedule-drawer-back,.work-back-link")) return;
     const entry = {source: current, next, id: link.id, x: scrollX, y: scrollY,
       offsets: positions(link).map(node => [node.scrollLeft, node.scrollTop])};
     try {

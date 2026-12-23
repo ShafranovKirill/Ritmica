@@ -52,7 +52,7 @@ defmodule Ritmica.SpaceEditorTest do
     refute has_element?(profile, "#add-space")
     assert has_element?(profile, "#branch-settings-tabs a[href='#{target}']")
     {:ok, view, _} = live(conn, target)
-    assert has_element?(view, "#branch-settings-tabs a[aria-current=page]", "Пространства")
+    assert has_element?(view, "header #branch-settings-tabs a[aria-current=page]", "Пространства")
     refute has_element?(view, "#editor-branch-#{s.branch.id}")
     [room] = keys(view)
     render_click(element(view, "#actions-#{room} [phx-click=archive]"))

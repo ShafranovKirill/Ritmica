@@ -9,6 +9,7 @@
       network={true} section={:publication}
     />
     <div class="work-workspace">
+      <% section = @data && tab(@data, @tab, @live_action) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: Enum.join([gettext("Страница записи"), @data.page.name, if(@data.branch && (@data.page.content["branch_ids"] == [@data.branch.id] || length(@data.branches) == 1), do: @data.branch.name, else: gettext("Общая форма"))], " · "), else: gettext("Онлайн-запись")}>
         <:action>
           <SaladUI.Badge.badge variant="secondary" :if={@data.page} class="admin-tag">{gettext("Черновик")} {@data.page.revision}</SaladUI.Badge.badge>
@@ -16,13 +17,23 @@
             {gettext("Версия")} {@data.published.number} {gettext("опубликована")}
           </SaladUI.Badge.badge>
         </:action>
+        <:navigation :if={@data.editor && @data.page}>
+          <RitmicaWeb.AdminFields.header_tabs id="publication-section-tabs" class="publication-section-tabs" label={gettext("Настройки онлайн-записи")}>
+            <.link
+              :for={{key, title} <- editor_tabs(@data)}
+              patch={editor_path(@live_action, @data, key)}
+              aria-current={if key == section, do: "page"}
+            >
+              {title}
+            </.link>
+          </RitmicaWeb.AdminFields.header_tabs>
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={@data} class="admin-stack">
-          <% section = tab(@data, @tab, @live_action)
-             adjacent_preview = @data.editor && @data.page && section in ~w(page scenario layout fields login theme) %>
+          <% adjacent_preview = @data.editor && @data.page && section in ~w(page scenario layout fields login theme) %>
           <div :if={@data.editor && @data.published && section == "page"} class="admin-actions" data-copy-group>
             <SaladUI.Input.input id="published-page-url" readonly value={@data.published.url} aria-label={gettext("Адрес опубликованной страницы")} />
             <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="published-page-url">{gettext("Скопировать")}</SaladUI.Button.button>
@@ -99,26 +110,6 @@
               </form>
             </RitmicaWeb.Disclosure.section>
           </SaladUI.Card.card>
-          <nav
-            :if={@data.editor && @data.page}
-            class="admin-tabs publication-section-tabs"
-            aria-label={gettext("Настройки онлайн-записи")}
-          >
-            <.link
-              :for={{key, title} <- editor_tabs(@data)}
-              patch={editor_path(@live_action, @data, key)}
-              aria-current={if key == section, do: "page"}
-            >
-              {title}
-            </.link>
-          </nav>
-
-          <form :if={@data.editor && @data.page} id="publication-section-picker" class="publication-section-picker" phx-change="editor-section">
-            <RitmicaWeb.SelectField.select id="publication-live-section" name="section" label={gettext("Раздел настроек")}>
-                <:option :for={{key, title} <- editor_tabs(@data)} value={key} selected={key == section} label={title} />
-              </RitmicaWeb.SelectField.select>
-          </form>
-
           <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench" data-branch={@data.workspace_branch && @data.workspace_branch.id}>
             <p hidden tabindex="-1" role="alert" data-discard-warning>{gettext("Перед переходом сохраните черновик или отмените изменения.")}</p>
             <SaladUI.Button.button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
@@ -148,6 +139,8 @@
             </div>
             <p :if={@data.preview && @data.preview.offerings == []} role="status">{gettext("Сейчас нет услуг для онлайн-записи. Проверьте каталог и доступ сотрудников.")}</p>
             <div id={"page-cover-#{@data.form_id}"} phx-hook="PageCover" data-form={@data.form_id} class="admin-stack">
+              <h3>{gettext("Фоновое изображение")}</h3>
+              <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")}</p>
               <RitmicaWeb.PhotoUpload.crop_dialog id="page-cover" cover />
               <% cover = @values["media"]["cover"] %>
               <p :if={cover && @values["media"]["background"]} class="work-hint">{gettext("Оставьте одно изображение для страницы записи. Оба снимка можно сравнить в разделе «Оформление».")}</p>

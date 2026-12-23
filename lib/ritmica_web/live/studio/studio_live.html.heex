@@ -1,7 +1,11 @@
 <div class="admin-screen" id="studio-screen" phx-hook="AdminForms">
   <% network = network?(@live_action)
      booking_origin = (@live_action == :online_availability && @params["via"] != "settings") ||
-        (@live_action == :network_payments && @params["via"] == "booking") %>
+        (@live_action == :network_payments && @params["via"] == "booking") ||
+        (@params["via"] == "booking" && @data && @data.workspace_branch &&
+         RitmicaWeb.PublicationNavigation.enabled?(@data.org) &&
+         (@live_action in [:network_team, :network_profile] ||
+          (@live_action == :settings && @data.section in ["branches", "services", "languages"]))) %>
   <RitmicaWeb.LocationBookingLive.leave_dialog :if={booking_origin} />
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
@@ -20,6 +24,15 @@
       day={@data && @data[:day]}
     />
     <div class="work-workspace">
+      <% current = cond do
+        !@data -> nil
+        @live_action == :settings -> @data.section
+        @live_action == :network_payments && (@params["via"] in ["booking", "settings"] || :payments not in @data.org.enabled_blocks) -> :cancellation
+        true -> @live_action
+      end %>
+      <% settings = !booking_origin && (@live_action in [:network_profile, :network_team, :network_roles,
+           :network_branches, :network_payments, :online_availability] || current in ["branches", "spaces", "languages"]) %>
+      <% branch_id = @data && @data.workspace_branch && @data.workspace_branch.id %>
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={case @live_action do
           :network_promotions -> gettext("Акции")
@@ -33,14 +46,30 @@
           :channel_app -> gettext("Приложение")
           :network_profile -> gettext("Профиль компании")
           :online_availability -> if booking_origin, do: gettext("Онлайн-запись"), else: gettext("Доступное время для онлайн-записи")
-          :network_payments -> gettext("Правила оплаты")
+          :network_payments -> if booking_origin, do: gettext("Правила отмены"), else: gettext("Правила оплаты")
           _ -> title(@data.section)
         end}
       >
+        <:action :if={@params["via"] == "booking" && branch_id && !booking_origin && RitmicaWeb.PublicationNavigation.enabled?(@data.org)}>
+          <RitmicaWeb.AdminFields.back_link navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id, branch_id)} label={gettext("Вернуться в онлайн-запись")} />
+        </:action>
+        <:action :if={settings}>
+          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={branch_id} />
+        </:action>
         <:action :for={{label, key} <- create_actions(@data)}>
           <.link id={key <> "-trigger"} class="work-button work-primary"
             aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
         </:action>
+        <:navigation :if={booking_origin && branch_id && RitmicaWeb.PublicationNavigation.enabled?(@data.org)}>
+          <RitmicaWeb.BranchSettingsNavigation.booking_tabs
+            org={@data.org} branch_id={branch_id} current={current} />
+        </:navigation>
+        <:navigation :if={settings}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={branch_id} current={current} />
+        </:navigation>
+        <:navigation :if={!booking_origin && !network && @data.branch && @data.section in ["services", "categories"]}>
+          <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={@data.section} />
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
@@ -62,21 +91,9 @@
           <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
             <p>{gettext("В разработке")}</p>
           </SaladUI.Card.card>
-          <.link :if={@params["via"] == "booking" && @data.workspace_branch && !booking_origin && RitmicaWeb.PublicationNavigation.enabled?(@data.org)}
-            class="work-inline-link work-back-link" navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id,@data.workspace_branch.id)}>{gettext("Вернуться в онлайн-запись")}</.link>
-          <nav :if={booking_origin && @live_action == :online_availability && @data.workspace_branch && RitmicaWeb.PublicationNavigation.enabled?(@data.org)} class="admin-tabs" aria-label={gettext("Онлайн-запись")}>
-            <.link navigate={RitmicaWeb.PublicationNavigation.path(@data.org.id,@data.workspace_branch.id)}>{gettext("Страница")}</.link>
-            <.link navigate={@current_path} aria-current="page">{gettext("Правила записи")}</.link>
-          </nav>
-          <.link :if={booking_origin && @live_action == :online_availability && @data.workspace_branch} class="work-inline-link" navigate={RitmicaWeb.NetworkWorkspace.path(@data.org.id,:payments,@data.workspace_branch.id,%{"via"=>"booking"})}>{gettext("Правила отмены")}</.link>
-          <RitmicaWeb.BranchSettingsNavigation.tabs
-            :if={!(@live_action == :online_availability && booking_origin) && @live_action in [:network_profile,:network_team,:network_roles,:network_branches,:network_payments,:online_availability] || (@live_action == :settings && @data.section in ["branches", "spaces", "languages"])}
-            org={@data.org} branch_id={@data.workspace_branch && @data.workspace_branch.id} booking_origin={booking_origin}
-            current={cond do
-              @live_action == :settings -> @data.section
-              @live_action == :network_payments && (@params["via"] in ["booking", "settings"] || :payments not in @data.org.enabled_blocks) -> :cancellation
-              true -> @live_action
-            end} />
+          <p :if={booking_origin && current in ["services", "branches", :network_team, :network_profile]} class="work-hint">
+            {gettext("Изменения цен, контактов и доступа в общих карточках могут повлиять на запись в нескольких локациях.")}
+          </p>
           <SaladUI.Card.card :if={@data.section == "languages"}
             id="booking-languages" class="work-card admin-card admin-stack">
             <h2>{gettext("Языки онлайн-записи")}</h2>
@@ -120,8 +137,6 @@
             context={editor_context(assigns)}
           />
           <TeamSection.roles :if={@live_action == :network_roles} data={@data} params={@params} context={editor_context(assigns)} />
-          <RitmicaWeb.ServiceNavigation.tabs :if={!network && @data.branch && @data.section in ["services", "categories"]}
-            org={@data.org} branch={@data.branch} current={@data.section} />
           <CatalogSection.promotions :if={@data.section in ["promotions","loyalty/promotions"]} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.categories :if={@data.section in ["services/categories", "categories"]} data={@data} params={@params} context={editor_context(assigns)} />
           <CatalogSection.section

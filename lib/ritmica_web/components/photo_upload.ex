@@ -74,10 +74,6 @@ defmodule RitmicaWeb.PhotoUpload do
 
   def crop_dialog(assigns) do
     ~H"""
-    <%= if @cover do %>
-      <h3>{gettext("Фоновое изображение")}</h3>
-      <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")}</p>
-    <% end %>
       <RitmicaWeb.WorkplaceControls.dialog
         id={@id <> "-crop"}
         class="work-card work-confirm staff-photo-crop"

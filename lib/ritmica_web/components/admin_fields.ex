@@ -18,6 +18,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:heading_id, :string, default: nil)
   slot(:action)
   slot(:title_content)
+  slot(:navigation)
 
   def page_header(assigns) do
     ~H"""
@@ -29,7 +30,36 @@ defmodule RitmicaWeb.AdminFields do
         <span id="branch-panel-header"></span>
       </div>
       <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
+      {render_slot(@navigation)}
     </header>
+    """
+  end
+
+  attr(:navigate, :string, default: nil)
+  attr(:patch, :string, default: nil)
+  attr(:replace, :boolean, default: false)
+  attr(:label, :string, required: true)
+
+  def back_link(assigns) do
+    ~H"""
+    <.link navigate={@navigate} patch={@patch} replace={@replace} class="work-inline-link work-back-link" aria-label={@label}>
+      <span aria-hidden="true">←</span>
+      <span class="work-back-full">{@label}</span>
+      <span class="work-back-short" aria-hidden="true">{gettext("Назад")}</span>
+    </.link>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:class, :string, default: nil)
+  slot(:inner_block, required: true)
+
+  def header_tabs(assigns) do
+    ~H"""
+    <nav id={@id} class={["admin-tabs", "header-tabs", @class]} aria-label={@label} phx-hook="HeaderTabs">
+      {render_slot(@inner_block)}
+    </nav>
     """
   end
 

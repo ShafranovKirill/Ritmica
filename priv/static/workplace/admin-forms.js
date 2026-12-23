@@ -14,6 +14,34 @@ function checkBrandLength(field) {
   }
 }
 
+export const headerTabs = {
+  mounted() {
+    this.header = this.el.closest("header");
+    this.workspace = this.header.parentElement;
+    this.resize = new ResizeObserver(() => this.updated());
+    this.resize.observe(this.header);
+    this.updated();
+  },
+
+  updated() {
+    this.workspace.style.setProperty("--page-header-height", this.header.offsetHeight + "px");
+    const current = this.el.querySelector("[aria-current=page]");
+    if (!current || (this.current === current.href && this.width === this.el.clientWidth)) return;
+    this.current = current.href;
+    this.width = this.el.clientWidth;
+    const tab = current.getBoundingClientRect();
+    const nav = this.el.getBoundingClientRect();
+    if (tab.left < nav.left || tab.right > nav.right) {
+      this.el.scrollLeft += tab.left - nav.left - (nav.width - tab.width) / 2;
+    }
+  },
+
+  destroyed() {
+    this.resize.disconnect();
+    this.workspace.style.removeProperty("--page-header-height");
+  }
+};
+
 export const adminForms = {
   mounted() {
     this.onInput = (event) => {

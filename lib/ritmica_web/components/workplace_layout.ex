@@ -125,7 +125,6 @@ defmodule RitmicaWeb.WorkplaceLayout do
         </aside>
         <div class="work-startup-heading">
           <span class="work-startup-toggle"></span>
-          <span class="work-startup-journal-modes"></span>
           <svg class="work-startup-title" viewBox="0 0 120 34" preserveAspectRatio="none" focusable="false">
             <rect width="120" height="34" rx="8" fill="currentColor" />
           </svg>
@@ -136,6 +135,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
           </span>
           <span class="work-startup-action"></span>
           <span class="work-startup-journal-tools"><i></i><i></i><i></i></span>
+          <span class="work-startup-tabs"><i></i><i></i></span>
         </div>
       </div>
       <div class="work-startup-error" role="alert">

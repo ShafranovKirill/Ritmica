@@ -525,17 +525,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
 
   defp compact_plan?(data), do: data.pro? && data.mode == :plan
 
-  defp mode_switch(assigns) do
-    ~H"""
-    <div class="schedule-switch schedule-mode" role="group" aria-label={gettext("План и факт")}>
-      <.link patch={mode_path(@data, :plan)} aria-current={if @data.mode == :plan, do: "true"}
-        class={["work-button", @data.mode == :plan && "is-current"]}>{gettext("План")}</.link>
-      <.link patch={mode_path(@data, :actual)} aria-current={if @data.mode == :actual, do: "true"}
-        class={["work-button", @data.mode == :actual && "is-current"]}>{gettext("Факт")}</.link>
-    </div>
-    """
-  end
-
   defp period_switch(assigns) do
     ~H"""
     <div class="schedule-switch schedule-view" role="group" aria-label={gettext("Период")}>
@@ -582,14 +571,22 @@ defmodule RitmicaWeb.WorkScheduleLive do
           branches={if @data, do: @data.branches, else: []}
           section={:work_schedule} day={@data && @data.month} />
         <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header title={gettext("График работы")} />
+          <RitmicaWeb.AdminFields.page_header title={gettext("График работы")}>
+            <:action :if={@data && @data.journal_return}>
+              <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в журнал")} />
+            </:action>
+            <:navigation :if={@data && @data.pro?}>
+              <AdminFields.header_tabs id="schedule-mode" class="schedule-mode" label={gettext("План и факт")}>
+                <.link patch={mode_path(@data, :plan)} aria-current={if @data.mode == :plan, do: "page"}>{gettext("План")}</.link>
+                <.link patch={mode_path(@data, :actual)} aria-current={if @data.mode == :actual, do: "page"}>{gettext("Факт")}</.link>
+              </AdminFields.header_tabs>
+            </:navigation>
+          </RitmicaWeb.AdminFields.page_header>
 
           <main class="work-main work-schedule-main">
             <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
             <div :if={@data} class="schedule-content">
-              <.link :if={@data.journal_return} navigate={@data.journal_return} class="work-button work-outline">{gettext("Вернуться в журнал")}</.link>
               <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", @data.pro? && "schedule-controls-plan"]} phx-hook="ScheduleControls">
-                <.mode_switch :if={@data.pro?} data={@data} />
                 <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">
                   <% search_label = if @data.contact_search?, do: gettext("Имя, телефон или email"), else: gettext("Поиск по имени") %>
                   <AdminFields.field :if={@data.pro?} id="schedule-search" name="search" label={search_label}

@@ -113,13 +113,15 @@
                 branch={@branch}
                 query={params} />
             </:tools>
-            <JournalHeader.tabs pro_schedule={pro_schedule}
-              windows_mode={@windows_mode}
-              window_selection={@window_selection}
-              organization={@organization}
-              branch={@branch}
-              query={params}
-              view={@view} />
+            <:navigation>
+              <JournalHeader.tabs pro_schedule={pro_schedule}
+                windows_mode={@windows_mode}
+                window_selection={@window_selection}
+                organization={@organization}
+                branch={@branch}
+                query={params}
+                view={@view} />
+            </:navigation>
             <JournalHeader.navigation personal_scope={personal_scope}
               organization={@organization}
               branch={@branch}

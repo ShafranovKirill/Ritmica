@@ -10,7 +10,7 @@ import {serviceEditor} from "./workplace/service-editor.js";
 import {dashboardOrder} from "./workplace/dashboard-order.js";
 import {categoryOrder, spaceOrder} from "./workplace/category-order.js";
 import {pageCover, publicationForms, publicationWorkbench} from "./workplace/publication.js";
-import {adminForms} from "./workplace/admin-forms.js";
+import {adminForms, headerTabs} from "./workplace/admin-forms.js";
 import {sortableOrder} from "./workplace/sortable-order.js";
 import {bookingEditor} from "./workplace/booking-editor.js";
 import {customerPickerResults} from "./workplace/customer-picker.js";
@@ -387,6 +387,7 @@ if (csrf) {
       AdminForms: adminForms,
       PublicationForms: publicationForms,
       PageCover: pageCover,
+      HeaderTabs: headerTabs,
       PublicationWorkbench: publicationWorkbench,
       JournalCalendar: journalCalendar,
       DashboardOrder: dashboardOrder,

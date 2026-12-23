@@ -9,10 +9,15 @@
     />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Касса и платежи")}>
+        <:action>
+          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
+        </:action>
+        <:navigation>
+          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:stores} />
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack finance-main">
-        <RitmicaWeb.BranchSettingsNavigation.tabs :if={@data} org={@data.org} branch_id={@data.branch && @data.branch.id} current={:stores} />
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">

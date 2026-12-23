@@ -34,7 +34,7 @@ defmodule Ritmica.OperatorBusinessProfileTest do
       assert_patch(editor)
       assert has_element?(editor, "#organization-profile dd", "office@example.test")
       refute has_element?(editor, "#operator-business-profile")
-      assert has_element?(editor, ".admin-tabs [aria-current=page]", "Основные данные")
+      assert has_element?(editor, "header .header-tabs [aria-current=page]", "Основные данные")
       refute has_element?(editor, "h2", "Дальнейшая настройка")
       refute has_element?(editor, "h2", "Режим работы")
 

@@ -405,7 +405,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert has_element?(view, "#work-sidebar-nav a[href*='/settings?']", "Настройки")
     {:ok, view, _} = live(conn, audit_end)
     refute has_element?(view, "#branch-settings-tabs")
-    assert has_element?(view, "main a", "Назад к настройкам")
+    assert has_element?(view, "header a", "Назад к настройкам")
     assert has_element?(view, "#audit-action [role=combobox]")
     render_click(element(view, "[id^=operation-audit-] a"))
     audit_detail = assert_patch(view)

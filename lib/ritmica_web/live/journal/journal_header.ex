@@ -8,6 +8,7 @@ defmodule RitmicaWeb.JournalHeader do
 
   slot(:actions, required: true)
   slot(:tools, required: true)
+  slot(:navigation)
   slot(:inner_block, required: true)
 
   def topline(assigns) do
@@ -22,6 +23,7 @@ defmodule RitmicaWeb.JournalHeader do
           {render_slot(@tools)}
         </div>
       </div>
+      {render_slot(@navigation)}
     </header>
     """
   end
@@ -36,46 +38,41 @@ defmodule RitmicaWeb.JournalHeader do
 
   def tabs(assigns) do
     ~H"""
-    <nav
+    <RitmicaWeb.AdminFields.header_tabs
       :if={RitmicaWeb.JournalPaths.windows_enabled?() && !@pro_schedule}
-      class="journal-modes"
-      aria-label={gettext("Режим расписания")}
+      id="journal-modes" class="journal-modes"
+      label={gettext("Режим расписания")}
     >
-      <SaladUI.ToggleGroup.toggle_group
-        class="schedule-segments"
-        value={if @windows_mode, do: "windows", else: "bookings"}
+      <.link
+        class="journal-mode"
+        aria-current={if !@windows_mode, do: "page"}
+        data-confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
+        patch={
+          journal_path(
+            @organization.id,
+            @branch.id,
+            @query
+            |> Map.put("view", @query["return_view"] || @view)
+            |> Map.drop(~w(mode return_view window_form))
+          )
+        }
       >
-        <.link
-          class="journal-mode"
-          aria-current={if !@windows_mode, do: "page"}
-          data-confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
-          patch={
-            journal_path(
-              @organization.id,
-              @branch.id,
-              @query
-              |> Map.put("view", @query["return_view"] || @view)
-              |> Map.drop(~w(mode return_view window_form))
-            )
-          }
-        >
-          {gettext("Записи")}
-        </.link>
-        <.link
-          class="journal-mode"
-          aria-current={if @windows_mode, do: "page"}
-          patch={
-            journal_path(
-              @organization.id,
-              @branch.id,
-              Map.merge(@query, %{"mode" => "windows", "return_view" => @query["return_view"] || @view})
-            )
-          }
-        >
-          {gettext("Окна")}
-        </.link>
-      </SaladUI.ToggleGroup.toggle_group>
-    </nav>
+        {gettext("Записи")}
+      </.link>
+      <.link
+        class="journal-mode"
+        aria-current={if @windows_mode, do: "page"}
+        patch={
+          journal_path(
+            @organization.id,
+            @branch.id,
+            Map.merge(@query, %{"mode" => "windows", "return_view" => @query["return_view"] || @view})
+          )
+        }
+      >
+        {gettext("Окна")}
+      </.link>
+    </RitmicaWeb.AdminFields.header_tabs>
     """
   end
 

@@ -3,7 +3,13 @@ defmodule RitmicaWeb.LocationBookingLive do
   use Phoenix.LiveView, log: false
   use Gettext, backend: Ritmica.Gettext
   alias Ritmica.{Organizations, Publication}
-  alias RitmicaWeb.{AdminFields, NetworkWorkspace, PublicationNavigation, StudioNavigation}
+
+  alias RitmicaWeb.{
+    AdminFields,
+    BranchSettingsNavigation,
+    PublicationNavigation,
+    StudioNavigation
+  }
 
   alias RitmicaWeb.BookingAppearance
   @colors ~w(icon_color button_color gradient_color)
@@ -35,6 +41,8 @@ defmodule RitmicaWeb.LocationBookingLive do
     socket =
       assign(socket,
         device: "phone",
+        preview_open: false,
+        editing_gradient: false,
         pending: nil,
         task: nil,
         frame: nil,
@@ -121,15 +129,16 @@ defmodule RitmicaWeb.LocationBookingLive do
     end
   end
 
-  def handle_event("visibility", _, %{assigns: %{page: %{status: :editor}} = a} = socket) do
-    apply_settings(
-      socket,
-      a,
-      "change",
-      %{"visible" => to_string(a.values["visible"] != "true")},
-      %{}
-    )
-  end
+  def handle_event(
+        "open-preview",
+        _,
+        %{assigns: %{page: %{status: :editor}, preview: token}} = socket
+      )
+      when is_binary(token),
+      do: {:noreply, assign(socket, preview_open: true)}
+
+  def handle_event("close-preview", _, socket),
+    do: {:noreply, assign(socket, preview_open: false)}
 
   def handle_event("device", %{"value" => device}, socket) when device in ~w(phone desktop),
     do: {:noreply, assign(socket, device: device)}
@@ -165,7 +174,11 @@ defmodule RitmicaWeb.LocationBookingLive do
         _ -> %{}
       end
 
-    {:noreply, socket |> update(:values, &Map.merge(&1, fields)) |> preview()}
+    {:noreply,
+     socket
+     |> assign(editing_gradient: action == "add")
+     |> update(:values, &Map.merge(&1, fields))
+     |> preview()}
   end
 
   def handle_event("save", %{}, socket),
@@ -242,7 +255,8 @@ defmodule RitmicaWeb.LocationBookingLive do
         _ -> values
       end
 
-    socket = assign(socket, values: values, notice: nil)
+    editing_gradient = a.editing_gradient || a.values["gradient_color"] != ""
+    socket = assign(socket, values: values, editing_gradient: editing_gradient, notice: nil)
 
     if event == "change" do
       case Publication.location_page(a.actor, a.org.id, a.branch.id) do
@@ -265,6 +279,7 @@ defmodule RitmicaWeb.LocationBookingLive do
              page: page,
              pending: nil,
              values: page.values,
+             editing_gradient: false,
              notice: gettext("Настройки сохранены.")
            )
            |> preview()
@@ -327,6 +342,20 @@ defmodule RitmicaWeb.LocationBookingLive do
         <div class="work-workspace">
           <AdminFields.page_header heading_id="publication-title" title={gettext("Онлайн-запись")}>
             <:action :if={@page && @page.status == :editor}>
+              <span :if={@values != @page.values} class="work-hint booking-unsaved" role="status">
+                {gettext("Есть несохранённые изменения")}
+              </span>
+              <SaladUI.Button.button
+                id="location-preview-trigger"
+                type="button"
+                variant="outline"
+                class="work-button work-outline"
+                aria-haspopup="dialog"
+                phx-click="open-preview"
+                disabled={!@preview || !!@task}
+              >
+                {gettext("Предпросмотр")}
+              </SaladUI.Button.button>
               <SaladUI.Button.button
                 type="submit"
                 form="publication-settings"
@@ -336,136 +365,27 @@ defmodule RitmicaWeb.LocationBookingLive do
                 {gettext("Сохранить")}
               </SaladUI.Button.button>
             </:action>
+            <:navigation :if={@page}>
+              <BranchSettingsNavigation.booking_tabs org={@org} branch_id={@branch.id} current={:publication} />
+            </:navigation>
           </AdminFields.page_header>
           <main class="work-main admin-main admin-stack">
-            <p :if={@page && @page.status == :editor && @values != @page.values} class="work-hint">
-              {gettext("Есть несохранённые изменения")}
-            </p>
             <p :if={@notice} role="status">{@notice}</p>
-            <div :if={@page} class="admin-stack">
-              <nav class="admin-tabs" aria-label={gettext("Онлайн-запись")}>
-                <.link navigate={PublicationNavigation.path(@org.id, @branch.id)} aria-current="page">
-                  {gettext("Страница")}
-                </.link>
-                <.link
-                  :if={@org.role == :owner}
-                  navigate={
-                    StudioNavigation.availability_path(@org.id, @branch.id, %{"via" => "booking"})
-                  }
-                >
-                  {gettext("Правила записи")}
-                </.link>
-              </nav>
-              <SaladUI.Card.card class="work-card admin-card admin-stack">
-                <div class="work-actions">
-                  <SaladUI.Button.button :if={@page.status == :editor} type="button" class="work-button work-outline"
-                    role="switch" id="location-visible" aria-label={gettext("Онлайн-запись")}
-                    aria-checked={@values["visible"]} phx-click="visibility">
-                    {gettext("Онлайн-запись")} · {if @values["visible"] == "true", do: gettext("Включена"), else: gettext("Выключена")}
-                  </SaladUI.Button.button>
-                  <span :if={@page.status != :editor || @values["visible"] != to_string(@page.visible)} role="status">{if @page.visible, do: gettext("Онлайн-запись включена"), else: gettext("Онлайн-запись выключена")}</span>
-                </div>
-                <p :if={@page[:empty]}>{gettext("Нет доступных услуг")}</p>
-                <p :if={@page.reason == :missing_path}>{gettext("Путь локации ещё не назначен.")}</p>
-                <p :if={@page.reason == :address_not_ready}>{gettext("Платформа ещё не подтвердила доступность поддомена.")}</p>
-                <p :if={@page.reason == :missing_address}>{gettext("Платформа ещё не назначила адрес локации.")}</p>
-                <p :if={@page.reason == :catalog_closed}>{gettext("Публичный каталог компании закрыт.")}</p>
-                <p :if={@page.reason == :unpublished}>{gettext("Страница по этому адресу ещё не опубликована.")}</p>
-                <div :if={@page.url} data-copy-group class="admin-stack">
-                  <SaladUI.Input.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
-                  <div class="work-actions">
-                    <a class="work-button work-outline" href={@page.url} target="_blank" rel="noopener">{gettext("Открыть")}</a>
-                    <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="publication-link">{gettext("Скопировать")}</SaladUI.Button.button>
-                    <span data-copy-feedback role="status"></span>
-                  </div>
-                </div>
-                <p :if={@page.status == :review}>
-                  {gettext(
-                    "Требуется сверить прежние настройки этой локации. Публикации сохранены без изменений."
-                  )}
-                </p>
-              </SaladUI.Card.card>
-              <div
-                :if={@page.status == :editor}
-                id={"location-workbench-#{@branch.id}"}
-                class="publication-workbench publication-with-preview"
-                phx-hook="PublicationWorkbench"
-                data-location-editor
+            <.access_card :if={@page} org={@org} page={@page} values={@values} branch={@branch} />
+            <div :if={@page && @page.status == :editor} class="booking-design">
+              <.cover_card org={@org} branch={@branch} values={@values} preview={@preview} uploads={@uploads} task={@task} />
+              <form
+                data-server-dirty={to_string(@values != @page.values || !!@task)}
+                id="publication-settings"
+                data-admin-editor
+                data-editor-key={"location-#{@org.id}-#{@branch.id}"}
+                phx-change="change"
+                phx-submit="save"
+                class="admin-stack"
               >
-                <SaladUI.Button.button
-                  type="button"
-                  class="work-button work-outline publication-mobile-switch"
-                  data-preview-switch
-                  aria-controls="publication-live-preview"
-                  aria-expanded="false"
-                >
-                  {gettext("Предпросмотр")}
-                </SaladUI.Button.button>
-                <div class="admin-stack publication-settings-pane" data-editor-pane>
-                  <SaladUI.Card.card class="work-card admin-card admin-stack">
-                    <h2>{gettext("Фоновое изображение")}</h2>
-                    <div
-                      id={"page-cover-#{@branch.id}"}
-                      phx-hook="PageCover"
-                      data-form={@branch.id}
-                      class="admin-stack"
-                    >
-                      <RitmicaWeb.PhotoUpload.crop_dialog id="page-cover" cover />
-                      <% cover = @values["cover"] %>
-                      <form phx-change="upload-media" id="page-cover-upload">
-                        <.live_file_input upload={@uploads.cover} hidden />
-                        <p :for={problem <- upload_errors(@uploads.cover)} role="alert">
-                          {BookingAppearance.error(problem)}
-                        </p>
-                      </form>
-                      <p data-gallery-error role="alert"></p>
-                      <RitmicaWeb.Loading.skeleton
-                        :if={@task}
-                        type={:cards}
-                        visible_label
-                        label={gettext("Обработка фотографии…")}
-                      />
-                      <div class="admin-actions">
-                        <SaladUI.Button.button
-                          type="button"
-                          class="work-button work-outline"
-                          data-cover-new
-                          disabled={!!@task}
-                        >
-                          {if cover, do: gettext("Заменить"), else: gettext("Загрузить обложку")}
-                        </SaladUI.Button.button>
-                        <SaladUI.Button.button
-                          :if={cover}
-                          type="button"
-                          class="work-button work-outline"
-                          data-cover-original={"/panel/companies/#{@org.id}/booking-media/location-#{@preview}/#{cover}/original"}
-                          disabled={!!@task}
-                        >
-                          {gettext("Изменить кадр")}
-                        </SaladUI.Button.button>
-                        <SaladUI.Button.button
-                          :if={cover}
-                          type="button"
-                          class="work-button work-outline"
-                          phx-click="remove-media"
-                          phx-value-kind="cover"
-                          disabled={!!@task}
-                        >
-                          {gettext("Убрать")}
-                        </SaladUI.Button.button>
-                      </div>
-                    </div>
-                    <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")}</p>
-                  </SaladUI.Card.card>
-                  <form
-                    data-server-dirty={to_string(@values != @page.values || !!@task)}
-                    id="publication-settings"
-                    data-admin-editor
-                    data-editor-key={"location-#{@org.id}-#{@branch.id}"}
-                    phx-change="change"
-                    phx-submit="save"
-                    class="admin-stack"
-                  >
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h2>{gettext("Заголовки разделов")}</h2>
+                  <div class="booking-headings">
                     <AdminFields.field
                       :for={{key, options} <- headings(@org)}
                       type="select"
@@ -474,168 +394,247 @@ defmodule RitmicaWeb.LocationBookingLive do
                       value={@values[key]}
                       options={Enum.map(options, &{&1, &1})}
                     />
-                    <SaladUI.Card.card class="work-card admin-card admin-stack">
-                      <h2>{gettext("Цвета")}</h2>
-                      <div
-                        :for={
-                          {key, label} <- [
-                            {"icon_color", gettext("Цвет иконок")},
-                            {"button_color", gettext("Цвет кнопок")},
-                            {"gradient_color", gettext("Второй цвет")}
-                          ]
-                        }
-                        :if={key != "gradient_color" || @values[key] != ""}
-                        class="admin-form-grid"
-                      >
-                        <AdminFields.field
-                          type="color"
-                          name={"sample_#{key}"}
-                          label={label}
-                          value={
-                            if @values[key] in [nil, ""] || @errors[key],
-                              do: "#292929",
-                              else: @values[key]
-                          }
-                        />
-                        <AdminFields.field
-                          name={"settings[#{key}]"}
-                          label="HEX"
-                          value={@values[key]}
-                          placeholder="#292929"
-                          error={@errors[key]}
-                        />
-                      </div>
-                      <div class="admin-actions">
-                        <SaladUI.Button.button
-                          type="button"
-                          class="work-button work-outline"
-                          phx-click="page-colors"
-                          value={if @values["gradient_color"] == "", do: "add", else: "remove"}
-                        >
-                          {if @values["gradient_color"] == "",
-                            do: gettext("Добавить второй цвет"),
-                            else: gettext("Убрать второй цвет")}
-                        </SaladUI.Button.button>
-                        <SaladUI.Button.button
-                          type="button"
-                          class="work-button work-outline"
-                          phx-click="page-colors"
-                          value="reset"
-                        >
-                          {gettext("Сбросить цвета")}
-                        </SaladUI.Button.button>
-                      </div>
-                    </SaladUI.Card.card>
-                  </form>
-                  <SaladUI.Card.card
-                    :if={@org.role == :owner}
-                    class="work-card admin-card admin-stack"
-                  >
-                    <p>
-                      {gettext("Язык страницы")} · {cond do
-                        @org.booking_english == true -> "Русский / English"
-                        @org.booking_english == false -> "Русский"
-                        @page.draft["bilingual"] -> "Русский / English"
-                        @page.draft["locale"] == "en" -> "English"
-                        true -> "Русский"
-                      end}
-                      <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id,"languages",@branch.id,%{"via"=>"booking"})}>{gettext("Настройки → Языки")}</.link>
-                    </p>
-                    <p>
-                      {gettext(
-                        "Изменения цен, контактов и доступа в общих карточках могут сразу повлиять на запись в нескольких локациях."
-                      )}
-                    </p>
-                    <div class="admin-actions">
-                      <.link
-                        :for={
-                          {anchor, title} <- [
-                            {"main", gettext("Название и телефон")},
-                            {"location", gettext("Адрес и карта")},
-                            {"photos", gettext("Описание и фото")}
-                          ]
-                        }
-                        class="work-inline-link"
-                        navigate={StudioNavigation.path(@org.id,"branches",@branch.id,%{"via"=>"booking"}) <> "#branch-#{anchor}-#{@branch.id}"}
-                      >
-                        {title}
-                      </.link>
-                      <.link
-                        class="work-inline-link"
-                        navigate={
-                          StudioNavigation.path(@org.id, "services", @branch.id, %{"via" => "booking"})
-                        }
-                      >
-                        {gettext("Услуги")}
-                      </.link>
-                      <.link
-                        :if={@org.mode != :master}
-                        class="work-inline-link"
-                        navigate={
-                          NetworkWorkspace.path(@org.id, :team, @branch.id, %{"via" => "booking"})
-                        }
-                      >
-                        {gettext("Сотрудники")}
-                      </.link>
-                      <.link
-                        class="work-inline-link"
-                        navigate={
-                          NetworkWorkspace.path(@org.id, "settings/profile", @branch.id, %{
-                            "via" => "booking"
-                          })
-                        }
-                      >
-                        {gettext("Профиль")}
-                      </.link>
-                      <.link
-                        class="work-inline-link"
-                        navigate={
-                          StudioNavigation.path(@org.id, "branches", @branch.id, %{"via" => "booking"})
-                        }
-                      >
-                        {gettext("Настройки локации")}
-                      </.link>
-                    </div>
-                  </SaladUI.Card.card>
-                </div>
-                <aside
-                  id="publication-live-preview"
-                  class="work-card admin-card admin-stack publication-preview-pane"
-                >
-                  <div class="admin-actions">
-                    <SaladUI.Button.button
-                      :for={
-                        {device, title} <- [{"phone", gettext("Телефон")}, {"desktop", gettext("ПК")}]
-                      }
-                      type="button"
-                      class="work-button work-outline"
-                      phx-click="device"
-                      value={device}
-                      aria-pressed={to_string(device == @device)}
-                    >
-                      {title}
-                    </SaladUI.Button.button>
                   </div>
-                  <p :if={@errors != %{}} role="status">
-                    {gettext("В предпросмотре последнее доступное состояние.")}
-                  </p>
-                  <BookingAppearance.preview
-                    :if={@preview}
-                    role={:staff}
-                    org={@org.id}
-                    form={"location-" <> @preview}
-                    name={@branch.name}
-                    editor
-                    options={%{"container" => @device}}
-                  />
-                </aside>
-              </div>
+                </SaladUI.Card.card>
+                <.colors values={@values} errors={@errors} gradient={@editing_gradient || @values["gradient_color"] != ""} />
+              </form>
             </div>
           </main>
         </div>
+        <.preview_dialog :if={@page && @preview_open && @preview}
+          org={@org} branch={@branch} device={@device} errors={@errors} preview={@preview} />
         <.leave_dialog />
       </div>
     </div>
+    """
+  end
+
+  defp access_card(assigns) do
+    ~H"""
+    <SaladUI.Card.card class="work-card admin-card admin-stack booking-access">
+      <div class="admin-heading">
+        <h2>{@branch.name}</h2>
+        <form :if={@page.status == :editor} id="location-visibility" phx-change="change">
+          <label class="service-toggle">
+            <RitmicaWeb.WorkplaceControls.checkbox id="location-visible" role="switch" name="settings[visible]"
+              value="true" checked={@values["visible"] == "true"} aria-checked={@values["visible"]}
+              aria-label={gettext("Онлайн-запись")} />
+            {if @values["visible"] == "true", do: gettext("Запись включена"), else: gettext("Запись выключена")}
+          </label>
+        </form>
+        <span :if={@page.status != :editor} role="status">
+          {if @page.visible, do: gettext("Запись включена"), else: gettext("Запись выключена")}
+        </span>
+      </div>
+      <p :if={@page.status == :editor && @values["visible"] != to_string(@page.visible)} role="status" class="work-hint">
+        {if @page.visible,
+          do: gettext("После сохранения клиенты смогут открыть страницу, но не смогут записаться."),
+          else: gettext("Сейчас запись выключена. Она станет доступна после сохранения.")}
+      </p>
+      <div :if={@page.url} data-copy-group class="booking-address">
+        <div class="work-field">
+          <SaladUI.Input.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
+        </div>
+        <div class="admin-actions">
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-copy-field="publication-link">{gettext("Скопировать")}</SaladUI.Button.button>
+          <a class="work-button work-outline" href={@page.url} target="_blank" rel="noopener">{gettext("Открыть")}</a>
+        </div>
+        <span data-copy-feedback role="status"></span>
+      </div>
+      <p :if={@page[:empty]}>{gettext("Нет доступных услуг")}</p>
+      <p :if={@page.reason == :missing_path}>{gettext("Путь локации ещё не назначен.")}</p>
+      <p :if={@page.reason == :address_not_ready}>{gettext("Платформа ещё не подтвердила доступность поддомена.")}</p>
+      <p :if={@page.reason == :missing_address}>{gettext("Платформа ещё не назначила адрес локации.")}</p>
+      <p :if={@page.reason == :catalog_closed}>{gettext("Публичный каталог компании закрыт.")}</p>
+      <p :if={@page.reason == :unpublished}>{gettext("Страница по этому адресу ещё не опубликована.")}</p>
+      <p :if={@page.status == :review}>
+        {gettext("Требуется сверить прежние настройки этой локации. Публикации сохранены без изменений.")}
+      </p>
+      <div :if={@page.status == :editor && @org.role == :owner} class="admin-heading booking-details">
+        <div class="admin-actions">
+          <.link
+            :for={{anchor, title} <- [
+              {"main", gettext("Название и телефон")},
+              {"location", gettext("Адрес и карта")},
+              {"photos", gettext("Описание и фото")}
+            ]}
+            class="work-inline-link"
+            navigate={StudioNavigation.path(@org.id, "branches", @branch.id, %{"via" => "booking"}) <> "#branch-#{anchor}-#{@branch.id}"}
+          >
+            {title}
+          </.link>
+        </div>
+        <span class="work-hint">{gettext("Язык страницы")} · {language(@org, @page)}</span>
+      </div>
+    </SaladUI.Card.card>
+    """
+  end
+
+  defp language(org, page) do
+    cond do
+      org.booking_english == true -> "Русский / English"
+      org.booking_english == false -> "Русский"
+      page.draft["bilingual"] -> "Русский / English"
+      page.draft["locale"] == "en" -> "English"
+      true -> "Русский"
+    end
+  end
+
+  defp cover_card(assigns) do
+    ~H"""
+    <% media = @preview && @values["cover"] && "/panel/companies/#{@org.id}/booking-media/location-#{@preview}/#{@values["cover"]}" %>
+    <SaladUI.Card.card class="work-card admin-card admin-stack booking-cover">
+      <h2>{gettext("Фоновое изображение")}</h2>
+      <div id={"page-cover-#{@branch.id}"} phx-hook="PageCover" data-form={@branch.id} class="admin-stack">
+        <RitmicaWeb.PhotoUpload.crop_dialog id="page-cover" cover />
+        <img :if={media} alt={gettext("Обложка страницы записи")} src={media <> "/480"}
+          srcset={media <> "/480 480w, " <> media <> "/960 960w"} sizes="(max-width: 760px) 90vw, 36rem"
+          width="400" height="237" />
+        <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")} · {gettext("JPG, PNG или WebP до 10 МБ")}</p>
+        <form phx-change="upload-media" id="page-cover-upload">
+          <.live_file_input upload={@uploads.cover} hidden />
+          <p :for={problem <- upload_errors(@uploads.cover)} role="alert">
+            {BookingAppearance.error(problem)}
+          </p>
+        </form>
+        <p data-gallery-error role="alert"></p>
+        <RitmicaWeb.Loading.skeleton
+          :if={@task}
+          type={:cards}
+          visible_label
+          label={gettext("Обработка фотографии…")}
+        />
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            type="button"
+            variant="outline" class="work-button work-outline"
+            data-cover-new
+            disabled={!!@task}
+          >
+            {if @values["cover"], do: gettext("Заменить"), else: gettext("Загрузить обложку")}
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
+            :if={@values["cover"]}
+            type="button"
+            variant="outline" class="work-button work-outline"
+            data-cover-original={media && media <> "/original"}
+            disabled={!media || !!@task}
+          >
+            {gettext("Изменить кадр")}
+          </SaladUI.Button.button>
+          <SaladUI.Button.button
+            :if={@values["cover"]}
+            type="button"
+            variant="outline" class="work-button work-outline"
+            phx-click="remove-media"
+            phx-value-kind="cover"
+            disabled={!!@task}
+          >
+            {gettext("Убрать")}
+          </SaladUI.Button.button>
+        </div>
+      </div>
+    </SaladUI.Card.card>
+    """
+  end
+
+  defp colors(assigns) do
+    ~H"""
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Цвета")}</h2>
+      <div
+        :for={
+          {key, label} <- [
+            {"icon_color", gettext("Цвет иконок")},
+            {"button_color", gettext("Цвет кнопок")},
+            {"gradient_color", gettext("Градиент кнопок")}
+          ]
+        }
+        :if={key != "gradient_color" || @gradient}
+        class="booking-color"
+      >
+        <AdminFields.field
+          type="color"
+          name={"sample_#{key}"}
+          label={label}
+          value={
+            if @values[key] in [nil, ""] || @errors[key],
+              do: "#292929",
+              else: @values[key]
+          }
+        />
+        <AdminFields.field
+          name={"settings[#{key}]"}
+          label={gettext("HEX · %{name}", name: label)}
+          value={@values[key]}
+          placeholder="#292929"
+          error={@errors[key]}
+        />
+      </div>
+      <div class="admin-actions">
+        <SaladUI.Button.button
+          type="button"
+          variant="outline" class="work-button work-outline"
+          phx-click="page-colors"
+          value={if @gradient, do: "remove", else: "add"}
+        >
+          {if @gradient, do: gettext("Убрать второй цвет"), else: gettext("Добавить второй цвет")}
+        </SaladUI.Button.button>
+        <SaladUI.Button.button
+          type="button"
+          variant="outline" class="work-button work-outline"
+          phx-click="page-colors"
+          value="reset"
+        >
+          {gettext("Сбросить цвета")}
+        </SaladUI.Button.button>
+      </div>
+    </SaladUI.Card.card>
+    """
+  end
+
+  defp preview_dialog(assigns) do
+    ~H"""
+    <RitmicaWeb.WorkplaceControls.dialog
+      id="publication-live-preview"
+      phx-hook="GroupSheet"
+      data-return-focus="location-preview-trigger"
+      class="work-card work-confirm studio-create-dialog studio-create-dialog-large booking-preview-dialog"
+      aria-labelledby="location-preview-title"
+      data-device={@device}
+    >
+      <header class="studio-create-dialog-header">
+        <h2 id="location-preview-title">{gettext("Предпросмотр")}</h2>
+        <div class="admin-actions">
+          <SaladUI.Button.button
+            :for={{device, title} <- [{"phone", gettext("Телефон")}, {"desktop", gettext("ПК")}]}
+            type="button"
+            variant={if device == @device, do: "default", else: "outline"}
+            class={["work-button", if(device == @device, do: "work-primary", else: "work-outline")]}
+            phx-click="device"
+            value={device}
+            aria-pressed={to_string(device == @device)}
+          >
+            {title}
+          </SaladUI.Button.button>
+        </div>
+        <SaladUI.Button.button type="button" class="ritmica-dialog-close" aria-label={gettext("Закрыть")}
+          data-group-close phx-click="close-preview">
+          <span class="work-sr-only">{gettext("Закрыть")}</span>
+        </SaladUI.Button.button>
+      </header>
+      <p :if={@errors != %{}} role="status" class="work-hint">
+        {gettext("Исправьте ошибки в цветах. Сейчас показан последний корректный вариант.")}
+      </p>
+      <BookingAppearance.preview
+        role={:staff}
+        org={@org.id}
+        form={"location-" <> @preview}
+        name={@branch.name}
+        editor
+        options={%{"container" => @device}}
+      />
+    </RitmicaWeb.WorkplaceControls.dialog>
     """
   end
 

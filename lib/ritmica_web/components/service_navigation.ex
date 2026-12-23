@@ -28,10 +28,10 @@ defmodule RitmicaWeb.ServiceNavigation do
 
   def tabs(assigns) do
     ~H"""
-    <nav id="branch-service-tabs" class="admin-tabs" aria-label={gettext("Услуги")}>
+    <RitmicaWeb.AdminFields.header_tabs id="branch-service-tabs" label={gettext("Услуги")}>
       <.link :for={{key, label, target} <- links(@org, @branch)} navigate={target}
         aria-current={if key == @current, do: "page"}>{label}</.link>
-    </nav>
+    </RitmicaWeb.AdminFields.header_tabs>
     """
   end
 end

@@ -407,7 +407,9 @@ defmodule Ritmica.WorkScheduleTest do
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, base <> "/work-schedule?date=#{s.day}&view=week")
 
-    view |> element(".schedule-mode a", "Факт") |> render_click()
+    assert has_element?(view, "header .schedule-mode a[aria-current=page]", "План")
+    view |> element("header .schedule-mode a", "Факт") |> render_click()
+    assert has_element?(view, "header .schedule-mode a[aria-current=page]", "Факт")
     assert assert_patch(view) =~ "mode=actual"
     assert has_element?(view, ".schedule-legend li:nth-child(1)", "Занят занятиями")
     assert has_element?(view, ".schedule-legend li:nth-child(2)", "Свободно")
