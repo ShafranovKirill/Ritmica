@@ -19,6 +19,38 @@
   scrollbar-gutter:stable; scrollbar-width:thin;
   scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent;
 }
+@supports (width:1cqi) {
+  :is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar {
+    container-type:inline-size;
+  }
+  /* The sidebar is wider than its scrollport by the reserved scrollbar gutter. */
+  :is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-scroll > * {
+    --sidebar-gutter:max(0px, 100cqi - 100%);
+    --sidebar-preferred-inset:.6rem;
+    --sidebar-content-inset:max(var(--sidebar-preferred-inset), var(--sidebar-gutter) + 2px);
+  }
+  :is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-scroll > :is(ritmica-calendar,.work-hint) {
+    --sidebar-preferred-inset:.9rem;
+    margin-inline:var(--sidebar-content-inset) calc(var(--sidebar-content-inset) - var(--sidebar-gutter));
+  }
+  :is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-scroll > :is(.work-sidebar-nav,.branch-quick-panel) {
+    padding-inline:var(--sidebar-content-inset) calc(var(--sidebar-content-inset) - var(--sidebar-gutter));
+  }
+  :where(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) :where(.work-sidebar-scroll .work-nav-item):focus-visible {
+    outline-offset:-2px;
+  }
+  @media (max-width:760px) {
+    :is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-scroll > .work-sidebar-nav {
+      --sidebar-preferred-inset:.35rem;
+    }
+  }
+}
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item:has(> .work-nav-icon > use[href$="#settings"]) {
+  width:auto; margin-inline:4px; gap:.5rem;
+}
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item > .work-nav-icon:has(> use[href$="#settings"]) {
+  color:inherit; transform:scale(1.1);
+}
 .work-shell:not(.journal-rail-compact) .work-sidebar-brand,
 .work-shell.sidebar-expanded .work-sidebar-brand { flex:none; padding:.5rem; }
 .work-shell:not(.journal-rail-compact) .work-sidebar-brand :is(.work-brand,.work-branch-trigger),
