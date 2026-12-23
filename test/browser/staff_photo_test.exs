@@ -18,6 +18,7 @@ defmodule Ritmica.Browser.StaffPhotoTest do
     browser_env = [
       {"TEST_EMAIL", email},
       {"TEST_PASSWORD", password},
+      {"LOCATION", "/panel/companies/#{s.org.id}/settings/locations?branch=#{s.branch.id}"},
       {"PROFILE", "/panel/companies/#{s.org.id}/network/team/#{person.id}"}
     ]
 

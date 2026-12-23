@@ -38,6 +38,77 @@ defmodule Ritmica.Media.ImageVariants do
 
   def process(_, _), do: {:error, :too_large}
 
+  # All coordinates refer to the oriented image. Only stripped variants leave the editor.
+  def framed(kind, bytes, frame)
+      when kind in [:square, :cover] and is_binary(bytes) and byte_size(bytes) <= 10_000_000 do
+    with {:ok, format} <- ImageMagick.format(bytes),
+         {:ok, dir} <- ImageMagick.temporary_directory() do
+      try do
+        source = Path.join(dir, "source")
+        input = format <> ":" <> source
+        cropped = "PNG:" <> Path.join(dir, "crop.png")
+
+        with :ok <- File.write(source, bytes),
+             {:ok, {w, h}} <- ImageMagick.dimensions(input, 32_000_000),
+             {:ok, box, normalized} <-
+               geometry(frame, w, h, if(kind == :cover, do: 400 / 237, else: 1)),
+             {:ok, _} <-
+               ImageMagick.run("convert", [
+                 input,
+                 "-auto-orient",
+                 "-strip",
+                 "-crop",
+                 box,
+                 "+repage",
+                 cropped
+               ]),
+             {:ok, variants} <- variants(cropped, dir, kind) do
+          {:ok, variants, normalized}
+        end
+      after
+        File.rm_rf(dir)
+      end
+    end
+  end
+
+  def framed(_, _, _), do: {:error, :invalid_image}
+
+  defp geometry(nil, w, h, r) do
+    width = min(w, h * r)
+    height = width / r
+
+    geometry(
+      %{
+        "x" => (1 - width / w) / 2,
+        "y" => (1 - height / h) / 2,
+        "width" => width / w,
+        "height" => height / h
+      },
+      w,
+      h,
+      r
+    )
+  end
+
+  defp geometry(%{"x" => x, "y" => y, "width" => a, "height" => b}, w, h, r)
+       when is_number(x) and is_number(y) and is_number(a) and is_number(b) and x >= 0 and y >= 0 and
+              a > 0 and b > 0 and x + a <= 1.000001 and y + b <= 1.000001 do
+    width = round(a * w)
+    height = round(width / r)
+
+    if width > 0 and height > 0 and height <= h and abs(a * w - b * h * r) < 0.01 do
+      left = min(round(x * w), w - width)
+      top = min(round(y * h), h - height)
+
+      {:ok, "#{width}x#{height}+#{left}+#{top}",
+       %{"x" => x, "y" => y, "width" => a, "height" => b}}
+    else
+      {:error, :invalid_crop}
+    end
+  end
+
+  defp geometry(_, _, _, _), do: {:error, :invalid_crop}
+
   defp process_image(kind, data) do
     with {:ok, format} <- ImageMagick.format(data),
          {:ok, directory} <- ImageMagick.temporary_directory() do
@@ -53,6 +124,12 @@ defmodule Ritmica.Media.ImageVariants do
         File.rm_rf(directory)
       end
     end
+  end
+
+  defp variants(input, directory, :square) do
+    with {:ok, small} <- encode(input, directory, 240, 80 * 1024),
+         {:ok, large} <- encode(input, directory, 1280, 350 * 1024),
+         do: {:ok, %{small: small, large: large}}
   end
 
   defp variants(input, directory, "catalog"), do: encode(input, directory, 1280, 350 * 1024)
@@ -85,10 +162,11 @@ defmodule Ritmica.Media.ImageVariants do
     end
   end
 
-  defp variants(input, directory, _) do
+  defp variants(input, directory, kind) do
     with {:ok, small} <- encode(input, directory, 480, 120 * 1024),
          {:ok, medium} <- encode(input, directory, 960, 120 * 1024),
-         {:ok, large} <- encode(input, directory, 1600, 350 * 1024),
+         {:ok, large} <-
+           encode(input, directory, if(kind == :cover, do: 1900, else: 1600), 350 * 1024),
          {:ok, band} <- encode(input, directory, 960, 100 * 1024) do
       {:ok, %{small: small, medium: medium, large: large, band: band}}
     end
@@ -97,7 +175,7 @@ defmodule Ritmica.Media.ImageVariants do
   defp inspect_image(input, kind) do
     with {:ok, {w, h}} <- ImageMagick.dimensions(input, 32_000_000) do
       cond do
-        kind == "logo" and (w != h or w < 128) -> {:error, :logo_dimensions}
+        kind == "logo" and max(w, h) < 128 -> {:error, :logo_dimensions}
         kind in ["cover", "background"] and (w < 640 or h < 360) -> {:error, :too_small}
         true -> :ok
       end

@@ -26,6 +26,16 @@ defmodule RitmicaWeb.AddressField do
       <AdminFields.field name={@name} label={gettext("Адрес")} value={@value} maxlength="255" error={@error} />
       <SaladUI.Button.button :if={@configured} type="button" class="work-button work-outline" phx-click="suggest" phx-target={@myself}>{gettext("Найти адрес")}</SaladUI.Button.button>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
+      <div :if={assigns[:map_enabled]} id={@id <> "-point"} phx-update="ignore" class="admin-stack" data-point>
+        <input type="hidden" name="map_point[address]" value={@point["address"] || @value} />
+        <input type="hidden" name="map_point[source]" value={@point["source"] || "manual"} />
+        <AdminFields.field name="map_point[lat]" label={gettext("Широта")} value={@point["lat"]} type="number" step="any" min="-85.051129" max="85.051129" />
+        <AdminFields.field name="map_point[lon]" label={gettext("Долгота")} value={@point["lon"]} type="number" step="any" min="-180" max="180" />
+        <SaladUI.Button.button type="button" class="work-button work-outline" data-preview-point>{gettext("Проверить на карте")}</SaladUI.Button.button>
+        <div data-map-preview></div>
+        <p data-point-status role="status" class="work-hint"></p>
+        <SaladUI.Label.label class="service-toggle"><RitmicaWeb.WorkplaceControls.checkbox name="map_point[confirmed]" checked={@point["confirmed"] == true} />{gettext("Подтверждаю точку на карте")}</SaladUI.Label.label>
+      </div>
       <span data-zone-status role="status" class="work-hint" phx-update="ignore" id={@id <> "-zone-status"}></span>
       <ul :if={@choices != []} data-query={@value}>
         <li :for={address <- @choices}><SaladUI.Button.button type="button" class="work-button work-outline" data-address-choice={address}>{address}</SaladUI.Button.button></li>
@@ -61,11 +71,10 @@ defmodule RitmicaWeb.AddressField do
 
     result =
       with {:ok, %{account_id: actor}} <- Workplace.authenticate(a.token, a.purpose),
-           {:ok, {:suggested, zone}} <-
-             PlatformIntegrations.resolve_address_zone(actor, a.org, selected, selected, nil),
-           do: zone
+           {:ok, details} <- PlatformIntegrations.address_details(actor, a.org, selected),
+           do: details
 
-    {:reply, %{zone: if(is_binary(result), do: result)}, socket}
+    {:reply, if(is_map(result), do: result, else: %{}), socket}
   end
 
   defp allowed(actor, nil), do: Access.operator(actor)

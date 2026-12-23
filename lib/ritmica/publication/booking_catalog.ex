@@ -70,11 +70,29 @@ defmodule Ritmica.Publication.BookingCatalog do
           if view in ["catalog", "profile"] or (view == "book" and is_nil(service)),
             do: page(scoped, context, params, offset)
 
+        works =
+          if catalog[:organization_id] && scoped != [] && view in ~w(catalog gallery profile) do
+            key = if person && mode == :pro, do: to_string(person.id), else: "location"
+            Ritmica.Catalog.public_works(catalog.organization_id, offers, key)
+          else
+            []
+          end
+
         {:ok,
          %{
            view: view,
            destination: destination,
-           branch: Map.take(branch, [:id, :name]),
+           branch:
+             Map.take(branch, [
+               :id,
+               :name,
+               :address,
+               :map_point,
+               :directions,
+               :landmarks,
+               :map_url,
+               :description
+             ]),
            business_mode: mode,
            profile: profile,
            service: detail,
@@ -83,8 +101,8 @@ defmodule Ritmica.Publication.BookingCatalog do
              if(mode == :master, do: hd(published).performer.id, else: person && person.id),
            performers: staff,
            performer_count: length(staff),
-           works: [],
-           work_count: 0
+           works: works,
+           work_count: length(works)
          }}
       else
         _ -> {:error, :not_found}
@@ -165,7 +183,12 @@ defmodule Ritmica.Publication.BookingCatalog do
       category: category(first),
       conditions: conditions(offers, context.from_price),
       any_allowed: context.any and Enum.any?(offers, &(&1.performer.id not in context.excluded)),
-      gallery: if(detail?, do: item.gallery, else: Enum.take(item.gallery, 1))
+      gallery:
+        if(detail?,
+          do: item.gallery,
+          else:
+            Enum.map(Enum.take(item.gallery, 1), &Map.put(&1, "data", &1["thumb"] || &1["data"]))
+        )
     }
 
     if detail? do

@@ -1,5 +1,6 @@
 import {installEditors, reconcileEditors} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
+import {showPoint} from "./public-booking/map.js";
 import {photoUpload} from "./workplace/photo-upload.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
@@ -263,6 +264,14 @@ if (csrf) {
             this.el.addEventListener("click", this.choose, true);
           }
           this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
+          const portfolio = location.hash.startsWith("#works-") && document.getElementById(location.hash.slice(1));
+          if (portfolio && this.selectPanel && profile.contains(portfolio)) {
+            this.active = portfolio.closest('[id^="branch-photos-"]').id;
+            requestAnimationFrame(() => {
+              portfolio.scrollIntoView({block: "center"});
+              portfolio.querySelector("input[type=file]").focus({preventScroll: true});
+            });
+          }
           this.selectPanel?.();
           this.mark({target: this.el});
           this.form.addEventListener("focusin", this.mark);
@@ -317,7 +326,25 @@ if (csrf) {
           this.form = form;
           form?.addEventListener("click", this.onZoneClick);
           form?.addEventListener("change", this.onFormChange);
-          this.el.addEventListener("input", () => {
+          const map = this.el.querySelector("[data-point]");
+          const field = key => map.querySelector('[name="map_point[' + key + ']"]');
+          const preview = map?.querySelector("[data-map-preview]");
+          const note = map?.querySelector("[data-point-status]");
+          if (map) map.querySelector("[data-preview-point]").onclick = () => {
+            const ok = showPoint(preview, {lat: field("lat").valueAsNumber, lon: field("lon").valueAsNumber}, true);
+            note.textContent = ok ? "Проверьте положение метки и подтвердите точку." : "Введите широту и долготу.";
+          };
+          this.el.addEventListener("input", event => {
+            if (map && event.target !== field("confirmed")) {
+              if (!map.contains(event.target)) {
+                field("lat").value = field("lon").value = "";
+                field("address").value = event.target.value;
+              }
+              field("source").value = "manual";
+              field("confirmed").checked = false;
+              preview.replaceChildren();
+              note.textContent = "";
+            }
             generation++;
             status().textContent = "";
           });
@@ -329,11 +356,18 @@ if (csrf) {
             input.value = address;
             input.dispatchEvent(new Event("input", {bubbles: true}));
             input.focus();
-            if (manual || !form?.querySelector('[name="time_zone"]')) return;
+            if (!map && (manual || !form?.querySelector('[name="time_zone"]'))) return;
             const request = ++generation;
             status().textContent = this.el.dataset.pending;
             this.pushEventTo(this.el, "resolve-zone", {address}, reply => {
               if (generation !== request || input.value !== address || !this.el.isConnected) return;
+              if (map && reply.point) {
+                field("lat").value = reply.point.lat;
+                field("lon").value = reply.point.lon;
+                field("source").value = "dadata";
+                note.textContent = reply.point.precise ? "Подтвердите точку на карте." : "Неточная привязка. Проверьте координаты.";
+              }
+              if (manual) { status().textContent = ""; return; }
               const radio = [...form.querySelectorAll('[name="time_zone"]')].find(item => item.value === reply.zone);
               status().textContent = radio ? "" : this.el.dataset.manual;
               if (radio) {

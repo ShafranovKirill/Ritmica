@@ -36,7 +36,15 @@ defmodule Ritmica.PlatformIntegrationsTest do
           {:ok,
            %{
              "suggestions" => [
-               %{"value" => query, "data" => %{"timezone" => "Asia/Yekaterinburg"}}
+               %{
+                 "value" => query,
+                 "data" => %{
+                   "timezone" => "Asia/Yekaterinburg",
+                   "geo_lat" => "58.01",
+                   "geo_lon" => "56.25",
+                   "qc_geo" => "4"
+                 }
+               }
              ]
            }}
 
@@ -101,6 +109,14 @@ defmodule Ritmica.PlatformIntegrationsTest do
     actor = operator()
     %{owner: owner, org: org} = business(actor, "address-zone")
     {:ok, _} = PlatformIntegrations.save(actor.id, "dadata", %{"token" => "local-test"})
+
+    assert {:ok, %{point: %{lat: 58.01, lon: 56.25, precise: false}}} =
+             PlatformIntegrations.address_details(owner.id, org.id, "Пермь")
+
+    assert {:error, :suggestions_unavailable} =
+             PlatformIntegrations.address_details(owner.id, org.id, "Таймаут")
+
+    assert {:ok, %{point: nil}} = PlatformIntegrations.address_details(owner.id, org.id, "Омск")
     resolve = &PlatformIntegrations.resolve_address_zone(owner.id, org.id, &1, &2, &3)
     assert {:ok, {:suggested, "Asia/Yekaterinburg"}} = resolve.("Пермь", "Пермь", nil)
     assert {:ok, {:manual, "Europe/Moscow"}} = resolve.("Пермь", "Пермь", "Europe/Moscow")
@@ -108,6 +124,19 @@ defmodule Ritmica.PlatformIntegrationsTest do
     assert {:ok, :manual_required} = resolve.("Таймаут", "Таймаут", nil)
     assert {:error, :stale_address} = resolve.("Пермь", "Омск", nil)
     assert {:error, :invalid_zone} = resolve.("Омск", "Омск", "invalid")
+  end
+
+  test "manual point follows only the verified address" do
+    s = Ritmica.SchedulingFixtures.studio()
+    save = &Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, &1)
+    point = %{"lat" => "48.85", "lon" => "2.35", "address" => "Paris", "source" => "manual"}
+    assert {:ok, %{map_point: nil}} = save.(%{address: "Paris", map_point: point})
+
+    assert {:ok, %{map_point: %{"lat" => 48.85}}} =
+             save.(%{map_point: Map.put(point, "confirmed", "on")})
+
+    assert {:ok, %{map_point: %{"lon" => 2.35}}} = save.(%{landmarks: "Gate"})
+    assert {:ok, %{map_point: nil}} = save.(%{address: "Москва"})
   end
 
   test "connection checks require operator access and leave stored credentials untouched" do

@@ -899,6 +899,12 @@ defmodule Ritmica.Publication do
   defdelegate ingest_funnel(ref, params), to: Ritmica.Publication.Funnel, as: :ingest
   defdelegate funnel_report(actor, org, form_id), to: Ritmica.Publication.Funnel, as: :report
 
+  defdelegate upload_cover(actor, org, form, bytes, crop),
+    to: Ritmica.Publication.Media,
+    as: :cover
+
+  defdelegate cover_original(actor, org, form, id), to: Ritmica.Publication.Media, as: :original
+
   defdelegate upload_media(actor, org, form, kind, data),
     to: Ritmica.Publication.Media,
     as: :upload

@@ -21,6 +21,7 @@ defmodule Ritmica.Publication.Media do
     field(:kind, :string)
     field(:attached_at, :utc_datetime_usec)
     field(:band, :binary, redact: true)
+    field(:crop, :map, load_in_query: false)
     field(:original, :binary, redact: true)
     field(:small, :binary, redact: true)
     field(:medium, :binary, redact: true)
@@ -34,31 +35,59 @@ defmodule Ritmica.Publication.Media do
   def upload(actor, org, form, kind, data) when kind in @kinds do
     with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
          {:ok, variants} <- ImageVariants.process(kind, data) do
-      Ritmica.OrganizationStorage.run(org, fn ->
-        Ritmica.Audit.with_source(:account, actor, fn ->
-          with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
-               {:ok, asset} <-
-                 Repo.insert(
-                   struct!(
-                     __MODULE__,
-                     Map.merge(variants, %{form_id: form, kind: kind, original: data})
-                   ),
-                   log: false
-                 ),
-               {:ok, _} <-
-                 Ritmica.Audit.record(
-                   actor,
-                   org,
-                   "booking_media.uploaded",
-                   asset.id,
-                   nil,
-                   "booking_media"
-                 ) do
-            {:ok, asset.id}
-          end
-        end)
-      end)
+      save(actor, org, form, kind, data, variants)
     end
+  end
+
+  def cover(actor, org, form, bytes, frame) do
+    with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
+         {:ok, variants, crop} <- ImageVariants.framed(:cover, bytes, frame),
+         do: save(actor, org, form, "cover", bytes, Map.put(variants, :crop, crop))
+  end
+
+  def original(actor, org, form, id) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
+           {:ok, uuid} <- Ecto.UUID.cast(id) do
+        Access.found(
+          Repo.one(
+            from(m in __MODULE__,
+              where: m.form_id == ^form and m.id == ^uuid and m.kind == "cover",
+              select: {m.original, m.crop}
+            )
+          )
+        )
+      else
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  defp save(actor, org, form, kind, data, variants) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      Ritmica.Audit.with_source(:account, actor, fn ->
+        with {:ok, _} <- EditorScope.authorize_media(actor, org, form),
+             {:ok, asset} <-
+               Repo.insert(
+                 struct!(
+                   __MODULE__,
+                   Map.merge(variants, %{form_id: form, kind: kind, original: data})
+                 ),
+                 log: false
+               ),
+             {:ok, _} <-
+               Ritmica.Audit.record(
+                 actor,
+                 org,
+                 "booking_media.uploaded",
+                 asset.id,
+                 nil,
+                 "booking_media"
+               ) do
+          {:ok, asset.id}
+        end
+      end)
+    end)
   end
 
   def validate(form, %{"theme" => theme}) do
@@ -131,9 +160,9 @@ defmodule Ritmica.Publication.Media do
   def public_variant(org, form, id, variant) do
     with {:ok, id} <- Ecto.UUID.cast(id),
          {:ok, field} <- Map.fetch(@variants, variant) do
-      PublishedForm.with_version({org, {:id, form}, nil}, fn _, page, _ ->
-        # A previously published image remains valid across replacements while the form is live.
-        if published_reference?(page.id, id) do
+      PublishedForm.with_version({org, {:id, form}, nil}, fn _, page, version ->
+        # Keep historical bytes for rollback, authorize only the current release.
+        if Enum.any?(@kinds, &(get_in(version.content, ["theme", "media", &1, "id"]) == id)) do
           bytes(page.id, id, field)
         else
           {:error, :not_found}

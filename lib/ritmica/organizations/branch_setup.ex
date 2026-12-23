@@ -125,7 +125,8 @@ defmodule Ritmica.Organizations.BranchSetup do
         )
 
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
-           changeset = update_changeset(branch, attrs),
+           {:ok, changeset} <-
+             portfolio(update_changeset(branch, attrs), membership, attrs, prefix),
            {:ok, branch} <- Repo.update(changeset),
            :ok <-
              Repo.with_organization(context, fn ->
@@ -140,6 +141,43 @@ defmodule Ritmica.Organizations.BranchSetup do
         {:ok, branch}
       end
     end)
+  end
+
+  defp portfolio(cs, member, attrs, prefix) do
+    case attrs[:works] || attrs["works"] do
+      nil ->
+        {:ok, cs}
+
+      edits when member.role == :owner and is_map(edits) ->
+        branch = cs.data
+
+        ids =
+          Repo.all(
+            from(a in "performer_branches",
+              where:
+                a.organization_id == ^branch.organization_id and a.branch_id == ^branch.id and
+                  a.active == true,
+              select: a.performer_id
+            ),
+            prefix: prefix
+          )
+
+        allowed = ["location" | Enum.map(ids, &to_string/1)]
+
+        shares =
+          if is_list(edits["location"]),
+            do: for(%{"from" => id} <- edits["location"], do: id),
+            else: []
+
+        if Map.keys(edits) -- allowed == [] and Enum.all?(shares, &(&1 in allowed)) do
+          {:ok, Ritmica.Catalog.Gallery.portfolio(cs, edits)}
+        else
+          {:error, :forbidden}
+        end
+
+      _ ->
+        {:error, :forbidden}
+    end
   end
 
   # Editing only the space directory must not depend on unrelated profile fields.
@@ -181,6 +219,14 @@ defmodule Ritmica.Organizations.BranchSetup do
       select_merge: %{
         booking_visible:
           fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
+        map_point: fragment("to_jsonb(?) -> 'map_point'", b),
+        can_edit_works: type(^(membership.role == :owner), :boolean),
+        works:
+          fragment(
+            "CASE WHEN ? THEN to_jsonb(?) -> 'works' END",
+            type(^(membership.role == :owner), :boolean),
+            b
+          ),
         media: fragment("coalesce(to_jsonb(?) -> 'media','[]'::jsonb)", b),
         landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
         directions: fragment("to_jsonb(?) ->> 'directions'", b),

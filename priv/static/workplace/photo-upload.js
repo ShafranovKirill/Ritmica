@@ -1,6 +1,6 @@
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 
-// Keep the full EXIF-oriented photo fixed. Only the square selection can move
+// Keep the full EXIF-oriented photo fixed. Only the fixed-ratio selection can move
 // or resize. The canvas fits the image's aspect ratio and is sized by the modal.
 const template = `
   <cropper-canvas>
@@ -208,7 +208,8 @@ export const photoUpload = {
       this.stage.style.setProperty("--photo-ratio", source.naturalWidth / source.naturalHeight);
       this.stage.append(source);
       this.dialog.showModal();
-      this.cropper = new Cropper(source, {container: this.stage, template});
+      this.ratio = Number(this.dialog.dataset.ratio) || 1;
+      this.cropper = new Cropper(source, {container: this.stage, template: template.replace('aspect-ratio="1"', 'aspect-ratio="' + this.ratio + '"')});
       this.cropCanvas = this.cropper.getCropperCanvas();
       this.cropImage = this.cropper.getCropperImage();
       this.selection = this.cropper.getCropperSelection();
@@ -282,20 +283,20 @@ export const photoUpload = {
 
     const previous = this.frame;
     const side = previous ?
-      Math.min(previous.width * width, previous.height * height) :
-      Math.min(width, height) * 0.8;
+      Math.min(previous.width * width, previous.height * height * this.ratio) :
+      Math.min(width, height * this.ratio) * (this.gallery ? 1 : 0.8);
     this.minSide = Math.min(20, side);
     const left = previous ? x + previous.x * width : x + (width - side) / 2;
-    const top = previous ? y + previous.y * height : y + (height - side) / 2;
+    const top = previous ? y + previous.y * height : y + (height - side / this.ratio) / 2;
     this.setFrame(left, top, side);
   },
 
   setFrame(x, y, side) {
     const bounds = this.bounds;
-    side = clamp(side, this.minSide, Math.min(bounds.width, bounds.height));
+    side = clamp(side, this.minSide, Math.min(bounds.width, bounds.height * this.ratio));
     x = clamp(x, bounds.x, bounds.x + bounds.width - side);
-    y = clamp(y, bounds.y, bounds.y + bounds.height - side);
-    this.selection.$change(x, y, side, side);
+    y = clamp(y, bounds.y, bounds.y + bounds.height - side / this.ratio);
+    this.selection.$change(x, y, side, side / this.ratio);
   },
 
   selectionChanged(event) {
@@ -303,7 +304,7 @@ export const photoUpload = {
     const {x, y, width, height} = event.detail;
     const bounds = this.bounds;
     const tolerance = 0.01;
-    if (width < this.minSide - tolerance || Math.abs(width - height) > tolerance ||
+    if (width < this.minSide - tolerance || Math.abs(width - height * this.ratio) > tolerance ||
         x < bounds.x - tolerance || y < bounds.y - tolerance ||
         x + width > bounds.x + bounds.width + tolerance ||
         y + height > bounds.y + bounds.height + tolerance) {
@@ -312,14 +313,16 @@ export const photoUpload = {
     }
 
     // Use one physical pixel size for both axes so the server always receives
-    // a true square even for very large photographs.
+    // the same aspect ratio even for very large photographs.
     const {naturalWidth, naturalHeight} = this.source;
-    const side = Math.min(width / bounds.scale, naturalWidth, naturalHeight);
+    const side = Math.min(width / bounds.scale, naturalWidth, naturalHeight * this.ratio);
+    const warning = this.dialog.querySelector("[data-crop-warning]");
+    if (warning) warning.hidden = side >= 1900;
     this.frame = {
       x: clamp((x - bounds.x) / bounds.scale, 0, naturalWidth - side) / naturalWidth,
-      y: clamp((y - bounds.y) / bounds.scale, 0, naturalHeight - side) / naturalHeight,
+      y: clamp((y - bounds.y) / bounds.scale, 0, naturalHeight - side / this.ratio) / naturalHeight,
       width: side / naturalWidth,
-      height: side / naturalHeight,
+      height: side / this.ratio / naturalHeight,
       rotation: 0
     };
   },
@@ -336,8 +339,8 @@ export const photoUpload = {
       event.preventDefault();
       const bounds = this.bounds;
       const side = clamp(width * (["+", "="].includes(event.key) ? 1.1 : 0.9),
-        this.minSide, Math.min(bounds.width, bounds.height));
-      this.setFrame(x + (width - side) / 2, y + (width - side) / 2, side);
+        this.minSide, Math.min(bounds.width, bounds.height * this.ratio));
+      this.setFrame(x + (width - side) / 2, y + (width - side) / (2 * this.ratio), side);
     }
   },
 
@@ -391,3 +394,28 @@ export const photoUpload = {
     this.find("[data-photo-current]").hidden = !!value;
   }
 };
+
+// Reuse the staff dialog, gestures, keyboard and orientation for sequential gallery edits.
+export function chooseFrame(el, blob, previous, opener) {
+  return new Promise(resolve => {
+    const dialog = el.querySelector("[data-photo-crop]");
+    const controller = new AbortController();
+    const editor = Object.assign(Object.create(photoUpload), {
+      el, dialog, gallery: true, stage: dialog.querySelector("[data-crop-stage]"),
+      error(message) { if (message) el.querySelector("[data-gallery-error]").textContent = message; },
+      closeCrop(frame) {
+        controller.abort();
+        photoUpload.closeCrop.call(this);
+        resolve(frame);
+      }
+    });
+    const on = (target, event, fn) => target.addEventListener(event, fn, {signal: controller.signal});
+    on(dialog, "cancel", e => { e.preventDefault(); editor.closeCrop(); });
+    on(dialog, "close", () => editor.closeCrop());
+    dialog.querySelectorAll("[data-crop-close]").forEach(b => on(b, "click", () => editor.closeCrop()));
+    on(dialog.querySelector("[data-crop-apply]"), "click", () => {
+      if (editor.frame) editor.closeCrop({...editor.frame});
+    });
+    editor.openCrop(blob, previous, opener);
+  });
+}

@@ -541,6 +541,29 @@ defmodule Ritmica.Catalog do
 
   def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
 
+  def gallery_original(actor, org, scope, service, id) do
+    permission = if scope == :network, do: :network_catalog, else: :branch_settings
+
+    Access.run(actor, org, permission, fn member ->
+      with {:ok, base} <- directory_scope(member, org, scope),
+           {sources, photos, legacy} <-
+             Repo.one(
+               from(s in base,
+                 where: s.id == ^service,
+                 select: {s.gallery_sources, s.gallery, s.photo_data}
+               )
+             ) do
+        original =
+          (sources || %{})[id] ||
+            Enum.find_value(photos || [], fn item -> if item["id"] == id, do: item["data"] end)
+
+        Access.found(original || if(id == "legacy" and photos in [nil, []], do: legacy))
+      else
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
   def service_directory(actor, org, scope, filters) do
     query = filters.query
 
@@ -985,6 +1008,15 @@ defmodule Ritmica.Catalog do
     restrict_offerings(query, membership)
   end
 
+  @doc "Portfolio for an already resolved, single-location public offer list."
+  def public_works(org, [%{branch: branch} | _] = offers, key) do
+    allowed = Enum.map(offers, &to_string(&1.performer.id))
+
+    if (key == "location" or key in allowed) and Enum.all?(offers, &(&1.branch.id == branch.id)),
+      do: Directory.public_works(org, branch.id, key, allowed),
+      else: []
+  end
+
   def public_catalog(slug) when is_binary(slug) do
     slug = Directory.normalize_slug(slug)
 
@@ -1066,6 +1098,7 @@ defmodule Ritmica.Catalog do
                 :landmarks,
                 :directions,
                 :map_url,
+                :map_point,
                 :media,
                 :description
               ]),
@@ -1216,7 +1249,12 @@ defmodule Ritmica.Catalog do
     query =
       case schema do
         Service ->
-          from(s in query, select_merge: %{photo_data: s.photo_data})
+          from(s in query,
+            select_merge: %{
+              photo_data: s.photo_data,
+              gallery_sources: fragment("to_jsonb(?) -> 'gallery_sources'", s)
+            }
+          )
           |> ServiceRead.with_details()
 
         Performer ->

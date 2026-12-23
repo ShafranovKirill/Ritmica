@@ -44,7 +44,13 @@ defmodule Ritmica.BookingAppearanceTest do
     actor = s.owner.id
     photo = photo()
     assert {:ok, old} = Media.upload(actor, org, first.id, "background", photo)
-    assert {:ok, cover} = Media.upload(actor, org, first.id, "cover", photo)
+    assert {:ok, cover} = Publication.upload_cover(actor, org, first.id, photo, nil)
+    assert {:ok, {^photo, frame}} = Publication.cover_original(actor, org, first.id, cover)
+    assert {:ok, replacement} = Publication.upload_cover(actor, org, first.id, photo, frame)
+    refute replacement == cover
+    assert {:error, _} = Publication.cover_original(other.owner.id, org, first.id, cover)
+    assert {:error, _} = Publication.upload_cover(actor, org, first.id, photo, %{})
+    assert {:ok, {^photo, ^frame}} = Publication.cover_original(actor, org, first.id, cover)
     assert {:ok, fresh} = Media.upload(actor, org, first.id, "background", photo)
 
     assert {:error, :invalid_image} =
@@ -86,7 +92,7 @@ defmodule Ritmica.BookingAppearanceTest do
     assert {:ok, _} = Publication.mark_ready(actor, org, first.id, 3, nil)
     assert {:ok, _} = Publication.publish(s.operator.id, org, first.id, 3, "two")
     assert html_response(html_get(path), 200) =~ fresh_url
-    assert response(get(build_conn(), old_url), 200)
+    assert response(get(build_conn(), old_url), 404)
 
     assert {:ok, _} = Publication.save_draft(actor, org, first.id, theme(nil, cover), 3)
     preview = "/panel/companies/#{org}/booking-preview/#{first.id}"
@@ -150,7 +156,7 @@ defmodule Ritmica.BookingAppearanceTest do
                :binary.copy(<<0>>, Ritmica.Publication.Appearance.logo_max_bytes() + 1)
              )
 
-    assert {:error, :logo_dimensions} =
+    assert {:ok, _} =
              Media.upload(actor, org, page.id, "logo", photo("640x360"))
 
     assert {:ok, logo} = Media.upload(actor, org, page.id, "logo", png)

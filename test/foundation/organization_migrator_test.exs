@@ -42,6 +42,20 @@ defmodule Ritmica.OrganizationMigratorTest do
           )
 
       assert {:ok, [_]} = Organizations.list_branches(studio.owner.id, org)
+
+      for {table, field} <- [
+            {"branches", "works"},
+            {"branches", "map_point"},
+            {"services", "gallery_sources"},
+            {"booking_media", "crop"}
+          ] do
+        assert [[true]] ==
+                 Repo.query!(
+                   "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name=$2 AND column_name=$3)",
+                   [prefix, table, field]
+                 ).rows
+      end
+
       table = prefix <> ".availability_days"
 
       assert [[nil, nil]] =

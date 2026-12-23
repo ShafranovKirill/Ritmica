@@ -301,6 +301,34 @@ defmodule Ritmica.PlatformIntegrations do
          do: :ok
   end
 
+  def address_details(actor, org, selected)
+      when is_binary(selected) and byte_size(selected) in 5..510 do
+    with :ok <- address_permission(actor, org),
+         {:ok, %{"token" => token}} <- credentials("dadata"),
+         {:ok, %{"suggestions" => [%{"value" => ^selected, "data" => data}]}} when is_map(data) <-
+           address_suggestions(selected, 1, token) do
+      point =
+        with {:ok, lat} when lat >= -85 and lat <= 85 <- Ecto.Type.cast(:float, data["geo_lat"]),
+             {:ok, lon} when lon >= -180 and lon <= 180 <- Ecto.Type.cast(:float, data["geo_lon"]) do
+          %{lat: lat, lon: lon, precise: data["qc_geo"] in ["0", 0]}
+        else
+          _ -> nil
+        end
+
+      zone = iana_zone(data)
+
+      {:ok,
+       %{
+         zone: if(is_binary(zone) and match?({:ok, _}, DateTime.now(zone)), do: zone),
+         point: point
+       }}
+    else
+      _ -> {:error, :suggestions_unavailable}
+    end
+  end
+
+  def address_details(_, _, _), do: {:error, :suggestions_unavailable}
+
   defp selected_zone(selected) do
     with {:ok, %{"token" => token}} <- credentials("dadata"),
          {:ok, %{"suggestions" => [%{"value" => ^selected, "data" => data}]}} <-

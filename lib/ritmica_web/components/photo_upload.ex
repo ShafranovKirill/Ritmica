@@ -64,11 +64,25 @@ defmodule RitmicaWeb.PhotoUpload do
           <p data-photo-error class="admin-error" role="alert" hidden></p>
         </div>
       </div>
+      <.crop_dialog id={@id} />
+    </section>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:cover, :boolean, default: false)
+
+  def crop_dialog(assigns) do
+    ~H"""
+    <%= if @cover do %>
+      <h3>{gettext("Фоновое изображение")}</h3>
+      <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")}</p>
+    <% end %>
       <RitmicaWeb.WorkplaceControls.dialog
         id={@id <> "-crop"}
         class="work-card work-confirm staff-photo-crop"
         aria-labelledby={@id <> "-crop-title"}
-        data-photo-crop
+        data-photo-crop data-ratio={if @cover,do: 400/237,else: 1}
       >
         <header class="studio-create-dialog-header">
           <h2 id={@id <> "-crop-title"}>{gettext("Кадрирование фотографии")}</h2>
@@ -78,9 +92,11 @@ defmodule RitmicaWeb.PhotoUpload do
           <div
             class="staff-photo-stage"
             data-crop-stage
-            data-label={gettext("Квадратный кадр фотографии")}
+            data-label={if @cover,do: gettext("Кадр обложки 400:237"),else: gettext("Квадратный кадр фотографии")}
             data-hint={@id <> "-crop-hint"}
           />
+          <span data-crop-hint-error role="alert"></span>
+          <small :if={@cover} data-crop-warning hidden>{gettext("Изображение может потерять резкость на широком экране.")}</small>
           <small id={@id <> "-crop-hint"} class="work-hint">
             {gettext("Передвигайте рамку и тяните за углы. С клавиатуры — стрелки для перемещения, плюс и минус для размера.")}
           </small>
@@ -90,7 +106,6 @@ defmodule RitmicaWeb.PhotoUpload do
           <SaladUI.Button.button type="button" class="work-button work-primary" data-crop-apply>{gettext("Применить")}</SaladUI.Button.button>
         </div>
       </RitmicaWeb.WorkplaceControls.dialog>
-    </section>
     """
   end
 end

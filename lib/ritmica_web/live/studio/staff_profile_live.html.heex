@@ -55,6 +55,15 @@
             <div><dt>{gettext("Должность")}</dt><dd>{info_value(@profile.person && @profile.person.position)}</dd></div>
             <div><dt>{gettext("Роль в кабинете")}</dt><dd>{if @profile.role, do: WorkplaceLayout.role_label(@profile.role, @org.role_policies), else: gettext("Без доступа")}</dd></div>
             <div><dt>{gettext("Локации")}</dt><dd>{info_value(Enum.map_join(@profile.branches, ", ", & &1.name))}</dd></div>
+            <div :if={@org.role == :owner && @org.mode == :pro && @profile.person && !@profile.dismissed_at && @profile.branches != []}>
+              <dt>{gettext("Примеры работ")}</dt>
+              <dd class="admin-stack">
+                <.link :for={branch <- @profile.branches} class="work-inline-link" data-edit-portfolio
+                  navigate={"/panel/companies/#{@org.id}/settings/locations?branch=#{branch.id}#works-#{branch.id}-#{@profile.person.id}"}>
+                  {gettext("Изменить подборку · %{name}", name: branch.name)}
+                </.link>
+              </dd>
+            </div>
             <div><dt>{gettext("Специализация")}</dt><dd>{info_value(@profile.person && @profile.person.specialization)}</dd></div>
             <div><dt>{gettext("Описание для онлайн-записи")}</dt><dd class="staff-biography">{Phoenix.HTML.raw(RitmicaWeb.StaffDescription.html(info_value(@profile.person && @profile.person.public_description)))}</dd></div>
           </dl>

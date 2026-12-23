@@ -221,6 +221,65 @@ try {
       assert.ok(uploads.some(upload => upload.status === 200), "real presigned PUT succeeds");
     }
   }
+  if (!process.env.PHOTO_MODE) {
+    await page.goto(process.env.PROFILE);
+    await page.locator(".phx-connected").first().waitFor();
+    await page.locator("[data-edit-portfolio]").first().click();
+    await page.locator('[id^="works-"] input[type=file]:focus').waitFor();
+    assert.ok(page.url().includes(process.env.LOCATION));
+    await page.goto(process.env.LOCATION);
+    await page.locator(".phx-connected").first().waitFor();
+    await page.locator('button[aria-controls^="branch-photos-"]').click();
+    const works = page.locator('[id^="works-"][id$="-location"]');
+    const file = works.locator('input[type=file]');
+    const photo = "priv/static/brand/exports/png/ritmica-symbol-light-128.png";
+    const crop = works.locator("cropper-selection:focus");
+    for (const width of [320,390,768,1440]) {
+      await page.setViewportSize({width,height:800});
+      await file.setInputFiles(photo);
+      await crop.waitFor();
+      await crop.press("-");
+      await crop.press("ArrowDown");
+      if (width === 1440) {
+        await works.locator("[data-crop-apply]").click();
+        await works.locator("[data-gallery-list] img").waitFor();
+        await works.locator("[data-reframe]").click();
+        await crop.waitFor();
+      }
+      await page.keyboard.press("Escape");
+      await works.locator("dialog").waitFor({state:"hidden"});
+      assert.equal(await works.locator("[data-gallery-list] img").count(), width === 1440 ? 1 : 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await page.locator('button[aria-controls^="branch-location-"]').click();
+    await page.route("https://www.openstreetmap.org/**", route => route.abort());
+    await page.locator('[name="map_point[lat]"]').fill("48.85");
+    await page.locator('[name="map_point[lon]"]').fill("2.35");
+    await page.locator("[data-preview-point]").click();
+    assert.equal(await page.locator("[data-map-preview] iframe").count(),1);
+    await page.locator('input[name="address"]').fill("Paris");
+    assert.equal(await page.locator("[data-map-preview] iframe").count(),0);
+    await page.locator('[name="map_point[lat]"]').fill("48.85");
+    await page.locator('[name="map_point[lon]"]').fill("2.35");
+    await page.locator('[name="map_point[confirmed]"][type="checkbox"]').check();
+    await page.locator('form[id^="editor-branch-"] button[type=submit]').last().click();
+    await page.waitForFunction(() => document.querySelector('[id^="works-"][id$="-location"]')?.dataset.photos.length > 2);
+    await page.reload();
+    await page.locator(".phx-connected").first().waitFor();
+    assert.equal(await page.locator('[name="map_point[lat]"]').inputValue(),"48.85");
+    await page.locator('button[aria-controls^="branch-photos-"]').click();
+    await works.locator("[data-reframe]").click();
+    await crop.waitFor();
+    await page.keyboard.press("Escape");
+    await works.locator("[data-reframe]:focus").waitFor();
+    await works.locator("[data-reframe]").click();
+    await crop.waitFor();
+    await crop.press("-");
+    await works.locator("[data-crop-apply]").click();
+    await page.waitForFunction(() => document.querySelector('[name="works[location_json]"]')?.value.includes("ref"));
+    await page.locator('form[id^="editor-branch-"] button[type=submit]').last().click();
+    await page.waitForFunction(() => JSON.parse(document.querySelector('[id^="works-"][id$="-location"]').dataset.photos)[0].crop.width < 0.85);
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

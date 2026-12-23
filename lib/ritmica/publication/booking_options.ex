@@ -80,7 +80,15 @@ defmodule Ritmica.Publication.BookingOptions do
   def hide_address(%{branch: branch} = offer) do
     %{
       offer
-      | branch: Map.merge(branch, %{address: nil, landmarks: nil, directions: nil, map_url: nil})
+      | branch:
+          Map.merge(branch, %{
+            address: nil,
+            landmarks: nil,
+            directions: nil,
+            map_url: nil,
+            map_point: nil,
+            media: Enum.reject(branch[:media] || [], &(&1["purpose"] == "directions"))
+          })
     }
   end
 

@@ -281,6 +281,12 @@ defmodule Ritmica.PublicBranchPathsTest do
     {:ok, _} =
       Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
         address: "Secret-street",
+        map_point: %{
+          "address" => "Secret-street",
+          "lat" => 55.12345,
+          "lon" => 37.12345,
+          "confirmed" => true
+        },
         landmarks: "Secret-place",
         directions: "Secret-door",
         map_url: "https://yandex.ru/maps/?text=Secret-map"
@@ -304,6 +310,7 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert data["business_mode"] == "master"
     assert length(data["catalog"]["offerings"]) == 2
     detail = page(host, "/?view=service&service_id=#{service.id}")
+    assert detail["branch"]["map_point"] == nil
     assert detail["performer_id"] == person.id
     assert detail["performers"] == []
     assert response(request(host, "/?view=profile&performer_id=#{person.id}"), 404)
@@ -428,6 +435,31 @@ defmodule Ritmica.PublicBranchPathsTest do
 
     assert page(host, "/?view=book&performer_id=#{b.id}")["destination"] == "choose_service"
     assert page(host, "/?view=gallery&performer_id=#{b.id}")["works"] == []
+
+    data =
+      "data:image/png;base64," <>
+        Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+
+    save = &Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{works: &1})
+    key = to_string(b.id)
+    assert {:error, :forbidden} = save.(%{"-1" => [%{"data" => data}]})
+    assert {:ok, _} = save.(%{key => [%{"data" => data}]})
+    assert [work] = page(host, "/?view=gallery&performer_id=#{b.id}")["works"]
+    refute work["original"]
+    assert {:error, _} = save.(%{key => List.duplicate(%{"id" => work["id"]}, 13)})
+    assert {:error, _} = save.(%{to_string(a.id) => [%{"id" => work["id"]}]})
+
+    assert {:error, _} =
+             Ritmica.Organizations.update_branch(account().id, s.org.id, s.branch.id, %{
+               works: %{key => []}
+             })
+
+    assert [] == page(host, "/?view=gallery")["works"]
+    assert [] == page(host, "/?view=gallery&performer_id=#{a.id}")["works"]
+    assert {:ok, _} = save.(%{"location" => [%{"from" => key, "id" => work["id"]}]})
+    assert {:ok, _} = save.(%{key => []})
+    assert [] == page(host, "/?view=gallery&performer_id=#{b.id}")["works"]
+    assert [^work] = page(host, "/?view=gallery")["works"]
     service = "&service_id=#{s.service.id}"
     pair = service <> "&performer_id=#{b.id}"
     detail = page(host, "/?view=service" <> service)
@@ -458,6 +490,7 @@ defmodule Ritmica.PublicBranchPathsTest do
     offer(s, b, s.branch, %{price_minor: 100, public: false})
     assert response(request(host, url), 404)
     assert response(request(host, "/?view=gallery&performer_id=#{b.id}"), 404)
+    assert [] == page(host, "/?view=gallery")["works"]
     remaining = page(host, "/?view=service" <> service)
     assert remaining["performer_count"] == 1
 

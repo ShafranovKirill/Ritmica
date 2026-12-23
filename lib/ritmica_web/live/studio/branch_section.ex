@@ -33,13 +33,14 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
     """
   end
 
-  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url media spaces creation_key)
+  @profile_fields ~w(name address time_zone logo_data phone description opening_hours booking_visible landmarks directions map_url map_point media works spaces creation_key)
 
   def profile_attrs(params),
     do:
       params
       |> SpaceEditor.decode()
       |> RitmicaWeb.PhotoGallery.decode("media")
+      |> RitmicaWeb.PhotoGallery.decode_works()
       |> Map.take(@profile_fields)
 
   defp create_branch(actor, org, params),

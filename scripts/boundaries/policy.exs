@@ -357,7 +357,7 @@ defmodule BoundaryPolicy do
       b == "Ritmica.Media.ImageVariants" ->
         case a do
           "Ritmica.Publication.Media" ->
-            op in ~w(ref process/2 staff_thumbnail/1)
+            op in ~w(ref process/2 framed/3 staff_thumbnail/1)
 
           "Ritmica.Publication.Appearance" ->
             op in ~w(ref max_bytes/0 logo_max_bytes/0)
@@ -365,7 +365,10 @@ defmodule BoundaryPolicy do
           "Ritmica.Catalog.Performer" ->
             op in ~w(ref staff_thumbnail/1)
 
-          name when name in ~w(Ritmica.Catalog.Gallery Ritmica.Organizations.OwnerSetup) ->
+          "Ritmica.Catalog.Gallery" ->
+            op in ~w(ref catalog_photo/1 framed/3)
+
+          "Ritmica.Organizations.OwnerSetup" ->
             op in ~w(ref catalog_photo/1)
 
           _ ->

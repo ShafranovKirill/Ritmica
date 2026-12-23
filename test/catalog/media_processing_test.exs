@@ -21,6 +21,39 @@ defmodule Ritmica.MediaProcessingTest do
     end)
   end
 
+  test "portrait cover, square previews and retry preserve the original" do
+    bytes = image(400, 800)
+    assert {:ok, %{large: cover}, frame} = Media.ImageVariants.framed(:cover, bytes, nil)
+    assert dimensions(cover) == "400 237"
+    assert {:error, :invalid_crop} = Media.ImageVariants.framed(:cover, bytes, @crop)
+    assert {:ok, %{large: ^cover}, ^frame} = Media.ImageVariants.framed(:cover, bytes, frame)
+    s = Ritmica.SchedulingFixtures.studio()
+    data = "data:image/png;base64," <> Base.encode64(image())
+    save = &Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{gallery: &1})
+    assert {:ok, %{gallery: [first]}} = save.([%{"data" => data, "crop" => @crop}])
+    refute first["original"]
+    assert {:error, _} = save.([%{"id" => first["id"], "crop" => %{"x" => 2}}])
+
+    assert {:ok, %{gallery: [second], gallery_sources: sources}} =
+             save.([%{"id" => first["id"], "crop" => %{@crop | "x" => 0}}])
+
+    assert sources[first["id"]] == data
+
+    assert {:ok, ^data} =
+             Catalog.gallery_original(s.owner.id, s.org.id, :network, s.service.id, first["id"])
+
+    assert {:error, _} =
+             Catalog.gallery_original(
+               Ritmica.TestFixtures.account().id,
+               s.org.id,
+               :network,
+               s.service.id,
+               first["id"]
+             )
+
+    refute first["data"] == second["data"]
+  end
+
   test "presets produce budgeted square WebP with the chosen crop and no upscaling" do
     {:ok, preset} = Presets.fetch(:employee_photo)
     bytes = image(240, 120)

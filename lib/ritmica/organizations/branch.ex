@@ -12,6 +12,9 @@ defmodule Ritmica.Organizations.Branch do
     field(:media, {:array, :map}, load_in_query: false)
     field(:landmarks, :string, load_in_query: false)
     field(:directions, :string, load_in_query: false)
+    field(:map_point, :map, load_in_query: false)
+    field(:can_edit_works, :boolean, virtual: true, default: false)
+    field(:works, :map, load_in_query: false, redact: true)
     field(:map_url, :string, load_in_query: false)
     field(:phone, :string)
     field(:logo_data, :string, load_in_query: false)
@@ -49,6 +52,7 @@ defmodule Ritmica.Organizations.Branch do
         :booking_visible,
         :landmarks,
         :directions,
+        :map_point,
         :map_url,
         :phone,
         :logo_data,
@@ -61,6 +65,7 @@ defmodule Ritmica.Organizations.Branch do
       directions: 4000,
       description: 30000
     )
+    |> normalize_point()
     |> Ritmica.Phone.normalize_change()
     |> Ritmica.Catalog.Gallery.prepare(:media)
     |> validate_length(:landmarks, max: 2000)
@@ -101,6 +106,33 @@ defmodule Ritmica.Organizations.Branch do
         {:error, _} -> [time_zone: "must be an IANA time zone"]
       end
     end)
+  end
+
+  defp normalize_point(cs) do
+    address = get_field(cs, :address)
+    point = get_field(cs, :map_point)
+
+    cs =
+      if changed?(cs, :address) and not changed?(cs, :map_url),
+        do: put_change(cs, :map_url, nil),
+        else: cs
+
+    with %{"address" => ^address, "confirmed" => yes, "lat" => lat, "lon" => lon}
+         when is_binary(address) and yes in [true, "true", "on"] <- point,
+         {:ok, y} when y >= -85.051129 and y <= 85.051129 <- Ecto.Type.cast(:float, lat),
+         {:ok, x} when x >= -180 and x <= 180 <- Ecto.Type.cast(:float, lon) do
+      source = if point["source"] == "dadata", do: "dadata", else: "manual"
+
+      put_change(cs, :map_point, %{
+        "address" => address,
+        "confirmed" => true,
+        "source" => source,
+        "lat" => y,
+        "lon" => x
+      })
+    else
+      _ -> put_change(cs, :map_point, nil)
+    end
   end
 
   def visible_for_booking(query) do

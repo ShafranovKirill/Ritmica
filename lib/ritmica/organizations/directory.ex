@@ -127,6 +127,26 @@ defmodule Ritmica.Organizations.Directory do
     )
   end
 
+  # Called inside the resolved organization's scope, with IDs from permitted offers only.
+  def public_works(org, branch, key, allowed) do
+    photos =
+      Repo.one(
+        from(b in Branch,
+          where: b.id == ^branch and b.organization_id == ^org,
+          select:
+            fragment(
+              "(SELECT jsonb_agg(item - 'original' - 'crop' ORDER BY ord) FROM jsonb_array_elements(? -> ?::text) WITH ORDINALITY AS p(item,ord))",
+              b.works,
+              ^key
+            )
+        )
+      )
+
+    for item <- photos || [],
+        is_nil(item["author"]) or item["author"] in allowed,
+        do: Map.take(item, ~w(id data thumb))
+  end
+
   def catalog_branches(prefix) do
     from(b in Branch,
       prefix: ^prefix,
@@ -140,6 +160,8 @@ defmodule Ritmica.Organizations.Directory do
         cancellation_notice_minutes: b.cancellation_notice_minutes,
         landmarks: fragment("to_jsonb(?) ->> 'landmarks'", b),
         directions: fragment("to_jsonb(?) ->> 'directions'", b),
+        map_point:
+          fragment("nullif(to_jsonb(?) -> 'map_point','null'::jsonb) - 'source' - 'address'", b),
         map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
         media: fragment("to_jsonb(?) -> 'media'", b),
         description: b.description

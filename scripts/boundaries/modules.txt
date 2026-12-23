@@ -33,7 +33,9 @@ Bootstrap Ritmica.Application - -
 Bootstrap Ritmica.Measurements - -
 Catalog Inspect.Ritmica.Media.Asset - -
 Catalog Inspect.Ritmica.StaffPersonnel - -
-Catalog Ritmica.Catalog - journal_catalog/2,discount_services/2,team_candidates/2,team_details/3,service_directory/4,directory_staff/2,assign_performer/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,move_branch_category/5,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,week_offers/4
+Catalog Inspect.Ritmica.Catalog.Service - -
+Organizations Inspect.Ritmica.Organizations.Branch - -
+Catalog Ritmica.Catalog - public_works/3,gallery_original/5,journal_catalog/2,discount_services/2,team_candidates/2,team_details/3,service_directory/4,directory_staff/2,assign_performer/4,assignments/3,benefit_service_options/2,booking_policy/2,booking_policy/3,booking_terms!/1,branch_categories/3,branch_categories/4,branch_performers/3,branch_performers/4,branch_service_definitions/3,branch_services/3,branch_services/4,checkout_services/2,create_category/3,create_performer/3,create_service/3,customer_performer_ids/1,delete_category/5,delete_unused_category/1,group_capacities/2,inherit_branch/1,link_performer_account/4,list_categories/2,list_offerings/3,list_performers/2,list_performers/3,list_services/2,list_services/3,move_branch_category/5,note_target/3,online_allowed?/1,performer_assignments/2,performer_photo/4,performer_profile/3,performer_thumbnail/4,preview_assignments/6,preview_catalog/1,public_catalog/1,put_offering/6,replace_assignments/7,save_branch_category/6,save_branch_offering/8,save_network_category/6,save_network_offering/7,schedule_offers/5,service_space_options/3,service_type?/2,session_defaults!/1,set_branch_visibility/6,setup_step/2,staff_photo_variant/5,sync_service_flag/4,update_category/4,update_category/5,update_performer/4,update_performer/5,update_service/4,update_service/5,week_offers/4
 Catalog Ritmica.Catalog.Assignments - -
 Catalog Ritmica.Catalog.BranchScope - -
 Catalog Ritmica.Catalog.BranchSettings - -
@@ -70,7 +72,7 @@ Core Ritmica.Gettext - lgettext/4,lgettext/5,lngettext/6,lngettext/7,locale/0,se
 Core Ritmica.ListPage - number/1,read/2,read/3,size/0,sizes/0,split/1,split/2
 Core Ritmica.LocalTime - boundary/3,boundary/4,bounds/2,local_date/2,local_times/3,utc/1
 Core Ritmica.Media.ImageMagick - format/1
-Core Ritmica.Media.ImageVariants - catalog_photo/1,logo_max_bytes/0,max_bytes/0,process/2,staff_thumbnail/1
+Core Ritmica.Media.ImageVariants - framed/3,catalog_photo/1,logo_max_bytes/0,max_bytes/0,process/2,staff_thumbnail/1
 Core Ritmica.OrganizationJobs - args/3,result/1,transaction/2
 Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_context/1,lock_route/2,prefix/1,run/2,scope/2,shared_prefix/0,studio?/1,studio_prefix/1
 Core Ritmica.OrganizationStorage.Context - -
@@ -121,7 +123,7 @@ Delivery Ritmica.Notifications.Policy - -
 Delivery Ritmica.Notifications.Rule notification_rules -
 Delivery Ritmica.Notifications.Rules - -
 Delivery Ritmica.Notifications.Worker - -
-Delivery Ritmica.PlatformIntegrations platform_integrations check_connection/3,check_draft_connection/3,check_saved_connection/2,configured?/1,connection_states/1,credentials/1,resolve_address_zone/5,save/3,save_with_undo/3,status/1,suggest/1,undo_save/2
+Delivery Ritmica.PlatformIntegrations platform_integrations address_details/3,check_connection/3,check_draft_connection/3,check_saved_connection/2,configured?/1,connection_states/1,credentials/1,resolve_address_zone/5,save/3,save_with_undo/3,status/1,suggest/1,undo_save/2
 Delivery Inspect.Ritmica.Analytics.Attribution - -
 Delivery Inspect.Ritmica.Analytics.Connection - -
 Growth Inspect.Ritmica.Campaigns.Campaign - -
@@ -278,13 +280,13 @@ Organizations Inspect.Ritmica.Organizations.Organization - -
 Organizations Inspect.Ritmica.SiteAddresses.Address - -
 Organizations Ritmica.SiteAddresses.Address site_addresses -
 Organizations Ritmica.BranchPanel branch_panel_preferences journal_preferences/2,read/4,update/5
-Organizations Ritmica.Catalog.Gallery - prepare/2
+Organizations Ritmica.Catalog.Gallery - portfolio/2,render_square/3,prepare/2
 Organizations Ritmica.Catalog.Photo - valid_data_url?/1
 Core Ritmica.ImageData - valid_data_url?/1,mime/1
 Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
-Organizations Ritmica.Organizations.Directory - scoped_branches/1,lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
+Organizations Ritmica.Organizations.Directory - public_works/4,scoped_branches/1,lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
 Organizations Ritmica.Organizations.LocationDetails - default_window/2,hours_on/2,map_provider/1,opening_hours/1,valid_interval?/2,window_bounds/2
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - primary_release/1,branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2
@@ -315,7 +317,7 @@ Public Ritmica.SlotPost - create/3,create/4
 Publication Inspect.Ritmica.Publication.Media - -
 Publication Inspect.Ritmica.Publication.Page - -
 Publication Inspect.Ritmica.Publication.Version - -
-Publication Ritmica.Publication - allow_display/3,available_login_methods/2,base_url/0,booking_branches/3,booking_journey/3,booking_locations/1,branch_paths/2,check_release/3,clear_preview/0,create_form/3,current/1,defaults/0,editor_organization/2,form/3,form/4,form_reference/1,form_selection/4,funnel_report/3,ingest_funnel/2,issue_funnel_token/3,limit_catalog/2,list_forms/2,mark_ready/3,mark_ready/4,mark_ready/5,origin_of/1,permanent_path/1,permanent_url/1,plan_legacy_transition/2,prepayment_policies/3,preview/2,preview/3,preview_catalog/2,preview_context/5,preview_form/5,preview_photo/5,preview_version/3,preview_version/4,private_variant/6,public_variant/4,publish/2,publish/4,publish/5,publish/6,publish_reviewed/4,legacy_catalog/1,published_catalog/2,published_links/2,put_preview/2,required?/1,return_to/3,review_organization/2,rollback/3,rollback/4,rollback/5,save_draft/3,save_draft/4,save_draft/5,scenario_catalog/2,selection/3,session_rows/7,set_primary/3,staff_photo/2,subdomain_slug/1,transition_legacy/3,unpublish/2,unpublish/3,unpublish/4,update_branch_path/4,upload_media/5,versions/2,versions/3,with_form/2,with_version/2
+Publication Ritmica.Publication - allow_display/3,available_login_methods/2,base_url/0,booking_branches/3,booking_journey/3,booking_locations/1,branch_paths/2,check_release/3,clear_preview/0,create_form/3,current/1,defaults/0,editor_organization/2,form/3,form/4,form_reference/1,form_selection/4,funnel_report/3,ingest_funnel/2,issue_funnel_token/3,limit_catalog/2,list_forms/2,mark_ready/3,mark_ready/4,mark_ready/5,origin_of/1,permanent_path/1,permanent_url/1,plan_legacy_transition/2,prepayment_policies/3,preview/2,preview/3,preview_catalog/2,preview_context/5,preview_form/5,preview_photo/5,preview_version/3,preview_version/4,private_variant/6,public_variant/4,publish/2,publish/4,publish/5,publish/6,publish_reviewed/4,legacy_catalog/1,published_catalog/2,published_links/2,put_preview/2,required?/1,return_to/3,review_organization/2,rollback/3,rollback/4,rollback/5,save_draft/3,save_draft/4,save_draft/5,scenario_catalog/2,selection/3,session_rows/7,set_primary/3,staff_photo/2,subdomain_slug/1,transition_legacy/3,unpublish/2,unpublish/3,unpublish/4,update_branch_path/4,upload_cover/5,cover_original/4,upload_media/5,versions/2,versions/3,with_form/2,with_version/2
 Publication Ritmica.Publication.Appearance - frames/2,logo_max_bytes/0,max_bytes/0,settings/2
 Publication Ritmica.Publication.BookingCatalog - resolve/4
 Publication Ritmica.Publication.BookingFlow - booking_type/4

@@ -86,7 +86,7 @@
         save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
         validate={&validate_profile(branch, &1)}
       >
-        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} />
+        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} portfolio_people={if @data.org.mode == :pro, do: @data[:portfolio_people] || [], else: []} />
         <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
           <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
           <div :if={is_nil(public_path.first_published_at)} class="admin-stack">

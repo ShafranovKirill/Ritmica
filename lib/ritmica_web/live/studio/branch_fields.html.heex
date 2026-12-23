@@ -25,7 +25,7 @@
     <h3>{gettext("Адрес и время")}</h3>
     <div class="branch-contact-grid">
       <.field :for={{field, label} <- [{"landmarks", gettext("Ориентиры")}, {"directions", gettext("Как пройти")}, {"map_url", gettext("Ссылка на карту")}]} name={field} label={label} value={value(@values, @branch, field)} error={@errors[field]} />
-      <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address"
+      <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address" map_enabled={true} point={@values["map_point"] || (@branch && @branch.map_point) || %{}}
         value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
       <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
         value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
@@ -55,6 +55,12 @@
         <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
       </div>
       <RitmicaWeb.PhotoGallery.gallery id={"branch-gallery-#{key}"} name="media" photos={(@branch && @branch.media) || []} error={@errors["media"]} />
+      <%= if @branch && @branch.can_edit_works do %>
+        <RitmicaWeb.PhotoGallery.gallery :for={{group, label} <- [{"location",gettext("Примеры работ")} | Enum.map(@portfolio_people, &{to_string(&1.id),&1.name})]}
+          id={"works-#{key}-#{group}"} name={"works[#{group}]"} title={label}
+          context={@context} source={{:works,key,group}} share_to={if group != "location", do: "works-#{key}-location"}
+          photos={(@branch.works || %{})[group] || []} error={@errors["works"]} />
+      <% end %>
       <RitmicaWeb.RichDescription.editor id={"branch-description-#{key}"} name="description"
         label={gettext("Описание")} value={value(@values, @branch, "description")} error={@errors["description"]} />
     </div>

@@ -383,7 +383,12 @@ defmodule RitmicaWeb.StudioLive do
   defp load_branch(actor, org, id) do
     with {:ok, profile} <- Organizations.get_branch(actor, org, id, :branch_settings),
          {:ok, paths} <- Ritmica.Publication.branch_paths(actor, org),
-         do: {:ok, %{branch_profile: profile, branch_paths: paths}}
+         {:ok, people} <-
+           if(profile.can_edit_works,
+             do: Ritmica.Catalog.branch_performers(actor, org, id),
+             else: {:ok, []}
+           ),
+         do: {:ok, %{branch_profile: profile, branch_paths: paths, portfolio_people: people}}
   end
 
   defp load_spaces(actor, org, id) do

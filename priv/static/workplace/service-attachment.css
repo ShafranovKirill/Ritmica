@@ -55,7 +55,7 @@
 
 .schedule-color-sample { display:grid; border-inline-start:.35rem solid var(--sample-color,var(--border)); background:var(--hover); border-radius:.4rem; padding:.5rem 1rem; align-content:center; }
 
-.photo-gallery-row { display:flex; gap:1rem; align-items:center; padding:.5rem; }
+.photo-gallery-row { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; padding:.5rem; }
 .photo-gallery-row img { max-width:6rem; height:4rem; object-fit:contain; }
 .gallery-upload:focus-within { outline:2px solid var(--focus); }
 
@@ -100,3 +100,8 @@
   .space-summary .space-row:first-child, .space-summary .space-restore { grid-column:2 / -1; }
   .space-summary .space-restore { justify-self:start; }
 }
+
+.photo-gallery-row img.gallery-center-preview { width: 4rem; object-fit: cover; }
+.photo-gallery-row [data-reframe] { order: 1; }
+.gallery-upload:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+[data-map-preview] iframe { border: 0; display: block; }

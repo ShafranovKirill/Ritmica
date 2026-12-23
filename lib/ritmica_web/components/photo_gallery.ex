@@ -12,13 +12,17 @@ defmodule RitmicaWeb.PhotoGallery do
   attr(:name, :string, required: true)
   attr(:photos, :list, default: [])
   attr(:error, :string, default: nil)
+  attr(:context, :map, default: nil)
+  attr(:source, :any, default: nil)
+  attr(:title, :string, default: nil)
+  attr(:share_to, :string, default: nil)
   attr(:copy_from, :string, default: nil)
 
   def gallery(assigns) do
     ~H"""
     <section class="admin-stack">
-      <h3>{gettext("Фотографии")}</h3>
-      <.live_component module={__MODULE__} id={@id} name={@name} photos={@photos} copy_from={@copy_from} />
+      <h3>{@title || gettext("Фотографии")}</h3>
+      <.live_component module={__MODULE__} id={@id} name={@name} photos={@photos} context={@context} source={@source} share_to={@share_to} copy_from={@copy_from} />
       <RitmicaWeb.WorkplaceControls.field_error :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
     </section>
     """
@@ -36,21 +40,27 @@ defmodule RitmicaWeb.PhotoGallery do
       )
     end
 
-    {:ok, assign(socket, assigns)}
+    square = assigns.name == "gallery" or String.starts_with?(assigns.name, "works[")
+    {:ok, assign(socket, Map.put(assigns, :square, square))}
   end
 
   @impl true
   def render(assigns) do
+    assigns = Map.merge(%{square: false, share_to: nil}, assigns)
+
     ~H"""
-    <div id={@id} class="admin-stack" phx-hook="PhotoGallery" phx-update="ignore" data-photos={Jason.encode!(@photos)}
+    <div id={@id} class="admin-stack" phx-hook="PhotoGallery" phx-update="ignore" data-photos={Jason.encode!(Enum.map(@photos,&Map.take(&1,~w(id purpose data crop))))}
+      data-square={@square} data-share-to={@share_to} data-group={String.slice(@name,6..-2//1)}
       data-target={@myself} data-copy-from={@copy_from}
-      data-invalid={gettext("Выберите до 12 фотографий PNG, JPEG или WebP, до 500 КБ каждая.")}
+      data-invalid={if @square,do: gettext("До 12 фото PNG, JPEG или WebP, до 10 МБ каждое."),else: gettext("Выберите до 12 фотографий PNG, JPEG или WebP, до 500 КБ каждая.")}
       data-unavailable={gettext("Не удалось загрузить фотографии. Попробуйте ещё раз.")}>
       <input type="hidden" name={json_field(@name)} disabled />
       <div class="order-list" data-gallery-list></div>
       <template><div class="order-card photo-gallery-row">
         <RitmicaWeb.OrderGrip.grip label={gettext("Переместить фотографию")} data-photo-grip />
         <SaladUI.Label.label :if={@name == "media"} class="service-toggle"><RitmicaWeb.WorkplaceControls.checkbox name="" data-directions-photo />{gettext("Показать в разделе «Как пройти»")}</SaladUI.Label.label>
+        <SaladUI.Button.button :if={@square} type="button" class="work-button work-outline" data-reframe>{gettext("Изменить кадр")}</SaladUI.Button.button>
+        <SaladUI.Button.button :if={@share_to} type="button" class="work-button work-outline" data-share>{gettext("Добавить в работы локации")}</SaladUI.Button.button>
         <img alt={gettext("Фотография галереи")} />
         <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" data-remove-photo>{gettext("Убрать")}</SaladUI.Button.button>
       </div></template>
@@ -58,12 +68,51 @@ defmodule RitmicaWeb.PhotoGallery do
         {gettext("Добавить фотографии")}
         <input type="file" class="work-sr-only" multiple accept="image/png,image/jpeg,image/webp" />
       </SaladUI.Label.label>
+      <p :if={@square} class="work-hint">{gettext("До 12 фото PNG, JPEG или WebP, до 10 МБ каждое. Alt + ↑ или ↓ меняет порядок.")}</p>
+      <RitmicaWeb.PhotoUpload.crop_dialog :if={@square} id={@id} />
       <p data-gallery-error role="alert"></p>
     </div>
     """
   end
 
   @impl true
+  def handle_event("source", %{"id" => id}, socket) do
+    a = socket.assigns
+
+    reply =
+      with %{token: token, actor: actor, org: org} <- a.context,
+           {:ok, ^actor} <- RitmicaWeb.WorkplaceAuth.current(token, "staff", actor),
+           true <- Enum.any?(a.photos, &(&1["id"] == id)),
+           {:ok, url} <- original(actor, org, a.source, id),
+           true <- is_binary(url) do
+        %{data: url}
+      else
+        _ -> %{}
+      end
+
+    {:reply, reply, socket}
+  end
+
+  def handle_event(
+        "prepare-square",
+        %{"data" => url, "crop" => crop, "ticket" => ticket} = params,
+        socket
+      ) do
+    a = socket.assigns
+
+    if a.square and is_binary(url) and byte_size(url) <= 13_333_400 and is_binary(ticket) and
+         byte_size(ticket) <= 64 do
+      {:noreply,
+       socket
+       |> assign(ticket: ticket, previous: params["previous"])
+       |> start_async(:square, fn ->
+         Ritmica.Catalog.Gallery.render_square(url, crop, Ecto.UUID.generate())
+       end)}
+    else
+      {:noreply, push_event(socket, "prepared:" <> a.id, %{ticket: ticket})}
+    end
+  end
+
   def handle_event("stage-photo", %{"data" => data, "ref" => ref}, socket) do
     drafts = Process.get(@draft_key, %{})
     name = socket.assigns.name
@@ -104,6 +153,55 @@ defmodule RitmicaWeb.PhotoGallery do
     {:noreply, socket}
   end
 
+  @impl true
+  def handle_async(:square, result, socket) do
+    a = socket.assigns
+    drafts = Process.get(@draft_key, %{})
+    reply = %{ticket: a.ticket}
+
+    reply =
+      with {:ok, %{} = item} <- result,
+           true <- map_size(drafts) < @draft_limit,
+           true <- Enum.count(drafts, fn {_, d} -> d.owner == a.id end) <= @limit do
+        ref = Ecto.UUID.generate()
+
+        Process.put(
+          @draft_key,
+          Map.put(drafts, ref, %{owner: a.id, name: a.name, prepared: item, previous: a.previous})
+        )
+
+        Map.merge(reply, %{ref: ref, data: item["data"]})
+      else
+        _ -> reply
+      end
+
+    {:noreply, push_event(socket, "prepared:" <> a.id, reply)}
+  end
+
+  defp original(actor, org, {:service, scope, service}, id),
+    do: Ritmica.Catalog.gallery_original(actor, org, scope, service, id)
+
+  defp original(actor, org, {:works, branch, group}, id) do
+    with {:ok, %{can_edit_works: true, works: groups}} <-
+           Ritmica.Organizations.get_branch(actor, org, branch, :branch_settings),
+         %{} = item <- Enum.find(groups[group] || [], &(&1["id"] == id)),
+         do: {:ok, item["original"]}
+  end
+
+  defp original(_, _, _, _), do: {:error, :not_found}
+
+  def decode_works(%{"works" => groups} = params) when is_map(groups) do
+    edits =
+      for {key, _} <- groups, String.ends_with?(key, "_json"), into: %{} do
+        group = String.replace_suffix(key, "_json", "")
+        {group, decode(groups, group, "works[#{group}]")[group]}
+      end
+
+    Map.put(params, "works", edits)
+  end
+
+  def decode_works(params), do: params
+
   def decode(params, name, full_name \\ nil) do
     case Map.pop(params, name <> "_json") do
       {nil, params} ->
@@ -126,6 +224,9 @@ defmodule RitmicaWeb.PhotoGallery do
     Enum.reduce_while(photos, {:ok, []}, fn
       %{"ref" => ref} = photo, {:ok, acc} ->
         case drafts do
+          %{^ref => %{name: ^name, prepared: item, previous: previous}} ->
+            {:cont, {:ok, [%{prepared: item, previous: previous} | acc]}}
+
           %{^ref => %{name: ^name, data: data}} ->
             {:cont, {:ok, [Map.put(Map.delete(photo, "ref"), "data", data) | acc]}}
 

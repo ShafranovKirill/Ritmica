@@ -102,7 +102,7 @@ defmodule RitmicaWeb.FormController do
             if Map.has_key?(params, "view") do
               with {:ok, page} <-
                      Ritmica.Publication.BookingCatalog.resolve(
-                       catalog,
+                       Map.put(catalog, :organization_id, org.id),
                        content,
                        org.mode,
                        params

@@ -36,6 +36,7 @@ defmodule Ritmica.Catalog.Service do
     field(:pass_type_ids, {:array, :id}, virtual: true)
     field(:payment_modes, {:array, :string}, load_in_query: false)
     field(:booking_policy, :map, load_in_query: false)
+    field(:gallery_sources, :map, load_in_query: false, redact: true)
     field(:gallery, {:array, :map}, load_in_query: false)
     field(:receipt_name, :string)
     field(:reminder_interval, :string)

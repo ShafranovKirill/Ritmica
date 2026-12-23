@@ -265,7 +265,7 @@
         </SaladUI.Label.label>
       </fieldset>
     </div>
-    <RitmicaWeb.PhotoGallery.gallery id={@id <> "-gallery"} name="gallery" photos={(@service && @service.gallery) || []} error={@errors["gallery"]} />
+    <RitmicaWeb.PhotoGallery.gallery id={@id <> "-gallery"} name="gallery" context={@context} source={@service && {:service, if(@data.action == :network_services, do: :network, else: @data.branch.id), @service.id}} photos={(@service && @service.gallery) || []} error={@errors["gallery"]} />
     <.field
       name="public_name"
       label={gettext("Название для онлайн-записи")}
