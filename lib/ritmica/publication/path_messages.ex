@@ -2,6 +2,9 @@ defmodule Ritmica.Publication.PathMessages do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
 
+  def error_message(:booking_catalog_empty),
+    do: gettext("Нет доступных услуг. Проверьте каталог и доступ сотрудников к онлайн-записи.")
+
   def error_message(:booking_group_catalog_empty),
     do: gettext("Опубликуйте услуги и специалистов для локаций этой формы.")
 

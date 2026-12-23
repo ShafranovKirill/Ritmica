@@ -297,7 +297,14 @@ defmodule Ritmica.PublicationWorkplaceTest do
       {:ok, draft} =
         Publication.create_form(s.owner.id, org, %{"name" => type, "slug" => type, "type" => type})
 
-      theme = %{"name" => "Студия #{type}", "palette" => "dark", "color" => "#325070"}
+      theme = %{
+        "services" => "Занятия",
+        "performers" => "Тренеры",
+        "name" => "Студия #{type}",
+        "palette" => "dark",
+        "color" => "#325070"
+      }
+
       config = %{"theme" => theme}
 
       scenario = %{
@@ -328,7 +335,19 @@ defmodule Ritmica.PublicationWorkplaceTest do
         assert html =~ "--booking-accent:#325070"
       end
 
-      config_keys = ~w(content form_type available_login_methods)
+      assert browser_config(preview)["content"]["terminology"] == %{
+               "services" => "Занятия",
+               "performers" => "Тренеры"
+             }
+
+      assert %{"data" => %{"version" => revision}} =
+               json_response(
+                 get(owner, preview_url <> "/catalog?view=catalog&revision=#{draft.revision}"),
+                 200
+               )
+
+      assert revision == draft.revision
+      config_keys = ~w(content form_type available_login_methods business_mode)
 
       assert Map.take(browser_config(preview), config_keys) ==
                Map.take(browser_config(released), config_keys)
@@ -378,7 +397,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, _} = Publication.mark_ready(s.owner.id, org, 3)
     assert render_click(release_view, "review", %{}) =~ "Студия B"
     {:ok, draft} = Publication.preview(s.owner.id, org)
-    review = "/panel/companies/#{org}/booking-preview/#{draft.id}?revision=3"
+    review = "/panel/companies/#{org}/booking-preview/#{draft.id}?booking=1&revision=3"
     assert has_element?(release_view, ~s(#site-reviewed iframe[src="#{review}"]))
     assert html_response(get(owner, review), 200) =~ ~s(data-first-step="classic")
     assert html_response(get(owner, review), 200) =~ "booking-page-classic"
@@ -558,6 +577,39 @@ defmodule Ritmica.PublicationWorkplaceTest do
     render_patch(admin_view, editor <> "?form=#{custom.id}")
     refute has_element?(admin_view, "#publication-links")
     refute render(admin_view) =~ "Запись на Соколе"
+  end
+
+  test "a location needs a public offer but no shifts for the first release" do
+    alias Ritmica.Publication
+    s = studio("page-empty")
+    public!(s)
+
+    {:ok, page} =
+      Publication.create_form(s.owner.id, s.org.id, %{
+        "type" => "classic",
+        "branch_ids" => [s.branch.id],
+        "name" => "Page",
+        "slug" => "page"
+      })
+
+    assert {:error, :booking_catalog_empty} =
+             Publication.mark_ready(s.owner.id, s.org.id, page.id, page.revision, nil)
+
+    performer(s)
+    assert {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, page.revision, nil)
+  end
+
+  test "page labels and contrast are validated across the gradient" do
+    alias Ritmica.Publication.Branding
+    assert Branding.ink(%{"button_color" => "#eeeeee"}) == "#000000"
+    assert Branding.ink(%{"button_color" => "#111111"}) == "#ffffff"
+
+    for {first, last} <- [{"#ffffff", "#000000"}, {"#ff0000", "#008800"}] do
+      assert {:error, {:invalid_branding, %{"gradient_color" => _}}} =
+               Branding.validate(%{"button_color" => first, "gradient_color" => last}, %{})
+    end
+
+    assert {:error, {:invalid_branding, _}} = Branding.validate(%{"performers" => "Other"}, %{})
   end
 
   defp browser_config(html) do

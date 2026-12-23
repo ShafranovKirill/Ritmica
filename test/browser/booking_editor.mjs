@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright-core";
+
+const browser = await chromium.launch({channel: "chrome"});
+const url = "http://localhost:4000";
+const page = await browser.newPage({baseURL: url});
+page.setDefaultTimeout(6000);
+const errors = [];
+page.on("pageerror", e => errors.push(e.message));
+page.on("request", r => {
+  if (r.method() !== "GET" && r.url().includes("booking-preview")) errors.push(r.url());
+});
+await page.context().addCookies([{url, name: "_ritmica_work", value: process.env.COOKIE}]);
+const frame = page.frameLocator("#publication-live-preview iframe");
+const stage = frame.locator("[data-booking-stage]");
+const button = name => stage.getByRole("button", {name, exact: true});
+try {
+  await page.goto(process.env.EDITOR);
+  await page.locator(".phx-connected [data-cover-new]").waitFor();
+  await button("Записаться · Pilates").waitFor();
+  assert.equal(await page.locator('[name="settings[performers]"]').count() > 0, process.argv[2] === "pro");
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow " + width);
+    if (width < 980) {
+      await page.locator('[name="settings[icon_color]"]').focus();
+      await page.locator("[data-preview-switch]").click();
+      await page.locator("[data-preview-switch]").click();
+      await page.locator('[name="settings[icon_color]"]:focus').waitFor();
+    }
+  }
+  await page.locator('[phx-click=device][value=desktop]').click();
+  await page.locator('#publication-live-preview iframe').evaluate(el => el.getBoundingClientRect().width);
+  await page.locator('[phx-click=device][value=phone]').click();
+  for (const [field, label] of [["services","Занятия"],["performers","Тренеры"]]) {
+    if (field === "performers" && process.argv[2] === "master") continue;
+    const select = page.locator('[data-field-name="settings[' + field + ']"]');
+    await select.getByRole("combobox").press("Enter");
+    await page.getByRole("option", {name:label, exact:true}).click();
+    await stage.getByText(new RegExp("^" + label + " ")).first().waitFor();
+  }
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("[data-cover-new]").click();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1400;
+    canvas.getContext("2d").fillRect(0,0,900,1400);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await (await chooser).setFiles({name:"vertical.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  await page.locator("#page-cover-crop cropper-selection").waitFor();
+  await page.locator("#page-cover-crop [data-crop-apply]").click();
+  const crop = page.locator("[data-cover-original]");
+  await crop.waitFor();
+  const original = await crop.getAttribute("data-cover-original");
+  await crop.click();
+  await page.locator("#page-cover-crop cropper-selection").waitFor();
+  await page.keyboard.press("Escape");
+  await crop.evaluate(el => el === document.activeElement).then(assert);
+  await page.locator('[name="settings[button_color]"]').fill("#132435");
+  await frame.locator('.visit-page[style*="#132435"]').waitFor();
+  await page.getByText("Добавить второй цвет",{exact:true}).click();
+  await page.locator('[name="settings[gradient_color]"]').fill("#ffffff");
+  await page.getByText(/Текст не читается/).first().waitFor();
+  await page.getByText("Сбросить цвета",{exact:true}).click();
+  await page.locator('[name="settings[gradient_color]"]').waitFor({state:"detached"});
+  assert.equal(await crop.getAttribute("data-cover-original"), original);
+  await button("Записаться · Pilates").click();
+  if (process.argv[2] === "pro") await button("Анна").click();
+  await button("Найти ближайшее время").click();
+  await stage.locator(".visit-times button").last().click();
+  await stage.locator("[name=name]").waitFor();
+  await page.locator("#publication-settings").getByText("Сохранить черновик", {exact:true}).click();
+  await page.getByText("Черновик сохранён.", {exact:true}).first().waitFor();
+  assert.deepEqual(errors, []);
+} catch (e) {
+  console.error(errors, (await page.locator("body").innerText()).slice(-800), await stage.innerText({timeout:500}).catch(() => ""));
+  throw e;
+} finally {
+  await browser.close();
+}

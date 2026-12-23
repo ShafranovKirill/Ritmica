@@ -51,7 +51,7 @@
           <a :if={@data.page.primary && @data.ready_url && !Application.get_env(:ritmica, :local_site_addresses, false)} class="work-button work-outline" href={String.replace_suffix(@data.ready_url, "/form", "/")} target="_blank" rel="noopener">{gettext("Открыть корень сайта")}</a>
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-open-admin-dialog="publication-withdraw">{gettext("Снять с публикации")}</SaladUI.Button.button>
           <RitmicaWeb.WorkplaceControls.dialog data-action-confirmation id="publication-withdraw" class="journal-sale-dialog admin-card admin-stack" aria-labelledby="publication-withdraw-title">
-            <h3 id="publication-withdraw-title">{gettext("Снять форму с публикации?")}</h3>
+            <h3 id="publication-withdraw-title">{gettext("Снять форму «%{name}» с публикации?", name: @data.page.name)}</h3>
             <p>{gettext("Прямая ссылка")} {@data.published.url} {gettext("и виджеты этой формы станут недоступны. Созданные визиты останутся в журнале.")}</p>
             <p :if={@data.page.primary}>{gettext("Корень сайта останется недоступным до назначения другой основной формы.")}</p>
             <form method="dialog" class="admin-actions">

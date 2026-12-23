@@ -142,7 +142,8 @@ defmodule Ritmica.Publication.PublishedForm do
          selection,
          public_configuration(content),
          page.revision
-       )}
+       )
+       |> Map.put(:business_mode, org.mode)}
     end
   end
 
@@ -192,6 +193,8 @@ defmodule Ritmica.Publication.PublishedForm do
 
   def public_configuration(content) do
     content
+    |> Map.put("terminology", Map.take(content["theme"] || %{}, ~w(performers services)))
+    |> put_in(["theme", "button_ink"], Ritmica.Publication.Branding.ink(content["theme"] || %{}))
     |> Map.drop(~w(origins telegram legacy_booking_api))
     |> IndividualScenario.public_content()
     |> put_branding()

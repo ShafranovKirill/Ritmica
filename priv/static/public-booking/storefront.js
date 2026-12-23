@@ -105,7 +105,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, navig
       node("div", {class: "store-identity"}, [portrait, node("div", {}, [master && muted(master.specialization)])]),
       description && [bio, expand],
       phone && node("div", {class: "store-actions"}, [
-        node("a", {class: "booking-button", href: phone.href}, [t("Позвонить"), " ", phone.textContent]),
+        node("a", {class: "booking-button", href: phone.href}, [icon("phone"), " ", t("Позвонить"), " ", phone.textContent]),
         copy(phone.textContent, "Скопировать номер")
       ]), address
     ])

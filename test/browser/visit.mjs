@@ -211,8 +211,8 @@ try {
     await button("Выбрать другое время").click();
     await button("Записаться · Pilates").waitFor();
 
+    const version = await page.locator("#public-booking").evaluate(el => JSON.parse(el.dataset.config).version);
     await page.route("**/availability?view=starts*", async route => {
-      const version = await page.locator("#public-booking").evaluate(el => JSON.parse(el.dataset.config).version);
       await route.fulfill({json: {data: {form_version: version, starts: [], closed: true}}});
     });
     await page.clock.setFixedTime(new Date("2026-12-31T21:30:00+03:00"));

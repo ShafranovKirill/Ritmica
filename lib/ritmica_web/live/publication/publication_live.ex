@@ -30,6 +30,7 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp localized_tabs(),
     do: [
+      {"page", gettext("Страница записи")},
       {"scenario", gettext("Сценарий")},
       {"fields", gettext("Поля и согласия")},
       {"login", gettext("Способы входа")},
@@ -53,6 +54,8 @@ defmodule RitmicaWeb.PublicationLive do
        selection: %{},
        embed: "button",
        placement: %{},
+       cover_frame: nil,
+       device: "phone",
        media_task: nil,
        logo_error: nil,
        crop: nil,
@@ -115,6 +118,7 @@ defmodule RitmicaWeb.PublicationLive do
           embed: "button",
           placement: %{},
           notice: nil,
+          cover_frame: nil,
           media_task: nil,
           crop: nil,
           logo_error: nil,
@@ -130,7 +134,7 @@ defmodule RitmicaWeb.PublicationLive do
        org: org,
        form_id: form_id,
        branch_id: branch_id,
-       tab: params["tab"] || "scenario"
+       tab: params["tab"] || "page"
      )
      |> refresh()
      |> update_live_preview()}
@@ -267,6 +271,47 @@ defmodule RitmicaWeb.PublicationLive do
     end
   end
 
+  defp edit("device", %{"value" => device}, socket) when device in ~w(phone desktop),
+    do: assign(socket, device: device)
+
+  defp edit("page-colors", %{"value" => action}, socket) do
+    update(socket, :values, fn values ->
+      case action do
+        "add" ->
+          Map.put(values, "gradient_color", "#515151")
+
+        "remove" ->
+          Map.put(values, "gradient_color", "")
+
+        "reset" ->
+          Map.merge(values, %{
+            "icon_color" => "",
+            "button_color" => "",
+            "gradient_color" => "",
+            "selection_color" => "",
+            "color" => "#292929"
+          })
+
+        _ ->
+          values
+      end
+    end)
+  end
+
+  defp edit("cover-frame", %{"frame" => frame, "form" => form}, socket) do
+    if socket.assigns.tab == "page" and id(form) == socket.assigns.data.form_id,
+      do: assign(socket, cover_frame: frame),
+      else: socket
+  end
+
+  defp edit(
+         "change",
+         %{"_target" => ["sample_" <> key = sample], "settings" => values} = params,
+         socket
+       )
+       when key in ~w(icon_color button_color gradient_color),
+       do: edit("change", %{"settings" => Map.put(values, key, params[sample])}, socket)
+
   defp edit("change", %{"settings" => values}, socket),
     do: assign(socket, values: submitted_values(socket, values), notice: nil)
 
@@ -368,7 +413,11 @@ defmodule RitmicaWeb.PublicationLive do
       case socket.assigns do
         %{data: %{editor: true, form_id: form}, media_task: nil, actor: actor, org: org}
         when is_integer(form) ->
-          name = {:booking_media, make_ref(), Atom.to_string(kind)}
+          frame =
+            if kind == :cover and socket.assigns.tab == "page", do: socket.assigns.cover_frame
+
+          name =
+            {:booking_media, make_ref(), if(frame, do: "page_cover", else: Atom.to_string(kind))}
 
           case consume_uploaded_entry(socket, entry, fn %{path: path} ->
                  {:ok, File.read(path)}
@@ -376,9 +425,11 @@ defmodule RitmicaWeb.PublicationLive do
             {:ok, data} ->
               {:noreply,
                socket
-               |> assign(media_task: name, notice: nil, logo_error: nil)
+               |> assign(cover_frame: nil, media_task: name, notice: nil, logo_error: nil)
                |> start_async(name, fn ->
-                 Ritmica.Publication.upload_media(actor, org, form, Atom.to_string(kind), data)
+                 if frame,
+                   do: Publication.upload_cover(actor, org, form, data, frame),
+                   else: Publication.upload_media(actor, org, form, Atom.to_string(kind), data)
                end)}
 
             _ ->
@@ -400,6 +451,12 @@ defmodule RitmicaWeb.PublicationLive do
       socket = socket |> refresh() |> assign(media_task: nil)
 
       case {socket.assigns.data, result} do
+        {%{editor: true}, {:ok, {:ok, id}}} when kind == "page_cover" ->
+          {:noreply,
+           socket
+           |> update(:values, &put_in(&1, ["media", "cover"], Appearance.frames(id, "cover")))
+           |> update_live_preview()}
+
         {%{editor: true}, {:ok, {:ok, id}}} when kind == "logo" ->
           {:noreply,
            socket

@@ -14,6 +14,9 @@ import {connectParent} from "./public-booking/parent.js";
 
   const config = JSON.parse(root.dataset.config);
   const preview = root.dataset.preview && JSON.parse(root.dataset.preview);
+  if (preview) document.addEventListener("click", event => {
+    if (event.target.closest("a")) event.preventDefault();
+  }, true);
   const locale = document.documentElement.lang === "en" ? "en" : "ru";
   const t = text => locale === "en" ? window.ritmicaBookingEnglish?.[text] || text : text;
   let funnelToken = root.dataset.funnelToken;
@@ -1488,6 +1491,8 @@ import {connectParent} from "./public-booking/parent.js";
   }
 
   function summaryRow(label, body, edit, editLabel) {
+    if (visit && label === "Специалист") label = content.terminology?.performers || label;
+    if (visit && label === "Услуга") label = content.terminology?.services || label;
     return node("div", {class: "booking-summary-row"}, [
       node("div", {}, [node("dl", {}, [node("dt", {}, [t(label)]), node("dd", {}, [body])])]),
       edit && action(t(editLabel), edit, {class: "booking-button booking-quiet booking-edit"})
@@ -2286,15 +2291,30 @@ import {connectParent} from "./public-booking/parent.js";
         return;
       }
     }
-    if (quoted && !preview && !groups && !groupMode && groupKind !== "mixed" &&
+    if (quoted && !groups && offers.length === 0 && languageURL.searchParams.get("booking") === "1") {
+      const phone = aboutDialog?.querySelector('a[href^="tel:"]');
+      return show("store", t("Сейчас нет услуг для онлайн-записи."), [
+        phone && (preview ? phone.textContent : phone.cloneNode(true))
+      ]);
+    }
+    if (quoted && !groups && !groupMode && groupKind !== "mixed" &&
         languageURL.searchParams.get("booking") === "1" && entity(offers, "branch").length === 1) {
       branch = entity(offers, "branch")[0];
       root.closest(".booking-page").classList.add("visit-page");
       document.body.classList.remove("booking-dark");
-      if (!content.theme.color && !content.theme.button_color) {
-        root.closest(".booking-page").classList.add("visit-graphite");
+      const page = root.closest(".booking-page");
+      const {icon_color, button_color, gradient_color, button_ink} = content.theme;
+      const valid = color => /^#[0-9a-f]{6}$/i.test(color);
+      page.classList.add("visit-graphite");
+      if (valid(icon_color)) page.style.setProperty("--visit-icon", icon_color);
+      if (valid(button_ink)) {
+        const first = valid(button_color) ? button_color : "#292929";
+        page.style.setProperty("--booking-button", valid(gradient_color) ?
+          "linear-gradient(to right in srgb, " + first + ", " + gradient_color + ")" : first);
+        page.style.setProperty("--booking-button-ink", button_ink);
       }
-      visit = visitFlow({api, staffPhoto, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
+
+      visit = visitFlow({preview, api, staffPhoto, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
         blocked: () => stage.inert || currentStep === "payment",
         clear() {
           selected = [];

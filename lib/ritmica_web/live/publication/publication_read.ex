@@ -7,6 +7,7 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
       {gettext("Любой"), ""}
       | catalog
         |> Enum.map(&Map.fetch!(&1, key))
+        |> Enum.reject(&is_nil/1)
         |> Enum.uniq_by(& &1.id)
         |> Enum.map(&{&1.name, &1.id})
     ]
@@ -33,7 +34,19 @@ defmodule RitmicaWeb.PublicationLive.PublicationRead do
           do: links,
           else: Enum.filter(links, &(branch.id in &1.branch_ids))
 
+      # Only auto-select an unambiguous draft explicitly bound to this location.
+      matches =
+        if branch, do: Enum.filter(forms, &(&1.content["branch_ids"] == [branch.id])), else: []
+
+      form_id = if is_nil(form_id) and length(matches) == 1, do: hd(matches).id, else: form_id
       page = if editor, do: result(Publication.preview(actor, org, form_id))
+
+      branch =
+        case page && page.content["branch_ids"] do
+          [only] -> Enum.find(branches, &(&1.id == only))
+          _ -> branch
+        end
+
       selected_id = form_id || (page && page.id)
 
       published =

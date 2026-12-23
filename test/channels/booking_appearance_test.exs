@@ -77,6 +77,7 @@ defmodule Ritmica.BookingAppearanceTest do
              Publication.save_draft(other.owner.id, other.org.id, second.id, theme(old, cover), 1)
 
     assert {:ok, _} = Publication.save_draft(actor, org, first.id, theme(old, cover), 1)
+    performer(s)
     publish_site(s.operator, s.owner, s.org)
     assert {:ok, _} = Publication.mark_ready(actor, org, first.id, 2, nil)
     assert {:ok, release} = Publication.publish(s.operator.id, org, first.id, 2, "one")
@@ -142,6 +143,7 @@ defmodule Ritmica.BookingAppearanceTest do
     assert {:ok, _} =
              Publication.save_draft(actor, org, page.id, %{"theme" => %{"logo" => inline}}, 1)
 
+    performer(s)
     publish_site(s.operator, s.owner, s.org)
     assert {:ok, _} = Publication.mark_ready(actor, org, page.id, 2, nil)
     assert {:ok, _} = Publication.publish(s.operator.id, org, page.id, 2, "legacy-logo")

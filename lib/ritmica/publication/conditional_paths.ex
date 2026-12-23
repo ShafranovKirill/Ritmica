@@ -28,7 +28,18 @@ defmodule Ritmica.Publication.ConditionalPaths do
     Payments.public_policies(org, ids)
   end
 
-  def release(org, %{"form_type" => "custom", "conditional" => %{}} = content, offers) do
+  def release(org, content, offers) do
+    scoped = match?([_], content["branch_ids"]) or content["theme"]["services"] != nil
+
+    if scoped and BookingOptions.kind(content) == "individual" and
+         not Enum.any?(offers, &(&1.service[:service_type] != "group")) do
+      {:error, :booking_catalog_empty}
+    else
+      release_options(org, content, offers)
+    end
+  end
+
+  defp release_options(org, %{"form_type" => "custom", "conditional" => %{}} = content, offers) do
     methods = LoginMethods.available_login_methods(org.id, content)
 
     cond do
@@ -64,7 +75,7 @@ defmodule Ritmica.Publication.ConditionalPaths do
     end
   end
 
-  def release(_, _, _), do: :ok
+  defp release_options(_, _, _), do: :ok
 
   defp phone_contact?(theme) do
     value = theme["contacts"]

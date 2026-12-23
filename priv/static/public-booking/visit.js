@@ -6,11 +6,16 @@ import {entity} from "./selection.js";
 const terms = row => ["price_minor", "price_ceiling_minor", "currency", "duration_minutes", "prepayment_required"]
   .map(key => row[key] ?? null).join("|");
 
-export function visitFlow({api, staffPhoto, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
+export function visitFlow({preview, api, staffPhoto, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
   const {today, addDays, dateLabel, clock, price} = formatting(locale);
   const zone = branch.time_zone;
   const first = today(zone);
   const master = config.business_mode === "master";
+  const labels = config.content.terminology || {};
+  const any = {"Специалисты":"Любой специалист","Тренеры":"Любой тренер","Врачи":"Любой врач",
+    "Мастера":"Любой мастер","Стилисты":"Любой стилист","Преподаватели":"Любой преподаватель",
+    "Инструкторы":"Любой инструктор","Нотариусы":"Любой нотариус","Солярии":"Любой солярий",
+    "Места":"Любое место","Залы":"Любой зал","Боксы/Посты":"Без предпочтений"};
   const services = entity(offers, "service");
   const people = entity(offers, "performer");
   const person = id => people.find(item => item.id === id);
@@ -84,7 +89,7 @@ export function visitFlow({api, staffPhoto, navigation, branch, offers, config, 
 
   function unavailable() {
     show("store", t("Запись недоступна"), [
-      state.pinned && state.service && action(t("К услугам специалиста"),
+      state.pinned && state.service && action(t(labels.services || "К услугам специалиста"),
         () => push({view: "catalog", pinned: state.pinned})),
       !fixed.performer_id && action(t("К локации"), reset)
     ], back);
@@ -276,11 +281,11 @@ export function visitFlow({api, staffPhoto, navigation, branch, offers, config, 
     show("availability", page.service.name, [
       descriptions.size === 1 && node("p", {class: "booking-muted"}, [[...descriptions][0]]),
       filters ? node("div", {class: "booking-actions"}, [
-        page.service.any_allowed && filter({id: "any", name: t("Любой специалист")}), staff.map(filter)
+        page.service.any_allowed && filter({id: "any", name: t(any[labels.performers] || "Любой специалист")}), staff.map(filter)
       ]) : node("strong", {}, [person(state.filter)?.name]),
       state.pinned && !master && !fixed.performer_id && !fixed.service_id &&
-        action(t("Изменить специалиста"), changeStaff, {class: "booking-button booking-quiet"}),
-      !state.filter ? node("p", {}, [t("Выберите специалиста")]) : [
+        action(t(labels.performers || "Изменить специалиста"), changeStaff, {class: "booking-button booking-quiet"}),
+      !state.filter ? node("p", {}, [t(labels.performers || "Выберите специалиста")]) : [
         node("div", {class: "visit-month"}, [
           action("←", () => pick(addDays(from, -8)), {disabled: from <= first, "aria-label": t("Предыдущие даты")}),
           node("strong", {}, [[...new Set([label(from, "month"), label(until, "month")])].join(" — ")]),
@@ -317,7 +322,7 @@ export function visitFlow({api, staffPhoto, navigation, branch, offers, config, 
           if (option) {
             const quote = result.options.find(row => row.performer_id === option.performer_id &&
               Date.parse(row.starts_at) === Date.parse(option.starts_at));
-            if (!quote?.offer_token || terms(quote) !== terms(option)) return conflict(!!quote);
+            if (!quote || (!preview && !quote.offer_token) || terms(quote) !== terms(option)) return conflict(!!quote);
             if (!state.option) {
               state.start = null;
               save();

@@ -64,6 +64,10 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
         "phone" => theme["phone"] || "",
         "website" => theme["website"] || "",
         "email" => theme["email"] || "",
+        "performers" => theme["performers"] || "Специалисты",
+        "services" => theme["services"] || "Услуги",
+        "icon_color" => theme["icon_color"] || "",
+        "gradient_color" => theme["gradient_color"] || "",
         "button_color" => theme["button_color"] || "",
         "selection_color" => theme["selection_color"] || "",
         "show_services" => is_map(content["blocks"]["services"]),
@@ -98,9 +102,13 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
     |> without_unused()
     |> Map.merge(Map.take(socket.assigns.values, ~w(logo media)))
     |> then(fn submitted ->
-      Enum.reduce(~w(phone website email button_color selection_color), submitted, fn key, acc ->
-        Map.put_new(acc, key, socket.assigns.values[key])
-      end)
+      Enum.reduce(
+        ~w(phone website email performers services gradient_color icon_color button_color selection_color),
+        submitted,
+        fn key, acc ->
+          Map.put_new(acc, key, socket.assigns.values[key])
+        end
+      )
     end)
     |> Map.put_new("scenario", socket.assigns.values["scenario"])
     |> Map.put_new("locale", socket.assigns.values["locale"])
@@ -240,7 +248,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
             previous["theme"],
             Map.take(
               values,
-              ~w(name description contacts phone website email color button_color selection_color logo media background_color background_mode palette)
+              ~w(name description contacts phone website email color performers services gradient_color icon_color button_color selection_color logo media background_color background_mode palette)
             )
           )
 

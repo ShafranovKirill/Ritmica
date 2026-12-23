@@ -528,3 +528,5 @@ footer.store-section { display: grid; justify-items: start; gap: 8px; }
   .detail-staff { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 24px; }
   .store-detail:has(.detail-photos) { grid-template-columns: 42% 1fr; gap: 32px; }
 }
+
+.visit-page :is(.store-address, .store-actions, .booking-back, .store-arrows) svg { color: var(--visit-icon, var(--booking-text)); }

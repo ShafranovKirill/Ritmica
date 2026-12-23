@@ -140,6 +140,7 @@ defmodule RitmicaWeb.BookingAppearance do
         "panel" => if(mode == "modal", do: options["panel"]),
         "lang" => options["language"],
         "live" => assigns.live,
+        "booking" => if(mode == nil, do: "1"),
         "editor" => if(assigns.editor, do: "1"),
         "revision" => assigns.revision,
         "version" => assigns.version
@@ -195,7 +196,7 @@ defmodule RitmicaWeb.BookingAppearance do
       </form>
       <div class={["publication-preview-scroll", @editor && "publication-preview-live"]}>
         <div class={["publication-preview-device", @mode == "modal" && "publication-preview-installation"]}
-          style={unless @editor, do: "width:#{@width}px"}>
+          style={unless @editor && @width == "390", do: "width:#{@width}px"}>
           <iframe
             src={@source}
             height={if @editor, do: 600, else: @height}

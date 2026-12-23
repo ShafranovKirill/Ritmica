@@ -82,8 +82,19 @@ defmodule RitmicaWeb.BookingPreviewController do
 
   def catalog(conn, params) do
     result =
-      with {:ok, _, _, content, catalog} <- context(conn, params) do
-        FormController.catalog_view(catalog, content, params)
+      with {:ok, org, page, content, catalog} <- context(conn, params) do
+        if Map.has_key?(params, "view") do
+          with {:ok, view} <-
+                 Publication.BookingCatalog.resolve(
+                   Map.put(catalog, :organization_id, org.id),
+                   content,
+                   org.mode,
+                   params
+                 ),
+               do: {:ok, Map.put(view, :version, page.revision)}
+        else
+          FormController.catalog_view(catalog, content, params)
+        end
       end
 
     PublicFormRequest.response(PublicFormRequest.private_headers(conn), result)
@@ -112,6 +123,20 @@ defmodule RitmicaWeb.BookingPreviewController do
       end
 
     PublicFormRequest.response(PublicFormRequest.private_headers(conn), result)
+  end
+
+  def media(conn, %{"asset" => asset, "size" => "original"} = params) do
+    conn = PublicFormRequest.private_headers(conn)
+
+    with {:ok, actor, org, form} <- actor_scope(conn, params),
+         {:ok, {bytes, crop}} <- Publication.cover_original(actor, org, form, asset) do
+      conn
+      |> put_resp_header("x-cover-frame", Jason.encode!(crop))
+      |> put_resp_content_type("application/octet-stream", nil)
+      |> send_resp(200, bytes)
+    else
+      _ -> send_resp(conn, 404, "")
+    end
   end
 
   def media(conn, %{"asset" => asset, "size" => size} = params) do

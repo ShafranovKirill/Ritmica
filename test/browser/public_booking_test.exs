@@ -32,6 +32,8 @@ defmodule Ritmica.Browser.PublicBookingTest do
     alias Ritmica.{Publication, SiteAddresses}
     alias Ritmica.Scheduling.Booking
 
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
     for mode <- [:pro, :master] do
       s = studio("visit-#{mode}", mode)
       public!(s)
@@ -129,12 +131,47 @@ defmodule Ritmica.Browser.PublicBookingTest do
       {:ok, _} =
         Publication.publish(s.operator.id, s.org.id, page.id, revision, "visit-#{mode}", nil)
 
+      path = "/panel/companies/#{s.org.id}/online-booking?form=#{page.id}&branch=#{s.branch.id}"
+      conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "editor-#{mode}@example.test")
+
+      cookie =
+        Phoenix.ConnTest.dispatch(conn, RitmicaWeb.Endpoint, :get, path, nil).resp_cookies[
+          "_ritmica_work"
+        ].value
+
+      {output, status} =
+        System.cmd("node", ["test/browser/booking_editor.mjs", to_string(mode)],
+          stderr_to_stdout: true,
+          env: [{"COOKIE", cookie}, {"EDITOR", path}]
+        )
+
+      assert status == 0, output
+
+      assert {:ok, draft} = Publication.preview(s.owner.id, s.org.id, page.id)
+      assert draft.revision == revision + 1
+      assert get_in(draft.content, ["theme", "media", "cover", "id"])
+
+      assert {:ok, %{current: current, versions: [published]}} =
+               Publication.versions(s.owner.id, s.org.id, page.id)
+
+      assert published.id == current
+      assert {:ok, before} = Publication.preview_version(s.owner.id, s.org.id, current, page.id)
+      refute get_in(before, ["theme", "media", "cover", "id"])
+
       {output, status} =
         System.cmd("node", ["test/browser/visit.mjs", to_string(mode), to_string(s.day)],
           stderr_to_stdout: true
         )
 
       assert status == 0, output
+      assert {:ok, _} = Publication.unpublish(s.owner.id, s.org.id, page.id, current)
+
+      assert {:ok, %{current: nil, versions: [^published]}} =
+               Publication.versions(s.owner.id, s.org.id, page.id)
+
+      assert {:ok, %{version: ^current}} =
+               Publication.rollback(s.owner.id, s.org.id, page.id, current, nil)
+
       bookings = Repo.all(Booking) |> Enum.filter(&(&1.branch_id == s.branch.id))
       assert length(bookings) == if(mode == :pro, do: 2, else: 1)
       assert Enum.all?(bookings, &(&1.service_id == s.service.id and &1.status == :confirmed))
