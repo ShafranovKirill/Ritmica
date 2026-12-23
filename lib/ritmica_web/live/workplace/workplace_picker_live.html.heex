@@ -8,7 +8,6 @@
         true -> gettext("Панель управления")
       end} />
       <main class="work-main" id="work-main">
-      <RitmicaWeb.WorkplaceControls.loading />
       <p :if={message = Phoenix.Flash.get(@flash, :error)} role="alert" class="work-alert">{message}</p>
       <section :if={@error} class="work-alert" role="alert">
         <%= if @error == :access do %>

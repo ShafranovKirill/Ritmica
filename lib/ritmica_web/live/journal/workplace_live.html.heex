@@ -14,7 +14,6 @@
           module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
           actor={@actor} work_token={@work_token} org={@organization.id} branch={@branch}
           access={@organization} day={@day} performers={active_performers} journal={journal_path(@organization.id,@branch.id,journal_params(assigns))} />
-        <RitmicaWeb.WorkplaceControls.loading />
         <section :if={@error} class="work-alert" role="alert">
           {work_error(@error)}
           <.link :if={@error == :access} navigate="/panel" class="work-button work-outline">

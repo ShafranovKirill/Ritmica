@@ -14,6 +14,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
         <title>{gettext("Панель управления — Ritmica")}</title>
         <script src="/work-assets/vendor/theme.js"></script>
+        <script src="/work-assets/workplace/loading-bootstrap.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <link rel="stylesheet" href="/work-assets/staff_profile.css" />
@@ -27,7 +28,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <script type="module" src="/work-assets/workplace.js"></script>
         <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
-      <body data-ritmica-focus-scope><RitmicaWeb.WorkplaceControls.validation_template />{@inner_content}</body>
+      <body data-ritmica-focus-scope><RitmicaWeb.WorkplaceControls.validation_template /><RitmicaWeb.Loading.navigation />{@inner_content}</body>
     </html>
     """
   end

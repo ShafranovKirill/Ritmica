@@ -379,7 +379,6 @@ defmodule RitmicaWeb.ReportWorkspace do
     <div class="work-workspace">
       {render_slot(@header)}
       <main class="work-main admin-main admin-stack report-main">
-        <RitmicaWeb.WorkplaceControls.loading />
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         {render_slot(@inner_block)}
@@ -416,7 +415,6 @@ defmodule RitmicaWeb.ReportWorkspace do
         options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />
       <input :for={key <- (if @section == :payroll_calculation, do: ["starts_on", "ends_on"], else: [])}
         type="hidden" name={key} value={filters[key]} />
-      <RitmicaWeb.WorkplaceControls.loading class="report-loading" label={gettext("Обновление отчёта")} />
       <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Загружаем…")}>
         {if @section == :payroll_calculation, do: gettext("Выбрать локацию"), else: gettext("Показать")}
       </SaladUI.Button.button>
