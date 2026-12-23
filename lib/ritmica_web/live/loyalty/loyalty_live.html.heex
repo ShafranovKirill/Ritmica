@@ -21,12 +21,12 @@
         <.tool_card title={gettext("Сертификаты")}
           description={gettext("У каждого сертификата есть номинал и правила списания. В списке выданных сертификатов видны получатель и доступный остаток.")}
           primary_label={gettext("Выданные сертификаты")} primary_path={certificates}
-          secondary_label={gettext("Условия")}
+          secondary_label={gettext("Настройки")}
           secondary_path={FinanceNavigation.path(@org.id, :types, @branch.id, %{"kind" => "certificate"})} />
         <.tool_card title={gettext("Абонементы")}
           description={gettext("Абонемент объединяет несколько посещений. В списке выданных абонементов можно проверить, сколько занятий осталось у клиента.")}
           primary_label={gettext("Выданные абонементы")} primary_path={passes}
-          secondary_label={gettext("Условия")}
+          secondary_label={gettext("Настройки")}
           secondary_path={FinanceNavigation.path(@org.id, :types, @branch.id, %{"kind" => "pass"})} />
       <% end %>
     </main>

@@ -7,6 +7,7 @@ defmodule RitmicaWeb.LocationBookingLive do
   alias RitmicaWeb.{
     AdminFields,
     BranchSettingsNavigation,
+    NetworkWorkspace,
     PublicationNavigation,
     StudioNavigation
   }
@@ -66,14 +67,21 @@ defmodule RitmicaWeb.LocationBookingLive do
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{id: ^org_id} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         true <- PublicationNavigation.enabled?(org),
+         enabled = PublicationNavigation.enabled?(org),
+         true <- enabled or (socket.assigns.live_action == :staff and org.role == :owner),
+         true <- socket.assigns.live_action != :booking_settings or org.role == :owner,
          {:ok, branches} <- Organizations.list_branches(actor, org_id) do
       socket = assign(socket, org: org, branches: branches)
 
       with {:ok, id} <- PublicationNavigation.resolve(actor, org_id, branches, params),
            %{} = branch <- Enum.find(branches, &(&1.id == id)),
-           {:ok, page} <- Publication.location_page(actor, org_id, id) do
-        assign(socket, branch: branch, page: page, values: page[:values]) |> preview()
+           {:ok, page} <- location_page(enabled, actor, org_id, id) do
+        if socket.assigns.live_action == :staff do
+          summary = page |> Map.take([:visible, :url, :reason]) |> Map.put(:status, :viewer)
+          assign(socket, branch: branch, page: summary)
+        else
+          assign(socket, branch: branch, page: page, values: page[:values]) |> preview()
+        end
       else
         {:error, :choose_location} ->
           assign(socket, notice: gettext("Выберите локацию в боковом меню."))
@@ -85,6 +93,11 @@ defmodule RitmicaWeb.LocationBookingLive do
       _ -> denied(socket)
     end
   end
+
+  defp location_page(true, actor, org, id), do: Publication.location_page(actor, org, id)
+
+  defp location_page(false, _, _, _),
+    do: {:ok, %{visible: false, url: nil, reason: :block_disabled}}
 
   defp denied(socket) do
     Publication.clear_preview()
@@ -186,7 +199,7 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp progress(:cover, %{done?: true} = entry, socket) do
+  defp progress(:cover, %{done?: true} = entry, %{assigns: %{page: %{status: :editor}}} = socket) do
     frame = socket.assigns.frame
     ref = make_ref()
     bytes = consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
@@ -337,10 +350,16 @@ defmodule RitmicaWeb.LocationBookingLive do
           organization={@org}
           branches={@branches}
           branch={@branch}
-          section={:publication}
+          section={if @live_action == :staff, do: :publication, else: :booking_settings}
         />
         <div class="work-workspace">
-          <AdminFields.page_header heading_id="publication-title" title={gettext("Онлайн-запись")}>
+          <% section_nav = @org && (@live_action != :staff && @org.role == :owner) && BranchSettingsNavigation.active(@org, @branch && @branch.id, :booking_settings) %>
+          <AdminFields.page_header heading_id="publication-title" title={if section_nav, do: section_nav.title, else: gettext("Онлайн-запись")}>
+            <:action :if={@live_action == :staff && @page && @org.role == :owner && @page.reason != :block_disabled}>
+              <.link id="configure-booking" class="work-button work-primary" navigate={PublicationNavigation.settings_path(@org.id, @branch.id)}>
+                {gettext("Настроить онлайн-запись")}
+              </.link>
+            </:action>
             <:action :if={@page && @page.status == :editor}>
               <span :if={@values != @page.values} class="work-hint booking-unsaved" role="status">
                 {gettext("Есть несохранённые изменения")}
@@ -365,8 +384,8 @@ defmodule RitmicaWeb.LocationBookingLive do
                 {gettext("Сохранить")}
               </SaladUI.Button.button>
             </:action>
-            <:navigation :if={@page}>
-              <BranchSettingsNavigation.booking_tabs org={@org} branch_id={@branch.id} current={:publication} />
+            <:navigation :if={section_nav}>
+              <BranchSettingsNavigation.tabs section={section_nav} />
             </:navigation>
           </AdminFields.page_header>
           <main class="work-main admin-main admin-stack">
@@ -403,7 +422,7 @@ defmodule RitmicaWeb.LocationBookingLive do
         </div>
         <.preview_dialog :if={@page && @preview_open && @preview}
           org={@org} branch={@branch} device={@device} errors={@errors} preview={@preview} />
-        <.leave_dialog />
+        <.leave_dialog :if={@live_action != :staff} />
       </div>
     </div>
     """
@@ -442,6 +461,7 @@ defmodule RitmicaWeb.LocationBookingLive do
         <span data-copy-feedback role="status"></span>
       </div>
       <p :if={@page[:empty]}>{gettext("Нет доступных услуг")}</p>
+      <p :if={@page.reason == :block_disabled}>{gettext("Модуль онлайн-записи отключён для компании.")}</p>
       <p :if={@page.reason == :missing_path}>{gettext("Путь локации ещё не назначен.")}</p>
       <p :if={@page.reason == :address_not_ready}>{gettext("Платформа ещё не подтвердила доступность поддомена.")}</p>
       <p :if={@page.reason == :missing_address}>{gettext("Платформа ещё не назначила адрес локации.")}</p>
@@ -450,21 +470,38 @@ defmodule RitmicaWeb.LocationBookingLive do
       <p :if={@page.status == :review}>
         {gettext("Требуется сверить прежние настройки этой локации. Публикации сохранены без изменений.")}
       </p>
-      <div :if={@page.status == :editor && @org.role == :owner} class="admin-heading booking-details">
-        <div class="admin-actions">
-          <.link
-            :for={{anchor, title} <- [
-              {"main", gettext("Название и телефон")},
-              {"location", gettext("Адрес и карта")},
-              {"photos", gettext("Описание и фото")}
-            ]}
-            class="work-inline-link"
-            navigate={StudioNavigation.path(@org.id, "branches", @branch.id, %{"via" => "booking"}) <> "#branch-#{anchor}-#{@branch.id}"}
-          >
-            {title}
-          </.link>
+      <div :if={@page.status == :editor && @org.role == :owner} class="booking-details admin-stack">
+        <div class="admin-heading">
+          <h3 id="booking-related-title">{gettext("Где настроить данные для записи")}</h3>
+          <span class="work-hint">{gettext("Язык страницы")} · {language(@org, @page)}</span>
         </div>
-        <span class="work-hint">{gettext("Язык страницы")} · {language(@org, @page)}</span>
+        <% via = %{"via" => "booking"} %>
+        <nav id="booking-related" class="booking-headings" aria-labelledby="booking-related-title">
+          <div>
+            <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id, "branches", @branch.id, via) <> "#branch-main-#{@branch.id}"}>
+              {gettext("Настройки локации")}
+            </.link>
+            <p class="work-hint">{gettext("Название, телефон, адрес, описание и фото.")}</p>
+          </div>
+          <div>
+            <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id, "services", @branch.id, via)}>
+              {gettext("Услуги")}
+            </.link>
+            <p class="work-hint">{gettext("В карточке услуги откройте «Онлайн-запись» и включите её для всех локаций.")}</p>
+          </div>
+          <div :if={@org.mode != :master}>
+            <.link class="work-inline-link" navigate={NetworkWorkspace.path(@org.id, :team, @branch.id, via)}>
+              {gettext("Сотрудники")}
+            </.link>
+            <p class="work-hint">{gettext("В карточке сотрудника настройте онлайн-запись для всех локаций и добавьте описание.")}</p>
+          </div>
+          <div>
+            <.link class="work-inline-link" navigate={NetworkWorkspace.path(@org.id, "settings/profile", @branch.id, via)}>
+              {gettext("Профиль компании")}
+            </.link>
+            <p class="work-hint">{gettext("Название компании для всех локаций.")}</p>
+          </div>
+        </nav>
       </div>
     </SaladUI.Card.card>
     """

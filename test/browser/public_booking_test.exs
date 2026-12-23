@@ -16,7 +16,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
     {:ok, address} = SiteAddresses.claim(s.operator.id, org, :subdomain, s.org.slug)
     {:ok, _} = SiteAddresses.verify(s.operator.id, org, address.id)
     {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, address.id)
-    path = "/panel/companies/#{org}/online-booking?branch=#{s.branch.id}"
+    path = "/panel/companies/#{org}/settings/online-booking?branch=#{s.branch.id}"
     conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "location-editor@example.test")
 
     cookie =
@@ -181,7 +181,9 @@ defmodule Ritmica.Browser.PublicBookingTest do
       {:ok, %{version: switched}} =
         Publication.switch_booking_page(s.operator.id, s.org.id, page.id, plan.fingerprint)
 
-      path = "/panel/companies/#{s.org.id}/online-booking?form=#{page.id}&branch=#{s.branch.id}"
+      path =
+        "/panel/companies/#{s.org.id}/settings/online-booking?form=#{page.id}&branch=#{s.branch.id}"
+
       conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "editor-#{mode}@example.test")
 
       cookie =

@@ -286,25 +286,14 @@
       value={@v["public_description_html"] || @v["public_description"]}
       error={if @errors["public_description"] || @errors["public_description_html"], do: gettext("Проверьте описание услуги.")} />
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={@service} field="public_description_html" label={gettext("Описание для онлайн-записи")} rich />
-    <div class="service-option-block">
-      <.toggle
-        switch
-        name="prepayment_required"
-        label={gettext("Онлайн-предоплата")}
-        checked={@v["prepayment_required"]}
-      />
-      <p class="work-hint">{gettext("Для записи на услугу клиенты вносят предоплату.")}</p>
-      <p :if={enabled?(@v["prepayment_required"]) && "online" not in modes} role="alert">
-        {gettext("Для предоплаты нужна оплата онлайн.")}
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-          phx-click={Phoenix.LiveView.JS.focus(to: "##{@id}-payment-modes" <> if(:payments in @data.org.enabled_blocks, do: " input[value=online]", else: ""))}>
-          {gettext("К способам оплаты")}
-        </SaladUI.Button.button>
-      </p>
+    <div :if={:payments in @data.org.enabled_blocks} class="service-option-block">
+      <p>{if @service && !@copy && @service.prepayment_required, do: gettext("Онлайн-предоплата обязательна"), else: gettext("Без обязательной предоплаты")}</p>
+      <RitmicaWeb.BranchSettingsNavigation.settings_link
+        :if={@service && !@copy && Keyword.has_key?(RitmicaWeb.FinanceNavigation.finance_sections(@data.org), :checkout)}
+        to={RitmicaWeb.StudioPaths.path(@data.org.id, "prepayment", @data.branch && @data.branch.id, %{"detail" => @service.id})}
+        label={gettext("Настройки предоплаты")} />
+      <p :if={!@service || @copy} class="work-hint">{gettext("Предоплату можно настроить после сохранения услуги.")}</p>
     </div>
-    <RitmicaWeb.WorkplaceControls.field_error :if={@errors["prepayment_required"]}>
-      {gettext("Выберите платёжный магазин для услуги в настройках оплаты.")}
-    </RitmicaWeb.WorkplaceControls.field_error>
     <div class="service-option-block">
       <.toggle switch name="pass_required" label={gettext("Запись с абонементом")} checked={@v["pass_required"]} />
       <p class="work-hint">{gettext("Для записи нужен действующий абонемент на эту услугу.")}</p>

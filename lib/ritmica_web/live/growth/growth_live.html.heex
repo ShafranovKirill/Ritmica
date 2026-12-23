@@ -11,7 +11,8 @@
       section={if @data, do: @data.section, else: :organizations}
     />
     <div class="work-workspace">
-      <AdminFields.page_header :if={@data} title={@data.title}>
+      <% section_nav = @data && (@data.section in [:connections, :campaign_channels]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
+      <AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
         <:action :if={@data.section == :campaigns && @data.result}>
           <AdminFields.back_link patch={towards(@data, Map.take(@params, ~w(page)))} label={gettext("К списку")} />
         </:action>
@@ -26,11 +27,11 @@
             end}
           </.link>
         </:action>
-        <:action :if={@data.section == :connections}>
-          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
+        <:action :if={@data.section == :campaigns}>
+          <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "campaigns", @data.branch && @data.branch.id)} />
         </:action>
-        <:navigation :if={@data.section == :connections}>
-          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:connections} />
+        <:navigation :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </AdminFields.page_header>
 
@@ -313,10 +314,11 @@
             </SaladUI.Card.card>
           </section>
 
-          <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
+          <SaladUI.Card.card :if={section == :campaign_channels} class="work-card admin-card admin-stack">
             <h2>{gettext("Каналы маркетинговых кампаний")}</h2>
             <div class="admin-actions">
               <SaladUI.Button.button :for={{label, raw} <- @channels} type="button" class="work-button work-outline"
+                role="switch" aria-label={label} aria-checked={to_string(!!@data.campaign_channels[CampaignComposer.channel(raw)])}
                 phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!@data.campaign_channels[CampaignComposer.channel(raw)])}>
                 {if @data.campaign_channels[CampaignComposer.channel(raw)], do: gettext("Отключить"), else: gettext("Включить")} {label}
               </SaladUI.Button.button>

@@ -11,13 +11,17 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
              else: Campaigns.page(actor, org.id, params["page"])
            ),
          {:ok, segments} <- CRM.segments(actor, org.id),
-         {:ok, result} <- campaign_result(actor, org.id, params),
-         {:ok, rules} <- Notifications.list_rules(actor, org.id) do
+         {:ok, result} <- campaign_result(actor, org.id, params) do
+      {:ok, %{campaigns: campaigns, segments: segments, result: result}}
+    end
+  end
+
+  def channels(actor, org) do
+    with {:ok, rules} <- Notifications.list_rules(actor, org.id) do
       channels =
         for rule <- rules, rule.event == :campaign, into: %{}, do: {rule.channel, rule.enabled}
 
-      {:ok,
-       %{campaigns: campaigns, segments: segments, result: result, campaign_channels: channels}}
+      {:ok, %{campaign_channels: channels}}
     end
   end
 

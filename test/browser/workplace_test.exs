@@ -170,6 +170,7 @@ defmodule Ritmica.Browser.WorkplaceTest do
       Ritmica.Organizations.set_blocks(s.operator.id, o, [
         :crm,
         :passes_and_gift_cards,
+        :payments,
         :group_classes
       ])
 
@@ -225,8 +226,11 @@ defmodule Ritmica.Browser.WorkplaceTest do
           {"LOYALTY", GrowthNavigation.path(o, :loyalty, b)},
           {"SEGMENTS", GrowthNavigation.path(o, :segments, b)},
           {"CUSTOMER", s.customer.name},
-          {"PASSES", FinanceNavigation.path(o, :types, b, %{"kind" => "pass"})},
-          {"CERTIFICATES", FinanceNavigation.path(o, :types, b, %{"kind" => "certificate"})}
+          {"NOTICES", RitmicaWeb.OperationsNavigation.path(o, :notifications, b)},
+          {"CAMPAIGNS", GrowthNavigation.path(o, :campaigns, b)},
+          {"CHECKOUT", FinanceNavigation.path(o, :checkout, b)},
+          {"PASSES", FinanceNavigation.path(o, :passes, b)},
+          {"CERTIFICATES", FinanceNavigation.path(o, :certificates, b)}
         ]
       )
 

@@ -254,7 +254,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     refute has_element?(view, "[phx-click=undo-studio]")
   end
 
-  test "onsite-only service shows the conflict in both editors before saving" do
+  test "service and checkout link to prepayment settings which validate online payment" do
     s = studio("prepayment-editors")
 
     {:ok, _} =
@@ -271,20 +271,29 @@ defmodule Ritmica.StudioWorkplaceTest do
     {:ok, view, _} = live(conn, path)
     editor = "#editor-service-#{s.service.id}"
 
-    render_change(element(view, editor), %{
-      "prepayment_required" => "true",
-      "payment_modes" => ["onsite"]
-    })
+    refute has_element?(view, "#{editor} [name=prepayment_required]")
 
-    assert has_element?(view, "#{editor} [role=alert]", "Для обязательной предоплаты")
+    {:ok, finance, _} =
+      view
+      |> element(
+        "#{editor} a[href*='/settings/prepayment'][href*='detail=#{s.service.id}']",
+        "Настройки"
+      )
+      |> render_click()
+      |> follow_redirect(conn)
 
-    render_change(element(view, editor), %{
-      "prepayment_required" => "true",
-      "payment_modes" => ["online"]
-    })
+    {:ok, checkout, _} = live(conn, "#{root}/finance/checkout")
+    refute has_element?(checkout, "#finance-policy, [id^=finance-row-]")
 
-    refute has_element?(view, "#{editor} [role=alert]", "Для обязательной предоплаты")
-    {:ok, finance, _} = live(conn, "#{root}/finance/checkout?detail=#{s.service.id}")
+    {:ok, settings, _} =
+      checkout |> element("header a", "Настройки") |> render_click() |> follow_redirect(conn)
+
+    assert has_element?(
+             settings,
+             "#branch-settings-tabs a[aria-current=page]",
+             "Предоплата услуг"
+           )
+
     assert has_element?(finance, "#finance-policy [role=alert] a[href='#{path}']")
 
     render_submit(element(finance, "#finance-policy"), %{
@@ -1460,13 +1469,15 @@ defmodule Ritmica.StudioWorkplaceTest do
              |> render_click()
              |> follow_redirect(owner_conn)
 
-    assert has_element?(history, "h1", "История операций")
+    assert has_element?(history, "h1", "Служебные настройки")
     assert has_element?(history, "#audit-filter")
     refute has_element?(history, "#work-sidebar-nav", "Операции")
 
+    refute has_element?(history, "header .work-back-link")
+
     assert {:ok, directory, _} =
              history
-             |> element("header a", "Назад к настройкам")
+             |> element(sidebar_link)
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1475,7 +1486,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     refute has_element?(directory, ~s(main nav a[href*="/team/roles"]))
 
-    for {section, title} <- [{"team", "Сотрудники"}] do
+    for {section, title} <- [{"team", "Настройки команды"}] do
       {:ok, entry, _} = live(owner_conn, root <> query)
 
       selector =
@@ -1503,9 +1514,11 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     back_link = ~s(header a[href="#{root}#{query}"])
 
+    refute has_element?(rules, back_link)
+
     assert {:ok, returned, _} =
              rules
-             |> element(back_link, "Назад к настройкам")
+             |> element(sidebar_link)
              |> render_click()
              |> follow_redirect(owner_conn)
 
@@ -1554,9 +1567,18 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert html =~ "Выбранный объект недоступен."
   end
 
-  test "branch booking rules explain the horizon and payment policies stay in the network workspace" do
+  test "booking settings explain the horizon and link to financial refund rules" do
     alias Ritmica.{Organizations, Payments}
     alias Ritmica.Payments.Policy
+
+    previous = Application.get_env(:ritmica, :payment_adapters)
+    Application.put_env(:ritmica, :payment_adapters, %{"fixture" => __MODULE__})
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :payment_adapters, previous),
+        else: Application.delete_env(:ritmica, :payment_adapters)
+    end)
 
     s = studio("studio-payment-rules")
     org = s.org.id
@@ -1564,7 +1586,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert {:ok, store} =
              Payments.register_store(s.operator.id, org, %{
-               provider: "yookassa",
+               provider: "fixture",
                account_ref: "970021",
                mode: :test,
                secret_ref: "RITMICA_PAYMENT_SECRET_TEST"
@@ -1590,6 +1612,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, local, _} = live(conn, path)
     selector = "#editor-payment-policy-#{policy.id}"
     refute has_element?(local, selector)
+    assert has_element?(local, "a[href*='/network/payments']", "Настройки")
 
     refute has_element?(local, "main a", "Управлять правилами оплаты в компании")
 
@@ -1603,11 +1626,13 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:ok, view, _} =
              live(conn, "/panel/companies/#{org}/network/payments?branch=#{s.branch.id}")
 
-    refute has_element?(local, "input[name=cancellation_notice_minutes]")
+    assert has_element?(local, "input[name=cancellation_notice_minutes]")
     refute has_element?(view, "input[name=booking_step_minutes]")
 
-    view
-    |> form("#editor-payments-#{s.branch.id}", %{"cancellation_notice_minutes" => "90"})
+    refute has_element?(view, "input[name=cancellation_notice_minutes]")
+
+    local
+    |> form("#editor-availability-#{s.branch.id}", %{"cancellation_notice_minutes" => "90"})
     |> render_submit()
 
     assert Repo.reload!(s.branch).cancellation_notice_minutes == 90
@@ -1618,6 +1643,31 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     assert render(view) =~ "Сохранено."
     assert %{late_refund_percent: 55, no_show_refund_percent: 25} = Repo.reload!(policy)
+
+    {:ok, _} = Payments.set_store_active(s.operator.id, org, store.id, true)
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, org, s.service.id, %{
+        payment_modes: ["online", "onsite"]
+      })
+
+    prepayment =
+      "/panel/companies/#{org}/settings/prepayment?branch=#{s.branch.id}&detail=#{s.service.id}"
+
+    {:ok, payment, _} = live(conn, prepayment)
+    refute has_element?(payment, "#finance-policy [name='values[late]']")
+
+    render_submit(element(payment, "#finance-policy"), %{
+      "values" => %{"enabled" => "on", "late" => "0", "no_show" => "0"}
+    })
+
+    assert render(payment) =~ "Операция сохранена."
+    assert Repo.reload!(s.service).prepayment_required
+    assert %{late_refund_percent: 55, no_show_refund_percent: 25} = Repo.reload!(policy)
+
+    render_submit(element(payment, "#finance-policy"), %{"values" => %{"enabled" => "off"}})
+    refute Repo.reload!(s.service).prepayment_required
+    refute Repo.get(Policy, policy.id)
   end
 
   test "confirmation recalculates an occupied shift and requires a new challenge when the plan changes" do

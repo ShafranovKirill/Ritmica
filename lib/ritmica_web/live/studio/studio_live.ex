@@ -319,7 +319,7 @@ defmodule RitmicaWeb.StudioLive do
 
   defp choose_workspace(actor, org, branches, params, action) do
     if action == :online_availability or
-         (action == :network_payments and params["via"] == "booking") do
+         (action == :network_payments and params["via"] in ["booking", "settings"]) do
       case RitmicaWeb.PublicationNavigation.resolve(actor, org, branches, params) do
         {:ok, id} -> Access.found(Enum.find(branches, &(&1.id == id)))
         {:error, :choose_location} -> {:ok, nil}
@@ -372,6 +372,9 @@ defmodule RitmicaWeb.StudioLive do
 
   defp load_section(actor, {org, branches}, "team", _, params, :network_team),
     do: TeamSection.load(actor, org, branches, params)
+
+  defp load_section(_, _, "payments", _, %{"via" => via}, :network_payments)
+       when via in ["booking", "settings"], do: {:ok, %{}}
 
   defp load_section(actor, org, "payments", _, _, :network_payments),
     do: RulesSection.load(actor, org)

@@ -4,6 +4,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   alias RitmicaWeb.{
     AdminFields,
+    FinanceNavigation,
     GrowthNavigation,
     NetworkWorkspace,
     OperationsNavigation,
@@ -12,21 +13,45 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     StudioNavigation
   }
 
-  def groups(org, bid, via \\ "settings") do
+  def groups(org, bid) do
+    for {name, _, icon, links} <- sections(org, bid, nil), do: {name, icon, links}
+  end
+
+  def active(org, bid, current) do
+    Enum.find_value(sections(org, bid, current), fn {_, title, _, links} ->
+      if List.keymember?(links, current, 0) do
+        %{
+          title: title,
+          current: current,
+          links: links,
+          booking: current in [:booking_settings, :online_availability, "languages"]
+        }
+      end
+    end)
+  end
+
+  defp sections(org, bid, current) do
     network = fn section -> NetworkWorkspace.path(org.id, section, bid) end
     owner = org.role == :owner
     payments = network.(:payments)
+    benefits = FinanceNavigation.benefit_sections(org) != []
 
     [
-      {gettext("Моя локация"), "building-2",
+      {gettext("Моя локация"), gettext("Настройки локации"), "building-2",
        [
          {"branches", gettext("Настройки локации"),
-          StudioNavigation.path(org.id, "branches", bid),
-          org.mode != :master && StudioNavigation.allowed_section?(org, "branches", :settings)},
+          StudioNavigation.path(
+            org.id,
+            "branches",
+            bid,
+            if(org.mode == :master, do: %{"via" => "booking"}, else: %{})
+          ),
+          (org.mode != :master || (owner && current == "branches")) &&
+            StudioNavigation.allowed_section?(org, "branches", :settings)},
          {"spaces", gettext("Пространства"), StudioNavigation.path(org.id, "spaces", bid),
           StudioNavigation.allowed_section?(org, "spaces", :settings)}
        ]},
-      {gettext("Компания"), "building-2",
+      {gettext("Компания"), gettext("Настройки компании"), "building-2",
        [
          {:network_profile, gettext("Профиль компании"), network.("settings/profile"),
           StudioNavigation.allowed_section?(org, "profile", :network_profile)},
@@ -34,119 +59,94 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
           org.mode != :master &&
             StudioNavigation.allowed_section?(org, "branches", :network_branches)}
        ]},
-      {gettext("Команда"), "users-round",
+      {gettext("Команда"), gettext("Настройки команды"), "users-round",
        [
          {:network_team, gettext("Сотрудники"), network.(:team), owner},
          {:network_roles, gettext("Роли и права доступа"), network.("team/roles"),
           StudioNavigation.allowed_section?(org, "team/roles", :network_roles)}
        ]},
-      {gettext("Онлайн-запись"), "calendar-days", booking_settings(org, bid, via)},
-      {gettext("Финансы"), "wallet",
+      {gettext("Онлайн-запись"), gettext("Настройки онлайн-записи"), "calendar-days",
+       booking_settings(org, bid)},
+      {gettext("Уведомления"), gettext("Настройки уведомлений"), "megaphone",
+       [
+         {:notification_rules, gettext("Каналы и события"),
+          StudioNavigation.path(org.id, "notifications", bid),
+          Keyword.has_key?(OperationsNavigation.sections(org), :notifications)},
+         {:campaign_channels, gettext("Маркетинговые рассылки"),
+          StudioNavigation.path(org.id, "campaigns", bid),
+          Keyword.has_key?(GrowthNavigation.crm_sections(org), :campaigns)}
+       ]},
+      {gettext("Лояльность"), gettext("Настройки лояльности"), "gift",
+       [
+         {:pass_types, gettext("Виды абонементов"),
+          FinanceNavigation.path(org.id, :types, bid, %{"kind" => "pass"}), benefits},
+         {:certificate_types, gettext("Виды сертификатов"),
+          FinanceNavigation.path(org.id, :types, bid, %{"kind" => "certificate"}), benefits}
+       ]},
+      {gettext("Финансы"), gettext("Настройки финансов"), "wallet",
        [
          {:stores, gettext("Касса и платежи"), StoreNavigation.path(org.id, bid),
           StoreNavigation.available?(org)},
-         {:network_payments, gettext("Правила оплаты и возвратов"), payments,
+         {:prepayment, gettext("Предоплата услуг"),
+          StudioNavigation.path(org.id, "prepayment", bid),
+          Keyword.has_key?(FinanceNavigation.finance_sections(org), :checkout)},
+         {:network_payments, gettext("Правила возвратов"), payments,
           owner && :payments in org.enabled_blocks}
        ]},
-      {gettext("Интеграции"), "plug",
+      {gettext("Интеграции"), gettext("Настройки интеграций"), "plug",
        [
          {:connections, gettext("Рекламные подключения"),
           GrowthNavigation.path(org.id, :connections, bid),
           Keyword.has_key?(GrowthNavigation.advertising_sections(org), :connections)}
        ]},
-      {gettext("Служебное"), "clipboard-list",
+      {gettext("Служебное"), gettext("Служебные настройки"), "clipboard-list",
        [
          {:audit, gettext("История изменений"), OperationsNavigation.path(org.id, :audit, bid),
           Keyword.has_key?(OperationsNavigation.sections(org), :audit)}
        ]}
     ]
-    |> Enum.flat_map(fn {title, icon, entries} ->
+    |> Enum.flat_map(fn {name, title, icon, entries} ->
       case for({key, label, url, true} <- entries, do: {key, label, url}) do
         [] -> []
-        links -> [{title, icon, links}]
+        links -> [{name, title, icon, links}]
       end
     end)
   end
 
-  defp booking_settings(org, bid, via) do
+  defp booking_settings(org, bid) do
     [
-      {:online_availability, gettext("Правила записи"),
-       StudioNavigation.availability_path(org.id, bid, %{"via" => via}), org.role == :owner},
-      {:cancellation, gettext("Правила отмены"),
-       NetworkWorkspace.path(org.id, :payments, bid, %{"via" => via}), org.role == :owner},
+      {:booking_settings, gettext("Страница"), PublicationNavigation.settings_path(org.id, bid),
+       org.role == :owner && PublicationNavigation.enabled?(org)},
+      {:online_availability, gettext("Правила записи и отмены"),
+       StudioNavigation.availability_path(org.id, bid, %{"via" => "settings"}),
+       org.role == :owner},
       {"languages", gettext("Языки"),
-       StudioNavigation.path(org.id, "languages", bid, %{"via" => via}),
+       StudioNavigation.path(org.id, "languages", bid, %{"via" => "settings"}),
        StudioNavigation.allowed_section?(org, "languages", :settings)}
     ]
   end
 
-  attr(:org, :map, required: true)
-  attr(:branch_id, :integer, required: true)
-  attr(:current, :any, required: true)
+  attr(:to, :string, required: true)
+  attr(:label, :string, default: nil)
 
-  def booking_tabs(assigns) do
-    %{org: org, branch_id: bid} = assigns
-    via = %{"via" => "booking"}
-
-    related =
-      if org.role == :owner do
-        [
-          {"branches", gettext("Настройки локации"),
-           StudioNavigation.path(org.id, "branches", bid, via)},
-          {"services", gettext("Услуги"), StudioNavigation.path(org.id, "services", bid, via)},
-          {:network_team, gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid, via)},
-          {:network_profile, gettext("Профиль компании"),
-           NetworkWorkspace.path(org.id, "settings/profile", bid, via)}
-        ]
-        |> Enum.reject(fn {key, _, _} -> key == :network_team && org.mode == :master end)
-      else
-        []
-      end
-
-    settings =
-      for {key, label, path, true} <- booking_settings(org, bid, "booking"),
-          do: {key, label, path}
-
-    links =
-      [{:publication, gettext("Страница"), PublicationNavigation.path(org.id, bid)}] ++
-        settings ++ related
-
-    assigns = assign(assigns, links: links)
-
+  def settings_link(assigns) do
     ~H"""
-    <AdminFields.header_tabs :if={length(@links) > 1} id="booking-tabs" class="booking-tabs" label={gettext("Онлайн-запись")}>
-      <.link :for={{key, label, path} <- @links} navigate={path} aria-current={if key == @current, do: "page"}>
-        {label}
-      </.link>
-    </AdminFields.header_tabs>
+    <.link navigate={@to} class="work-button work-outline" aria-label={@label}>
+      {gettext("Настройки")}
+    </.link>
     """
   end
 
-  attr(:org, :map, required: true)
-  attr(:branch_id, :integer, default: nil)
-
-  def back(assigns) do
-    ~H"""
-    <AdminFields.back_link navigate={StudioNavigation.path(@org.id, :settings_index, @branch_id)}
-      label={gettext("Назад к настройкам")} />
-    """
-  end
-
-  attr(:org, :map, required: true)
-  attr(:branch_id, :integer, default: nil)
-  attr(:current, :any, required: true)
+  attr(:section, :map, required: true)
 
   def tabs(assigns) do
-    links =
-      Enum.find_value(groups(assigns.org, assigns.branch_id), [], fn {_, _, links} ->
-        if List.keymember?(links, assigns.current, 0), do: links
-      end)
-
-    assigns = assign(assigns, links: links)
-
     ~H"""
-    <AdminFields.header_tabs :if={length(@links) > 1} id="branch-settings-tabs" label={gettext("Настройки")}>
-      <.link :for={{key, label, path} <- @links} navigate={path} aria-current={if key == @current, do: "page"}>
+    <AdminFields.header_tabs
+      id={if @section.booking, do: "booking-tabs", else: "branch-settings-tabs"}
+      class={if @section.booking, do: "booking-tabs"}
+      label={@section.title}
+    >
+      <.link :for={{key, label, path} <- @section.links} navigate={path} aria-current={if key == @section.current, do: "page"}>
         {label}
       </.link>
     </AdminFields.header_tabs>

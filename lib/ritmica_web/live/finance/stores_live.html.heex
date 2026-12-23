@@ -8,12 +8,10 @@
       section={:stores}
     />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Касса и платежи")}>
-        <:action>
-          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
-        </:action>
-        <:navigation>
-          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:stores} />
+      <% section_nav = @data && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, :stores) %>
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: gettext("Касса и платежи")}>
+        <:navigation :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -25,7 +23,6 @@
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         </div>
         <div :if={@data} class="admin-stack">
-          <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.FinanceNavigation.path(@data.org.id, :checkout, nil)} class="work-inline-link">{gettext("Предоплата услуг")}</.link>
           <SaladUI.Card.card class="work-card admin-card admin-stack" aria-label={gettext("Магазины")} role="region">
             <div class="finance-heading"><h2>{gettext("Магазины компании")}</h2>
               <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>

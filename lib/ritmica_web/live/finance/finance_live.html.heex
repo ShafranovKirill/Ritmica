@@ -1,4 +1,10 @@
 <div id="finance-screen" class="admin-screen" phx-hook="AdminForms">
+  <% settings = case @data do
+    %{section: :prepayment} -> :prepayment
+    %{local_kind: "pass"} -> :pass_types
+    %{local_kind: "certificate"} -> :certificate_types
+    _ -> nil
+  end %>
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar
       actor={@actor}
@@ -8,22 +14,18 @@
       branch={@data && @data.branch}
       branches={if @data, do: @data.working_branches, else: []}
       network={@live_action == :network_catalog}
-      panel_section={case @data && @data[:local_kind] do
-        "certificate" -> :certificate_types
-        "pass" -> :pass_types
-        _ -> if @data && !@data[:catalog], do: @data.section
-      end}
+      panel_section={settings || if @data && !@data[:catalog], do: @data.section}
       section={cond do
         @data && @data[:catalog] == "certificate" -> :network_certificates
         @data && @data[:catalog] == "pass" -> :network_passes
-        @data && @data[:local_kind] == "certificate" -> :certificates
-        @data && @data[:local_kind] == "pass" -> :passes
+        settings -> settings
         @data -> @data.section
         true -> :organizations
       end}
     />
     <div class="work-workspace">
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={@data.title}>
+      <% section_nav = @data && (settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, settings) %>
+      <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
         <:action :if={(@data[:catalog] || (@data[:local_kind] && Ritmica.Permissions.available?(@data.org, :edit_branch))) && @data.branches != []}>
           <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{sheet_title(:types, %{"kind" => @data[:catalog] || @data[:local_kind]})}</.link>
         </:action>
@@ -33,6 +35,16 @@
         <:action :if={(@data.section == :passes && @data.stores != []) || (@data.section == :certificates && :payments in @data.org.enabled_blocks)}>
           <.link id="finance-open-sell" patch={towards(@data, @params, %{"new" => "sell", "op" => @key})} class="work-button work-outline">{gettext("Продать")}</.link>
         </:action>
+        <:action :if={@data.section in [:passes, :certificates, :checkout]}>
+          <RitmicaWeb.BranchSettingsNavigation.settings_link to={case @data.section do
+            :checkout -> RitmicaWeb.StudioPaths.path(@data.org.id, "prepayment", @data.branch.id)
+            :passes -> path(@data.org.id, :types, @data.branch.id, %{"kind" => "pass"})
+            :certificates -> path(@data.org.id, :types, @data.branch.id, %{"kind" => "certificate"})
+          end} />
+        </:action>
+        <:navigation :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
+        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack finance-main">
@@ -58,8 +70,8 @@
               </div>
           </SaladUI.Card.card>
 
-          <SaladUI.Card.card :if={section == :checkout} class="work-card admin-card admin-stack" aria-label={gettext("Предоплата услуг")} role="region">
-            <h2>{gettext("Предоплата услуг")}</h2>
+          <SaladUI.Card.card :if={section == :prepayment} class="work-card admin-card admin-stack" aria-label={gettext("Предоплата услуг")} role="region">
+            <p class="work-hint">{gettext("Предоплата действует во всех локациях, где доступна услуга.")}</p>
             <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">{gettext("Для включения нужен активный магазин.")}</p>
             <p :if={@data.services == []} class="work-empty">{gettext("В каталоге пока нет услуг.")}</p>
             <div :for={service <- @data.services} class="finance-line">
@@ -335,7 +347,7 @@
               </form>
             <% end %>
           </RitmicaWeb.AdminFields.create_dialog>
-          <RitmicaWeb.WorkplaceControls.dialog :if={section != :types && !benefit && (@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
+          <RitmicaWeb.WorkplaceControls.dialog :if={section not in [:types, :checkout] && !benefit && (@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -351,12 +363,13 @@
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
               <p :if={@data[:detail] == :missing} class="work-empty">{gettext("Запись недоступна в выбранной локации.")}</p>
 
-              <form :if={section == :checkout && Enum.any?(@data.services, &(&1.id == id(@params["detail"])))}
+              <form :if={section == :prepayment && Enum.any?(@data.services, &(&1.id == id(@params["detail"])))}
                 id="finance-policy" phx-submit="save-policy" class="finance-form">
                 <% service = Enum.find(@data.services, &(&1.id == id(@params["detail"]))) %>
                 <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
                 <h3>{service.name}</h3>
-                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
+                <input type="hidden" name="values[enabled]" value="off" />
+                <SaladUI.Label.label><RitmicaWeb.WorkplaceControls.checkbox name="values[enabled]" value="on" checked={if @draft == %{}, do: !is_nil(policy), else: @draft["enabled"] == "on"} /> {gettext("Обязательная предоплата 100%")}</SaladUI.Label.label>
                 <p :if={!MapSet.member?(@data.online_service_ids, service.id)} role="alert">
                   {gettext("Для обязательной предоплаты выберите «Онлайн» в способах оплаты.")}
                   <.link class="work-inline-link" navigate={payment_service_path(@data.org.id, service)}>{gettext("Изменить услугу")}</.link>
@@ -367,10 +380,9 @@
                 <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">
                   {gettext("Подключите активный магазин в настройках компании.")}
                 </p>
-                <.field label={gettext("Возврат при поздней отмене, %")} name="values[late]" type="number" min="0" max="100"
-                  value={@draft["late"] || (policy && policy.late_refund_percent) || 0} />
-                <.field label={gettext("Возврат при неявке, %")} name="values[no_show]" type="number" min="0" max="100"
-                  value={@draft["no_show"] || (policy && policy.no_show_refund_percent) || 0} />
+                <p class="work-hint">{gettext("Возврат при поздней отмене — %{late}%, при неявке — %{absent}%.", late: if(policy, do: policy.late_refund_percent, else: 0), absent: if(policy, do: policy.no_show_refund_percent, else: 0))}</p>
+                <p :if={policy} class="work-hint">{gettext("Если отключить предоплату, условия возврата для этой услуги будут удалены.")}</p>
+                <.link :if={policy} navigate={RitmicaWeb.NetworkWorkspace.path(org.id, :payments, branch.id) <> "#detail-payment-policy-#{policy.id}"} class="work-inline-link">{gettext("Правила возвратов")}</.link>
                 <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
               </form>
 

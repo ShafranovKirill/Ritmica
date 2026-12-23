@@ -2,8 +2,10 @@
   <div class="work-shell">
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={if @data && @data.section in [:windows, :waitlist], do: :journal, else: @data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
     <div class="work-workspace">
+      <% section_nav = @data && (@data.section in [:audit, :notification_rules]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do
+          section_nav -> section_nav.title
           @data[:client] -> @data.client.name
           @data[:exchange_kind] == :customers -> gettext("Обмен клиентами с Excel")
           @data.section == :clients -> gettext("Клиентская база")
@@ -18,11 +20,11 @@
         <:action :if={@data[:journal_return]}>
           <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в расписание")} />
         </:action>
-        <:action :if={@data.section == :audit}>
-          <RitmicaWeb.BranchSettingsNavigation.back org={@data.org} branch_id={@data.branch && @data.branch.id} />
+        <:action :if={@data.section == :notifications}>
+          <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "notifications", @data.branch.id)} />
         </:action>
-        <:navigation :if={@data.section == :audit}>
-          <RitmicaWeb.BranchSettingsNavigation.tabs org={@data.org} branch_id={@data.branch && @data.branch.id} current={:audit} />
+        <:navigation :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
@@ -145,7 +147,7 @@
       />
 
       <DeliveryRegistry.delivery_registry
-        :if={section == :notifications}
+        :if={section in [:notifications, :notification_rules]}
         data={@data}
         params={RegistryFilters.params(:notifications, @params)}
         draft={@draft}

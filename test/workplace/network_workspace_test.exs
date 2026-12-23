@@ -308,7 +308,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     languages = StudioNavigation.path(org, "languages", branch, %{"via" => "settings"})
     assert has_element?(settings, ~s(.studio-settings-card a[href="#{languages}"]), "Языки")
     {:ok, language_page, _} = live(conn, languages)
-    assert has_element?(language_page, "#branch-settings-tabs a[aria-current=page]", "Языки")
+    assert has_element?(language_page, "#booking-tabs a[aria-current=page]", "Языки")
     assert has_element?(language_page, "#booking-languages", "Русский включён всегда.")
     assert has_element?(language_page, "#booking-languages [role=switch][aria-checked=false]")
     assert has_element?(settings, "main .studio-settings-card", "Команда")
@@ -343,6 +343,19 @@ defmodule Ritmica.NetworkWorkspaceTest do
       refute has_element?(settings, ~s(#{sidebar} a[href="#{path}"]))
       {:ok, detail, _} = live(conn, path)
 
+      if path == connections_path do
+        assert has_element?(detail, "header h1", "Настройки интеграций")
+
+        assert has_element?(
+                 detail,
+                 "#branch-settings-tabs a:only-child[aria-current=page]",
+                 label
+               )
+      else
+        assert has_element?(detail, "header h1", "Настройки компании")
+        assert has_element?(detail, "#branch-settings-tabs a[aria-current=page]", label)
+      end
+
       assert has_element?(
                detail,
                ~s(#{sidebar} a[aria-current=page][href="#{StudioNavigation.path(org, :settings_index, branch)}"]),
@@ -372,8 +385,21 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(customers, analytics <> " > a:first-child[aria-current=page]", "Клиенты")
 
     {:ok, disabled, _} = live(conn, settings_path)
-    refute has_element?(disabled, "main .studio-settings-grid a", "Языки")
     refute has_element?(disabled, "main .studio-settings-grid a", "Рекламные подключения")
+    refute has_element?(disabled, "main .studio-settings-grid a", "Языки")
+
+    {:ok, summary, _} =
+      disabled
+      |> element("#work-sidebar-nav a", "Онлайн-запись")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(summary, "main", "Модуль онлайн-записи отключён")
+
+    refute has_element?(
+             summary,
+             "#configure-booking, #location-visible, #publication-settings, #booking-tabs"
+           )
   end
 
   test "organization navigation preserves settings rules for masters and admins" do

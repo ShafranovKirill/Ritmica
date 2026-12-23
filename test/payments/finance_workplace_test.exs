@@ -155,12 +155,24 @@ defmodule Ritmica.FinanceWorkplaceTest do
       create_path = FinanceNavigation.path(s.org.id, :types, branch.id, %{"new" => kind})
       catalog_path = FinanceNavigation.catalog_path(s.org.id, kind, branch.id)
       local_path = FinanceNavigation.path(s.org.id, :types, branch.id, %{"kind" => kind})
-      assert has_element?(hub, menu <> " a[href='#{local_path}']")
-      assert {:ok, page, _} = live(conn, local_path)
+      register_path = FinanceNavigation.path(s.org.id, register, branch.id)
+      assert has_element?(hub, menu <> " a[href='#{register_path}']")
+      refute has_element?(hub, menu <> " a[href='#{local_path}']")
+      {:ok, issued, _} = live(conn, register_path)
+      assert has_element?(issued, "#finance-open-issue")
+      refute has_element?(issued, "#finance-open-type")
+
+      {:ok, page, _} =
+        issued
+        |> element("header a[href='#{local_path}']", "Настройки")
+        |> render_click()
+        |> follow_redirect(conn)
+
+      assert has_element?(page, "#work-sidebar-nav a[aria-current=page]", "Настройки")
 
       assert has_element?(
                page,
-               menu <> " details[open] + div a[aria-current=page][href='#{local_path}']"
+               "#branch-settings-tabs a[aria-current=page][href='#{local_path}']"
              )
 
       assert {:error, {:live_redirect, %{to: ^local_path}}} = live(conn, catalog_path)
@@ -198,7 +210,7 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     assert has_element?(profile, "#editor-organization-new")
 
-    assert has_element?(
+    refute has_element?(
              profile,
              "header a[href='#{RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, branch.id)}']",
              "Назад к настройкам"

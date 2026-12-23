@@ -18,11 +18,7 @@ defmodule RitmicaWeb.FinanceLive.SectionData do
          true <-
            a.live_action != :network_catalog or
              (NetworkWorkspace.loyalty?(org) and params["kind"] in ["pass", "certificate"]),
-         {section, title} <-
-           Enum.find(
-             read_finance_sections(org) ++ read_benefit_sections(org),
-             fn {section, _} -> to_string(section) == params["section"] end
-           ),
+         {section, title} <- section_for(org, a.live_action, params),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- select_branch(branches, params["branch"], a.live_action),
          working_branches = branches,
@@ -51,8 +47,20 @@ defmodule RitmicaWeb.FinanceLive.SectionData do
     end
   end
 
-  def catalog_title("certificate"), do: gettext("Сертификаты")
-  def catalog_title("pass"), do: gettext("Абонементы")
+  defp section_for(org, :prepayment, _) do
+    if Keyword.has_key?(read_finance_sections(org), :checkout),
+      do: {:prepayment, gettext("Предоплата услуг")}
+  end
+
+  defp section_for(org, _, params) do
+    Enum.find(
+      read_finance_sections(org) ++ read_benefit_sections(org),
+      fn {section, _} -> to_string(section) == params["section"] end
+    )
+  end
+
+  def catalog_title("certificate"), do: gettext("Виды сертификатов")
+  def catalog_title("pass"), do: gettext("Виды абонементов")
 
   defp select_branch(branches, raw, :network_catalog),
     do: {:ok, NetworkWorkspace.source(branches, raw)}
@@ -60,7 +68,11 @@ defmodule RitmicaWeb.FinanceLive.SectionData do
   defp select_branch(branches, nil, _), do: Access.found(List.first(branches))
   defp select_branch(branches, raw, _), do: Access.found(Enum.find(branches, &(&1.id == id(raw))))
 
-  defp load_section(:checkout, org, _, a), do: Payments.checkout_settings(a.actor, org.id)
+  defp load_section(:prepayment, org, _, a), do: Payments.checkout_settings(a.actor, org.id)
+
+  defp load_section(:checkout, org, _, a) do
+    with {:ok, stores} <- Payments.stores(a.actor, org.id, :staff), do: {:ok, %{stores: stores}}
+  end
 
   defp load_section(:types, org, branch, a) do
     network? = a.live_action == :network_catalog

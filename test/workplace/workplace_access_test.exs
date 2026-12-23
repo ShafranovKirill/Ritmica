@@ -710,7 +710,7 @@ defmodule Ritmica.WorkplaceAccessTest do
              |> render_click()
              |> follow_redirect(page)
 
-    assert has_element?(rules, "header .work-back-link", "Back to settings")
+    refute has_element?(rules, "header .work-back-link", "Back to settings")
     assert has_element?(rules, "h1", "Location settings")
 
     russian = post(recycle(page), "/panel/language", %{"locale" => "ru", "return_to" => path})
@@ -952,7 +952,8 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     base = "/panel/companies/#{org}"
     booking = base <> "/online-booking"
-    local_editor = booking <> "?branch=#{branch}"
+    promotion = booking <> "?branch=#{branch}"
+    local_editor = base <> "/settings/online-booking?branch=#{branch}"
     journal = base <> "/locations/#{branch}/journal"
     settings = StudioNavigation.path(org, :settings_index, branch)
     conn = staff_conn(s.owner, "managed-sidebar-owner@example.test")
@@ -964,19 +965,27 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(journal_view, "#work-sidebar-nav a", "Источники и расходы")
     assert has_element?(journal_view, "#work-sidebar-nav a", "Финансовые операции")
 
+    {:ok, summary, _} = live(conn, promotion)
+    assert_working_sidebar(summary, expected, branch, journal, promotion)
+    assert has_element?(summary, "#configure-booking[href='#{local_editor}']")
+    {:ok, index, _} = live(conn, settings)
+    assert has_element?(index, "main nav h2", "Онлайн-запись")
+    refute has_element?(index, "main nav h2 a", "Онлайн-запись")
+    assert has_element?(index, "main nav a[href='#{local_editor}']", "Страница")
+
     {:ok, editor, _} = live(conn, local_editor <> "&form=#{local_form.id}")
-    assert_working_sidebar(editor, expected, branch, journal, local_editor)
+    assert_working_sidebar(editor, expected, branch, journal, settings)
     refute has_element?(editor, "header a[href*='/network/settings']", "К компании")
 
     # The form can refer to a different or shared working scope. The navigation still belongs to West.
     for form <- [other_form, shared_form] do
       {:ok, view, _} = live(conn, local_editor <> "&form=#{form.id}")
-      assert_working_sidebar(view, expected, branch, journal, local_editor)
+      assert_working_sidebar(view, expected, branch, journal, settings)
       assert has_element?(view, "main", "Требуется сверить")
     end
 
     refute has_element?(editor, "main a[href*='/release']")
-    assert has_element?(editor, "h1", "Онлайн-запись")
+    assert has_element?(editor, "h1", "Настройки онлайн-записи")
     # Old bookmarks recover the uniquely bound location and explicit branch takes precedence.
     for target <- [
           booking <> "/release?form=#{local_form.id}",
@@ -984,7 +993,7 @@ defmodule Ritmica.WorkplaceAccessTest do
           booking <> "/release?branch=#{branch}&form=#{shared_form.id}"
         ] do
       {:ok, view, _} = live(conn, target)
-      assert_working_sidebar(view, expected, branch, journal, local_editor)
+      assert_working_sidebar(view, expected, branch, journal, settings)
       refute has_element?(view, "main #site-review")
     end
 
@@ -992,7 +1001,7 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     for section <- ~w(page scenario fields login theme layout links preview address) do
       render_patch(returned, local_editor <> "&form=#{local_form.id}&tab=#{section}")
-      assert_working_sidebar(returned, expected, branch, journal, local_editor)
+      assert_working_sidebar(returned, expected, branch, journal, settings)
     end
 
     availability = booking <> "/availability"
@@ -1008,13 +1017,32 @@ defmodule Ritmica.WorkplaceAccessTest do
       |> render_click()
       |> follow_redirect(conn)
 
-    assert_working_sidebar(rules, expected, branch, journal, local_editor)
-    assert has_element?(rules, "#editor-availability-#{branch}")
+    assert_working_sidebar(rules, expected, branch, journal, settings)
+    assert has_element?(rules, "#editor-availability-#{branch} [name=booking_step_minutes]")
+
+    assert has_element?(
+             rules,
+             "#editor-availability-#{branch} [name=cancellation_notice_minutes]"
+           )
+
     refute has_element?(rules, "#editor-availability-#{first}")
+    assert has_element?(rules, "h2", "Возвраты при поздней отмене и неявке")
+
+    rules
+    |> form("#editor-availability-#{branch}",
+      booking_notice_minutes: "30",
+      cancellation_notice_minutes: "90"
+    )
+    |> render_submit()
+
+    assert %{booking_notice_minutes: 30, cancellation_notice_minutes: 90} = Repo.reload!(west)
+
+    assert Repo.reload!(s.branch).cancellation_notice_minutes ==
+             s.branch.cancellation_notice_minutes
 
     for {target, active} <- [
           {availability <> "?branch=#{branch}&via=settings", settings},
-          {base <> "/network/payments?branch=#{branch}&via=booking", local_editor},
+          {base <> "/network/payments?branch=#{branch}&via=booking", settings},
           {base <> "/network/channels/site?branch=#{branch}",
            base <> "/network/channels/site?branch=#{branch}"},
           {base <> "/network/channels/app?branch=#{branch}",
@@ -1052,15 +1080,15 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert has_element?(all_rules, "main", "Выберите локацию")
     refute has_element?(all_rules, "form[id^=editor-availability]")
     {:ok, old_rules, _} = live(conn, availability <> "?form=#{local_form.id}")
-    assert_working_sidebar(old_rules, expected, branch, journal, local_editor)
+    assert_working_sidebar(old_rules, expected, branch, journal, settings)
     assert has_element?(old_rules, "#editor-availability-#{branch}")
     refute has_element?(old_rules, "#editor-availability-#{first}")
 
-    # Favorites created in the editor survive a publication-route transition.
+    # Promotion and settings have independent favorites.
     {:ok, editor, _} = live(conn, local_editor <> "&form=#{local_form.id}")
 
     render_click(with_target(editor, "#workplace-sidebar"), "panel-favorite", %{
-      "key" => "publication",
+      "key" => "booking_settings",
       "selected" => "true"
     })
 
@@ -1085,14 +1113,14 @@ defmodule Ritmica.WorkplaceAccessTest do
       favorite_release
       |> element("#work-branch-menu a[data-workspace-option='#{first}']")
       |> render_click()
-      |> follow_redirect(conn, booking <> "?branch=#{first}")
+      |> follow_redirect(conn, base <> "/settings/online-booking?branch=#{first}")
 
     assert_working_sidebar(
       changed,
       first_expected,
       first,
       first_journal,
-      booking <> "?branch=#{first}"
+      StudioNavigation.path(org, :settings_index, first)
     )
 
     assert render(element(changed, "#branch-panel-star-portal")) =~ "Добавить в избранное"

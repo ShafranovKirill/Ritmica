@@ -32,6 +32,12 @@ defmodule RitmicaWeb.WorkplaceSidebar.ActiveSection do
              :network_roles,
              :network_payments,
              :stores,
+             :notification_rules,
+             :campaign_channels,
+             :pass_types,
+             :certificate_types,
+             :prepayment,
+             :booking_settings,
              :online_availability
            ],
       do: :settings_index

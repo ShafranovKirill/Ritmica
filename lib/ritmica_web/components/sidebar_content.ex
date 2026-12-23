@@ -230,7 +230,7 @@ defmodule RitmicaWeb.SidebarContent do
     navigation =
       for {_, _, links} <- groups,
           {key, label, path} <- links,
-          do: {catalog_panel_key(key), label, path}
+          do: {to_string(key), label, path}
 
     loyalty =
       if RitmicaWeb.LoyaltyNavigation.available?(org),
@@ -291,11 +291,6 @@ defmodule RitmicaWeb.SidebarContent do
     )
   end
 
-  # Sidebar catalog links share their navigation group with the separate issued-item registers.
-  defp catalog_panel_key(:passes), do: "pass_types"
-  defp catalog_panel_key(:certificates), do: "certificate_types"
-  defp catalog_panel_key(key), do: to_string(key)
-
   def panel_defaults(destinations) do
     keys = Enum.map(destinations, &elem(&1, 0))
     basic = Enum.filter(~w(journal clients services work_schedule day_overview), &(&1 in keys))
@@ -327,17 +322,14 @@ defmodule RitmicaWeb.SidebarContent do
 
   defp panel_data(_assigns), do: nil
 
+  defp workspace_branch_path(org, branch, :booking_settings, _) do
+    RitmicaWeb.PublicationNavigation.settings_path(org.id, branch)
+  end
+
   defp workspace_branch_path(org, branch, :publication, context) do
-    cond do
-      RitmicaWeb.PublicationNavigation.enabled?(org) ->
-        RitmicaWeb.PublicationNavigation.path(org.id, branch)
-
-      org.role == :owner ->
-        StudioNavigation.availability_path(org.id, branch, %{"via" => "booking"})
-
-      true ->
-        WorkplaceScope.branch_entry_path(org, branch, context)
-    end
+    if RitmicaWeb.PublicationNavigation.enabled?(org) || org.role == :owner,
+      do: RitmicaWeb.PublicationNavigation.path(org.id, branch),
+      else: WorkplaceScope.branch_entry_path(org, branch, context)
   end
 
   defp workspace_branch_path(org, branch, _, context),

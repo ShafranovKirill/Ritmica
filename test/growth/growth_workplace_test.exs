@@ -448,6 +448,26 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert query["segment"] == to_string(segment.id)
     assert query["sort"] == "name"
 
+    {:ok, listing, _} = live(conn, GrowthNavigation.path(org, :campaigns, branch))
+    refute has_element?(listing, "[phx-click=channel]")
+
+    {:ok, channels, _} =
+      listing |> element("header a", "Настройки") |> render_click() |> follow_redirect(conn)
+
+    sms = "[phx-click=channel][phx-value-channel=sms]"
+    assert has_element?(channels, sms <> "[aria-checked=true]")
+    channels |> element(sms) |> render_click()
+    assert has_element?(channels, sms <> "[aria-checked=false]")
+    channels |> element(sms) |> render_click()
+    assert has_element?(channels, sms <> "[aria-checked=true]")
+    refute has_element?(channels, "#growth-open, #growth-campaign-list")
+
+    assert has_element?(
+             channels,
+             "#branch-settings-tabs a[aria-current=page]",
+             "Маркетинговые рассылки"
+           )
+
     assert {:ok, campaigns, _} =
              live(conn, GrowthNavigation.path(org, :campaigns, branch, %{"new" => "1"}))
 

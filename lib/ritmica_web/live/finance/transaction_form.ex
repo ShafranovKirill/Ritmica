@@ -4,16 +4,10 @@ defmodule RitmicaWeb.FinanceLive.TransactionForm do
   def integer("0"), do: 0
   def integer(value), do: id(value)
 
-  def policy(%{"enabled" => "on"} = v) do
-    with late when is_integer(late) <- integer(v["late"]),
-         no_show when is_integer(no_show) <- integer(v["no_show"]) do
-      {:ok, %{late_refund_percent: late, no_show_refund_percent: no_show}}
-    else
-      _ -> {:error, :invalid_input}
-    end
-  end
-
-  def policy(_), do: {:ok, nil}
+  # Existing refund rates belong to the refund settings and must survive this toggle.
+  def policy(%{"enabled" => "on"}), do: {:ok, %{}}
+  def policy(%{"enabled" => "off"}), do: {:ok, nil}
+  def policy(_), do: {:error, :invalid_input}
 
   def filters(values) do
     values

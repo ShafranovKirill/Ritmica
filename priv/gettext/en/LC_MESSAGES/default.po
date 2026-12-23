@@ -8474,3 +8474,96 @@ msgstr "Add English"
 
 msgid "При двух языках в шапке появится переключатель. Описания и названия услуг заполняются отдельно."
 msgstr "With two languages, a language switcher appears in the header. Service names and descriptions are entered separately."
+
+msgid "Условия возврата действуют во всех локациях, где доступна услуга."
+msgstr "Refund rules apply at every location offering this service."
+
+msgid "Правила возвратов"
+msgstr "Refund rules"
+
+msgid "В карточке сотрудника настройте онлайн-запись для всех локаций и добавьте описание."
+msgstr "Set up online booking for all locations and add a description in the staff profile."
+
+msgid "Модуль онлайн-записи отключён для компании."
+msgstr "Online booking is disabled for this company."
+
+msgid "Настройки предоплаты"
+msgstr "Prepayment settings"
+
+msgid "Страница"
+msgstr "Page"
+
+msgid "Настройки возвратов"
+msgstr "Refund settings"
+
+msgid "Название, телефон, адрес, описание и фото."
+msgstr "Name, phone number, address, description and photos."
+
+msgid "Маркетинговые рассылки"
+msgstr "Marketing messages"
+
+msgid "Онлайн-предоплата обязательна"
+msgstr "Online prepayment required"
+
+msgid "Выберите локацию в боковом меню."
+msgstr "Choose a location in the sidebar."
+
+msgid "Название компании для всех локаций."
+msgstr "Company name for all locations."
+
+msgid "Язык страницы"
+msgstr "Page language"
+
+msgid "В карточке услуги откройте «Онлайн-запись» и включите её для всех локаций."
+msgstr "Open Online booking in the service details and enable it for all locations."
+
+msgid "Каналы и время напоминаний действуют во всех локациях компании."
+msgstr "Channels and reminder times apply to all company locations."
+
+msgid "Без обязательной предоплаты"
+msgstr "Prepayment optional"
+
+msgid "Изменения в этом разделе могут сразу повлиять на онлайн-запись. Общие настройки услуг и сотрудников действуют во всех локациях компании."
+msgstr "Changes here may affect online booking immediately. Shared service and staff settings apply to all locations."
+
+msgid "Предоплата действует во всех локациях, где доступна услуга."
+msgstr "Prepayment applies at every location offering this service."
+
+msgid "Возврат при поздней отмене — %{late}%, при неявке — %{absent}%."
+msgstr "Refunds are %{late}% for late cancellations and %{absent}% for no-shows."
+
+msgid "Если отключить предоплату, условия возврата для этой услуги будут удалены."
+msgstr "Disabling prepayment removes this service’s refund rules."
+
+msgid "Где настроить данные для записи"
+msgstr "Where to edit booking details"
+
+msgid "Предоплату можно настроить после сохранения услуги."
+msgstr "Save the service to set up prepayment."
+
+msgid "Вернуться в онлайн-запись"
+msgstr "Back to online booking"
+
+msgid "Каналы и события"
+msgstr "Channels and events"
+
+msgid "Правила записи и отмены"
+msgstr "Booking and cancellation rules"
+
+msgid "Настройки команды"
+msgstr "Team settings"
+
+msgid "Настройки уведомлений"
+msgstr "Notification settings"
+
+msgid "Настройки лояльности"
+msgstr "Loyalty settings"
+
+msgid "Настройки финансов"
+msgstr "Finance settings"
+
+msgid "Настройки интеграций"
+msgstr "Integration settings"
+
+msgid "Служебные настройки"
+msgstr "System settings"

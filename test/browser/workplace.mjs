@@ -244,13 +244,36 @@ try {
   await page.locator("#customer-card").waitFor({ state: "detached" });
   await customer.waitFor();
 
+  async function openSettings(url, width, selector, title, active) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(url);
+    await page.locator(".phx-connected header .work-button", {hasText:"Настройки"}).waitFor();
+    assert.equal(await page.locator(selector).count(), 0);
+    const settings = page.locator("header").getByRole("link", {name:"Настройки", exact:true});
+    await settings.press("Enter");
+    await page.locator(".phx-connected " + selector).first().waitFor({state:"attached"});
+    assert.equal((await page.locator("header h1").innerText()).trim(), title);
+    assert.equal((await page.locator("#branch-settings-tabs a[aria-current=page]").innerText()).trim(), active);
+    assert.equal(await page.locator("header .work-back-link").count(), 0);
+    assert.equal(new URL(page.url()).searchParams.get("branch"), new URL(url, page.url()).searchParams.get("branch"));
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  for (const width of [390, 1440]) {
+    await openSettings(process.env.NOTICES, width, "#notify-form-reminder", "Настройки уведомлений", "Каналы и события");
+    await openSettings(process.env.CAMPAIGNS, width, "[phx-click=channel]", "Настройки уведомлений", "Маркетинговые рассылки");
+    await openSettings(process.env.CHECKOUT, width, "[id^=finance-row-]", "Настройки финансов", "Предоплата услуг");
+    const configure = page.locator("[id^=finance-row-]").first();
+    await configure.press("Enter");
+    await page.locator("#finance-sheet:modal #finance-policy").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("[id^=finance-row-]:focus").waitFor();
+  }
+
   for (const [url, width, field, amount] of [
     [process.env.CERTIFICATES, 390, "nominal", "2000"],
     [process.env.PASSES, 1440, "visits", "5"],
   ]) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto(url);
-    await page.locator(".phx-connected").first().waitFor();
+    await openSettings(url, width, "#finance-open-type", "Настройки лояльности", field === "nominal" ? "Виды сертификатов" : "Виды абонементов");
     const create = page.locator("#finance-open-type");
     await create.focus();
     await create.press("Enter");

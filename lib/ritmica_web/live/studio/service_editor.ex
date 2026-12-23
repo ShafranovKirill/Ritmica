@@ -144,6 +144,7 @@ defmodule RitmicaWeb.StudioLive.ServiceEditor do
 
   def attributes(params) do
     params
+    |> Map.delete("prepayment_required")
     |> RitmicaWeb.PhotoGallery.decode("gallery")
     |> booking_policy()
     |> collection_fields()

@@ -182,7 +182,7 @@ defmodule RitmicaWeb.OperationsLive do
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
          {section, title} <-
-           Enum.find(available_sections(org), &(to_string(elem(&1, 0)) == params["section"])),
+           section_for(org, assigns.live_action, params),
          {:ok, branches} <- Organizations.list_branches(actor, org_id),
          {:ok, branch} <- select_branch(branches, params["branch"]),
          data = %{org: org, section: section, title: title, branches: branches, branch: branch},
@@ -194,6 +194,14 @@ defmodule RitmicaWeb.OperationsLive do
       _ -> {:error, :forbidden}
     end
   end
+
+  defp section_for(org, :notification_rules, _) do
+    if Keyword.has_key?(sections(org), :notifications),
+      do: {:notification_rules, gettext("Уведомления")}
+  end
+
+  defp section_for(org, _, params),
+    do: Enum.find(available_sections(org), &(to_string(elem(&1, 0)) == params["section"]))
 
   defp put_journal_return(%{section: section} = data, %{"journal" => journal})
        when section in [:waitlist, :windows] and is_binary(journal) do
@@ -230,6 +238,9 @@ defmodule RitmicaWeb.OperationsLive do
 
   defp load_section(%{section: :windows} = data, assigns),
     do: RitmicaWeb.WaitlistData.catalog(data, assigns.actor)
+
+  defp load_section(%{section: :notification_rules, org: org}, assigns),
+    do: DeliveryRegistry.settings(assigns.actor, org)
 
   defp load_section(%{section: :notifications} = data, assigns),
     do:
@@ -425,7 +436,12 @@ defmodule RitmicaWeb.OperationsLive do
   defp command(
          "save-rules",
          %{"event" => event} = params,
-         %{assigns: %{actor: actor, data: %{section: :notifications, events: events, org: org}}} =
+         %{
+           assigns: %{
+             actor: actor,
+             data: %{section: :notification_rules, events: events, org: org}
+           }
+         } =
            socket
        ) do
     case DeliveryRegistry.save(actor, org.id, events, event, params) do

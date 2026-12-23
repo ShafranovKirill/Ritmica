@@ -236,6 +236,8 @@ defmodule RitmicaWeb.GrowthLive do
     end
   end
 
+  defp command("filters", _, %{section: :campaign_channels}, socket), do: socket
+
   defp command("filters", values, %{section: section} = data, socket) do
     keys =
       case section do
@@ -379,7 +381,7 @@ defmodule RitmicaWeb.GrowthLive do
   defp command(
          "channel",
          %{"channel" => raw, "enabled" => desired},
-         %{section: :campaigns} = data,
+         %{section: :campaign_channels} = data,
          socket
        )
        when desired in ["true", "false"] do

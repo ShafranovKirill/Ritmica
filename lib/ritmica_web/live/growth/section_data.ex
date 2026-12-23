@@ -13,9 +13,7 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
 
     with {:ok, orgs} <- Organizations.list_for_account(actor),
          %{} = org <- Enum.find(orgs, &(&1.id == org_id)),
-         sections =
-           if(area == :crm, do: read_crm_sections(org), else: read_advertising_sections(org)),
-         {section, title} <- Enum.find(sections, &(to_string(elem(&1, 0)) == params["section"])),
+         {section, title} <- section_for(area, org, params),
          {:ok, branches} <- Organizations.list_branches(actor, org.id),
          {:ok, branch} <- select_branch(branches, params["branch"]),
          {:ok, content} <- content(section, actor, org, branch, params) do
@@ -31,6 +29,16 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
       nil -> {:error, :forbidden}
       error -> error
     end
+  end
+
+  defp section_for(:campaign_channels, org, _) do
+    if Keyword.has_key?(read_crm_sections(org), :campaigns),
+      do: {:campaign_channels, gettext("Маркетинговые рассылки")}
+  end
+
+  defp section_for(area, org, params) do
+    sections = if area == :crm, do: read_crm_sections(org), else: read_advertising_sections(org)
+    Enum.find(sections, &(to_string(elem(&1, 0)) == params["section"]))
   end
 
   defp select_branch(branches, raw) do
@@ -148,6 +156,8 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
        })}
     end
   end
+
+  defp content(:campaign_channels, actor, org, _, _), do: CampaignRegistry.channels(actor, org)
 
   defp content(:campaigns, actor, org, _, params),
     do: CampaignRegistry.load(actor, org, params)

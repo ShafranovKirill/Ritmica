@@ -36,6 +36,25 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
 
   embed_templates("delivery_registry.html")
 
+  def settings(actor, org) do
+    with {:ok, rules} <- Notifications.list_rules(actor, org.id),
+         {:ok, transport} <- Notifications.transport_status(actor, org.id) do
+      {:ok,
+       %{
+         rules: Map.new(rules, &{{&1.event, &1.channel}, &1}),
+         events: events(org),
+         email_transport: transport.email,
+         sms?: transport.sms?
+       }}
+    end
+  end
+
+  defp events(org) do
+    Enum.reject(localized_events(), fn {event, _} ->
+      event in [:refund_started, :refund_completed] and :payments not in org.enabled_blocks
+    end)
+  end
+
   def load(actor, %{org: org, branch: branch}, params) do
     filters =
       period(params)
@@ -52,9 +71,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
       })
       |> Map.reject(fn {_, value} -> is_nil(value) end)
 
-    with {:ok, rules} <- Notifications.list_rules(actor, org.id),
-         {:ok, transport} <- Notifications.transport_status(actor, org.id),
-         {:ok, deliveries} <-
+    with {:ok, deliveries} <-
            page(:delivery, actor, org.id, branch.id, filters, params["before_delivery"]),
          {:ok, wait_sms} <-
            page(
@@ -66,21 +83,13 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
              params["before_wait"]
            ),
          {:ok, detail} <- detail(actor, org.id, branch.id, params["record"]) do
-      events =
-        Enum.reject(localized_events(), fn {event, _} ->
-          event in [:refund_started, :refund_completed] and :payments not in org.enabled_blocks
-        end)
-
       {:ok,
        %{
-         rules: Map.new(rules, &{{&1.event, &1.channel}, &1}),
+         events: events(org),
          delivery: Enum.take(deliveries, @page_size),
          wait_sms: Enum.take(wait_sms, max(0, @page_size - length(deliveries))),
          delivery_next: next(deliveries, wait_sms, params["before_wait"]),
-         delivery_detail: detail,
-         events: events,
-         email_transport: transport.email,
-         sms?: transport.sms?
+         delivery_detail: detail
        }}
     end
   end

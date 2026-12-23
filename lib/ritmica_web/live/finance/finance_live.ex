@@ -73,6 +73,18 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
+  defp redirect_catalog(
+         %{assigns: %{data: %{section: :checkout} = data, params: %{"detail" => detail}}} = socket
+       ) do
+    push_navigate(socket,
+      to:
+        RitmicaWeb.StudioPaths.path(data.org.id, "prepayment", data.branch.id, %{
+          "detail" => detail
+        }),
+      replace: true
+    )
+  end
+
   defp redirect_catalog(socket), do: socket
 
   defp action_key(params) do
@@ -202,7 +214,7 @@ defmodule RitmicaWeb.FinanceLive do
   defp command(
          "save-policy",
          %{"values" => values},
-         %{assigns: %{data: %{section: :checkout, org: org, services: services}}} = socket
+         %{assigns: %{data: %{section: :prepayment, org: org, services: services}}} = socket
        ) do
     with service when is_integer(service) <- id(socket.assigns.params["detail"]),
          true <- Enum.any?(services, &(&1.id == service)),
@@ -311,6 +323,9 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp towards(data, params, extra \\ %{})
 
+  defp towards(%{section: :prepayment} = data, _, extra),
+    do: RitmicaWeb.StudioPaths.path(data.org.id, "prepayment", data.branch.id, extra)
+
   defp towards(%{catalog: kind} = data, _params, extra),
     do: catalog_path(data.org.id, kind, data.branch && data.branch.id, extra)
 
@@ -387,7 +402,7 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp sheet_title(:types, %{"edit" => _, "kind" => "pass"}), do: gettext("Настройки абонемента")
   defp sheet_title(:types, %{"edit" => _}), do: gettext("Настройки")
-  defp sheet_title(:checkout, _), do: gettext("Обязательная предоплата")
+  defp sheet_title(:prepayment, _), do: gettext("Обязательная предоплата")
   defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать сертификат")
   defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать абонемент")
   defp sheet_title(:types, _), do: gettext("Новый вид")

@@ -1,7 +1,8 @@
 <section class="admin-stack">
   <% %{org: org, branch: branch} = @data %>
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
+  <SaladUI.Card.card :if={@data.section == :notification_rules} class="work-card admin-card admin-stack">
     <h2>{gettext("Правила уведомлений")}</h2>
+    <p class="work-hint">{gettext("Каналы и время напоминаний действуют во всех локациях компании.")}</p>
     <ul class="admin-actions ops-channel-status">
       <li class="work-badge">{gettext("Push, недоступен")}</li>
       <li class="work-badge">
@@ -41,7 +42,7 @@
       </form>
     </RitmicaWeb.Disclosure.section>
   </SaladUI.Card.card>
-  <SaladUI.Card.card class="work-card admin-card admin-stack">
+  <SaladUI.Card.card :if={@data.section == :notifications} class="work-card admin-card admin-stack">
     <h2>{gettext("Доставка")}</h2>
     <RitmicaWeb.FilterBar.form id="delivery-filter" data-auto-period="true" class="list-tools" phx-submit="filter">
       <RitmicaWeb.FilterBar.period id="delivery-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />

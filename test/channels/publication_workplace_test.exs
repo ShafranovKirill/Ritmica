@@ -494,7 +494,20 @@ defmodule Ritmica.PublicationWorkplaceTest do
     {:ok, _, before} = Publication.current(org)
     {:ok, shared, _} = live(owner, editor <> "/release?form=#{page.id}")
     refute has_element?(shared, "#publication-settings")
-    selected = editor <> "?branch=#{s.branch.id}"
+    selected = "/panel/companies/#{org}/settings/online-booking?branch=#{s.branch.id}"
+    {:ok, summary, _} = live(owner, editor <> "?branch=#{s.branch.id}")
+    assert has_element?(summary, "#configure-booking[href='#{selected}']")
+
+    refute has_element?(
+             summary,
+             "#publication-settings, #location-visible, #location-preview-trigger, .booking-tabs, #booking-related"
+           )
+
+    render_submit(summary, "save", %{"settings" => %{"visible" => "false"}})
+
+    assert {:ok, %{new: true, visible: true}} =
+             Publication.location_page(s.owner.id, org, s.branch.id)
+
     {:ok, first, _} = live(owner, selected)
     {:ok, second, _} = live(owner, selected)
 
@@ -515,15 +528,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, reopened, _} = live(owner, editor <> "/release?form=#{local.id}")
     assert has_element?(reopened, "#publication-settings", "Курсы")
 
-    for link <- [
-          "Правила записи",
-          "Правила отмены",
-          "Языки",
-          "Услуги",
-          "Сотрудники",
-          "Профиль компании",
-          "Настройки локации"
-        ] do
+    for link <- ["Правила записи и отмены", "Языки"] do
       {:ok, current, _} = live(owner, selected)
 
       {:ok, related, _} =
@@ -535,6 +540,21 @@ defmodule Ritmica.PublicationWorkplaceTest do
       assert has_element?(related, ".booking-tabs a[href='#{selected}']", "Страница")
       assert has_element?(related, "header .booking-tabs a[aria-current=page]", link)
       refute has_element?(related, "#branch-settings-tabs")
+      assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
+    end
+
+    for link <- ["Услуги", "Сотрудники", "Профиль компании", "Настройки локации"] do
+      {:ok, current, _} = live(owner, selected)
+      refute has_element?(current, ".booking-tabs a", link)
+
+      {:ok, related, _} =
+        current
+        |> element("#booking-related a", link)
+        |> render_click()
+        |> follow_redirect(owner)
+
+      refute has_element?(related, ".booking-tabs")
+      assert has_element?(related, "header .work-back-link[href='#{selected}']")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
 
@@ -602,7 +622,15 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert has_element?(admin_view, "#publication-link[value='#{url}']")
     assert has_element?(admin_view, "a[href='#{url}']", "Открыть")
     assert has_element?(admin_view, "[data-copy-field=publication-link]", "Скопировать")
-    refute has_element?(admin_view, "#location-visible, .booking-tabs, #location-preview-trigger")
+
+    refute has_element?(
+             admin_view,
+             "#location-visible, .booking-tabs, #booking-related, #location-preview-trigger"
+           )
+
+    refute has_element?(admin_view, "#configure-booking")
+    {:ok, blocked_settings, _} = live(admin_conn, selected)
+    refute has_element?(blocked_settings, "#publication-settings, .booking-tabs")
     refute admin_html =~ "Курсы"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")
@@ -645,11 +673,12 @@ defmodule Ritmica.PublicationWorkplaceTest do
     owner = staff_conn(s.owner, "single-owner@example.test")
     base = "/panel/companies/#{s.org.id}"
     {:ok, journal, _} = live(owner, base <> "/locations/#{s.branch.id}/journal")
-    {:ok, editor, _} = live(owner, base <> "/online-booking")
+    {:ok, editor, _} = live(owner, base <> "/settings/online-booking")
     assert sidebar_destinations(editor) == sidebar_destinations(journal)
     assert has_element?(editor, "#publication-settings")
     refute has_element?(editor, "[name='settings[performers]']")
-    refute has_element?(editor, ".booking-tabs a", "Сотрудники")
+    refute has_element?(editor, "#booking-related a", "Сотрудники")
+    assert has_element?(editor, "#booking-related a", "Настройки локации")
     refute has_element?(editor, "iframe")
     editor |> element("#location-preview-trigger") |> render_click()
     assert has_element?(editor, "dialog#publication-live-preview iframe")

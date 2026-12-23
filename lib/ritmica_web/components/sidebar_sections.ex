@@ -183,12 +183,12 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
          else: []
 
     benefits =
-      for {key, label, kind} <- [
-            {:certificates, gettext("Сертификаты"), "certificate"},
-            {:passes, gettext("Абонементы"), "pass"}
+      for {key, label} <- [
+            {:certificates, gettext("Сертификаты")},
+            {:passes, gettext("Абонементы")}
           ],
           Keyword.has_key?(FinanceNavigation.benefit_sections(org), key),
-          do: {key, label, FinanceNavigation.path(org.id, :types, bid, %{"kind" => kind})}
+          do: {key, label, FinanceNavigation.path(org.id, key, bid)}
 
     crm = Keyword.take(GrowthNavigation.crm_sections(org), [:loyalty, :bonuses])
     promotions ++ benefits ++ growth_links(crm, org.id, bid)
@@ -260,18 +260,10 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
 
   defp sales_channels(org, branch) do
     booking =
-      cond do
-        PublicationNavigation.enabled?(org) ->
-          [{:publication, gettext("Онлайн-запись"), PublicationNavigation.path(org.id, branch)}]
-
-        org.role == :owner ->
-          [
-            {:publication, gettext("Онлайн-запись"),
-             StudioNavigation.availability_path(org.id, branch, %{"via" => "booking"})}
-          ]
-
-        true ->
-          []
+      if PublicationNavigation.enabled?(org) || org.role == :owner do
+        [{:publication, gettext("Онлайн-запись"), PublicationNavigation.path(org.id, branch)}]
+      else
+        []
       end
 
     if org.role == :owner do

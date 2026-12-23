@@ -404,8 +404,15 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert_patch(view, delivery_end)
     assert has_element?(view, "#work-sidebar-nav a[href*='/settings?']", "Настройки")
     {:ok, view, _} = live(conn, audit_end)
-    refute has_element?(view, "#branch-settings-tabs")
-    assert has_element?(view, "header a", "Назад к настройкам")
+    assert has_element?(view, "header h1", "Служебные настройки")
+
+    assert has_element?(
+             view,
+             "#branch-settings-tabs a:only-child[aria-current=page]",
+             "История изменений"
+           )
+
+    refute has_element?(view, "header a", "Назад к настройкам")
     assert has_element?(view, "#audit-action [role=combobox]")
     render_click(element(view, "[id^=operation-audit-] a"))
     audit_detail = assert_patch(view)
@@ -821,7 +828,15 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     assert has_element?(notices, "[id^=wait-delivery-]", "Доставлено")
 
-    render_submit(element(notices, "#notify-form-reminder"), %{
+    refute has_element?(notices, "#notify-form-reminder")
+
+    {:ok, rules_view, _} =
+      notices |> element("header a", "Настройки") |> render_click() |> follow_redirect(conn)
+
+    refute has_element?(rules_view, "#delivery-filter")
+    assert has_element?(rules_view, "#work-sidebar-nav a[aria-current=page]", "Настройки")
+
+    render_submit(element(rules_view, "#notify-form-reminder"), %{
       "event" => "reminder",
       "hours" => "12",
       "email" => "on"
