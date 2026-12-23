@@ -1,8 +1,8 @@
 // Place the library's list in the top layer so a scrolling form or dialog cannot clip it.
-export function positionMenu(trigger, list) {
+export function positionMenu(trigger, list, minWidth = 0) {
   const box = trigger.getBoundingClientRect();
   const gap = 6;
-  const width = Math.min(window.innerWidth - 2 * gap, trigger.closest(".list-sort") ? 240 : box.width);
+  const width = Math.min(window.innerWidth - 2 * gap, trigger.closest(".list-sort") ? 240 : Math.max(minWidth, box.width));
   const left = Math.max(gap, Math.min(box.left, window.innerWidth - gap - width));
   const below = window.innerHeight - box.bottom - 2 * gap;
   const above = box.top - 2 * gap;

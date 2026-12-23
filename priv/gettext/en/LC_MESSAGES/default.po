@@ -8462,3 +8462,15 @@ msgstr "The calendar failed to load. Reload the page to try again."
 
 msgid "Не удалось загрузить оформление"
 msgstr "Some styles could not be loaded"
+
+msgid "Языки"
+msgstr "Languages"
+
+msgid "Добавить русский язык"
+msgstr "Add Russian"
+
+msgid "Добавить английский язык"
+msgstr "Add English"
+
+msgid "При двух языках в шапке появится переключатель. Описания и названия услуг заполняются отдельно."
+msgstr "With two languages, a language switcher appears in the header. Service names and descriptions are entered separately."

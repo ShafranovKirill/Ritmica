@@ -19,7 +19,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
     offer(%{s | service: service}, trainer, s.branch)
 
-    {:ok, _} = Ritmica.Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = Ritmica.Publication.save_draft(s.owner.id, s.org.id, %{"bilingual" => true})
     {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
 
     {output, status} =
@@ -123,9 +123,12 @@ defmodule Ritmica.Browser.PublicBookingTest do
             },
             1
           )
+      else
+        {:ok, _} =
+          Publication.save_draft(s.owner.id, s.org.id, page.id, %{"bilingual" => true}, 1)
       end
 
-      revision = if mode == :master, do: 2, else: 1
+      revision = 2
       {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.id, revision, nil)
 
       {:ok, _} =
@@ -154,6 +157,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
       assert {:ok, draft} = Publication.preview(s.owner.id, s.org.id, page.id)
       assert draft.revision == revision + 1
+      assert draft.content["bilingual"] == (mode == :master)
       assert get_in(draft.content, ["theme", "media", "cover", "id"])
 
       assert {:ok, %{current: current, versions: [published, original]}} =

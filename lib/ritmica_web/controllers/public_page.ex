@@ -114,8 +114,7 @@ defmodule RitmicaWeb.PublicPage do
             <.brand content={@form.content} name={@form.catalog.name} locale={@locale} branches={@branches} media={@media} interactive />
             <div class="booking-utilities">
               <div :if={@form.form_type == "classic"} data-booking-location></div>
-              <nav data-booking-navigation aria-label={copy(@locale, "Записи", "Bookings")} hidden></nav>
-              <div data-booking-language>
+              <div :if={@form.content["bilingual"]} data-booking-language>
                 <RitmicaWeb.SelectField.select id="booking-language" name="language" label={copy(@locale, "Язык", "Language")}
                   value={@locale} options={[{"Русский", "ru"}, {"English", "en"}]} />
               </div>
@@ -467,7 +466,8 @@ defmodule RitmicaWeb.PublicPage do
     if luminance > 0.179, do: "#000", else: "#fff"
   end
 
-  def locale(value, _) when value in ~w(ru en), do: value
+  def locale(value, %{"bilingual" => true}) when value in ~w(ru en), do: value
+  def locale(value, content) when map_size(content) == 0 and value in ~w(ru en), do: value
   def locale(_, %{"locale" => "en"}), do: "en"
   def locale(_, _), do: "ru"
 

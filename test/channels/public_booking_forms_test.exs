@@ -289,6 +289,7 @@ defmodule Ritmica.PublicBookingFormsTest do
       Publication.save_draft(s.operator.id, s.org.id, %{
         "form_type" => nil,
         "locale" => "en",
+        "bilingual" => true,
         "analytics_enabled" => true,
         "origins" => ["https://partner.example"],
         "theme" => %{"description" => "Описание студии"},

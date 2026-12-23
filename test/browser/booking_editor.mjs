@@ -30,6 +30,11 @@ try {
       await page.locator('[name="settings[icon_color]"]:focus').waitFor();
     }
   }
+  const language = frame.locator("[data-booking-language] [role=combobox]");
+  const bilingual = process.argv[2] === "pro";
+  assert.equal(await language.count(), bilingual ? 1 : 0);
+  await page.locator('#booking-languages [role=switch]').click();
+  await language.waitFor({state: bilingual ? "detached" : "visible"});
   await page.locator('[phx-click=device][value=desktop]').click();
   await page.locator('#publication-live-preview iframe').evaluate(el => el.getBoundingClientRect().width);
   await page.locator('[phx-click=device][value=phone]').click();

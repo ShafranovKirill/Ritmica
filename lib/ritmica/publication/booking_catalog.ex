@@ -159,7 +159,8 @@ defmodule Ritmica.Publication.BookingCatalog do
     matches =
       for offer <- ordered,
           params["category_id"] in [nil, "", to_string(category(offer).id)],
-          String.contains?(String.downcase(name(offer.service)), q),
+          String.contains?(String.downcase(name(offer.service)), q) or
+            String.contains?(String.downcase(Map.get(offer.service, :public_name_en) || ""), q),
           do: offer
 
     items =

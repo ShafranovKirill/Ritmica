@@ -47,6 +47,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
       Map.take(content, ~w(branding call sms vk telegram email_login)),
       %{
         "form_type" => content["form_type"],
+        "bilingual" => content["bilingual"] == true,
         "locale" => content["locale"] || "ru",
         "analytics_enabled" => content["analytics_enabled"] == true,
         "metrica_enabled" => content["metrica_enabled"] != false,
@@ -155,7 +156,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
     end)
     |> then(fn values ->
       Enum.reduce(
-        ~w(branding call sms vk telegram email_login groups specific show_services show_team analytics_enabled metrica_enabled),
+        ~w(branding bilingual call sms vk telegram email_login groups specific show_services show_team analytics_enabled metrica_enabled),
         values,
         fn key, acc ->
           Map.put(acc, key, checked?(acc[key]))
@@ -256,6 +257,7 @@ defmodule RitmicaWeb.PublicationLive.BookingDraft do
          Map.merge(methods, %{
            "form_type" => form_type,
            "branch_ids" => form_ids(values["branch_ids"]),
+           "bilingual" => values["bilingual"],
            "locale" => values["locale"],
            "analytics_enabled" => values["analytics_enabled"],
            "metrica_enabled" => values["metrica_enabled"],

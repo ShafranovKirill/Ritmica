@@ -191,6 +191,15 @@
             <SaladUI.Card.card hidden={section != "page"} class="work-card admin-card admin-stack">
               <h2>{gettext("Заголовки разделов")}</h2>
               <.field :for={{key, options} <- Ritmica.Publication.Branding.headings()} :if={key != "performers" || @data.org.mode != :master} type="select" name={"settings[#{key}]"} label={hd(options)} value={@values[key]} options={Enum.map(options,&{&1,&1})} />
+            </SaladUI.Card.card>
+            <SaladUI.Card.card hidden={section != "page"} class="work-card admin-card admin-stack" id="booking-languages">
+              <h2>{gettext("Языки")}</h2>
+              <.field name="settings[locale]" label={gettext("Основной язык")} type="select" value={@values["locale"]} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
+              <.toggle name="settings[bilingual]" checked={@values["bilingual"]}
+                label={if @values["locale"] == "en", do: gettext("Добавить русский язык"), else: gettext("Добавить английский язык")} />
+              <p class="work-hint">{gettext("При двух языках в шапке появится переключатель. Описания и названия услуг заполняются отдельно.")}</p>
+            </SaladUI.Card.card>
+            <SaladUI.Card.card hidden={section != "page"} class="work-card admin-card admin-stack">
               <h2>{gettext("Цвета")}</h2>
               <% {errors, _} = Ritmica.Publication.Branding.review(@values, previous_theme(@data)) %>
               <div :for={{key,label} <- [{"icon_color",gettext("Цвет иконок")},{"button_color",gettext("Цвет кнопок")},{"gradient_color",gettext("Второй цвет")}]} :if={key != "gradient_color" || @values[key] != ""} class="admin-form-grid">
@@ -628,7 +637,6 @@
                   </SaladUI.Button.button>
                 </div>
               </div>
-              <.field name="settings[locale]" label={gettext("Основной язык")} type="select" value={@values["locale"]} options={[{gettext("Русский"), "ru"}, {"English", "en"}]} />
               <.toggle name="settings[analytics_enabled]" label={gettext("Измерять воронку после согласия клиента")} checked={@values["analytics_enabled"]} />
               <.toggle name="settings[metrica_enabled]" label={gettext("Передавать конверсии в Метрику компании после согласия клиента")} checked={@values["metrica_enabled"]} />
               <.toggle
@@ -752,6 +760,7 @@
               role={@live_action}
               catalog={@data.preview}
               controls={true}
+              bilingual={@data.page.content["bilingual"] == true}
               target_links={get_in(IndividualSettings.active(@data.page.content) || %{}, ["links"]) || %{}}
               options={@preview_options}
             />
@@ -853,7 +862,7 @@
                 />
                 <.field :if={placement_targets(@data) != []} name="target" label={gettext("Целевая ссылка")} type="select" value={@placement["target"]} options={[{gettext("Вся форма"), ""} | placement_targets(@data)]} />
                 <.field name="source" label={gettext("Источник ссылки")} type="select" value={@placement["source"]} options={[{gettext("По умолчанию"), ""}, {gettext("Сайт"), "site"}, {gettext("Виджет"), "widget"}, {gettext("Карты"), "maps"}, {gettext("Соцсеть"), "social"}, {gettext("Письмо"), "email"}, {gettext("Реклама"), "ads"}]} />
-                <.field id="placement-language" name="language" label={gettext("Язык ссылки")} type="select" value={@placement["language"]} options={[{gettext("Язык формы"), ""}, {gettext("Русский"), "ru"}, {"English", "en"}]} />
+                <.field :if={@data.published.content["bilingual"]} id="placement-language" name="language" label={gettext("Язык ссылки")} type="select" value={@placement["language"]} options={[{gettext("Язык формы"), ""}, {gettext("Русский"), "ru"}, {"English", "en"}]} />
                 <.field :if={@embed == "modal"} name="trigger" label={gettext("Кнопка")} type="select" value={@placement["trigger"]} options={[{gettext("Плавающая"), "floating"}, {gettext("Своя кнопка сайта"), "custom"}]} />
                 <.field :if={@embed == "modal" && @placement["trigger"] != "custom"} name="corner" label={gettext("Положение кнопки")} type="select" value={@placement["corner"]} options={[{gettext("Справа снизу"), "bottom-right"}, {gettext("Слева снизу"), "bottom-left"}, {gettext("Справа сверху"), "top-right"}, {gettext("Слева сверху"), "top-left"}]} />
                 <.field :if={@embed == "modal"} name="panel" label={gettext("Сторона панели")} type="select" value={@placement["panel"]} options={[{gettext("Справа"), "right"}, {gettext("Слева"), "left"}]} />
@@ -925,6 +934,7 @@
                   role={@live_action}
                   form={@data.published.id}
                   version={@data.published.version}
+                  bilingual={@data.published.content["bilingual"] == true}
                   name={@data.published.name}
                   options={@selection |> Map.merge(Map.take(@placement, ~w(panel language))) |> Map.put("container", @embed)}
                 />

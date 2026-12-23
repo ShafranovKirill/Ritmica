@@ -112,6 +112,7 @@ defmodule RitmicaWeb.BookingAppearance do
   attr(:target_links, :map, default: %{})
   attr(:catalog, :map, default: nil)
   attr(:controls, :boolean, default: false)
+  attr(:bilingual, :boolean, default: false)
   attr(:live, :string, default: nil)
   attr(:editor, :boolean, default: false)
 
@@ -138,7 +139,7 @@ defmodule RitmicaWeb.BookingAppearance do
         "embed" => if(mode != "modal", do: mode),
         "container" => if(mode == "modal", do: "popup"),
         "panel" => if(mode == "modal", do: options["panel"]),
-        "lang" => options["language"],
+        "lang" => if(assigns.bilingual, do: options["language"]),
         "live" => assigns.live,
         "booking" => if(mode == nil, do: "1"),
         "editor" => if(assigns.editor, do: "1"),
@@ -177,7 +178,7 @@ defmodule RitmicaWeb.BookingAppearance do
             <:option value="desktop" selected={@options["viewport"] != "phone"} label={gettext("Компьютер, 1440 × 900")} />
             <:option value="phone" selected={@options["viewport"] == "phone"} label={gettext("Телефон, 390 × 844")} />
           </RitmicaWeb.SelectField.select>
-        <RitmicaWeb.SelectField.select id="booking-appearance-language" name="language" label={gettext("Язык")}>
+        <RitmicaWeb.SelectField.select :if={@bilingual} id="booking-appearance-language" name="language" label={gettext("Язык")}>
             <:option value="" label={gettext("Основной язык формы")} />
             <:option value="ru" selected={@options["language"] == "ru"} label={gettext("Русский")} />
             <:option value="en" selected={@options["language"] == "en"} label="English" />

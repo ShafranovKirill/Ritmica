@@ -48,7 +48,7 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
   dialog.showModal();
 }
 
-export function storefront({data, config, master, phone, staffPhoto, open, navigation, viewWork, fetchPage, loading,
+export function storefront({data, config, master, phone, staffPhoto, open, viewWork, fetchPage, loading,
   t, locale, state, save, book, choose}) {
   const {branch, catalog, performers, works} = data;
   const theme = config.content.theme;
@@ -212,11 +212,10 @@ export function storefront({data, config, master, phone, staffPhoto, open, navig
   } else elements = [info,
     !master && rail("staff", staff, performers.length, performers.map(personCard)),
     serviceRail(), workRail(),
-    node("footer", {class: "store-section"}, [
+    config.content.consents.some(row => row.required) && node("footer", {class: "store-section"}, [
       config.content.consents.filter(row => row.required).map(row => row.url?.startsWith("https://")
         ? node("a", {href: row.url, target: "_blank", rel: "noopener"}, [row.text || t("Условия")])
-        : node("p", {}, [row.text || t("Условия")])),
-      action(t("Мои записи"), () => navigation.querySelector("button").click())
+        : node("p", {}, [row.text || t("Условия")]))
     ])
   ];
   function mount(stage) {

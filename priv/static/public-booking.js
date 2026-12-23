@@ -36,15 +36,24 @@ import {connectParent} from "./public-booking/parent.js";
 
   const languageKey = "ritmica-booking-language:" + config.catalog.slug + ":" + config.form_id;
   const languageURL = new URL(location.href);
-  if (!preview && !languageURL.searchParams.has("lang")) {
+  function restorePreferredLanguage() {
     try {
       const language = localStorage.getItem(languageKey);
       if (["en", "ru"].includes(language) && language !== locale) {
-        languageURL.searchParams.set("lang", language);
-        location.replace(languageURL);
-        return;
+        const url = new URL(location.href);
+        url.searchParams.set("lang", language);
+        location.replace(url);
+        return true;
       }
     } catch { /* The form language still applies. */ }
+    return false;
+  }
+  if (config.content.bilingual && !preview) {
+    // A previous step can have the language that was active before switching.
+    if ((!languageURL.searchParams.has("lang") || window.history.state?.visit) && restorePreferredLanguage()) return;
+    window.addEventListener("pageshow", event => {
+      if (event.persisted && window.history.state?.visit) restorePreferredLanguage();
+    });
   }
 
   document.querySelector("[data-preview-reset]")?.addEventListener("click", () => location.reload());
@@ -75,7 +84,7 @@ import {connectParent} from "./public-booking/parent.js";
   const paymentKey = tokenKey + ":payment";
   const historyKey = tokenKey + ":history-login";
   const historyRequested = !preview && new URLSearchParams(location.search).get("history") === "1";
-  const navigation = document.querySelector("[data-booking-navigation]");
+  const utilities = document.querySelector(".booking-utilities");
   const locationControl = document.querySelector("[data-booking-location]");
   const stage = root.querySelector("[data-booking-stage]");
   const notice = root.querySelector("[data-booking-status]");
@@ -134,6 +143,7 @@ import {connectParent} from "./public-booking/parent.js";
 
 
   const languageControl = document.querySelector("[data-booking-language]");
+  if (languageControl) languageControl.querySelector("[role=combobox]").append(icon("globe"));
   const languageStateKey = languageKey + ":switch";
   let languageState;
   let pendingActions = 0;
@@ -150,10 +160,11 @@ import {connectParent} from "./public-booking/parent.js";
       syncLanguage(locale);
       return;
     }
-    languageURL.searchParams.set("lang", language);
+    const target = new URL(location.href);
+    target.searchParams.set("lang", language);
     try {
       sessionStorage.setItem(languageStateKey, JSON.stringify({
-        visit: visit?.snapshot(), url: languageURL.href, version: config.version, expires: Date.now() + 60_000,
+        visit: visit?.snapshot(), url: target.href, version: config.version, expires: Date.now() + 60_000,
         step: currentStep, starts: optionStart, branch: branch?.id, service: service?.id, performer: performer?.id,
         classicPath, date, weekStart, datePicked, individualTime, individualEdit,
         groupMode, modeChosen, groupPresetUsed, groupDay, branchView, selected,
@@ -169,7 +180,7 @@ import {connectParent} from "./public-booking/parent.js";
     if (!preview) {
       try { localStorage.setItem(languageKey, language); } catch { /* Keep the language in the link. */ }
     }
-    location.replace(languageURL);
+    location.replace(target);
   });
 
   function track(step) {
@@ -200,11 +211,6 @@ import {connectParent} from "./public-booking/parent.js";
       notifyParent("ritmica:booking-confirmed", {form_id: config.form_id, version_id: config.version, result_key});
     });
   }
-
-  if (navigation && !preview) navigation.append(action(t("Мои записи"), () => {
-    historyBack = currentStep === "contact" ? contacts : visit ? visit.restore : next;
-    history();
-  }, {class: "booking-button booking-quiet"}));
 
   function input(key, label, attrs = {}) {
     const {type, ...attributes} = attrs;
@@ -302,10 +308,12 @@ import {connectParent} from "./public-booking/parent.js";
     track({"booking-kind": "booking_kind", branch: "branch", "classic-branch": "branch",
       service: "service", performer: "performer", date: "time", availability: "time",
       "group-schedule": "time", contact: "contacts", login: "login", payment: "payment"}[step]);
-    if (languageControl) {
-      languageControl.closest(".booking-utilities").hidden = ["login", "history-edit", "payment", "success"].includes(step);
-    }
-    if (navigation && !preview) navigation.hidden = ["history", "history-login", "history-edit", "login", "success", "payment"].includes(step);
+    if (languageControl) languageControl.hidden = ["login", "history-edit", "payment", "success"].includes(step);
+    const backButton = previous && action([icon("previous"), t("Назад")], previous, {class: "booking-back"});
+    utilities.querySelector(".booking-back")?.remove();
+    if (backButton && visit) utilities.prepend(backButton);
+    const hasHeaderAction = (visit && backButton) || (languageControl && !languageControl.hidden);
+    utilities.hidden = !hasHeaderAction && (!!visit || !locationControl);
     if (locationControl) {
       locationControl.replaceChildren();
       if (branch) {
@@ -325,7 +333,7 @@ import {connectParent} from "./public-booking/parent.js";
     const selection = !visit && classic && ["service", "performer", "availability", "options"].includes(step)
       ? classicSelection(step) : null;
     stage.replaceChildren(node("section", {class: "booking-stage"}, [
-      previous && action(t("← Назад"), previous, {class: "booking-back"}), heading,
+      !visit && backButton, heading,
       !visit && individualProgress(step),
       selection ? node("div", {class: "booking-flow-grid"}, [
         node("div", {class: "booking-flow-main"}, [elements]), selection
@@ -1604,10 +1612,7 @@ import {connectParent} from "./public-booking/parent.js";
         node("p", {}, [[branch.landmarks, branch.directions].filter(Boolean).join(" · ")]),
       visit && aboutDialog?.querySelector('a[href^="tel:"]')?.cloneNode(true), node("p", {class: "booking-result-number"}, [
       ids.length === 1 ? t("Номер записи: ") + ids[0] : t("Номера записей: ") + ids.join(", ")
-    ]), action(t("Мои записи"), () => {
-      historyBack = newBooking;
-      history();
-    }, {class: "booking-button booking-primary"})]);
+    ]), action(t("Записаться повторно"), newBooking, {class: "booking-button booking-primary"})]);
   }
 
   function newBooking() {
@@ -1883,12 +1888,12 @@ import {connectParent} from "./public-booking/parent.js";
   async function submitBooking(payload, key) {
     setStatus(t("Подтверждаем запись…"));
     stage.inert = true;
-    if (navigation) navigation.inert = true;
+    utilities.inert = true;
     try {
       return await api("/bookings", payload, key);
     } finally {
       stage.inert = false;
-      if (navigation) navigation.inert = false;
+      utilities.inert = false;
       setStatus("");
     }
   }
@@ -2310,12 +2315,13 @@ import {connectParent} from "./public-booking/parent.js";
       if (valid(icon_color)) page.style.setProperty("--visit-icon", icon_color);
       if (valid(button_ink)) {
         const first = valid(button_color) ? button_color : "#292929";
+        page.style.setProperty("--visit-accent", first);
         page.style.setProperty("--booking-button", valid(gradient_color) ?
           "linear-gradient(to right in srgb, " + first + ", " + gradient_color + ")" : first);
         page.style.setProperty("--booking-button-ink", button_ink);
       }
 
-      visit = visitFlow({preview, api, staffPhoto, navigation, branch, config, locale, t, show, loading, stage, status: setStatus,
+      visit = visitFlow({preview, api, staffPhoto, branch, config, locale, t, show, loading, stage, status: setStatus,
         blocked: () => stage.inert || currentStep === "payment",
         clear() {
           selected = [];

@@ -16,7 +16,7 @@ export function bindSelect(field, onSelect) {
     trigger.setAttribute("aria-expanded", String(value));
     if (value) {
       list.showPopover();
-      positionMenu(trigger, list);
+      positionMenu(trigger, list, field.hasAttribute("data-booking-language") ? 168 : 0);
       list.querySelector("input:checked")?.focus({preventScroll:true});
     } else if (list.matches(":popover-open")) {
       list.hidePopover();
@@ -85,6 +85,10 @@ export function action(text, run, attrs = {}) {
 }
 
 const iconPaths = {
+  globe: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-5.5 5.5-5.5 14.5 0 20 5.5-5.5 5.5-14.5 0-20Z",
+  sunrise: "M3 18h18M6 21h12M6 15a6 6 0 0 1 12 0M12 3v3M4 7l2 2m14-2-2 2M2 14h1m18 0h1",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  moon: "M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z",
   person: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
   service: "M5 6h14M5 12h14M5 18h9",
   calendar: "M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",

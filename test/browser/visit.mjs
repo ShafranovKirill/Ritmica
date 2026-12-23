@@ -25,6 +25,22 @@ async function layout() {
   }
 }
 try {
+  if (mode === "pro") {
+    await page.goto(url + "&lang=ru");
+    await button("Записаться · Pilates").click();
+    const days = stage.locator("[data-date]");
+    await days.nth(1).click();
+    const selected = await days.nth(1).getAttribute("data-date");
+    await page.getByRole("combobox", {name: "Язык"}).click();
+    await page.getByRole("option", {name: "English"}).click();
+    await stage.getByRole("heading", {name: "Choose a date and time"}).waitFor();
+    assert.equal(await stage.locator("[data-date][aria-pressed=true]").getAttribute("data-date"), selected);
+    await page.locator(".booking-utilities").getByRole("button", {name: "Back"}).click();
+    await button("Book now · Pilates").waitFor();
+    await page.getByRole("combobox", {name: "Language"}).click();
+    await page.getByRole("option", {name: "Русский"}).click();
+    await button("Записаться · Pilates").waitFor();
+  }
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
     await page.goto(url.split("?")[0]);
     await button("Записаться · Pilates").waitFor();
@@ -85,16 +101,21 @@ try {
     }
     await button("Записаться · Pilates").press("Enter");
     await stage.locator("[data-date]").first().waitFor();
-    assert.equal(await stage.locator("[data-date]").count(), 8);
+    assert.equal(await stage.locator("[data-date]").count(), 7);
+    await page.locator(".booking-utilities").getByRole("button", {name: "Назад"}).waitFor();
+    assert.equal(await page.locator(".booking-brand:visible, [data-booking-location]:visible").count(), 0);
     await layout();
     if (path === "service") {
       const days = stage.locator("[data-date]");
       const first = await days.first().getAttribute("data-date");
       assert.deepEqual(await days.evaluateAll(rows => rows.map(row => row.dataset.date)),
-        Array.from({length: 8}, (_, i) => new Date(Date.parse(first) + i * 86400000).toISOString().slice(0, 10)));
+        Array.from({length: 7}, (_, i) => new Date(Date.parse(first) + i * 86400000).toISOString().slice(0, 10)));
       await button("Следующие даты").click();
       await stage.locator(".visit-days button").first().waitFor();
+      assert.equal(await days.first().getAttribute("data-date"),
+        new Date(Date.parse(first) + 7 * 86400000).toISOString().slice(0, 10));
       await button("Предыдущие даты").click();
+      assert.equal(await days.first().getAttribute("data-date"), first);
       await button("Анна").click();
       assert.equal(await button("Анна").getAttribute("aria-pressed"), "true");
       await button("Любой специалист").click();
@@ -120,6 +141,7 @@ try {
     await button("Найти ближайшее время").click();
     const times = stage.locator(".visit-times button");
     await times.first().waitFor();
+    assert.match(await stage.locator(".visit-date").innerText(), /^Выберите время/);
     await layout();
     assert.equal(await stage.locator("[data-date][aria-pressed=true]").getAttribute("data-date"), day);
     if (path === "service") {
@@ -228,7 +250,7 @@ try {
     await page.goto(url);
     await button("Записаться · Pilates").click();
     await stage.locator("[data-date]").first().waitFor();
-    assert.equal(await stage.locator("[data-date]").last().getAttribute("data-date"), "2027-01-07");
+    assert.equal(await stage.locator("[data-date]").last().getAttribute("data-date"), "2027-01-06");
     await stage.getByText("В этот день нет приёма").waitFor();
     assert.match(await stage.locator(".visit-month").innerText(), /декабрь — январь/i);
   }
@@ -236,11 +258,17 @@ try {
     await page.reload();
     await stage.locator(".store-info").waitFor();
     assert.equal(maps, 0);
-    await button("Мои записи").click();
-    await stage.getByRole("heading", {name: "Мои записи"}).waitFor();
+    assert.equal(await page.getByRole("button", {name: "Мои записи"}).count(), 0);
+    assert.equal(await page.locator("[data-booking-language]").count(), 0);
+    await page.goto(url + "&lang=en");
+    await button("Записаться · Pilates").waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), "ru");
     assert.doesNotMatch((await Promise.all(responses)).join(""), /Secret-street|Hidden-door|55\.12345|37\.12345/);
   }
-  if (mode === "pro") { await catalogPaths(); await crowdedStore(); }
+  if (mode === "pro") {
+    await catalogPaths();
+    await crowdedStore();
+  }
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(await page.locator("body").innerText().then(text => text.slice(-400)));

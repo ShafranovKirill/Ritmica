@@ -1,12 +1,12 @@
 import {storefront, conditions, viewer} from "./storefront.js";
-import {node, action, choice} from "./dom.js";
+import {node, action, choice, icon} from "./dom.js";
 import {formatting} from "./format.js";
 import {entity} from "./selection.js";
 
 const terms = row => ["price_minor", "price_ceiling_minor", "currency", "duration_minutes", "prepayment_required"]
   .map(key => row[key] ?? null).join("|");
 
-export function visitFlow({preview, api, staffPhoto, navigation, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
+export function visitFlow({preview, api, staffPhoto, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
   const {today, addDays, dateLabel, clock, price} = formatting(locale);
   const zone = branch.time_zone;
   const first = today(zone);
@@ -103,6 +103,16 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
     ], back);
   }
 
+  function localizedCatalog(data) {
+    if (locale === "en") {
+      for (const item of [data.service, ...(data.catalog?.items || [])]) {
+        const name = item && service(item.id)?.public_name_en;
+        if (name) item.name = name;
+      }
+    }
+    return data;
+  }
+
   async function list(params) {
     show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")), state.view && back);
     const controller = request = new AbortController();
@@ -118,7 +128,7 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
         outdated();
         throw new Error("version");
       }
-      return data;
+      return localizedCatalog(data);
     };
     try {
       const data = await read(0);
@@ -157,7 +167,7 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
         }
       }
       const store = storefront({data, viewWork, config, master: master && people[0], phone, staffPhoto,
-        open, navigation, t, locale, state, save, loading, fetchPage: async offset => (await read(offset)).catalog,
+        open, t, locale, state, save, loading, fetchPage: async offset => (await read(offset)).catalog,
         book: (item, staff) => open("book", item, staff), choose: id => push({view: "catalog", pinned: id})});
       // show() cancels the previous screen. Keep the controller for paging and photos.
       request = null;
@@ -210,7 +220,7 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
     show("loading", t("Выберите дату и время"), loading("calendar", t("Загружаем расписание…")), back);
     const controller = request = new AbortController();
     try {
-      const result = await api("/catalog?" + params, null, null, controller.signal);
+      const result = localizedCatalog(await api("/catalog?" + params, null, null, controller.signal));
       if (controller.signal.aborted) return;
       if (result.version !== config.version) return outdated();
       if (result.destination === "unavailable") return unavailable();
@@ -252,9 +262,10 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
       "data-staff": item.id, "aria-pressed": String(state.filter === item.id)
     });
     const output = node("div", {class: "visit-results", "aria-live": "polite"});
-    const index = Math.floor((Date.parse(state.date) - Date.parse(first)) / 86400000 / 8);
-    const from = addDays(first, index * 8);
-    const until = addDays(from, 7);
+    const week = 7;
+    const elapsed = (Date.parse(state.date) - Date.parse(first)) / 86400000;
+    const from = addDays(first, Math.floor(elapsed / week) * week);
+    const until = addDays(from, week - 1);
     const limit = state.limit || horizon;
     const pick = date => {
       Object.assign(state, {date, start: null, option: null});
@@ -267,7 +278,7 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
       if (input.value && input.validity.valid && !closed.has(dayKey(input.value))) pick(input.value);
       else input.value = state.date;
     };
-    const days = Array.from({length: 8}, (_, i) => {
+    const days = Array.from({length: week}, (_, i) => {
       const day = addDays(from, i);
       return action([label(day, "weekday"), node("strong", {}, [Number(day.slice(-2))])], () => pick(day), {
         "data-date": day, "aria-label": dateLabel(day, true), "aria-pressed": String(day === state.date),
@@ -279,21 +290,31 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
         item.performer.id === state.filter));
     const descriptions = new Set(selected.map(item => [item.duration_minutes + t(" мин"),
       item.price_minor != null && price(item)].filter(Boolean).join(" · ")));
-    show("availability", page.service.name, [
-      descriptions.size === 1 && node("p", {class: "booking-muted"}, [[...descriptions][0]]),
-      filters ? node("div", {class: "booking-actions"}, [
+    const specialist = !filters && person(state.filter);
+    show("availability", t("Выберите дату и время"), [
+      node("div", {class: "visit-summary"}, [
+        specialist?.photo_available ? staffPhoto(specialist.id, "visit-avatar") :
+          page.service.gallery?.[0] && node("img", {src: page.service.gallery[0].data, alt: ""}),
+        node("div", {}, [
+          node("strong", {}, [page.service.name]),
+          specialist && node("div", {}, [specialist.name]),
+          descriptions.size === 1 && node("div", {class: "booking-muted"}, [[...descriptions][0]])
+        ])
+      ]),
+      filters && node("div", {class: "booking-actions"}, [
         page.service.any_allowed && filter({id: "any", name: t(any[labels.performers] || "Любой специалист")}), staff.map(filter)
-      ]) : node("strong", {}, [person(state.filter)?.name]),
+      ]),
       state.pinned && !master && !fixed.performer_id && !fixed.service_id &&
         action(t(labels.performers || "Изменить специалиста"), changeStaff, {class: "booking-button booking-quiet"}),
       !state.filter ? node("p", {}, [t(labels.performers || "Выберите специалиста")]) : [
         node("div", {class: "visit-month"}, [
-          action("←", () => pick(addDays(from, -8)), {disabled: from <= first, "aria-label": t("Предыдущие даты")}),
-          node("strong", {}, [[...new Set([label(from, "month"), label(until, "month")])].join(" — ")]),
-          action("→", () => pick(addDays(from, 8)), {disabled: until >= limit, "aria-label": t("Следующие даты")})
+          node("label", {class: "visit-picker"}, [icon("calendar"),
+            node("strong", {}, [[...new Set([label(from, "month"), label(until, "month")])].join(" — ")]), input]),
+          action(icon("previous"), () => pick(addDays(from, -week)), {disabled: from <= first, "aria-label": t("Предыдущие даты")}),
+          action(icon("next"), () => pick(addDays(from, week)), {disabled: until >= limit, "aria-label": t("Следующие даты")})
         ]),
-        node("label", {class: "booking-field"}, [input]),
         node("div", {class: "visit-days"}, days),
+        node("div", {class: "visit-date", "aria-live": "polite"}, [t("Выберите время"), " · ", dateLabel(state.date)]),
         zone !== Intl.DateTimeFormat().resolvedOptions().timeZone && node("p", {class: "booking-muted"}, [t("Время локации") + " · " + zone]),
         output
       ]
@@ -301,7 +322,6 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
     const active = days.find(button => button.dataset.date === state.date);
     if (focus === "staff") stage.querySelector("[data-staff][aria-pressed=true]")?.focus();
     if (focus === "day") active?.focus({preventScroll: true});
-    if (active?.parentElement) active.parentElement.scrollLeft = active.offsetLeft - 8;
     if (!state.filter) return;
     if (data) results(data);
     else load();
@@ -341,7 +361,6 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
           }
           if (search && result.date) {
             state.date = result.date;
-            status(t("Ближайшее время") + " · " + dateLabel(state.date, true));
             return calendar("day", result);
           }
           return results(result, search);
@@ -402,7 +421,8 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
       if (!starts.length) {
         output.append(node("p", {}, [exhausted ? t("Свободного времени больше нет. Измените выбор.") :
           result.closed ? t("В этот день нет приёма") : t("На эту дату свободного времени нет")]));
-        if (!exhausted) output.append(action(t("Найти ближайшее время"), () => load(true)));
+        if (!exhausted) output.append(action(t("Найти ближайшее время"), () => load(true),
+          {class: "booking-button booking-primary"}));
         else if (phone) output.append(phone.cloneNode(true));
         return;
       }
@@ -413,7 +433,8 @@ export function visitFlow({preview, api, staffPhoto, navigation, branch, offers,
         if (!groups.has(key)) {
           const grid = node("div", {class: "visit-times"});
           groups.set(key, grid);
-          output.append(node("h3", {}, [t(key)]), grid);
+          const symbol = key === "Утро" ? "sunrise" : key === "День" ? "sun" : "moon";
+          output.append(node("h3", {}, [icon(symbol), t(key)]), grid);
         }
         const amount = row.price_from_minor != null ? t("от ") + String(row.price_from_minor / 100).replace(".", locale === "ru" ? "," : ".")
           : row.choice_required && row.currency ? price(row.options[0]) : null;

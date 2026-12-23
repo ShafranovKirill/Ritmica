@@ -64,9 +64,10 @@ defmodule Ritmica.Publication.Draft do
 
     if Map.keys(content) --
          (Map.keys(@defaults) ++
-            ~w(form_type branch_ids individual conditional metrica_enabled address_visible)) ==
+            ~w(form_type branch_ids individual conditional metrica_enabled address_visible bilingual)) ==
          [] and
          Map.get(content, "address_visible", true) in [true, false] and
+         Map.get(content, "bilingual", false) in [true, false] and
          content["locale"] in ~w(ru en) and content["metrica_enabled"] in [nil, true, false] and
          ConditionalPaths.valid?(content["conditional"]) and
          IndividualScenario.valid?(content["individual"]) and valid_origins and
