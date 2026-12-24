@@ -714,23 +714,37 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   min-width: 0;
 }
 .store-address-actions { display: flex; flex-direction: column; min-width: 0; }
-.store-address-map { position: relative; min-width: 0; container: address-map / inline-size; }
+.store-address-map {
+  --map-corner-radius: 22px;
+  --map-action-inset: 11px;
+  position: relative;
+  min-width: 0;
+  container: address-map / inline-size;
+}
+.store-address-map > .store-map-snapshot { border-radius: var(--map-corner-radius); }
 .store-address-map:has(> .store-map-snapshot:not([hidden])) > .store-address-actions {
   position: absolute;
   z-index: 1;
-  inset: auto 0 0;
-  padding: 28px 14px 6px;
-  border-radius: 0 0 14px 14px;
-  background: linear-gradient(transparent,
-    color-mix(in srgb, var(--booking-surface) 91%, transparent) 28px,
-    color-mix(in srgb, var(--booking-surface) 98%, transparent));
+  inset: auto var(--map-action-inset) var(--map-action-inset);
+  gap: 8px;
   pointer-events: none;
 }
-.store-address-map:has(> .store-map-snapshot:not([hidden])) > .store-address-actions > .store-map-action {
-  color: var(--booking-text);
+.store-page .store-address-map:has(> .store-map-snapshot:not([hidden])) > .store-address-actions > .store-map-action {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #e8e5e3;
+  border-radius: calc(var(--map-corner-radius) - var(--map-action-inset));
+  background: #fff;
+  color: #242128;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
+  text-align: center;
   pointer-events: auto;
 }
-.store-page .store-address-map > .store-address-actions > .store-map-action:hover { color: var(--booking-accent); }
+.store-page .store-address-map:has(> .store-map-snapshot:not([hidden])) > .store-address-actions > .store-map-action:hover {
+  background: #f7f6f5;
+}
 .store-page .store-map-action {
   align-self: start;
   max-width: 100%;
@@ -955,11 +969,9 @@ footer.store-section { display: grid; justify-items: start; gap: 8px; }
   .store-bio { font-size: 1rem; }
   .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: start;
+    align-items: center;
   }
-  .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) > .store-heading {
-    padding-top: clamp(36px, 5vw, 72px);
-  }
+  .store-address-map { align-self: start; }
   .store-address-map .store-map-preview { height: clamp(290px, 23vw, 320px); }
   .store-address-actions { flex-flow: row wrap; gap: 0 28px; }
   .store-address-map:has(> .store-map-snapshot:not([hidden])) > .store-address-actions { flex-direction: column; }

@@ -453,7 +453,9 @@ async function crowdedStore() {
   await directions.press("Enter");
   assert(await directions.evaluate(summary => summary.matches(":focus-visible")));
   await stage.getByText("Вход со двора").waitFor();
-  assert.deepEqual(await title.evaluate(titlePosition), collapsedTitle);
+  const expandedTitle = await title.evaluate(titlePosition);
+  assert.deepEqual(expandedTitle.slice(1), collapsedTitle.slice(1));
+  assert(expandedTitle[0] <= collapsedTitle[0]);
   assert(await directions.evaluate(summary => {
     const content = summary.closest("details").nextElementSibling;
     return content.getBoundingClientRect().top >= summary.getBoundingClientRect().bottom;
@@ -464,7 +466,8 @@ async function crowdedStore() {
   assert.deepEqual(await stage.locator("h3").allTextContents(), ["Secret-street", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
   await openMap.hover();
   assert(await openMap.evaluate(button =>
-    getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)"));
+    getComputedStyle(button).backgroundColor === "rgb(247, 246, 245)"));
+  await page.mouse.move(0, 0);
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
@@ -484,18 +487,25 @@ async function crowdedStore() {
       const pinFraction = width === 1440 ? .4 : .35;
       if (getComputedStyle(photo).objectFit !== "cover" || Math.abs(pin.bottom - image.top - image.height / 2) > 1 ||
           Math.abs(pin.bottom - map.top - map.height * pinFraction) > 1) return false;
-      if (!getComputedStyle(actions).backgroundImage.startsWith("linear-gradient(") ||
-          first.height < 44 || second.height < 44 || first.left <= map.left || second.right > map.right ||
-          first.top < map.top || second.bottom >= map.bottom) return false;
+      if (getComputedStyle(actions).backgroundImage !== "none" || getComputedStyle(preview).borderTopLeftRadius !== "22px") return false;
+      for (const control of [open, yandex]) {
+        const style = getComputedStyle(control);
+        if (style.backgroundColor !== "rgb(255, 255, 255)" || style.borderTopWidth !== "1px" ||
+            style.borderTopLeftRadius !== "11px" || style.boxShadow === "none") return false;
+      }
+      if (first.height < 44 || second.height < 44 || Math.abs(first.width - second.width) > 1 ||
+          Math.abs(first.left - map.left - 11) > 1 || Math.abs(map.right - second.right - 11) > 1 ||
+          first.top < map.top || Math.abs(map.bottom - second.bottom - 11) > 1) return false;
       if (title.bottom > directions.top || directions.left !== title.left) return false;
       if (width < 768) {
         return directions.bottom <= map.top && map.width === bounds.width && map.height >= 270 && map.height <= 300 &&
-          first.bottom <= second.top && first.left === second.left;
+          Math.abs(second.top - first.bottom - 8) < 1 && first.left === second.left;
       }
       if (directions.right > map.left || Math.abs(map.right - bounds.right) > 1 || map.width < bounds.width * .55) return false;
+      if (Math.abs(title.top + directions.bottom - map.top - map.bottom) > 1) return false;
       return width === 1440
-        ? map.height >= 310 && map.height <= 330 && first.top === second.top && Math.abs(second.left - first.right - 28) < 1
-        : first.bottom <= second.top && first.left === second.left;
+        ? map.height >= 310 && map.height <= 330 && first.top === second.top && Math.abs(second.left - first.right - 8) < 1
+        : Math.abs(second.top - first.bottom - 8) < 1 && first.left === second.left;
     }, width), "address layout at " + width);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await stage.locator(".store-cover img").evaluate(cover =>
