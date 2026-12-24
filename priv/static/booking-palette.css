@@ -5,7 +5,7 @@
   --booking-text: #18202a;
   --booking-muted: #505d6b;
   --booking-signature: #707070;
-  --booking-signature-hover: #b5192d;
+  --booking-signature-hover: var(--booking-default);
   --booking-border: #d7dce3;
   --booking-control-border: #818d9c;
   --booking-default: #48010c;
@@ -32,7 +32,6 @@
   --booking-text: #f5f6f8;
   --booking-muted: #c4ccd6;
   --booking-signature: #c4ccd6;
-  --booking-signature-hover: #f45b6b;
   --booking-border: #454f5e;
   --booking-control-border: #8290a1;
   --booking-focus: #a8c8ff;

@@ -215,6 +215,7 @@ defmodule RitmicaWeb.PublicPage do
       accent_style(accent),
       color_style("button", hex_color(theme["button_color"]) || accent),
       color_style("selection", hex_color(theme["selection_color"]) || accent),
+      hex_color(theme["icon_color"]) && "--booking-signature-hover:#{theme["icon_color"]}",
       hex_color(theme["background_color"]) &&
         "--booking-background:#{theme["background_color"]}"
     ]

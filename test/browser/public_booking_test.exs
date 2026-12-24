@@ -53,7 +53,12 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
     offer(%{s | service: service}, trainer, s.branch)
 
-    {:ok, _} = Ritmica.Publication.save_draft(s.owner.id, s.org.id, %{"bilingual" => true})
+    {:ok, _} =
+      Ritmica.Publication.save_draft(s.owner.id, s.org.id, %{
+        "bilingual" => true,
+        "theme" => %{"icon_color" => "#315564"}
+      })
+
     {:ok, _} = Ritmica.TestFixtures.publish_site(s.operator, s.owner, s.org)
 
     {output, status} =
