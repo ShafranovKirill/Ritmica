@@ -417,10 +417,12 @@ async function crowdedStore() {
   await stage.locator(".store-cover img").waitFor();
   const mapPreview = button("Карта расположения");
   const address = stage.getByRole("region", {name: "Адрес", exact: true});
+  const openMap = address.getByRole("button", {name: "Открыть карту", exact: true});
   await mapPreview.locator("img").evaluate(img => img.decode());
   assert.equal(await mapPreview.locator(".store-geo-pin").count(), 1);
   assert.equal(await address.getByRole("button", {name: "Скопировать адрес"}).count(), 0);
-  assert.equal(await stage.locator(".store-address > .store-map-snapshot .store-map-credits").count(), 0);
+  assert.equal(await address.locator(".store-address-map .store-map-credits").count(), 0);
+  assert.equal(await mapPreview.locator("button, a").count(), 0);
   assert.equal(await stage.locator("iframe").count(), 0);
   await mapPreview.press("Enter");
   const dialog = stage.getByRole("dialog", {name: "Место приёма"});
@@ -433,6 +435,10 @@ async function crowdedStore() {
   await checkMapCredits(dialog, ".store-map-credits", mapSources.slice(1));
   await dialog.getByRole("button", {name: "Закрыть"}).click();
   await mapPreview.and(stage.locator(":focus")).waitFor();
+  await openMap.click();
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await openMap.and(stage.locator(":focus")).waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
   await page.setViewportSize({width: 1440, height: 844});
@@ -456,8 +462,8 @@ async function crowdedStore() {
   await stage.getByText("Вход со двора").waitFor({state: "hidden"});
   await stage.getByText("Запись недоступна").waitFor();
   assert.deepEqual(await stage.locator("h3").allTextContents(), ["Secret-street", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
-  await address.getByRole("button", {name: "Открыть карту", exact: true}).hover();
-  assert(await address.getByRole("button", {name: "Открыть карту", exact: true}).evaluate(button =>
+  await openMap.hover();
+  assert(await openMap.evaluate(button =>
     getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)"));
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
@@ -468,20 +474,28 @@ async function crowdedStore() {
       const directions = section.querySelector("summary").getBoundingClientRect();
       const preview = section.querySelector(".store-map-preview");
       const map = preview.getBoundingClientRect();
-      const [open, yandex] = section.querySelector(".store-address-actions").children;
+      const photo = preview.querySelector("img");
+      const image = photo.getBoundingClientRect();
+      const pin = preview.querySelector(".store-geo-pin").getBoundingClientRect();
+      const actions = section.querySelector(".store-address-actions");
+      const [open, yandex] = actions.children;
       const first = open.getBoundingClientRect();
       const second = yandex.getBoundingClientRect();
-      const style = getComputedStyle(section);
-      if (style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.borderTopWidth !== "0px" || style.paddingLeft !== "0px") return false;
-      if (map.left !== bounds.left || map.width !== bounds.width || getComputedStyle(preview.querySelector("img")).objectFit !== "cover") return false;
-      if (first.height < 44 || second.height < 44 || first.left !== map.left || map.bottom > first.top) return false;
+      const pinFraction = width === 1440 ? .4 : .35;
+      if (getComputedStyle(photo).objectFit !== "cover" || Math.abs(pin.bottom - image.top - image.height / 2) > 1 ||
+          Math.abs(pin.bottom - map.top - map.height * pinFraction) > 1) return false;
+      if (!getComputedStyle(actions).backgroundImage.startsWith("linear-gradient(") ||
+          first.height < 44 || second.height < 44 || first.left <= map.left || second.right > map.right ||
+          first.top < map.top || second.bottom >= map.bottom) return false;
+      if (title.bottom > directions.top || directions.left !== title.left) return false;
       if (width < 768) {
-        return title.bottom <= directions.top && directions.bottom <= map.top && first.bottom <= second.top &&
-          directions.left === title.left && first.left === second.left;
+        return directions.bottom <= map.top && map.width === bounds.width && map.height >= 270 && map.height <= 300 &&
+          first.bottom <= second.top && first.left === second.left;
       }
-      return directions.right === map.right && Math.abs(title.top + title.bottom - directions.top - directions.bottom) < 1 &&
-        directions.bottom <= map.top && map.height >= 210 && map.height <= 240 &&
-        first.top === second.top && Math.abs(second.left - first.right - 28) < 1;
+      if (directions.right > map.left || Math.abs(map.right - bounds.right) > 1 || map.width < bounds.width * .55) return false;
+      return width === 1440
+        ? map.height >= 310 && map.height <= 330 && first.top === second.top && Math.abs(second.left - first.right - 28) < 1
+        : first.bottom <= second.top && first.left === second.left;
     }, width), "address layout at " + width);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await stage.locator(".store-cover img").evaluate(cover =>
@@ -532,12 +546,17 @@ async function crowdedStore() {
     const track = document.querySelector(".store-services");
     return Math.abs(track.scrollLeft - track.firstChild.offsetWidth - 16) < 2;
   });
+  await mapPreview.focus();
+  await mapPreview.locator("img").dispatchEvent("error");
+  await mapPreview.waitFor({state: "hidden"});
+  await openMap.and(stage.locator(":focus")).waitFor();
+  assert.equal(await address.locator(".store-address-actions").evaluate(actions => getComputedStyle(actions).position), "static");
   showLocationExtras = false;
   await page.goto(url + "&wide=1");
   await title.waitFor();
   assert.equal(await directions.count(), 0);
   assert.equal(await mapPreview.count(), 0);
-  await address.getByRole("button", {name: "Открыть карту", exact: true}).waitFor();
+  await openMap.waitFor();
 }
 
 async function catalogPaths() {

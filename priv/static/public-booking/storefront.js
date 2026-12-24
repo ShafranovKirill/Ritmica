@@ -54,16 +54,16 @@ function locationCard(branch, yandex, t) {
     : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, mapAction, [
       icon("map"), t(openMap ? "Открыть внешнюю карту" : "Открыть карту")
     ]);
+  const preview = snapshot ? mapSnapshot(snapshot, t, open) : null;
   const map = confirmed && locationMap({point, address: branch.address, snapshot, t,
     externalMap: externalMap && externalMap.cloneNode(true)});
-  const preview = snapshot ? mapSnapshot(snapshot, t, open) : null;
+  const actions = (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap]);
   const element = node("section", {class: "store-section store-address", "aria-label": t("Адрес")}, [
     node("div", {class: "store-heading"}, [
       node("h3", {}, [branch.address]),
       route
     ]),
-    preview && preview.element,
-    (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap])
+    (preview || actions) && node("div", {class: "store-address-map"}, [preview?.element, actions])
   ]);
   return {element, mount: signal => {
     preview && preview.mount(signal, () => openMap.focus());
