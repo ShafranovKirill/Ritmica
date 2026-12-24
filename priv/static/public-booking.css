@@ -822,7 +822,6 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   object-fit: cover;
 }
 .store-page .store-map-preview:focus-visible { outline-offset: 3px; }
-button.store-map-preview:hover img { filter: brightness(.94); }
 .store-geo-pin {
   display: block;
   width: 34px;
