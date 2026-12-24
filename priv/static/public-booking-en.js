@@ -60,7 +60,6 @@ window.ritmicaBookingEnglish = {
   "Открыть в Яндекс Картах": "Open in Yandex Maps",
   "Карта расположения": "Location map",
   "Место приёма": "Location",
-  "Источники карты": "Map attribution",
   "Загружаем карту…": "Loading map…",
   "Приблизить карту": "Zoom in",
   "Отдалить карту": "Zoom out",

@@ -13,6 +13,11 @@ let legacyMaps = 0;
 let mapRequests = 0;
 let mapResponse;
 const responses = [];
+const mapSources = [
+  ["OpenFreeMap", "https://openfreemap.org"],
+  ["© OpenMapTiles", "https://www.openmaptiles.org/"],
+  ["© OpenStreetMap", "https://www.openstreetmap.org/copyright"]
+];
 await page.route(/https:\/\/(www|tile)\.openstreetmap\.org\//, route => { legacyMaps++; return route.abort(); });
 await page.route("https://tiles.openfreemap.org/styles/bright", async route => {
   mapRequests++;
@@ -21,7 +26,7 @@ await page.route("https://tiles.openfreemap.org/styles/bright", async route => {
     version: 8,
     sources: {fixture: {
       type: "geojson", data: {type: "FeatureCollection", features: []},
-      attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
+      attribution: mapSources.map(([name, href]) => '<a href="' + href + '">' + name + '</a>').join(" · ")
     }},
     layers: [
       {id: "ground", type: "background", paint: {"background-color": "#f0e9df"}},
@@ -40,6 +45,26 @@ async function layout() {
     await page.setViewportSize({width, height: 844});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow " + width);
   }
+}
+async function checkMapCredits(dialog, selector, sources) {
+  const credits = dialog.locator(selector);
+  const viewport = page.viewportSize();
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width, height: 844});
+    for (const [name, href] of sources) {
+      const link = credits.getByRole("link", {name, exact: true});
+      await link.waitFor();
+      assert.equal(await link.getAttribute("href"), href);
+    }
+    assert.equal(await credits.locator(":is(summary, button):visible").count(), 0);
+    assert(await credits.evaluate(strip => {
+      const {right, bottom} = strip.getBoundingClientRect();
+      const map = strip.closest(".store-map").getBoundingClientRect();
+      return Math.abs(map.right - right - 6) < 1 && Math.abs(map.bottom - bottom - 6) < 1 &&
+        parseFloat(getComputedStyle(strip).fontSize) <= 10;
+    }));
+  }
+  await page.setViewportSize(viewport);
 }
 try {
   if (mode === "pro") {
@@ -128,10 +153,9 @@ try {
       await dialog.getByRole("button", {name: "Закрыть"}).and(dialog.locator(":focus")).waitFor();
       assert.equal(await dialog.getByText("Secret-street").count(), 1);
       await dialog.getByRole("link", {name: "Открыть в Яндекс Картах"}).waitFor();
-      const mapCredit = dialog.getByRole("link", {name: "© OpenStreetMap", exact: true});
-      if (!await mapCredit.isVisible()) await dialog.locator(".maplibregl-ctrl-attrib summary").press("Enter");
-      await mapCredit.waitFor();
+      await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
       await dialog.getByRole("button", {name: "Приблизить карту"}).press("Enter");
+      await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
       assert.equal(await dialog.locator(".store-geo-pin.maplibregl-marker").count(), 1);
       await page.keyboard.press("Escape");
       await button("Открыть карту").and(stage.locator(":focus")).waitFor();
@@ -392,10 +416,7 @@ async function crowdedStore() {
   mapResponse = null;
   await dialog.locator(".store-map-snapshot img").waitFor();
   assert.equal(legacyMaps, 0);
-  const attribution = dialog.getByRole("button", {name: "Источники карты", exact: true});
-  await dialog.locator(".store-map-credit-toggle[aria-expanded=false]").waitFor({timeout: 7500});
-  await attribution.press("Enter");
-  await dialog.getByRole("link", {name: "© OpenStreetMap", exact: true}).waitFor();
+  await checkMapCredits(dialog, ".store-map-credits", mapSources.slice(1));
   await dialog.getByRole("button", {name: "Закрыть"}).click();
   await mapPreview.and(stage.locator(":focus")).waitFor();
   await button("Развернуть").click();
