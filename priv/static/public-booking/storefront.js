@@ -5,6 +5,106 @@ import {showPoint} from "./map.js";
 const quiet = {class: "booking-button booking-quiet"};
 const image = src => node("img", {src, alt: "", loading: "lazy", decoding: "async"});
 const muted = text => text && node("span", {class: "booking-muted"}, [text]);
+const externalLink = (href, attrs, children) =>
+  node("a", {href, target: "_blank", rel: "noopener noreferrer", ...attrs}, children);
+
+function clipboard(value, t) {
+  const status = node("span", {role: "status"});
+  let timeout;
+  return {status, copy: async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      status.textContent = t("Скопировано");
+    } catch { status.textContent = t("Не удалось скопировать"); }
+    clearTimeout(timeout);
+    timeout = setTimeout(() => { status.textContent = ""; }, 2500);
+  }};
+}
+
+function phoneContact(phone, t) {
+  const {status, copy} = clipboard(phone.textContent, t);
+  const number = phone.textContent.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, "+7 $1 $2-$3-$4");
+  const dial = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const label = t(dial ? "Позвонить" : "Скопировать номер") + " " + number;
+  const attrs = {...quiet, "aria-label": label, title: label};
+  const content = [icon("phone"), node("span", {}, [number])];
+  const control = dial ? node("a", {href: phone.href, ...attrs}, content) : action(content, copy, attrs);
+  return node("div", {class: "store-contact store-copy-action"}, [control, status]);
+}
+
+function mapDialog(trigger, point, t) {
+  const title = node("h2", {id: "store-map-title"}, [t("Место приёма")]);
+  const close = action(icon("close"), () => dialog.close(), {
+    ...quiet, autofocus: true, "aria-label": t("Закрыть")
+  });
+  const map = node("div", {class: "store-map"});
+  const dialog = node("dialog", {class: "booking-dialog store-map-dialog", "aria-labelledby": title.id}, [
+    node("div", {class: "booking-dialog-heading"}, [title, close]), map
+  ]);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    trigger.focus({preventScroll: true});
+  });
+  trigger.closest(".booking-stage").append(dialog);
+  dialog.showModal();
+  if (!showPoint(map, point, false, t)) map.append(t("Карта недоступна"));
+}
+
+function locationCard(branch, yandex, t) {
+  if (!branch.address) return null;
+  const {status, copy} = clipboard(branch.address, t);
+  const directions = [branch.landmarks, branch.directions].filter(Boolean);
+  const route = directions.length > 0 &&
+    document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
+  if (route) {
+    route.querySelector("[data-contact-title]").textContent = t("Как пройти");
+    route.querySelector("[data-contact-methods]").replaceChildren(...directions.map(muted));
+  }
+
+  const point = branch.map_point;
+  const open = event => mapDialog(event.currentTarget, point, t);
+  const openMap = point?.confirmed && action([icon("pin"), t("Открыть карту")], open, {
+    class: "booking-button store-address-map", "aria-haspopup": "dialog"
+  });
+  const externalMap = yandex?.startsWith("https://")
+    ? externalLink(yandex, quiet, [t("Открыть в Яндекс Картах"), icon("next")])
+    : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, quiet, [
+      t(openMap ? "Открыть внешнюю карту" : "Открыть карту"), icon("next")
+    ]);
+  let preview;
+  if (point?.confirmed && /^\/(?![/\\])/.test(branch.map_preview_url || "")) {
+    const snapshot = image(branch.map_preview_url);
+    const mapButton = action([snapshot, node("span", {class: "store-map-marker", "aria-hidden": "true"}, [icon("pin")])],
+      open, {class: "booking-button store-map-preview", "aria-label": t("Карта расположения"), "aria-haspopup": "dialog"});
+    preview = node("figure", {class: "store-map-figure"}, [
+      mapButton,
+      node("figcaption", {}, [
+        externalLink("https://openfreemap.org/", {}, ["OpenFreeMap"]), " · ",
+        externalLink("https://www.openmaptiles.org/", {}, ["© OpenMapTiles"]), " · ",
+        externalLink("https://www.openstreetmap.org/copyright", {}, ["© OpenStreetMap"])
+      ])
+    ]);
+    snapshot.addEventListener("error", () => {
+      if (mapButton === document.activeElement) openMap.focus();
+      preview.hidden = true;
+    }, {once: true});
+  }
+  const caption = t("Адрес");
+  return node("section", {class: "store-address", "aria-label": caption}, [
+    node("div", {class: "store-address-body"}, [
+      node("h3", {}, [caption]),
+      node("div", {class: "store-address-line"}, [
+        node("p", {}, [branch.address]),
+        node("div", {class: "store-copy-action"}, [
+          action(icon("copy"), copy, {...quiet, "aria-label": t("Скопировать адрес"), title: t("Скопировать адрес")}), status
+        ])
+      ]),
+      route,
+      (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap])
+    ]),
+    preview
+  ]);
+}
 
 // Only extract text from editor documents. No arbitrary markup or links in card buttons.
 function plain(value) {
@@ -70,14 +170,14 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   const mounts = [];
   const refresh = new Map();
   const cover = document.querySelector(".booking-studio .booking-photo-cover img") || document.querySelector(".booking-photo-band img");
-  const background = cover && !cover.hidden && cover.cloneNode();
-  if (background) background.style.cssText = cover.closest("picture").style.cssText;
+  const background = cover && !cover.hidden && cover.closest("picture").cloneNode(true);
+  if (background) {
+    background.className = "store-cover";
+    background.querySelector("img").addEventListener("error", () => background.remove(), {once: true});
+  }
   if (data.card?.phone?.startsWith("tel:")) {
     phone = {href: data.card.phone, textContent: data.card.phone.slice(4)};
   }
-  const logo = data.card?.logo ? image(data.card.logo) : document.querySelector(".booking-brand .booking-logo");
-  const portrait = master?.photo_available ? staffPhoto(master.id, "store-portrait") :
-    logo && !logo.hidden && logo.cloneNode();
   const description = plain(data.master_description || branch.description || theme.description);
   const bio = node("div", {class: "store-bio"}, [description]);
   const expand = action(t("Развернуть"), () => {
@@ -85,69 +185,19 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     expand.setAttribute("aria-expanded", String(open));
     expand.textContent = t(open ? "Свернуть" : "Развернуть");
   }, {...quiet, hidden: true, "aria-expanded": "false"});
-  const copy = (value, label) => {
-    const result = node("span", {role: "status"});
-    let timeout;
-    return node("span", {class: "store-copy-action"}, [action(icon("copy"), async () => {
-      try {
-        await navigator.clipboard.writeText(value);
-        result.textContent = t("Скопировано");
-      } catch { result.textContent = t("Не удалось скопировать"); }
-      clearTimeout(timeout);
-      timeout = setTimeout(() => { result.textContent = ""; }, 2500);
-    }, {...quiet, "aria-label": t(label), title: t(label)}), result]);
-  };
-  const map = node("div", {class: "store-map", hidden: true});
-  const toggle = action(t("На карте"), () => {
-    map.hidden = !map.hidden;
-    toggle.setAttribute("aria-expanded", String(!map.hidden));
-    toggle.textContent = t(map.hidden ? "На карте" : "Скрыть карту");
-    if (map.hidden) {
-      map.replaceChildren();
-      toggle.focus();
-    } else {
-      if (!showPoint(map, branch.map_point)) map.append(t("Карта недоступна"));
-      map.append(action(t("Закрыть"), () => toggle.click(), quiet));
-    }
-  }, {...quiet, "aria-expanded": "false"});
-  const directions = [branch.landmarks, branch.directions].filter(Boolean);
-  const route = branch.address && directions.length > 0 &&
-    document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
-  if (route) {
-    route.querySelector("[data-contact-title]").textContent = t("Как пройти");
-    route.querySelector("[data-contact-methods]").replaceChildren(...directions.map(muted));
-  }
-  const address = branch.address && node("div", {class: "store-address"}, [
-    node("div", {class: "store-contact"}, [
-      icon("pin"), node("span", {}, [branch.address]), copy(branch.address, "Скопировать адрес")
-    ]),
-    branch.map_point?.confirmed && toggle,
-    branch.map_url?.startsWith("https://") && node("a", {class: "booking-button booking-quiet",
-      href: branch.map_url, target: "_blank", rel: "noopener noreferrer"}, [t("Открыть карту"), icon("next")]),
-    map, route
-  ]);
-  if (address) address.onkeydown = event => {
-    if (!map.hidden && event.key === "Escape") toggle.click();
-  };
   const links = data.card?.links || {};
-  const socials = [["instagram", "Instagram"], ["vk", "VK"], ["telegram", "Telegram"], ["yandex", t("Яндекс Карты")]]
+  const socials = [["instagram", "Instagram"], ["vk", "VK"], ["telegram", "Telegram"]]
     .filter(([key]) => links[key]?.startsWith("https://"))
-    .map(([key, label]) => node("a", {class: "booking-button booking-quiet", href: links[key],
-      target: "_blank", rel: "noopener noreferrer", "aria-label": label, title: label}, [icon(key)]));
+    .map(([key, label]) => externalLink(links[key], {...quiet, "aria-label": label, title: label}, [icon(key)]));
   const info = node("div", {class: "store-info store-hero"}, [
     background,
     node("div", {class: "store-copy"}, [
-      node("div", {class: "store-identity"}, [portrait, node("div", {}, [master && muted(master.specialization)])]),
-      description && [bio, expand]
-    ]),
-    (phone || address || socials.length > 0) && node("div", {class: "store-contacts"}, [
-      phone && node("div", {class: "store-contact"}, [
-        node("a", {class: "booking-button booking-quiet", href: phone.href, "aria-label": t("Позвонить") + " " + phone.textContent},
-          [icon("phone"), phone.textContent.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/, "+7 $1 $2-$3-$4")]),
-        copy(phone.textContent, "Скопировать номер")
-      ]),
-      address,
-      socials.length > 0 && node("div", {class: "store-socials"}, socials)
+      node("div", {class: "store-identity"}, [master && muted(master.specialization)]),
+      description && [bio, expand],
+      (phone || socials.length > 0) && node("div", {class: "store-contacts"}, [
+        phone && phoneContact(phone, t),
+        socials.length > 0 && node("div", {class: "store-socials"}, socials)
+      ])
     ])
   ]);
 
@@ -249,7 +299,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
           node("div", {class: "store-heading"}, [node("h3", {}, [staff + " " + performers.length])]),
           node("div", {class: "store-staff detail-staff"}, performers.map(personCard))
         ])];
-  } else elements = [info,
+  } else elements = [info, locationCard(branch, links.yandex, t),
     !master && rail("staff", staff, performers.length, performers.map(personCard)),
     serviceRail(), workRail(),
     config.content.consents.some(row => row.required) && node("footer", {class: "store-section"}, [
@@ -262,7 +312,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     const heading = stage.querySelector("h2");
     // Moving the heading drops focus. Preserve show()'s decision for editor previews.
     const refocus = document.activeElement === heading;
-    stage.querySelector(".store-identity div, .store-detail .store-copy")?.prepend(heading);
+    stage.querySelector(".store-identity, .store-detail .store-copy")?.prepend(heading);
     if (refocus) heading.focus({preventScroll: true});
     const observer = new ResizeObserver(entries => {
       if (!heading.isConnected) return observer.disconnect();

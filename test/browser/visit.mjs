@@ -4,7 +4,7 @@ import {chromium} from "playwright-core";
 const [, , mode, day] = process.argv;
 const browser = await chromium.launch({channel: "chrome"});
 const url = "http://localhost:4000/public/visit-" + mode + "/f/visit?booking=1";
-const page = await browser.newPage({hasTouch: true, timezoneId: "America/New_York"});
+const page = await browser.newPage({timezoneId: "America/New_York"});
 page.setDefaultTimeout(3000);
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
@@ -43,12 +43,12 @@ try {
   }
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
     await page.goto(url.split("?")[0]);
-    await stage.locator(".store-info > img").evaluate(img => img.decode());
+    await stage.locator(".store-cover img").evaluate(img => img.decode());
     await button("Записаться · Pilates").waitFor();
     await layout();
     const socials = stage.locator(".store-hero .store-socials a");
     assert.deepEqual(await socials.evaluateAll(links => links.map(a => a.getAttribute("aria-label"))),
-      mode === "pro" ? ["Instagram", "VK", "Telegram", "Яндекс Карты"] : ["Instagram", "Telegram"]);
+      mode === "pro" ? ["Instagram", "VK", "Telegram"] : ["Instagram", "Telegram"]);
     assert.equal(await socials.first().getAttribute("href"), "https://www.instagram.com/studio/");
     await socials.first().focus();
     await page.keyboard.press("Tab");
@@ -57,16 +57,29 @@ try {
       const svg = a.querySelector("svg");
       return a.target === "_blank" && svg.getBBox().width > 0 && getComputedStyle(svg).fill === getComputedStyle(svg).color;
     })));
-    if (mode === "pro") assert.equal(await stage.locator('.store-hero a[href^="tel:"]').getAttribute("href"), "tel:+79991234567");
+    if (mode === "pro") {
+      await button("Скопировать номер +7 999 123-45-67").waitFor();
+      const yandex = stage.getByRole("link", {name: "Открыть в Яндекс Картах"});
+      assert.equal(await yandex.getAttribute("href"), "https://yandex.ru/maps/org/studio/123/");
+    }
     if (path === "master") {
       assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
-      assert.equal(await stage.locator('a[href^="tel:"]').getAttribute("href"), "tel:+79990000123");
-      await stage.locator('a[href^="tel:"]').evaluate(link => link.addEventListener("click", e => e.preventDefault()));
-      await stage.locator('a[href^="tel:"]').click();
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-      await button("Скопировать номер").click();
+      await button("Скопировать номер +7 999 000-01-23").click();
       await stage.getByText("Скопировано").waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "+79990000123");
+      const mobile = await browser.newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+      try {
+        await mobile.goto(url.split("?")[0]);
+        const dial = mobile.locator(".store-hero").getByRole("link", {name: "Позвонить +7 999 000-01-23"});
+        assert.equal(await dial.getAttribute("href"), "tel:+79990000123");
+        await dial.evaluate(link => link.addEventListener("click", event => {
+          link.dataset.cancelsDial = String(event.defaultPrevented);
+          event.preventDefault();
+        }));
+        await dial.tap();
+        assert.equal(await dial.getAttribute("data-cancels-dial"), "false");
+      } finally { await mobile.close(); }
       await stage.locator(".store-works button").first().press("Enter");
       await stage.locator("dialog[open]").getByRole("button", {name: "Записаться"}).waitFor();
       await stage.locator("dialog[open]").waitFor();
@@ -85,12 +98,15 @@ try {
       assert.equal(maps, 0);
       assert.equal(await stage.locator(".store-works").count(), 0);
       const requested = page.waitForRequest("**/export/embed.html*");
-      await button("На карте").press("Enter");
-      await stage.locator("iframe").waitFor();
+      await button("Открыть карту").press("Enter");
+      const dialog = stage.getByRole("dialog", {name: "Место приёма"});
+      await dialog.locator("iframe").waitFor();
+      await dialog.getByRole("button", {name: "Закрыть"}).and(dialog.locator(":focus")).waitFor();
       await requested;
       assert.equal(maps, 1);
       await page.keyboard.press("Escape");
-      await stage.locator(".store-address button:focus").waitFor();
+      await stage.locator(".store-map-dialog iframe").waitFor({state: "detached"});
+      await button("Открыть карту").and(stage.locator(":focus")).waitFor();
       for (const key of ["staff", "services"]) {
         await stage.locator(".store-" + key + " .store-details").first().press("Enter");
         await stage.locator(".store-detail").waitFor();
@@ -305,6 +321,7 @@ async function crowdedStore() {
       ({...item, id: i + 1, name: i ? "Карточка " + i : "Оченьдлинноеназвание".repeat(4)}));
     data.branch.description = "Описание ".repeat(120);
     data.branch.directions = "Вход со двора";
+    data.branch.map_preview_url = img;
     data.performers = repeat(data.performers[0], 4);
     data.performers[0].public_description = data.branch.description;
     data.performers[1].bookable = false;
@@ -325,7 +342,16 @@ async function crowdedStore() {
       '<div class="booking-studio"><picture class="booking-photo booking-photo-cover"><img src="' + img + '"></picture>')});
   });
   await page.goto(url + "&wide=1");
-  await stage.locator(".store-info > img").waitFor();
+  await stage.locator(".store-cover img").waitFor();
+  const mapPreview = button("Карта расположения");
+  await mapPreview.locator("img").evaluate(img => img.decode());
+  assert.equal(await stage.locator("iframe").count(), 0);
+  const previewRequested = page.waitForRequest("**/export/embed.html*");
+  await mapPreview.press("Enter");
+  await previewRequested;
+  await stage.getByRole("dialog", {name: "Место приёма"}).getByRole("button", {name: "Закрыть"}).click();
+  await stage.locator(".store-map-dialog iframe").waitFor({state: "detached"});
+  await mapPreview.and(stage.locator(":focus")).waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
   const directions = stage.locator(".store-address summary");
@@ -334,13 +360,13 @@ async function crowdedStore() {
   await directions.press("Space");
   await stage.getByText("Вход со двора").waitFor({state: "hidden"});
   await stage.getByText("Запись недоступна").waitFor();
-  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Тренеры 4", "Занятия 19", "Примеры работ 7"]);
+  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Адрес", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert(await stage.locator(".store-hero > img").evaluate(cover =>
-      cover.offsetWidth === cover.parentElement.clientWidth && getComputedStyle(cover).objectFit === "cover"));
+    assert(await stage.locator(".store-cover img").evaluate(cover =>
+      cover.offsetWidth === cover.closest(".store-hero").clientWidth && getComputedStyle(cover).objectFit === "cover"));
     assert(await stage.locator(".store-work img").evaluateAll(images => images.every(image =>
       image.offsetWidth > 0 && image.offsetWidth === image.offsetHeight && getComputedStyle(image).objectFit === "cover")));
     assert(await stage.locator(".store-heading [data-all]").evaluateAll(links =>

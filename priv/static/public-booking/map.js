@@ -1,5 +1,5 @@
 // Call only on explicit request. A hidden or unconfirmed address never loads a frame.
-export function showPoint(container, point, preview = false) {
+export function showPoint(container, point, preview = false, t = label => label) {
   container.replaceChildren();
   if (!point || (!preview && point.confirmed !== true)) return false;
   const {lat, lon} = point;
@@ -7,7 +7,7 @@ export function showPoint(container, point, preview = false) {
   const marker = [lat, lon].join(",");
   const bbox = [lon - .005, lat - .003, lon + .005, lat + .003].join(",");
   const frame = document.createElement("iframe");
-  frame.title = "Место приёма";
+  frame.title = t("Место приёма");
   frame.width = "100%";
   frame.height = "260";
   frame.referrerPolicy = "origin";
@@ -21,6 +21,6 @@ export function showPoint(container, point, preview = false) {
     return a;
   };
   container.append(frame, link("© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
-    " · ", link("Открыть карту", "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lon + "#map=17/" + lat + "/" + lon));
+    " · ", link(t("Открыть карту"), "https://www.openstreetmap.org/?mlat=" + lat + "&mlon=" + lon + "#map=17/" + lat + "/" + lon));
   return true;
 }

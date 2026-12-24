@@ -109,8 +109,8 @@ try {
   await openPreview();
   for (const device of ["desktop", "phone"]) {
     await page.locator(`[phx-click=device][value=${device}]`).click();
-    await stage.locator(".store-info > img").waitFor();
-    await stage.locator(".store-identity img").waitFor();
+    await stage.locator(".store-cover img").waitFor();
+    assert.equal(await stage.locator(".store-hero img").count(), 1);
     assert.equal(await stage.locator(".store-services .booking-primary").first().evaluate(el =>
       getComputedStyle(el).backgroundColor), "rgb(72, 1, 12)");
     if (bilingual) {
@@ -134,12 +134,12 @@ try {
   await page.locator('button[form="publication-settings"]').click();
   await page.getByText("Настройки сохранены.", {exact:true}).first().waitFor();
   await openPreview();
-  await stage.locator(".store-info > img").evaluate(img => img.decode());
+  await stage.locator(".store-cover img").evaluate(img => img.decode());
   await closePreview();
   await page.getByRole("button", {name:"Убрать",exact:true}).click();
   await page.locator("#publication-settings[data-dirty]").waitFor();
   await openPreview();
-  await stage.locator(".store-info > img").waitFor({state:"detached"});
+  await stage.locator(".store-cover img").waitFor({state:"detached"});
   await button("Записаться · Pilates").waitFor();
   assert.deepEqual(errors, []);
 } catch (e) {
