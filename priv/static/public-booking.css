@@ -703,8 +703,9 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .store-contact [role=status]:not(:empty) { right: auto; left: 0; }
 .store-address {
   --address-copy-inset: 8px;
+  --address-map-gap: 24px;
   display: grid;
-  gap: 16px 24px;
+  gap: 16px var(--address-map-gap);
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--booking-border);
@@ -766,7 +767,7 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 }
 .store-page .store-map-action:is(:enabled, a):hover { background: transparent; color: var(--booking-text); }
 .store-page .store-map-action:focus-visible { outline-width: 2px; outline-offset: 3px; }
-.store-map-action .booking-icon, .store-address [data-contact-title] .booking-icon { width: 16px; height: 16px; }
+.store-map-action .booking-icon { width: 16px; height: 16px; }
 .store-yandex-symbol {
   display: grid;
   flex: none;
@@ -778,22 +779,47 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 }
 .store-map-action .store-yandex-symbol .booking-icon { width: 6px; height: 10px; fill: #fff; stroke: none; }
 .store-address .work-disclosure-trigger {
-  --route-background: color-mix(in srgb, var(--visit-accent, var(--booking-accent)) 9%, var(--booking-surface));
   width: fit-content;
   max-width: 100%;
   min-height: 40px;
-  padding: 6px 12px;
+  padding: 6px 0;
   gap: 8px;
   border-radius: 11px;
-  background: var(--route-background);
-  color: var(--booking-text);
+  background: var(--booking-surface);
+  color: var(--booking-muted);
   font-size: .875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
-.store-address .work-disclosure-trigger:hover { background: color-mix(in srgb, var(--booking-text) 5%, var(--route-background)); }
-.store-address .work-disclosure-trigger svg { color: var(--visit-icon, var(--booking-text)); }
+@media (min-width: 768px) and (hover: hover) {
+  .store-address .work-disclosure-trigger:hover { color: var(--booking-text); }
+  .store-address .work-disclosure-trigger:hover [data-contact-title] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.store-address .work-disclosure-trigger svg { color: currentColor; opacity: .75; }
 .store-address .work-disclosure-content { padding: 12px 0 8px; }
-.store-address [data-contact-title] { display: inline-flex; align-items: center; gap: 6px; }
+@media (width < 768px) {
+  .store-address:has(.work-disclosure) { row-gap: 8px; }
+  .store-address .work-disclosure-trigger { width: 100%; min-height: 44px; }
+  .store-address .work-disclosure-trigger h3 {
+    color: var(--booking-text);
+    font-size: 1.125rem;
+    font-weight: 650;
+    flex: 0 0 auto;
+    max-width: calc(100% - 1rem - 16px);
+  }
+  .store-address .work-disclosure-trigger > p {
+    flex: 1;
+    justify-content: flex-end;
+    container: route-label / inline-size;
+  }
+  /* Leave the label accessible when only the chevron fits. */
+  @container route-label (width < 5.5rem) {
+    .store-address [data-contact-title] { position: absolute; clip-path: inset(50%); }
+  }
+  .store-address .work-disclosure-content { padding-top: 4px; }
+}
 .store-address .booking-actions { max-width: 70ch; margin: 0; font-weight: 400; line-height: 1.55; white-space: pre-line; }
 .store-address .booking-actions .booking-muted { font-size: .9375rem; }
 .store-map-snapshot { position: relative; min-width: 0; border-radius: 14px; }
@@ -996,6 +1022,24 @@ footer.store-section { display: grid; justify-items: start; gap: 8px; }
   .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) min(56%, 400px);
     align-items: center;
+  }
+  .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) > .store-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    padding-top: 16px;
+  }
+  /* Use only the space left by the address. Long text takes priority over the skyline. */
+  .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) > .store-heading:not(:has(details[open]))::after {
+    content: "";
+    flex: 1 1 0;
+    max-height: 72px;
+    margin: auto calc(-1 * (var(--address-copy-inset) + var(--address-map-gap))) -12px calc(-12px - var(--address-copy-inset));
+    border-bottom-left-radius: 21px;
+    background: var(--visit-accent, var(--booking-accent));
+    mask: url("./public-booking/address-skyline.svg") left bottom / 100% 100% no-repeat;
+    pointer-events: none;
   }
   .store-address { --address-copy-inset: 20px; }
   .store-address-map:has(> .store-map-snapshot:not([hidden])) { order: 0; }

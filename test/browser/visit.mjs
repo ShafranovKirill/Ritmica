@@ -423,7 +423,7 @@ async function crowdedStore() {
   const mapPreview = button("Карта расположения");
   const address = stage.getByRole("region", {name: "Адрес", exact: true});
   const openMap = address.getByRole("button", {name: "Открыть карту", exact: true});
-  const directions = address.locator("summary");
+  const directions = address.locator("summary.work-disclosure-trigger");
   await directions.waitFor();
   assert.equal(await address.getByText(landmark).count(), 0);
   await address.getByText("Вход со двора", {exact: true}).waitFor({state: "hidden"});
@@ -468,10 +468,11 @@ async function crowdedStore() {
     return [top + scrollY, left, width];
   };
   const collapsedTitle = await title.evaluate(titlePosition);
-  await directions.locator("[data-contact-title] svg").waitFor();
+  await directions.getByText("Как пройти", {exact: true}).waitFor();
   await directions.press("Enter");
   assert(await directions.evaluate(summary => summary.matches(":focus-visible")));
   await stage.getByText("Вход со двора").waitFor();
+  assert.equal(await title.evaluate(h => getComputedStyle(h.parentElement, "::after").content), "none");
   const expandedTitle = await title.evaluate(titlePosition);
   assert.deepEqual(expandedTitle.slice(1), collapsedTitle.slice(1));
   assert(expandedTitle[0] <= collapsedTitle[0]);
@@ -492,6 +493,7 @@ async function crowdedStore() {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(scale => document.documentElement.style.fontSize = scale + "%", scale);
     await waitForCenteredPin();
+
     assert(await address.evaluate((section, {width, singleRow}) => {
       const bounds = section.getBoundingClientRect();
       const title = section.querySelector("h3").getBoundingClientRect();
@@ -520,14 +522,22 @@ async function crowdedStore() {
           first.top <= map.top || Math.abs(map.bottom - second.bottom - 10) > 1) return false;
       if (singleRow ? first.top !== second.top || Math.abs(second.left - first.right - 8) > 1
         : Math.abs(second.top - first.bottom - 8) > 1 || first.left !== second.left) return false;
-      if (title.bottom > directions.top || directions.left !== title.left ||
+      if ((width >= 768 && title.bottom > directions.top) || directions.left !== title.left ||
           getComputedStyle(trigger).backgroundColor === "rgba(0, 0, 0, 0)") return false;
       if (Math.abs(map.right - bounds.right + 13) > 1 || map.height < 192 || map.height > 200) return false;
+      const skyline = getComputedStyle(section.querySelector(".store-heading"), "::after");
       if (width < 768) {
-        return title.top > map.bottom && Math.abs(map.left - bounds.left - 13) < 1;
+        const label = trigger.querySelector("[data-contact-title]");
+        const arrow = trigger.querySelector("svg").getBoundingClientRect();
+        if (width === 440 && getComputedStyle(label).clipPath !== "none") return false;
+        if (directions.height < 44 || title.top < directions.top || title.bottom > directions.bottom ||
+            title.right > arrow.left || !trigger.contains(section.querySelector("h3"))) return false;
+        return skyline.content === "none" && title.top > map.bottom && Math.abs(map.left - bounds.left - 13) < 1;
       }
       return directions.right < map.left && Math.abs(map.width - Math.min(400, (bounds.width - 26) * .56)) < 1 &&
-        Math.abs(title.top + directions.bottom - map.top - map.bottom) < 1;
+        Math.abs(title.top - map.top - 16) < 1 && skyline.maskImage.includes("address-skyline.svg") &&
+        parseFloat(skyline.height) > 0 && parseFloat(skyline.height) <= 72 &&
+        directions.bottom <= bounds.bottom - parseFloat(skyline.height);
     }, {width, singleRow}), "address layout at " + width + "px and " + scale + "% text");
     if (width === 1440 || width === 440) {
       await directions.press("Tab");
@@ -618,6 +628,21 @@ async function crowdedStore() {
       await waitForCenteredPin();
     }
   }
+  await page.setViewportSize({width: 320, height: 844});
+  const longAddress = "Лесная улица, дом 8/12, корпус 2, помещение 103";
+  locationDetails = {address: longAddress, directions: "Вход справа", map_preview_url: img};
+  await page.goto(url + "&wide=1");
+  const longTitle = directions.getByText(longAddress, {exact: true});
+  await longTitle.waitFor();
+  assert(await directions.evaluate(trigger => {
+    const label = trigger.querySelector("[data-contact-title]");
+    return getComputedStyle(label).clipPath !== "none" && trigger.scrollWidth <= trigger.clientWidth;
+  }));
+  await longTitle.click();
+  await address.getByText("Вход справа").waitFor();
+  await directions.press("Space");
+  await address.getByText("Вход справа").waitFor({state: "hidden"});
+  await page.setViewportSize({width: 390, height: 844});
   locationDetails = {landmarks: " ", directions: "Только маршрут", map_preview_url: null};
   await page.goto(url + "&wide=1");
   await title.waitFor();

@@ -69,6 +69,11 @@ defmodule RitmicaDemo.Fixtures do
   alias Ritmica.Workplace.Credential
 
   @sorella_group_price 130_000
+  @centre_address "Лесная улица, 8/12"
+  @centre_map_url "https://yandex.ru/maps/?text=" <>
+                    URI.encode_www_form("Москва, " <> @centre_address)
+  @legacy_map_url "https://yandex.ru/maps/?text=" <>
+                    URI.encode_www_form("Москва, Лесная улица, 12")
   @sorella_booking_slug "online-booking"
   @sorella_booking_key "local-demo-online-booking"
   @sorella_portrait_crop %{"x" => 0, "y" => 0, "width" => 1, "height" => 0.8, "rotation" => 0}
@@ -206,10 +211,9 @@ defmodule RitmicaDemo.Fixtures do
         missing_fields(branch, %{
           instagram_url: "https://www.instagram.com/instagram/",
           vk_url: "https://vk.com/team",
-          telegram_url: "https://t.me/telegram",
-          yandex_url:
-            "https://yandex.ru/maps/?text=" <> URI.encode_www_form("Москва, Лесная улица, 12")
+          telegram_url: "https://t.me/telegram"
         })
+        |> Map.merge(centre_map(branch))
 
       if links != %{} do
         {:ok, _} = Organizations.update_branch(owner, org, branch_id, links)
@@ -272,6 +276,35 @@ defmodule RitmicaDemo.Fixtures do
       _ -> nil
     end
   end
+
+  # Only migrate the original demo address. Keep user-selected points and links.
+  defp centre_map(%{address: address, map_point: nil, map_url: url, yandex_url: yandex})
+       when address in ["Лесная улица, 12", "Москва, Лесная улица, 12", @centre_address] and
+              url in [nil, "", @legacy_map_url, @centre_map_url] and
+              yandex in [nil, "", @legacy_map_url, @centre_map_url] do
+    %{
+      address: @centre_address,
+      map_url: @centre_map_url,
+      yandex_url: @centre_map_url,
+      map_point: %{
+        "address" => @centre_address,
+        "confirmed" => true,
+        "source" => "dadata",
+        "lat" => 55.777862,
+        "lon" => 37.58819
+      },
+      map_preview: photo("centre-map")
+    }
+  end
+
+  defp centre_map(%{
+         address: @centre_address,
+         map_point: %{"lat" => 55.777862, "lon" => 37.58819},
+         has_map_preview: false
+       }),
+       do: %{map_preview: photo("centre-map")}
+
+  defp centre_map(_), do: %{}
 
   defp create_sorella_booking_page(owner, operator, org, branch) do
     {:ok, page} =

@@ -35,11 +35,12 @@ function phoneContact(phone, t) {
 
 function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
+  const address = node("h3", {}, [branch.address]);
   const directions = branch.directions?.trim() || branch.landmarks?.trim();
   const route = directions &&
     document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
   if (route) {
-    route.querySelector("[data-contact-title]").replaceChildren(icon("route"), t("Как пройти"));
+    route.querySelector("[data-contact-title]").textContent = t("Как пройти");
     route.querySelector("[data-contact-methods]").replaceChildren(muted(directions));
   }
 
@@ -66,12 +67,23 @@ function locationCard(branch, yandex, t) {
   const actions = (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap]);
   const element = node("section", {class: "store-section store-address", "aria-label": t("Адрес")}, [
     node("div", {class: "store-heading"}, [
-      node("h3", {}, [branch.address]),
+      address,
       route
     ]),
     (preview || actions) && node("div", {class: "store-address-map"}, [preview?.element, actions])
   ]);
   return {element, mount: (signal, observe) => {
+    if (route) {
+      // Keep a single address and disclosure, including when the viewport changes.
+      const mobile = matchMedia("(width < 768px)");
+      const trigger = route.querySelector("summary");
+      const placeAddress = () => {
+        if (mobile.matches) trigger.prepend(address);
+        else route.before(address);
+      };
+      mobile.addEventListener("change", placeAddress, {signal});
+      placeAddress();
+    }
     if (preview) {
       preview.mount(signal, () => openMap.focus());
       const {element: snapshot} = preview;
