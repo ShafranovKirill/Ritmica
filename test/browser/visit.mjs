@@ -158,6 +158,11 @@ try {
       await yandex.waitFor();
       assert.equal(await yandex.locator("svg path").first().evaluate(path => getComputedStyle(path).fill),
         "rgb(255, 68, 51)");
+      await yandex.hover();
+      assert(await yandex.evaluate(link => {
+        const style = getComputedStyle(link);
+        return style.backgroundColor === "rgba(0, 0, 0, 0)" && style.borderTopWidth === "0px";
+      }));
       await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
       await dialog.getByRole("button", {name: "Приблизить карту"}).press("Enter");
       await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
@@ -376,6 +381,7 @@ try {
 
 async function crowdedStore() {
   const img = "/work-assets/brand/ritmica-icon.svg";
+  let showLocationExtras = true;
   await page.route("**/catalog?view=catalog*", async route => {
     const response = await route.fetch();
     const json = await response.json();
@@ -383,8 +389,9 @@ async function crowdedStore() {
     const repeat = (item, count) => Array.from({length: count}, (_, i) =>
       ({...item, id: i + 1, name: i ? "Карточка " + i : "Оченьдлинноеназвание".repeat(4)}));
     data.branch.description = "Описание ".repeat(120);
-    data.branch.directions = "Вход со двора";
-    data.branch.map_preview_url = img;
+    data.branch.directions = showLocationExtras ? "Вход со двора" : null;
+    data.branch.map_preview_url = showLocationExtras ? img : null;
+    if (!showLocationExtras) data.branch.landmarks = null;
     data.performers = repeat(data.performers[0], 4);
     data.performers[0].public_description = data.branch.description;
     data.performers[1].bookable = false;
@@ -428,33 +435,53 @@ async function crowdedStore() {
   await mapPreview.and(stage.locator(":focus")).waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
-  const directions = stage.locator(".store-address summary");
+  await page.setViewportSize({width: 1440, height: 844});
+  const directions = address.locator("summary");
+  const title = address.getByRole("heading", {name: "Secret-street", exact: true});
+  const titlePosition = el => {
+    const {top, left, width} = el.getBoundingClientRect();
+    return [top + scrollY, left, width];
+  };
+  const collapsedTitle = await title.evaluate(titlePosition);
   await directions.locator("[data-contact-title] svg").waitFor();
   await directions.press("Enter");
   assert(await directions.evaluate(summary => summary.matches(":focus-visible")));
   await stage.getByText("Вход со двора").waitFor();
+  assert.deepEqual(await title.evaluate(titlePosition), collapsedTitle);
+  assert(await directions.evaluate(summary => {
+    const content = summary.closest("details").nextElementSibling;
+    return content.getBoundingClientRect().top >= summary.getBoundingClientRect().bottom;
+  }));
   await directions.press("Space");
   await stage.getByText("Вход со двора").waitFor({state: "hidden"});
   await stage.getByText("Запись недоступна").waitFor();
-  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Адрес", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
+  assert.deepEqual(await stage.locator("h3").allTextContents(), ["Secret-street", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
+  await address.getByRole("button", {name: "Открыть карту", exact: true}).hover();
+  assert(await address.getByRole("button", {name: "Открыть карту", exact: true}).evaluate(button =>
+    getComputedStyle(button).backgroundColor === "rgba(0, 0, 0, 0)"));
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
     assert(await address.evaluate((section, width) => {
-      const body = section.querySelector(".store-address-body").getBoundingClientRect();
-      const map = section.querySelector(".store-map-snapshot").getBoundingClientRect();
+      const bounds = section.getBoundingClientRect();
+      const title = section.querySelector("h3").getBoundingClientRect();
+      const directions = section.querySelector("summary").getBoundingClientRect();
+      const preview = section.querySelector(".store-map-preview");
+      const map = preview.getBoundingClientRect();
       const [open, yandex] = section.querySelector(".store-address-actions").children;
       const first = open.getBoundingClientRect();
       const second = yandex.getBoundingClientRect();
-      if (first.height < 44 || second.height < 44) return false;
+      const style = getComputedStyle(section);
+      if (style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.borderTopWidth !== "0px" || style.paddingLeft !== "0px") return false;
+      if (map.left !== bounds.left || map.width !== bounds.width || getComputedStyle(preview.querySelector("img")).objectFit !== "cover") return false;
+      if (first.height < 44 || second.height < 44 || first.left !== map.left || map.bottom > first.top) return false;
       if (width < 768) {
-        return body.bottom <= map.top && map.bottom <= first.top && first.bottom <= second.top &&
-          first.width === body.width && second.width === body.width;
+        return title.bottom <= directions.top && directions.bottom <= map.top && first.bottom <= second.top &&
+          directions.left === title.left && first.left === second.left;
       }
-      if (body.right > map.left || Math.abs(body.top + second.bottom - map.top - map.bottom) > 2) return false;
-      return width === 1440
-        ? first.top === second.top && first.right <= second.left && second.right <= map.left
-        : first.bottom <= second.top && first.width === body.width && second.width === body.width;
+      return directions.right === map.right && Math.abs(title.top + title.bottom - directions.top - directions.bottom) < 1 &&
+        directions.bottom <= map.top && map.height >= 210 && map.height <= 240 &&
+        first.top === second.top && Math.abs(second.left - first.right - 28) < 1;
     }, width), "address layout at " + width);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await stage.locator(".store-cover img").evaluate(cover =>
@@ -505,6 +532,12 @@ async function crowdedStore() {
     const track = document.querySelector(".store-services");
     return Math.abs(track.scrollLeft - track.firstChild.offsetWidth - 16) < 2;
   });
+  showLocationExtras = false;
+  await page.goto(url + "&wide=1");
+  await title.waitFor();
+  assert.equal(await directions.count(), 0);
+  assert.equal(await mapPreview.count(), 0);
+  await address.getByRole("button", {name: "Открыть карту", exact: true}).waitFor();
 }
 
 async function catalogPaths() {

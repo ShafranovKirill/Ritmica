@@ -703,43 +703,41 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .store-contact [role=status]:not(:empty) { right: auto; left: 0; }
 .store-address {
   display: grid;
-  gap: 12px clamp(12px, 2.4vw, 28px);
-  align-items: start;
-  padding: clamp(12px, 2.25vw, 24px);
-  margin-top: 16px;
   min-width: 0;
-  border: 1px solid var(--booking-border);
-  border-radius: 20px;
-  background: var(--booking-surface);
   overflow-wrap: anywhere;
 }
-.store-address-body { min-width: 0; }
-.store-address .store-address-body > h3 {
+.store-address .store-heading {
+  display: grid;
+  gap: 0;
   margin: 0;
+  min-width: 0;
+}
+.store-address-actions { display: flex; flex-direction: column; min-width: 0; }
+.store-page .store-map-action {
+  align-self: start;
+  max-width: 100%;
+  padding-inline: 0;
   color: var(--booking-muted);
   font-size: .875rem;
-  line-height: 1.35;
+  font-weight: 500;
+  text-align: start;
+}
+.store-page .store-map-action:is(:enabled, a):hover { background: transparent; color: var(--booking-text); }
+.store-page .store-map-action:focus-visible { outline-width: 2px; outline-offset: 3px; }
+.store-map-action .booking-icon, .store-address [data-contact-title] .booking-icon { width: 16px; height: 16px; }
+.store-address .work-disclosure-trigger {
+  width: fit-content;
+  min-height: 44px;
+  padding: 0;
+  gap: 6px;
+  color: var(--booking-muted);
+  font-size: .875rem;
   font-weight: 500;
 }
-.store-address-body > p { margin: 4px 0; font-size: 1.15rem; line-height: 1.3; font-weight: 600; }
-.store-address-actions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.store-map-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  background: var(--booking-field);
-  font-size: .875rem;
-  font-weight: 600;
-  text-align: center;
-}
-.store-map-action:hover { background: var(--booking-soft); }
-.store-map-action .booking-icon, .store-address [data-contact-title] .booking-icon { width: 16px; height: 16px; }
-.store-address .work-disclosure-trigger { width: auto; font-size: .875rem; min-height: 44px; padding: 0; gap: 6px; justify-content: start; }
+.store-address .work-disclosure-trigger:hover { color: var(--booking-text); }
 .store-address [data-contact-title] { display: inline-flex; align-items: center; gap: 6px; }
-.store-address .work-disclosure-item { border: 0; }
-.store-address .booking-actions { display: grid; gap: 4px; margin: 0; font-weight: 400; }
+.store-address .booking-actions { display: grid; gap: 4px; max-width: 70ch; margin: 0; font-weight: 400; line-height: 1.55; }
+.store-address > .store-map-snapshot { margin-top: 8px; }
 .store-map-snapshot { position: relative; min-width: 0; border-radius: 14px; }
 .store-map-preview {
   display: block;
@@ -925,13 +923,17 @@ footer.store-section { display: grid; justify-items: start; gap: 8px; }
   .store-hero { border-radius: 24px; }
   .store-cover img { object-position: var(--wide-x, 50%) var(--wide-y, 50%); }
   .store-bio { font-size: 1rem; }
-  .store-address:has(> .store-map-snapshot:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  .store-address .store-heading:has(.work-disclosure) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: 12px;
+    align-items: center;
   }
-  .store-address-body { align-self: end; }
-  .store-address > .store-map-snapshot { grid-area: 1 / 2 / span 2; align-self: center; }
-  .store-address-actions { flex-flow: row wrap; }
-  .store-address-actions > .store-map-action { flex: 1 1 max-content; }
+  .store-address :is(.work-disclosure, .work-disclosure > div, .work-disclosure-item) { display: contents; }
+  .store-address .work-disclosure-item > details { grid-column: 2; justify-self: end; }
+  .store-address .work-disclosure-item > details + div { grid-column: 1 / -1; }
+  .store-address > .store-map-snapshot > .store-map-preview { height: clamp(210px, 22vw, 240px); aspect-ratio: auto; }
+  .store-address-actions { flex-flow: row wrap; gap: 0 28px; }
+  .store-page .store-map-action, .store-address .work-disclosure-trigger { font-size: .9375rem; }
   .store-section { margin-top: 44px; }
   .store-heading h3 { font-size: 1.5rem; }
   .store-heading [data-all] { font-size: .9375rem; }

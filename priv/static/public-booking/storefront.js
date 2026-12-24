@@ -3,7 +3,7 @@ import {node, action, icon} from "./dom.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
-const mapAction = {class: "booking-button store-map-action"};
+const mapAction = {class: quiet.class + " store-map-action"};
 const image = src => node("img", {src, alt: "", draggable: "false", loading: "lazy", decoding: "async"});
 const muted = text => text && node("span", {class: "booking-muted"}, [text]);
 const externalLink = (href, attrs, children) =>
@@ -57,11 +57,9 @@ function locationCard(branch, yandex, t) {
   const map = confirmed && locationMap({point, address: branch.address, snapshot, t,
     externalMap: externalMap && externalMap.cloneNode(true)});
   const preview = snapshot ? mapSnapshot(snapshot, t, open) : null;
-  const caption = t("Адрес");
-  const element = node("section", {class: "store-address", "aria-label": caption}, [
-    node("div", {class: "store-address-body"}, [
-      node("h3", {}, [caption]),
-      node("p", {}, [branch.address]),
+  const element = node("section", {class: "store-section store-address", "aria-label": t("Адрес")}, [
+    node("div", {class: "store-heading"}, [
+      node("h3", {}, [branch.address]),
       route
     ]),
     preview && preview.element,
