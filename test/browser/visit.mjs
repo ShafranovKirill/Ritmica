@@ -106,6 +106,8 @@ try {
       await button("Скопировать номер +7 999 123-45-67").waitFor();
       const yandex = stage.getByRole("link", {name: "Открыть в Яндекс Картах"});
       assert.equal(await yandex.getAttribute("href"), "https://yandex.ru/maps/org/studio/123/");
+      assert.equal(await yandex.locator("svg path").first().evaluate(path => getComputedStyle(path).fill),
+        "rgb(255, 68, 51)");
     }
     if (path === "master") {
       assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
@@ -152,7 +154,10 @@ try {
       const originalCanvas = await canvas.elementHandle();
       await dialog.getByRole("button", {name: "Закрыть"}).and(dialog.locator(":focus")).waitFor();
       assert.equal(await dialog.getByText("Secret-street").count(), 1);
-      await dialog.getByRole("link", {name: "Открыть в Яндекс Картах"}).waitFor();
+      const yandex = dialog.getByRole("link", {name: "Открыть в Яндекс Картах"});
+      await yandex.waitFor();
+      assert.equal(await yandex.locator("svg path").first().evaluate(path => getComputedStyle(path).fill),
+        "rgb(255, 68, 51)");
       await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
       await dialog.getByRole("button", {name: "Приблизить карту"}).press("Enter");
       await checkMapCredits(dialog, ".maplibregl-ctrl-attrib", mapSources);
@@ -404,8 +409,10 @@ async function crowdedStore() {
   await page.goto(url + "&wide=1");
   await stage.locator(".store-cover img").waitFor();
   const mapPreview = button("Карта расположения");
+  const address = stage.getByRole("region", {name: "Адрес", exact: true});
   await mapPreview.locator("img").evaluate(img => img.decode());
   assert.equal(await mapPreview.locator(".store-geo-pin").count(), 1);
+  assert.equal(await address.getByRole("button", {name: "Скопировать адрес"}).count(), 0);
   assert.equal(await stage.locator(".store-address > .store-map-snapshot .store-map-credits").count(), 0);
   assert.equal(await stage.locator("iframe").count(), 0);
   await mapPreview.press("Enter");
@@ -422,7 +429,9 @@ async function crowdedStore() {
   await button("Развернуть").click();
   await button("Свернуть").click();
   const directions = stage.locator(".store-address summary");
+  await directions.locator("[data-contact-title] svg").waitFor();
   await directions.press("Enter");
+  assert(await directions.evaluate(summary => summary.matches(":focus-visible")));
   await stage.getByText("Вход со двора").waitFor();
   await directions.press("Space");
   await stage.getByText("Вход со двора").waitFor({state: "hidden"});
@@ -431,6 +440,22 @@ async function crowdedStore() {
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.documentElement.style.fontSize = "125%");
+    assert(await address.evaluate((section, width) => {
+      const body = section.querySelector(".store-address-body").getBoundingClientRect();
+      const map = section.querySelector(".store-map-snapshot").getBoundingClientRect();
+      const [open, yandex] = section.querySelector(".store-address-actions").children;
+      const first = open.getBoundingClientRect();
+      const second = yandex.getBoundingClientRect();
+      if (first.height < 44 || second.height < 44) return false;
+      if (width < 768) {
+        return body.bottom <= map.top && map.bottom <= first.top && first.bottom <= second.top &&
+          first.width === body.width && second.width === body.width;
+      }
+      if (body.right > map.left || Math.abs(body.top + second.bottom - map.top - map.bottom) > 2) return false;
+      return width === 1440
+        ? first.top === second.top && first.right <= second.left && second.right <= map.left
+        : first.bottom <= second.top && first.width === body.width && second.width === body.width;
+    }, width), "address layout at " + width);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await stage.locator(".store-cover img").evaluate(cover =>
       cover.offsetWidth === cover.closest(".store-hero").clientWidth && getComputedStyle(cover).objectFit === "cover"));

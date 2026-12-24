@@ -54,7 +54,6 @@ window.ritmicaBookingEnglish = {
   "На карте": "View on map",
   "Скрыть карту": "Hide map",
   "Карта недоступна": "Map unavailable",
-  "Скопировать адрес": "Copy address",
   "Открыть карту": "Open map",
   "Открыть внешнюю карту": "Open external map",
   "Открыть в Яндекс Картах": "Open in Yandex Maps",

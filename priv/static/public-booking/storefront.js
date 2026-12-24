@@ -3,6 +3,7 @@ import {node, action, icon} from "./dom.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
+const mapAction = {class: "booking-button store-map-action"};
 const image = src => node("img", {src, alt: "", draggable: "false", loading: "lazy", decoding: "async"});
 const muted = text => text && node("span", {class: "booking-muted"}, [text]);
 const externalLink = (href, attrs, children) =>
@@ -34,12 +35,11 @@ function phoneContact(phone, t) {
 
 function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
-  const {status, copy} = clipboard(branch.address, t);
   const directions = [branch.landmarks, branch.directions].filter(Boolean);
   const route = directions.length > 0 &&
     document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
   if (route) {
-    route.querySelector("[data-contact-title]").textContent = t("Как пройти");
+    route.querySelector("[data-contact-title]").replaceChildren(icon("route"), t("Как пройти"));
     route.querySelector("[data-contact-methods]").replaceChildren(...directions.map(muted));
   }
 
@@ -47,12 +47,12 @@ function locationCard(branch, yandex, t) {
   const confirmed = confirmedPoint(point);
   const open = event => map.open(event.currentTarget);
   const snapshot = confirmed && /^\/(?![/\\])/.test(branch.map_preview_url || "") ? branch.map_preview_url : null;
-  const openMap = confirmed && action([icon("pin"), t("Открыть карту")], open,
-    {class: "booking-button store-address-map", "aria-haspopup": "dialog"});
+  const openMap = confirmed && action([icon("map"), t("Открыть карту")], open,
+    {...mapAction, "aria-haspopup": "dialog"});
   const externalMap = yandex?.startsWith("https://")
-    ? externalLink(yandex, quiet, [t("Открыть в Яндекс Картах"), icon("next")])
-    : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, quiet, [
-      t(openMap ? "Открыть внешнюю карту" : "Открыть карту"), icon("next")
+    ? externalLink(yandex, mapAction, [icon("yandexMaps"), t("Открыть в Яндекс Картах")])
+    : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, mapAction, [
+      icon("map"), t(openMap ? "Открыть внешнюю карту" : "Открыть карту")
     ]);
   const map = confirmed && locationMap({point, address: branch.address, snapshot, t,
     externalMap: externalMap && externalMap.cloneNode(true)});
@@ -61,16 +61,11 @@ function locationCard(branch, yandex, t) {
   const element = node("section", {class: "store-address", "aria-label": caption}, [
     node("div", {class: "store-address-body"}, [
       node("h3", {}, [caption]),
-      node("div", {class: "store-address-line"}, [
-        node("p", {}, [branch.address]),
-        node("div", {class: "store-copy-action"}, [
-          action(icon("copy"), copy, {...quiet, "aria-label": t("Скопировать адрес"), title: t("Скопировать адрес")}), status
-        ])
-      ]),
-      route,
-      (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap])
+      node("p", {}, [branch.address]),
+      route
     ]),
-    preview && preview.element
+    preview && preview.element,
+    (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap])
   ]);
   return {element, mount: signal => {
     preview && preview.mount(signal, () => openMap.focus());
