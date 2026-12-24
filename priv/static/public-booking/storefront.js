@@ -35,12 +35,14 @@ function phoneContact(phone, t) {
 
 function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
-  const directions = [branch.landmarks, branch.directions].filter(Boolean);
-  const route = directions.length > 0 &&
+  const landmark = branch.landmarks?.trim();
+  const directions = branch.directions?.trim();
+  const normalizeHint = text => text?.replace(/\s+/g, " ").toLowerCase();
+  const route = directions && normalizeHint(directions) !== normalizeHint(landmark) &&
     document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
   if (route) {
     route.querySelector("[data-contact-title]").replaceChildren(icon("route"), t("Как пройти"));
-    route.querySelector("[data-contact-methods]").replaceChildren(...directions.map(muted));
+    route.querySelector("[data-contact-methods]").replaceChildren(muted(directions));
   }
 
   const point = branch.map_point;
@@ -61,12 +63,26 @@ function locationCard(branch, yandex, t) {
   const element = node("section", {class: "store-section store-address", "aria-label": t("Адрес")}, [
     node("div", {class: "store-heading"}, [
       node("h3", {}, [branch.address]),
+      landmark && node("p", {class: "store-address-landmark booking-muted"}, [landmark]),
       route
     ]),
     (preview || actions) && node("div", {class: "store-address-map"}, [preview?.element, actions])
   ]);
-  return {element, mount: signal => {
-    preview && preview.mount(signal, () => openMap.focus());
+  return {element, mount: (signal, observe) => {
+    if (preview) {
+      preview.mount(signal, () => openMap.focus());
+      const {element: snapshot} = preview;
+      const pin = snapshot.querySelector(".store-geo-pin svg");
+      const alignPin = () => {
+        const {height, bottom} = snapshot.getBoundingClientRect();
+        if (!height) return;
+        const actionTop = actions.getBoundingClientRect().top;
+        const lift = (bottom - actionTop - pin.getBoundingClientRect().height) / 2;
+        snapshot.style.setProperty("--map-preview-lift", lift + "px");
+      };
+      for (const target of [snapshot, actions, pin]) observe(target, alignPin);
+      alignPin();
+    }
     map && map.mount(element, signal);
   }};
 }
@@ -289,6 +305,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
         else refresh.get(target)?.();
       }
     });
+    signal.addEventListener("abort", () => observer.disconnect(), {once: true});
     if (bio.isConnected) observer.observe(bio);
     mounts.forEach(start => start(observer));
     for (const img of stage.querySelectorAll("img")) {
@@ -299,7 +316,10 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     stage.querySelector(".booking-stage").addEventListener("dragstart", event => {
       if (event.target instanceof HTMLImageElement) event.preventDefault();
     }, {signal});
-    location?.mount(signal);
+    location?.mount(signal, (target, update) => {
+      refresh.set(target, update);
+      observer.observe(target);
+    });
   }
   return {name, elements, mount};
 }
