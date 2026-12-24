@@ -278,42 +278,89 @@ defmodule Ritmica.Organizations.Directory do
               b.address
             )
         )
-        |> select([_, mp], mp.webp)
+        |> select([_, mp], %{webp: mp.webp, version: type(mp.storage_version, :binary_id)})
 
       case Repo.one(query) do
-        bytes when is_binary(bytes) -> {:ok, {:webp, bytes}}
-        _ -> {:error, :not_found}
+        %{webp: bytes} when is_binary(bytes) ->
+          {:ok, {:webp, bytes}}
+
+        %{version: version} when is_binary(version) ->
+          {:ok, {:stored_webp, {org, branch, version}}}
+
+        _ ->
+          {:error, :not_found}
       end
     end)
   end
 
-  def save_map_preview(%Branch{} = branch, previous, preview) do
+  def save_map_preview(%Branch{} = branch, previous, preview, version) do
     prefix = Ecto.get_meta(branch, :prefix)
     point = preview_point(branch.map_point)
+    row = from(mp in "branch_map_previews", where: mp.branch_id == ^branch.id)
 
     cond do
       point && is_binary(preview) ->
+        old_version = find_preview_version(row, prefix)
+
         Repo.insert_all(
           "branch_map_previews",
-          [%{branch_id: branch.id, point: point, webp: preview}],
+          [
+            %{
+              branch_id: branch.id,
+              point: point,
+              webp: preview,
+              storage_version: dump_version(version)
+            }
+          ],
           prefix: prefix,
           conflict_target: :branch_id,
-          on_conflict: {:replace, [:point, :webp]},
+          on_conflict: {:replace, [:point, :webp, :storage_version]},
           log: false
         )
 
+        {:ok, old_version}
+
       point != preview_point(previous) ->
-        Repo.delete_all(
-          from(mp in "branch_map_previews", where: mp.branch_id == ^branch.id),
-          prefix: prefix
-        )
+        old_version = find_preview_version(row, prefix)
+        Repo.delete_all(row, prefix: prefix)
+        {:ok, old_version}
 
       true ->
-        :ok
+        {:ok, nil}
     end
-
-    :ok
   end
+
+  def pending_map_preview({org, branch, version}) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      query = from(mp in preview_version(org, branch, version), select: %{webp: mp.webp})
+      {:ok, Repo.one(query)}
+    end)
+  end
+
+  def promote_map_preview({org, branch, version}, bytes) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      query =
+        from(mp in preview_version(org, branch, version), where: mp.webp == type(^bytes, :binary))
+
+      {updated, _} = Repo.update_all(query, set: [webp: nil])
+      {:ok, updated}
+    end)
+  end
+
+  defp preview_version(org, branch, version) do
+    from(mp in "branch_map_previews",
+      join: b in Branch,
+      on: b.id == mp.branch_id,
+      where: b.id == ^branch and b.organization_id == ^org,
+      where: mp.storage_version == type(^version, :binary_id)
+    )
+  end
+
+  defp find_preview_version(row, prefix),
+    do: Repo.one(from(mp in row, select: type(mp.storage_version, :binary_id)), prefix: prefix)
+
+  defp dump_version(nil), do: nil
+  defp dump_version(version), do: Ecto.UUID.dump!(version)
 
   defp preview_point(%{"confirmed" => true} = point), do: Map.delete(point, "source")
   defp preview_point(_), do: nil

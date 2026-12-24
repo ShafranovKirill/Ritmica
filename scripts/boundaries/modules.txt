@@ -51,7 +51,7 @@ Catalog Ritmica.Catalog.ServiceChange - save/7
 Catalog Ritmica.Catalog.ServiceRead - -
 Catalog Ritmica.Catalog.ServiceStaff - network_terms/3
 Catalog Ritmica.Catalog.Shared - -
-Catalog Ritmica.Media - decode_map_preview/1,active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,invalidate_legacy/2,original_url/3,original_url/4,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
+Catalog Ritmica.Media - decode_map_preview/1,map_preview_storage_configured?/0,store_map_preview/2,read_map_preview/1,delete_map_preview/1,active_variant/3,active_variant/4,attach_upload/4,client_photo/2,confirm_upload/4,invalidate_legacy/2,original_url/3,original_url/4,queue_legacy/2,recrop/4,retry/4,start_upload/4,status/3,upload_limits/1
 Catalog Ritmica.Media.Asset media_assets -
 Catalog Ritmica.Media.Backfill - -
 Catalog Ritmica.Media.ImageHeader - -
@@ -287,7 +287,7 @@ Core Ritmica.ImageData - valid_data_url?/1,mime/1
 Organizations Ritmica.Organizations.Branch branches -
 Organizations Ritmica.Organizations.BranchTime - before?/2,boundary/3,boundary/4,bounds/2,branch_hours/2,fits?/3,local_date/2,local_times/3,occupied_span/3,utc/1
 Organizations Ritmica.Organizations.Creation - create/4,provision_empty/4
-Organizations Ritmica.Organizations.Directory - public_map_preview/3,save_map_preview/3,booking_company!/1,booking_location/3,set_booking_visibility/3,booking_card/2,public_works/4,scoped_branches/1,lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
+Organizations Ritmica.Organizations.Directory - public_map_preview/3,save_map_preview/4,pending_map_preview/1,promote_map_preview/2,booking_company!/1,booking_location/3,set_booking_visibility/3,booking_card/2,public_works/4,scoped_branches/1,lock_company/1,publication_company/1,set_primary_form/2,allow_public/1,any_branch?/1,block_keys/0,bookable_branches/0,branch!/1,branch/1,branch_directory/0,branch_with_creation_key/2,catalog_branches/1,change_branch/2,company!/1,company_directory/0,default_branch!/2,fingerprint/1,lock_default/1,managed?/1,new_branch/2,normalize_slug/1,public_organization/1,schedule_branch/5,with_schedule_mode/1,schedule_locations/1
 Organizations Ritmica.Organizations.LocationDetails - default_window/2,hours_on/2,map_provider/1,opening_hours/1,valid_interval?/2,window_bounds/2
 Organizations Ritmica.Organizations.Organization organizations -
 Organizations Ritmica.Organizations.Registry - primary_release/1,branch_page/4,branches_for_operator/2,get_for_operator/2,list_for_operator/1,operator_page/3,operator_registry/2
@@ -392,6 +392,7 @@ Setup Inspect.Ritmica.Organizations.OnboardingCard - -
 Setup Inspect.Ritmica.Organizations.OwnerSetup - -
 Setup Ritmica.Organizations - public_map_preview/3,set_booking_english/3,booking_location/3,set_booking_visibility/4,journal_scope?/3,journal_card/4,journal_period/6,publication_company/1,set_primary_form/2,branch_page/4,branches_for_operator/2,create/4,create_branch/3,create_branch_for_operator/3,fingerprint/1,finish_setup/4,finish_wizard/5,get_branch/3,get_branch/4,get_for_operator/2,get_onboarding_card/2,list_branches/2,list_branches/3,list_for_account/1,list_for_operator/1,lock/1,name_changeset/2,onboarding/2,operator_contact_changeset/3,operator_page/3,operator_registry/1,operator_registry/2,owner_details/2,owner_setup/2,preview_blocks/3,provision_empty/4,put_onboarding_card/3,save_owner_setup/4,save_wizard/6,set_blocks/3,set_blocks/4,set_catalog_public/3,set_form_visibility/3,setup_progress/2,start_onboarding/1,toggle_block/4,update_branch/4,update_name/3,update_operator_profile/5,workplace_branches/1,validate_branch/2,block_keys/0,validate_draft/2,provision_owner/3
 Setup Ritmica.Organizations.BranchSetup - -
+Setup Ritmica.Organizations.MapPreviewJob - -
 Setup Ritmica.Organizations.Onboarding onboarding_drafts -
 Setup Ritmica.Organizations.OnboardingCard onboarding_cards -
 Setup Ritmica.Organizations.OwnerSetup organization_profiles -

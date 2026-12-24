@@ -3,7 +3,17 @@ defmodule Ritmica.Publication do
   import Ecto.Query
   import Ecto.Changeset
 
-  alias Ritmica.{Access, Audit, Catalog, OrganizationStorage, Organizations, Repo, SiteAddresses}
+  alias Ritmica.{
+    Access,
+    Audit,
+    Catalog,
+    Media,
+    OrganizationStorage,
+    Organizations,
+    Repo,
+    SiteAddresses
+  }
+
   alias Ritmica.Publication.Sources.Branch
 
   alias Ritmica.Publication.{
@@ -956,16 +966,35 @@ defmodule Ritmica.Publication do
   end
 
   def map_preview(form, params) do
-    with_form(form, fn org, _, content ->
-      with {:ok, catalog} <- PublishedForm.catalog(org, content),
-           do: catalog_map_preview(org.id, catalog, params)
+    map_preview_bytes(fn ->
+      with_form(form, fn org, _, content ->
+        with {:ok, catalog} <- PublishedForm.catalog(org, content),
+             do: catalog_map_preview(org.id, catalog, params)
+      end)
     end)
   end
 
   def preview_map(actor, org, form, params, role) do
-    with_preview(actor, org, form, params, role, fn organization, _, _, catalog ->
-      catalog_map_preview(organization.id, catalog, params)
+    map_preview_bytes(fn ->
+      with_preview(actor, org, form, params, role, fn organization, _, _, catalog ->
+        catalog_map_preview(organization.id, catalog, params)
+      end)
     end)
+  end
+
+  defp map_preview_bytes(authorize) do
+    case authorize.() do
+      {:ok, {:stored_webp, ref}} = authorized ->
+        with {:ok, bytes} <- Media.read_map_preview(ref),
+             ^authorized <- authorize.() do
+          {:ok, {:webp, bytes}}
+        else
+          _ -> {:error, :not_found}
+        end
+
+      result ->
+        result
+    end
   end
 
   defp catalog_map_preview(org, catalog, %{"branch_id" => raw_id}) do

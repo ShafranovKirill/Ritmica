@@ -24,7 +24,9 @@ defmodule Ritmica.Media.Storage do
     do: bounded(:copy, [source, destination, etag], deadline)
 
   def get(key), do: backend().get(key)
+  def get(key, deadline), do: bounded(:get, [key], deadline)
   def put(key, bytes, mime_type), do: backend().put(key, bytes, mime_type)
+  def put(key, bytes, mime_type, deadline), do: bounded(:put, [key, bytes, mime_type], deadline)
   def delete(key), do: backend().delete(key)
   def delete(key, deadline), do: bounded(:delete, [key], deadline)
 

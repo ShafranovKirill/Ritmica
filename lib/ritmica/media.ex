@@ -10,6 +10,8 @@ defmodule Ritmica.Media do
 
   import Ritmica.Media.AssetAccess
   @preset preset()
+  @map_preview_max_bytes 100 * 1024
+  @map_preview_storage_budget 2_500
 
   def upload_limits(:employee_photo) do
     {:ok, preset} = Presets.fetch(:employee_photo)
@@ -18,9 +20,9 @@ defmodule Ritmica.Media do
 
   def decode_map_preview("data:image/webp;base64," <> encoded)
       when byte_size(encoded) <= 136_536 do
-    with {:ok, bytes} when byte_size(bytes) <= 102_400 <- Base.decode64(encoded),
-         {:ok, "WEBP", {640, 360}} <-
-           ImageHeader.validate(bytes, "image/webp", 230_400) do
+    with {:ok, bytes} when byte_size(bytes) <= @map_preview_max_bytes <- Base.decode64(encoded),
+         {:ok, "WEBP", size} when size in [{640, 360}, {1280, 720}] <-
+           ImageHeader.validate(bytes, "image/webp", 1280 * 720) do
       bytes
     else
       _ -> nil
@@ -28,6 +30,39 @@ defmodule Ritmica.Media do
   end
 
   def decode_map_preview(_), do: nil
+
+  def map_preview_storage_configured?, do: Storage.configured?()
+
+  def store_map_preview({org, branch, version}, bytes),
+    do:
+      Storage.put(
+        map_preview_key(org, branch, version),
+        bytes,
+        "image/webp",
+        Storage.deadline(@map_preview_storage_budget)
+      )
+
+  def read_map_preview({org, branch, version}) do
+    with {:ok, bytes} when byte_size(bytes) in 1..@map_preview_max_bytes <-
+           Storage.get(
+             map_preview_key(org, branch, version),
+             Storage.deadline(@map_preview_storage_budget)
+           ) do
+      {:ok, bytes}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def delete_map_preview({org, branch, version}),
+    do:
+      Storage.delete(
+        map_preview_key(org, branch, version),
+        Storage.deadline(@map_preview_storage_budget)
+      )
+
+  defp map_preview_key(org, branch, version),
+    do: "companies/#{org}/locations/#{branch}/map-previews/#{version}.webp"
 
   def start_upload(actor, org, performer_id, attrs) when is_map(attrs) do
     with {:ok, preset} <- Presets.fetch(@preset),

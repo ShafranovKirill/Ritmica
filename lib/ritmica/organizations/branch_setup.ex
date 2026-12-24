@@ -8,7 +8,7 @@ defmodule Ritmica.Organizations.BranchSetup do
   alias Ritmica.OrganizationStorage
   alias Ritmica.SiteAddresses
   alias Ritmica.Spaces
-  alias Ritmica.Organizations.Directory
+  alias Ritmica.Organizations.{Directory, MapPreviewJob}
 
   def get_branch(actor, organization_id, branch_id, action \\ :member)
       when action in [:member, :branch_settings] do
@@ -67,7 +67,7 @@ defmodule Ritmica.Organizations.BranchSetup do
              |> put_change(:spaces_creation_key, key)
              |> put_change(:spaces_creation_fingerprint, hash)
            ),
-         :ok <- Directory.save_map_preview(branch, nil, map_preview(branch.map_point, attrs)),
+         :ok <- save_map_preview(branch, nil, map_preview(branch.map_point, attrs)),
          :ok <- Ritmica.Catalog.inherit_branch(branch),
          :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
          {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
@@ -135,7 +135,7 @@ defmodule Ritmica.Organizations.BranchSetup do
              portfolio(update_changeset(branch, attrs), membership, attrs, prefix),
            preview = map_preview(get_field(changeset, :map_point), attrs),
            {:ok, branch} <- Repo.update(touch_for_preview(changeset, preview)),
-           :ok <- Directory.save_map_preview(branch, changeset.data.map_point, preview),
+           :ok <- save_map_preview(branch, changeset.data.map_point, preview),
            :ok <-
              Repo.with_organization(context, fn ->
                Spaces.put_settings(actor, branch, space_drafts(attrs))
@@ -155,6 +155,16 @@ defmodule Ritmica.Organizations.BranchSetup do
     do: Ritmica.Media.decode_map_preview(attrs[:map_preview] || attrs["map_preview"])
 
   defp map_preview(_, _), do: nil
+
+  defp save_map_preview(branch, previous, preview) do
+    version =
+      if is_binary(preview) and Ritmica.Media.map_preview_storage_configured?(),
+        do: Ecto.UUID.generate()
+
+    with {:ok, old_version} <- Directory.save_map_preview(branch, previous, preview, version),
+         :ok <- MapPreviewJob.enqueue("upload", branch, version),
+         do: MapPreviewJob.enqueue("delete", branch, old_version)
+  end
 
   defp touch_for_preview(changeset, preview) when is_binary(preview),
     do: force_change(changeset, :updated_at, DateTime.utc_now())

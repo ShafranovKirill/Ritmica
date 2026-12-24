@@ -43,12 +43,17 @@ defmodule Ritmica.TestMediaStorage do
     end)
   end
 
+  def get(key, timeout), do: bounded(:get, timeout, fn -> get(key) end)
+
   def get(key) do
     case Agent.get(__MODULE__, &Map.get(&1, key)) do
       nil -> {:error, :not_found}
       %{bytes: bytes} -> {:ok, bytes}
     end
   end
+
+  def put(key, bytes, mime_type, timeout),
+    do: bounded(:put, timeout, fn -> put(key, bytes, mime_type) end)
 
   def put(key, bytes, mime_type) do
     info = %{

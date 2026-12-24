@@ -1,7 +1,8 @@
 defmodule Ritmica.PublicBranchPathsTest do
   use Ritmica.DataCase, async: false
+  use Oban.Testing, repo: Ritmica.Repo
 
-  import Plug.Conn, only: [put_req_header: 3]
+  import Plug.Conn, only: [get_resp_header: 2, put_req_header: 3]
   import Phoenix.ConnTest
   import Ritmica.SchedulingFixtures
 
@@ -450,6 +451,129 @@ defmodule Ritmica.PublicBranchPathsTest do
 
     assert page(host, view)["branch"]["map_preview_url"] == nil
     assert response(request(host, url), 404) == ""
+  end
+
+  test "map preview transfers to private storage without exposing stale versions or redirecting" do
+    alias Ritmica.{Media, Organizations, Publication, SiteAddresses, TestMediaStorage}
+    alias Ritmica.Organizations.{Directory, MapPreviewJob}
+
+    real_storage? = System.get_env("RITMICA_MAP_PREVIEW_REAL_S3") == "1"
+
+    if real_storage? do
+      assert :ok = Ritmica.Media.S3.ensure_bucket()
+    else
+      previous = Application.get_env(:ritmica, :media_storage)
+      start_supervised!(TestMediaStorage)
+      Application.put_env(:ritmica, :media_storage, TestMediaStorage)
+
+      on_exit(fn ->
+        if previous,
+          do: Application.put_env(:ritmica, :media_storage, previous),
+          else: Application.delete_env(:ritmica, :media_storage)
+      end)
+    end
+
+    s = provisioned_studio("stored-map-preview", :master)
+    public!(s)
+    performer(s)
+
+    encoded =
+      "UklGRk4AAABXRUJQVlA4TEEAAAAv/8SzAAfQ//73v/8BBW3bMOUPvzuO6H+G//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP/+rAQA="
+
+    bytes = Base.decode64!(encoded)
+    data_url = "data:image/webp;base64," <> encoded
+    assert Media.decode_map_preview(data_url) == bytes
+
+    point = %{"address" => "Main Street", "lat" => 55.1, "lon" => 37.2, "confirmed" => true}
+    save = &Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, &1)
+    assert {:ok, _} = save.(%{address: "Main Street", map_point: point, map_preview: data_url})
+    assert {:ok, draft} = Publication.save_draft(s.owner.id, s.org.id, %{})
+
+    permanent =
+      SiteAddresses.permanent(s.org.id)
+      |> Ecto.Changeset.change(dns: :verified, https: :verified, verified_at: DateTime.utc_now())
+      |> Repo.update!()
+
+    assert {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, draft.revision)
+    assert {:ok, _} = Publication.publish(s.operator.id, s.org.id, draft.revision, "stored-map")
+
+    host = permanent.host
+    preview_path = "/" <> SiteAddresses.branch_path(s.org.id, s.branch.id) <> "/map-preview"
+    path = preview_path <> "?branch_id=#{s.branch.id}"
+    assert response(request(host, path), 200) == bytes
+
+    assert [upload] = all_enqueued(worker: MapPreviewJob, args: %{action: "upload"})
+    ref = {s.org.id, s.branch.id, upload.args["version"]}
+
+    if !real_storage? do
+      TestMediaStorage.intercept_bounded_requests(fn
+        :put, timeout, _ when timeout <= 2_500 -> {:error, :storage_unavailable}
+        _, _, perform -> perform.()
+      end)
+
+      assert {:error, :storage_unavailable} = MapPreviewJob.perform(upload)
+      assert {:ok, %{webp: ^bytes}} = Directory.pending_map_preview(ref)
+      assert response(request(host, path), 200) == bytes
+      TestMediaStorage.intercept_bounded_requests(fn _, _, perform -> perform.() end)
+    end
+
+    assert :ok = MapPreviewJob.perform(upload)
+    assert {:ok, %{webp: nil}} = Directory.pending_map_preview(ref)
+    assert {:ok, ^bytes} = Media.read_map_preview(ref)
+    image = request(host, path)
+    assert response(image, 200) == bytes
+    assert get_resp_header(image, "location") == []
+    assert response(request(host, preview_path <> "?branch_id=#{s.branch.id + 100}"), 404) == ""
+
+    shifted = Map.put(point, "lon", 37.3)
+
+    if !real_storage? do
+      TestMediaStorage.intercept_bounded_requests(fn
+        :get, _, perform ->
+          result = perform.()
+          assert {:ok, _} = save.(%{map_point: shifted})
+          result
+
+        _, _, perform ->
+          perform.()
+      end)
+    else
+      assert {:ok, _} = save.(%{map_point: shifted})
+    end
+
+    assert response(request(host, path), 404) == ""
+    assert {:ok, nil} = Directory.pending_map_preview(ref)
+    assert [delete] = all_enqueued(worker: MapPreviewJob, args: %{action: "delete"})
+    assert :ok = MapPreviewJob.perform(delete)
+
+    if !real_storage?,
+      do: TestMediaStorage.intercept_bounded_requests(fn _, _, perform -> perform.() end)
+
+    assert {:error, :not_found} = Media.read_map_preview(ref)
+    assert :ok = MapPreviewJob.perform(upload)
+    assert {:error, :not_found} = Media.read_map_preview(ref)
+
+    if !real_storage? do
+      assert {:ok, _} = save.(%{map_point: point, map_preview: data_url})
+      uploads = all_enqueued(worker: MapPreviewJob, args: %{action: "upload"})
+      next = Enum.find(uploads, &(&1.args["version"] != upload.args["version"]))
+      next_ref = {s.org.id, s.branch.id, next.args["version"]}
+
+      TestMediaStorage.intercept_bounded_requests(fn
+        :put, _, perform ->
+          assert :ok = perform.()
+          assert {:ok, _} = save.(%{map_point: shifted})
+          :ok
+
+        _, _, perform ->
+          perform.()
+      end)
+
+      assert :ok = MapPreviewJob.perform(next)
+      assert {:ok, nil} = Directory.pending_map_preview(next_ref)
+      assert {:error, :not_found} = Media.read_map_preview(next_ref)
+      assert response(request(host, path), 404) == ""
+    end
   end
 
   test "master profile and hidden address apply to the page and catalog" do

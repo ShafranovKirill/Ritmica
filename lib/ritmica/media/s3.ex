@@ -47,12 +47,12 @@ defmodule Ritmica.Media.S3 do
     end
   end
 
-  def get(key) do
-    with {:ok, {_, body}} <- request(:get, key), do: {:ok, body}
+  def get(key, timeout \\ @request_timeout) do
+    with {:ok, {_, body}} <- request(:get, key, [], nil, timeout), do: {:ok, body}
   end
 
-  def put(key, bytes, mime_type) do
-    with {:ok, _} <- request(:put, key, [{"content-type", mime_type}], bytes), do: :ok
+  def put(key, bytes, mime_type, timeout \\ @request_timeout) do
+    with {:ok, _} <- request(:put, key, [{"content-type", mime_type}], bytes, timeout), do: :ok
   end
 
   def delete(key, timeout \\ @request_timeout) do
