@@ -72,7 +72,19 @@ export function mapSnapshot(url, t, open) {
   const surface = open ? action(content, open, {
     class: "booking-button store-map-preview", "aria-label": t("Карта расположения"), "aria-haspopup": "dialog"
   }) : node("div", {class: "store-map-preview"}, content);
-  const captions = node("span", {id: open ? "store-map-preview-credits" : "store-map-dialog-credits"}, [
+  const element = node("div", {class: "store-map-snapshot"}, [surface]);
+
+  function watchPhoto(signal, onFailure) {
+    const fail = () => {
+      if (surface === document.activeElement) onFailure?.();
+      element.hidden = true;
+    };
+    photo.addEventListener("error", fail, {signal, once: true});
+    if (photo.complete && !photo.naturalWidth) fail();
+  }
+  if (open) return {element, mount: watchPhoto};
+
+  const captions = node("span", {id: "store-map-dialog-credits"}, [
     creditLink("© OpenMapTiles", "https://www.openmaptiles.org/"), " · ",
     creditLink("© OpenStreetMap", "https://www.openstreetmap.org/copyright")
   ]);
@@ -85,18 +97,13 @@ export function mapSnapshot(url, t, open) {
     "aria-controls": captions.id, "aria-expanded": "true"
   });
   const credits = node("div", {class: "store-map-credits"}, [captions, toggle]);
-  const element = node("div", {class: "store-map-snapshot"}, [surface, credits]);
+  element.append(credits);
 
-  function mount(signal, onFailure) {
+  function mount(signal) {
     const refresh = watchAttribution(credits, toggle, signal, () => photo.naturalWidth && !captions.hidden,
       () => setExpanded(false));
     photo.addEventListener("load", refresh, {signal});
-    const fail = () => {
-      if (surface === document.activeElement) onFailure?.();
-      element.hidden = true;
-    };
-    photo.addEventListener("error", fail, {signal, once: true});
-    if (photo.complete && !photo.naturalWidth) fail();
+    watchPhoto(signal);
     return refresh;
   }
   return {element, mount};

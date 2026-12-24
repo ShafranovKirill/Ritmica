@@ -128,6 +128,9 @@ try {
       await dialog.getByRole("button", {name: "Закрыть"}).and(dialog.locator(":focus")).waitFor();
       assert.equal(await dialog.getByText("Secret-street").count(), 1);
       await dialog.getByRole("link", {name: "Открыть в Яндекс Картах"}).waitFor();
+      const mapCredit = dialog.getByRole("link", {name: "© OpenStreetMap", exact: true});
+      if (!await mapCredit.isVisible()) await dialog.locator(".maplibregl-ctrl-attrib summary").press("Enter");
+      await mapCredit.waitFor();
       await dialog.getByRole("button", {name: "Приблизить карту"}).press("Enter");
       assert.equal(await dialog.locator(".store-geo-pin.maplibregl-marker").count(), 1);
       await page.keyboard.press("Escape");
@@ -378,6 +381,8 @@ async function crowdedStore() {
   await stage.locator(".store-cover img").waitFor();
   const mapPreview = button("Карта расположения");
   await mapPreview.locator("img").evaluate(img => img.decode());
+  assert.equal(await mapPreview.locator(".store-geo-pin").count(), 1);
+  assert.equal(await stage.locator(".store-address > .store-map-snapshot .store-map-credits").count(), 0);
   assert.equal(await stage.locator("iframe").count(), 0);
   await mapPreview.press("Enter");
   const dialog = stage.getByRole("dialog", {name: "Место приёма"});
@@ -387,13 +392,12 @@ async function crowdedStore() {
   mapResponse = null;
   await dialog.locator(".store-map-snapshot img").waitFor();
   assert.equal(legacyMaps, 0);
+  const attribution = dialog.getByRole("button", {name: "Источники карты", exact: true});
+  await dialog.locator(".store-map-credit-toggle[aria-expanded=false]").waitFor({timeout: 7500});
+  await attribution.press("Enter");
+  await dialog.getByRole("link", {name: "© OpenStreetMap", exact: true}).waitFor();
   await dialog.getByRole("button", {name: "Закрыть"}).click();
   await mapPreview.and(stage.locator(":focus")).waitFor();
-  const attribution = button("Источники карты");
-  await attribution.scrollIntoViewIfNeeded();
-  await stage.locator(".store-map-credit-toggle[aria-expanded=false]:visible").waitFor({timeout: 7500});
-  await attribution.press("Enter");
-  await stage.getByRole("link", {name: "© OpenStreetMap", exact: true}).waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
   const directions = stage.locator(".store-address summary");
