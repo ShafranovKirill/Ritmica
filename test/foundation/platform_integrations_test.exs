@@ -97,8 +97,16 @@ defmodule Ritmica.PlatformIntegrationsTest do
     on_exit(fn -> Application.delete_env(:ritmica, :dadata_http) end)
     assert {:error, _} = PlatformIntegrations.suggest("Москва")
 
-    assert {:ok, _} =
-             PlatformIntegrations.save(operator().id, "dadata", %{"token" => "local-test"})
+    assert {:ok, row} =
+             PlatformIntegrations.save(operator().id, "dadata", %{
+               "token" => "local-test",
+               "secret" => "local-test-secret"
+             })
+
+    refute row.payload =~ "local-test"
+
+    assert {:ok, %{"token" => "local-test", "secret" => "local-test-secret"}} =
+             PlatformIntegrations.credentials("dadata")
 
     assert {:ok, ["г Москва"]} = PlatformIntegrations.suggest("Москва")
   end

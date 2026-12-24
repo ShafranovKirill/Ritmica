@@ -9,6 +9,7 @@ defmodule Ritmica.Organizations do
   alias Ritmica.Organizations.{Directory, OnboardingCard, Settings}
 
   defdelegate booking_location(org, id, lock?), to: Directory
+  defdelegate public_map_preview(org, branch, point), to: Directory
 
   def set_booking_visibility(actor, member, id, visible) when is_boolean(visible) do
     with :owner <- member.role,

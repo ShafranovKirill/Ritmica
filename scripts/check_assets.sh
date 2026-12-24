@@ -17,3 +17,10 @@ check build priv/static/workplace/salad-utilities.css
 check build:description priv/static/vendor/staff-description.js
 check build:calendar priv/static/vendor/cally.js
 check build:cropper priv/static/vendor/cropper.js
+check build:map-preview priv/static/vendor/maplibre-gl.mjs
+for asset in priv/static/vendor/maplibre-gl-{worker.mjs,LICENSE.txt}; do
+  if ! git ls-files --error-unmatch "$asset" >/dev/null || ! git diff --quiet HEAD -- "$asset"; then
+    echo "Stale $asset. Run npm --prefix assets/workplace run build:map-preview and commit the result." >&2
+    exit 1
+  fi
+done

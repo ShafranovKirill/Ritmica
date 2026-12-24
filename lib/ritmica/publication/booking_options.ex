@@ -87,6 +87,7 @@ defmodule Ritmica.Publication.BookingOptions do
             directions: nil,
             map_url: nil,
             map_point: nil,
+            has_map_preview: false,
             media: Enum.reject(branch[:media] || [], &(&1["purpose"] == "directions"))
           })
     }

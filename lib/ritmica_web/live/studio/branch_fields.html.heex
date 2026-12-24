@@ -30,6 +30,7 @@
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="landmarks" label={gettext("Ориентиры")} max={2000} />
 <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="directions" label={gettext("Как пройти")} max={4000} />
       <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address" map_enabled={true} point={@values["map_point"] || (@branch && @branch.map_point) || %{}}
+        saved_preview_point={if @branch && @branch.has_map_preview, do: @branch.map_point}
         value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="address" label={gettext("Адрес")} max={255} />
       <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}

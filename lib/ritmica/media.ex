@@ -6,7 +6,7 @@ defmodule Ritmica.Media do
 
   alias Ritmica.{Access, OrganizationStorage, Repo}
   alias Ritmica.Catalog.Performer
-  alias Ritmica.Media.{Asset, Presets, Processor, Storage, Worker}
+  alias Ritmica.Media.{Asset, ImageHeader, Presets, Processor, Storage, Worker}
 
   import Ritmica.Media.AssetAccess
   @preset preset()
@@ -15,6 +15,19 @@ defmodule Ritmica.Media do
     {:ok, preset} = Presets.fetch(:employee_photo)
     Map.take(preset, [:formats, :max_bytes])
   end
+
+  def decode_map_preview("data:image/webp;base64," <> encoded)
+      when byte_size(encoded) <= 136_536 do
+    with {:ok, bytes} when byte_size(bytes) <= 102_400 <- Base.decode64(encoded),
+         {:ok, "WEBP", {640, 360}} <-
+           ImageHeader.validate(bytes, "image/webp", 230_400) do
+      bytes
+    else
+      _ -> nil
+    end
+  end
+
+  def decode_map_preview(_), do: nil
 
   def start_upload(actor, org, performer_id, attrs) when is_map(attrs) do
     with {:ok, preset} <- Presets.fetch(@preset),

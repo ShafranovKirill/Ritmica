@@ -674,6 +674,19 @@
       "table": "org_1.branch_category_settings"
     },
     {
+      "cardinality": "zero_or_one",
+      "columns": [
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (branch_id) REFERENCES org_1.branches(id) ON DELETE CASCADE",
+      "parent_cardinality": "exactly_one",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_table": "org_1.branches",
+      "table": "org_1.branch_map_previews"
+    },
+    {
       "cardinality": "zero_or_more",
       "columns": [
         "account_id"
@@ -4416,6 +4429,19 @@
       ],
       "parent_table": "public.organizations",
       "table": "public.branch_category_settings"
+    },
+    {
+      "cardinality": "zero_or_one",
+      "columns": [
+        "branch_id"
+      ],
+      "def": "FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE",
+      "parent_cardinality": "exactly_one",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_table": "public.branches",
+      "table": "public.branch_map_previews"
     },
     {
       "cardinality": "zero_or_more",
@@ -10716,6 +10742,73 @@
           "name": "public_catalog_revision"
         }
       ],
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "name": "branch_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "point",
+          "nullable": false,
+          "type": "jsonb"
+        },
+        {
+          "name": "webp",
+          "nullable": false,
+          "type": "bytea"
+        }
+      ],
+      "constraints": [
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (branch_id) REFERENCES org_1.branches(id) ON DELETE CASCADE",
+          "name": "branch_map_previews_branch_id_fkey",
+          "referenced_columns": [
+            "id"
+          ],
+          "referenced_table": "org_1.branches",
+          "table": "org_1.branch_map_previews",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "PRIMARY KEY (branch_id)",
+          "name": "branch_map_previews_pkey",
+          "referenced_table": "",
+          "table": "org_1.branch_map_previews",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "webp"
+          ],
+          "def": "CHECK (((octet_length(webp) >= 1) AND (octet_length(webp) <= 102400)))",
+          "name": "branch_map_previews_webp_check",
+          "referenced_table": "",
+          "table": "org_1.branch_map_previews",
+          "type": "CHECK"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "CREATE UNIQUE INDEX branch_map_previews_pkey ON org_1.branch_map_previews USING btree (branch_id)",
+          "name": "branch_map_previews_pkey",
+          "table": "org_1.branch_map_previews"
+        }
+      ],
+      "name": "org_1.branch_map_previews",
+      "triggers": [],
       "type": "BASE TABLE"
     },
     {
@@ -23859,6 +23952,10 @@
           "name": "ensure_booking_visibility"
         },
         {
+          "def": "CREATE TRIGGER ensure_branch_map_previews AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 1)) EXECUTE FUNCTION platform.ensure_branch_map_previews()",
+          "name": "ensure_branch_map_previews"
+        },
+        {
           "def": "CREATE CONSTRAINT TRIGGER require_permanent_address AFTER INSERT OR UPDATE OF source ON platform.organization_routes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.require_permanent_address()",
           "name": "require_permanent_address"
         },
@@ -26931,6 +27028,73 @@
           "name": "public_catalog_revision"
         }
       ],
+      "type": "BASE TABLE"
+    },
+    {
+      "columns": [
+        {
+          "name": "branch_id",
+          "nullable": false,
+          "type": "bigint"
+        },
+        {
+          "name": "point",
+          "nullable": false,
+          "type": "jsonb"
+        },
+        {
+          "name": "webp",
+          "nullable": false,
+          "type": "bytea"
+        }
+      ],
+      "constraints": [
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE",
+          "name": "branch_map_previews_branch_id_fkey",
+          "referenced_columns": [
+            "id"
+          ],
+          "referenced_table": "public.branches",
+          "table": "public.branch_map_previews",
+          "type": "FOREIGN KEY"
+        },
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "PRIMARY KEY (branch_id)",
+          "name": "branch_map_previews_pkey",
+          "referenced_table": "",
+          "table": "public.branch_map_previews",
+          "type": "PRIMARY KEY"
+        },
+        {
+          "columns": [
+            "webp"
+          ],
+          "def": "CHECK (((octet_length(webp) >= 1) AND (octet_length(webp) <= 102400)))",
+          "name": "branch_map_previews_webp_check",
+          "referenced_table": "",
+          "table": "public.branch_map_previews",
+          "type": "CHECK"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "branch_id"
+          ],
+          "def": "CREATE UNIQUE INDEX branch_map_previews_pkey ON public.branch_map_previews USING btree (branch_id)",
+          "name": "branch_map_previews_pkey",
+          "table": "public.branch_map_previews"
+        }
+      ],
+      "name": "public.branch_map_previews",
+      "triggers": [],
       "type": "BASE TABLE"
     },
     {

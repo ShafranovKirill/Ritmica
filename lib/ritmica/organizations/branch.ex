@@ -14,6 +14,7 @@ defmodule Ritmica.Organizations.Branch do
     field(:landmarks, :string, load_in_query: false)
     field(:directions, :string, load_in_query: false)
     field(:map_point, :map, load_in_query: false)
+    field(:has_map_preview, :boolean, virtual: true, default: false)
     field(:can_edit_works, :boolean, virtual: true, default: false)
     field(:works, :map, load_in_query: false, redact: true)
     field(:map_url, :string, load_in_query: false)

@@ -1122,6 +1122,7 @@ defmodule Ritmica.Catalog do
                 :directions,
                 :map_url,
                 :map_point,
+                :has_map_preview,
                 :media,
                 :description
               ]),

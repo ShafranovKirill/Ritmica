@@ -5,7 +5,8 @@
     "build": "tailwindcss -c tailwind.config.cjs -i utilities.css -o ../../priv/static/workplace/salad-utilities.css --minify",
     "build:description": "esbuild staff-description.js --jsx=automatic --bundle --format=esm --minify --outfile=../../priv/static/vendor/staff-description.js",
     "build:calendar": "esbuild node_modules/cally/dist/cally.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/cally.js",
-    "build:cropper": "esbuild photo-cropper.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/cropper.js"
+    "build:cropper": "esbuild photo-cropper.js --bundle --format=esm --minify --outfile=../../priv/static/vendor/cropper.js",
+    "build:map-preview": "install -m 644 node_modules/maplibre-gl/dist/maplibre-gl.mjs node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs ../../priv/static/vendor/ && install -m 644 node_modules/maplibre-gl/LICENSE.txt ../../priv/static/vendor/maplibre-gl-LICENSE.txt"
   },
   "devDependencies": {
     "tailwindcss": "3.4.17"
@@ -20,6 +21,7 @@
     "cn": "0.5.2",
     "cropperjs": "2.3.1",
     "esbuild": "0.27.7",
+    "maplibre-gl": "6.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

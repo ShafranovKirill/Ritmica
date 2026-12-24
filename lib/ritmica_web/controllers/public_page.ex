@@ -2,6 +2,27 @@ defmodule RitmicaWeb.PublicPage do
   @moduledoc false
   use Phoenix.Component
 
+  def with_map_preview_url(conn, %{branch: branch} = page, scope \\ %{}) do
+    path = String.trim_trailing(conn.request_path, "/")
+
+    path =
+      if Phoenix.Controller.action_name(conn) == :catalog,
+        do: String.replace_suffix(path, "/catalog", ""),
+        else: path
+
+    url =
+      if branch[:has_map_preview] == true and is_binary(branch.address) do
+        query = URI.encode_query(Map.put(scope, "branch_id", branch.id))
+        if(path == "", do: "/form", else: path) <> "/map-preview?" <> query
+      end
+
+    Map.put(
+      page,
+      :branch,
+      branch |> Map.delete(:has_map_preview) |> Map.put(:map_preview_url, url)
+    )
+  end
+
   def location_document(assigns) do
     ~H"""
     <!DOCTYPE html>

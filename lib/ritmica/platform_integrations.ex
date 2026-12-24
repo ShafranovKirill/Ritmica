@@ -189,16 +189,22 @@ defmodule Ritmica.PlatformIntegrations do
   end
 
   defp credential_keys("regru"), do: ~w(username password)
-  defp credential_keys("dadata"), do: ~w(token)
+  defp credential_keys("dadata"), do: ~w(token secret)
+
+  defp validate_credentials(%{"token" => token} = values, "dadata") do
+    if valid_credential?(token) and valid_credential?(Map.get(values, "secret", token)),
+      do: :ok,
+      else: {:error, :invalid_settings}
+  end
 
   defp validate_credentials(values, provider) do
-    if Enum.all?(credential_keys(provider), fn key ->
-         value = values[key]
-         is_binary(value) and byte_size(value) in 1..1024 and String.trim(value) != ""
-       end),
-       do: :ok,
-       else: {:error, :invalid_settings}
+    if Enum.all?(credential_keys(provider), &valid_credential?(values[&1])),
+      do: :ok,
+      else: {:error, :invalid_settings}
   end
+
+  defp valid_credential?(value),
+    do: is_binary(value) and byte_size(value) in 1..1024 and String.trim(value) != ""
 
   defp check_provider("regru", %{"username" => username, "password" => password}) do
     http = Application.get_env(:ritmica, :reg_ru_http, Ritmica.ProviderJSON)

@@ -55,6 +55,12 @@ defmodule RitmicaWeb.Router do
     get("/companies/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
 
     get(
+      "/companies/:org/booking-preview/:form/map-preview",
+      BookingPreviewController,
+      :map_preview
+    )
+
+    get(
       "/companies/:org/booking-preview/:form/staff-photo",
       BookingPreviewController,
       :staff_photo
@@ -209,6 +215,7 @@ defmodule RitmicaWeb.Router do
       get("/", FormController, :show)
       get("/catalog", FormController, :catalog)
       get("/staff-photo", StaffPhotoController, :public)
+      get("/map-preview", FormController, :map_preview)
       get("/availability", FormController, :availability)
       post("/login", ClientLoginController, :begin_login)
       get("/login", ClientLoginController, :login_status)

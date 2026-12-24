@@ -16,6 +16,7 @@ booking_series_templates	studio	direct
 bookings	studio	direct
 branch_category_settings	studio	direct
 branch_overview_layouts	studio	direct
+branch_map_previews	studio	through:branches:branch_id
 branch_panel_preferences	studio	through:branches:branch_id
 branches	studio	direct
 calendar_link_routes	platform	global

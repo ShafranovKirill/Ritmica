@@ -955,6 +955,31 @@ defmodule Ritmica.Publication do
     end)
   end
 
+  def map_preview(form, params) do
+    with_form(form, fn org, _, content ->
+      with {:ok, catalog} <- PublishedForm.catalog(org, content),
+           do: catalog_map_preview(org.id, catalog, params)
+    end)
+  end
+
+  def preview_map(actor, org, form, params, role) do
+    with_preview(actor, org, form, params, role, fn organization, _, _, catalog ->
+      catalog_map_preview(organization.id, catalog, params)
+    end)
+  end
+
+  defp catalog_map_preview(org, catalog, %{"branch_id" => raw_id}) do
+    with {:ok, id} when id in 1..9_223_372_036_854_775_807 <- Ecto.Type.cast(:id, raw_id),
+         %{branch: %{map_point: %{"confirmed" => true} = point, has_map_preview: true}} <-
+           Enum.find(catalog.offerings, &(&1.branch.id == id)) do
+      Ritmica.Organizations.public_map_preview(org, id, point)
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp catalog_map_preview(_, _, _), do: {:error, :not_found}
+
   defp with_preview(actor, org, form, params, role, fun) do
     with :ok <- preview_editor(actor, org, role),
          do: load_preview(actor, org, form, params, role, fun)

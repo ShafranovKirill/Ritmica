@@ -44,6 +44,8 @@ config :phoenix, :filter_parameters, [
   "personnel",
   "password",
   "secret_key",
+  "secret",
+  "map_preview",
   "email",
   "address",
   "authorization",

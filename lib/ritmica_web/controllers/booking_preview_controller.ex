@@ -93,7 +93,14 @@ defmodule RitmicaWeb.BookingPreviewController do
                    org.mode,
                    params
                  ),
-               do: {:ok, Map.put(view, :version, page.revision)}
+               do:
+                 {:ok,
+                  conn
+                  |> RitmicaWeb.PublicPage.with_map_preview_url(
+                    view,
+                    Map.take(params, ~w(revision version live target))
+                  )
+                  |> Map.put(:version, page.revision)}
         else
           FormController.catalog_view(catalog, content, params)
         end
@@ -106,6 +113,15 @@ defmodule RitmicaWeb.BookingPreviewController do
     result =
       with {:ok, actor, org, form} <- actor_scope(conn, params) do
         Publication.preview_photo(actor, org, form, params, role(conn))
+      end
+
+    RitmicaWeb.StaffPhotoController.send_photo(PublicFormRequest.private_headers(conn), result)
+  end
+
+  def map_preview(conn, params) do
+    result =
+      with {:ok, actor, org, form} <- actor_scope(conn, params) do
+        Publication.preview_map(actor, org, form, params, role(conn))
       end
 
     RitmicaWeb.StaffPhotoController.send_photo(PublicFormRequest.private_headers(conn), result)

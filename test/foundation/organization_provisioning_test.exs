@@ -277,12 +277,13 @@ defmodule Ritmica.OrganizationProvisioningTest do
                [org.id]
              )
 
-    assert %{rows: [[true, false, false]]} =
+    assert %{rows: [[true, false, false, true]]} =
              Repo.query!(
                """
                SELECT has_schema_privilege(current_user, $1, 'USAGE'),
                       has_schema_privilege(current_user, $1, 'CREATE'),
-                      has_table_privilege(current_user, $1 || '.schema_migrations', 'UPDATE')
+                      has_table_privilege(current_user, $1 || '.schema_migrations', 'UPDATE'),
+                      has_table_privilege(current_user, $1 || '.branch_map_previews', 'INSERT')
                """,
                [prefix]
              )

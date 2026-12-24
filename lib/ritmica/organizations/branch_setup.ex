@@ -40,7 +40,12 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp insert_branch(actor, organization_id, attrs) do
     with {:ok, organization} <- Access.lock_organization(organization_id),
          {:ok, key} <- branch_creation_key(attrs) do
-      hash = if key, do: Directory.fingerprint(Map.drop(attrs, [:creation_key, "creation_key"]))
+      hash =
+        if key,
+          do:
+            Directory.fingerprint(
+              Map.drop(attrs, [:creation_key, "creation_key", :map_preview, "map_preview"])
+            )
 
       case Directory.branch_with_creation_key(organization_id, key) do
         %{spaces_creation_fingerprint: ^hash} = branch -> {:ok, branch}
@@ -62,6 +67,7 @@ defmodule Ritmica.Organizations.BranchSetup do
              |> put_change(:spaces_creation_key, key)
              |> put_change(:spaces_creation_fingerprint, hash)
            ),
+         :ok <- Directory.save_map_preview(branch, nil, map_preview(branch.map_point, attrs)),
          :ok <- Ritmica.Catalog.inherit_branch(branch),
          :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
          {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
@@ -127,7 +133,9 @@ defmodule Ritmica.Organizations.BranchSetup do
       with {:ok, branch} <- Access.found(Repo.one(query, prefix: prefix)),
            {:ok, changeset} <-
              portfolio(update_changeset(branch, attrs), membership, attrs, prefix),
-           {:ok, branch} <- Repo.update(changeset),
+           preview = map_preview(get_field(changeset, :map_point), attrs),
+           {:ok, branch} <- Repo.update(touch_for_preview(changeset, preview)),
+           :ok <- Directory.save_map_preview(branch, changeset.data.map_point, preview),
            :ok <-
              Repo.with_organization(context, fn ->
                Spaces.put_settings(actor, branch, space_drafts(attrs))
@@ -142,6 +150,16 @@ defmodule Ritmica.Organizations.BranchSetup do
       end
     end)
   end
+
+  defp map_preview(%{"confirmed" => true}, attrs),
+    do: Ritmica.Media.decode_map_preview(attrs[:map_preview] || attrs["map_preview"])
+
+  defp map_preview(_, _), do: nil
+
+  defp touch_for_preview(changeset, preview) when is_binary(preview),
+    do: force_change(changeset, :updated_at, DateTime.utc_now())
+
+  defp touch_for_preview(changeset, _), do: changeset
 
   defp portfolio(cs, member, attrs, prefix) do
     case attrs[:works] || attrs["works"] do
@@ -216,10 +234,16 @@ defmodule Ritmica.Organizations.BranchSetup do
   defp branch_profile(membership, branch_id) when is_integer(branch_id) do
     from(b in Directory.scoped_branches(membership),
       where: b.id == ^branch_id,
+      left_join: mp in "branch_map_previews",
+      on:
+        mp.branch_id == b.id and
+          mp.point == fragment("nullif(to_jsonb(?) -> 'map_point', 'null'::jsonb) - 'source'", b) and
+          fragment("? ->> 'address' = ?", mp.point, b.address),
       select_merge: %{
         booking_visible:
           fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
         map_point: fragment("to_jsonb(?) -> 'map_point'", b),
+        has_map_preview: not is_nil(mp.branch_id),
         can_edit_works: type(^(membership.role == :owner), :boolean),
         works:
           fragment(

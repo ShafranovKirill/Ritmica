@@ -233,6 +233,12 @@ defmodule Ritmica.Organizations.Directory do
   def catalog_branches(prefix) do
     from(b in Branch,
       prefix: ^prefix,
+      left_join: mp in "branch_map_previews",
+      prefix: ^prefix,
+      on:
+        mp.branch_id == b.id and
+          mp.point == fragment("nullif(to_jsonb(?) -> 'map_point', 'null'::jsonb) - 'source'", b) and
+          fragment("? ->> 'address' = ?", mp.point, b.address),
       select: %{
         id: b.id,
         organization_id: b.organization_id,
@@ -246,12 +252,71 @@ defmodule Ritmica.Organizations.Directory do
         directions: fragment("to_jsonb(?) ->> 'directions'", b),
         map_point:
           fragment("nullif(to_jsonb(?) -> 'map_point','null'::jsonb) - 'source' - 'address'", b),
+        has_map_preview: not is_nil(mp.branch_id),
         map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
         media: fragment("to_jsonb(?) -> 'media'", b),
         description: b.description
       }
     )
   end
+
+  def public_map_preview(org, branch, %{"confirmed" => true} = point) do
+    Ritmica.OrganizationStorage.run(org, fn ->
+      query =
+        Branch
+        |> Branch.visible_for_booking()
+        |> join(:inner, [b], mp in "branch_map_previews", on: mp.branch_id == b.id)
+        |> where([b, _], b.organization_id == ^org and b.id == ^branch)
+        |> where(
+          [b, mp],
+          mp.point == fragment("nullif(to_jsonb(?) -> 'map_point', 'null'::jsonb) - 'source'", b) and
+            fragment(
+              "? - 'address' = ? AND ? ->> 'address' = ?",
+              mp.point,
+              type(^point, :map),
+              mp.point,
+              b.address
+            )
+        )
+        |> select([_, mp], mp.webp)
+
+      case Repo.one(query) do
+        bytes when is_binary(bytes) -> {:ok, {:webp, bytes}}
+        _ -> {:error, :not_found}
+      end
+    end)
+  end
+
+  def save_map_preview(%Branch{} = branch, previous, preview) do
+    prefix = Ecto.get_meta(branch, :prefix)
+    point = preview_point(branch.map_point)
+
+    cond do
+      point && is_binary(preview) ->
+        Repo.insert_all(
+          "branch_map_previews",
+          [%{branch_id: branch.id, point: point, webp: preview}],
+          prefix: prefix,
+          conflict_target: :branch_id,
+          on_conflict: {:replace, [:point, :webp]},
+          log: false
+        )
+
+      point != preview_point(previous) ->
+        Repo.delete_all(
+          from(mp in "branch_map_previews", where: mp.branch_id == ^branch.id),
+          prefix: prefix
+        )
+
+      true ->
+        :ok
+    end
+
+    :ok
+  end
+
+  defp preview_point(%{"confirmed" => true} = point), do: Map.delete(point, "source")
+  defp preview_point(_), do: nil
 
   def lock_company(id) when is_integer(id),
     do:

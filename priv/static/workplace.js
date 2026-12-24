@@ -1,6 +1,7 @@
 import {installEditors, reconcileEditors} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
 import {showPoint} from "./public-booking/map.js";
+import {prepareMapPreview} from "./workplace/map-preview-form.js";
 import {photoUpload} from "./workplace/photo-upload.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
@@ -330,6 +331,22 @@ if (csrf) {
           const field = key => map.querySelector('[name="map_point[' + key + ']"]');
           const preview = map?.querySelector("[data-map-preview]");
           const note = map?.querySelector("[data-point-status]");
+          const mapOutput = map?.querySelector("[data-map-preview-input]");
+          if (mapOutput && form) {
+            this.mapPreview = prepareMapPreview(form, () => {
+              const {valueAsNumber: lat} = field("lat");
+              const {valueAsNumber: lon} = field("lon");
+              const {value: address} = field("address");
+              if (field("confirmed").checked && address && Math.abs(lat) <= 85.051129 && Math.abs(lon) <= 180) {
+                return {lat, lon, address};
+              }
+              return null;
+            }, mapOutput, map.querySelector("[data-map-preview-status]"),
+              this.el.dataset.mapPending, () => map.dataset.savedPreview);
+            map.addEventListener("change", event => {
+              if (event.target === field("confirmed")) this.mapPreview.prepare();
+            });
+          }
           if (map) map.querySelector("[data-preview-point]").onclick = () => {
             const ok = showPoint(preview, {lat: field("lat").valueAsNumber, lon: field("lon").valueAsNumber}, true);
             note.textContent = ok ? "Проверьте положение метки и подтвердите точку." : "Введите широту и долготу.";
@@ -380,6 +397,7 @@ if (csrf) {
           });
         },
         destroyed() {
+          this.mapPreview?.destroy();
           this.form?.removeEventListener("change", this.onFormChange);
           this.form?.removeEventListener("click", this.onZoneClick);
         }

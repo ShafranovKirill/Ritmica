@@ -95,6 +95,7 @@ defmodule Ritmica.Publication.BookingCatalog do
                :name,
                :address,
                :map_point,
+               :has_map_preview,
                :directions,
                :landmarks,
                :map_url,

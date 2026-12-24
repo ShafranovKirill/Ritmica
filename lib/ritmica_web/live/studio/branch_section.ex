@@ -33,7 +33,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
     """
   end
 
-  @profile_fields ~w(name translations address time_zone logo_data phone instagram_url vk_url telegram_url yandex_url description opening_hours booking_visible landmarks directions map_url map_point media works spaces creation_key)
+  @profile_fields ~w(name translations address time_zone logo_data phone instagram_url vk_url telegram_url yandex_url description opening_hours booking_visible landmarks directions map_url map_point map_preview media works spaces creation_key)
 
   def profile_attrs(params),
     do:

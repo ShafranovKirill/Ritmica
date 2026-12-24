@@ -136,7 +136,13 @@ defmodule RitmicaWeb.FormController do
                        org.mode,
                        params
                      ),
-                   do: {:ok, Map.put(page, :version, version)}
+                   do:
+                     {:ok,
+                      Map.put(
+                        RitmicaWeb.PublicPage.with_map_preview_url(conn, page),
+                        :version,
+                        version
+                      )}
             else
               catalog_view(catalog, content, params)
             end
@@ -145,6 +151,17 @@ defmodule RitmicaWeb.FormController do
 
       response(conn, result)
     end)
+  end
+
+  def map_preview(conn, params) do
+    send_photo = &RitmicaWeb.StaffPhotoController.send_photo/2
+
+    serve(
+      conn,
+      params,
+      fn conn, form -> send_photo.(conn, Ritmica.Publication.map_preview(form, params)) end,
+      send_photo
+    )
   end
 
   def catalog_view(catalog, %{"form_type" => type}, %{"format" => "compact"})

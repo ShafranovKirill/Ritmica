@@ -404,6 +404,54 @@ defmodule Ritmica.PublicBranchPathsTest do
     refute response(request(host, "/"), 200) =~ "Neighbor-"
   end
 
+  test "map preview follows the confirmed point and is served only for a public address" do
+    alias Ritmica.{Organizations, Publication, SiteAddresses}
+    s = studio("booking-map-preview", :master)
+    public!(s)
+    performer(s)
+
+    encoded = "UklGRi4AAABXRUJQVlA4TCEAAAAvf8JZAAfQ//73v/8BIUHi//FWIvqf8Z///Oc///nP/wsA"
+    point = %{"address" => "Main Street", "lat" => 55.1, "lon" => 37.2, "confirmed" => true}
+    save = &Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, &1)
+
+    assert {:ok, _} = save.(%{address: "Main Street", map_point: point})
+    assert {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    assert {:ok, _} = publish_site(s.operator, s.owner, s.org)
+
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    view = "/form/catalog?view=catalog"
+    assert page(host, view)["branch"]["map_preview_url"] == nil
+
+    assert {:ok, _} = save.(%{map_preview: "data:image/webp;base64," <> encoded})
+    url = page(host, view)["branch"]["map_preview_url"]
+    assert url == "/form/map-preview?branch_id=#{s.branch.id}"
+
+    assert {:ok, _} = save.(%{description: "Updated business description"})
+    image = request(host, url)
+    assert response(image, 200) == Base.decode64!(encoded)
+    assert Phoenix.ConnTest.response_content_type(image, :webp) =~ "image/webp"
+    assert Plug.Conn.get_resp_header(image, "cache-control") == ["no-store"]
+    assert response(request(host, "/form/map-preview?branch_id=#{s.branch.id + 100}"), 404) == ""
+
+    assert {:ok, _} = save.(%{map_point: Map.put(point, "lon", 37.3)})
+    assert page(host, view)["branch"]["map_preview_url"] == nil
+    assert response(request(host, url), 404) == ""
+
+    assert {:ok, _} =
+             save.(%{map_point: point, map_preview: "data:image/webp;base64," <> encoded})
+
+    assert {:ok, hidden} =
+             Publication.save_draft(s.owner.id, s.org.id, %{"address_visible" => false})
+
+    assert {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, hidden.revision)
+
+    assert {:ok, _} =
+             Publication.publish(s.operator.id, s.org.id, hidden.revision, "hide-booking-map")
+
+    assert page(host, view)["branch"]["map_preview_url"] == nil
+    assert response(request(host, url), 404) == ""
+  end
+
   test "master profile and hidden address apply to the page and catalog" do
     alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
     s = studio("master-hidden", :master)

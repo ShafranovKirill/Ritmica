@@ -79,6 +79,7 @@ Operations platform.organization_migration_failures
 Operations public.undo_receipts
 Organizations platform.organization_branch_paths
 Organizations public.branch_panel_preferences
+Organizations public.branch_map_previews
 Organizations public.branch_space_closures
 Organizations public.branch_space_services
 Organizations public.branch_spaces
