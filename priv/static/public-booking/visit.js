@@ -173,7 +173,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
       request = null;
       show("store", store.name, store.elements, state.view && back);
       request = controller;
-      store.mount(stage);
+      store.mount(stage, controller.signal);
       window.scrollTo(0, state.scroll || 0);
       if (state.focus >= 0) {
         const buttons = controls();

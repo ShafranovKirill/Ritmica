@@ -2,16 +2,33 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 
 const [, , mode, day] = process.argv;
-const browser = await chromium.launch({channel: "chrome"});
+const browser = await chromium.launch({channel: "chrome", args: ["--enable-unsafe-swiftshader"]});
 const url = "http://localhost:4000/public/visit-" + mode + "/f/visit?booking=1";
 const page = await browser.newPage({timezoneId: "America/New_York"});
 page.setDefaultTimeout(3000);
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("response", res => { if (res.status() >= 400) console.error(res.status(), res.url()); });
-let maps = 0;
+let legacyMaps = 0;
+let mapRequests = 0;
+let mapResponse;
 const responses = [];
-await page.route("https://www.openstreetmap.org/**", route => { maps++; return route.abort(); });
+await page.route(/https:\/\/(www|tile)\.openstreetmap\.org\//, route => { legacyMaps++; return route.abort(); });
+await page.route("https://tiles.openfreemap.org/styles/bright", async route => {
+  mapRequests++;
+  if (mapResponse && !await mapResponse) return route.abort();
+  await route.fulfill({json: {
+    version: 8,
+    sources: {fixture: {
+      type: "geojson", data: {type: "FeatureCollection", features: []},
+      attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'
+    }},
+    layers: [
+      {id: "ground", type: "background", paint: {"background-color": "#f0e9df"}},
+      {id: "fixture", type: "circle", source: "fixture"}
+    ]
+  }});
+});
 page.on("response", response => {
   if (mode === "master" && ["document", "fetch"].includes(response.request().resourceType()))
     responses.push(response.text().catch(() => ""));
@@ -46,6 +63,9 @@ try {
     await stage.locator(".store-cover img").evaluate(img => img.decode());
     await button("Записаться · Pilates").waitFor();
     await layout();
+    assert(await stage.locator(".store-cover img, .store-card img").evaluateAll(images =>
+      images.length > 0 && images.every(img => img.draggable === false &&
+        !img.dispatchEvent(new DragEvent("dragstart", {bubbles: true, cancelable: true})))));
     const socials = stage.locator(".store-hero .store-socials a");
     assert.deepEqual(await socials.evaluateAll(links => links.map(a => a.getAttribute("aria-label"))),
       mode === "pro" ? ["Instagram", "VK", "Telegram"] : ["Instagram", "Telegram"]);
@@ -95,17 +115,27 @@ try {
       await stage.locator("[data-all=works]:focus").waitFor();
     }
     if (path === "service") {
-      assert.equal(maps, 0);
+      assert.equal(legacyMaps, 0);
       assert.equal(await stage.locator(".store-works").count(), 0);
-      const requested = page.waitForRequest("**/export/embed.html*");
+      await stage.locator(".store-map[data-map-state=ready]").waitFor({state: "attached", timeout: 10000});
+      const warmRequests = mapRequests;
+      assert(warmRequests > 0);
       await button("Открыть карту").press("Enter");
       const dialog = stage.getByRole("dialog", {name: "Место приёма"});
-      await dialog.locator("iframe").waitFor();
+      const canvas = dialog.locator("canvas.maplibregl-canvas");
+      await canvas.waitFor();
+      const originalCanvas = await canvas.elementHandle();
       await dialog.getByRole("button", {name: "Закрыть"}).and(dialog.locator(":focus")).waitFor();
-      await requested;
-      assert.equal(maps, 1);
+      assert.equal(await dialog.getByText("Secret-street").count(), 1);
+      await dialog.getByRole("link", {name: "Открыть в Яндекс Картах"}).waitFor();
+      await dialog.getByRole("button", {name: "Приблизить карту"}).press("Enter");
+      assert.equal(await dialog.locator(".store-geo-pin.maplibregl-marker").count(), 1);
       await page.keyboard.press("Escape");
-      await stage.locator(".store-map-dialog iframe").waitFor({state: "detached"});
+      await button("Открыть карту").and(stage.locator(":focus")).waitFor();
+      await button("Открыть карту").press("Enter");
+      assert(await canvas.evaluate((current, original) => current === original, originalCanvas));
+      assert.equal(mapRequests, warmRequests);
+      await dialog.getByRole("button", {name: "Закрыть"}).click();
       await button("Открыть карту").and(stage.locator(":focus")).waitFor();
       for (const key of ["staff", "services"]) {
         await stage.locator(".store-" + key + " .store-details").first().press("Enter");
@@ -293,7 +323,8 @@ try {
   if (mode === "master") {
     await page.reload();
     await stage.locator(".store-info").waitFor();
-    assert.equal(maps, 0);
+    assert.equal(legacyMaps, 0);
+    assert.equal(mapRequests, 0);
     assert.equal(await page.getByRole("button", {name: "Мои записи"}).count(), 0);
     assert.equal(await page.locator("[data-booking-language]").count(), 0);
     await page.goto(url + "&lang=en");
@@ -341,17 +372,28 @@ async function crowdedStore() {
     await route.fulfill({response, body: (await response.text()).replace('<div class="booking-studio">',
       '<div class="booking-studio"><picture class="booking-photo booking-photo-cover"><img src="' + img + '"></picture>')});
   });
+  let releaseMap;
+  mapResponse = new Promise(resolve => { releaseMap = resolve; });
   await page.goto(url + "&wide=1");
   await stage.locator(".store-cover img").waitFor();
   const mapPreview = button("Карта расположения");
   await mapPreview.locator("img").evaluate(img => img.decode());
   assert.equal(await stage.locator("iframe").count(), 0);
-  const previewRequested = page.waitForRequest("**/export/embed.html*");
   await mapPreview.press("Enter");
-  await previewRequested;
-  await stage.getByRole("dialog", {name: "Место приёма"}).getByRole("button", {name: "Закрыть"}).click();
-  await stage.locator(".store-map-dialog iframe").waitFor({state: "detached"});
+  const dialog = stage.getByRole("dialog", {name: "Место приёма"});
+  await dialog.locator(".store-map-snapshot img").waitFor();
+  releaseMap(false);
+  await dialog.getByText("Карта недоступна", {exact: true}).waitFor({timeout: 10000});
+  mapResponse = null;
+  await dialog.locator(".store-map-snapshot img").waitFor();
+  assert.equal(legacyMaps, 0);
+  await dialog.getByRole("button", {name: "Закрыть"}).click();
   await mapPreview.and(stage.locator(":focus")).waitFor();
+  const attribution = button("Источники карты");
+  await attribution.scrollIntoViewIfNeeded();
+  await stage.locator(".store-map-credit-toggle[aria-expanded=false]:visible").waitFor({timeout: 7500});
+  await attribution.press("Enter");
+  await stage.getByRole("link", {name: "© OpenStreetMap", exact: true}).waitFor();
   await button("Развернуть").click();
   await button("Свернуть").click();
   const directions = stage.locator(".store-address summary");

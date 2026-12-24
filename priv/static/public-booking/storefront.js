@@ -1,9 +1,9 @@
 import {catalogList} from "./catalog.js";
 import {node, action, icon} from "./dom.js";
-import {showPoint} from "./map.js";
+import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
-const image = src => node("img", {src, alt: "", loading: "lazy", decoding: "async"});
+const image = src => node("img", {src, alt: "", draggable: "false", loading: "lazy", decoding: "async"});
 const muted = text => text && node("span", {class: "booking-muted"}, [text]);
 const externalLink = (href, attrs, children) =>
   node("a", {href, target: "_blank", rel: "noopener noreferrer", ...attrs}, children);
@@ -32,24 +32,6 @@ function phoneContact(phone, t) {
   return node("div", {class: "store-contact store-copy-action"}, [control, status]);
 }
 
-function mapDialog(trigger, point, t) {
-  const title = node("h2", {id: "store-map-title"}, [t("Место приёма")]);
-  const close = action(icon("close"), () => dialog.close(), {
-    ...quiet, autofocus: true, "aria-label": t("Закрыть")
-  });
-  const map = node("div", {class: "store-map"});
-  const dialog = node("dialog", {class: "booking-dialog store-map-dialog", "aria-labelledby": title.id}, [
-    node("div", {class: "booking-dialog-heading"}, [title, close]), map
-  ]);
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    trigger.focus({preventScroll: true});
-  });
-  trigger.closest(".booking-stage").append(dialog);
-  dialog.showModal();
-  if (!showPoint(map, point, false, t)) map.append(t("Карта недоступна"));
-}
-
 function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
   const {status, copy} = clipboard(branch.address, t);
@@ -62,35 +44,21 @@ function locationCard(branch, yandex, t) {
   }
 
   const point = branch.map_point;
-  const open = event => mapDialog(event.currentTarget, point, t);
-  const openMap = point?.confirmed && action([icon("pin"), t("Открыть карту")], open, {
-    class: "booking-button store-address-map", "aria-haspopup": "dialog"
-  });
+  const confirmed = confirmedPoint(point);
+  const open = event => map.open(event.currentTarget);
+  const snapshot = confirmed && /^\/(?![/\\])/.test(branch.map_preview_url || "") ? branch.map_preview_url : null;
+  const openMap = confirmed && action([icon("pin"), t("Открыть карту")], open,
+    {class: "booking-button store-address-map", "aria-haspopup": "dialog"});
   const externalMap = yandex?.startsWith("https://")
     ? externalLink(yandex, quiet, [t("Открыть в Яндекс Картах"), icon("next")])
     : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, quiet, [
       t(openMap ? "Открыть внешнюю карту" : "Открыть карту"), icon("next")
     ]);
-  let preview;
-  if (point?.confirmed && /^\/(?![/\\])/.test(branch.map_preview_url || "")) {
-    const snapshot = image(branch.map_preview_url);
-    const mapButton = action([snapshot, node("span", {class: "store-map-marker", "aria-hidden": "true"}, [icon("pin")])],
-      open, {class: "booking-button store-map-preview", "aria-label": t("Карта расположения"), "aria-haspopup": "dialog"});
-    preview = node("figure", {class: "store-map-figure"}, [
-      mapButton,
-      node("figcaption", {}, [
-        externalLink("https://openfreemap.org/", {}, ["OpenFreeMap"]), " · ",
-        externalLink("https://www.openmaptiles.org/", {}, ["© OpenMapTiles"]), " · ",
-        externalLink("https://www.openstreetmap.org/copyright", {}, ["© OpenStreetMap"])
-      ])
-    ]);
-    snapshot.addEventListener("error", () => {
-      if (mapButton === document.activeElement) openMap.focus();
-      preview.hidden = true;
-    }, {once: true});
-  }
+  const map = confirmed && locationMap({point, address: branch.address, snapshot, t,
+    externalMap: externalMap && externalMap.cloneNode(true)});
+  const preview = snapshot ? mapSnapshot(snapshot, t, open) : null;
   const caption = t("Адрес");
-  return node("section", {class: "store-address", "aria-label": caption}, [
+  const element = node("section", {class: "store-address", "aria-label": caption}, [
     node("div", {class: "store-address-body"}, [
       node("h3", {}, [caption]),
       node("div", {class: "store-address-line"}, [
@@ -102,8 +70,12 @@ function locationCard(branch, yandex, t) {
       route,
       (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap])
     ]),
-    preview
+    preview && preview.element
   ]);
+  return {element, mount: signal => {
+    preview && preview.mount(signal, () => openMap.focus());
+    map && map.mount(element, signal);
+  }};
 }
 
 // Only extract text from editor documents. No arbitrary markup or links in card buttons.
@@ -269,7 +241,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       {class: "booking-button store-card store-details store-work", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
   const workRail = () => rail("works", examples, works.length, photos);
   const serviceRail = () => rail("services", services, catalog.total, catalog.items.map(serviceCard));
-  let elements;
+  let elements, location;
   if (state.view === "catalog") {
     name = [services + " " + catalog.total, profile?.name].filter(Boolean).join(" · ");
     elements = catalogList({catalog, state, save, t, serviceCard, fetchPage, loading});
@@ -299,7 +271,9 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
           node("div", {class: "store-heading"}, [node("h3", {}, [staff + " " + performers.length])]),
           node("div", {class: "store-staff detail-staff"}, performers.map(personCard))
         ])];
-  } else elements = [info, locationCard(branch, links.yandex, t),
+  } else {
+    location = locationCard(branch, links.yandex, t);
+    elements = [info, location?.element,
     !master && rail("staff", staff, performers.length, performers.map(personCard)),
     serviceRail(), workRail(),
     config.content.consents.some(row => row.required) && node("footer", {class: "store-section"}, [
@@ -307,8 +281,9 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
         ? node("a", {class: "booking-text-link", href: row.url, target: "_blank", rel: "noopener"}, [row.text || t("Условия")])
         : node("p", {}, [row.text || t("Условия")]))
     ])
-  ];
-  function mount(stage) {
+    ];
+  }
+  function mount(stage, signal) {
     const heading = stage.querySelector("h2");
     // Moving the heading drops focus. Preserve show()'s decision for editor previews.
     const refocus = document.activeElement === heading;
@@ -324,9 +299,14 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     if (bio.isConnected) observer.observe(bio);
     mounts.forEach(start => start(observer));
     for (const img of stage.querySelectorAll("img")) {
+      img.draggable = false;
       img.onerror = () => { img.hidden = true; };
       if (img.complete && !img.naturalWidth) img.hidden = true;
     }
+    stage.querySelector(".booking-stage").addEventListener("dragstart", event => {
+      if (event.target instanceof HTMLImageElement) event.preventDefault();
+    }, {signal});
+    location?.mount(signal);
   }
   return {name, elements, mount};
 }
