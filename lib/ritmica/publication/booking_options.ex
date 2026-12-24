@@ -72,12 +72,19 @@ defmodule Ritmica.Publication.BookingOptions do
           for offer <- catalog.offerings,
               branch?(content, offer.branch.id),
               IndividualScenario.allows?(content, offer) do
-            if content["address_visible"] == false, do: hide_address(offer), else: offer
+            if content["address_visible"] == false or not has_address?(offer.branch),
+              do: hide_address(offer),
+              else: offer
           end
     }
   end
 
   def hide_address(%{branch: branch} = offer) do
+    translations =
+      Map.new(branch[:translations] || %{}, fn {lang, text} ->
+        {lang, Map.drop(text, ~w(address landmarks directions))}
+      end)
+
     %{
       offer
       | branch:
@@ -88,10 +95,14 @@ defmodule Ritmica.Publication.BookingOptions do
             map_url: nil,
             map_point: nil,
             has_map_preview: false,
+            translations: translations,
             media: Enum.reject(branch[:media] || [], &(&1["purpose"] == "directions"))
           })
     }
   end
+
+  def has_address?(%{address: address}) when is_binary(address), do: String.trim(address) != ""
+  def has_address?(_), do: false
 
   defdelegate branch?(content, id), to: Ritmica.Access.Forms
 end

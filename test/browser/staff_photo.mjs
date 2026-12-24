@@ -253,15 +253,20 @@ try {
     }
     await page.locator('button[aria-controls^="branch-location-"]').click();
     await page.route("https://www.openstreetmap.org/**", route => route.abort());
+    await page.route("https://tiles.openfreemap.org/**", route => route.abort());
+    await page.locator('input[name="address"]').fill("Rue de Rivoli");
     await page.locator('[name="map_point[lat]"]').fill("48.85");
     await page.locator('[name="map_point[lon]"]').fill("2.35");
     await page.locator("[data-preview-point]").click();
     assert.equal(await page.locator("[data-map-preview] iframe").count(),1);
+    const confirmedPoint = page.locator('[name="map_point[confirmed]"][type="checkbox"]');
+    await confirmedPoint.check();
     await page.locator('input[name="address"]').fill("Paris");
     assert.equal(await page.locator("[data-map-preview] iframe").count(),0);
-    await page.locator('[name="map_point[lat]"]').fill("48.85");
-    await page.locator('[name="map_point[lon]"]').fill("2.35");
-    await page.locator('[name="map_point[confirmed]"][type="checkbox"]').check();
+    assert.equal(await page.locator('[name="map_point[lat]"]').inputValue(),"48.85");
+    assert.equal(await page.locator('[name="map_point[lon]"]').inputValue(),"2.35");
+    assert.equal(await confirmedPoint.isChecked(),false);
+    await confirmedPoint.check();
     await page.locator('form[id^="editor-branch-"] button[type=submit]').last().click();
     await page.waitForFunction(() => document.querySelector('[id^="works-"][id$="-location"]')?.dataset.photos.length > 2);
     await page.reload();

@@ -274,7 +274,7 @@ defmodule Ritmica.Publication.BookingCatalog do
         %{
           links:
             links
-            |> Map.put(:yandex, yandex_link(content, links.yandex, branch[:map_url]))
+            |> Map.put(:yandex, yandex_link(content, branch, links.yandex))
             |> Map.reject(fn {_, url} -> is_nil(url) end),
           phone: phone && Ritmica.Publication.ContactLinks.phone_href(phone),
           logo: if(Ritmica.Catalog.Photo.valid_data_url?(logo), do: logo)
@@ -287,9 +287,12 @@ defmodule Ritmica.Publication.BookingCatalog do
 
   defp yandex_link(%{"address_visible" => false}, _, _), do: nil
 
-  defp yandex_link(_, nil, url) do
-    if Ritmica.Organizations.LocationDetails.map_provider(url) == :yandex, do: url
-  end
+  defp yandex_link(_, branch, url) do
+    if BookingOptions.has_address?(branch) do
+      fallback = branch[:map_url]
 
-  defp yandex_link(_, url, _), do: url
+      url ||
+        if(Ritmica.Organizations.LocationDetails.map_provider(fallback) == :yandex, do: fallback)
+    end
+  end
 end

@@ -41,9 +41,10 @@ defmodule Ritmica.Publication.PublishedForm do
 
             offers =
               for offer <- catalog.offerings do
-                if Enum.any?(hidden, &branch?(&1, offer.branch.id)),
-                  do: Ritmica.Publication.BookingOptions.hide_address(offer),
-                  else: offer
+                if not Ritmica.Publication.BookingOptions.has_address?(offer.branch) or
+                     Enum.any?(hidden, &branch?(&1, offer.branch.id)),
+                   do: Ritmica.Publication.BookingOptions.hide_address(offer),
+                   else: offer
               end
 
             {:ok, %{catalog | offerings: offers}}
@@ -200,13 +201,19 @@ defmodule Ritmica.Publication.PublishedForm do
       catalog: catalog,
       preselection: selection,
       locked: IndividualScenario.locked(content),
-      locations: IndividualScenario.locations(content, catalog.offerings),
+      locations:
+        IndividualScenario.locations(content, location_offers(org.mode, catalog.offerings)),
       restricted: get_in(content, ["target_link", "mode"]) == "fixed",
       prepayment: ConditionalPaths.policies(org.id, content, catalog.offerings),
       passes: :passes_and_gift_cards in org.enabled_blocks,
       available_login_methods: available_login_methods(org.id, content)
     }
   end
+
+  defp location_offers(:master, offers),
+    do: Enum.filter(offers, &Ritmica.Publication.BookingOptions.has_address?(&1.branch))
+
+  defp location_offers(_, offers), do: offers
 
   # Version configuration is cached, live assignments are not part of its key.
   defp scoped_configuration(%{"individual" => scenario} = config, offers) do

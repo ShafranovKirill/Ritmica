@@ -37,6 +37,8 @@ export function prepareMapPreview(form, readPoint, output, status, pending, save
     const submittedAt = editCount;
     status.textContent = pending;
     const image = await current.image;
+    // A cached result can resolve before the original submit event has finished.
+    await new Promise(resolve => setTimeout(resolve, 0));
     if (latestSubmission !== submission || !form.isConnected || !output.isConnected) return;
     status.textContent = "";
     if (current.key !== keyOf(readPoint()) || editCount !== submittedAt) return;

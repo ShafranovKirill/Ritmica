@@ -260,7 +260,10 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   defp apply_settings(socket, a, event, attrs, params) do
     values =
-      Map.merge(a.values, Map.take(attrs, Map.keys(headings(a.org)) ++ @colors ++ ["visible"]))
+      Map.merge(
+        a.values,
+        Map.take(attrs, Map.keys(headings(a.org)) ++ @colors ++ ~w(visible address_visible))
+      )
 
     values =
       case params["_target"] do
@@ -403,6 +406,16 @@ defmodule RitmicaWeb.LocationBookingLive do
                 class="admin-stack"
               >
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h2>{gettext("Адрес для клиентов")}</h2>
+                  <label class="service-toggle">
+                    <RitmicaWeb.WorkplaceControls.checkbox id="location-address-visible" role="switch" name="settings[address_visible]"
+                      value="true" checked={@values["address_visible"] == "true"} aria-checked={@values["address_visible"]}
+                      aria-describedby="location-address-hint" />
+                    {gettext("Показывать адрес")}
+                  </label>
+                  <p id="location-address-hint" class="work-hint">{gettext("Скрытие адреса также скрывает карту, подсказку «Как пройти» и ссылку на Яндекс Карты.")}</p>
+                </SaladUI.Card.card>
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h2>{gettext("Заголовки разделов")}</h2>
                   <div class="booking-headings">
                     <AdminFields.field
@@ -482,6 +495,12 @@ defmodule RitmicaWeb.LocationBookingLive do
               {gettext("Настройки локации")}
             </.link>
             <p class="work-hint">{gettext("Название, телефон, адрес, описание и фото.")}</p>
+          </div>
+          <div>
+            <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id, "branches", @branch.id, via) <> "#branch-location-#{@branch.id}"}>
+              {gettext("Адрес и карта")}
+            </.link>
+            <p class="work-hint">{gettext("Текст адреса, метка, «Как пройти» и ссылка на Яндекс Карты.")}</p>
           </div>
           <div>
             <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id, "services", @branch.id, via)}>

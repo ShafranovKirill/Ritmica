@@ -264,13 +264,18 @@ if (csrf) {
             };
             this.el.addEventListener("click", this.choose, true);
           }
-          this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
-          const portfolio = location.hash.startsWith("#works-") && document.getElementById(location.hash.slice(1));
-          if (portfolio && this.selectPanel && profile.contains(portfolio)) {
-            this.active = portfolio.closest('[id^="branch-photos-"]').id;
+          const buttons = [...this.el.querySelectorAll("[aria-controls]")];
+          this.active = buttons[0]?.getAttribute("aria-controls");
+          const target = document.getElementById(location.hash.slice(1));
+          const fromHash = this.selectPanel && target && buttons.find(button =>
+            document.getElementById(button.getAttribute("aria-controls"))?.contains(target));
+          if (fromHash) {
+            this.active = fromHash.getAttribute("aria-controls");
+            const focusTarget = target.id.startsWith("works-") ? target.querySelector("input[type=file]") : target;
             requestAnimationFrame(() => {
-              portfolio.scrollIntoView({block: "center"});
-              portfolio.querySelector("input[type=file]").focus({preventScroll: true});
+              if (!target.isConnected) return;
+              target.scrollIntoView({block: "center"});
+              focusTarget?.focus({preventScroll: true});
             });
           }
           this.selectPanel?.();
@@ -308,84 +313,137 @@ if (csrf) {
         mounted() {
           const form = this.el.closest("form");
           const status = () => this.el.querySelector("[data-zone-status]");
+          const input = this.el.querySelector("[data-client-address]");
+          const mapSearch = this.el.querySelector("[data-map-query]");
+          const map = this.el.querySelector("[data-point]");
           let manual = false;
           let generation = 0;
+          let addressRevision = 0;
           this.onFormChange = event => {
             if (event.target.name === "time_zone" && !this.applyingZone) {
               manual = true;
-              generation++;
+              if (!map) generation++;
               status().textContent = "";
             }
           };
           this.onZoneClick = event => {
             if (event.target.closest('[data-field-name="time_zone"] [role=option]')) {
               manual = true;
-              generation++;
+              if (!map) generation++;
               status().textContent = "";
             }
           };
           this.form = form;
           form?.addEventListener("click", this.onZoneClick);
           form?.addEventListener("change", this.onFormChange);
-          const map = this.el.querySelector("[data-point]");
           const field = key => map.querySelector('[name="map_point[' + key + ']"]');
           const preview = map?.querySelector("[data-map-preview]");
           const note = map?.querySelector("[data-point-status]");
+          const point = () => ({lat: field("lat").valueAsNumber, lon: field("lon").valueAsNumber});
+          const clearConfirmation = (message = "") => {
+            field("confirmed").checked = false;
+            preview.replaceChildren();
+            note.textContent = message;
+          };
           const mapOutput = map?.querySelector("[data-map-preview-input]");
           if (mapOutput && form) {
             this.mapPreview = prepareMapPreview(form, () => {
-              const {valueAsNumber: lat} = field("lat");
-              const {valueAsNumber: lon} = field("lon");
+              const {lat, lon} = point();
               const {value: address} = field("address");
-              if (field("confirmed").checked && address && Math.abs(lat) <= 85.051129 && Math.abs(lon) <= 180) {
+              if (field("confirmed").checked && address.trim() && Math.abs(lat) <= 85.051129 && Math.abs(lon) <= 180) {
                 return {lat, lon, address};
               }
               return null;
             }, mapOutput, map.querySelector("[data-map-preview-status]"),
               this.el.dataset.mapPending, () => map.dataset.savedPreview);
             map.addEventListener("change", event => {
-              if (event.target === field("confirmed")) this.mapPreview.prepare();
+              if (event.target !== field("confirmed")) return;
+              if (event.target.checked && !input.value.trim()) {
+                field("confirmed").checked = false;
+                note.textContent = this.el.dataset.pointAddress;
+                input.focus();
+                return;
+              }
+              const {lat, lon} = point();
+              if (event.target.checked && (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+                  Math.abs(lat) > 85.051129 || Math.abs(lon) > 180)) {
+                clearConfirmation(this.el.dataset.pointCoords);
+                field("lat").focus();
+                return;
+              }
+              this.mapPreview.prepare();
             });
           }
           if (map) map.querySelector("[data-preview-point]").onclick = () => {
-            const ok = showPoint(preview, {lat: field("lat").valueAsNumber, lon: field("lon").valueAsNumber}, true);
-            note.textContent = ok ? "Проверьте положение метки и подтвердите точку." : "Введите широту и долготу.";
+            const ok = showPoint(preview, point(), true);
+            note.textContent = ok ? this.el.dataset.pointReady : this.el.dataset.pointCoords;
           };
+          if (mapSearch) {
+            const suggest = () => this.pushEventTo(this.el, "suggest", {map_query: mapSearch.value});
+            this.el.querySelector("[data-map-search]").addEventListener("click", suggest);
+            mapSearch.addEventListener("keydown", event => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              suggest();
+            });
+          }
           this.el.addEventListener("input", event => {
-            if (map && event.target !== field("confirmed")) {
-              if (!map.contains(event.target)) {
-                field("lat").value = field("lon").value = "";
-                field("address").value = event.target.value;
-              }
-              field("source").value = "manual";
-              field("confirmed").checked = false;
-              preview.replaceChildren();
-              note.textContent = "";
+            if (map && event.target === input) {
+              addressRevision++;
+              field("address").value = input.value;
+              const {lat, lon} = point();
+              clearConfirmation(Number.isFinite(lat) && Number.isFinite(lon) ? this.el.dataset.pointEdit : "");
+              return;
             }
+            if (map && [field("lat"), field("lon")].includes(event.target)) {
+              field("source").value = "manual";
+              clearConfirmation();
+            }
+            if (map && event.target === field("confirmed")) return;
             generation++;
             status().textContent = "";
           });
           this.el.addEventListener("click", event => {
             const option = event.target.closest("[data-address-choice]");
-            const input = this.el.querySelector("input");
-            if (!option || input.value !== option.closest("[data-query]").dataset.query) return;
+            if (!option) return;
+            const query = mapSearch ? mapSearch.value.trim() : input.value;
+            if (query !== option.closest("[data-query]").dataset.query) return;
             const address = option.dataset.addressChoice;
-            input.value = address;
-            input.dispatchEvent(new Event("input", {bubbles: true}));
-            input.focus();
-            if (!map && (manual || !form?.querySelector('[name="time_zone"]'))) return;
+            if (map) {
+              field("lat").value = "";
+              field("lon").value = "";
+              field("source").value = "manual";
+              clearConfirmation(this.el.dataset.pointPending);
+            } else {
+              input.value = address;
+              input.dispatchEvent(new Event("input", {bubbles: true}));
+              input.focus();
+              if (manual || !form?.querySelector('[name="time_zone"]')) return;
+            }
             const request = ++generation;
+            const emptyAddressAtRequest = map && !input.value.trim();
+            const requestedAddressRevision = addressRevision;
             status().textContent = this.el.dataset.pending;
             this.pushEventTo(this.el, "resolve-zone", {address}, reply => {
-              if (generation !== request || input.value !== address || !this.el.isConnected) return;
-              if (map && reply.point) {
-                field("lat").value = reply.point.lat;
-                field("lon").value = reply.point.lon;
-                field("source").value = "dadata";
-                note.textContent = reply.point.precise ? "Подтвердите точку на карте." : "Неточная привязка. Проверьте координаты.";
+              if (generation !== request || !this.el.isConnected || (!map && input.value !== address)) return;
+              if (map) {
+                if (reply.point) {
+                  if (emptyAddressAtRequest && addressRevision === requestedAddressRevision && !input.value.trim()) {
+                    input.value = address;
+                    input.dispatchEvent(new Event("input", {bubbles: true}));
+                  }
+                  field("address").value = input.value;
+                  field("lat").value = reply.point.lat;
+                  field("lon").value = reply.point.lon;
+                  field("source").value = "dadata";
+                  showPoint(preview, point(), true);
+                  note.textContent = reply.point.precise ? this.el.dataset.pointReady : this.el.dataset.pointImprecise;
+                } else {
+                  note.textContent = this.el.dataset.pointUnavailable;
+                }
               }
               if (manual) { status().textContent = ""; return; }
-              const radio = [...form.querySelectorAll('[name="time_zone"]')].find(item => item.value === reply.zone);
+              const radio = [...(form?.querySelectorAll('[name="time_zone"]') || [])].find(item => item.value === reply.zone);
               status().textContent = radio ? "" : this.el.dataset.manual;
               if (radio) {
                 this.applyingZone = true;

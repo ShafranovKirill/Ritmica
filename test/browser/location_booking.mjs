@@ -78,6 +78,12 @@ try {
   assert.notEqual(lines[0].color, lines[1].color);
   assert.equal(lines[1].background, "rgba(0, 0, 0, 0)");
   await page.setViewportSize({width:390, height:850});
+  await page.locator("#booking-related").getByRole("link", {name:"Адрес и карта", exact:true}).press("Enter");
+  await page.locator('[id^="branch-location-"]:focus').waitFor();
+  assert.match(new URL(page.url()).hash, /^#branch-location-\d+$/);
+  assert.equal(await page.locator('[aria-controls^="branch-location-"][aria-current="location"]').count(), 1);
+  await page.getByRole("link", {name:"Вернуться в онлайн-запись"}).press("Enter");
+  await page.locator(".phx-connected #publication-settings").waitFor();
   const profile = page.locator("#booking-related").getByRole("link", {name:"Профиль компании"});
   await profile.press("Enter");
   await page.locator("#editor-organization-new").waitFor();
@@ -94,6 +100,14 @@ try {
   await tabs.getByRole("link", {name:"Страница"}).click();
   await page.locator(".phx-connected #publication-settings").waitFor();
   await page.setViewportSize({width:1440, height:900});
+  const addressToggle = page.locator("#location-address-visible");
+  await checkFocus(page, addressToggle);
+  for (const shown of [false, true]) {
+    await addressToggle.press("Space");
+    await page.locator(`#location-address-visible[aria-checked=${shown}]`).waitFor();
+    await page.getByRole("button", {name:"Сохранить", exact:true}).click();
+    await page.locator(`#location-navigation:not([data-unsaved]) #location-address-visible[aria-checked=${shown}]`).waitFor();
+  }
   const toggle = page.locator("#location-visible");
   await checkFocus(page, toggle);
   await page.keyboard.press("Space");

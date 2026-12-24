@@ -703,6 +703,106 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, []} = Ritmica.Publication.list_forms(other.id, s.org.id)
   end
 
+  for mode <- [:master, :pro] do
+    test "the #{mode} owner can hide and restore public address details" do
+      alias Ritmica.{Organizations, Publication, SiteAddresses}
+      mode = unquote(mode)
+      slug = "address-switch-#{mode}"
+      s = studio(slug, mode)
+      public!(s)
+      performer(s)
+      actor = s.owner.id
+      org = s.org.id
+      branch = s.branch.id
+      address = "Вход со двора, дом 4"
+      directions = "Второй этаж"
+      yandex = "https://yandex.ru/maps/?text=Studio"
+
+      point = %{
+        "address" => address,
+        "lat" => 55.1,
+        "lon" => 37.2,
+        "source" => "dadata",
+        "confirmed" => true
+      }
+
+      assert {:ok, _} =
+               Organizations.update_branch(actor, org, branch, %{
+                 address: address,
+                 directions: directions,
+                 yandex_url: yandex,
+                 map_point: point
+               })
+
+      {:ok, binding} = SiteAddresses.claim(s.operator.id, org, :subdomain, slug)
+      {:ok, _} = SiteAddresses.verify(s.operator.id, org, binding.id)
+      {:ok, _} = SiteAddresses.set_primary(s.operator.id, org, binding.id)
+      {:ok, initial} = Publication.location_page(actor, org, branch)
+
+      {:ok, page} =
+        Publication.save_location_page(actor, org, branch, initial.stamp, initial.values)
+
+      {host, path} = {URI.parse(page.url).host, URI.parse(page.url).path}
+
+      get_card = fn ->
+        build_conn()
+        |> Map.put(:host, host)
+        |> get(path <> "/catalog?view=catalog")
+        |> json_response(200)
+        |> Map.fetch!("data")
+      end
+
+      assert %{
+               "branch" => %{
+                 "address" => ^address,
+                 "directions" => ^directions,
+                 "map_point" => %{"lat" => 55.1}
+               },
+               "card" => %{"links" => %{"yandex" => ^yandex}}
+             } = get_card.()
+
+      conn = staff_conn(s.owner, "#{slug}-owner@example.test")
+
+      {:ok, editor, _} =
+        live(conn, "/panel/companies/#{org}/settings/online-booking?branch=#{branch}")
+
+      assert has_element?(editor, "#location-address-visible[aria-checked=true]")
+
+      assert render_submit(editor, "save", %{"settings" => %{"address_visible" => "false"}}) =~
+               "Настройки сохранены."
+
+      assert has_element?(editor, "#location-address-visible[aria-checked=false]")
+      hidden = get_card.()
+
+      assert Map.take(
+               hidden["branch"],
+               ~w(address directions landmarks map_point map_preview_url)
+             ) ==
+               Map.new(~w(address directions landmarks map_point map_preview_url), &{&1, nil})
+
+      refute Map.has_key?(hidden["card"]["links"], "yandex")
+
+      assert {:ok, %{address: ^address, map_point: ^point, directions: ^directions}} =
+               Organizations.get_branch(actor, org, branch)
+
+      assert render_submit(editor, "save", %{"settings" => %{"address_visible" => "true"}}) =~
+               "Настройки сохранены."
+
+      assert has_element?(editor, "#location-address-visible[aria-checked=true]")
+      restored = get_card.()
+      assert restored["branch"]["address"] == address
+      assert restored["card"]["links"]["yandex"] == yandex
+
+      if s.org.mode == :master do
+        assert {:ok, _} = Organizations.update_branch(actor, org, branch, %{address: ""})
+        without_address = get_card.()
+        assert without_address["branch"]["directions"] == nil
+        assert without_address["branch"]["map_point"] == nil
+        refute Map.has_key?(without_address["card"]["links"], "yandex")
+      end
+    end
+  end
+
   test "a first cover is private until atomic save, and a failed replacement preserves the release" do
     alias Ritmica.Publication
     s = studio("first-cover")

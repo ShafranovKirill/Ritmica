@@ -229,7 +229,10 @@ defmodule Ritmica.Publication.LocationPage do
       status: :editor,
       empty: empty?(info, page, draft),
       stamp: stamp(page, id, info.visible),
-      values: Map.put(values, "visible", to_string(info.visible)),
+      values:
+        values
+        |> Map.put("visible", to_string(info.visible))
+        |> Map.put("address_visible", to_string(Map.get(draft, "address_visible", true))),
       url: info.url,
       visible: info.visible,
       reason: info.reason,
@@ -262,9 +265,12 @@ defmodule Ritmica.Publication.LocationPage do
     media = previous["media"] || %{}
     current = media["cover"] || media["background"]
     cover = Map.get(values, "cover", current["id"])
-    fields = Map.drop(values, ["cover", "visible"])
+    fields = Map.drop(values, ~w(cover visible address_visible))
+    address_visible = Map.get(draft, "address_visible", true)
+    address_setting = Map.get(values, "address_visible", to_string(address_visible))
 
     if Map.get(values, "visible", "true") in ["true", "false"] and
+         address_setting in ["true", "false"] and
          Map.keys(fields) -- ~w(performers services icon_color button_color gradient_color) == [] and
          Enum.all?(fields, fn {k, v} ->
            is_binary(v) and
@@ -291,8 +297,15 @@ defmodule Ritmica.Publication.LocationPage do
           theme |> Map.put("media", updated) |> Map.delete("background_mode")
         end
 
-      with :ok <- Branding.validate(theme, previous),
-           do: Draft.validate(Map.put(draft, "theme", theme))
+      content = Map.put(draft, "theme", theme)
+      show_address = address_setting == "true"
+
+      content =
+        if show_address == address_visible,
+          do: content,
+          else: Map.put(content, "address_visible", show_address)
+
+      with :ok <- Branding.validate(theme, previous), do: Draft.validate(content)
     else
       {:error, :invalid_settings}
     end

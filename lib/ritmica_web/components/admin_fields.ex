@@ -298,6 +298,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:values, :map, required: true)
   attr(:errors, :map, required: true)
   attr(:branch, :map, default: nil)
+  attr(:include_map, :boolean, default: true)
 
   def booking_links(assigns) do
     ~H"""
@@ -308,12 +309,29 @@ defmodule RitmicaWeb.AdminFields do
         <.field :for={{field, label, example} <- [
           {:instagram_url, "Instagram", "https://www.instagram.com/studio/"},
           {:vk_url, gettext("ВКонтакте"), "https://vk.com/studio"},
-          {:telegram_url, "Telegram", "https://t.me/studio"},
-          {:yandex_url, gettext("Яндекс Карты"), "https://yandex.ru/maps/org/…"}
+          {:telegram_url, "Telegram", "https://t.me/studio"}
         ]} name={to_string(field)} type="url" label={label} placeholder={example} maxlength="2048"
           value={Map.get(@values, to_string(field), @branch && Map.get(@branch, field))}
           error={@errors[to_string(field)]} />
+        <.booking_map_link :if={@include_map} values={@values} errors={@errors} branch={@branch} />
       </div>
+    </div>
+    """
+  end
+
+  attr(:values, :map, required: true)
+  attr(:errors, :map, required: true)
+  attr(:branch, :map, default: nil)
+
+  def booking_map_link(assigns) do
+    ~H"""
+    <div>
+      <% hint = "booking-yandex-hint-#{@branch && @branch.id || "new"}" %>
+      <.field name="yandex_url" type="url" label={gettext("Ссылка на Яндекс Карты")}
+        placeholder="https://yandex.ru/maps/org/…" maxlength="2048" hint_id={hint}
+        value={Map.get(@values, "yandex_url", @branch && Map.get(@branch, :yandex_url))}
+        error={@errors["yandex_url"]} />
+      <p class="work-hint" id={hint}>{gettext("Эта необязательная ссылка добавляет отдельную кнопку Яндекс Карт в блок адреса.")}</p>
     </div>
     """
   end
