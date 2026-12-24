@@ -104,10 +104,11 @@ try {
     })));
     if (mode === "pro") {
       await button("Скопировать номер +7 999 123-45-67").waitFor();
-      const yandex = stage.getByRole("link", {name: "Открыть в Яндекс Картах"});
+      const yandex = stage.getByRole("link", {name: "Открыть в Яндекс", exact: true});
       assert.equal(await yandex.getAttribute("href"), "https://yandex.ru/maps/org/studio/123/");
-      assert.equal(await yandex.locator("svg path").first().evaluate(path => getComputedStyle(path).fill),
-        "rgb(255, 68, 51)");
+      const symbol = yandex.locator(".store-yandex-symbol");
+      assert.equal(await symbol.evaluate(badge => getComputedStyle(badge).backgroundColor), "rgb(252, 63, 29)");
+      assert.equal(await symbol.locator("svg path").evaluate(path => getComputedStyle(path).fill), "rgb(255, 255, 255)");
     }
     if (path === "master") {
       assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
@@ -422,8 +423,10 @@ async function crowdedStore() {
   const mapPreview = button("Карта расположения");
   const address = stage.getByRole("region", {name: "Адрес", exact: true});
   const openMap = address.getByRole("button", {name: "Открыть карту", exact: true});
-  const landmarkText = address.locator(".store-address-landmark");
-  await landmarkText.filter({hasText: landmark}).waitFor();
+  const directions = address.locator("summary");
+  await directions.waitFor();
+  assert.equal(await address.getByText(landmark).count(), 0);
+  await address.getByText("Вход со двора", {exact: true}).waitFor({state: "hidden"});
   async function waitForCenteredPin() {
     await page.waitForFunction(section => {
       const preview = section.querySelector(".store-map-preview");
@@ -459,7 +462,6 @@ async function crowdedStore() {
   await button("Развернуть").click();
   await button("Свернуть").click();
   await page.setViewportSize({width: 1440, height: 844});
-  const directions = address.locator("summary");
   const title = address.getByRole("heading", {name: "Secret-street", exact: true});
   const titlePosition = el => {
     const {top, left, width} = el.getBoundingClientRect();
@@ -485,14 +487,16 @@ async function crowdedStore() {
   assert(await openMap.evaluate(button =>
     getComputedStyle(button).backgroundColor === "rgb(247, 246, 245)"));
   await page.mouse.move(0, 0);
-  for (const width of [1440, 768, 390, 320]) {
+  for (const [width, scale, singleRow] of [[1440, 100, true], [768, 125, false], [440, 100, true],
+    [390, 100, false], [320, 125, false]]) {
     await page.setViewportSize({width, height: 844});
-    await page.evaluate(() => document.documentElement.style.fontSize = "125%");
+    await page.evaluate(scale => document.documentElement.style.fontSize = scale + "%", scale);
     await waitForCenteredPin();
-    assert(await address.evaluate((section, width) => {
+    assert(await address.evaluate((section, {width, singleRow}) => {
       const bounds = section.getBoundingClientRect();
       const title = section.querySelector("h3").getBoundingClientRect();
-      const directions = section.querySelector("summary").getBoundingClientRect();
+      const trigger = section.querySelector("summary");
+      const directions = trigger.getBoundingClientRect();
       const preview = section.querySelector(".store-map-preview");
       const map = preview.getBoundingClientRect();
       const photo = preview.querySelector("img");
@@ -500,29 +504,40 @@ async function crowdedStore() {
       const [open, yandex] = actions.children;
       const first = open.getBoundingClientRect();
       const second = yandex.getBoundingClientRect();
-      if (getComputedStyle(photo).objectFit !== "cover") return false;
-      if (getComputedStyle(actions).backgroundImage !== "none" || getComputedStyle(preview).borderTopLeftRadius !== "22px") return false;
+      if (getComputedStyle(photo).objectFit !== "cover" || getComputedStyle(section).borderTopWidth !== "1px" ||
+          getComputedStyle(section).borderTopLeftRadius !== "22px" ||
+          getComputedStyle(preview).borderTopLeftRadius !== "14px") return false;
       for (const control of [open, yandex]) {
         const style = getComputedStyle(control);
         if (style.backgroundColor !== "rgb(255, 255, 255)" || style.borderTopWidth !== "1px" ||
-            style.borderTopLeftRadius !== "11px" || style.boxShadow === "none") return false;
+            style.borderTopLeftRadius !== "10px" || style.boxShadow === "none" || control.scrollWidth > control.clientWidth) return false;
+        const label = document.createRange();
+        label.selectNodeContents(control.lastElementChild);
+        if (label.getClientRects().length !== 1) return false;
       }
-      if (first.height < 44 || second.height < 44 || Math.abs(first.width - second.width) > 1 ||
-          Math.abs(first.left - map.left - 11) > 1 || Math.abs(map.right - second.right - 11) > 1 ||
-          first.top < map.top || Math.abs(map.bottom - second.bottom - 11) > 1) return false;
-      if (title.bottom > directions.top || directions.left !== title.left) return false;
-      const landmark = section.querySelector(".store-address-landmark").getBoundingClientRect();
-      if (landmark.top < title.bottom || landmark.bottom > directions.top) return false;
+      if (first.height < 40 || second.height < 40 || Math.abs(first.width - second.width) > 1 ||
+          Math.abs(first.left - map.left - 10) > 1 || Math.abs(map.right - second.right - 10) > 1 ||
+          first.top <= map.top || Math.abs(map.bottom - second.bottom - 10) > 1) return false;
+      if (singleRow ? first.top !== second.top || Math.abs(second.left - first.right - 8) > 1
+        : Math.abs(second.top - first.bottom - 8) > 1 || first.left !== second.left) return false;
+      if (title.bottom > directions.top || directions.left !== title.left ||
+          getComputedStyle(trigger).backgroundColor === "rgba(0, 0, 0, 0)") return false;
+      if (Math.abs(map.right - bounds.right + 13) > 1 || map.height < 192 || map.height > 200) return false;
       if (width < 768) {
-        return directions.bottom <= map.top && map.width === bounds.width && map.height >= 270 && map.height <= 300 &&
-          Math.abs(second.top - first.bottom - 8) < 1 && first.left === second.left;
+        return title.top > map.bottom && Math.abs(map.left - bounds.left - 13) < 1;
       }
-      if (directions.right > map.left || Math.abs(map.right - bounds.right) > 1 || map.width < bounds.width * .55) return false;
-      if (Math.abs(title.top + directions.bottom - map.top - map.bottom) > 1) return false;
-      return width === 1440
-        ? map.height >= 310 && map.height <= 330 && first.top === second.top && Math.abs(second.left - first.right - 8) < 1
-        : Math.abs(second.top - first.bottom - 8) < 1 && first.left === second.left;
-    }, width), "address layout at " + width);
+      return directions.right < map.left && Math.abs(map.width - Math.min(400, (bounds.width - 26) * .56)) < 1 &&
+        Math.abs(title.top + directions.bottom - map.top - map.bottom) < 1;
+    }, {width, singleRow}), "address layout at " + width + "px and " + scale + "% text");
+    if (width === 1440 || width === 440) {
+      await directions.press("Tab");
+      await mapPreview.and(stage.locator(":focus")).waitFor();
+      await page.keyboard.press("Tab");
+      await openMap.and(stage.locator(":focus-visible")).waitFor();
+      await page.keyboard.press("Tab");
+      await address.getByRole("link", {name: "Открыть в Яндекс", exact: true})
+        .and(stage.locator(":focus-visible")).waitFor();
+    }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert(await stage.locator(".store-cover img").evaluate(cover =>
       cover.offsetWidth === cover.closest(".store-hero").clientWidth && getComputedStyle(cover).objectFit === "cover"));
@@ -556,6 +571,8 @@ async function crowdedStore() {
   }
   await page.evaluate(() => document.documentElement.style.fontSize = "200%");
   await waitForCenteredPin();
+  assert(await address.locator(".store-map-action").evaluateAll(controls =>
+    controls.every(control => control.scrollWidth <= control.clientWidth)));
   await page.evaluate(() => document.documentElement.style.fontSize = "125%");
   await button("Примеры работ 7").press("Enter");
   await stage.locator("dialog[open]").waitFor();
@@ -579,13 +596,21 @@ async function crowdedStore() {
   await mapPreview.locator("img").dispatchEvent("error");
   await mapPreview.waitFor({state: "hidden"});
   await openMap.and(stage.locator(":focus")).waitFor();
-  assert.equal(await address.locator(".store-address-actions").evaluate(actions => getComputedStyle(actions).position), "static");
+  assert(await address.evaluate(section => {
+    const heading = section.querySelector(".store-heading");
+    const actions = section.querySelector(".store-address-actions");
+    return actions.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom;
+  }));
   showYandex = false;
-  for (const hint of [null, " аптека рядом  со входом "]) {
+  for (const [hint, expected] of [[null, landmark], [" " + landmark + " ", landmark]]) {
     locationDetails = {landmarks: landmark, directions: hint, map_preview_url: img};
     await page.goto(url + "&wide=1");
-    await landmarkText.filter({hasText: landmark}).waitFor();
-    assert.equal(await directions.count(), 0);
+    await directions.waitFor();
+    const instructions = address.getByText(expected, {exact: true});
+    await instructions.waitFor({state: "hidden"});
+    await directions.press("Enter");
+    await instructions.waitFor();
+    assert.equal(await instructions.count(), 1);
     assert.equal(await address.locator(".store-address-actions").getByRole("button").count(), 1);
     assert.equal(await address.locator(".store-address-actions").getByRole("link").count(), 0);
     for (const width of [1440, 390]) {
@@ -596,10 +621,14 @@ async function crowdedStore() {
   locationDetails = {landmarks: " ", directions: "Только маршрут", map_preview_url: null};
   await page.goto(url + "&wide=1");
   await title.waitFor();
-  assert.equal(await landmarkText.count(), 0);
   await directions.press("Enter");
   await address.getByText("Только маршрут", {exact: true}).waitFor();
   assert.equal(await mapPreview.count(), 0);
+  await openMap.waitFor();
+  locationDetails = {landmarks: null, directions: " ", map_preview_url: null};
+  await page.goto(url + "&wide=1");
+  await title.waitFor();
+  assert.equal(await directions.count(), 0);
   await openMap.waitFor();
 }
 

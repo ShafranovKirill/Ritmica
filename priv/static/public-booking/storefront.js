@@ -35,10 +35,8 @@ function phoneContact(phone, t) {
 
 function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
-  const landmark = branch.landmarks?.trim();
-  const directions = branch.directions?.trim();
-  const normalizeHint = text => text?.replace(/\s+/g, " ").toLowerCase();
-  const route = directions && normalizeHint(directions) !== normalizeHint(landmark) &&
+  const directions = branch.directions?.trim() || branch.landmarks?.trim();
+  const route = directions &&
     document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
   if (route) {
     route.querySelector("[data-contact-title]").replaceChildren(icon("route"), t("Как пройти"));
@@ -49,21 +47,26 @@ function locationCard(branch, yandex, t) {
   const confirmed = confirmedPoint(point);
   const open = event => map.open(event.currentTarget);
   const snapshot = confirmed && /^\/(?![/\\])/.test(branch.map_preview_url || "") ? branch.map_preview_url : null;
-  const openMap = confirmed && action([icon("map"), t("Открыть карту")], open,
+  const label = text => node("span", {}, [t(text)]);
+  const openMap = confirmed && action([icon("map"), label("Открыть карту")], open,
     {...mapAction, "aria-haspopup": "dialog"});
-  const externalMap = yandex?.startsWith("https://")
-    ? externalLink(yandex, mapAction, [icon("yandexMaps"), t("Открыть в Яндекс Картах")])
+  const hasYandex = yandex?.startsWith("https://");
+  const externalMap = hasYandex
+    ? externalLink(yandex, mapAction, [
+      node("span", {class: "store-yandex-symbol"}, [icon("yandex")]), label("Открыть в Яндекс")
+    ])
     : branch.map_url?.startsWith("https://") && externalLink(branch.map_url, mapAction, [
-      icon("map"), t(openMap ? "Открыть внешнюю карту" : "Открыть карту")
+      icon("map"), label(openMap ? "Открыть внешнюю карту" : "Открыть карту")
     ]);
   const preview = snapshot ? mapSnapshot(snapshot, t, open) : null;
-  const map = confirmed && locationMap({point, address: branch.address, snapshot, t,
-    externalMap: externalMap && externalMap.cloneNode(true)});
+  const dialogLink = confirmed && (hasYandex
+    ? externalLink(yandex, mapAction, [icon("yandexMaps"), label("Открыть в Яндекс Картах")])
+    : externalMap && externalMap.cloneNode(true));
+  const map = confirmed && locationMap({point, address: branch.address, snapshot, externalMap: dialogLink, t});
   const actions = (openMap || externalMap) && node("div", {class: "store-address-actions"}, [openMap, externalMap]);
   const element = node("section", {class: "store-section store-address", "aria-label": t("Адрес")}, [
     node("div", {class: "store-heading"}, [
       node("h3", {}, [branch.address]),
-      landmark && node("p", {class: "store-address-landmark booking-muted"}, [landmark]),
       route
     ]),
     (preview || actions) && node("div", {class: "store-address-map"}, [preview?.element, actions])

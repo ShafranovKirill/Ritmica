@@ -56,6 +56,7 @@ window.ritmicaBookingEnglish = {
   "Карта недоступна": "Map unavailable",
   "Открыть карту": "Open map",
   "Открыть внешнюю карту": "Open external map",
+  "Открыть в Яндекс": "Open in Yandex",
   "Открыть в Яндекс Картах": "Open in Yandex Maps",
   "Карта расположения": "Location map",
   "Место приёма": "Location",
