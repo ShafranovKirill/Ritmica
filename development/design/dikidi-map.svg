@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1496" height="1200" viewBox="0 0 1496 1200" role="img" aria-labelledby="title description">
+<title id="title">DIKIDI — расположение элементов на шести экранах</title>
+<desc id="description">Схемы каталога услуг, настройки списка онлайн, оформления страницы, публичного профиля, выбора времени и контактной формы. Наблюдения из веб-кабинета 25 декабря 2026 года.</desc>
+<style>
+text { font-family: "DejaVu Sans", Arial, sans-serif; fill: #182b36; }
+.title { font-size: 41px; font-weight: bold; letter-spacing: -0.75px; }
+.label { font-size: 13px; font-weight: bold; fill: #176252; letter-spacing: 1.2px; }
+.subtitle { font-size: 17px; fill: #435c66; }
+.panel-title { font-size: 22px; font-weight: bold; }
+.body { font-size: 15px; }
+.small { font-size: 13px; fill: #435c66; }
+.strong { font-size: 14px; font-weight: bold; }
+.selected { font-size: 14px; font-weight: bold; fill: #185e51; }
+.button { font-size: 14px; font-weight: bold; fill: #fff; }
+.foot { font-size: 15px; fill: #435c66; }
+</style>
+<rect x="0" y="0" width="1496" height="1200" rx="0" fill="#f2f6f5"/>
+<text x="64" y="51" class="label">ИССЛЕДОВАНИЕ RITMICA / DIKIDI BUSINESS</text>
+<text x="64" y="105" class="title">Где настроить запись и что увидит клиент</text>
+<text x="64" y="139" class="subtitle">Расположение элементов в веб-интерфейсе · 25 декабря 2026</text>
+<g transform="translate(64 174)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">01</text>
+<text x="56" y="41" class="panel-title">Каталог услуг</text>
+<text x="22" y="66" class="small">Настройки → Услуги</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<text x="22" y="112" class="small">Фильтры каталога</text>
+<text x="233" y="112" class="small">Действия</text>
+<rect x="22" y="124" width="72" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="58" y="146" class="small" text-anchor="middle">Категории</text>
+<rect x="99" y="124" width="51" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="124.5" y="146" class="small" text-anchor="middle">Услуги</text>
+<rect x="155" y="124" width="69" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="189.5" y="146" class="small" text-anchor="middle">Активные</text>
+<rect x="233" y="124" width="193" height="34" rx="7" fill="#e9f4f0" stroke="#cedbd8"/>
+<text x="329.5" y="146" class="small" text-anchor="middle">Настройка для онлайн-записи</text>
+<rect x="431" y="124" width="100" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="481" y="146" class="small" style="font-size:12px" text-anchor="middle">Категории услуг</text>
+<rect x="536" y="124" width="114" height="34" rx="7" fill="#155d50"/>
+<text x="593" y="146" class="small" style="fill:#fff;font-weight:bold;font-size:12px" text-anchor="middle">Добавить услугу</text>
+<rect x="22" y="205" width="628" height="79" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="35" y="229" class="strong">Услуга</text>
+<text x="245" y="229" class="strong">Длительность</text>
+<text x="402" y="229" class="strong">Стоимость</text>
+<text x="566" y="229" class="strong">Ссылка</text>
+<path d="M35 241H638" stroke="#cedbd8" fill="none"/>
+<text x="35" y="266" class="body">Массаж спины</text>
+<text x="245" y="266" class="body">30 мин</text>
+<text x="402" y="266" class="body">500 ₽</text>
+<text x="566" y="266" class="body">На запись</text>
+</g>
+<g transform="translate(760 174)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">02</text>
+<text x="56" y="41" class="panel-title">Видимость и порядок услуг</text>
+<text x="22" y="66" class="small">Каталог → Настройка для онлайн-записи</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<rect x="22" y="95" width="628" height="189" rx="10" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="38" y="119" class="strong">Услуги</text>
+<text x="38" y="145" class="selected">Все услуги онлайн</text>
+<path d="M38 155H634" stroke="#cedbd8" fill="none"/>
+<text x="38" y="178" class="body">Без категории</text>
+<text x="209" y="178" class="small">2 из 2</text>
+<rect x="510" y="160" width="124" height="25" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="572.0" y="177.5" class="small" text-anchor="middle">По алфавиту</text>
+<text x="38" y="209" class="body">массажи</text>
+<text x="209" y="209" class="small">1 из 1</text>
+<rect x="510" y="191" width="124" height="25" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="572.0" y="208.5" class="small" text-anchor="middle">По алфавиту</text>
+<path d="M38 225H634" stroke="#cedbd8" fill="none"/>
+<rect x="38" y="236" width="82" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="79.0" y="258.0" class="small" text-anchor="middle">Отмена</text>
+<text x="494" y="258" class="small" text-anchor="end">Услуг онлайн 3 из 3</text>
+<rect x="510" y="236" width="124" height="34" rx="7" fill="#155d50"/>
+<text x="572.0" y="258.0" class="button" text-anchor="middle">Сохранить</text>
+</g>
+<g transform="translate(64 506)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">03</text>
+<text x="56" y="41" class="panel-title">Оформление страницы</text>
+<text x="22" y="66" class="small">Настройки → Онлайн-запись → Дизайн</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<rect x="22" y="95" width="126" height="188" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<rect x="156" y="95" width="162" height="188" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<rect x="326" y="95" width="132" height="188" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<rect x="466" y="95" width="184" height="188" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="32" y="120" class="strong">Настройки</text>
+<text x="31" y="145" class="selected">Онлайн-запись</text>
+<text x="167" y="120" class="small">Статус</text>
+<text x="167" y="145" class="small">Правила бронирования</text>
+<text x="167" y="170" class="small">Настройки</text>
+<text x="167" y="195" class="selected">Дизайн</text>
+<text x="167" y="220" class="small">Метрика</text>
+<text x="167" y="245" class="small">Оферта</text>
+<text x="336" y="120" class="small">Фон</text>
+<text x="336" y="145" class="small">Названия блоков</text>
+<text x="336" y="170" class="small">Цвета</text>
+<text x="336" y="195" class="small">Сброс</text>
+<text x="477" y="120" class="strong">Предпросмотр</text>
+<rect x="477" y="134" width="162" height="34" rx="8" fill="#e9f4f0"/>
+<rect x="477" y="176" width="162" height="89" rx="8" fill="#ffffff" stroke="#cedbd8"/>
+<text x="488" y="197" class="small">Профиль</text>
+<path d="M488 206H628" stroke="#cedbd8" fill="none"/>
+<text x="488" y="224" class="small">Специалисты</text>
+<text x="488" y="247" class="small">Услуги и группы</text>
+</g>
+<g transform="translate(760 506)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">04</text>
+<text x="56" y="41" class="panel-title">Публичный профиль</text>
+<text x="22" y="66" class="small">Прямая ссылка проекта</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<rect x="22" y="95" width="628" height="59" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="36" y="119" class="strong">Фото · Название · Адрес</text>
+<text x="36" y="140" class="small">Телефон → Показать</text>
+<rect x="508" y="107" width="128" height="34" rx="7" fill="#155d50"/>
+<text x="572.0" y="129.0" class="button" text-anchor="middle">Записаться</text>
+<text x="36" y="177" class="strong">На карте</text>
+<path d="M22 190H650" stroke="#cedbd8" fill="none"/>
+<text x="36" y="214" class="strong">Услуги</text>
+<text x="36" y="239" class="body">Массаж спины · 30 мин · 500 ₽</text>
+<rect x="508" y="218" width="128" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="572.0" y="240.0" class="small" text-anchor="middle">Записаться</text>
+<path d="M22 256H650" stroke="#cedbd8" fill="none"/>
+<text x="36" y="281" class="strong">Отзывы</text>
+</g>
+<g transform="translate(64 838)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">05</text>
+<text x="56" y="41" class="panel-title">Выбор времени</text>
+<text x="22" y="66" class="small">Форма записи → Услуги → Специалисты → Время</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<rect x="22" y="95" width="162" height="34" rx="7" fill="#e9f4f0" stroke="#cedbd8"/>
+<text x="103.0" y="117.0" class="selected" text-anchor="middle">Последовательно</text>
+<rect x="192" y="95" width="136" height="34" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="260.0" y="117.0" class="small" text-anchor="middle">Разное время</text>
+<text x="22" y="155" class="strong">Массаж спины + Общий массаж</text>
+<rect x="22" y="166" width="112" height="30" rx="7" fill="#e9f4f0" stroke="#cedbd8"/>
+<text x="78.0" y="186.0" class="selected" text-anchor="middle">Пт, 25 дек.</text>
+<rect x="142" y="166" width="112" height="30" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="198.0" y="186.0" class="small" text-anchor="middle">Сб, 26 дек.</text>
+<rect x="262" y="166" width="112" height="30" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="318.0" y="186.0" class="small" text-anchor="middle">Вс, 27 дек.</text>
+<rect x="22" y="203" width="68" height="29" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="56.0" y="222.5" class="small" text-anchor="middle">16:00</text>
+<rect x="98" y="203" width="68" height="29" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="132.0" y="222.5" class="small" text-anchor="middle">17:00</text>
+<rect x="174" y="203" width="68" height="29" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="208.0" y="222.5" class="small" text-anchor="middle">18:00</text>
+<rect x="250" y="203" width="68" height="29" rx="7" fill="#e9f4f0" stroke="#cedbd8"/>
+<text x="284.0" y="222.5" class="selected" text-anchor="middle">19:00</text>
+<path d="M22 244H650" stroke="#cedbd8" fill="none"/>
+<text x="22" y="273" class="strong">2 000 ₽ · 2 услуги · 2 ч</text>
+<rect x="505" y="252" width="145" height="34" rx="7" fill="#155d50"/>
+<text x="577.5" y="274.0" class="button" text-anchor="middle">Продолжить</text>
+</g>
+<g transform="translate(760 838)">
+<rect x="0" y="0" width="672" height="308" rx="16" fill="#ffffff" stroke="#cedbd8"/>
+<text x="22" y="38" class="label">06</text>
+<text x="56" y="41" class="panel-title">Контактная информация</text>
+<text x="22" y="66" class="small">Форма записи → Время → Продолжить</text>
+<path d="M22 81H650" stroke="#cedbd8" fill="none"/>
+<rect x="22" y="95" width="628" height="40" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="36" y="120" class="strong">Имя и телефон подставлены из аккаунта</text>
+<rect x="22" y="144" width="628" height="42" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="36" y="170" class="small">Комментарий</text>
+<rect x="22" y="194" width="497" height="35" rx="8" fill="#f4f7f7" stroke="#cedbd8"/>
+<text x="36" y="216" class="small">Промокод</text>
+<rect x="529" y="194" width="121" height="35" rx="7" fill="#ffffff" stroke="#cedbd8"/>
+<text x="589.5" y="216.5" class="small" text-anchor="middle">Применить</text>
+<rect x="22" y="237" width="628" height="34" rx="7" fill="#155d50"/>
+<text x="336.0" y="259.0" class="button" text-anchor="middle">Продолжить</text>
+<text x="22" y="290" class="small">Проверку остановили перед отправкой записи</text>
+</g>
+<text x="64" y="1179" class="foot">Схемы передают расположение элементов и подписи. Размеры и отступы условные.</text>
+</svg>
