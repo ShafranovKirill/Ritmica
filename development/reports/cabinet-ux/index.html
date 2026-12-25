@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ritmica · До и после</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.45 system-ui,sans-serif;color:#20232b;background:#f5f6f8;--line:#dce0e6;--ink:#20232b;--green:#006956}
+body,h1,p,figure{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;background:transparent;cursor:pointer;font-weight:550;padding:9px 13px;border-radius:8px;white-space:nowrap;line-height:1.3}
+button:hover{background:#e8ebef}
+button:focus-visible,input:focus-visible{outline:3px solid #347bea;outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+header,footer,.row,.pair,nav,.seg,.tools,figcaption{display:flex;align-items:center;gap:10px}
+header,footer,.row,figcaption{justify-content:space-between}
+header{height:66px;background:white;border-bottom:1px solid var(--line);padding:0 3vw}
+.brand{font-size:21px;font-weight:760;letter-spacing:-.8px;display:flex;align-items:center;gap:10px}
+.logo{display:flex;gap:3px;align-items:center;background:var(--ink);border-radius:10px;padding:8px;height:34px}
+.logo i{background:#92efcd;width:4px;height:12px;border-radius:5px;transform:skew(-12deg)}
+.logo i:nth-child(2){height:20px}
+.brand small{border-left:1px solid var(--line);padding-left:14px;color:#686e7a;font-size:14px;font-weight:500;letter-spacing:0}
+main{width:min(94%,1850px);margin:24px auto}
+.seg{gap:2px;background:#e8ebef;border-radius:10px;padding:3px;font-size:14px}
+.seg button{padding:7px 12px}
+.seg button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #151c2d22}
+nav button,.outline{border:1px solid #d5dae2;background:white}
+nav button{font-size:20px;padding:5px 13px}
+#counter{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+#all{background:var(--ink);color:white;display:flex;align-items:center;gap:9px}
+#all:hover{background:#404550}
+#stage, #context,footer,small{font-size:13px;color:#666c77}
+#stage{color:var(--green);font-weight:650;letter-spacing:.25px}
+h1{font-size:clamp(23px,2.1vw,36px);line-height:1.18;letter-spacing:-.85px;margin:6px 0}
+#caption{font-size:16px;max-width:980px;color:#4e5561}
+.tools{flex-wrap:wrap;margin:20px 0 15px;gap:9px}
+#highlight{margin-left:auto;font-size:14px}
+#highlight[aria-pressed=true]{background:#e1f4ed;color:var(--green);border-color:#9bd5c3}
+#highlight:before{content:'';display:inline-block;width:11px;height:9px;margin-right:7px;border:2px solid currentColor;border-radius:3px}
+#frames{display:flex;gap:20px;align-items:flex-start;justify-content:center}
+figure{min-width:0;flex:1}
+figcaption{font-size:14px;font-weight:650;margin-bottom:8px}
+figcaption small{font-weight:450}
+.tag{background:#e3e6ec;border-radius:6px;padding:3px 10px}
+.after .tag{background:#cdf1e4;color:#005947}
+.shot{display:block;width:100%;position:relative;padding:0;overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px #232b381f,0 5px 14px #2535500b;cursor:zoom-in;background:#fff}
+img{display:block;width:100%;height:auto}
+.mark{position:absolute;box-shadow:0 0 0 2px #00946e,0 0 0 3px #fff9,0 0 0 200vmax #14271f16;border-radius:7px;pointer-events:none}
+[hidden]{display:none!important}
+.phone figure{max-width:min(390px,28vh)}
+#frames.single figure{max-width:min(1440px,106vh)}
+#frames.single.phone figure{max-width:min(390px,32vh)}
+footer{margin-top:16px;gap:15px;flex-wrap:wrap}
+#context{line-height:1.45}
+dialog{border:0;padding:0;border-radius:16px;color:inherit;width:min(560px,96vw);max-height:90dvh;box-shadow:0 25px 100px #0003}
+dialog::backdrop{background:#10151ed1}
+body:has(dialog[open]){overflow:hidden}
+dialog .top{padding:16px 18px;position:sticky;top:0;background:white;z-index:2;border-bottom:1px solid var(--line)}
+input{padding:10px 13px;width:100%;border:1px solid #ccd1d9;border-radius:9px;margin-top:12px}
+#list{padding:10px 16px 20px}
+#list button,summary{display:flex;width:100%;text-align:left;white-space:normal;align-items:center;justify-content:space-between;gap:10px}
+summary{padding:12px 8px;cursor:pointer;font-weight:650}
+details{border-bottom:1px solid #e8ebef}
+details[open]{padding-bottom:10px}
+#list button{padding-left:25px;font-size:14px;font-weight:450}
+#list button[aria-current=true]{background:#def4eb;color:#005947;font-weight:650}
+#list .num{color:#697383;font-size:13px;font-weight:500}
+#lightbox{inset:0;width:100%;max-width:none;max-height:none;height:100dvh;background:#171a1f;color:white;border-radius:0}
+#lightbox[open]{display:flex;flex-direction:column}
+#lightbox .row{padding:10px 16px;flex-wrap:wrap;gap:6px}
+#lightbox .seg{background:#343941}
+#lightbox button:hover{background:#555e68}
+#lightbox [aria-pressed=true]{color:var(--ink);background:white!important}
+#viewport{flex:1;min-height:0;overflow:auto;display:flex;padding:5px 12px 16px}
+#large{margin:auto;position:relative;cursor:zoom-in;overflow:hidden;flex-shrink:0}
+#large.zoom{cursor:zoom-out}
+@media(max-width:850px){
+header{height:auto;min-height:60px;flex-wrap:wrap;padding:9px 3%;gap:8px}
+.brand small,figcaption small,#keys{display:none}
+main{margin:16px auto}
+#frames{gap:12px}
+#frames:not(.phone){display:grid;grid-template-columns:100%}
+#frames.single figure{margin:auto;width:100%}
+#caption{font-size:14px}
+.tools{margin:14px 0;gap:7px}
+.seg button,#highlight{font-size:13px;padding:7px 9px}
+#highlight{margin-left:0}
+#lightbox .row strong{width:100%;font-size:14px}
+}
+@media(max-width:540px){header>.seg{order:3;width:100%}header>.seg button{flex:1}.brand{font-size:18px}.logo{display:none}#all{font-size:13px}#counter{min-width:50px;font-size:13px}nav button{padding:4px 10px}.tools .seg:first-child{width:100%}.tools .seg:first-child button{flex:1}figcaption{font-size:12px}.tag{white-space:normal}#frames.phone .tag{padding:3px 5px}#stage{font-size:12px}}
+</style>
+<header>
+<div class="brand"><span class="logo"><i></i><i></i><i></i></span>Ritmica <small>До и после</small></div>
+<div class="seg" id="scope"><button>Главное</button><button>Все экраны</button></div>
+<div class="pair"><button id="all"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 3h14M1 8h14M1 13h14"/></svg>Разделы</button></div>
+</header>
+<main>
+<div class="row"><span id="stage"></span><nav><button id="prev" aria-label="Предыдущий экран">←</button><span id="counter"></span><button id="next" aria-label="Следующий экран">→</button></nav></div>
+<section aria-live="polite"><h1 id="title"></h1><p id="caption"></p></section>
+<div class="tools">
+<div id="mode" class="seg"><button>Рядом</button><button>До</button><button>После</button></div>
+<div id="device" class="seg"><button>Компьютер</button><button>Телефон</button></div>
+<div id="theme" class="seg"><button>Светлая</button><button>Тёмная</button></div>
+<button class="outline" id="highlight">Подсветка</button>
+</div>
+<div id="frames">
+<figure><figcaption><span class="tag">До</span><small>Нажмите для увеличения ↗</small></figcaption><button class="shot" aria-label="Увеличить исходный кадр"><img alt="До"></button></figure>
+<figure class="after"><figcaption><span class="tag">После</span><small>Нажмите для увеличения ↗</small></figcaption><button class="shot" aria-label="Увеличить итоговый кадр"><img alt="После"><span class="mark"></span></button></figure>
+</div>
+<footer><span id="context"></span><span id="keys">← → &nbsp; Экраны &nbsp; · &nbsp; Пробел &nbsp; До / после &nbsp; · &nbsp; Esc &nbsp; Закрыть</span></footer>
+</main>
+<dialog id="picker" aria-label="Разделы"><div class="top"><div class="row"><strong>Все разделы</strong><button onclick="this.closest('dialog').close()" aria-label="Закрыть">✕</button></div><input id="search" type="search" placeholder="Найти экран или изменение…" aria-label="Найти экран"></div><div id="list"></div></dialog>
+<dialog id="lightbox" aria-label="Просмотр снимков">
+<div class="row"><strong id="zoomtitle"></strong><div class="seg" id="side"><button>До</button><button>После</button></div><div class="pair"><button id="zoom">Увеличить</button><button id="close" aria-label="Закрыть">✕</button></div></div>
+<div id="viewport"><div id="large"><img alt=""><span class="mark"></span></div></div>
+</dialog>
+<script id="data" type="text/plain">
+#2 Настройки
+*settings|Главная настроек|Вверху появился поиск по названию и смыслу. Ниже настройки сгруппированы по задачам.|17 7 82 14|2 6 96 20
+sms settings|Поиск по SMS|По запросу SMS видны подходящие настройки и переходы в нужный раздел.|-|3 10 94 42
+empty settings|Ничего не найдено|При пустой выдаче можно сбросить запрос и вернуться ко всем настройкам.|-|3 10 94 34
+booking|Меню онлайн-записи|Разделы записи вынесены в отдельную колонку. На телефоне их открывает кнопка под статусом.|17 20 17 38|2 33 96 11
+menu booking|Меню на телефоне|В раскрытом меню видны текущий раздел, правила записи и языки.|-|2 34 85 25
+rules|Правила записи|Выбранный раздел отмечен в локальном меню рядом с формой.|17 18 17 34|1 29 98 15
+languages|Языки|Из настроек языка можно вернуться к странице и правилам через то же меню.|17 16 17 33|2 9 96 13
+notifications|Меню уведомлений|Слева переключаются события и рассылки. На телефоне выбор расположен под заголовком.|17 7 17 31|2 7 96 11
+channels|Разрешения каналов|Локальное меню сохраняет выбранный раздел при переходе к маркетинговым каналам.|17 7 17 28|2 7 96 12
+service|Проверка карточки услуги|Контрольный кадр. Сверьте ширину боковой карточки, вкладки и закрытие.
+journal|Проверка журнала|Контрольный кадр. Сверьте положение календаря и сетки.
+schedule|Проверка графика|Контрольный кадр. Сверьте шапку и колонки рабочих дней.
+#3 Первый запуск
+*pro|Продолжение настройки Pro|После создания услуги панель показывает выполненные шаги и предлагает настроить доступное время.|17 8 50 68|2 13 96 55
+master|Кабинет мастера|После профиля мастер переходит к первой услуге. Готовность ручной и онлайн-записи показана отдельно.|17 9 51 68|2 15 96 73
+pending-master|Профиль мастера|Первый шаг встроен в план настройки. Ниже видно, что потребуется дальше.|17 12 51 78|2 14 96 80
+pending-pro|Профиль компании|Название и часовой пояс запрашиваются в начале настройки компании.|17 12 51 76|2 16 96 79
+new-pro|Компания без локации|Панель предлагает добавить локацию и показывает оставшиеся шаги.|17 10 51 70|2 12 96 70
+settings|Возврат к настройке|Из настроек можно снова открыть «Начало работы» и продолжить с текущего шага.|17 8 31 30|2 12 96 20
+sign-in|Вход в кабинет|На форме входа найдите переход к регистрации приглашённого сотрудника.|34 7 32 48|4 14 92 63
+invitation|Регистрация по приглашению|Форма объясняет, на какую почту придёт код и что делать без приглашения.|34 7 32 44|4 14 92 54
+unassigned|Нет назначения|Сотруднику объясняют, почему пока нельзя начать работу и к кому обратиться.|17 7 55 27|2 9 96 29
+#4 Компания и локации
+*locations|Список локаций|В карточках видны адрес, часовой пояс и количество пространств. Действия относятся к конкретной локации.|17 14 82 25|2 15 96 70
+company|Профиль компании|Название компании и постоянный адрес собраны в профиле. Контакты отдельных мест настраиваются отдельно.|17 7 82 50|2 9 96 79
+location-new|Добавление локации|В одном окне собраны разделы формы. Начните с названия, адреса и часового пояса.|26 9 48 78|3 5 94 80
+address-error|Ошибка адреса|Открывается раздел с ошибкой. Подсказка появляется прямо под полем адреса.|27 49 46 28|4 34 92 30
+spaces|Пространства|Пространства можно проверить прямо в настройках выбранного места.|17 10 77 30|2 19 96 40
+space-new|Новое пространство|Редактор открывается внутри локации. Черновик можно свернуть без отмены изменений.|17 14 77 80|3 20 94 66
+#5 Команда и услуги
+*staff|Добавление сотрудника|В разделе назначений разграничены места работы и право входа в кабинет.|32 27 36 42|4 23 92 45
+service-new|Добавление услуги|Обратите внимание на оглавление и группировку полей. Видимость для записи проверяется отдельно от цены и длительности.|32 5 36 86|4 5 92 84
+service-drawer|Карточка услуги|Справа видны формат услуги, места проведения и назначения исполнителей.|66 2 33 65|2 5 96 70
+#6 Онлайн-запись
+*booking|Доступность записи|Над редактором виден статус ссылки и причина недоступности. Здесь же можно проверить время для клиента.|17 6 82 17|2 8 96 24
+*check booking|Проверка свободного времени|Справа выберите услугу, исполнителя и дату. Проверка объясняет результат без создания визита.|58 1 41 61|2 3 96 54
+promotion|Запись в продвижении|Сводка показывает готовность страницы и переход к настройке онлайн-записи.|17 7 82 27|2 8 96 48
+rules|Правила и отмена|Условия записи сгруппированы. Рядом с числовыми полями видны единицы и пояснения.|35 22 64 68|2 34 96 62
+repair|Переход к услуге|Из проверки открывается нужная услуга. После исправления можно вернуться и повторить проверку.|66 2 33 55|2 6 96 52
+service-drawer|Видимость услуги|В карточке различаются доступность услуги для записи и наличие времени в расписании.|66 18 33 46|2 42 96 40
+preview|Предпросмотр|Контрольный кадр. Сверьте отображение публичной страницы внутри редактора.
+#7 Клиенты и CRM
+*segments-new|Условия сегмента|Границы одного диапазона стоят рядом. Перед сохранением можно проверить состав аудитории.|32 6 36 84|3 7 94 77
+segment-preview segments-new|Проверка сегмента|В редакторе виден результат проверки условий до сохранения сегмента.|32 31 36 62|2 17 96 74
+segments|Список сегментов|Отдельно обозначены примеры и сохранённые условия. Проверьте действия в строках.|17 8 82 52|2 17 96 72
+*funnel|Воронка|Из расчётной ступени можно перейти к соответствующей выборке клиентов.|17 17 82 37|2 21 96 62
+clients|Клиентская база|Строка клиента открывает карточку с сохранением контекста исходной выборки.|17 5 82 26|2 6 96 41
+customer|Карточка клиента|У клиента можно открыть историю визитов и вернуться к списку с теми же условиями.|66 2 33 38|2 4 96 32
+customer-visits|История визитов|Вкладка визитов даёт переход к выбранной записи.|66 9 33 48|2 10 96 49
+visit|Визит из CRM|Контроль перехода. Открывается обычная карточка визита.
+visit-return|Возврат из визита|После закрытия визита снова видна история того же клиента.|66 3 33 48|2 6 96 46
+#8 Уведомления
+*events|Каналы и события|Рядом с правилами видна готовность каналов. Проверьте причины, по которым доставка недоступна.|35 7 64 49|2 16 96 62
+transports events|Готовность каналов|В сводке проверяются доступность Push, SMS и почты и причины ограничений.|35 6 64 43|2 14 96 61
+reminder|Напоминание|В боковой форме собраны событие, время, получатель и условия доставки.|66 2 33 75|2 5 96 82
+channels|Маркетинговые рассылки|Разрешение на рассылку отделено от подключения канала и результата доставки.|35 7 64 52|2 16 96 66
+history|Пустая история|Если сообщений нет, на экране объясняется, когда они появятся.|17 12 82 21|2 11 96 30
+history-filtered|Фильтр истории|В списке остаются сообщения выбранного типа и их статусы.|17 7 82 31|2 10 96 47
+delivery-failed|Ошибка доставки|В подробностях указана причина сбоя и есть переход к правилу события.|66 2 33 44|2 6 96 46
+source-rule delivery-failed|Из ошибки к правилу|Открывается правило, связанное с выбранной доставкой.|66 2 33 78|2 5 96 74
+delivery-source|Связанный визит|Проверка перехода из сообщения в сохранённый визит.
+delivery-unknown|Неизвестный результат|Неизвестный исход выделен отдельно от подтверждённой ошибки.|66 3 33 43|2 6 96 47
+#9 Кампании
+*campaigns-new|Кампания без аудитории|Справа можно создать сегмент или открыть существующие и затем вернуться в кампанию.|66 2 33 37|2 6 96 35
+campaigns|Пустой список кампаний|Основное создание осталось в шапке. Рядом есть переход к каналам.|17 2 82 33|2 6 96 37
+preview campaigns-new|Проверка получателей|До запуска видны канал, текст и итог проверки получателей.|66 2 33 78|2 7 96 82
+registry campaigns|Реестр кампаний|По заполненному реестру можно перейти к результатам конкретной кампании.|17 6 82 28|2 5 96 36
+results campaigns-new|Результат кампании|В карточке видны сводка, причины исключений и фильтр результатов.|66 2 33 54|2 5 96 58
+#10 Лояльность
+*passes|Виды абонементов|В шапке списка можно перейти от видов абонементов к выданным экземплярам.|17 1 82 28|2 3 96 40
+passes-form|Новый вид абонемента|Срок, стоимость и применимость задаются для вида абонемента.|66 2 33 77|2 6 96 79
+passes-issued|Выданные абонементы|В реестре видны конкретные абонементы, их владельцы и остатки.|17 5 82 27|2 6 96 37
+passes-card|История абонемента|Проверьте состояние, остаток и историю конкретного абонемента.|66 2 33 48|2 6 96 58
+certificates|Виды сертификатов|От списка видов можно перейти к реестру выданных сертификатов.|17 1 82 26|2 6 96 36
+certificates-form|Вид сертификата|В боковом окне уточнены правила номинала и срока действия.|66 2 33 77|2 6 96 79
+certificates-issued|Выданные сертификаты|Список показывает состояние и остаток каждого сертификата.|17 4 82 26|2 5 96 44
+certificates-card|Карточка сертификата|Покупатель и получатель показаны отдельно. Ниже видна история сертификата.|66 2 33 52|2 6 96 60
+discount|Персональные скидки|Проверьте условия применения скидки в списке.|17 6 82 26|2 6 96 38
+discount-form|Правила скидки|При настройке видно, к кому и на каких условиях применяется скидка.|66 2 33 68|2 6 96 70
+bonus|Бонусы|Для бонусов уточнены основание начисления, ограничения и баланс.|17 2 82 29|2 5 96 39
+#11 Финансы и реклама
+*operation|Платёж и визит|В карточке видны дата визита и состав оплаты. Из 1 500 ₽ сертификатом покрыты 400 ₽, оплачено 1 100 ₽.|66 3 33 63|2 5 96 71
+cash|Касса|Операции отбираются по дате движения денег. Сравните список и доступные фильтры.|17 5 82 22|2 6 96 39
+filters|Фильтры кассы|В поиске клиента и сотрудника учитываются доступные операции.|41 32 23 35|3 24 94 49
+refund operation|Возврат оплаты|В деталях операции возврат на 100 ₽ отображается отдельной строкой.|66 19 33 55|2 25 96 58
+receipt|Чек|Из операции можно открыть связанный чек и проверить его состояние.|66 2 33 48|2 6 96 50
+checkout|Приём оплаты|Проверьте выбор способа оплаты и переход к операции.|17 5 82 25|2 6 96 38
+prepayment|Предоплата услуг|Условия предоплаты открываются из списка услуг.|17 5 82 25|2 5 96 40
+policy|Условия предоплаты|В карточке услуги собраны доступные настройки оплаты.|66 2 33 44|2 5 96 46
+integrations|Рекламные подключения|Из настроек рекламы можно перейти к источникам и конверсиям.|17 5 82 54|2 6 96 79
+error|Ошибка подключения|Подсказка к неверному значению появляется у поля. Проверка локальная, без подключения к провайдеру.|17 28 40 27|2 27 96 31
+#12 Аналитика и отчёты
+*report|Отчёт по локации|Под каждым числом появилась методика расчёта. Разверните сравнение в кабинете, чтобы увидеть даты предыдущего периода.|17 17 82 23|2 31 96 43
+detail|Из выручки к визитам|Над строками указано, как выбираются визиты и почему дата платежа может отличаться.|17 17 82 27|2 27 96 37
+network_analytics|Аналитика компании|Сводка поясняет местное время локаций. Каждая строка таблицы относится к одному месту.|17 8 82 18|2 9 96 22
+personal_stats|Личная статистика|Над фильтрами уточнено, какие визиты и какая часть суммы относятся к сотруднику.|17 5 82 19|2 6 96 19
+board network_analytics|Детализация на доске|Дополнительный кадр. У карточки свои фильтры, ниже видны методика и состав выгрузки.|17 6 82 75|2 13 96 70
+#1 Контрольные экраны
+journal|Журнал|Сверьте сетку и календарь.
+sidebar|Главное меню|Сверьте ширину боковой панели и календарь.
+work-schedule|График работы|Сверьте структуру таблицы смен.
+personal-schedule|Персональные занятия|Сверьте список серий и действия со строкой.
+group-schedule|Групповые занятия|Сверьте список серий и действия со строкой.
+visit|Сохранённый визит|Сверьте расположение вкладок, закрытия и действий.
+service-drawer|Карточка услуги|Сверьте ширину карточки и вкладки. Изменения содержимого показаны на этапах 5 и 6.
+</script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
+const rows=[], groups=new Map()
+let group
+for(const line of $('#data').textContent.trim().split('\n')){
+  if(line.startsWith('#')){
+    const [n,...name]=line.slice(1).split(' ')
+    group={n:+n,name:name.join(' ')}
+    groups.set(+n,group)
+    continue
+  }
+  const [id,title,caption,desktop,mobile]=line.replace(/^\*/, '').split('|')
+  const [key,source]=id.split(' ')
+  rows.push({...group,key,source,title,caption,areas:[desktop,mobile],featured:line.startsWith('*'),id:group.n+'-'+key})
+}
+const picks=rows.filter(r=>r.featured)
+let preferredPhone=0,item=picks[0],scope=0,mode=0,phone=0,dark=0,highlight=true,side=1,zoomed=false
+const current=()=>scope?rows:picks
+const modal=$('#lightbox'), picker=$('#picker')
+function path(row,after,small=phone,night=dark){
+  const n=row.n===1&&after?12:row.n
+  const folder=after?(row.n===1?'controls':'after'):'before'
+  const theme=night?(n===9?'':'-dark'):'-light'
+  return 'stage-'+String(n).padStart(2,'0')+'/'+folder+'/'+(after?row.key:row.source||row.key)+theme+'-'+(small?390:1440)+'.jpg'
+}
+function select(id,value){
+  $$('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)))
+}
+function mark(el,enabled){
+  const area=item.areas[phone]
+  el.hidden=!enabled||!highlight||!area||area==='-'
+  if(!el.hidden){
+    const [x,y,w,h]=area.split(' ')
+    el.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%'
+  }
+}
+function draw(){
+  phone=item.areas[0]==='-'?1:preferredPhone
+  const list=current(),index=list.indexOf(item)
+  $('#stage').textContent=(item.n===1?'Сверка этапов 1 и 12':'Этап '+item.n)+'  /  '+item.name
+  $('#counter').textContent=(index+1)+' / '+list.length
+  $('#title').textContent=item.title
+  $('#caption').textContent=item.caption
+  document.title=item.title+' · Ritmica'
+  select('scope',scope);select('mode',mode);select('device',phone);select('theme',dark)
+  $('#device button').disabled=item.areas[0]==='-'
+  $('#highlight').disabled=!item.areas[phone]||mode===1
+  $('#highlight').setAttribute('aria-pressed',String(highlight&&!$('#highlight').disabled))
+  $('#frames').className=(mode?'single ':'')+(phone?'phone':'')
+  const control=item.n===1
+  const labels=control?['Этап 1','Этап 12']:item.source?['Раньше отсюда начинали','Новое состояние']:['До','После']
+  $$('figure').forEach((f,i)=>{
+    f.hidden=!!mode&&mode!==i+1
+    f.querySelector('.tag').textContent=labels[i]
+    const img=f.querySelector('img')
+    img.src=path(item,i)
+    img.alt=item.title+' · '+labels[i]
+    img.style.aspectRatio=phone?'390/844':'1440/900'
+    img.onerror=()=>{img.alt='Не удалось открыть '+img.getAttribute('src')}
+    $$('#side button')[i].textContent=control?labels[i]:i?'После':'До'
+  })
+  mark($('.after .mark'),true)
+  $('#context').textContent=control?'Сравнивайте расположение элементов. Даты и тестовые данные отличаются.':item.source?'На первом снимке — прежняя точка входа. У нового состояния не было отдельного кадра.':item.areas[phone]?'Рамка показывает, куда смотреть. Данные на снимках могут отличаться.':'Контрольный кадр для сверки интерфейса.'
+  if(modal.open)showLarge()
+  const hash='#'+[item.id,scope,mode,preferredPhone,dark,+highlight].join('/')
+  if(location.hash!==hash)history.replaceState(null,'',hash)
+}
+function restore(){
+  const [id,s,m,p,t,h]=location.hash.slice(1).split('/')
+  item=rows.find(r=>r.id===id)||picks[0]
+  scope=+(s==='1'||!item.featured);mode=[1,2].includes(+m)?+m:0
+  preferredPhone=+(p==='1');dark=+(t==='1');highlight=h!=='0'
+  draw()
+}
+function move(delta){
+  const list=current()
+  item=list[(list.indexOf(item)+delta+list.length)%list.length]
+  draw()
+}
+function buttons(id,action){
+  $$('#'+id+' button').forEach((b,i)=>b.onclick=()=>{action(i);draw()})
+}
+buttons('scope',i=>{
+  const n=item.n
+  scope=i
+  if(!i&&!item.featured)item=picks.find(r=>r.n===n)||picks[0]
+})
+buttons('mode',i=>mode=i)
+buttons('device',i=>preferredPhone=i)
+buttons('theme',i=>dark=i)
+$('#scope button').textContent+=' · '+picks.length
+$$('#scope button')[1].textContent+=' · '+rows.length
+$('#prev').onclick=()=>move(-1)
+$('#next').onclick=()=>move(1)
+$('#highlight').onclick=()=>{highlight=!highlight;draw()}
+function menu(){
+  const q=$('#search').value.toLowerCase().trim(), box=$('#list')
+  box.replaceChildren()
+  for(const [n,g] of groups){
+    const matches=rows.filter(r=>r.n===n&&[r.title,r.caption,g.name,n].join(' ').toLowerCase().includes(q))
+    if(!matches.length)continue
+    const details=document.createElement('details')
+    details.open=!!q||item.n===n
+    const summary=document.createElement('summary')
+    summary.innerHTML='<span>'+String(n).padStart(2,'0')+' &nbsp; '+g.name+'</span><span class="num">'+matches.length+' ⌄</span>'
+    details.append(summary)
+    for(const row of matches){
+      const b=document.createElement('button')
+      b.textContent=row.title+(row.areas[0]==='-'?' · телефон':'')
+      b.setAttribute('aria-current',String(row===item))
+      b.onclick=()=>{scope=1;item=row;picker.close();draw()}
+      details.append(b)
+    }
+    box.append(details)
+  }
+  if(!box.children.length)box.textContent='Совпадений нет. Попробуйте другое слово.'
+}
+$('#all').onclick=()=>{$('#search').value='';menu();picker.showModal();picker.scrollTop=0;$('#search').focus()}
+$('#search').oninput=()=>{menu();picker.scrollTop=0}
+function fit(){
+  const view=$('#viewport'), large=$('#large')
+  const w=phone?390:1440,h=phone?844:900
+  const ratio=Math.min((view.clientWidth-24)/w,(view.clientHeight-21)/h)
+  large.style.width=Math.round(w*(zoomed?Math.max(1,ratio*1.8):ratio))+'px'
+  large.classList.toggle('zoom',zoomed)
+  $('#zoom').textContent=zoomed?'Вписать':'Увеличить'
+}
+function showLarge(){
+  $('#zoomtitle').textContent=item.title
+  select('side',side)
+  const img=$('#large img')
+  img.src=path(item,side);img.alt=$$('figure img')[side].alt
+  img.style.aspectRatio=phone?'390/844':'1440/900'
+  mark($('#large .mark'),side===1)
+  fit()
+}
+$$('.shot').forEach((b,i)=>b.onclick=()=>{side=i;zoomed=false;modal.showModal();showLarge()})
+$$('#side button').forEach((b,i)=>b.onclick=()=>{side=i;showLarge()})
+$('#close').onclick=()=>modal.close()
+$('#large').onclick=$('#zoom').onclick=e=>{
+  const box=$('#large'),v=$('#viewport'),r=box.getBoundingClientRect()
+  const x=e.currentTarget===box?(e.clientX-r.left)/r.width:.5,y=e.currentTarget===box?(e.clientY-r.top)/r.height:.5
+  zoomed=!zoomed;fit()
+  v.scrollTo(box.offsetWidth*x-v.clientWidth/2,box.offsetHeight*y-v.clientHeight/2)
+}
+window.onresize=()=>{if(modal.open)fit()}
+window.onhashchange=restore
+document.addEventListener('keydown',e=>{
+  if(picker.open||e.altKey||e.ctrlKey||e.metaKey)return
+  if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}
+  if(e.code==='Space'&&!e.repeat){
+    e.preventDefault()
+    if(modal.open){side=1-side;showLarge()}else{mode=mode===2?1:2;draw()}
+  }
+})
+restore()
+</script>
+</html>
