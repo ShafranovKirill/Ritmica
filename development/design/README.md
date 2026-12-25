@@ -6,6 +6,8 @@
 
 ## Исследования кабинетов
 
+[Кабинет Ritmica · Макет А/Б](cabinet-ux.pen) · [Сравнение и решение](../reports/cabinet-ux/stage-01/README.md)
+
 - [VivaCRM в Pen](vivacrm/vivacrm-map.pen) — 48 пар снимков и редактируемых экранов.
 - [Оригинал DIKIDI в Pen](dikidi/live.pen) — 32 верхнеуровневых кадра и узла. [Отдельная схема навигации](dikidi-map.pen).
 
