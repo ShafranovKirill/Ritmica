@@ -13,7 +13,7 @@ defmodule RitmicaWeb.JournalPaths do
       path(
         "/panel/companies/#{org}/locations/#{branch}/journal",
         params,
-        @journal_params ++ @new_params
+        @journal_params ++ @new_params ++ setup_context(params)
       )
 
   def schedule_exceptions(org, branch, day, person) do
@@ -66,4 +66,7 @@ defmodule RitmicaWeb.JournalPaths do
 
     if query == "", do: base, else: base <> "?" <> query
   end
+
+  defp setup_context(%{"via" => "setup"}), do: ["via"]
+  defp setup_context(_), do: []
 end

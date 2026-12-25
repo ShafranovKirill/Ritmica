@@ -148,10 +148,12 @@ defmodule RitmicaWeb.WorkplaceLayout do
 
   def sign_in(assigns) do
     ~H"""
-    <.account_page prefix={@prefix} back={if @recovery, do: @prefix <> (if @challenge, do: "/password", else: "/sign-in")}>
+    <.account_page prefix={@prefix} staff_entry={@prefix == "/panel"} registration={@registration}
+      back={if @recovery, do: @prefix <> (if @challenge, do: "/password", else: "/sign-in")}>
       <.invitation :if={@invitation} invitation={@invitation} authenticated={false} />
       <section class="ritmica-login-panel">
         <h1>{cond do
+          @registration && @prefix == "/panel" -> gettext("Регистрация по приглашению")
           @registration -> gettext("Регистрация сотрудника")
           @recovery && @verified -> gettext("Новый пароль")
           @recovery && @challenge -> gettext("Введите код подтверждения")
@@ -159,7 +161,14 @@ defmodule RitmicaWeb.WorkplaceLayout do
           @prefix == "/admin" -> gettext("Вход администратора платформы")
           true -> gettext("Вход в панель управления")
         end}</h1>
-        <p :if={@recovery && !@challenge} class="work-subtitle">{if @registration, do: gettext("Отправим код на почту из приглашения"), else: gettext("Отправим код подтверждения на указанный телефон или почту")}</p>
+        <p :if={!@recovery && @prefix == "/panel"} class="work-subtitle">
+          {gettext("Войдите с рабочей почтой и паролем. Если вы впервые получили приглашение, начните с регистрации.")}
+        </p>
+        <p :if={@recovery && !@challenge} class="work-subtitle">{cond do
+          @registration && @prefix == "/panel" -> gettext("Укажите почту из рабочего приглашения. Мы отправим код подтверждения.")
+          @registration -> gettext("Отправим код на почту из приглашения")
+          true -> gettext("Отправим код подтверждения на указанный телефон или почту")
+        end}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@message && !@error?}>{@message}</RitmicaWeb.WorkplaceControls.toast>
         <RitmicaWeb.WorkplaceControls.field_error :if={@message && @error?}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
         <form :if={!@recovery} method="post" action={@prefix <> "/sign-in"} class="work-stack">
@@ -286,6 +295,8 @@ defmodule RitmicaWeb.WorkplaceLayout do
   attr(:prefix, :string, default: "/panel")
 
   attr(:back, :string, default: nil)
+  attr(:staff_entry, :boolean, default: false)
+  attr(:registration, :boolean, default: false)
 
   defp account_page(assigns) do
     ~H"""
@@ -297,15 +308,20 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="referrer" content="no-referrer" />
         <title>{gettext("Рабочий вход — Ritmica")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
+        <script :if={@staff_entry} src="/work-assets/vendor/theme.js"></script>
         <link rel="stylesheet" href="/work-assets/workplace.css" />
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>
-      <body class="work-auth" data-ritmica-focus-scope>
+      <body class={["work-auth", @staff_entry && "setup-auth"]} data-ritmica-focus-scope>
         <RitmicaWeb.WorkplaceControls.validation_template />
         <header class="ritmica-login-header">
-          <a class="work-brand" href={@prefix}><img src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="Ritmica" height="32" /></a>
-          <a href={@prefix <> "/register"}>{gettext("Регистрация")}</a>
+          <a class="work-brand" href={@prefix}>
+            <img class={@staff_entry && "setup-logo-light"} src="/work-assets/brand/ritmica-graphite-wordmark.svg" alt="Ritmica" height="32" />
+            <img :if={@staff_entry} class="setup-logo-dark" src="/work-assets/brand/ritmica-light-wordmark.svg" alt="Ritmica" height="32" />
+          </a>
+          <a :if={@staff_entry && !@registration} href="/panel/register" class="work-button work-outline">{gettext("Регистрация по приглашению")}</a>
+          <a :if={!@staff_entry} href={@prefix <> "/register"}>{gettext("Регистрация")}</a>
         </header>
         <script defer src="/work-assets/workplace/show-password.js"></script>
         <div class="ritmica-recovery-body">

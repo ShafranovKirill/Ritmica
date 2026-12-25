@@ -85,6 +85,19 @@ defmodule RitmicaWeb.WorkplaceLive do
   end
 
   @impl true
+  def handle_params(
+        %{"via" => "setup"} = params,
+        _,
+        %{assigns: %{params: %{"via" => "setup"} = previous, organization: org, branch: branch}} =
+          socket
+      )
+      when not is_map_key(params, "window") and not is_map_key(params, "group_schedule") and
+             (is_map_key(previous, "window") or is_map_key(previous, "group_schedule")) and
+             is_map(org) and is_map(branch) do
+    {:noreply,
+     push_navigate(socket, to: RitmicaWeb.SetupNavigation.path(org.id, branch.id), replace: true)}
+  end
+
   def handle_params(params, uri, socket),
     do:
       {:noreply,
@@ -739,7 +752,7 @@ defmodule RitmicaWeb.WorkplaceLive do
         %{assigns: %{params: %{"group_schedule" => kind}}} = socket
       )
       when kind in ["1", "personal"] do
-    {:noreply, return_to_saved_day(socket, day, %{groups_created: count})}
+    {:noreply, return_from_setup_or_saved_day(socket, day, %{groups_created: count})}
   end
 
   def handle_info({:group_schedule_created, _, _, _}, socket), do: {:noreply, socket}
@@ -757,7 +770,7 @@ defmodule RitmicaWeb.WorkplaceLive do
     socket = assign(socket, window_selection: [], window_selecting: false, split_series: false)
 
     {:noreply,
-     return_to_saved_day(socket, day, %{
+     return_from_setup_or_saved_day(socket, day, %{
        windows_saved: count,
        time: time,
        day: day,
@@ -855,6 +868,18 @@ defmodule RitmicaWeb.WorkplaceLive do
     socket
     |> assign(pending_result: result, background_key: nil)
     |> push_patch(to: journal_path(org.id, branch.id, params), replace: true)
+  end
+
+  defp return_from_setup_or_saved_day(socket, day, result) do
+    %{organization: org, branch: branch, params: params} = socket.assigns
+
+    if RitmicaWeb.SetupNavigation.active?(org, params) do
+      socket
+      |> put_flash(:info, gettext("Сохранено."))
+      |> push_navigate(to: RitmicaWeb.SetupNavigation.path(org.id, branch.id), replace: true)
+    else
+      return_to_saved_day(socket, day, result)
+    end
   end
 
   defp work_error(:access), do: gettext("Объект недоступен. Возможно, ваши права изменились.")

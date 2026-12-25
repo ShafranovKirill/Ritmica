@@ -1,6 +1,7 @@
 <section class="admin-stack catalog-workspace">
   <% network = @data.action == :network_services %>
   <% online = :online_booking in @data.org.enabled_blocks %>
+  <% listed_services = setup_service_rows(@data, @params) %>
   <RitmicaWeb.FilterBar.form
     :if={network || @data.branch}
     id="studio-service-filters" class="list-tools"
@@ -27,14 +28,14 @@
     </RitmicaWeb.FilterBar.panel>
   </RitmicaWeb.FilterBar.form>
   <div :if={network || @data.branch} class="admin-stack">
-    <RitmicaWeb.FilterBar.empty :if={@data.filtered == []}
+    <RitmicaWeb.FilterBar.empty :if={listed_services == []}
       reset={if RitmicaWeb.FilterBar.count(@params, ~w(q category location)) > 0, do: StudioNavigation.dialog_path(@data, Map.drop(@params, ~w(q category location)))}>
       {gettext("В этой выборке пока нет услуг.")}
     </RitmicaWeb.FilterBar.empty>
-    <section :if={@data.filtered != []} class="work-card admin-card studio-catalog-group">
+    <section :if={listed_services != []} class="work-card admin-card studio-catalog-group">
       <% categories = Map.new(@data.categories, &{&1.id, &1}) %>
       <ul class="studio-branch-list">
-        <li :for={service <- @data.filtered} id={"detail-service-#{service.id}"}>
+        <li :for={service <- listed_services} id={"detail-service-#{service.id}"}>
           <div class="studio-row-with-photo">
             <img :if={service.photo_data} class="studio-row-class" src={service.photo_data} alt="" width="84" height="56" loading="lazy" />
             <div>
@@ -63,10 +64,11 @@
         </li>
       </ul>
     </section>
-    <RitmicaWeb.Disclosure.section :for={item <- @data.filtered}
+    <RitmicaWeb.Disclosure.section :for={item <- listed_services}
       :if={!network && item.unified && item.branch_visible && @data.performers != [] &&
         !match?(%{branch_visible: false}, service(@data.categories,item.category_id))}
-      class="admin-detail" id={"shared-assignments-#{item.id}"}>
+      class="admin-detail" id={"shared-assignments-#{item.id}"}
+      open={@params["via"] == "setup" && id(@params["setup_service"]) == item.id}>
       <:title>{gettext("Исполнители в локации")} · {item.name}</:title>
       <% offers = Map.new(for offer <- @data.offerings, offer.service_id == item.id, do: {offer.performer_id,offer}) %>
       <.editor :let={{values,_errors}} id={"shared-staff-#{item.id}"} context={@context}
@@ -222,7 +224,7 @@
           name="service_id"
           label={gettext("Услуга")}
           options={options(@data.local_services)}
-          value={values["service_id"]}
+          value={values["service_id"] || if(@params["via"] == "setup", do: id(@params["setup_service"]))}
         />
         <.field
           type="select"

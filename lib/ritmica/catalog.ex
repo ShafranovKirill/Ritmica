@@ -1438,6 +1438,8 @@ defmodule Ritmica.Catalog do
     )
   end
 
+  defdelegate setup_catalog(actor, org, branch), to: Ritmica.Catalog.SetupCatalog, as: :read
+
   def setup_step(org, mode) do
     cond do
       mode == :pro and

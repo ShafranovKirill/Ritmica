@@ -91,6 +91,26 @@ defmodule RitmicaWeb.StudioLive do
 
   def handle_info({:staff_photo_changed, _}, socket), do: {:noreply, refresh(socket)}
 
+  def handle_info(
+        {:studio_setup_branch_saved, scope, branch, token},
+        %{assigns: %{data: data}} = socket
+      )
+      when is_map(data) do
+    with %{scope: ^scope, setup_branch_creation: true} <- editor_context(socket.assigns) do
+      target = NetworkWorkspace.path(data.org.id, :branches, branch, %{"via" => "setup"})
+
+      {:noreply,
+       socket
+       |> assign(undo_token: token, undo_path: target)
+       |> put_flash(:info, gettext("Локация создана."))
+       |> push_patch(to: target, replace: true)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_info({:studio_setup_branch_saved, _, _, _}, socket), do: {:noreply, socket}
+
   def handle_info({:studio_saved, scope, token}, %{assigns: %{data: data}} = socket)
       when not is_nil(data) do
     cond do
@@ -132,7 +152,13 @@ defmodule RitmicaWeb.StudioLive do
     end
   end
 
-  defp editor_context(%{data: data, scope: scope, actor: actor, work_token: token}) do
+  defp editor_context(%{
+         data: data,
+         scope: scope,
+         actor: actor,
+         work_token: token,
+         params: params
+       }) do
     %{
       scope: to_string(scope),
       actor: actor,
@@ -140,7 +166,10 @@ defmodule RitmicaWeb.StudioLive do
       org: data.org.id,
       booking_english: data.org[:booking_english],
       section: data.section,
-      action: data.action
+      action: data.action,
+      setup_branch_creation:
+        data.action == :network_branches && params["add_branch"] == "1" &&
+          RitmicaWeb.SetupNavigation.active?(data.org, params)
     }
   end
 
@@ -185,7 +214,7 @@ defmodule RitmicaWeb.StudioLive do
            branch_profile: %{}
          } = data
        )
-       when via in ["booking", "settings"],
+       when via in ["booking", "settings", "setup"],
        do: assign(socket, data: data)
 
   defp enter(socket, %{org: %{mode: :master} = org, action: action, section: "branches"} = data)
@@ -495,6 +524,7 @@ defmodule RitmicaWeb.StudioLive do
       |> Map.reject(fn {k, v} ->
         v == "" or {k, v} == {"team_status", "active"}
       end)
+      |> Map.merge(Map.take(socket.assigns.params, ["via"]))
 
     branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
 
@@ -542,6 +572,8 @@ defmodule RitmicaWeb.StudioLive do
           %{}
       end
 
+    query = Map.merge(query, Map.take(socket.assigns.params, ~w(via add_shift setup_service)))
+
     {:noreply,
      push_patch(socket, to: path(data.org.id, data.section, branch, query), replace: true)}
   end
@@ -552,6 +584,7 @@ defmodule RitmicaWeb.StudioLive do
          %{assigns: %{data: data, live_action: :network_services}} = socket
        ) do
     query = %{"q" => search(params["q"]), "category" => id(params["category"]) || ""}
+    query = Map.merge(query, Map.take(socket.assigns.params, ["via"]))
 
     query =
       if location = id(params["location"]), do: Map.put(query, "location", location), else: query

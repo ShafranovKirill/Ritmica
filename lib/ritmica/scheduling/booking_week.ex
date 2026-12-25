@@ -144,6 +144,45 @@ defmodule Ritmica.Scheduling.BookingWeek do
      }}
   end
 
+  @doc false
+  def setup_options(branch, dates, now, scope) do
+    {groups, individual} =
+      Ritmica.Catalog.week_offers(branch, nil, :any, scope)
+      |> Enum.split_with(fn {offer, _} -> offer.service_type == "group" end)
+
+    first =
+      batch(branch, individual_policies(branch, individual), now, false, fn last ->
+        Date.range(dates.first, Enum.min([last, dates.last], Date))
+      end)
+      |> Enum.map(fn {policy, offers, context, fixed, days} ->
+        fixed_start = fixed |> Enum.map(& &1.starts_at) |> Enum.min(DateTime, fn -> nil end)
+        earliest(start_in_period(context, policy, offers, days), fixed_start)
+      end)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.min(DateTime, fn -> nil end)
+
+    {groups, individual, first}
+  end
+
+  defp individual_policies(_, []), do: []
+  defp individual_policies(branch, individual), do: policies(branch, individual, :setup)
+
+  defp start_in_period(context, policy, offers, days) do
+    Enum.find_value(days, fn day ->
+      offers
+      |> Enum.flat_map(fn offer ->
+        starts(context, policy, offer.performer_id, day, nil)
+        |> Enum.find(&fits_offer?(context, policy, offer.performer_id, &1, offer))
+        |> List.wrap()
+      end)
+      |> Enum.min(DateTime, fn -> nil end)
+    end)
+  end
+
+  defp earliest(nil, other), do: other
+  defp earliest(other, nil), do: other
+  defp earliest(first, second), do: Enum.min([first, second], DateTime)
+
   defp read_policy(branch, offers, first, day, starts_at, today, context, fixed) do
     last = Date.add(today, branch.booking_horizon_days)
     people = Enum.group_by(offers, & &1.performer_id)

@@ -112,8 +112,12 @@ defmodule RitmicaWeb.StudioLive.Editor do
         {:review, reviewed} ->
           {:noreply, assign(socket, reviewed: reviewed, values: params, errors: %{}, notice: nil)}
 
-        {:ok, %{token: token}} ->
-          send(self(), {:studio_saved, context.scope, token})
+        {:ok, %{token: token, value: saved}} ->
+          if context[:setup_branch_creation] do
+            send(self(), {:studio_setup_branch_saved, context.scope, saved.id, token})
+          else
+            send(self(), {:studio_saved, context.scope, token})
+          end
 
           {:noreply,
            socket

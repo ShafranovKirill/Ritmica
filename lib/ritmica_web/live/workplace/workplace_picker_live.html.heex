@@ -3,17 +3,33 @@
     <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branch={nil} branches={@branches} section={@live_action} />
     <div class="work-workspace">
       <RitmicaWeb.AdminFields.page_header title={cond do
-        @setup -> gettext("Начало работы")
+        @setup_panel -> gettext("Начало работы")
         @live_action == :branches -> gettext("Локации")
         true -> gettext("Панель управления")
-      end} />
-      <main class="work-main" id="work-main">
+      end}>
+        <:action :if={@setup_panel && !@setup && @setup_branch}>
+          <RitmicaWeb.AdminFields.back_link
+            navigate={RitmicaWeb.StudioNavigation.path(@organization.id, :settings_index, @setup_branch.id)}
+            label={gettext("В настройки")} />
+        </:action>
+        <:action :if={@live_action == :branches && !@setup_panel && !@error && RitmicaWeb.SetupNavigation.visible?(@organization)}>
+          <.link class="work-button work-outline" navigate={RitmicaWeb.SetupNavigation.path(@organization.id)}>{gettext("Начало работы")}</.link>
+        </:action>
+      </RitmicaWeb.AdminFields.page_header>
+      <main class={["work-main", @setup_panel && "admin-main setup-main"]} id="work-main">
       <p :if={message = Phoenix.Flash.get(@flash, :error)} role="alert" class="work-alert">{message}</p>
+      <RitmicaWeb.WorkplaceControls.toast :if={message = Phoenix.Flash.get(@flash, :info)} kind="success">
+        {message}
+      </RitmicaWeb.WorkplaceControls.toast>
       <section :if={@error} class="work-alert" role="alert">
-        <%= if @error == :access do %>
+        <%= case @error do %>
+          <% :location -> %>
+            {gettext("Выбранная локация недоступна.")}
+            <.link navigate={RitmicaWeb.SetupNavigation.path(@organization.id)} class="work-button work-outline">{gettext("Выбрать доступную локацию")}</.link>
+          <% :access -> %>
           {gettext("Объект недоступен. Возможно, ваши права изменились.")}
           <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
-        <% else %>
+          <% :read -> %>
           {gettext("Не удалось загрузить данные кабинета.")}
           <SaladUI.Button.button type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
         <% end %>
@@ -29,16 +45,20 @@
           </p>
         </section>
 
-        <SaladUI.Card.card :if={@setup} class="work-card admin-card admin-editor admin-stack">
-          <h2>{gettext("Данные компании")}</h2>
+        <RitmicaWeb.SetupPanel.panel :if={@setup_panel && !@error}
+          organization={@organization} branches={@branches} branch={@setup_branch} catalog={@setup_catalog} time={@setup_time}>
+          <:profile :if={@setup}>
+        <SaladUI.Card.card id="setup-profile-step" class="work-card setup-next-card">
+          <h2>{if @organization.mode == :master, do: gettext("Профиль мастера"), else: gettext("Данные компании")}</h2>
+          <p class="work-hint">{gettext("Проверьте название и контактные данные. Оформление можно завершить позже.")}</p>
           <form id="owner-setup" phx-change="profile-change" phx-submit="owner-setup" class="admin-stack">
-            <div :if={@setup.setup_step == :profile} class="admin-stack">
-              <RitmicaWeb.AdminFields.field :for={{key,label} <- [{"name",gettext("Название компании")},{"phone",gettext("Рабочий телефон компании")},{"email",gettext("Контактная почта компании")}]} name={key} label={label} type={case key do
+            <div class="admin-stack">
+              <RitmicaWeb.AdminFields.field :for={{key,label} <- profile_fields(@organization.mode)} name={key} label={label} type={case key do
                 "phone" -> "tel"
                 "email" -> "email"
                 _ -> "text"
-              end} value={Map.get(@values,key,if(key == "name",do: @setup.name))} error={@errors[key]} required={key == "name"}/>
-              <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.owner_logo} class="work-sr-only" /></SaladUI.Label.label>
+              end} value={Map.get(@values, key, Map.get(@setup, String.to_existing_atom(key)))} error={@errors[key]} required={key == "name"}/>
+              <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Добавить логотип · необязательно")}<.live_file_input upload={@uploads.owner_logo} class="work-sr-only" /></SaladUI.Label.label>
               <div :for={entry <- @uploads.owner_logo.entries} class="admin-actions">
                 <.live_img_preview :if={entry.valid?} entry={entry} width="80" />
                 <p :if={!entry.valid?} role="alert">{gettext("Выберите фотографию PNG, JPEG или WebP до 5 МБ.")}</p>
@@ -50,9 +70,18 @@
             <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Продолжить")}</SaladUI.Button.button>
           </form>
         </SaladUI.Card.card>
-        <section :if={@live_action == :branches && @organization && !@error && !@setup}>
+          </:profile>
+        </RitmicaWeb.SetupPanel.panel>
+        <section :if={@live_action == :branches && @organization && !@error && !@setup_panel}>
           <.link :if={@branches == [] && @organization.role == :owner} navigate={RitmicaWeb.StudioNavigation.network_path(@organization.id,nil,%{"add_branch" => "1"})} class="work-button work-primary">{gettext("Создать локацию")}</.link>
-          <p :if={@branches == [] && @organization.role != :owner} class="work-card work-empty">{if Ritmica.Permissions.own_only?(@organization), do: gettext("Для работы нужна активная карточка сотрудника в доступной вам локации. Обратитесь к владельцу компании."), else: gettext("Нет доступных локаций. Обратитесь к администратору.")}</p>
+          <SaladUI.Card.card :if={@branches == [] && @organization.role != :owner}
+            id="setup-no-assignment" class="work-card setup-result setup-empty-state">
+            <h2>{gettext("Вам пока не назначили место работы")}</h2>
+            <p class="work-hint">{gettext("Попросите владельца компании назначить вас в локацию и проверьте доступ снова.")}</p>
+            <SaladUI.Button.button type="button" phx-click="retry" variant="outline" class="work-button work-outline">
+              {gettext("Проверить доступ")}
+            </SaladUI.Button.button>
+          </SaladUI.Card.card>
           <p :if={@branches != [] && @entries == []} class="work-card work-empty">
             {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу компании.")}
           </p>

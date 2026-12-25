@@ -1,0 +1,146 @@
+.setup-main {
+  container-type: inline-size;
+}
+
+.setup-panel {
+  max-width: 70rem;
+  margin-inline: auto;
+}
+
+.setup-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem 1.5rem;
+  min-width: 0;
+  margin-bottom: .25rem;
+}
+
+.setup-context-name {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.setup-context-name strong { font-size: 1.12rem; }
+.setup-context form { width: min(100%, 20rem); }
+.setup-location-name { overflow-wrap: anywhere; }
+
+.setup-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.setup-sequence, .setup-results {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.setup-next-card, .setup-steps, .setup-result {
+  min-width: 0;
+  display: grid;
+  gap: .75rem;
+  align-content: start;
+  padding: clamp(1rem, 3cqw, 1.4rem);
+  overflow-wrap: anywhere;
+}
+
+.setup-next-card {
+  gap: 1rem;
+  border-color: var(--focus);
+}
+
+.setup-next-card .work-button, .setup-result .work-button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.setup-result { gap: .45rem; }
+.setup-result h2 { font-size: 1.05rem; }
+.setup-result .work-inline-link { justify-self: start; margin-top: .15rem; }
+.setup-result-summary { font-weight: 650; }
+.setup-empty-state { max-width: 34rem; }
+
+.setup-steps ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.setup-steps li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: center;
+  min-height: 2.85rem;
+  padding-block: .4rem;
+}
+
+.setup-steps li + li { border-top: 1px solid var(--border); }
+.setup-steps li[aria-current="step"] { font-weight: 650; }
+.setup-step-state { color: var(--muted); font-size: .82rem; font-weight: 500; }
+
+.setup-step-symbol {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--background);
+}
+
+.setup-steps li[aria-current="step"] .setup-step-symbol {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.setup-step-dot {
+  width: .3rem;
+  height: .3rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.setup-auth .ritmica-login-main { display: grid; gap: 1rem; }
+
+.setup-auth .ritmica-login-panel {
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.setup-auth .ritmica-login-header .work-button {
+  padding-block: .4rem;
+  min-height: 2.5rem;
+  white-space: normal;
+  text-align: center;
+}
+
+.setup-auth .ritmica-login-header > .work-brand { border: 0; padding: 0; }
+.setup-auth .ritmica-login-header img { max-width: 100%; }
+.setup-auth .ritmica-login-header .setup-logo-dark,
+html[data-theme="dark"] .setup-auth .ritmica-login-header .setup-logo-light { display: none; }
+html[data-theme="dark"] .setup-auth .ritmica-login-header .setup-logo-dark { display: block; }
+
+@container (max-width: 705px) {
+  .setup-columns { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+
+@container (max-width: 435px) {
+  .setup-context { flex-direction: column; align-items: flex-start; }
+  .setup-context-name { flex: auto; }
+}
+
+@media (max-width: 470px) {
+  .setup-auth .ritmica-login-main { margin-top: 1.25rem; }
+  .setup-auth .ritmica-login-header { padding-block: .7rem; }
+  .setup-auth .ritmica-login-header .work-button { font-size: .85rem; }
+}

@@ -1,8 +1,43 @@
 defmodule Ritmica.OwnerSetupTest do
   use Ritmica.DataCase, async: false
+  import Ritmica.SchedulingFixtures
 
   alias Ritmica.{Identity, Organizations}
   alias Ritmica.Organizations.OwnerSetup
+
+  test "a group needs a seat before manual booking is ready" do
+    s = provisioned_studio("owner-setup-group-capacity")
+    person = performer(s)
+    now = DateTime.utc_now()
+    day = now |> Ritmica.Scheduling.Calendar.local_date(s.branch) |> Date.add(1)
+    s = %{s | day: day}
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:group_classes])
+
+    assert {:ok, _} =
+             Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               capacity: 1,
+               service_type: "group"
+             })
+
+    shift(s, person)
+
+    assert {:ok, %{group_only?: true, date: nil}} =
+             Ritmica.Scheduling.setup_availability(s.owner.id, s.org.id, s.branch.id, now)
+
+    %{sessions: [session]} = series(s, person, [moment(s, ~T[12:00:00])], 1)
+
+    assert {:ok, %{date: ^day}} =
+             Ritmica.Scheduling.setup_availability(s.owner.id, s.org.id, s.branch.id, now)
+
+    assert {:ok, [_]} =
+             Ritmica.Bookings.book(s.owner.id, s.org.id, "seat-for-setup", s.customer.id, [
+               %{branch_id: s.branch.id, session_id: session.id}
+             ])
+
+    assert {:ok, %{date: nil}} =
+             Ritmica.Scheduling.setup_availability(s.owner.id, s.org.id, s.branch.id, now)
+  end
 
   for mode <- ["pro", "master"] do
     @mode mode

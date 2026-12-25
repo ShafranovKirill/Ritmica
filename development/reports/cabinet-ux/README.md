@@ -1,6 +1,6 @@
 # Обновление кабинета Ritmica · визуальный отчёт
 
-[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). [Этап 2 · Настройки и локальная навигация](stage-02/README.md).
+[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). [Этап 2 · Настройки и локальная навигация](stage-02/README.md). [Этап 3 · Первый запуск и возвращение к настройке](stage-03/README.md).
 
 [ТЗ и 12 этапов](../../../docs/specs/cabinet-ux-spec.md#stages) · [Что нельзя менять](../../../docs/specs/cabinet-ux-spec.md#scope) · [Снимки по экранам](#gallery) · [Порядок сравнения](#pairs) · [Все отчёты](../README.md)
 
@@ -33,8 +33,8 @@
 | --- | --- | --- | --- | --- |
 | [1. Карточка услуги](../../../docs/specs/cabinet-ux-spec.md#s01) | `settings/services?branch=1&service_info=1` | [1440](before/service-drawer-light-1440.jpg) · [390](before/service-drawer-light-390.jpg) | [1440](before/service-drawer-1440.jpg) · [390](before/service-drawer-390.jpg) | Эталон для регрессии |
 | [2. Главная настроек](../../../docs/specs/cabinet-ux-spec.md#s02) | `settings?branch=1` | [1440](before/settings-light-1440.jpg) · [390](before/settings-light-390.jpg) | [1440](before/settings-1440.jpg) · [390](before/settings-390.jpg) | [Этап 2 · до и после](stage-02/README.md) |
-| [3. Рабочий вход](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/sign-in` | [1440](before/sign-in-1440.jpg) · [390](before/sign-in-390.jpg) | Общий вид | Не внедрено |
-| [3. Регистрация сотрудника](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/register` | [1440](before/invitation-1440.jpg) · [390](before/invitation-390.jpg) | Общий вид | Не внедрено |
+| [3. Рабочий вход](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/sign-in` | [1440](before/sign-in-1440.jpg) · [390](before/sign-in-390.jpg) | Общий вид | [Этап 3 · до и после](stage-03/README.md#sign-in) |
+| [3. Регистрация сотрудника](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/register` | [1440](before/invitation-1440.jpg) · [390](before/invitation-390.jpg) | Общий вид | [Этап 3 · до и после](stage-03/README.md#invitation) |
 | [4. Профиль компании](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/settings/profile?branch=1` | [1440](before/company-light-1440.jpg) · [390](before/company-light-390.jpg) | [1440](before/company-1440.jpg) · [390](before/company-390.jpg) | Не внедрено |
 | [4. Список локаций](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/locations?branch=1` | [1440](before/locations-light-1440.jpg) · [390](before/locations-light-390.jpg) | [1440](before/locations-1440.jpg) · [390](before/locations-390.jpg) | Не внедрено |
 | [4. Добавление локации](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/locations?add_branch=1&branch=1` | [1440](before/location-new-light-1440.jpg) · [390](before/location-new-light-390.jpg) | [1440](before/location-new-1440.jpg) · [390](before/location-new-390.jpg) | Не внедрено |

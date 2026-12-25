@@ -44,6 +44,10 @@
           _ -> title(@data.section)
         end}
       >
+        <:action :if={RitmicaWeb.SetupNavigation.active?(@data.org, @params)}>
+          <.link id="setup-return" navigate={RitmicaWeb.SetupNavigation.path(@data.org.id, (@data.branch && @data.branch.id) || branch_id)}
+            class="work-inline-link work-back-link">{gettext("Вернуться к началу работы")}</.link>
+        </:action>
         <:action :if={return_to_booking}>
           <RitmicaWeb.AdminFields.back_link navigate={RitmicaWeb.PublicationNavigation.settings_path(@data.org.id, branch_id)} label={gettext("Вернуться в онлайн-запись")} />
         </:action>

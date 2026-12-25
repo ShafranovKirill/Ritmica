@@ -1198,7 +1198,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     picker = "/panel/companies/#{s.org.id}"
     assert {:error, {:live_redirect, %{to: ^picker}}} = live(conn, "/panel")
     assert {:ok, _, picker_html} = live(conn, picker)
-    assert picker_html =~ "Для работы нужна активная карточка сотрудника"
+    assert picker_html =~ "Вам пока не назначили место работы"
     assert {:ok, view, html} = live(conn, path)
     assert html =~ "Для работы нужна активная карточка сотрудника"
     assert has_element?(view, "[role=alert]", "Для работы нужна активная карточка сотрудника")
@@ -1325,7 +1325,7 @@ defmodule Ritmica.WorkplaceAccessTest do
     assert all_enqueued() == []
   end
 
-  test "completing an owner's profile navigates to the first branch form" do
+  test "completing an owner's profile opens the setup panel and the first branch form" do
     email = "owner-profile-navigation@example.test"
     password = "Example-setup-12345"
     attrs = %{"mode" => "pro", "email" => email, "name" => "Новая студия"}
@@ -1337,10 +1337,97 @@ defmodule Ritmica.WorkplaceAccessTest do
     conn = Plug.Test.init_test_session(build_conn(), %{"workplace_staff" => token})
     {:ok, view, _} = live(conn, "/panel/companies/#{org}")
 
-    target = "/panel/companies/#{org}/network/locations?add_branch=1"
+    view |> form("#owner-setup", %{"name" => "Моя студия"}) |> render_submit()
+    assert_patch(view, RitmicaWeb.SetupNavigation.path(org))
+    assert has_element?(view, "#setup-step-profile[data-complete=true]")
+    assert has_element?(view, "#setup-step-location[data-complete=false]")
 
-    assert {:error, {:live_redirect, %{to: ^target}}} =
-             view |> form("#owner-setup", %{"name" => "Моя студия"}) |> render_submit()
+    assert {:error, {:live_redirect, %{to: target}}} =
+             view |> element("#setup-next") |> render_click()
+
+    {:ok, locations, _} = live(conn, target)
+    assert has_element?(locations, "#branch-create-dialog")
+    assert has_element?(locations, "#setup-return[href='/panel/companies/#{org}?setup=1']")
+
+    locations
+    |> form("#editor-branch-new", %{
+      name: "Первая локация",
+      address: "Невский, 5",
+      time_zone: "UTC"
+    })
+    |> render_submit()
+
+    assert {:ok, [%{id: branch}]} =
+             Organizations.list_branches(Repo.get!(OwnerSetup, org).setup_owner_id, org)
+
+    assert_patch(
+      locations,
+      RitmicaWeb.NetworkWorkspace.path(org, :branches, branch, %{"via" => "setup"})
+    )
+
+    assert has_element?(
+             locations,
+             "#setup-return[href='#{RitmicaWeb.SetupNavigation.path(org, branch)}']"
+           )
+  end
+
+  test "owners resume setup from settings and see a colleague's valid shift in the selected location" do
+    s = provisioned_studio("owner-setup-resume")
+    colleague = account("Colleague")
+    grant(s.owner, s.org, colleague, :admin, [s.branch])
+    staff = performer(s)
+    second = add_branch(s, "Other location")
+    other_staff = performer(s, "Other performer", second)
+    today = Ritmica.Scheduling.Calendar.local_date(DateTime.utc_now(), s.branch)
+    tomorrow = Date.add(today, 1)
+
+    shift_attrs = %{kind: :shift, starts_at: ~T[09:00:00], ends_at: ~T[12:00:00]}
+    rule(s, staff, Map.put(shift_attrs, :day, Date.add(today, -1)))
+    rule(s, other_staff, Map.put(shift_attrs, :day, tomorrow), second)
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [])
+
+    conn = staff_conn(s.owner, "owner-setup-resume@example.test")
+    path = RitmicaWeb.SetupNavigation.path(s.org.id, s.branch.id)
+    {:ok, initial, _} = live(conn, path)
+    assert has_element?(initial, "#setup-step-service[data-complete=true]")
+    assert has_element?(initial, "#setup-step-assignment[data-complete=true]")
+    assert has_element?(initial, "#setup-manual-status[data-status=pending]")
+    assert has_element?(initial, "#setup-public-status[data-status=disabled]")
+
+    assert {:ok, _} =
+             Ritmica.Scheduling.save_rule(
+               colleague.id,
+               s.org.id,
+               s.branch.id,
+               staff.id,
+               Map.put(shift_attrs, :day, tomorrow)
+             )
+
+    settings_path = RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, s.branch.id)
+    {:ok, settings, _} = live(conn, settings_path)
+
+    assert {:error, {:live_redirect, %{to: ^path}}} =
+             settings |> element("#setting-owner_setup") |> render_click()
+
+    {:ok, resumed, _} = live(conn, path)
+    assert has_element?(resumed, "#setup-manual-status[data-status=ready]")
+    assert has_element?(resumed, "#setup-public-status[data-status=disabled]")
+    assert has_element?(resumed, "#setup-appearance", "можно добавить позже")
+
+    second_path = RitmicaWeb.SetupNavigation.path(s.org.id, second.id)
+    {:ok, other_setup, _} = live(conn, second_path)
+
+    assert {:error, {:live_redirect, %{to: new_location}}} =
+             other_setup |> element("#setup-new-location") |> render_click()
+
+    {:ok, location_editor, _} = live(conn, new_location)
+    assert has_element?(location_editor, "#setup-return[href='#{second_path}']")
+
+    {:ok, invalid, _} =
+      live(conn, RitmicaWeb.SetupNavigation.path(s.org.id, 9_223_372_036_854_775_807))
+
+    assert has_element?(invalid, "[role=alert]", "Выбранная локация недоступна")
+    refute has_element?(invalid, "#setup-panel")
   end
 
   test "an invitation shows only its authorized summary and reopens an accepted workplace" do

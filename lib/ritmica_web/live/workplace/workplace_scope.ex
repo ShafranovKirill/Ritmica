@@ -1,7 +1,7 @@
 defmodule RitmicaWeb.WorkplaceScope do
   @moduledoc false
   alias Ritmica.{Organizations, Permissions}
-  alias RitmicaWeb.{JournalPaths, NetworkWorkspace, OperationsNavigation, ReportNavigation}
+  alias RitmicaWeb.{JournalPaths, OperationsNavigation, ReportNavigation}
   alias RitmicaWeb.WorkplaceSidebar.SidebarSections
 
   def entry_path(actor, organizations) do
@@ -10,27 +10,11 @@ defmodule RitmicaWeb.WorkplaceScope do
       %{id: id, setup_pending: true} ->
         "/panel/companies/#{id}"
 
-      %{mode: :master, owner_setup: true} = org ->
-        owner_entry_path(actor, org)
-
       %{id: id, owner_setup: true} = org ->
         case Ritmica.Organizations.setup_progress(actor, id) do
-          {:ok, %{next: :create_branch}} ->
-            RitmicaWeb.StudioNavigation.network_path(id, nil, %{"add_branch" => "1"})
-
           {:ok, %{next: action}}
-          when action in [:create_staff, :create_category, :create_service] ->
-            section =
-              %{
-                create_staff: :team,
-                create_category: "services/categories",
-                create_service: :services
-              }[action]
-
-            NetworkWorkspace.path(id, section, nil)
-
-          {:ok, %{next: :preview_booking}} ->
-            RitmicaWeb.PublicationNavigation.path(id)
+          when action in [:create_branch, :create_staff, :create_category, :create_service] ->
+            RitmicaWeb.SetupNavigation.path(id)
 
           _ ->
             owner_entry_path(actor, org)
@@ -47,7 +31,7 @@ defmodule RitmicaWeb.WorkplaceScope do
   defp owner_entry_path(actor, %{id: id} = org) do
     case Organizations.list_branches(actor, id) do
       {:ok, [branch | _]} -> branch_entry_path(org, branch.id)
-      _ -> "/panel/companies/#{id}"
+      _ -> RitmicaWeb.SetupNavigation.path(id)
     end
   end
 
@@ -120,9 +104,10 @@ defmodule RitmicaWeb.WorkplaceScope do
 
   def context(socket, raw_org) do
     with {:ok, org} <- id_param(raw_org),
-         %{} = organization <- Enum.find(socket.assigns.organizations, &(&1.id == org)),
-         {:ok, branches} <- Organizations.list_branches(socket.assigns.actor, org) do
-      {:ok, organization, branches}
+         %{} = organization <- Enum.find(socket.assigns.organizations, &(&1.id == org)) do
+      with {:ok, branches} <- Organizations.list_branches(socket.assigns.actor, org) do
+        {:ok, organization, branches}
+      end
     else
       _ -> {:error, :forbidden}
     end

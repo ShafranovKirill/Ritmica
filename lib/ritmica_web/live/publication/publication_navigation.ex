@@ -12,8 +12,8 @@ defmodule RitmicaWeb.PublicationNavigation do
   def path(org, branch \\ nil, params \\ %{}),
     do: with_query("/panel/companies/#{org}/online-booking", branch, params)
 
-  def settings_path(org, branch),
-    do: RitmicaWeb.StudioPaths.path(org, "online-booking", branch)
+  def settings_path(org, branch, params \\ %{}),
+    do: RitmicaWeb.StudioPaths.path(org, "online-booking", branch, params)
 
   def release_path(org, branch, form),
     do: with_query("/panel/companies/#{org}/online-booking/release", branch, %{form: form})

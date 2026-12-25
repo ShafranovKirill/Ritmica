@@ -197,23 +197,24 @@
             <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в локацию.")}</p>
           </div>
           <% schedule_kind = if @params["group_schedule"] == "personal", do: :personal, else: :group %>
+          <% setup_editor_path = journal_path(@organization.id, @branch.id, Map.merge(params, Map.take(@params, ["via"]))) %>
           <div :if={@params["group_schedule"] in ["1", "personal"] && GroupNavigation.can_create_schedule?(@organization, schedule_kind)}
             id="journal-schedule-admin" phx-hook="AdminForms">
             <RitmicaWeb.AdminFields.create_dialog id="group-schedule-dialog" size={:wide}
               modal_class="schedule-editor-modal" initial_focus="group-period-start"
               title={if schedule_kind == :personal, do: gettext("Создать персональное расписание"), else: gettext("Создать групповое расписание")}
               trigger={if @params["starts"], do: "journal-group-slot", else: "journal-heading"}
-              close_path={journal_path(@organization.id, @branch.id, params)}>
+              close_path={setup_editor_path}>
               <.live_component module={RitmicaWeb.GroupsLive.ScheduleEditor}
                 id={"journal-group-editor-#{schedule_kind}-#{@organization.id}-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}"}
                 actor={@actor} work_token={@work_token} org={@organization} branch={@branch} day={@day}
-                params={@params} action="1" source={nil} kind={schedule_kind} close_path={journal_path(@organization.id,@branch.id,params)} />
+                params={@params} action="1" source={nil} kind={schedule_kind} close_path={setup_editor_path} />
             </RitmicaWeb.AdminFields.create_dialog>
           </div>
             <% first_window = List.first(@window_selection) || %{} %>
             <.live_component :if={(@windows_mode || (pro_schedule && @params["kind"] == "closed")) && @params["window"] == "1" && (Ritmica.WindowAccess.can_edit?(@organization) || (RitmicaWeb.GroupNavigation.enabled?(@organization) && Ritmica.WindowAccess.can_place_groups?(@organization)))}
               module={RitmicaWeb.WindowEditor} work_token={@work_token} id={"window-form-#{@branch.id}-#{@params["staff_id"]}-#{@params["starts"]}-#{first_window[:source_id]}-#{first_window[:source_revision]}"} actor={@actor} org={@organization} branch={@branch} day={@day} params={@params}
-              selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={journal_path(@organization.id,@branch.id, params)} />
+              selecting={@window_selecting} selection={@window_selection} performer_names={Map.new(@performers, &{&1.id,&1.name})} split_series={@split_series} people={Enum.filter(active_performers,&(selected_staff == [] or &1.id in selected_staff))} close_path={setup_editor_path} />
           <JournalGrid.templates has_spaces={length(@journal_spaces) > 1} windows_mode={@windows_mode} organization={@organization} pro_schedule={pro_schedule} />
           <JournalGrid.week_navigation view={@view}
             has_calendar={!is_nil(@calendar_data)}

@@ -100,7 +100,11 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
       category: id(params["category"]),
       query: search(params["q"]),
       location: location && location.id,
-      selected: Enum.reject([id(params["service"]), id(params["service_info"])], &is_nil/1)
+      selected:
+        Enum.reject(
+          [id(params["service"]), id(params["service_info"]), setup_service(params)],
+          &is_nil/1
+        )
     }
 
     with {:ok, result} <- Catalog.service_directory(actor, org, scope, filters) do
@@ -112,6 +116,9 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
        })}
     end
   end
+
+  defp setup_service(%{"via" => "setup", "setup_service" => raw}), do: id(raw)
+  defp setup_service(_), do: nil
 
   def search(text) when is_binary(text), do: String.slice(text, 0, 160)
   def search(_), do: ""

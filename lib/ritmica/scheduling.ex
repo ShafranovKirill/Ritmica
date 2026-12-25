@@ -369,4 +369,8 @@ defmodule Ritmica.Scheduling do
   defdelegate invalidate_branch(branch), to: Ritmica.Scheduling.Projection
 
   defdelegate setup_step(org, mode), to: Ritmica.Scheduling.WorkSchedule
+
+  defdelegate setup_availability(actor, org, branch, now \\ DateTime.utc_now()),
+    to: Ritmica.Scheduling.SetupAvailability,
+    as: :read
 end

@@ -186,9 +186,13 @@ defmodule RitmicaWeb.StaffProfileLive do
   end
 
   defp back_path(a) do
-    case RitmicaWeb.EntityTrail.pop(a.actor, a.org, a.params) do
-      {:service, path} -> path
-      _ -> team_path(a)
+    if RitmicaWeb.SetupNavigation.active?(a.org, a.params) do
+      RitmicaWeb.SetupNavigation.path(a.org.id, a.branch && a.branch.id)
+    else
+      case RitmicaWeb.EntityTrail.pop(a.actor, a.org, a.params) do
+        {:service, path} -> path
+        _ -> team_path(a)
+      end
     end
   end
 

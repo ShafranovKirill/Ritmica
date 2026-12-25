@@ -148,6 +148,13 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp row_name(rows, id), do: Enum.find_value(rows, "—", &if(&1.id == id, do: &1.name))
   defp service(rows, id), do: Enum.find(rows, &(&1.id == id))
+
+  defp setup_service_rows(data, %{"via" => "setup", "setup_service" => raw}) do
+    target = service(data.services, id(raw))
+    Enum.uniq_by(data.filtered ++ List.wrap(target), & &1.id)
+  end
+
+  defp setup_service_rows(data, _), do: data.filtered
   defp selected(values, key, fallback), do: Map.get(values, key, fallback)
 
   defp money(minor), do: RitmicaWeb.Values.decimal(minor, ",")

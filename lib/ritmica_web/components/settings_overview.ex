@@ -15,7 +15,7 @@ defmodule RitmicaWeb.SettingsOverview do
 
     groups =
       for {group, icon, allowed} <-
-            BranchSettingsNavigation.groups(assigns.org, assigns.branch && assigns.branch.id),
+            settings_groups(assigns.org, assigns.branch && assigns.branch.id),
           links = matching_links(allowed, group, tokens, assigns.org),
           links != [],
           do: {group, icon, links}
@@ -75,12 +75,35 @@ defmodule RitmicaWeb.SettingsOverview do
         do: {key, label, target, detail}
   end
 
+  defp settings_groups(org, branch) do
+    groups = BranchSettingsNavigation.groups(org, branch)
+
+    if RitmicaWeb.SetupNavigation.visible?(org) do
+      group = gettext("Компания")
+
+      entry =
+        {:owner_setup, gettext("Начало работы"), RitmicaWeb.SetupNavigation.path(org.id, branch)}
+
+      Enum.map(groups, fn
+        {^group, icon, links} -> {group, icon, [entry | links]}
+        other -> other
+      end)
+    else
+      groups
+    end
+  end
+
   defp normalize(text), do: text |> String.downcase() |> String.replace("ё", "е")
 
   defp branch_label(%{name: name}, %{name: org}) when name != org,
     do: String.replace_prefix(name, org <> " · ", "")
 
   defp branch_label(_, _), do: nil
+
+  defp link_info(:owner_setup, _),
+    do:
+      {gettext("Проверить настройки и продолжить с ближайшего шага"),
+       gettext("запуск готовность настройка онбординг")}
 
   defp link_info("branches", _),
     do:

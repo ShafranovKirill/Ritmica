@@ -79,7 +79,7 @@ defmodule RitmicaWeb.StudioLive.TeamSection do
       data.org.id,
       path,
       NetworkWorkspace.return_context(data.branch, params),
-      Map.merge(Map.take(params, ~w(team_q team_role team_branch team_status)), extra)
+      Map.merge(Map.take(params, ~w(team_q team_role team_branch team_status via)), extra)
     )
   end
 

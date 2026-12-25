@@ -3,8 +3,8 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
   import RitmicaWeb.WorkplaceScope
-  alias Ritmica.{Organizations, Identity}
-  alias RitmicaWeb.WorkplaceLayout
+  alias Ritmica.{Catalog, Identity, Organizations, Scheduling}
+  alias RitmicaWeb.{SetupNavigation, WorkplaceLayout}
 
   @impl true
   def mount(_, session, socket),
@@ -26,6 +26,16 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   def handle_event("profile-change", params, socket),
     do: {:noreply, assign(socket, values: Map.drop(params, ["_target", "_csrf_token"]))}
 
+  def handle_event("setup-location", %{"location" => raw}, socket) do
+    with %{setup_panel: true, organization: %{id: org}, branches: branches} <- socket.assigns,
+         {:ok, id} <- id_param(raw),
+         true <- Enum.any?(branches, &(&1.id == id)) do
+      {:noreply, push_patch(socket, to: SetupNavigation.path(org, id))}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_event("cancel-logo", %{"ref" => ref}, socket),
     do: {:noreply, cancel_upload(socket, :owner_logo, ref)}
 
@@ -45,7 +55,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
 
     case result do
       {:ok, %{setup_step: :complete}} ->
-        {:noreply, push_navigate(socket, to: first_workspace(actor, org))}
+        {:noreply, push_patch(socket, to: SetupNavigation.path(org.id), replace: true)}
 
       {:ok, _} ->
         {:noreply, refresh(socket)}
@@ -103,29 +113,30 @@ defmodule RitmicaWeb.WorkplacePickerLive do
     end
   end
 
-  defp first_workspace(actor, %{id: org, mode: :master}) do
-    case Organizations.list_branches(actor, org) do
-      {:ok, [branch | _]} -> RitmicaWeb.JournalPaths.journal_path(org, branch.id, %{})
-      _ -> "/panel/companies/#{org}"
-    end
+  defp refresh(socket) do
+    socket
+    |> clear()
+    |> load_organizations()
   end
 
-  defp first_workspace(_actor, org),
-    do: RitmicaWeb.StudioNavigation.network_path(org.id, nil, %{"add_branch" => "1"})
+  defp clear(socket) do
+    assign(socket,
+      setup: nil,
+      setup_panel: false,
+      setup_catalog: nil,
+      setup_time: nil,
+      setup_branch: nil,
+      values: %{},
+      errors: %{},
+      organization: nil,
+      branches: [],
+      organizations: [],
+      invitation: nil,
+      error: nil
+    )
+  end
 
-  defp refresh(socket) do
-    socket =
-      assign(socket,
-        setup: nil,
-        values: %{},
-        errors: %{},
-        organization: nil,
-        branches: [],
-        organizations: [],
-        invitation: nil,
-        error: nil
-      )
-
+  defp load_organizations(socket) do
     case Organizations.list_for_account(socket.assigns.actor) do
       {:ok, organizations} ->
         load(
@@ -139,13 +150,7 @@ defmodule RitmicaWeb.WorkplacePickerLive do
     end
   rescue
     DBConnection.ConnectionError ->
-      assign(socket,
-        organization: nil,
-        branches: [],
-        organizations: [],
-        invitation: nil,
-        error: :read
-      )
+      assign(socket, error: :read)
   end
 
   defp load(socket, :entry, _) do
@@ -160,28 +165,91 @@ defmodule RitmicaWeb.WorkplacePickerLive do
   end
 
   defp load(socket, :branches, %{"org" => raw_org}) do
-    with {:ok, organization, branches} <- context(socket, raw_org) do
-      entries =
-        for branch <- branches,
-            path = branch_entry_path(organization, branch.id),
-            do: {branch, path}
-
-      setup =
-        if Map.get(organization, :setup_pending) do
-          case Ritmica.Organizations.owner_setup(socket.assigns.actor, organization.id) do
-            {:ok, profile} -> profile
-            _ -> nil
-          end
-        end
-
-      assign(socket,
+    with {:ok, organization, branches} <- context(socket, raw_org),
+         {:ok, setup} <- profile(socket.assigns.actor, organization) do
+      socket
+      |> assign(
         organization: organization,
         branches: branches,
-        entries: entries,
+        entries:
+          for(
+            branch <- branches,
+            path = branch_entry_path(organization, branch.id),
+            do: {branch, path}
+          ),
         setup: setup
       )
+      |> load_setup()
     else
-      _ -> assign(socket, error: :access)
+      {:error, reason} -> assign(socket, error: read_error(reason))
     end
   end
+
+  defp profile(actor, %{setup_pending: true, id: org}),
+    do: Organizations.owner_setup(actor, org)
+
+  defp profile(_, _), do: {:ok, nil}
+
+  defp load_setup(socket) do
+    %{actor: actor, organization: org, branches: branches, params: params, setup: profile} =
+      socket.assigns
+
+    cond do
+      profile ->
+        assign(socket, setup_panel: true)
+
+      !SetupNavigation.visible?(org) ->
+        socket
+
+      params["setup"] == "1" or branches == [] ->
+        with {:ok, branch} <- setup_branch(branches, params["location"]),
+             {:ok, catalog} <- Catalog.setup_catalog(actor, org.id, branch && branch.id),
+             {:ok, time} <- setup_time(actor, org, branch) do
+          assign(socket,
+            setup_panel: true,
+            setup_branch: branch,
+            setup_catalog: catalog,
+            setup_time: time
+          )
+        else
+          {:error, :location} -> assign(socket, error: :location)
+          {:error, reason} -> assign(socket, error: read_error(reason))
+        end
+
+      true ->
+        socket
+    end
+  end
+
+  defp setup_branch(branches, nil), do: {:ok, List.first(branches)}
+
+  defp setup_branch(branches, raw) do
+    with {:ok, id} <- id_param(raw), %{} = branch <- Enum.find(branches, &(&1.id == id)) do
+      {:ok, branch}
+    else
+      _ -> {:error, :location}
+    end
+  end
+
+  defp setup_time(_, _, nil), do: {:ok, nil}
+  defp setup_time(actor, org, branch), do: Scheduling.setup_availability(actor, org.id, branch.id)
+
+  defp profile_fields(:master) do
+    [
+      {"name", gettext("Имя или название кабинета")},
+      {"phone", gettext("Рабочий телефон")},
+      {"email", gettext("Контактная почта")}
+    ]
+  end
+
+  defp profile_fields(:pro) do
+    [
+      {"name", gettext("Название компании")},
+      {"phone", gettext("Рабочий телефон компании")},
+      {"email", gettext("Контактная почта компании")}
+    ]
+  end
+
+  defp read_error(reason) when reason in [:forbidden, :not_found], do: :access
+  defp read_error(_), do: :read
 end
