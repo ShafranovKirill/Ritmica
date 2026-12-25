@@ -29,11 +29,12 @@ defmodule Ritmica.Publication.PublishedForm do
 
   # The legacy catalog can exist before a form is published. It has no
   # page selector, so respect every live restriction for the same branch.
-  def legacy_catalog(slug) do
+  def legacy_catalog(slug, read \\ fn _, catalog -> {:ok, catalog} end) do
     with {:ok, org} <- Forms.public_organization(slug) do
       OrganizationStorage.for_organization(org.id, fn context ->
         Repo.with_organization(context, fn ->
-          with {:ok, catalog} <- Catalog.public_catalog(org.slug) do
+          with :ok <- Forms.allow_public(org.id),
+               {:ok, catalog} <- PublicCache.catalog(org.id, org.slug) do
             hidden =
               for {_, version} <- Repo.all(Forms.published_versions(org.id)),
                   version.content["address_visible"] == false,
@@ -47,7 +48,7 @@ defmodule Ritmica.Publication.PublishedForm do
                    else: offer
               end
 
-            {:ok, %{catalog | offerings: offers}}
+            read.(org, %{catalog | offerings: offers})
           end
         end)
       end)

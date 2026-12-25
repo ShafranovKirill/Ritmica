@@ -1,4 +1,6 @@
-import {storefront, conditions, viewer} from "./storefront.js";
+import {storefront, conditions} from "./storefront.js";
+import {photoViewer} from "./store-gallery.js";
+import {photoLoading} from "./photo-loading.js";
 import {node, action, choice, icon} from "./dom.js";
 import {formatting} from "./format.js";
 import {entity} from "./selection.js";
@@ -148,27 +150,49 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
         push(view ? {view, service: item?.id, pinned: staff?.id ?? state.pinned,
           marker: staff?.terms || item?.terms, date: startDay} : {});
       };
+      const assets = photoLoading(controller.signal);
+      const workRequests = new WeakMap();
       async function viewWork(work, trigger) {
         const gallery = new URLSearchParams({view: "gallery", branch_id: branch.id});
         if (current.pinned) gallery.set("performer_id", current.pinned);
-        if (trigger.hasAttribute("aria-busy")) return;
+        const viewer = photoViewer({
+          photos: data.works, index: data.works.indexOf(work), trigger, label: t("Примеры работ"), t, assets,
+          pending: true, signal: controller.signal,
+          details: ({service}, close) => service ? [
+            node("div", {class: "store-viewer-conditions"}, [
+              node("strong", {}, [service.name]), node("span", {}, [conditions(service.conditions, locale, t)])
+            ]),
+            action(t("Записаться"), () => { close(); open("book", service); }, {
+              class: "booking-button booking-primary", "aria-label": t("Записаться") + " · " + service.name
+            })
+          ] : []
+        });
+        if (!viewer) return;
+        workRequests.set(trigger, viewer);
         trigger.setAttribute("aria-busy", "true");
         try {
           const {works} = await read(0, gallery);
-          const index = works.findIndex(row => row.id === work.id);
-          if (index < 0) return work.service ? unavailable() : render(current);
-          if (trigger.isConnected && !stage.querySelector("dialog[open]")) {
-            viewer(works, index, trigger, t, undefined, {booking: {locale, select: item => open("book", item)}});
+          if (!viewer.active()) return;
+          if (!viewer.replacePhotos(works)) {
+            viewer.close();
+            return work.service ? unavailable() : render(current);
           }
         } catch (error) {
-          if (controller.signal.aborted) return;
-          if (error.error === "not_found") return unavailable();
+          if (controller.signal.aborted || !viewer.active()) return;
+          if (error.error === "not_found") {
+            viewer.close();
+            return unavailable();
+          }
+          viewer.keepPreview();
           status(t("Не удалось загрузить фото"));
         } finally {
-          trigger.removeAttribute("aria-busy");
+          if (workRequests.get(trigger) === viewer) {
+            workRequests.delete(trigger);
+            trigger.removeAttribute("aria-busy");
+          }
         }
       }
-      const store = storefront({data, viewWork, config, master: master && people[0], phone, staffPhoto,
+      const store = storefront({data, viewWork, config, master: master && people[0], phone, staffPhoto, assets, signal: controller.signal,
         open, t, locale, state, save, loading, fetchPage: async offset => (await read(offset)).catalog,
         book: (item, staff) => open("book", item, staff), choose: id => push({view: "catalog", pinned: id})});
       // show() cancels the previous screen. Keep the controller for paging and photos.
@@ -296,7 +320,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
     show("availability", t("Выберите дату и время"), [
       node("div", {class: "visit-summary"}, [
         specialist?.photo_available ? staffPhoto(specialist.id, "visit-avatar") :
-          page.service.gallery?.[0] && node("img", {src: page.service.gallery[0].data, alt: ""}),
+          page.service.gallery?.[0] && node("img", {src: page.service.gallery[0].thumb || page.service.gallery[0].data, alt: ""}),
         node("div", {}, [
           node("strong", {}, [page.service.name]),
           specialist && node("div", {}, [specialist.name]),

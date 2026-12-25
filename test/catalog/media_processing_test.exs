@@ -90,6 +90,27 @@ defmodule Ritmica.MediaProcessingTest do
     assert {:error, :invalid_image} = Processor.process(bytes, "image/jpeg", @crop, preset)
   end
 
+  test "gallery renditions keep the selected square at 320, 720 and 1920" do
+    bytes = image(4000, 2000)
+
+    assert {:ok, %{small: small, medium: medium, large: large}, frame} =
+             Media.ImageVariants.framed(:square, bytes, @crop)
+
+    assert dimensions(small) == "320 320"
+    assert dimensions(medium) == "720 720"
+    assert dimensions(large) == "1920 1920"
+    assert blue?(small)
+    assert blue?(medium)
+    assert blue?(large)
+
+    assert {:ok, legacy_large} = Media.ImageVariants.gallery_photo(bytes, frame, 1920)
+    assert dimensions(legacy_large) == "1920 1920"
+    assert blue?(legacy_large)
+
+    assert {:ok, narrow} = Media.ImageVariants.gallery_photo(image(240, 120), nil, 1920)
+    assert dimensions(narrow) == "240 120"
+  end
+
   test "JPEG EXIF orientation, alpha and static WebP inputs are preserved correctly" do
     {:ok, preset} = Presets.fetch(:employee_photo)
 

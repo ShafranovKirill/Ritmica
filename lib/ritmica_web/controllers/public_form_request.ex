@@ -41,6 +41,9 @@ defmodule RitmicaWeb.PublicFormRequest do
   defp resolve(form, {:options, params}),
     do: Ritmica.PublicBooking.published_options(form, params)
 
+  defp resolve(form, {:gallery_photo, params}),
+    do: Publication.gallery_photo_source(form, params)
+
   defp resolve(form, fun) do
     Publication.with_form(form, fn org, _, content ->
       result = if is_function(fun, 3), do: fun.(form, org.id, content)
@@ -58,7 +61,7 @@ defmodule RitmicaWeb.PublicFormRequest do
       cond do
         is_binary(form_slug) -> {:slug, form_slug}
         is_binary(branch_path) -> :primary
-        conn.path_info == [] -> :primary
+        conn.path_info in [[], ["_ritmica_gallery_photo"]] -> :primary
         true -> :default_path
       end
 

@@ -1,6 +1,6 @@
 import {catalogList} from "./catalog.js";
 import {node, action, icon} from "./dom.js";
-import {galleryArrows, galleryKeys, gallerySwipe, photoCarousel} from "./store-gallery.js";
+import {photoCarousel, photoViewer} from "./store-gallery.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
@@ -130,63 +130,8 @@ export function conditions({prices, min_minutes: min, max_minutes: max}, locale,
   return amounts.join(" / ") + " · " + (min === max ? min : min + "–" + max) + t(" мин");
 }
 
-export function viewer(works, index, trigger, t, label = "Примеры работ", {booking, fullScreen = false} = {}) {
-  const title = node("h2", {id: fullScreen ? "location-photo-title" : "work-title", "aria-live": "polite"});
-  const photo = node("img", {alt: "", draggable: "false", decoding: "async"});
-  const close = action(icon("close"), () => dialog.close(), {...quiet, autofocus: true, "aria-label": t("Закрыть")});
-  const details = node("div", {class: "store-viewer-details", "aria-live": "polite"});
-  const multiple = works.length > 1;
-  const arrows = fullScreen && multiple && galleryArrows({previousLabel: t("Назад"), nextLabel: t("Вперёд"), move});
-  function show() {
-    title.textContent = t(label) + " " + (index + 1) + " / " + works.length;
-    photo.src = works[index].data;
-    if (arrows) arrows.update(index, works.length);
-    const item = works[index].service;
-    if (item && booking) {
-      details.replaceChildren(node("strong", {}, [item.name]),
-        node("p", {}, [conditions(item.conditions, booking.locale, t)]),
-        action(t("Записаться"), () => {
-          dialog.close();
-          booking.select(item);
-        }, {class: "booking-button booking-primary"}));
-    } else details.replaceChildren();
-  }
-  function move(delta) {
-    const next = index + delta;
-    if (fullScreen && (next < 0 || next >= works.length)) return;
-    index = (next + works.length) % works.length;
-    show();
-  }
-  const frame = node("div", {class: "store-frame"}, [
-    photo,
-    arrows ? arrows.elements : multiple && [
-      action(icon("previous"), () => move(-1), {...quiet, "aria-label": t("Назад")}),
-      action(icon("next"), () => move(1), {...quiet, "aria-label": t("Вперёд")})
-    ]
-  ]);
-  const dialog = node("dialog", {
-    class: "booking-dialog store-viewer" + (fullScreen ? " store-location-viewer" : ""),
-    "aria-labelledby": title.id
-  }, [
-    node("div", {class: "booking-dialog-heading"}, [title, close]),
-    frame,
-    details
-  ]);
-  if (multiple) {
-    galleryKeys(dialog, move);
-    if (fullScreen) gallerySwipe(frame, move);
-  }
-  dialog.onclose = () => {
-    dialog.remove();
-    if (fullScreen || document.activeElement === document.body) trigger.focus({preventScroll: true});
-  };
-  trigger.closest(".booking-stage").append(dialog);
-  show();
-  dialog.showModal();
-}
-
 export function storefront({data, config, master, phone, staffPhoto, open, viewWork, fetchPage, loading,
-  t, locale, state, save, book, choose}) {
+  t, locale, state, save, book, choose, assets, signal}) {
   const {branch, catalog, performers, works} = data;
   const theme = config.content.theme;
   let name = master?.name || theme.name?.trim() || branch.name;
@@ -203,17 +148,25 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     expand.textContent = t(open ? "Свернуть" : "Развернуть");
   }, {...quiet, hidden: true, "aria-expanded": "false"});
   const links = data.card?.links || {};
+  const thumbnail = photo => assets.thumbnail(image(), photo);
+  const showPhotos = (photos, index, trigger, label) =>
+    photoViewer({photos, index, trigger, label, t, assets, signal});
   const socials = [["instagram", "Instagram"], ["vk", "VK"], ["telegram", "Telegram"]]
     .filter(([key]) => links[key]?.startsWith("https://"))
     .map(([key, label]) => externalLink(links[key], {...quiet, "aria-label": label, title: label}, [icon(key)]));
   function hero() {
-    const photos = locationPhotos(branch, "gallery").map(img => ({data: img.getAttribute("src")}));
+    const photos = locationPhotos(branch, "gallery").map(img => ({
+      data: img.getAttribute("src"), thumb: img.dataset.photoThumb, large: img.dataset.photoLarge
+    }));
     const label = t("Фото локации");
+    assets.queue(photos.slice(1));
     const gallery = photoCarousel({
       photos, label, openLabel: t("Открыть фото локации"),
       previousLabel: label + " · " + t("Назад"),
       nextLabel: label + " · " + t("Вперёд"),
-      onOpen: (index, trigger) => viewer(photos, index, trigger, t, "Фото локации", {fullScreen: true})
+      loadPreview: src => assets.load(src),
+      cachedPreview: src => assets.cached(src),
+      onOpen: (index, trigger) => showPhotos(photos, index, trigger, label)
     });
     const portrait = master?.photo_available && staffPhoto(master.id, "store-identity-portrait");
     const logo = data.card?.logo && image(data.card.logo);
@@ -299,7 +252,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
         {...primary, "aria-label": t("Записаться") + " · " + item.name})
     ]);
   }
-  const serviceCard = item => card("service", item, [item.gallery[0] && image(item.gallery[0].data),
+  const serviceCard = item => card("service", item, [item.gallery[0] && thumbnail(item.gallery[0]),
     node("span", {}, [muted(t(item.category.name)), node("strong", {}, [item.name]), conditions(item.conditions, locale, t)])
   ], () => open("service", item), () => book(item));
   const personCard = item => card("performer", item, [
@@ -308,10 +261,16 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     node("span", {}, [node("strong", {}, [item.name]), muted(plain(item.public_description)),
       item.conditions && conditions(item.conditions, locale, t)])
   ], () => open("profile", service, item), () => service ? book(service, item) : choose(item.id));
-  const photos = works.map((work, index) =>
-    action([image(work.thumb || work.data), work.service && node("span", {}, [work.service.name])], event => viewWork(work, event.currentTarget),
-      {class: "booking-button store-card store-details store-work", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
-  const workRail = () => rail("works", examples, works.length, photos);
+  function workCards() {
+    if (works.length) {
+      assets.load(works[0].data);
+      assets.queue(works.slice(1));
+    }
+    return works.map((work, index) =>
+      action([thumbnail(work), work.service && node("span", {}, [work.service.name])], event => viewWork(work, event.currentTarget),
+        {class: "booking-button store-card store-details store-work", "aria-label": examples + " " + (index + 1) + (work.service ? " · " + work.service.name : "")}));
+  }
+  const workRail = () => rail("works", examples, works.length, workCards());
   const serviceRail = () => rail("services", services, catalog.total, catalog.items.map(serviceCard));
   let elements, location;
   if (state.view === "catalog") {
@@ -319,15 +278,21 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     elements = catalogList({catalog, state, save, t, serviceCard, fetchPage, loading});
   } else if (state.view === "gallery") {
     name = [examples + " " + works.length, profile?.name].filter(Boolean).join(" · ");
-    elements = [node("div", {class: "store-grid"}, photos)];
+    elements = [node("div", {class: "store-grid"}, workCards())];
   } else if (state.view === "profile" || state.view === "service") {
     const isProfile = state.view === "profile";
     const item = isProfile ? profile : service;
     name = item.name;
-    const pictures = isProfile ? item.photo_available && staffPhoto(item.id, "store-portrait") :
-      item.gallery.length && node("div", {class: "store-track detail-photos"}, item.gallery.map((photo, index) =>
-        action(image(photo.data), event => viewer(item.gallery, index, event.currentTarget, t, item.name),
-          {class: "booking-button store-details", "aria-label": item.name + " " + (index + 1)})));
+    let pictures = isProfile && item.photo_available && staffPhoto(item.id, "store-portrait");
+    if (!isProfile && item.gallery.length) {
+      assets.queue(item.gallery.slice(1));
+      pictures = node("div", {class: "store-track detail-photos"}, item.gallery.map((photo, index) => {
+        const picture = index === 0 ? image() : thumbnail(photo);
+        if (index === 0) assets.show(picture, photo.data);
+        return action(picture, event => showPhotos(item.gallery, index, event.currentTarget, item.name),
+          {class: "booking-button store-details", "aria-label": item.name + " " + (index + 1)});
+      }));
+    }
     const copy = node("div", {class: "store-copy"}, [
       muted(isProfile ? branch.name : t(item.category.name)),
       item.public_description && node("div", {}, [plain(item.public_description)]),
@@ -374,7 +339,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     for (const img of stage.querySelectorAll("img")) {
       img.draggable = false;
       img.onerror = () => { img.hidden = true; };
-      if (img.complete && !img.naturalWidth) img.hidden = true;
+      if (img.hasAttribute("src") && img.complete && !img.naturalWidth) img.hidden = true;
     }
     stage.querySelector(".booking-stage").addEventListener("dragstart", event => {
       if (event.target instanceof HTMLImageElement) event.preventDefault();
@@ -383,6 +348,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       refresh.set(target, update);
       observer.observe(target);
     });
+    assets.start();
   }
   return {name, elements, mount};
 }

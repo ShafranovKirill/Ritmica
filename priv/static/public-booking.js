@@ -5,6 +5,8 @@ import {initialSelection, matchingOffers, compactOffers, entity, unique} from ".
 import {bindSelect, node, action, icon, choice, checkbox} from "./public-booking/dom.js";
 import {createApi} from "./public-booking/api.js";
 import {connectParent} from "./public-booking/parent.js";
+import {photoViewer} from "./public-booking/store-gallery.js";
+import {photoLoading} from "./public-booking/photo-loading.js";
 
 (() => {
   const root = document.querySelector("#public-booking");
@@ -1002,6 +1004,8 @@ import {connectParent} from "./public-booking/parent.js";
     track("details");
     const dialog = node("dialog", {class: "booking-dialog", "aria-labelledby": "booking-detail-title"});
     const description = node("div", {"aria-live": "polite"});
+    const photoLifetime = new AbortController();
+    const assets = photoLoading(photoLifetime.signal);
     const loadDescription = async () => {
       description.textContent = "";
       try {
@@ -1015,7 +1019,16 @@ import {connectParent} from "./public-booking/parent.js";
         }
         if (type === "service") {
           const gallery = data.gallery?.length ? data.gallery : data.photo_data ? [{data: data.photo_data}] : [];
-          for (const photo of gallery) description.append(node("img", {src: photo.data, alt: title, class: "booking-service-photo", loading: "lazy"}));
+          gallery.forEach((photo, index) => {
+            const img = node("img", {alt: "", class: "booking-service-photo", draggable: "false"});
+            if (index === 0) assets.show(img, photo.data);
+            else assets.thumbnail(img, photo);
+            description.append(action(img, event => {
+              photoViewer({photos: gallery, index, trigger: event.currentTarget, label: title, t, assets, signal: photoLifetime.signal});
+            }, {class: "booking-button booking-photo-trigger", "aria-label": title + " " + (index + 1)}));
+          });
+          assets.queue(gallery.slice(1));
+          assets.start();
           if (data.preparation) description.append(node("p", {}, [data.preparation]));
           const labels = {online: t("Онлайн"), onsite: t("На месте"), pass: t("Абонемент")};
           const modes = (data.payment_modes || []).map(mode => labels[mode]).filter(Boolean);
@@ -1031,6 +1044,7 @@ import {connectParent} from "./public-booking/parent.js";
         choose && action(t("Выбрать"), () => { dialog.close(); choose(); }, {class: "booking-button booking-primary"})
       ]));
     dialog.addEventListener("close", () => {
+      photoLifetime.abort();
       dialog.remove();
       if (trigger.isConnected && (!visit || document.activeElement === document.body)) trigger.focus({preventScroll: true});
     });

@@ -31,6 +31,7 @@ defmodule Ritmica.Publication.Media do
 
   # Required by the historical staff thumbnail migration.
   defdelegate staff_thumbnail(photo), to: ImageVariants
+  defdelegate gallery_photo(bytes, crop, size), to: ImageVariants
 
   def upload(actor, org, form, kind, data) when kind in @kinds do
     with {:ok, _} <- EditorScope.authorize_media(actor, org, form),

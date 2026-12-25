@@ -41,6 +41,27 @@ defmodule Ritmica.Media.ImageVariants do
   # All coordinates refer to the oriented image. Only stripped variants leave the editor.
   def framed(kind, bytes, frame)
       when kind in [:square, :cover] and is_binary(bytes) and byte_size(bytes) <= 10_000_000 do
+    ratio = if kind == :cover, do: 400 / 237, else: 1
+    framed_image(bytes, frame, ratio, &variants(&1, &2, kind))
+  end
+
+  def framed(_, _, _), do: {:error, :invalid_image}
+
+  def gallery_photo(bytes, frame, size)
+      when is_binary(bytes) and byte_size(bytes) <= @max_bytes and size in [320, 720, 1920] do
+    if is_map(frame) do
+      case framed_image(bytes, frame, 1, &gallery_variant(&1, &2, size)) do
+        {:ok, photo, _} -> {:ok, photo}
+        error -> error
+      end
+    else
+      process_image({:gallery, size}, bytes)
+    end
+  end
+
+  def gallery_photo(_, _, _), do: {:error, :invalid_image}
+
+  defp framed_image(bytes, frame, ratio, render) do
     with {:ok, format} <- ImageMagick.format(bytes),
          {:ok, dir} <- ImageMagick.temporary_directory() do
       try do
@@ -50,8 +71,7 @@ defmodule Ritmica.Media.ImageVariants do
 
         with :ok <- File.write(source, bytes),
              {:ok, {w, h}} <- ImageMagick.dimensions(input, 32_000_000),
-             {:ok, box, normalized} <-
-               geometry(frame, w, h, if(kind == :cover, do: 400 / 237, else: 1)),
+             {:ok, box, normalized} <- geometry(frame, w, h, ratio),
              {:ok, _} <-
                ImageMagick.run("convert", [
                  input,
@@ -62,7 +82,7 @@ defmodule Ritmica.Media.ImageVariants do
                  "+repage",
                  cropped
                ]),
-             {:ok, variants} <- variants(cropped, dir, kind) do
+             {:ok, variants} <- render.(cropped, dir) do
           {:ok, variants, normalized}
         end
       after
@@ -70,8 +90,6 @@ defmodule Ritmica.Media.ImageVariants do
       end
     end
   end
-
-  def framed(_, _, _), do: {:error, :invalid_image}
 
   defp geometry(nil, w, h, r) do
     width = min(w, h * r)
@@ -127,10 +145,13 @@ defmodule Ritmica.Media.ImageVariants do
   end
 
   defp variants(input, directory, :square) do
-    with {:ok, small} <- encode(input, directory, 240, 80 * 1024),
-         {:ok, large} <- encode(input, directory, 1280, 350 * 1024),
-         do: {:ok, %{small: small, large: large}}
+    with {:ok, small} <- gallery_variant(input, directory, 320),
+         {:ok, medium} <- gallery_variant(input, directory, 720),
+         {:ok, large} <- gallery_variant(input, directory, 1920),
+         do: {:ok, %{small: small, medium: medium, large: large}}
   end
+
+  defp variants(input, directory, {:gallery, size}), do: gallery_variant(input, directory, size)
 
   defp variants(input, directory, "catalog"), do: encode(input, directory, 1280, 350 * 1024)
 
@@ -181,6 +202,10 @@ defmodule Ritmica.Media.ImageVariants do
       end
     end
   end
+
+  defp gallery_variant(input, directory, 320), do: encode(input, directory, 320, 96 * 1024)
+  defp gallery_variant(input, directory, 720), do: encode(input, directory, 720, 180 * 1024)
+  defp gallery_variant(input, directory, 1920), do: encode(input, directory, 1920, 900 * 1024)
 
   defp encode(input, directory, width, budget) do
     file = Path.join(directory, "variant.webp")

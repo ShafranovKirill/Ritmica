@@ -199,7 +199,7 @@ defmodule Ritmica.Organizations.Directory do
         where: b.id == ^branch and b.organization_id == ^org,
         select: %{
           phone: b.phone,
-          logo: coalesce(b.logo_data, profile.logo_url),
+          has_logo: fragment("? LIKE 'data:image/%'", coalesce(b.logo_data, profile.logo_url)),
           has_location_logo: not is_nil(b.logo_data),
           links: %{
             instagram: b.instagram_url,
@@ -219,7 +219,12 @@ defmodule Ritmica.Organizations.Directory do
           where: b.id == ^branch and b.organization_id == ^org,
           select:
             fragment(
-              "(SELECT jsonb_agg(item - 'original' - 'crop' ORDER BY ord) FROM jsonb_array_elements(? -> ?::text) WITH ORDINALITY AS p(item,ord))",
+              """
+              (SELECT jsonb_agg(jsonb_build_object(
+                'id', coalesce(item->>'id', 'legacy-' || md5(item->>'data')),
+                'author', item->>'author'
+              ) ORDER BY ord) FROM jsonb_array_elements(? -> ?::text) WITH ORDINALITY AS p(item,ord))
+              """,
               b.works,
               ^key
             )
@@ -228,7 +233,73 @@ defmodule Ritmica.Organizations.Directory do
 
     for item <- photos || [],
         is_nil(item["author"]) or item["author"] in allowed,
-        do: Map.take(item, ~w(id data thumb))
+        do: Map.take(item, ["id"])
+  end
+
+  def public_gallery_asset(org, branch, group, id, key, directions?) do
+    Repo.one(
+      from(b in Branch,
+        where: b.id == ^branch and b.organization_id == ^org,
+        inner_lateral_join:
+          photo in fragment(
+            """
+            SELECT item FROM jsonb_array_elements(
+              CASE WHEN ?::text IS NULL THEN ? ELSE ? -> ?::text END
+            ) AS photo(item)
+            WHERE coalesce(item->>'id', 'legacy-' || md5(item->>'data')) = ?
+              AND (? OR item->>'purpose' IS DISTINCT FROM 'directions')
+              AND (item->>'author' IS NULL OR item->>'author' = ?)
+            LIMIT 1
+            """,
+            ^group,
+            b.media,
+            b.works,
+            ^group,
+            ^id,
+            ^directions?,
+            ^group
+          ),
+        on: true,
+        select: {
+          fragment(
+            "CASE WHEN jsonb_exists(?, 'large') THEN ? ->> ? END",
+            photo.item,
+            photo.item,
+            ^key
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') AND jsonb_typeof(? -> 'crop') = 'object' THEN ? ->> 'original' END",
+            photo.item,
+            photo.item,
+            photo.item
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') THEN ? -> 'crop' END",
+            photo.item,
+            photo.item
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') THEN ? ->> 'data' END",
+            photo.item,
+            photo.item
+          )
+        }
+      ),
+      log: false
+    )
+  end
+
+  def public_avatar_asset(org, branch) do
+    Repo.one(
+      from(b in Branch,
+        left_join: profile in "organization_profiles",
+        prefix: "public",
+        on: profile.organization_id == b.organization_id,
+        where: b.id == ^branch and b.organization_id == ^org,
+        select: coalesce(b.logo_data, profile.logo_url)
+      ),
+      log: false
+    )
   end
 
   def catalog_branches(prefix) do
@@ -259,11 +330,11 @@ defmodule Ritmica.Organizations.Directory do
           fragment(
             """
             (SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-              'id', item->'id', 'purpose', item->'purpose', 'type', item->'type',
-              'data', item->'data', 'thumb', item->'thumb'
-            )) ORDER BY ord), '[]'::jsonb) FROM jsonb_array_elements(to_jsonb(?) -> 'media') WITH ORDINALITY AS p(item,ord))
+              'id', coalesce(item->>'id', 'legacy-' || md5(item->>'data')),
+              'purpose', item->'purpose'
+            )) ORDER BY ord), '[]'::jsonb) FROM jsonb_array_elements(?) WITH ORDINALITY AS p(item,ord))
             """,
-            b
+            b.media
           ),
         description: b.description
       }

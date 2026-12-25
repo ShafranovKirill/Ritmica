@@ -14,6 +14,13 @@ let legacyMaps = 0;
 let mapRequests = 0;
 let mapResponse;
 const responses = [];
+const photoRequests = [];
+const photoRequest = (url, size) => /(?:\/gallery-photo|\/_ritmica_gallery_photo)$/.test(url.pathname) &&
+  (!size || url.searchParams.get("size") === String(size));
+page.on("request", request => {
+  const url = new URL(request.url());
+  if (photoRequest(url)) photoRequests.push(url);
+});
 const mapSources = [
   ["OpenFreeMap", "https://openfreemap.org"],
   ["© OpenMapTiles", "https://www.openmaptiles.org/"],
@@ -85,8 +92,9 @@ try {
     await button("Записаться · Pilates").waitFor();
   }
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
+    photoRequests.length = 0;
     await page.goto(url.split("?")[0]);
-    await stage.locator(".store-gallery-open img").evaluate(img => img.decode());
+    await stage.locator(".store-gallery-open img[src]").evaluate(img => img.decode());
     assert.equal(await page.locator(".booking-photo-cover img").count(), 0);
     await button("Записаться · Pilates").waitFor();
     await layout();
@@ -118,6 +126,7 @@ try {
       assert.equal(await symbol.locator("svg path").evaluate(path => getComputedStyle(path).fill), "rgb(255, 255, 255)");
     }
     if (path === "master") {
+      await checkServiceGallery();
       assert.equal(await stage.locator(".store-staff, .store-address").count(), 0);
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await button("Скопировать номер +7 999 000-01-23").click();
@@ -399,6 +408,10 @@ async function checkLocationGallery() {
   const previous = gallery.getByRole("button", {name: "Фото локации · Назад", exact: true});
   const next = gallery.getByRole("button", {name: "Фото локации · Вперёд", exact: true});
   const firstPhoto = await first.locator("img").getAttribute("src");
+  const [firstAsset, lastAsset] = await page.locator('img[data-location-photo="gallery"]').evaluateAll(images =>
+    images.map(img => new URL(img.dataset.photoLarge, location.href).href));
+  assert(photoRequests.some(url => photoRequest(url, 720) && url.searchParams.get("kind") === "branch"));
+  assert(!photoRequests.some(url => photoRequest(url, 1920)));
   assert.equal(await first.locator("svg").count(), 0);
   assert.equal(await gallery.locator(".store-gallery-dots span").count(), 2);
   assert(await first.evaluate(button => {
@@ -414,30 +427,63 @@ async function checkLocationGallery() {
   await previous.and(gallery.locator(":focus-visible")).waitFor();
   assert.equal(await next.count(), 0);
   await checkGalleryArrow(previous, "left");
-  assert.notEqual(await second.locator("img").getAttribute("src"), firstPhoto);
+  await page.waitForFunction(src => {
+    const current = document.querySelector(".store-gallery-open img").getAttribute("src");
+    return current && current !== src;
+  }, firstPhoto);
   await second.press("ArrowRight");
   await second.waitFor();
   await previous.press("Enter");
   await next.and(gallery.locator(":focus-visible")).waitFor();
+  let releaseFirst;
+  const held = new Promise(resolve => { releaseFirst = resolve; });
+  await page.route(firstAsset, async route => {
+    await held;
+    await route.continue().catch(() => {});
+  }, {times: 1});
+  const firstRequest = page.waitForRequest(request => request.url() === firstAsset);
   await first.press("Enter");
-  const viewer = stage.getByRole("dialog", {name: "Фото локации 1 / 2"});
+  const viewer = stage.getByRole("dialog", {name: "Фото локации"}).and(stage.locator('[data-photo-index="0"]'));
   await viewer.waitFor();
+  await firstRequest;
+  assert.equal(await viewer.getByRole("heading").count(), 0);
+  await viewer.locator(".store-viewer-preview").evaluate(img => img.decode());
+  assert.equal(await viewer.locator(".store-viewer-large").count(), 0);
   assert(await viewer.evaluate(dialog =>
     dialog.clientWidth === document.documentElement.clientWidth && dialog.clientHeight === innerHeight));
+  assert.match(await viewer.evaluate(dialog => getComputedStyle(dialog, "::backdrop").backgroundColor), /0\.85/);
   assert.equal(await viewer.getByRole("button", {name: "Назад", exact: true}).count(), 0);
   await checkGalleryArrow(viewer.getByRole("button", {name: "Вперёд", exact: true}));
   await page.keyboard.press("ArrowLeft");
   await viewer.waitFor();
+  const lastRequest = page.waitForRequest(request => request.url() === lastAsset);
   await viewer.getByRole("button", {name: "Вперёд", exact: true}).press("Enter");
-  const viewerLast = stage.getByRole("dialog", {name: "Фото локации 2 / 2"});
+  const viewerLast = stage.getByRole("dialog", {name: "Фото локации"}).and(stage.locator('[data-photo-index="1"]'));
   const backInViewer = viewerLast.getByRole("button", {name: "Назад", exact: true});
   await backInViewer.and(viewerLast.locator(":focus-visible")).waitFor();
+  await lastRequest;
+  await viewerLast.locator(".store-viewer-large").waitFor();
+  releaseFirst();
+  assert.deepEqual(photoRequests.filter(url => photoRequest(url, 1920)).map(url => url.href), [firstAsset, lastAsset]);
   assert.equal(await viewerLast.getByRole("button", {name: "Вперёд", exact: true}).count(), 0);
   await checkGalleryArrow(backInViewer);
   await page.keyboard.press("ArrowRight");
   await viewerLast.waitFor();
   await page.keyboard.press("Escape");
   await first.and(stage.locator(":focus-visible")).waitFor();
+  await page.route(firstAsset, route => route.abort(), {times: 1});
+  const failed = page.waitForEvent("requestfailed", {predicate: request => request.url() === firstAsset});
+  await first.click();
+  await viewer.waitFor();
+  await viewer.locator(".store-viewer-preview").evaluate(img => img.decode());
+  await failed;
+  assert.equal(await viewer.locator(".store-viewer-large").count(), 0);
+  const media = await viewer.locator(".store-viewer-media").boundingBox();
+  await page.mouse.click(media.x + media.width / 2, media.y + media.height / 2);
+  await viewer.waitFor();
+  await page.mouse.click(media.x + 4, media.y + media.height / 2);
+  await viewer.waitFor({state: "hidden"});
+  await first.and(stage.locator(":focus")).waitFor();
 
   const mobile = await browser.newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
   try {
@@ -462,8 +508,8 @@ async function checkLocationGallery() {
       await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
     };
     await open.tap();
-    const fullFirst = mobile.getByRole("dialog", {name: "Фото локации 1 / 2"});
-    const fullLast = mobile.getByRole("dialog", {name: "Фото локации 2 / 2"});
+    const fullFirst = mobile.getByRole("dialog", {name: "Фото локации"}).and(mobile.locator('[data-photo-index="0"]'));
+    const fullLast = mobile.getByRole("dialog", {name: "Фото локации"}).and(mobile.locator('[data-photo-index="1"]'));
     await fullFirst.waitFor();
     await swipe(fullFirst.locator(".store-frame"), 90);
     await fullFirst.waitFor();
@@ -487,7 +533,40 @@ async function checkLocationGallery() {
     await pause(400);
     await last.tap({position: {x: Math.round(bounds.width / 2 + 50), y: Math.round(bounds.height / 2 + 50)}});
     await fullLast.waitFor();
+    const mobileImage = fullLast.locator(".store-viewer-preview");
+    await mobileImage.evaluate(img => img.decode());
+    const area = await mobileImage.boundingBox();
+    await mobile.mouse.click(area.x + area.width / 2, area.y + 4);
+    await fullLast.waitFor({state: "hidden"});
   } finally { await mobile.close(); }
+}
+
+async function checkServiceGallery() {
+  const serviceDetails = stage.locator(".store-services .store-details").filter({hasText: "Pilates"});
+  await serviceDetails.scrollIntoViewIfNeeded();
+  await serviceDetails.locator("img[src]").waitFor();
+  const serviceThumb = photoRequests.find(url => photoRequest(url, 320) && url.searchParams.get("kind") === "service");
+  assert(serviceThumb);
+  assert.equal(photoRequests.filter(url => url.href === serviceThumb.href).length, 1);
+  assert(!photoRequests.some(url => photoRequest(url, 1920)));
+  const response = page.waitForResponse(item => item.ok() && new URL(item.url()).searchParams.get("view") === "service");
+  await serviceDetails.press("Enter");
+  const {data} = await (await response).json();
+  const photo = data.service.gallery[0];
+  for (const [field, size] of [["thumb", 320], ["data", 720], ["large", 1920]]) {
+    assert(photoRequest(new URL(photo[field], page.url()), size));
+  }
+  const button = stage.locator(".detail-photos button").first();
+  await button.locator("img[src]").evaluate(img => img.decode());
+  const full = page.waitForRequest(request => request.url() === new URL(photo.large, page.url()).href);
+  await button.press("Enter");
+  await full;
+  const dialog = stage.getByRole("dialog", {name: "Pilates", exact: true});
+  await dialog.locator(".store-viewer-large").waitFor();
+  await page.keyboard.press("Escape");
+  await button.and(stage.locator(":focus")).waitFor();
+  await page.goBack();
+  await serviceDetails.and(stage.locator(":focus")).waitFor();
 }
 
 async function checkGalleryArrow(arrow, edge = null) {
@@ -713,7 +792,7 @@ async function crowdedStore() {
   await button("Примеры работ 7").press("Enter");
   await stage.locator("dialog[open]").waitFor();
   await page.keyboard.press("ArrowLeft");
-  await stage.getByText("Примеры работ 6 / 7").waitFor();
+  await stage.locator('dialog[open][data-photo-index="5"]').waitFor();
   await page.keyboard.press("Escape");
   await stage.locator(".store-works button:focus").waitFor();
   const first = stage.locator(".store-services article").first();
@@ -838,11 +917,30 @@ async function catalogPaths() {
   await stage.locator(".store-grid button").last().click();
   await stage.locator("dialog[open]").waitFor();
   await page.keyboard.press("ArrowLeft");
-  await stage.locator("dialog h2").filter({hasText: "1 / 2"}).waitFor();
+  await stage.locator('dialog[open][data-photo-index="0"]').waitFor();
   await page.keyboard.press("Escape");
   await layout();
   await page.goBack();
   await stage.locator("[data-all=works]:focus").waitFor();
+  const profileUrl = page.url();
+  let releaseGallery;
+  const waiting = new Promise(resolve => { releaseGallery = resolve; });
+  await page.route("**/catalog?view=gallery*", async route => {
+    await waiting;
+    await route.fulfill({status: 404, json: {error: "not_found"}});
+  }, {times: 1});
+  const lateResponse = page.waitForResponse(item => item.status() === 404 && item.url().includes("view=gallery"));
+  const work = stage.locator(".store-works button").first();
+  await work.press("Enter");
+  await stage.locator(".store-viewer[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await work.and(stage.locator(":focus")).waitFor();
+  releaseGallery();
+  await lateResponse;
+  await stage.locator(".store-works button[aria-busy]").waitFor({state: "detached"});
+  assert.equal(page.url(), profileUrl);
+  assert.equal(await stage.locator("dialog[open]").count(), 0);
+
   await page.route("**/catalog?view=gallery*", async route => {
     const response = await route.fetch();
     const json = await response.json();

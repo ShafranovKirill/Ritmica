@@ -84,6 +84,8 @@ defmodule RitmicaWeb.BookingPreviewController do
     result =
       with {:ok, org, page, content, catalog} <- context(conn, params) do
         catalog = RitmicaWeb.PublicPage.localized_catalog(catalog, content, params["lang"])
+        scope = Map.take(params, ~w(revision version live target))
+        path = PublicPage.gallery_path(conn)
 
         if Map.has_key?(params, "view") do
           with {:ok, view} <-
@@ -97,12 +99,14 @@ defmodule RitmicaWeb.BookingPreviewController do
                  {:ok,
                   conn
                   |> RitmicaWeb.PublicPage.with_map_preview_url(
-                    view,
-                    Map.take(params, ~w(revision version live target))
+                    PublicPage.gallery_page(view, path, scope),
+                    scope
                   )
                   |> Map.put(:version, page.revision)}
         else
-          FormController.catalog_view(catalog, content, params)
+          catalog
+          |> FormController.catalog_view(content, params)
+          |> PublicPage.gallery_result(params, path, scope)
         end
       end
 
@@ -125,6 +129,17 @@ defmodule RitmicaWeb.BookingPreviewController do
       end
 
     RitmicaWeb.StaffPhotoController.send_photo(PublicFormRequest.private_headers(conn), result)
+  end
+
+  def gallery_photo(conn, params) do
+    source =
+      with {:ok, actor, org, form} <- actor_scope(conn, params),
+           do: Publication.preview_gallery_photo(actor, org, form, params, role(conn))
+
+    RitmicaWeb.StaffPhotoController.send_photo(
+      PublicFormRequest.private_headers(conn),
+      Publication.render_gallery_photo(source)
+    )
   end
 
   def availability(conn, params) do

@@ -1021,6 +1021,73 @@ defmodule Ritmica.Catalog do
       else: []
   end
 
+  def public_gallery_asset(org, {:branch, branch, id, directions?}, key),
+    do: Directory.public_gallery_asset(org, branch, nil, id, key, directions?)
+
+  def public_gallery_asset(org, {:work, branch, performer, id}, key),
+    do: Directory.public_gallery_asset(org, branch, to_string(performer), id, key, false)
+
+  def public_gallery_asset(org, {:avatar, branch}, _key),
+    do: {nil, nil, nil, Directory.public_avatar_asset(org, branch)}
+
+  def public_gallery_asset(org, {:service, _branch, service, "legacy"}, _key) do
+    data =
+      Repo.one(
+        from(s in Service,
+          where: s.organization_id == ^org and s.id == ^service,
+          select: s.photo_data
+        ),
+        log: false
+      )
+
+    {nil, nil, nil, data}
+  end
+
+  def public_gallery_asset(org, {:service, _branch, service, id}, key) do
+    Repo.one(
+      from(s in Service,
+        where: s.organization_id == ^org and s.id == ^service,
+        inner_lateral_join:
+          photo in fragment(
+            """
+            SELECT item FROM jsonb_array_elements(?) AS photo(item)
+            WHERE coalesce(item->>'id', 'legacy-' || md5(item->>'data')) = ?
+            LIMIT 1
+            """,
+            s.gallery,
+            ^id
+          ),
+        on: true,
+        select: {
+          fragment(
+            "CASE WHEN jsonb_exists(?, 'large') THEN ? ->> ? END",
+            photo.item,
+            photo.item,
+            ^key
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') AND jsonb_typeof(? -> 'crop') = 'object' THEN ? ->> (? ->> 'id') END",
+            photo.item,
+            photo.item,
+            s.gallery_sources,
+            photo.item
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') THEN ? -> 'crop' END",
+            photo.item,
+            photo.item
+          ),
+          fragment(
+            "CASE WHEN NOT jsonb_exists(?, 'large') THEN ? ->> 'data' END",
+            photo.item,
+            photo.item
+          )
+        }
+      ),
+      log: false
+    )
+  end
+
   def public_catalog(slug) when is_binary(slug) do
     slug = Directory.normalize_slug(slug)
 
@@ -1159,9 +1226,15 @@ defmodule Ritmica.Catalog do
                     ),
                   gallery:
                     fragment(
-                      "coalesce(nullif(to_jsonb(?) -> 'gallery','[]'::jsonb),CASE WHEN ? IS NOT NULL THEN jsonb_build_array(jsonb_build_object('id','legacy','data',?)) ELSE '[]'::jsonb END)",
-                      service,
-                      service.photo_data,
+                      """
+                      coalesce((SELECT jsonb_agg(jsonb_build_object(
+                        'id', coalesce(item->>'id', 'legacy-' || md5(item->>'data'))
+                      ) ORDER BY ord) FROM jsonb_array_elements(?)
+                      WITH ORDINALITY AS photos(item, ord)),
+                      CASE WHEN ? IS NOT NULL THEN jsonb_build_array(jsonb_build_object('id','legacy'))
+                      ELSE '[]'::jsonb END)
+                      """,
+                      service.gallery,
                       service.photo_data
                     )
                 }

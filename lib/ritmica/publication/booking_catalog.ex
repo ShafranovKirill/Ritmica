@@ -3,7 +3,10 @@ defmodule Ritmica.Publication.BookingCatalog do
   alias Ritmica.Publication.{BookingOptions, IndividualScenario}
   @size 12
 
+  def profile_allowed?(mode, content), do: mode == :pro and BookingOptions.individual?(content)
+
   def resolve(catalog, content, mode, params) do
+    profile_allowed? = profile_allowed?(mode, content)
     view = params["view"]
     published = catalog.offerings
     branches = Enum.uniq_by(published, & &1.branch.id)
@@ -16,7 +19,7 @@ defmodule Ritmica.Publication.BookingCatalog do
          false <- Enum.any?(~w(id work_id session_id), &Map.has_key?(params, &1)),
          {offset, ""} when offset >= 0 <- offset(params["offset"]),
          {:ok, person} <- lookup(published, :performer, params["performer_id"]),
-         true <- view != "profile" or (mode == :pro and person != nil),
+         true <- view != "profile" or (profile_allowed? and person != nil),
          true <- mode != :master or length(Enum.uniq_by(published, & &1.performer.id)) == 1 do
       offers = Enum.reject(published, &(&1.service.service_type == "group"))
       scoped = Enum.filter(offers, &(is_nil(person) or &1.performer.id == person.id))
@@ -72,10 +75,10 @@ defmodule Ritmica.Publication.BookingCatalog do
 
         works =
           if catalog[:organization_id] && scoped != [] && view in ~w(catalog gallery profile) do
-            if person && mode == :pro do
+            if person && profile_allowed? do
               Ritmica.Catalog.public_works(catalog.organization_id, scoped, to_string(person.id))
             else
-              service_works(scoped, context, view)
+              service_works(scoped, context)
             end
           else
             []
@@ -96,6 +99,7 @@ defmodule Ritmica.Publication.BookingCatalog do
                :address,
                :map_point,
                :has_map_preview,
+               :media,
                :directions,
                :landmarks,
                :map_url,
@@ -124,7 +128,7 @@ defmodule Ritmica.Publication.BookingCatalog do
     end
   end
 
-  defp service_works(offers, context, view) do
+  defp service_works(offers, context) do
     groups = Enum.group_by(offers, & &1.service.id)
 
     for %{service: service} <- Enum.uniq_by(offers, & &1.service.id),
@@ -133,7 +137,7 @@ defmodule Ritmica.Publication.BookingCatalog do
         photo <- service.gallery do
       %{
         id: "#{service.id}:#{photo["id"]}",
-        data: if(view == "gallery", do: photo["data"], else: photo["thumb"] || photo["data"]),
+        photo_id: photo["id"],
         service: Map.take(card, [:id, :name, :terms, :conditions])
       }
     end
@@ -215,8 +219,7 @@ defmodule Ritmica.Publication.BookingCatalog do
       gallery:
         if(detail?,
           do: item.gallery,
-          else:
-            Enum.map(Enum.take(item.gallery, 1), &Map.put(&1, "data", &1["thumb"] || &1["data"]))
+          else: Enum.take(item.gallery, 1)
         )
     }
 
@@ -270,7 +273,7 @@ defmodule Ritmica.Publication.BookingCatalog do
 
   defp booking_card(org, [%{branch: branch} | _] = offers, content) do
     case Ritmica.Catalog.booking_card(org, offers) do
-      %{phone: phone, logo: logo, has_location_logo: has_location_logo, links: links} ->
+      %{phone: phone, has_logo: has_logo, has_location_logo: has_location_logo, links: links} ->
         %{
           links:
             links
@@ -278,7 +281,7 @@ defmodule Ritmica.Publication.BookingCatalog do
             |> Map.reject(fn {_, url} -> is_nil(url) end),
           phone: phone && Ritmica.Publication.ContactLinks.phone_href(phone),
           has_location_logo: has_location_logo,
-          logo: if(Ritmica.Catalog.Photo.valid_data_url?(logo), do: logo)
+          has_logo: has_logo == true
         }
 
       _ ->

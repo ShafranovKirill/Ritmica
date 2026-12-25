@@ -6,9 +6,14 @@ const url = "http://localhost:4000";
 const page = await browser.newPage({baseURL: url});
 page.setDefaultTimeout(6000);
 const errors = [];
+const previewPhotos = [];
 page.on("pageerror", e => errors.push(e.message));
 page.on("request", r => {
   if (r.method() !== "GET" && r.url().includes("booking-preview")) errors.push(r.url());
+  const requested = new URL(r.url());
+  if (requested.pathname.includes("booking-preview") && requested.pathname.endsWith("/gallery-photo")) {
+    previewPhotos.push(requested);
+  }
 });
 await page.context().addCookies([{url, name: "_ritmica_work", value: process.env.COOKIE}]);
 const frame = page.frameLocator("#publication-live-preview iframe");
@@ -122,6 +127,21 @@ try {
   for (const device of ["desktop", "phone"]) {
     await page.locator(`[phx-click=device][value=${device}]`).click();
     await stage.locator(".store-gallery-open img").first().waitFor();
+    if (device === "desktop") {
+      await stage.locator(".store-gallery-open img[src]").first().evaluate(img => img.decode());
+      assert(previewPhotos.some(url => url.searchParams.get("size") === "720"));
+      assert(!previewPhotos.some(url => url.searchParams.get("size") === "1920"));
+      const large = page.waitForRequest(request => {
+        const url = new URL(request.url());
+        return url.pathname.includes("booking-preview") && url.pathname.endsWith("/gallery-photo") &&
+          url.searchParams.get("size") === "1920";
+      });
+      await stage.locator(".store-gallery-open").press("Enter");
+      await large;
+      await stage.locator(".store-viewer-large").waitFor();
+      await page.keyboard.press("Escape");
+      await stage.locator(".store-gallery-open:focus").waitFor();
+    }
     assert.equal(await stage.locator(".store-services .booking-primary").first().evaluate(el =>
       getComputedStyle(el).backgroundColor), "rgb(72, 1, 12)");
     if (bilingual) {
@@ -145,7 +165,7 @@ try {
   await page.locator('button[form="publication-settings"]').click();
   await page.getByText("Настройки сохранены.", {exact:true}).first().waitFor();
   await openPreview();
-  await stage.locator(".store-gallery-open img").first().evaluate(img => img.decode());
+  await stage.locator(".store-gallery-open img[src]").first().evaluate(img => img.decode());
   await closePreview();
   await page.setViewportSize({width: bilingual ? 390 : 1440, height: 900});
   await photoLink.click();

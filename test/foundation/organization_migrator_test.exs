@@ -55,11 +55,10 @@ defmodule Ritmica.OrganizationMigratorTest do
     assert source == "data:image/png;base64," <> Base.encode64(image)
     assert derivative == "data:image/webp;base64," <> Base.encode64(variants.large)
 
-    assert %{media: [^previous_photo, public_copy]} =
+    assert %{media: [_previous_reference, public_copy]} =
              prefix |> Ritmica.Organizations.Directory.catalog_branches() |> Repo.one!()
 
-    assert public_copy["data"] == derivative
-    refute Map.has_key?(public_copy, "original")
+    assert public_copy == %{"id" => copied_id, "purpose" => "gallery"}
 
     for business <- [ambiguous, color, unpublished_company] do
       assert {:ok, %{media: []}} =

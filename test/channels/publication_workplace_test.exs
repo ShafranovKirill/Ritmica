@@ -242,6 +242,16 @@ defmodule Ritmica.PublicationWorkplaceTest do
     public!(s)
     public!(other)
     performer(s)
+
+    photo =
+      "data:image/png;base64," <>
+        Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+
+    {:ok, _} =
+      Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+        gallery: [%{"data" => photo}]
+      })
+
     {:ok, _} = Publication.save_draft(s.owner.id, s.org.id, %{"paths" => ["service_first"]})
     {:ok, page} = Publication.preview(s.owner.id, s.org.id)
     {:ok, _} = publish_site(s.operator, s.owner, s.org)
@@ -257,7 +267,14 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert html_response(get(owner, path <> live), 200) =~ "Только в редакторе"
     assert html_response(get(outsider, path <> live), 404)
     assert html_response(get(build_conn(), path <> live), 404)
-    assert json_response(get(owner, path <> "/catalog" <> live), 200)["data"]
+    catalog = get(owner, path <> "/catalog" <> live)
+    refute response(catalog, 200) =~ "data:image"
+    [offer] = json_response(catalog, 200)["data"]["offerings"]
+    [image] = offer["service"]["gallery"]
+    assert image["large"] =~ "/gallery-photo?"
+    assert <<"RIFF", _::32, "WEBP", _::binary>> = response(get(owner, image["large"]), 200)
+    assert response(get(build_conn(), image["large"]), 404)
+    assert response(get(outsider, image["large"]), 404)
 
     popup = html_response(get(owner, path <> live <> "&container=popup&panel=left"), 200)
     assert popup =~ ~s(data-ritmica-panel="left")
@@ -276,6 +293,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     EditorPreview.put(scope, page.content)
     assert html_response(get(owner, path <> live), 404)
+    assert response(get(owner, image["large"]), 404)
   end
 
   test "Classic and Custom preview use the published page, settings and first choice" do

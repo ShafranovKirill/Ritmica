@@ -837,6 +837,7 @@ defmodule Ritmica.Publication do
   defdelegate form(slug, mode, origin, preselection \\ %{}), to: PublishedForm
   defdelegate selection(org, offerings, raw), to: PublishedForm
   defdelegate allow_display(content, mode, origin), to: PublishedForm
+  defdelegate booking_kind(content), to: Ritmica.Publication.BookingOptions, as: :kind
   defdelegate return_to(slug, content, url), to: PublishedForm
   defdelegate permanent_path(slug), to: PublishedForm
   defdelegate permanent_url(slug), to: PublishedForm
@@ -965,6 +966,35 @@ defmodule Ritmica.Publication do
     end)
   end
 
+  def gallery_photo_source(form, params) do
+    with_form(form, fn org, _, content ->
+      result =
+        with {:ok, catalog} <- PublishedForm.catalog(org, content),
+             do: gallery_photo_in_form(org, content, catalog, params)
+
+      {:ok, {content["origins"], result}}
+    end)
+  end
+
+  def preview_gallery_photo(actor, org, form, params, role) do
+    with_preview(actor, org, form, params, role, fn organization, _, content, catalog ->
+      gallery_photo_in_form(organization, content, catalog, params)
+    end)
+  end
+
+  defp gallery_photo_in_form(org, content, catalog, params) do
+    profile_allowed? = Ritmica.Publication.BookingCatalog.profile_allowed?(org.mode, content)
+    Ritmica.Publication.GalleryPhoto.source(org.id, catalog, params, profile_allowed?)
+  end
+
+  def legacy_gallery_photo(slug, params) do
+    PublishedForm.legacy_catalog(slug, fn org, catalog ->
+      Ritmica.Publication.GalleryPhoto.source(org.id, catalog, params)
+    end)
+  end
+
+  defdelegate render_gallery_photo(source), to: Ritmica.Publication.GalleryPhoto, as: :finish
+
   def map_preview(form, params) do
     map_preview_bytes(fn ->
       with_form(form, fn org, _, content ->
@@ -1018,7 +1048,8 @@ defmodule Ritmica.Publication do
     with {:ok, {_, revision, content, _}} <-
            Ritmica.Publication.LocationPage.preview(actor, org, token) do
       manage(actor, org, fn organization ->
-        with :ok <- online(organization), {:ok, catalog} <- Catalog.preview_catalog(org) do
+        with :ok <- online(organization),
+             {:ok, catalog} <- Ritmica.Publication.PublicCache.preview_catalog(org) do
           fun.(
             organization,
             %{id: path, revision: revision},
@@ -1037,7 +1068,7 @@ defmodule Ritmica.Publication do
            page = result(organization, source),
            {:ok, content} <- snapshot(actor, org, source, params, role),
            {:ok, content} <- target(content, params["target"]),
-           {:ok, catalog} <- Catalog.preview_catalog(org) do
+           {:ok, catalog} <- Ritmica.Publication.PublicCache.preview_catalog(org) do
         fun.(
           organization,
           page,

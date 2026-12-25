@@ -17,6 +17,37 @@ defmodule Ritmica.Publication.PublicCache do
     get(key) || miss(key, org, slug, revision)
   end
 
+  def preview_catalog(org) do
+    key = {:preview_catalog, org, Repo.organization_prefix(), Catalog.public_revision(org)}
+
+    get(key) ||
+      case Catalog.preview_catalog(org) do
+        {:ok, _} = result -> remember(key, result)
+        error -> error
+      end
+  end
+
+  def gallery_photo(key), do: lookup(key)
+
+  def gallery_photo(key, build) do
+    lookup(key) ||
+      :global.trans(
+        {key, self()},
+        fn ->
+          lookup(key) ||
+            case build.() do
+              {:ok, _} = result ->
+                GenServer.call(__MODULE__, {:remember_photo, key, result})
+                result
+
+              error ->
+                error
+            end
+        end,
+        [node()]
+      )
+  end
+
   # Only an explicitly replayable read may unwind the transaction. Never
   # wait inside a command, a nested scope or the retry itself.
   def read(fun) do
@@ -172,6 +203,9 @@ defmodule Ritmica.Publication.PublicCache do
     end
   end
 
+  def handle_call({:remember_photo, key, value}, _from, bytes),
+    do: {:reply, :ok, store(key, value, bytes)}
+
   defp release(key, pid) do
     case :ets.lookup(__MODULE__, {:pending, key}) do
       [{id, {^pid, ref}, waiting}] ->
@@ -196,25 +230,24 @@ defmodule Ritmica.Publication.PublicCache do
     {:noreply, bytes}
   end
 
-  def handle_cast({:remember, key, value}, bytes) do
+  def handle_cast({:remember, key, value}, bytes), do: {:noreply, store(key, value, bytes)}
+
+  defp store(key, value, bytes) do
     size = :erlang.external_size({key, value})
     now = now()
 
-    bytes =
-      case :ets.lookup(__MODULE__, key) do
-        [{^key, written, _, _, _}] when now - written <= @ttl ->
-          bytes
+    case :ets.lookup(__MODULE__, key) do
+      [{^key, written, _, _, _}] when now - written <= @ttl ->
+        bytes
 
-        _ when size <= @budget ->
-          bytes = evict(remove(key, bytes), size)
-          :ets.insert(__MODULE__, {key, now, now, size, value})
-          bytes + size
+      _ when size <= @budget ->
+        bytes = evict(remove(key, bytes), size)
+        :ets.insert(__MODULE__, {key, now, now, size, value})
+        bytes + size
 
-        _ ->
-          bytes
-      end
-
-    {:noreply, bytes}
+      _ ->
+        bytes
+    end
   end
 
   @impl true

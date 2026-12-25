@@ -78,7 +78,8 @@ defmodule Ritmica.Catalog.Gallery do
         "type" => "image/webp",
         "original" => url,
         "crop" => crop,
-        "data" => "data:image/webp;base64," <> Base.encode64(variants.large),
+        "data" => "data:image/webp;base64," <> Base.encode64(variants.medium),
+        "large" => "data:image/webp;base64," <> Base.encode64(variants.large),
         "thumb" => "data:image/webp;base64," <> Base.encode64(variants.small)
       }
     else

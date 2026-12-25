@@ -111,7 +111,15 @@ defmodule RitmicaWeb.FormController do
 
         case result do
           {:ok, %{catalog: _} = data} when not html? ->
-            reply.(conn, {:ok, RitmicaWeb.PublicPage.localized_form(data, params["lang"])})
+            data = RitmicaWeb.PublicPage.localized_form(data, params["lang"])
+
+            catalog =
+              RitmicaWeb.PublicPage.gallery_catalog(
+                data.catalog,
+                RitmicaWeb.PublicPage.gallery_path(conn)
+              )
+
+            reply.(conn, {:ok, %{data | catalog: catalog}})
 
           _ ->
             reply.(conn, result)
@@ -127,6 +135,7 @@ defmodule RitmicaWeb.FormController do
         Ritmica.Publication.with_form(form, fn org, version, content ->
           with {:ok, catalog} <- Ritmica.Publication.published_catalog(org, content) do
             catalog = RitmicaWeb.PublicPage.localized_catalog(catalog, content, params["lang"])
+            path = RitmicaWeb.PublicPage.gallery_path(conn)
 
             if Map.has_key?(params, "view") do
               with {:ok, page} <-
@@ -139,12 +148,17 @@ defmodule RitmicaWeb.FormController do
                    do:
                      {:ok,
                       Map.put(
-                        RitmicaWeb.PublicPage.with_map_preview_url(conn, page),
+                        RitmicaWeb.PublicPage.with_map_preview_url(
+                          conn,
+                          RitmicaWeb.PublicPage.gallery_page(page, path)
+                        ),
                         :version,
                         version
                       )}
             else
-              catalog_view(catalog, content, params)
+              catalog
+              |> catalog_view(content, params)
+              |> RitmicaWeb.PublicPage.gallery_result(params, path, %{})
             end
           end
         end)
@@ -162,6 +176,15 @@ defmodule RitmicaWeb.FormController do
       fn conn, form -> send_photo.(conn, Ritmica.Publication.map_preview(form, params)) end,
       send_photo
     )
+  end
+
+  def gallery_photo(conn, params) do
+    serve(conn, params, {:gallery_photo, params}, fn conn, source ->
+      RitmicaWeb.StaffPhotoController.send_photo(
+        conn,
+        Ritmica.Publication.render_gallery_photo(source)
+      )
+    end)
   end
 
   def catalog_view(catalog, %{"form_type" => type}, %{"format" => "compact"})

@@ -55,6 +55,12 @@ defmodule RitmicaWeb.Router do
     get("/companies/:org/booking-preview/:form/catalog", BookingPreviewController, :catalog)
 
     get(
+      "/companies/:org/booking-preview/:form/gallery-photo",
+      BookingPreviewController,
+      :gallery_photo
+    )
+
+    get(
       "/companies/:org/booking-preview/:form/map-preview",
       BookingPreviewController,
       :map_preview
@@ -189,12 +195,14 @@ defmodule RitmicaWeb.Router do
   get("/health/ready", RitmicaWeb.HealthController, :ready)
   get("/.well-known/ritmica-address", RitmicaWeb.HealthController, :address, log: false)
   get("/public/:slug/catalog", RitmicaWeb.CatalogController, :show)
+  get("/public/:slug/catalog/gallery-photo", RitmicaWeb.CatalogController, :gallery_photo)
   get("/calendar/:feed", RitmicaWeb.CalendarFeedController, :calendar, log: false)
   get("/client-login/launch/:ticket", RitmicaWeb.ClientLoginController, :launch_login, log: false)
 
   scope "/", RitmicaWeb do
     pipe_through(:form_api)
     get("/", FormController, :show)
+    get("/_ritmica_gallery_photo", FormController, :gallery_photo)
     post("/mail/postbox/events", MailController, :report, log: false)
     post("/payments/webhooks/:token", PaymentController, :webhook, log: false)
     get("/payments/status/:reference", PaymentController, :status, log: false)
@@ -214,6 +222,7 @@ defmodule RitmicaWeb.Router do
       pipe_through(:form_api)
       get("/", FormController, :show)
       get("/catalog", FormController, :catalog)
+      get("/gallery-photo", FormController, :gallery_photo)
       get("/staff-photo", StaffPhotoController, :public)
       get("/map-preview", FormController, :map_preview)
       get("/availability", FormController, :availability)

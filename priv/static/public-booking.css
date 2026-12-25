@@ -1050,30 +1050,66 @@ article.store-card > .booking-muted { padding-block: 12px; text-align: center; }
 .store-work img { border-radius: inherit; background: var(--booking-field); }
 .store-work span { font-size: .9375rem; font-weight: 500; line-height: 1.35; padding-inline: 3px; }
 .store-work:is(:hover, :focus-visible) img { filter: brightness(.9); }
-.store-page .store-viewer { width: min(38rem, max(20rem, 58dvh + 24px), 100% - 24px); padding: 12px; border: 0; border-radius: 20px; }
-.store-page .store-viewer h2 { font-size: 1.125rem; }
-.store-viewer .booking-dialog-heading { padding: 0 0 8px 6px; }
-.store-frame { position: relative; display: grid; place-items: center; }
-.store-frame img { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 14px; }
-.store-frame .booking-button:not(.store-gallery-arrow) { position: absolute; left: 6px; padding: 0; border-radius: 50%; background: var(--booking-surface); }
-.store-frame .booking-button:not(.store-gallery-arrow):last-child { left: auto; right: 6px; }
-.store-viewer-details:not(:empty) { display: grid; gap: 6px; padding: 16px 4px 4px; }
-.store-viewer-details p { margin: 0 0 6px; color: var(--booking-muted); }
-.store-page .store-location-viewer[open] {
+.booking-dialog.store-viewer[open] {
+  position: fixed;
+  inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
   height: 100%;
   max-width: none;
   max-height: none;
   margin: 0;
   padding: clamp(12px, 3vw, 24px);
+  overflow: hidden;
+  background: transparent;
+  color: #fff;
+  border: 0;
   border-radius: 0;
 }
-.store-location-viewer .store-frame { min-height: 0; touch-action: pinch-zoom; }
-.store-location-viewer .store-frame img { height: 100%; max-height: none; }
-.store-location-viewer .store-gallery-arrow-previous { inset-inline-start: 6px; }
-.store-location-viewer .store-gallery-arrow-next { inset-inline-end: 6px; }
+.store-viewer::backdrop { background: rgb(0 0 0 / 85%); }
+.store-viewer .store-frame {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  padding-block: 44px;
+}
+.store-viewer .store-frame:has(.store-viewer-details:not(:empty)) { padding-block-end: 0; }
+.store-viewer-media {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  margin-inline: clamp(0px, 4vw, 48px);
+  touch-action: pinch-zoom;
+}
+.store-viewer-media img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; color: transparent; }
+.store-viewer-media img:not([src]) { visibility: hidden; }
+.store-viewer-large { animation: store-viewer-fade 180ms ease-out both; }
+@keyframes store-viewer-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .store-viewer-large { animation: none; } }
+.store-viewer .store-gallery-arrow-previous { inset-inline-start: 0; }
+.store-viewer .store-gallery-arrow-next { inset-inline-end: 0; }
+.booking-button.store-viewer-close {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+}
+.store-viewer .booking-button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.store-viewer .store-gallery-arrow:focus-visible::before { outline-color: #fff; }
+.store-viewer-details:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding-top: 12px; }
+.store-viewer-conditions { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.store-viewer-conditions span { font-size: .875rem; }
+.booking-button.booking-photo-trigger { display: inline-block; width: min(100%, 18rem); padding: 0; border: 0; background: transparent; }
+.booking-photo-trigger .booking-service-photo { width: 100%; aspect-ratio: 1; margin: 0; }
 footer.store-section { display: grid; justify-items: start; gap: 8px; }
 .store-grid, .catalog-filters, .catalog-list, .detail-staff { display: grid; gap: 16px; margin-block: 24px; }
 .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(42%, 190px), 1fr)); }

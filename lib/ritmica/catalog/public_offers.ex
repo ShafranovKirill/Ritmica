@@ -1,8 +1,5 @@
 defmodule Ritmica.Catalog.PublicOffers do
   @moduledoc "Summaries and details restricted to the offerings of the resolved form."
-  import Ecto.Query
-  alias Ritmica.Repo
-
   def compact_catalog(catalog) do
     offers = catalog.offerings
 
@@ -43,12 +40,7 @@ defmodule Ritmica.Catalog.PublicOffers do
 
     cond do
       field == :service && result ->
-        photo =
-          Repo.one(
-            from(s in Ritmica.Catalog.Service, where: s.id == ^result.id, select: s.photo_data)
-          )
-
-        item = result |> Map.delete(:public_description_html) |> Map.put(:photo_data, photo)
+        item = Map.delete(result, :public_description_html)
         {:ok, item, result[:public_description_html] || result.public_description}
 
       field == :performer && result ->

@@ -8,6 +8,61 @@ defmodule Ritmica.PublicBranchPathsTest do
 
   @endpoint RitmicaWeb.Endpoint
 
+  test "a company avatar refreshes under the same URL and the legacy catalog closes with online booking" do
+    alias Ritmica.{Catalog, SiteAddresses}
+    alias Ritmica.Organizations.OwnerSetup
+
+    s = studio("avatar-refresh")
+    org = s.org.id
+    public!(s)
+    performer(s)
+    {:ok, _} = Ritmica.Publication.save_draft(s.owner.id, org, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+
+    profile =
+      Ritmica.Repo.get!(OwnerSetup, org)
+      |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+      |> Ritmica.Repo.update!()
+
+    host = s.org.slug <> "." <> SiteAddresses.public_domain()
+    legacy_catalog = "/public/#{s.org.slug}/catalog"
+    assert response(request(host, legacy_catalog), 200)
+
+    light = File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png")
+    burgundy = File.read!("priv/static/brand/exports/png/ritmica-symbol-burgundy-128.png")
+
+    put_logo = fn revision, logo ->
+      OwnerSetup.update_profile(s.owner.id, org, revision, %{
+        owner_kind: "individual",
+        logo_data: logo
+      })
+    end
+
+    assert {:ok, first_profile} = put_logo.(profile.setup_revision, light)
+    avatar = page(host, "/form/catalog?view=catalog")["card"]["logo"]
+    assert <<"RIFF", _::32, "WEBP", _::binary>> = ready = response(request(host, avatar), 200)
+    assert response(request(host, avatar), 200) == ready
+    revision = Catalog.public_revision(org)
+
+    assert {:ok, second_profile} = put_logo.(first_profile.setup_revision, burgundy)
+    assert Catalog.public_revision(org) == revision
+    assert page(host, "/form/catalog?view=catalog")["card"]["logo"] == avatar
+
+    assert <<"RIFF", _::32, "WEBP", _::binary>> =
+             replacement = response(request(host, avatar), 200)
+
+    refute replacement == ready
+
+    assert {:ok, _} = put_logo.(second_profile.setup_revision, nil)
+    assert response(request(host, avatar), 404)
+
+    Ritmica.Repo.query!("UPDATE public.organizations SET enabled_blocks = '{}' WHERE id = $1", [
+      org
+    ])
+
+    assert response(request(host, legacy_catalog), 404)
+  end
+
   test "company languages override links and cached versions without changing offer terms" do
     alias Ritmica.{Catalog, Organizations, Publication, SiteAddresses}
     s = studio("language-scope")
@@ -591,7 +646,11 @@ defmodule Ritmica.PublicBranchPathsTest do
 
     offer(%{s | service: service}, person, s.branch)
 
-    {:ok, _} =
+    photo =
+      "data:image/png;base64," <>
+        Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+
+    {:ok, %{media: [visible_photo, directions_photo], works: works}} =
       Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
         address: "Secret-street",
         map_point: %{
@@ -602,7 +661,9 @@ defmodule Ritmica.PublicBranchPathsTest do
         },
         landmarks: "Secret-place",
         directions: "Secret-door",
-        map_url: "https://yandex.ru/maps/?text=Secret-map"
+        map_url: "https://yandex.ru/maps/?text=Secret-map",
+        media: [%{"data" => photo}, %{"data" => photo, "purpose" => "directions"}],
+        works: %{to_string(person.id) => [%{"data" => photo}]}
       })
 
     scenario =
@@ -628,6 +689,25 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert detail["performers"] == []
     assert response(request(host, "/?view=profile&performer_id=#{person.id}"), 404)
     assert data["locations"] == %{}
+    [image] = page(host, "/?view=catalog")["branch"]["media"]
+    assert image["id"] == visible_photo["id"]
+    assert <<"RIFF", _::32, "WEBP", _::binary>> = response(request(host, image["data"]), 200)
+
+    hidden_photo = String.replace(image["data"], visible_photo["id"], directions_photo["id"])
+    assert response(request(host, hidden_photo), 404)
+
+    [portfolio] = works[to_string(person.id)]
+
+    work_query =
+      URI.encode_query(%{
+        branch_id: s.branch.id,
+        performer_id: person.id,
+        photo: portfolio["id"],
+        kind: "work",
+        size: 720
+      })
+
+    assert response(request(host, "/_ritmica_gallery_photo?" <> work_query), 404)
 
     html =
       build_conn()
@@ -789,10 +869,30 @@ defmodule Ritmica.PublicBranchPathsTest do
            ]
 
     refute one["original"]
+    assert one["data"] =~ "/gallery-photo?"
+    assert one["thumb"] =~ "size=320"
+    assert one["large"] =~ "size=1920"
+    detail = page(host, first <> "?view=service&service_id=#{s.service.id}")
+    assert hd(detail["service"]["gallery"])["large"] == one["large"]
+
+    for path <- [one["thumb"], one["data"], one["large"]] do
+      image = request(host, path)
+      assert <<"RIFF", _::32, "WEBP", _::binary>> = response(image, 200)
+      assert get_resp_header(image, "cache-control") == ["no-store"]
+    end
+
+    assert response(
+             request(host, String.replace(one["large"], "size=1920", "size=original")),
+             404
+           )
+
     assert [left] = page(host, first <> gallery)["works"]
     assert [right] = page(host, park <> gallery)["works"]
     assert left["id"] != right["id"]
+    assert <<"RIFF", _::32, "WEBP", _::binary>> = response(request(host, left["large"]), 200)
+    assert response(request(host, String.replace_prefix(left["large"], first, park)), 404)
     assert {:ok, _} = Catalog.update_performer(owner, org, a.id, %{booking_visible: false})
+    assert response(request(host, left["large"]), 404)
 
     for path <- [first, park] do
       assert response(request(host, path <> gallery), 404)
@@ -804,6 +904,7 @@ defmodule Ritmica.PublicBranchPathsTest do
     assert {:ok, _} = Catalog.update_performer(owner, org, a.id, %{booking_visible: true})
     assert {:ok, _} = Catalog.update_service(owner, org, s.service.id, %{booking_visible: false})
     assert [^three] = page(host, first <> "?view=gallery")["works"]
+    assert response(request(host, one["large"]), 404)
 
     for path <- [first, park] do
       assert response(request(host, path <> "?view=book&service_id=#{s.service.id}"), 404)

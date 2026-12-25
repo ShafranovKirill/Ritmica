@@ -2,6 +2,126 @@ defmodule RitmicaWeb.PublicPage do
   @moduledoc false
   use Phoenix.Component
 
+  def gallery_path(conn) do
+    path = String.trim_trailing(conn.request_path, "/")
+
+    if Phoenix.Controller.action_name(conn) == :catalog,
+      do: String.replace_suffix(path, "/catalog", ""),
+      else: path
+  end
+
+  def gallery_catalog(catalog, path, scope \\ %{}) do
+    {offers, _} =
+      Enum.map_reduce(catalog.offerings, %{}, fn offer, cache ->
+        branch_id = offer.branch.id
+        service_key = {branch_id, offer.service.id}
+        branch = cache[branch_id] || gallery_branch(offer.branch, path, scope)
+        service = cache[service_key] || gallery_service(offer.service, branch_id, path, scope)
+
+        updated = %{offer | branch: branch, service: service}
+        {updated, cache |> Map.put(branch_id, branch) |> Map.put(service_key, service)}
+      end)
+
+    %{catalog | offerings: offers}
+  end
+
+  def gallery_page(%{branch: branch, card: card, works: works} = page, path, scope \\ %{}) do
+    card =
+      if card do
+        logo =
+          if card.has_logo,
+            do: gallery_url(path, scope, branch.id, "avatar", "main", "320", %{})
+
+        card |> Map.delete(:has_logo) |> Map.put(:logo, logo)
+      end
+
+    works =
+      Enum.map(works, fn
+        %{"id" => _} = photo ->
+          gallery_item(photo, path, scope, branch.id, "work", %{
+            "performer_id" => page.performer_id
+          })
+
+        %{photo_id: id, service: service} = work ->
+          sources =
+            gallery_sources(path, scope, branch.id, "service", id, %{"service_id" => service.id})
+
+          Map.merge(Map.delete(work, :photo_id), sources)
+      end)
+
+    service = if page.service, do: gallery_service(page.service, branch.id, path, scope)
+
+    catalog =
+      if page.catalog,
+        do:
+          Map.update!(
+            page.catalog,
+            :items,
+            &Enum.map(&1, fn item -> gallery_service(item, branch.id, path, scope) end)
+          )
+
+    %{
+      page
+      | branch: gallery_branch(branch, path, scope),
+        card: card,
+        works: works,
+        service: service,
+        catalog: catalog
+    }
+  end
+
+  def gallery_result({:ok, %{offerings: _} = catalog}, _params, path, scope),
+    do: {:ok, gallery_catalog(catalog, path, scope)}
+
+  def gallery_result({:ok, %{branches: branches} = catalog}, _params, path, scope),
+    do: {:ok, %{catalog | branches: Enum.map(branches, &gallery_branch(&1, path, scope))}}
+
+  def gallery_result({:ok, %{gallery: _} = service}, %{"branch_id" => branch}, path, scope) do
+    service = gallery_service(service, branch, path, scope)
+    thumb = (List.first(service.gallery) || %{})["thumb"]
+    {:ok, Map.put(service, :photo_data, thumb)}
+  end
+
+  def gallery_result(result, _, _, _), do: result
+
+  defp gallery_branch(branch, path, scope) do
+    photos =
+      Enum.map(branch[:media] || [], &gallery_item(&1, path, scope, branch.id, "branch", %{}))
+
+    Map.put(branch, :media, photos)
+  end
+
+  defp gallery_service(service, branch, path, scope) do
+    photos =
+      Enum.map(
+        service.gallery,
+        &gallery_item(&1, path, scope, branch, "service", %{"service_id" => service.id})
+      )
+
+    %{service | gallery: photos}
+  end
+
+  defp gallery_item(%{"id" => id} = photo, path, scope, branch, kind, owner) do
+    Map.merge(photo, gallery_sources(path, scope, branch, kind, id, owner))
+  end
+
+  defp gallery_sources(path, scope, branch, kind, id, owner) do
+    %{
+      "thumb" => gallery_url(path, scope, branch, kind, id, "320", owner),
+      "data" => gallery_url(path, scope, branch, kind, id, "720", owner),
+      "large" => gallery_url(path, scope, branch, kind, id, "1920", owner)
+    }
+  end
+
+  defp gallery_url(path, scope, branch, kind, photo, size, owner) do
+    endpoint = if path == "", do: "/_ritmica_gallery_photo", else: path <> "/gallery-photo"
+
+    query =
+      Map.merge(scope, %{"branch_id" => branch, "kind" => kind, "photo" => photo, "size" => size})
+
+    endpoint <> "?" <> URI.encode_query(Map.merge(query, owner))
+  end
+
   def with_map_preview_url(conn, %{branch: branch} = page, scope \\ %{}) do
     path = String.trim_trailing(conn.request_path, "/")
 
@@ -73,6 +193,12 @@ defmodule RitmicaWeb.PublicPage do
 
   def document(assigns) do
     form = localized_form(assigns.form, assigns[:locale])
+
+    photo_scope =
+      Map.take(assigns[:preview] || %{}, [:revision, :version, :live, :target])
+      |> Map.reject(fn {_, value} -> is_nil(value) end)
+
+    photo_path = String.trim_trailing(assigns.api, "/")
     assigns = Map.put(assigns, :form, form)
 
     compact =
@@ -82,15 +208,17 @@ defmodule RitmicaWeb.PublicPage do
     browser_form =
       if compact,
         do: %{form | catalog: %{form.catalog | offerings: []}},
-        else: form
+        else: %{form | catalog: gallery_catalog(form.catalog, photo_path, photo_scope)}
 
     media = assigns[:media] || "/booking-media/#{form.catalog.slug}/#{form.form_id}"
     theme = form.content["theme"]
-    branches = entries(form.catalog, :branch)
+
+    branches =
+      Enum.map(entries(form.catalog, :branch), &gallery_branch(&1, photo_path, photo_scope))
 
     location_storefront =
       compact && form.content["booking_page"] == true && match?([_], branches) &&
-        Ritmica.Publication.BookingOptions.kind(form.content) == "individual"
+        Ritmica.Publication.booking_kind(form.content) == "individual"
 
     assigns =
       Map.merge(assigns, %{
@@ -447,6 +575,7 @@ defmodule RitmicaWeb.PublicPage do
             <p :for={field <- [:landmarks, :directions]} :if={Map.get(branch, field)}>{Map.get(branch, field)}</p>
             <a :if={map_link(branch)} class="booking-text-link" href={map_link(branch)} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a>
             <img :for={photo <- Map.get(branch, :media) || []} src={photo["data"]} loading="lazy"
+              data-photo-thumb={photo["thumb"]} data-photo-large={photo["large"]}
               data-location-photo={if photo["purpose"] == "directions", do: "directions", else: "gallery"}
               class="booking-location-photo" alt={if photo["purpose"] == "directions", do: copy(@locale, "Как пройти", "Directions"), else: branch.name} />
           </li>
