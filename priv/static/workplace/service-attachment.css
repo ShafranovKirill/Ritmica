@@ -154,3 +154,64 @@
 .photo-gallery-row [data-reframe] { order: 1; }
 .gallery-upload:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
 [data-map-preview] iframe { border: 0; display: block; }
+
+.catalog-field-group {
+  padding:1rem;
+  min-width:0;
+  box-shadow:none;
+}
+.catalog-field-group > :is(h3, h4) {
+  margin:0;
+  font-size:1rem;
+  font-weight:650;
+  line-height:1.35;
+}
+.catalog-field-group:focus-visible { outline:2px solid var(--focus); }
+.catalog-booking-setting, .catalog-booking-impact { display:grid; justify-items:start; gap:.4rem; }
+.catalog-booking-setting > .service-toggle { width:auto; }
+.catalog-booking-impact {
+  padding:.65rem .75rem;
+  border-inline-start:2px solid var(--border);
+  background:var(--hover);
+  font-size:.875rem;
+  line-height:1.4;
+}
+.catalog-booking-impact p, .catalog-booking-setting p, .service-location-assignment p { margin:0; }
+.catalog-booking-impact strong { font-weight:600; }
+.service-location-assignment { display:grid; gap:.3rem; }
+.service-location-assignment + .service-location-assignment { border-top:1px solid var(--border); padding-top:.7rem; }
+.service-location-assignment > strong { font-size:.9rem; }
+.service-location-assignment > ul { display:grid; gap:.35rem; padding:0; margin:0; list-style:none; }
+.staff-editor-form .work-section-nav { gap:.4rem; }
+@media (min-width:900px) {
+  :is(#performer-create-dialog, #staff-edit-dialog) { width:min(56rem, calc(100vw - 3rem)); }
+  .staff-editor-form:has(> .work-section-nav) {
+    display:grid;
+    grid-template-columns:12rem minmax(0, 1fr);
+    align-items:start;
+  }
+  .staff-editor-form > .work-section-nav {
+    position:sticky;
+    top:0;
+    grid-column:1;
+    grid-row:1 / span 6;
+    flex-direction:column;
+  }
+  .staff-editor-form > :not(.work-section-nav) { grid-column:2; }
+}
+:is(.staff-editor-form, .service-editor[data-sections="true"]) > .work-section-nav > button {
+  min-height:2.5rem;
+  height:auto;
+  padding-block:.45rem;
+  line-height:1.3;
+}
+.service-location-assignment > ul > li { display:grid; justify-items:start; gap:.1rem; }
+.service-editor .service-team-picker,
+.service-editor .service-team-picker :is(.work-field, .work-filter-select, .work-filter-select-trigger) {
+  min-width:0;
+  max-width:100%;
+}
+.service-editor .service-team-picker .work-filter-select-trigger .select-value {
+  white-space:normal;
+  overflow-wrap:anywhere;
+}

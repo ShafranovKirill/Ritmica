@@ -87,7 +87,8 @@
         <input type="hidden" name="current" value={performer} />
       </.editor>
     </RitmicaWeb.Disclosure.section>
-    <%= if item = service(@data.services,id(@params["service_info"])) do %>
+    <%= if @data[:card] do %>
+      <% item = service(@data.services,id(@params["service_info"])) %>
       <% info = StudioNavigation.dialog_path(@data,@params,"service_info",item.id) %>
       <% parent = RitmicaWeb.EntityTrail.pop(@context.actor,@data.org,@params) %>
       <% trail = RitmicaWeb.EntityTrail.push(@context.actor,@data.org.id,info,@params) %>
@@ -95,30 +96,70 @@
         caption={gettext("Услуга")} close={StudioNavigation.dialog_path(@data,@params)} actor={@context.actor} token={@context.token}
         org={@data.org} zone={@data.branch && @data.branch.time_zone} target={{:service,item.id}}
         tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
-        <:summary><p>{item.duration_minutes} {gettext("мин")}<span :if={item.unified}> · {money(item.price_min_minor)} ₽</span></p></:summary>
+        <:summary>
+          <p>
+            {if item.service_type == "group", do: gettext("Групповая"), else: gettext("Индивидуальная")}
+            · {item.duration_minutes} {gettext("мин")}
+            <span :if={item.unified}> · {money(item.price_min_minor)} ₽</span>
+            <span :if={item.service_type == "group" && item.capacity}> · {gettext("Мест: %{count}", count: item.capacity)}</span>
+          </p>
+        </:summary>
         <:actions :if={editable?(item,@data)}>
           <.link patch={StudioNavigation.dialog_path(@data,@params,"service",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Редактировать")}</.link>
           <.link patch={copy_path(@data,@params,item)} class="work-button work-outline">{gettext("Копировать")}</.link>
         </:actions>
-        <dl class="entity-facts">
-          <div><dt>{gettext("Категория")}</dt><dd>{if category = service(@data.categories,item.category_id), do: category.name, else: gettext("Без категории")}</dd></div>
-          <div :for={{name, rooms} <- service_space_summary(@data,item)}>
-            <dt>{if network, do: name, else: gettext("Пространства")}</dt>
-            <dd>{if rooms == [], do: gettext("Не указано"), else: Enum.join(rooms,", ")}</dd>
-          </div>
-          <%= if network do %>
-            <div :for={branch <- @data.branches} :if={branch.id in Map.get(@data.assignments,item.id,[]) && Enum.any?(@data.working_branches,&(&1.id == branch.id)) && Ritmica.Permissions.available?(@data.org,:catalog)}>
-              <dt>{gettext("Локация")}</dt>
-              <dd><.link class="table-entity-link" navigate={StudioNavigation.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link></dd>
+        <% category = service(@data.categories, item.category_id) %>
+        <% locations = service_locations(@data) %>
+        <% online = :online_booking in @data.org.enabled_blocks %>
+        <% branch_links = network && Ritmica.Permissions.available?(@data.org, :catalog) && Ritmica.Permissions.available?(@data.org, :edit_branch) %>
+        <div class="admin-stack service-card-information">
+          <dl class="entity-facts">
+            <div><dt>{gettext("Категория")}</dt><dd>{if category, do: category.name, else: gettext("Без категории")}</dd></div>
+            <div :for={{branch_id, name, rooms} <- service_space_summary(@data,item)} :if={!network || Enum.any?(locations, fn {branch, _} -> branch.id == branch_id end)}>
+              <dt>{if network, do: gettext("Пространства · %{location}", location: name), else: gettext("Пространства")}</dt>
+              <dd>{if rooms == [], do: gettext("Не указано"), else: Enum.join(rooms,", ")}</dd>
             </div>
-          <% else %>
-            <% assigned = MapSet.new(for offer <- @data.offerings, offer.service_id == item.id, do: offer.performer_id) %>
-            <div :for={person <- @data.performers} :if={MapSet.member?(assigned,person.id)}>
-              <dt>{gettext("Исполнитель")}</dt>
-              <dd><RitmicaWeb.TableLinks.entity kind={:performer} org={@data.org} branch={@data.branch.id} id={person.id} label={person.name} params={trail} /></dd>
+          </dl>
+          <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+            <h3>{gettext("Где и кем оказывается")}</h3>
+            <p :if={locations == []} class="work-hint">{gettext("Нет назначений в доступных вам локациях.")}</p>
+            <div :for={{branch, placement} <- locations} class="service-location-assignment">
+              <strong>
+                <.link :if={branch_links && placement.staff_readable} class="table-entity-link" navigate={StudioNavigation.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link>
+                <span :if={!branch_links || !placement.staff_readable}>{branch.name}</span>
+              </strong>
+              <ul :if={placement.people != []}>
+                <li :for={person <- placement.people}>
+                  <RitmicaWeb.TableLinks.entity kind={:performer} org={@data.org} branch={branch.id} id={person.id} label={person.name} params={trail} />
+                  <small :if={online && !person.booking_visible} class="work-hint">{gettext("Сотрудник скрыт в онлайн-записи")}</small>
+                  <small :if={online && person.booking_visible && !person.public} class="work-hint">{gettext("Назначение для записи через кабинет")}</small>
+                </li>
+              </ul>
+              <p :if={!placement.staff_readable} class="work-hint">{gettext("Нет доступа к назначениям исполнителей.")}</p>
+              <p :if={placement.staff_readable && placement.people == []} class="work-hint">{gettext("Нет действующих назначений исполнителям.")}</p>
             </div>
-          <% end %>
-        </dl>
+          </SaladUI.Card.card>
+          <SaladUI.Card.card :if={online} class="work-card admin-stack catalog-field-group">
+            <h3>{gettext("Онлайн-запись")}</h3>
+            <p :if={!item.booking_visible}>{gettext("Услуга скрыта от клиентов во всех назначенных локациях.")}</p>
+            <p :if={item.booking_visible}>{gettext("Видимость услуги включена во всех назначенных локациях.")}</p>
+            <div :for={{branch, placement} <- locations} :if={item.booking_visible} class="service-location-assignment">
+              <strong :if={network}>{branch.name}</strong>
+              <p :if={!placement.location_visible} class="work-hint">{gettext("Локация скрыта в онлайн-записи.")}</p>
+              <p :if={!placement.service_visible} class="work-hint">{gettext("Услуга скрыта в этой локации.")}</p>
+              <p :if={!placement.category_visible} class="work-hint">{gettext("Категория услуги скрыта в этой локации.")}</p>
+              <p :if={placement.staff_readable && placement.location_visible && placement.service_visible && placement.category_visible} class="work-hint">
+                <span :if={Ritmica.Permissions.own_only?(@data.org)}>{gettext("По доступным вам назначениям")}: </span>
+                {case Enum.count(placement.people, &(&1.public && &1.booking_visible)) do
+                  0 -> gettext("Нет исполнителей для онлайн-записи.")
+                  1 -> gettext("В онлайн-записи участвует один исполнитель.")
+                  count -> gettext("Исполнителей в онлайн-записи — %{count}.", count: count)
+                end}
+              </p>
+            </div>
+            <p class="work-hint">{gettext("Свободное время определяется расписанием и здесь не проверяется.")}</p>
+          </SaladUI.Card.card>
+        </div>
       </RitmicaWeb.EntityDrawer.drawer>
     <% end %>
     <% source = editable_item(@data.services, @params["service"], @data) %>

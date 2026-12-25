@@ -126,6 +126,13 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
   defp copy_data(data),
     do: Map.update!(data, :staff, &Enum.map(&1, fn row -> %{row | offer: nil} end))
 
+  defp service_locations(data) do
+    locations =
+      if data.action == :network_services, do: data.working_branches, else: [data.branch]
+
+    for branch <- locations, placement = data.card[branch.id], do: {branch, placement}
+  end
+
   defp service_space_summary(%{org: %{mode: :master}}, _service), do: []
 
   defp service_space_summary(data, service) do
@@ -142,7 +149,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
             ServiceEditor.space_applies?(space, service.id),
             do: space.name
 
-      {branch_name, names}
+      {branch_id, branch_name, names}
     end
   end
 

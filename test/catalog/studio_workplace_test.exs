@@ -763,6 +763,203 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(team, "#team-performer-#{person.id}", "Администратор")
   end
 
+  test "staff work locations survive cancellation and are independent of login grants" do
+    s = studio("staff-work-and-access")
+    second = add_branch(s, "Парк")
+    conn = staff_conn(s.owner, "work-access-owner@example.test")
+    team = "/panel/companies/#{s.org.id}/network/team?branch=#{s.branch.id}"
+    {:ok, view, _} = live(conn, team <> "&add_performer=1")
+    create = "#editor-performer-new"
+
+    assert has_element?(view, create, "без учётной записи")
+    refute has_element?(view, create <> " input[name=email]")
+
+    locations = Enum.map([s.branch.id, second.id], &to_string/1)
+    render_submit(form(view, create, %{"name" => "Тренер Смирнова", "branch_ids" => locations}))
+
+    assert {:ok, [%{account_id: nil} = person]} =
+             Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+
+    path =
+      "/panel/companies/#{s.org.id}/network/team/#{person.id}?branch=#{s.branch.id}&action=edit"
+
+    editor = "#editor-performer-#{person.id}"
+    {:ok, view, _} = live(conn, path)
+
+    render_change(form(view, editor, %{"branch_ids" => [to_string(second.id)]}))
+    render_click(element(view, "#staff-edit-dialog [data-group-close]"))
+    refute has_element?(view, editor)
+    assert Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, s.branch.id)
+    assert Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, second.id)
+
+    {:ok, view, _} = live(conn, path)
+    render_change(form(view, editor, %{"role" => "performer"}))
+    render_change(form(view, editor, %{"scope" => "custom", "access_method" => "password"}))
+
+    render_submit(
+      form(view, editor, %{
+        "branch_ids" => locations,
+        "grant_ids" => [to_string(second.id)],
+        "email" => "work-access-staff@example.test",
+        "password" => "Strong-start-password!"
+      })
+    )
+
+    refute has_element?(view, editor)
+    assert {:ok, [%{account_id: account}]} = Ritmica.Catalog.list_performers(s.owner.id, s.org.id)
+    assert is_integer(account)
+    assert {:ok, [%{id: allowed}]} = Ritmica.Organizations.list_branches(account, s.org.id)
+    assert allowed == second.id
+    assert Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, s.branch.id)
+    assert Ritmica.Catalog.Assignments.assigned?(s.org.id, :performer, person.id, second.id)
+  end
+
+  test "service card distinguishes public alternatives and keeps assignments in a hidden category" do
+    s = studio("service-card-visibility")
+    public!(s)
+    trainer = performer(s, "Первый инструктор")
+    conn = staff_conn(s.owner, "booking-alternatives@example.test")
+    path = "/panel/companies/#{s.org.id}/network/services?branch=#{s.branch.id}"
+    card = path <> "&service_info=#{s.service.id}"
+
+    {:ok, view, _} = live(conn, card)
+    assert has_element?(view, "#service-info", "В онлайн-записи участвует один исполнитель.")
+    assert has_element?(view, "#service-info a", trainer.name)
+    assert has_element?(view, "#service-info", "Свободное время определяется расписанием")
+
+    alternative = performer(s, "Второй инструктор")
+    {:ok, view, _} = live(conn, card)
+    assert has_element?(view, "#service-info", "Исполнителей в онлайн-записи — 2.")
+
+    assert {:ok, _} =
+             Ritmica.Catalog.update_performer(s.owner.id, s.org.id, alternative.id, %{
+               booking_visible: false
+             })
+
+    {:ok, view, _} = live(conn, card)
+    assert has_element?(view, "#service-info", "В онлайн-записи участвует один исполнитель.")
+
+    assert has_element?(
+             view,
+             "#service-info li",
+             alternative.name <> " Сотрудник скрыт в онлайн-записи"
+           )
+
+    assert {:ok, _} =
+             Ritmica.Catalog.set_branch_visibility(
+               s.owner.id,
+               s.org.id,
+               s.branch.id,
+               :category,
+               s.service.category_id,
+               false
+             )
+
+    {:ok, view, _} = live(conn, card)
+    assert has_element?(view, "#service-info", "Категория услуги скрыта в этой локации.")
+    assert has_element?(view, "#service-info a", trainer.name)
+    refute has_element?(view, "#service-info", "Нет действующих назначений исполнителям.")
+    refute has_element?(view, "#service-info", "Нет исполнителей для онлайн-записи.")
+
+    local =
+      RitmicaWeb.StudioNavigation.path(s.org.id, :services, s.branch.id, %{
+        "service_info" => s.service.id
+      })
+
+    {:ok, view, _} = live(conn, local)
+    assert has_element?(view, "#service-info", "Категория услуги скрыта в этой локации.")
+    assert has_element?(view, "#service-info a", trainer.name)
+
+    {:ok, view, _} = live(conn, card <> "&add_service=1")
+    refute has_element?(view, "#service-info")
+    assert has_element?(view, "#service-create-dialog")
+    refute has_element?(view, "#service-create-dialog .service-staff-row")
+  end
+
+  test "network catalog access does not disclose assigned staff without catalog permission" do
+    s = studio("catalog-only-no-staff")
+    public!(s)
+    trainer = performer(s, "Закрытое имя исполнителя")
+    admin = account("Администратор каталога")
+    grant(s.owner, s.org, admin, :admin, [], all_branches: true)
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"network_catalog" => true, "catalog" => false, "edit_branch" => false},
+               :any
+             )
+
+    assert {:error, :forbidden} = Ritmica.Access.authorize(admin.id, s.org.id, :catalog)
+
+    assert {:ok, placements} =
+             Ritmica.Catalog.ServiceStaff.placements(admin.id, s.org.id, s.service.id, :network)
+
+    assert %{staff_readable: false, people: []} = Map.fetch!(placements, s.branch.id)
+
+    conn = staff_conn(admin, "catalog-only-admin@example.test")
+
+    path =
+      "/panel/companies/#{s.org.id}/network/services?branch=#{s.branch.id}&service_info=#{s.service.id}"
+
+    {:ok, view, _} = live(conn, path)
+
+    assert has_element?(view, "#service-info h2", s.service.name)
+    assert has_element?(view, "#service-info", s.branch.name)
+    assert has_element?(view, "#service-info", "Нет доступа к назначениям исполнителей.")
+    refute has_element?(view, "#service-info", trainer.name)
+    refute has_element?(view, "#service-info", "В онлайн-записи участвует один исполнитель.")
+    refute has_element?(view, "#service-info .service-location-assignment > strong a")
+  end
+
+  test "turning off a service in online booking keeps its photo, terms and schedule" do
+    s = studio("service-visibility-preserves")
+    public!(s)
+    trainer = performer(s)
+    shift_rule = shift(s, trainer)
+
+    photo = %{
+      "data" =>
+        "data:image/png;base64," <>
+          Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
+    }
+
+    assert {:ok, saved} =
+             Ritmica.Catalog.update_service(s.owner.id, s.org.id, s.service.id, %{
+               price_min_minor: 75000,
+               gallery: [photo]
+             })
+
+    assert {:ok, [offering]} = Ritmica.Catalog.list_offerings(s.owner.id, s.org.id, s.branch.id)
+    conn = staff_conn(s.owner, "booking-service-live@example.test")
+    path = "/panel/companies/#{s.org.id}/network/services?service=#{s.service.id}"
+    {:ok, view, _} = live(conn, path)
+    editor = "#editor-service-#{s.service.id}"
+
+    render_change(form(view, editor, %{"booking_visible" => "false"}))
+    assert has_element?(view, editor <> " [role=status]", "Уже действует")
+    assert has_element?(view, editor <> " [role=status]", "После сохранения")
+    assert {:ok, [%{booking_visible: true}]} = Ritmica.Catalog.list_services(s.owner.id, s.org.id)
+
+    render_submit(form(view, editor, %{"booking_visible" => "false"}))
+    refute has_element?(view, editor)
+
+    assert {:ok, [%{booking_visible: false} = updated]} =
+             Ritmica.Catalog.list_services(s.owner.id, s.org.id)
+
+    assert updated.gallery == saved.gallery
+    assert updated.price_min_minor == saved.price_min_minor
+
+    assert {:ok, [^offering]} = Ritmica.Catalog.list_offerings(s.owner.id, s.org.id, s.branch.id)
+
+    assert {:ok, [rule]} =
+             Ritmica.Scheduling.Workdays.list_rules(s.owner.id, s.org.id, s.branch.id, trainer.id)
+
+    assert rule.id == shift_rule.id
+  end
+
   test "one employee form saves profile, work branches and login atomically" do
     s = studio("staff-editor-atomic")
     conn = staff_conn(s.owner, "staff-editor-owner@example.test")

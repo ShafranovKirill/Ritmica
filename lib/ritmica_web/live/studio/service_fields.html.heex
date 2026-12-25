@@ -39,59 +39,44 @@
     aria-labelledby={@id <> "-tab-main"}
   >
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-main"}>{gettext("Основные")}</h3>
-    <div class="service-field-grid service-identity">
-      <.field
-        name="name"
-        label={gettext("Название")}
-        value={@v["name"]}
-        error={@errors["name"]}
-        required
-        maxlength="160"
-      />
-      <% cat = @v["category_id"] || "" %>
-      <.field
-        type="select"
-        name="category_id"
-        id={@id <> "-category"}
-        label={gettext("Категория")}
-        value={cat}
-        options={
-          [{gettext("Без категории"), ""} | options(@data.categories)] ++
-            [{gettext("Новая категория"), "new"}]
-        }
-        error={@errors["category_id"]}
-      />
-      <.field
-        :if={cat == "new"}
-        name="category_name"
-        label={gettext("Название категории")}
-        value={@values["category_name"]}
-        error={@errors["category_name"]}
-      />
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={nil} field="name" label={gettext("Название категории")} :if={cat == "new"} group="category_translations" />
-    </div>
-    <div class="service-field-grid service-commercial">
-      <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
-      <div class="service-price-block">
-        <div class={["service-field-grid", !range && "service-single-field"]}>
-          <.field
-            name="price_min"
-            label={if range, do: gettext("От, ₽"), else: gettext("Базовая цена, ₽")}
-            inputmode="decimal"
-            value={Map.get(@values, "price_min", amount(@v["price_min_minor"]))}
-            error={@errors["price_min_minor"]}
-          />
-          <.field
-            :if={range}
-            name="price_max"
-            label={gettext("До, ₽")}
-            inputmode="decimal"
-            value={Map.get(@values, "price_max", amount(@v["price_max_minor"]))}
-            error={@errors["price_max_minor"]}
-          />
-        </div>
-        <.toggle :if={!shared} name="range_enabled" label={gettext("Указать диапазон цены")} checked={range} />
+    <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
+    <% total = (@service && @service.duration_minutes) || 60 %>
+    <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+      <h4>{gettext("Название и категория")}</h4>
+      <div class="service-field-grid service-identity">
+        <.field
+          name="name"
+          label={gettext("Название")}
+          value={@v["name"]}
+          error={@errors["name"]}
+          required
+          maxlength="160"
+        />
+        <% cat = @v["category_id"] || "" %>
+        <.field
+          type="select"
+          name="category_id"
+          id={@id <> "-category"}
+          label={gettext("Категория")}
+          value={cat}
+          options={
+            [{gettext("Без категории"), ""} | options(@data.categories)] ++
+              [{gettext("Новая категория"), "new"}]
+          }
+          error={@errors["category_id"]}
+        />
+        <.field
+          :if={cat == "new"}
+          name="category_name"
+          label={gettext("Название категории")}
+          value={@values["category_name"]}
+          error={@errors["category_name"]}
+        />
+        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={nil} field="name" label={gettext("Название категории")} :if={cat == "new"} group="category_translations" />
       </div>
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+      <h4>{gettext("Формат")}</h4>
       <div class="service-option-block">
         <div class={["service-field-grid", @v["service_type"] != "group" && "service-single-field"]}>
           <.field
@@ -113,79 +98,67 @@
             error={@errors["capacity"]}
           />
         </div>
-        <div class="service-option-block">
-          <.toggle
-            name="trial_enabled"
-            label={gettext("Разрешить запись на пробное посещение")}
-            checked={@v["trial_enabled"]}
-          />
-          <.field
-            :if={enabled?(@v["trial_enabled"])}
-            name="trial_price"
-            inputmode="decimal"
-            label={gettext("Цена пробного посещения, ₽")}
-            value={Map.get(@values, "trial_price", amount(@v["trial_price_minor"]))}
-            error={@errors["trial_price_minor"]}
-          />
-        </div>
       </div>
-    </div>
-    <div class="service-timing">
-      <div class="service-duration" role="group" aria-labelledby={@id <> "-duration-label"}>
-        <strong id={@id <> "-duration-label"}>{gettext("Длительность")}</strong>
-        <% total = (@service && @service.duration_minutes) || 60 %>
-        <div class="service-field-grid">
-          <.field
-            name="duration_hours"
-            type="select"
-            id={@id <> "-hours"}
-            label={gettext("Часы")}
-            value={Map.get(@values, "duration_hours", div(total, 60))}
-            options={duration_options(Enum.uniq(Enum.to_list(0..24) ++ [div(total, 60)]), gettext("ч"))}
-            error={@errors["duration_minutes"]}
-          />
-          <.field
-            name="duration_part"
-            type="select"
-            id={@id <> "-minutes"}
-            label={gettext("Минуты")}
-            value={Map.get(@values, "duration_part", rem(total, 60))}
-            options={duration_options(Enum.sort(Enum.uniq([rem(total, 60) | Enum.to_list(0..55//5)])), gettext("мин"))}
-          />
+      <p :if={@v["service_type"] == "group"} class="work-hint">{gettext("Клиенты выбирают занятие с датой и временем из расписания.")}</p>
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+      <h4>{gettext("Время")}</h4>
+      <div class="service-timing">
+        <div class="service-duration" role="group" aria-labelledby={@id <> "-duration-label"}>
+          <strong id={@id <> "-duration-label"}>{gettext("Длительность")}</strong>
+          <div class="service-field-grid">
+            <.field
+              name="duration_hours"
+              type="select"
+              id={@id <> "-hours"}
+              label={gettext("Часы")}
+              value={Map.get(@values, "duration_hours", div(total, 60))}
+              options={duration_options(Enum.uniq(Enum.to_list(0..24) ++ [div(total, 60)]), gettext("ч"))}
+              error={@errors["duration_minutes"]}
+            />
+            <.field
+              name="duration_part"
+              type="select"
+              id={@id <> "-minutes"}
+              label={gettext("Минуты")}
+              value={Map.get(@values, "duration_part", rem(total, 60))}
+              options={duration_options(Enum.sort(Enum.uniq([rem(total, 60) | Enum.to_list(0..55//5)])), gettext("мин"))}
+            />
+          </div>
         </div>
+        <.field
+          name="buffer_after_minutes"
+          type="select"
+          id={@id <> "-break"}
+          label={gettext("Технический перерыв после записи")}
+          value={@v["buffer_after_minutes"]}
+          options={[
+            {gettext("Без перерыва"), 0}
+            | for(
+                n <-
+                  Enum.sort(
+                    Enum.uniq([
+                      5,
+                      10,
+                      15,
+                      20,
+                      25,
+                      30,
+                      45,
+                      60,
+                      90,
+                      120,
+                      (@service && @service.buffer_after_minutes) || 0
+                    ])
+                  ),
+                n > 0,
+                do: {"#{n} мин", n}
+              )
+          ]}
+          error={@errors["buffer_after_minutes"]}
+        />
       </div>
-      <.field
-        name="buffer_after_minutes"
-        type="select"
-        id={@id <> "-break"}
-        label={gettext("Технический перерыв после записи")}
-        value={@v["buffer_after_minutes"]}
-        options={[
-          {gettext("Без перерыва"), 0}
-          | for(
-              n <-
-                Enum.sort(
-                  Enum.uniq([
-                    5,
-                    10,
-                    15,
-                    20,
-                    25,
-                    30,
-                    45,
-                    60,
-                    90,
-                    120,
-                    (@service && @service.buffer_after_minutes) || 0
-                  ])
-                ),
-              n > 0,
-              do: {"#{n} мин", n}
-            )
-        ]}
-        error={@errors["buffer_after_minutes"]}
-      />
-    </div>
+    </SaladUI.Card.card>
     <RitmicaWeb.Disclosure.section :if={@v["service_type"] != "group"} id={@id <> "-booking-policy"} open={!!@errors["booking_policy"]}>
       <:title>{gettext("Когда можно записаться")}</:title>
       <p class="work-hint">{gettext("Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила локации.")}</p>
@@ -202,40 +175,82 @@
       </div>
       <p :if={@errors["booking_policy"]} role="alert">{gettext("Проверьте шаг, горизонт и минимальный срок.")}</p>
     </RitmicaWeb.Disclosure.section>
-    <RitmicaWeb.StudioLive.AssignmentEditor.service_branches
-      :if={@data.action == :network_services && @data.branches != []}
-      branches={@data.branches}
-      selected={@branch_ids}
-    />
-    <.space_selection
-      :for={{branch_id, branch_name} <- @data.spaces.branches}
-      :if={@data.org.mode != :master && branch_id in @branch_ids}
-      id={"#{@id}-spaces-#{branch_id}"}
-      branch_id={branch_id}
-      branch_name={branch_name}
-      spaces={@data.spaces.options}
-      service_id={if @service && (@service.unified || !is_nil(@service.owner_branch_id) || branch_id in Map.get(@data[:assignments] || %{}, @service.id, [])), do: @service.id}
-      values={@values}
-      editable={Ritmica.Permissions.available?(@data.org, :edit_branch)}
-      error={@errors["space_ids"]}
-    />
-    <RitmicaWeb.WorkplaceControls.field_error :if={@errors["space_ids"]}>
-      {@errors["space_ids"]}
-    </RitmicaWeb.WorkplaceControls.field_error>
-    <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
-    <.staff_table shared={shared}
-      id={@id}
-      rows={@rows}
-      staff={@staff}
-      needs_branch={@needs_branch}
-      available={@available}
-      values={@values}
-      errors={@errors}
-      network={@data.action == :network_services}
-      online={:online_booking in @data.org.enabled_blocks}
-      base_price={price_hint(@values, @v, range)}
-      base_duration={duration_hint(@values, total)}
-    />
+    <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+      <h4>{gettext("Назначения")}</h4>
+      <p class="work-hint">{gettext("Назначения определяют, где и кто оказывает услугу. Свободное время зависит от расписания.")}</p>
+      <RitmicaWeb.StudioLive.AssignmentEditor.service_branches
+        :if={@data.action == :network_services && @data.branches != []}
+        branches={@data.branches}
+        selected={@branch_ids}
+      />
+      <.space_selection
+        :for={{branch_id, branch_name} <- @data.spaces.branches}
+        :if={@data.org.mode != :master && branch_id in @branch_ids}
+        id={"#{@id}-spaces-#{branch_id}"}
+        branch_id={branch_id}
+        branch_name={branch_name}
+        spaces={@data.spaces.options}
+        service_id={if @service && (@service.unified || !is_nil(@service.owner_branch_id) || branch_id in Map.get(@data[:assignments] || %{}, @service.id, [])), do: @service.id}
+        values={@values}
+        editable={Ritmica.Permissions.available?(@data.org, :edit_branch)}
+        error={@errors["space_ids"]}
+      />
+      <RitmicaWeb.WorkplaceControls.field_error :if={@errors["space_ids"]}>
+        {@errors["space_ids"]}
+      </RitmicaWeb.WorkplaceControls.field_error>
+      <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
+      <.staff_table shared={shared}
+        id={@id}
+        rows={@rows}
+        staff={@staff}
+        needs_branch={@needs_branch}
+        available={@available}
+        values={@values}
+        errors={@errors}
+        network={@data.action == :network_services}
+        online={:online_booking in @data.org.enabled_blocks}
+        base_price={price_hint(@values, @v, range)}
+        base_duration={duration_hint(@values, total)}
+      />
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
+      <h4>{gettext("Цена")}</h4>
+      <div class="service-price-block">
+        <div class={["service-field-grid", !range && "service-single-field"]}>
+          <.field
+            name="price_min"
+            label={if range, do: gettext("От, ₽"), else: gettext("Базовая цена, ₽")}
+            inputmode="decimal"
+            value={Map.get(@values, "price_min", amount(@v["price_min_minor"]))}
+            error={@errors["price_min_minor"]}
+          />
+          <.field
+            :if={range}
+            name="price_max"
+            label={gettext("До, ₽")}
+            inputmode="decimal"
+            value={Map.get(@values, "price_max", amount(@v["price_max_minor"]))}
+            error={@errors["price_max_minor"]}
+          />
+        </div>
+        <.toggle :if={!shared} name="range_enabled" label={gettext("Указать диапазон цены")} checked={range} />
+      </div>
+      <div class="service-option-block">
+        <.toggle
+          name="trial_enabled"
+          label={gettext("Разрешить запись на пробное посещение")}
+          checked={@v["trial_enabled"]}
+        />
+        <.field
+          :if={enabled?(@v["trial_enabled"])}
+          name="trial_price"
+          inputmode="decimal"
+          label={gettext("Цена пробного посещения, ₽")}
+          value={Map.get(@values, "trial_price", amount(@v["trial_price_minor"]))}
+          error={@errors["trial_price_minor"]}
+        />
+      </div>
+    </SaladUI.Card.card>
   </section>
   <section
     id={@id <> "-online"}
@@ -246,14 +261,30 @@
     hidden={!@data.org[:managed_schedule]}
   >
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-online"}>{gettext("Онлайн-запись")}</h3>
+    <SaladUI.Card.card :if={:online_booking in @data.org.enabled_blocks} class="work-card catalog-field-group catalog-booking-setting">
+      <h4>{gettext("Видимость для клиентов")}</h4>
+      <SaladUI.Label.label class="service-toggle">
+        <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
+          aria-describedby={@id <> "-booking-scope"} checked={enabled?(@v["booking_visible"])} />
+        {gettext("Показывать услугу в онлайн-записи")}
+      </SaladUI.Label.label>
+      <p class="work-hint" id={@id <> "-booking-scope"}>{gettext("Для всех назначенных локаций. Для записи также нужны публичное назначение исполнителя и свободное время.")}</p>
+      <% visible = enabled?(@v["booking_visible"]) %>
+      <% existing = @service && !@copy %>
+      <% changed = existing && @service.booking_visible != visible %>
+      <div :if={changed || !visible} class="catalog-booking-impact" role="status">
+        <p :if={changed}>
+          <strong>{gettext("Уже действует")}</strong> · {if @service.booking_visible, do: gettext("видимость включена"), else: gettext("услуга скрыта")}
+        </p>
+        <p :if={changed || !existing}>
+          <strong>{gettext("После сохранения")}</strong> · {if visible, do: gettext("видимость будет включена"), else: gettext("услуга будет скрыта")}
+        </p>
+        <p :if={!visible}>{gettext("Клиенты не смогут записаться на услугу через сайт или виджет. Будущие визиты, назначения, расписание, цены и фото сохранятся.")}</p>
+      </div>
+    </SaladUI.Card.card>
     <.field name="preparation" label={gettext("Что взять с собой")} type="textarea" value={@v["preparation"]} error={@errors["preparation"]} />
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={@service} field="preparation" label={gettext("Что взять с собой")} max={4000} />
     <RitmicaWeb.AdminFields.schedule_palette id={@id <> "-color"} sample={@v["name"]} value={@v["schedule_color"]} error={@errors["schedule_color"]} />
-    <SaladUI.Label.label class="service-toggle" :if={:online_booking in @data.org.enabled_blocks}>
-      <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
-        checked={@v["booking_visible"] in [true, "true"]} />
-      {gettext("Онлайн-запись во всех локациях компании")}
-    </SaladUI.Label.label>
     <% modes = @v["payment_modes"] || if(@service && @service.prepayment_required, do: ["onsite", "online"], else: ["onsite"]) %>
     <fieldset id={@id <> "-payment-modes"} tabindex="-1"><legend>{gettext("Способы оплаты")}</legend>
       <input type="hidden" name="payment_modes[]" value="" />

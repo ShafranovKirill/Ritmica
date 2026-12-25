@@ -9,13 +9,15 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
          {:ok, catalog} <- directory(actor, org, :network, params, location, categories),
          {:ok, assignments} <- Ritmica.Catalog.assignments(actor, org, :service),
          {:ok, spaces} <- Catalog.service_space_options(actor, org, :network),
-         {:ok, staff} <- network_staff(actor, org, params) do
+         {:ok, staff} <- network_staff(actor, org, params),
+         {:ok, card} <- card_data(actor, org, :network, params, catalog.services) do
       {:ok,
        Map.merge(catalog, %{
          pass_types: pass_types(actor, org, nil, params),
          assignments: assignments,
          spaces: spaces,
          staff: staff,
+         card: card,
          location: location && location.id
        })}
     end
@@ -57,6 +59,17 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
     end
   end
 
+  defp card_data(actor, org, scope, params, services) do
+    card = id(params["service_info"])
+
+    if !params["service"] && params["add_service"] != "1" &&
+         Enum.any?(services, &(&1.id == card)) do
+      Catalog.ServiceStaff.placements(actor, org, card, scope)
+    else
+      {:ok, nil}
+    end
+  end
+
   def load_branch(_, _, nil, params) do
     {:ok,
      Map.merge(
@@ -82,7 +95,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
          {:ok, catalog} <- directory(actor, org, branch.id, params, nil, categories),
          {:ok, spaces} <- Catalog.service_space_options(actor, org, branch.id),
          {:ok, performers} <- Catalog.branch_performers(actor, org, branch.id),
-         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id) do
+         {:ok, offerings} <- Catalog.list_offerings(actor, org, branch.id),
+         {:ok, card} <- card_data(actor, org, branch.id, params, catalog.services) do
       {:ok,
        Map.merge(catalog, %{
          pass_types: pass_types(actor, org, branch.id, params),
@@ -90,7 +104,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
          local_services: Enum.filter(catalog.service_options, &(&1.owner_branch_id == branch.id)),
          performers: performers,
          staff: ServiceEditor.staff_rows(branch, performers, offerings, id(params["service"])),
-         offerings: offerings
+         offerings: offerings,
+         card: card
        })}
     end
   end

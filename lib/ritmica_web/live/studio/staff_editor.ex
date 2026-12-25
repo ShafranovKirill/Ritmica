@@ -357,51 +357,89 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
   def render(assigns) do
     ~H"""
     <form id={@form_id} class="admin-stack staff-editor-form" phx-target={@myself} phx-change="validate" phx-submit="save" data-admin-editor data-editor-key={@id}>
-      <.field :if={@standalone && Ritmica.SaveStaff.own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
-      <RitmicaWeb.PhotoUpload.photo_upload
-        id={@id <> "-photo-" <> to_string(@person && @person.id)}
-        preset={:employee_photo}
-        target={@myself}
-        name={@values["name"] || ""}
-        photo={current_photo(@context, @person, @photo_status)}
-        status={@photo_status}
-      />
-      <p :if={@errors["photo"] || @errors["photo_data"]} role="alert" class="admin-error">{gettext("Не удалось сохранить фотографию. Проверьте загрузку и попробуйте снова.")}</p>
-      <div class="staff-editor-fields">
-        <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]}/>
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="name" label={gettext("Имя сотрудника")}  />
-        <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]}/>
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="position" label={gettext("Должность")}  />
-        <.field name="specialization" label={gettext("Специализация")} value={@values["specialization"]} maxlength="160" error={@errors["specialization"]}/>
-        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="specialization" label={gettext("Специализация")}  />
-      </div>
-      <AdminFields.schedule_palette id={@id <> "-color"} value={@values["schedule_color"]} sample={@values["name"]} error={@errors["schedule_color"]} />
-    <SaladUI.Label.label class="service-toggle" :if={:online_booking in @data.org.enabled_blocks}>
-      <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
-        checked={@values["booking_visible"] in [true, "true"]} />
-      {gettext("Онлайн-запись во всех локациях компании")}
-    </SaladUI.Label.label>
-      <RitmicaWeb.RichDescription.editor id={@id <> "-description-" <> to_string(@person && @person.id)}
-        name="public_description" label={gettext("Описание для онлайн-записи")}
-        value={@values["public_description"]} error={@errors["public_description"]} />
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="public_description" label={gettext("Описание для онлайн-записи")} rich />
-      <.branches name="branch_ids" label={gettext("Локации")} branches={@data.branches} selected={@values["branch_ids"]}/>
-      <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
-        options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]}/>
-      <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} {gettext("Ожидает принятия")} {@pending.recipient}</p>
-      <p :if={@member && @member.role == :owner}>{role_label(:owner)} {gettext("Вся компания")}</p>
-      <div :if={!@pending && @values["role"] != "none"} class="admin-stack">
-        <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к локациям")} value={@values["scope"]}
-          options={[{gettext("Выбранные локации"),"selected"},{gettext("Вся компания"),"organization"},{gettext("Другие локации"),"custom"}]}/>
-        <.branches :if={@values["role"] != "owner" && @values["scope"] == "custom"} name="grant_ids" label={gettext("Локации для доступа в кабинет")} branches={@data.branches} selected={@values["grant_ids"]}/>
-        <div :if={@login.editable} class="staff-editor-fields">
-          <.field name="email" label={gettext("Почта для входа")} type="email" value={@values["email"]} required autocomplete="off" error={@errors["email"] || @errors["address"]}/>
-          <.field :if={@member && @values["role"] != "owner"} name="password" label={gettext("Новый пароль")} type="password" autocomplete="new-password" maxlength="512" error={@errors["password"]}/>
+      <% sections = [
+        {"identity", gettext("Основное"), ~w(name position specialization translations)},
+        {"work", gettext("Место работы"), ~w(branch_ids schedule_color)},
+        {"access", gettext("Доступ в кабинет"), ~w(role profile_id scope grant_ids email address password)},
+        {"public", gettext("Данные для клиентов"), ~w(booking_visible photo photo_data public_description)}
+      ] %>
+      <AdminFields.section_nav sections={for {key, label, fields} <- sections, do: {@id <> "-" <> key, label, Enum.any?(fields, &@errors[&1])}} />
+      <SaladUI.Card.card id={@id <> "-identity"} tabindex="-1" class="work-card admin-stack catalog-field-group">
+        <h3>{gettext("Основное")}</h3>
+        <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]} />
+        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="name" label={gettext("Имя сотрудника")} />
+        <div class="staff-editor-fields">
+          <div class="admin-stack">
+            <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]} />
+            <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="position" label={gettext("Должность")} />
+          </div>
+          <div class="admin-stack">
+            <.field name="specialization" label={gettext("Специализация")} value={@values["specialization"]} maxlength="160" error={@errors["specialization"]} />
+            <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="specialization" label={gettext("Специализация")} />
+          </div>
         </div>
-        <AdminFields.new_login_fields :if={@login.editable && !@member} id={@id <> "-login"}
-          method={@values["access_method"]} error={@errors["password"]} />
-        <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} {@login.email}</p>
-      </div>
+      </SaladUI.Card.card>
+      <SaladUI.Card.card id={@id <> "-work"} tabindex="-1" class="work-card admin-stack catalog-field-group">
+        <h3>{gettext("Место работы")}</h3>
+        <.branches name="branch_ids" label={gettext("Где работает сотрудник")} branches={@data.branches} selected={@values["branch_ids"]} />
+        <p class="work-hint">{gettext("Эти назначения определяют, где сотрудника можно поставить в расписание. Доступ в кабинет настраивается отдельно.")}</p>
+        <AdminFields.schedule_palette id={@id <> "-color"} value={@values["schedule_color"]} sample={@values["name"]} error={@errors["schedule_color"]} />
+      </SaladUI.Card.card>
+      <SaladUI.Card.card id={@id <> "-access"} tabindex="-1" class="work-card admin-stack catalog-field-group">
+        <h3>{gettext("Доступ в кабинет")}</h3>
+        <.field :if={!@pending && !(@member && @member.role == :owner)} id={@id <> "-role"} name="role" type="select" label={gettext("Роль")} value={@values["role"]}
+          options={staff_role_options(@member, @data.org.role_policies)} error={@errors["role"]} />
+        <p :if={@values["role"] == "none"} class="work-hint">{gettext("Сотрудника можно назначать на услуги и добавлять в расписание без учётной записи.")}</p>
+        <.field :if={@standalone && Ritmica.SaveStaff.own_profile_role?(@values["role"], @data.org.role_policies)} id={@id <> "-profile"} name="profile_id" type="select" label={gettext("Карточка сотрудника")} value={@values["profile_id"] || ""} options={[{gettext("Новая карточка"), ""} | AdminFields.options(available_profiles(@data))]} />
+        <p :if={@pending}>{role_label(Permissions.profile(@pending), @data.org.role_policies)} {gettext("Ожидает принятия")} {@pending.recipient}</p>
+        <p :if={@member && @member.role == :owner}>{role_label(:owner)} {gettext("Вся компания")}</p>
+        <div :if={!@pending && @values["role"] != "none"} class="admin-stack">
+          <.field :if={@values["role"] != "owner"} id={@id <> "-scope"} name="scope" type="select" label={gettext("Доступ к локациям")} value={@values["scope"]}
+            options={[{gettext("Все места работы"), "selected"}, {gettext("Вся компания"), "organization"}, {gettext("Выбрать отдельно"), "custom"}]} />
+          <.branches :if={@values["role"] != "owner" && @values["scope"] == "custom"} name="grant_ids" label={gettext("Локации для доступа в кабинет")} branches={@data.branches} selected={@values["grant_ids"]} />
+          <div :if={@login.editable} class="staff-editor-fields">
+            <.field name="email" label={gettext("Почта для входа")} type="email" value={@values["email"]} required autocomplete="off" error={@errors["email"] || @errors["address"]} />
+            <.field :if={@member && @values["role"] != "owner"} name="password" label={gettext("Новый пароль")} type="password" autocomplete="new-password" maxlength="512" error={@errors["password"]} />
+          </div>
+          <AdminFields.new_login_fields :if={@login.editable && !@member} id={@id <> "-login"} method={@values["access_method"]} error={@errors["password"]} />
+          <p :if={!@login.editable && @login.email not in [nil, ""]} class="work-hint">{gettext("Почта для входа")} {@login.email}</p>
+        </div>
+      </SaladUI.Card.card>
+      <SaladUI.Card.card id={@id <> "-public"} tabindex="-1" class="work-card admin-stack catalog-field-group">
+        <h3>{gettext("Данные для клиентов")}</h3>
+        <div :if={:online_booking in @data.org.enabled_blocks} class="catalog-booking-setting">
+          <SaladUI.Label.label class="service-toggle">
+            <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
+              aria-describedby={@id <> "-booking-scope"} checked={@values["booking_visible"] in [true, "true"]} />
+            {gettext("Показывать сотрудника в онлайн-записи")}
+          </SaladUI.Label.label>
+          <p class="work-hint" id={@id <> "-booking-scope"}>{gettext("Для всех назначенных локаций.")}</p>
+          <% visible = @values["booking_visible"] in [true, "true"] %>
+          <% changed = @person && @person.booking_visible != visible %>
+          <div :if={changed || !visible} class="catalog-booking-impact" role="status">
+            <p :if={changed}>
+              <strong>{gettext("Уже действует")}</strong> · {if @person.booking_visible, do: gettext("видимость включена"), else: gettext("сотрудник скрыт")}
+            </p>
+            <p :if={changed || !@person}>
+              <strong>{gettext("После сохранения")}</strong> · {if visible, do: gettext("видимость будет включена"), else: gettext("сотрудник будет скрыт")}
+            </p>
+            <p :if={!visible}>{gettext("Клиенты не смогут записаться к сотруднику через сайт или виджет. Будущие визиты, назначения, график, цены и фото сохранятся.")}</p>
+          </div>
+        </div>
+        <RitmicaWeb.PhotoUpload.photo_upload
+          id={@id <> "-photo-" <> to_string(@person && @person.id)}
+          preset={:employee_photo}
+          target={@myself}
+          name={@values["name"] || ""}
+          photo={current_photo(@context, @person, @photo_status)}
+          status={@photo_status}
+        />
+        <p :if={@errors["photo"] || @errors["photo_data"]} role="alert" class="admin-error">{gettext("Не удалось сохранить фотографию. Проверьте загрузку и попробуйте снова.")}</p>
+        <RitmicaWeb.RichDescription.editor id={@id <> "-description-" <> to_string(@person && @person.id)}
+          name="public_description" label={gettext("Описание для онлайн-записи")}
+          value={@values["public_description"]} error={@errors["public_description"]} />
+        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="public_description" label={gettext("Описание для онлайн-записи")} rich />
+      </SaladUI.Card.card>
       <div :if={@review} class="admin-stack" role="status">
         <p>{gettext("Подтвердите снятие сотрудника с выбранных локаций. Уже созданные записи сохранятся.")}</p>
         <ul><li :for={row <- @review.rows}>
@@ -413,7 +451,9 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         </li></ul>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} kind="error">{@notice}</RitmicaWeb.WorkplaceControls.toast>
-      <SaladUI.Button.button type="submit" disabled={not is_nil(@upload_id)} class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
+      <footer class="form-save-bar">
+        <SaladUI.Button.button type="submit" disabled={not is_nil(@upload_id)} class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
+      </footer>
     </form>
     """
   end

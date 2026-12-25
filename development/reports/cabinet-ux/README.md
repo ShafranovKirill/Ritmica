@@ -1,6 +1,6 @@
 # Обновление кабинета Ritmica · визуальный отчёт
 
-[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). [Этап 2 · Настройки и локальная навигация](stage-02/README.md). [Этап 3 · Первый запуск и возвращение к настройке](stage-03/README.md). [Этап 4 · Компания, локации и пространства](stage-04/README.md).
+[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). [Этап 2 · Настройки и локальная навигация](stage-02/README.md). [Этап 3 · Первый запуск и возвращение к настройке](stage-03/README.md). [Этап 4 · Компания, локации и пространства](stage-04/README.md). [Этап 5 · Сотрудники и каталог](stage-05/README.md).
 
 [ТЗ и 12 этапов](../../../docs/specs/cabinet-ux-spec.md#stages) · [Что нельзя менять](../../../docs/specs/cabinet-ux-spec.md#scope) · [Снимки по экранам](#gallery) · [Порядок сравнения](#pairs) · [Все отчёты](../README.md)
 
@@ -31,7 +31,7 @@
 
 | Этап и состояние | Исходный экран | Светлая тема или стандартный вид | Тёмная тема | После |
 | --- | --- | --- | --- | --- |
-| [1. Карточка услуги](../../../docs/specs/cabinet-ux-spec.md#s01) | `settings/services?branch=1&service_info=1` | [1440](before/service-drawer-light-1440.jpg) · [390](before/service-drawer-light-390.jpg) | [1440](before/service-drawer-1440.jpg) · [390](before/service-drawer-390.jpg) | Эталон для регрессии |
+| [1. Карточка услуги](../../../docs/specs/cabinet-ux-spec.md#s01) | `settings/services?branch=1&service_info=1` | [1440](before/service-drawer-light-1440.jpg) · [390](before/service-drawer-light-390.jpg) | [1440](before/service-drawer-1440.jpg) · [390](before/service-drawer-390.jpg) | Эталон · [Обновление на этапе 5](stage-05/README.md#карточка-услуги) |
 | [2. Главная настроек](../../../docs/specs/cabinet-ux-spec.md#s02) | `settings?branch=1` | [1440](before/settings-light-1440.jpg) · [390](before/settings-light-390.jpg) | [1440](before/settings-1440.jpg) · [390](before/settings-390.jpg) | [Этап 2 · до и после](stage-02/README.md) |
 | [3. Рабочий вход](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/sign-in` | [1440](before/sign-in-1440.jpg) · [390](before/sign-in-390.jpg) | Общий вид | [Этап 3 · до и после](stage-03/README.md#sign-in) |
 | [3. Регистрация сотрудника](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/register` | [1440](before/invitation-1440.jpg) · [390](before/invitation-390.jpg) | Общий вид | [Этап 3 · до и после](stage-03/README.md#invitation) |
@@ -39,8 +39,8 @@
 | [4. Список локаций](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/locations?branch=1` | [1440](before/locations-light-1440.jpg) · [390](before/locations-light-390.jpg) | [1440](before/locations-1440.jpg) · [390](before/locations-390.jpg) | [Этап 4 · до и после](stage-04/README.md) |
 | [4. Добавление локации](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/locations?add_branch=1&branch=1` | [1440](before/location-new-light-1440.jpg) · [390](before/location-new-light-390.jpg) | [1440](before/location-new-1440.jpg) · [390](before/location-new-390.jpg) | [Этап 4 · до и после](stage-04/README.md) |
 | [4. Пространства](../../../docs/specs/cabinet-ux-spec.md#s04) | `settings/spaces?branch=1` | [1440](before/spaces-light-1440.jpg) · [390](before/spaces-light-390.jpg) | [1440](before/spaces-1440.jpg) · [390](before/spaces-390.jpg) | [Этап 4 · до и после](stage-04/README.md) |
-| [5. Добавление сотрудника](../../../docs/specs/cabinet-ux-spec.md#s05) | `network/team?add_performer=1&branch=1` | [1440](before/staff-light-1440.jpg) · [390](before/staff-light-390.jpg) | [1440](before/staff-1440.jpg) · [390](before/staff-390.jpg) | Не внедрено |
-| [5. Добавление услуги](../../../docs/specs/cabinet-ux-spec.md#s05) | `settings/services?add_service=1&branch=1` | [1440](before/service-new-light-1440.jpg) · [390](before/service-new-light-390.jpg) | [1440](before/service-new-1440.jpg) · [390](before/service-new-390.jpg) | Не внедрено |
+| [5. Добавление сотрудника](../../../docs/specs/cabinet-ux-spec.md#s05) | `network/team?add_performer=1&branch=1` | [1440](before/staff-light-1440.jpg) · [390](before/staff-light-390.jpg) | [1440](before/staff-1440.jpg) · [390](before/staff-390.jpg) | [До и после](stage-05/README.md#добавление-сотрудника) |
+| [5. Добавление услуги](../../../docs/specs/cabinet-ux-spec.md#s05) | `settings/services?add_service=1&branch=1` | [1440](before/service-new-light-1440.jpg) · [390](before/service-new-light-390.jpg) | [1440](before/service-new-1440.jpg) · [390](before/service-new-390.jpg) | [До и после](stage-05/README.md#добавление-услуги) |
 | [6. Онлайн-запись, страница](../../../docs/specs/cabinet-ux-spec.md#s06) | `settings/online-booking?branch=1` | [1440](before/booking-light-1440.jpg) · [390](before/booking-light-390.jpg) | [1440](before/booking-1440.jpg) · [390](before/booking-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
 | [6. Правила записи](../../../docs/specs/cabinet-ux-spec.md#s06) | `online-booking/availability?branch=1&via=settings` | [1440](before/rules-light-1440.jpg) · [390](before/rules-light-390.jpg) | [1440](before/rules-1440.jpg) · [390](before/rules-390.jpg) | Не внедрено |
 | [7. Сегменты](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/segments?branch=1` | [1440](before/segments-light-1440.jpg) · [390](before/segments-light-390.jpg) | [1440](before/segments-1440.jpg) · [390](before/segments-390.jpg) | Не внедрено |
