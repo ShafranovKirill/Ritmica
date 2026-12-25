@@ -270,13 +270,14 @@ defmodule Ritmica.Publication.BookingCatalog do
 
   defp booking_card(org, [%{branch: branch} | _] = offers, content) do
     case Ritmica.Catalog.booking_card(org, offers) do
-      %{phone: phone, logo: logo, links: links} ->
+      %{phone: phone, logo: logo, has_location_logo: has_location_logo, links: links} ->
         %{
           links:
             links
             |> Map.put(:yandex, yandex_link(content, branch, links.yandex))
             |> Map.reject(fn {_, url} -> is_nil(url) end),
           phone: phone && Ritmica.Publication.ContactLinks.phone_href(phone),
+          has_location_logo: has_location_logo,
           logo: if(Ritmica.Catalog.Photo.valid_data_url?(logo), do: logo)
         }
 

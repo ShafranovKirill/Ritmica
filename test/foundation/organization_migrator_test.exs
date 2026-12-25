@@ -11,6 +11,111 @@ defmodule Ritmica.OrganizationMigratorTest do
   alias Ritmica.SchedulingFixtures, as: Fixtures
 
   @tag :database
+  test "the active cover is copied into its location gallery with the original kept private",
+       %{migrations: migrations} do
+    before = 20_261_224_000_400
+    target = 20_261_225_000_100
+    migration = Map.fetch!(Map.new(migrations), target)
+    Ecto.Migrator.run(Repo, migrations, :up, to: before, log: false)
+    studio = provisioned_business("cover-migration")
+    ambiguous = provisioned_business("undecided-cover")
+    color = provisioned_business("background-is-disabled")
+    unpublished_company = provisioned_business("unpublished-company")
+    for business <- [studio, ambiguous, color], do: Fixtures.public!(business)
+
+    image = File.read!("priv/static/brand/exports/png/ritmica-symbol-burgundy-512.png")
+    {:ok, variants, _} = Ritmica.Media.ImageVariants.framed(:cover, image, nil)
+
+    {prefix, id} = published_cover(studio, image, variants, "published-cover")
+    published_cover(ambiguous, image, variants, "first")
+    published_cover(ambiguous, image, variants, "other")
+    published_cover(color, image, variants, "hidden-background", "background")
+    published_cover(unpublished_company, image, variants, "private-cover")
+    {:ok, public} = Ritmica.Media.ImageVariants.catalog_photo(image)
+    previous_photo = %{"id" => Ecto.UUID.generate(), "data" => public, "purpose" => "directions"}
+
+    Repo.query!("UPDATE #{prefix}.branches SET media=$1 WHERE id=$2", [
+      [previous_photo],
+      studio.branch.id
+    ])
+
+    assert :ok = Ecto.Migrator.up(Repo, target, migration, log: false)
+
+    assert {:ok, %{media: [^previous_photo, copy]}} =
+             Organizations.get_branch(studio.owner.id, studio.org.id, studio.branch.id)
+
+    assert %{
+             "purpose" => "gallery",
+             "id" => copied_id,
+             "original" => source,
+             "data" => derivative
+           } = copy
+
+    refute id == copied_id
+    assert source == "data:image/png;base64," <> Base.encode64(image)
+    assert derivative == "data:image/webp;base64," <> Base.encode64(variants.large)
+
+    assert %{media: [^previous_photo, public_copy]} =
+             prefix |> Ritmica.Organizations.Directory.catalog_branches() |> Repo.one!()
+
+    assert public_copy["data"] == derivative
+    refute Map.has_key?(public_copy, "original")
+
+    for business <- [ambiguous, color, unpublished_company] do
+      assert {:ok, %{media: []}} =
+               Organizations.get_branch(business.owner.id, business.org.id, business.branch.id)
+    end
+
+    assert :ok = Ecto.Migrator.down(Repo, target, migration, log: false)
+
+    assert {:ok, %{media: [^previous_photo]}} =
+             Organizations.get_branch(studio.owner.id, studio.org.id, studio.branch.id)
+
+    [[^image]] =
+      Repo.query!("SELECT original FROM #{prefix}.booking_media WHERE id::text=$1", [id]).rows
+  end
+
+  defp published_cover(studio, original, variants, slug, kind \\ "cover") do
+    alias Ritmica.Publication.{Media, Page, Version}
+
+    prefix = Ecto.get_meta(studio.branch, :prefix)
+    org = studio.org.id
+
+    page =
+      Repo.insert!(
+        %Page{organization_id: org, slug: slug, default_path: false, draft: %{}},
+        prefix: prefix
+      )
+
+    media =
+      Repo.insert!(
+        struct!(
+          Media,
+          Map.merge(variants, %{form_id: page.id, kind: kind, original: original})
+        ),
+        prefix: prefix
+      )
+
+    version =
+      Repo.insert!(
+        %Version{
+          organization_id: org,
+          form_id: page.id,
+          number: 1,
+          draft_revision: 1,
+          content: %{
+            "branch_ids" => [studio.branch.id],
+            "theme" => %{"background_mode" => "color", "media" => %{kind => %{"id" => media.id}}}
+          }
+        },
+        prefix: prefix
+      )
+
+    Repo.update!(Ecto.Changeset.change(page, version_id: version.id))
+    {prefix, media.id}
+  end
+
+  @tag :database
   test "additive availability storage keeps v25 routes and isolates legacy publication", %{
     migrations: migrations
   } do

@@ -28,7 +28,10 @@ async function closePreview() {
 }
 try {
   await page.goto(process.env.EDITOR);
-  await page.locator(".phx-connected [data-cover-new]").waitFor();
+  const photoLink = page.getByRole("link", {name: "Описание и фото локации", exact: true});
+  await page.locator(".phx-connected #publication-settings").waitFor();
+  await photoLink.waitFor();
+  assert.equal(await page.locator("[data-cover-new]").count(), 0);
   assert.equal(await page.locator("#publication-new-form, .publication-section-tabs a[href*='tab=scenario']").count(),0);
   assert.equal(await page.locator("#publication-live-preview iframe").count(), 0);
   assert.equal(await page.locator('[name="settings[performers]"]').count() > 0, process.argv[2] === "pro");
@@ -65,26 +68,6 @@ try {
     await stage.getByText(new RegExp("^" + label + " ")).first().waitFor();
     await closePreview();
   }
-  const chooser = page.waitForEvent("filechooser");
-  await page.locator("[data-cover-new]").click();
-  const png = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 900;
-    canvas.height = 1400;
-    canvas.getContext("2d").fillRect(0,0,900,1400);
-    return canvas.toDataURL().split(",")[1];
-  });
-  await (await chooser).setFiles({name:"vertical.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
-  await page.locator("#page-cover-crop cropper-selection:focus").waitFor();
-  await page.locator("#page-cover-crop [data-crop-apply]").click();
-  const crop = page.locator("[data-cover-original]");
-  await crop.waitFor();
-  const original = await crop.getAttribute("data-cover-original");
-  await crop.click();
-  await page.locator("#page-cover-crop cropper-selection:focus").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator("#page-cover-crop cropper-selection").waitFor({state: "detached"});
-  await page.locator("[data-cover-original]:focus").waitFor();
   await page.locator('[name="settings[button_color]"]').fill("#132435");
   await openPreview();
   await frame.locator('.visit-page[style*="#132435"]').waitFor();
@@ -104,13 +87,10 @@ try {
   for (const key of ["button_color", "icon_color"]) {
     assert.equal(await page.locator('[name="settings[' + key + ']"]').inputValue(), "#48010C");
   }
-  assert.equal((await crop.getAttribute("data-cover-original")).split("/").at(-2), original.split("/").at(-2));
-  await page.locator(".booking-cover img").evaluate(img => img.decode());
   await openPreview();
   for (const device of ["desktop", "phone"]) {
     await page.locator(`[phx-click=device][value=${device}]`).click();
-    await stage.locator(".store-cover img").waitFor();
-    assert.equal(await stage.locator(".store-hero img").count(), 1);
+    await stage.locator(".store-gallery-open img").first().waitFor();
     assert.equal(await stage.locator(".store-services .booking-primary").first().evaluate(el =>
       getComputedStyle(el).backgroundColor), "rgb(72, 1, 12)");
     if (bilingual) {
@@ -134,13 +114,70 @@ try {
   await page.locator('button[form="publication-settings"]').click();
   await page.getByText("Настройки сохранены.", {exact:true}).first().waitFor();
   await openPreview();
-  await stage.locator(".store-cover img").evaluate(img => img.decode());
+  await stage.locator(".store-gallery-open img").first().evaluate(img => img.decode());
   await closePreview();
-  await page.getByRole("button", {name:"Убрать",exact:true}).click();
-  await page.locator("#publication-settings[data-dirty]").waitFor();
-  await openPreview();
-  await stage.locator(".store-cover img").waitFor({state:"detached"});
-  await button("Записаться · Pilates").waitFor();
+  await photoLink.click();
+  const branch = page.locator(".phx-connected form[id^='editor-branch-']");
+  const gallery = branch.locator("[id^='branch-gallery-']");
+  const galleryPicker = gallery.locator("input[type=file]");
+  const galleryRows = gallery.locator(".photo-gallery-row");
+  await galleryRows.nth(bilingual ? 2 : 0).waitFor();
+  const count = await galleryRows.count();
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1400;
+    canvas.getContext("2d").fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const image = {name: "vertical.png", mimeType: "image/png", buffer: Buffer.from(data, "base64")};
+  await galleryPicker.setInputFiles(image);
+  const galleryCrop = gallery.locator("dialog[open]");
+  const selection = galleryCrop.locator("cropper-selection");
+  await galleryCrop.locator("cropper-selection:focus").waitFor();
+  assert(await selection.evaluate(el => Math.abs(el.width - el.height) < 1));
+  await galleryCrop.locator("[data-crop-apply]").click();
+  await galleryRows.nth(count).locator("img").evaluate(async img => {
+    await img.decode();
+    if (img.naturalWidth < 200 || img.naturalWidth > 900 || img.naturalWidth !== img.naturalHeight) {
+      throw new Error(`Expected square gallery photo, got ${img.naturalWidth} × ${img.naturalHeight}`);
+    }
+  });
+  const direction = galleryRows.nth(count).locator("[data-directions-photo]");
+  await direction.check();
+  if (!bilingual) {
+    const avatar = branch.locator("[id^='branch-logo-'][data-portrait]");
+    const choose = avatar.locator("[data-surface] button").first();
+    await choose.waitFor();
+    await avatar.locator("input[type=file]").setInputFiles(image);
+    const dialog = avatar.locator("dialog[open]");
+    await dialog.locator("cropper-selection:focus").waitFor();
+    await page.keyboard.press("ArrowRight");
+    await dialog.locator("[data-crop-apply]").click();
+    await avatar.locator("[data-surface] button:focus").first().waitFor();
+    await avatar.locator("[data-surface] img").evaluate(async img => {
+      await img.decode();
+      if (img.naturalWidth !== 480 || img.naturalHeight !== 480) throw new Error("Expected 480 × 480 avatar");
+    });
+  }
+  await branch.getByRole("button", {name: "Сохранить", exact: true}).click();
+  await branch.locator("[data-gallery-list] img").nth(count).waitFor();
+  await branch.locator("input[name=media_json]:disabled").waitFor({state: "attached"});
+  await page.reload();
+  await galleryRows.nth(count).locator("img").waitFor();
+  assert(await direction.isChecked());
+  const reframe = galleryRows.nth(count).getByRole("button", {name: "Изменить кадр", exact: true});
+  await reframe.click();
+  await galleryCrop.locator("cropper-selection:focus").waitFor();
+  await page.keyboard.press("Escape");
+  await reframe.waitFor();
+  assert(await reframe.evaluate(el => el === document.activeElement));
+  if (!bilingual) {
+    await branch.locator("[id^='branch-logo-'] [data-surface] img").evaluate(async img => {
+      await img.decode();
+      if (img.naturalWidth !== 480 || img.naturalHeight !== 480) throw new Error("Avatar was not saved");
+    });
+  }
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error(errors, (await page.locator("body").innerText()).slice(-800), await stage.innerText({timeout:500}).catch(() => ""));

@@ -1,5 +1,6 @@
 import {catalogList} from "./catalog.js";
 import {node, action, icon} from "./dom.js";
+import {galleryKeys, gallerySwipe, locationGallery, locationPhotos} from "./store-gallery.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
@@ -37,11 +38,16 @@ function locationCard(branch, yandex, t) {
   if (!branch.address) return null;
   const address = node("h3", {}, [branch.address]);
   const directions = branch.directions?.trim() || branch.landmarks?.trim();
-  const route = directions &&
+  const photos = locationPhotos(branch, "directions");
+  const route = (directions || photos.length > 0) &&
     document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
   if (route) {
     route.querySelector("[data-contact-title]").textContent = t("Как пройти");
-    route.querySelector("[data-contact-methods]").replaceChildren(muted(directions));
+    const body = route.querySelector("[data-contact-methods]");
+    if (directions) body.append(muted(directions));
+    if (photos.length) {
+      body.append(node("div", {class: "store-route-photos"}, photos.map(photo => photo.cloneNode(true))));
+    }
   }
 
   const point = branch.map_point;
@@ -119,9 +125,9 @@ export function conditions({prices, min_minutes: min, max_minutes: max}, locale,
   return amounts.join(" / ") + " · " + (min === max ? min : min + "–" + max) + t(" мин");
 }
 
-export function viewer(works, index, trigger, t, label = "Примеры работ", booking) {
-  const title = node("h2", {id: "work-title", "aria-live": "polite"});
-  const photo = image(works[index].data);
+export function viewer(works, index, trigger, t, label = "Примеры работ", {booking, fullScreen = false} = {}) {
+  const title = node("h2", {id: fullScreen ? "location-photo-title" : "work-title", "aria-live": "polite"});
+  const photo = node("img", {alt: "", draggable: "false", decoding: "async"});
   const close = action(icon("close"), () => dialog.close(), {...quiet, autofocus: true, "aria-label": t("Закрыть")});
   const details = node("div", {class: "store-viewer-details", "aria-live": "polite"});
   const move = delta => {
@@ -138,21 +144,29 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
         }, {class: "booking-button booking-primary"}));
     } else details.replaceChildren();
   };
-  const dialog = node("dialog", {class: "booking-dialog store-viewer", "aria-labelledby": title.id}, [
-    node("div", {class: "booking-dialog-heading"}, [title, close]),
-    node("div", {class: "store-frame"}, [
-      photo,
-      works.length > 1 && [
-        action(icon("previous"), () => move(-1), {...quiet, "aria-label": t("Назад")}),
-        action(icon("next"), () => move(1), {...quiet, "aria-label": t("Вперёд")})
-      ]
-    ]), details
+  const frame = node("div", {class: "store-frame"}, [
+    photo,
+    works.length > 1 && [
+      action(icon("previous"), () => move(-1), {...quiet, "aria-label": t("Назад")}),
+      action(icon("next"), () => move(1), {...quiet, "aria-label": t("Вперёд")})
+    ]
   ]);
-  dialog.onkeydown = event => {
-    if (event.key === "ArrowLeft") move(-1);
-    if (event.key === "ArrowRight") move(1);
+  const dialog = node("dialog", {
+    class: "booking-dialog store-viewer" + (fullScreen ? " store-location-viewer" : ""),
+    "aria-labelledby": title.id
+  }, [
+    node("div", {class: "booking-dialog-heading"}, [title, close]),
+    frame,
+    details
+  ]);
+  if (works.length > 1) {
+    galleryKeys(dialog, move);
+    if (fullScreen) gallerySwipe(frame, move);
+  }
+  dialog.onclose = () => {
+    dialog.remove();
+    if (document.activeElement === document.body) trigger.focus({preventScroll: true});
   };
-  dialog.onclose = () => { dialog.remove(); if (document.activeElement === document.body) trigger.focus({preventScroll: true}); };
   trigger.closest(".booking-stage").append(dialog);
   move(0);
   dialog.showModal();
@@ -165,12 +179,6 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   let name = master?.name || theme.name?.trim() || branch.name;
   const mounts = [];
   const refresh = new Map();
-  const cover = document.querySelector(".booking-studio .booking-photo-cover img") || document.querySelector(".booking-photo-band img");
-  const background = cover && !cover.hidden && cover.closest("picture").cloneNode(true);
-  if (background) {
-    background.className = "store-cover";
-    background.querySelector("img").addEventListener("error", () => background.remove(), {once: true});
-  }
   if (data.card?.phone?.startsWith("tel:")) {
     phone = {href: data.card.phone, textContent: data.card.phone.slice(4)};
   }
@@ -185,17 +193,37 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   const socials = [["instagram", "Instagram"], ["vk", "VK"], ["telegram", "Telegram"]]
     .filter(([key]) => links[key]?.startsWith("https://"))
     .map(([key, label]) => externalLink(links[key], {...quiet, "aria-label": label, title: label}, [icon(key)]));
-  const info = node("div", {class: "store-info store-hero"}, [
-    background,
-    node("div", {class: "store-copy"}, [
-      node("div", {class: "store-identity"}, [master && muted(master.specialization)]),
-      description && [bio, expand],
-      (phone || socials.length > 0) && node("div", {class: "store-contacts"}, [
-        phone && phoneContact(phone, t),
-        socials.length > 0 && node("div", {class: "store-socials"}, socials)
+  function hero() {
+    const gallery = locationGallery(branch, t, (photos, index, trigger) =>
+      viewer(photos, index, trigger, t, "Фото локации", {fullScreen: true}));
+    const portrait = master?.photo_available && staffPhoto(master.id, "store-identity-portrait");
+    const logo = data.card?.logo && image(data.card.logo);
+    const avatar = node("span", {class: "store-identity-avatar", "aria-hidden": "true"}, [
+      icon(master ? "person" : "pin"), logo, portrait
+    ]);
+    if (portrait && logo && data.card.has_location_logo) {
+      // Older main images could be photos of the room. A square location portrait takes precedence.
+      const useLocationPortrait = () => {
+        if (logo.naturalWidth && logo.naturalWidth === logo.naturalHeight) avatar.append(logo);
+      };
+      logo.addEventListener("load", useLocationPortrait, {once: true});
+      if (logo.complete) useLocationPortrait();
+    }
+    return node("div", {class: "store-info store-hero"}, [
+      gallery,
+      node("div", {class: "store-copy"}, [
+        node("div", {class: "store-identity"}, [
+          avatar,
+          node("div", {class: "store-identity-text"}, [master && muted(master.specialization)])
+        ]),
+        description && [bio, expand],
+        (phone || socials.length > 0) && node("div", {class: "store-contacts"}, [
+          phone && phoneContact(phone, t),
+          socials.length > 0 && node("div", {class: "store-socials"}, socials)
+        ])
       ])
-    ])
-  ]);
+    ]);
+  }
 
   function rail(key, label, count, cards) {
     if (!cards.length) return null;
@@ -297,7 +325,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
         ])];
   } else {
     location = locationCard(branch, links.yandex, t);
-    elements = [info, location?.element,
+    elements = [hero(), location?.element,
     !master && rail("staff", staff, performers.length, performers.map(personCard)),
     serviceRail(), workRail(),
     config.content.consents.some(row => row.required) && node("footer", {class: "store-section"}, [
@@ -311,7 +339,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     const heading = stage.querySelector("h2");
     // Moving the heading drops focus. Preserve show()'s decision for editor previews.
     const refocus = document.activeElement === heading;
-    stage.querySelector(".store-identity, .store-detail .store-copy")?.prepend(heading);
+    stage.querySelector(".store-identity-text, .store-detail .store-copy")?.prepend(heading);
     if (refocus) heading.focus({preventScroll: true});
     const observer = new ResizeObserver(entries => {
       if (!heading.isConnected) return observer.disconnect();

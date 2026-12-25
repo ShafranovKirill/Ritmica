@@ -145,10 +145,18 @@ defmodule Ritmica.Catalog.Gallery do
 
   defp store(changeset, field, photos), do: put_change(changeset, field, photos)
 
+  defp resolve(%{prepared: %{}} = photo, existing, :media) do
+    with %{} = item <- square(photo, existing),
+         {:ok, purpose} <-
+           purpose(%{"purpose" => photo[:purpose] || item["purpose"]}, :media, "gallery") do
+      {:ok, Map.put(item, "purpose", purpose)}
+    end
+  end
+
   defp resolve(%{"id" => id} = photo, existing, field) do
     with {:ok, saved} <- Map.fetch(existing, id),
          {:ok, purpose} <- purpose(photo, field, saved["purpose"] || "gallery") do
-      {:ok, Map.put(saved, "purpose", purpose)}
+      {:ok, saved |> Map.put("purpose", purpose) |> Map.delete("legacy_cover")}
     end
   end
 

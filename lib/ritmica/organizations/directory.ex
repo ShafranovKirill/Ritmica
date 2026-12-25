@@ -200,6 +200,7 @@ defmodule Ritmica.Organizations.Directory do
         select: %{
           phone: b.phone,
           logo: coalesce(b.logo_data, profile.logo_url),
+          has_location_logo: not is_nil(b.logo_data),
           links: %{
             instagram: b.instagram_url,
             vk: b.vk_url,
@@ -254,7 +255,16 @@ defmodule Ritmica.Organizations.Directory do
           fragment("nullif(to_jsonb(?) -> 'map_point','null'::jsonb) - 'source' - 'address'", b),
         has_map_preview: not is_nil(mp.branch_id),
         map_url: fragment("to_jsonb(?) ->> 'map_url'", b),
-        media: fragment("to_jsonb(?) -> 'media'", b),
+        media:
+          fragment(
+            """
+            (SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+              'id', item->'id', 'purpose', item->'purpose', 'type', item->'type',
+              'data', item->'data', 'thumb', item->'thumb'
+            )) ORDER BY ord), '[]'::jsonb) FROM jsonb_array_elements(to_jsonb(?) -> 'media') WITH ORDINALITY AS p(item,ord))
+            """,
+            b
+          ),
         description: b.description
       }
     )

@@ -24,7 +24,7 @@ function Thumbnail({src}) {
   </svg>;
 }
 
-function PhotoAttachment({input, labels}) {
+function PhotoAttachment({input, labels, frame}) {
   const [src, setSrc] = useState(input.value);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -63,7 +63,7 @@ function PhotoAttachment({input, labels}) {
     if (!file) return;
     cancelRead();
     setError("");
-    if (!validTypes.includes(file.type) || file.size > maxSize || file.size === 0) {
+    if (!validTypes.includes(file.type) || file.size > (frame ? 10_000_000 : maxSize) || file.size === 0) {
       setError(labels.invalid);
       return;
     }
@@ -76,8 +76,10 @@ function PhotoAttachment({input, labels}) {
       try {
         await image.decode();
         if (reader.current !== active) return;
+        const result = frame ? await frame(file, choose.current) : active.result;
+        if (reader.current !== active || !result) return;
         setName(file.name);
-        update(active.result);
+        update(result);
       } catch {
         if (reader.current === active) setError(labels.invalid);
       } finally {
@@ -130,8 +132,8 @@ function PhotoAttachment({input, labels}) {
   </>;
 }
 
-export function mountServicePhoto(container) {
+export function mountServicePhoto(container, frame) {
   const root = createRoot(container.querySelector("[data-surface]"));
-  root.render(<PhotoAttachment input={container.querySelector('input[type=hidden]')} labels={container.dataset}/>);
+  root.render(<PhotoAttachment input={container.querySelector('input[type=hidden]')} labels={container.dataset} frame={frame}/>);
   return () => root.unmount();
 }

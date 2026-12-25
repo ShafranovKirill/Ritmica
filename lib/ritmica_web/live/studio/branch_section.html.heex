@@ -87,7 +87,7 @@
         save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
         validate={&validate_profile(branch, &1)}
       >
-        <.branch_fields context={@context} branch={branch} values={values} errors={errors} default_zone={nil} portfolio_people={if @data.org.mode == :pro, do: @data[:portfolio_people] || [], else: []} />
+        <.branch_fields context={@context} branch={branch} values={values} errors={errors} company_mode={@data.org.mode} default_zone={nil} portfolio_people={if @data.org.mode == :pro, do: @data[:portfolio_people] || [], else: []} />
         <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
           <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
           <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
@@ -115,7 +115,7 @@
       save={&create_branch(@context.actor, &2.id, &1)}
       validate={&Organizations.validate_branch(nil, &1)}
     >
-      <.branch_fields context={@context} branch={nil} values={values} errors={errors}
+      <.branch_fields context={@context} branch={nil} values={values} errors={errors} company_mode={@data.org.mode}
         default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
     </.editor>
   </RitmicaWeb.AdminFields.create_dialog>

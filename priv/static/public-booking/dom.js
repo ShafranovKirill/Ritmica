@@ -101,6 +101,7 @@ const iconPaths = {
   info: "M12 11v5m0-8v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
   next: "m9 6 6 6-6 6",
   previous: "m15 6-6 6 6 6",
+  expand: "M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3",
   check: "m5 12 4 4L19 6"
 };
 

@@ -46,6 +46,8 @@ window.ritmicaBookingEnglish = {
   "Цена по запросу": "Price on request",
   "Бесплатно": "Free",
   "Примеры работ": "Portfolio",
+  "Фото локации": "Location photos",
+  "Открыть фото локации": "Open location photo",
   "Вперёд": "Next",
   "Развернуть": "Show more",
   "Свернуть": "Show less",

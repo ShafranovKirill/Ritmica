@@ -53,19 +53,27 @@
     <h3>{gettext("Описание и фото")}</h3>
     <div class="admin-stack">
       <div class="work-field">
-        <span>{gettext("Логотип")}</span>
+        <% portrait = @company_mode == :master %>
+        <span>{if portrait, do: gettext("Основное фото"), else: gettext("Логотип")}</span>
         <div id={"branch-logo-#{key}"} phx-hook="ImageAttachment" phx-update="ignore"
-          data-drop={gettext("Перетащите логотип сюда")} data-saved={gettext("Логотип загружен")}
-          data-formats={gettext("PNG, JPEG или WebP, до 500 КБ")} data-kib={gettext("КБ")}
-          data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
-          data-reading={gettext("Загрузка логотипа…")} data-choose={gettext("Выбрать файл")}
-          data-replace={gettext("Заменить")} data-remove={gettext("Удалить логотип")}>
+          data-portrait={portrait}
+          data-drop={if portrait, do: gettext("Перетащите фото сюда"), else: gettext("Перетащите логотип сюда")}
+          data-saved={if portrait, do: gettext("Фото загружено"), else: gettext("Логотип загружен")}
+          data-formats={if portrait, do: gettext("Кадр 480 × 480 пикселей, PNG, JPEG или WebP до 10 МБ"), else: gettext("PNG, JPEG или WebP, до 500 КБ")}
+          data-kib={gettext("КБ")}
+          data-invalid={if portrait, do: gettext("Выберите фотографию PNG, JPEG или WebP до 10 МБ."), else: gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
+          data-reading={gettext("Загрузка изображения…")} data-choose={gettext("Выбрать файл")}
+          data-replace={gettext("Заменить")} data-remove={if portrait, do: gettext("Удалить фото"), else: gettext("Удалить логотип")}>
           <input type="hidden" name="logo_data" value={value(@values, @branch, "logo_data")} />
           <div data-surface></div>
+          <RitmicaWeb.PhotoUpload.crop_dialog :if={portrait} id={"branch-logo-#{key}"} />
+          <p :if={portrait} data-gallery-error role="alert"></p>
         </div>
         <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
       </div>
-      <RitmicaWeb.PhotoGallery.gallery id={"branch-gallery-#{key}"} name="media" photos={(@branch && @branch.media) || []} error={@errors["media"]} />
+      <RitmicaWeb.PhotoGallery.gallery id={"branch-gallery-#{key}"} name="media"
+        context={@context} source={@branch && {:branch, @branch.id}}
+        photos={(@branch && @branch.media) || []} error={@errors["media"]} />
       <%= if @branch && @branch.can_edit_works do %>
         <p class="work-hint">{gettext("В онлайн-записи примеры работ собираются из фотографий доступных услуг. Прежняя подборка локации сохранена отдельно. Работы сотрудников видны в их профилях.")}</p>
         <RitmicaWeb.PhotoGallery.gallery :for={{group, label} <- [{"location",gettext("Прежняя подборка локации")} | Enum.map(@portfolio_people, &{to_string(&1.id),&1.name})]}

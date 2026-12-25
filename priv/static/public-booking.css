@@ -607,44 +607,38 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 }
 
 .store-hero {
-  isolation: isolate;
-  position: relative;
+  padding: clamp(16px, 3.2vw, 24px);
   border-radius: 20px;
-  background: linear-gradient(135deg, var(--booking-field), var(--booking-soft));
+  background: var(--booking-field);
 }
-.store-cover, .store-hero:has(.store-cover)::before {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-.store-cover {
-  overflow: hidden;
-  z-index: -2;
-}
-.store-cover img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: var(--narrow-x, 50%) var(--narrow-y, 50%);
-}
-.store-hero:has(.store-cover) {
-  align-content: end;
-  min-height: clamp(330px, 52vw, 440px);
-  color: #fff;
-  background: #261b20;
-}
-.store-hero:has(.store-cover)::before {
-  content: "";
-  background: linear-gradient(to bottom, rgb(20 11 15 / 6%) 13%, rgb(20 11 15 / 64%) 48%, rgb(20 11 15 / 94%) 100%);
-  z-index: -1;
-}
-.store-hero:has(.store-cover) .store-copy { padding-top: clamp(82px, 21vw, 176px); }
 .store-hero .store-copy {
-  gap: 10px;
-  padding: clamp(16px, 3.2vw, 36px);
+  gap: 12px;
+  align-self: center;
   overflow-wrap: anywhere;
 }
+.store-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.store-identity-text { min-width: 0; }
+.store-identity-avatar {
+  --avatar-size: 64px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--avatar-size);
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--booking-surface);
+  color: var(--booking-muted);
+}
+.store-identity-avatar > * { grid-area: 1 / 1; }
+.store-identity-avatar img { width: 100%; height: 100%; object-fit: contain; background: var(--booking-surface); }
+.store-identity-avatar .store-identity-portrait { object-fit: cover; }
+.store-identity-avatar .booking-icon { width: 24px; height: 24px; }
 .store-page .store-identity h2 {
   font-size: clamp(1.75rem, 3.6vw, 3rem);
   line-height: 1.08;
@@ -656,8 +650,56 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .store-bio { max-width: 61ch; font-size: .9375rem; line-height: 1.55; }
 .store-bio.expanded { display: block; }
 .store-page .store-bio + button { justify-self: start; margin: -8px 0 -8px -8px; padding-inline: 8px; font-size: .875rem; font-weight: 600; }
-.store-page .store-hero:has(.store-cover) :is(button, a):focus-visible { outline-color: #fff; }
 .store-page .store-hero .booking-quiet:is(:enabled, a):hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.store-gallery { min-width: 0; position: relative; }
+.store-gallery-frame { position: relative; }
+.store-page .store-gallery-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--booking-surface);
+  touch-action: pan-y pinch-zoom;
+}
+.store-gallery-open img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.store-page .store-gallery-open:focus-visible { outline-offset: 3px; }
+.store-gallery-expand, .store-page .store-gallery-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--booking-surface);
+  color: var(--booking-text);
+  border: 1px solid var(--booking-border);
+}
+.store-gallery-expand {
+  inset-inline-end: 8px;
+  inset-block-end: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.store-page .store-gallery-arrow {
+  inset-block-start: 50%;
+  inset-inline-start: 8px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+}
+.store-page .store-gallery-arrow:last-child { inset-inline: auto 8px; }
+.store-gallery-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.store-gallery-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--booking-muted); opacity: .48; }
+.store-gallery-dots .current { background: var(--booking-text); opacity: 1; }
+.store-gallery-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .store-contacts {
   display: flex;
   flex-wrap: wrap;
@@ -681,7 +723,6 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .store-contact { min-width: 0; max-width: 100%; }
 .store-contact .booking-button { padding: 6px 8px; text-align: start; margin-inline-start: -8px; }
 .store-contact .booking-icon { width: 18px; height: 18px; flex: none; }
-.store-hero:has(.store-cover) :is(.store-socials, .store-contact) .booking-icon { color: inherit; }
 @media (max-width: 430px) {
   .store-contacts { justify-content: space-between; column-gap: 4px; }
   .store-socials { margin-inline-start: 0; gap: 0; }
@@ -822,6 +863,8 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 }
 .store-address .booking-actions { max-width: 70ch; margin: 0; font-weight: 400; line-height: 1.55; white-space: pre-line; }
 .store-address .booking-actions .booking-muted { font-size: .9375rem; }
+.store-route-photos { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; min-width: 0; }
+.store-route-photos .booking-location-photo { border-radius: 12px; margin: 0; }
 .store-map-snapshot { position: relative; min-width: 0; border-radius: 14px; }
 .store-map-preview {
   display: block;
@@ -1002,6 +1045,19 @@ article.store-card > .booking-muted { padding-block: 12px; text-align: center; }
 .store-frame .booking-button:last-child { left: auto; right: 6px; }
 .store-viewer-details:not(:empty) { display: grid; gap: 6px; padding: 16px 4px 4px; }
 .store-viewer-details p { margin: 0 0 6px; color: var(--booking-muted); }
+.store-page .store-location-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(12px, 3vw, 24px);
+  border-radius: 0;
+}
+.store-location-viewer .store-frame { min-height: 0; touch-action: pinch-zoom; }
+.store-location-viewer .store-frame img { height: 100%; max-height: none; }
 footer.store-section { display: grid; justify-items: start; gap: 8px; }
 .store-grid, .catalog-filters, .catalog-list, .detail-staff { display: grid; gap: 16px; margin-block: 24px; }
 .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(42%, 190px), 1fr)); }
@@ -1016,8 +1072,9 @@ footer.store-section { display: grid; justify-items: start; gap: 8px; }
 .store-detail .store-copy > .booking-quiet { justify-self: start; padding-inline: 6px; margin-left: -6px; }
 @media (min-width: 768px) {
   .store-page .booking-stage { padding: 24px 32px; }
-  .store-hero { border-radius: 24px; }
-  .store-cover img { object-position: var(--wide-x, 50%) var(--wide-y, 50%); }
+  .store-hero { gap: clamp(20px, 3.2vw, 36px); border-radius: 24px; }
+  .store-hero:has(.store-gallery) { grid-template-columns: 360px minmax(0, 1fr); }
+  .store-identity-avatar { --avatar-size: 80px; }
   .store-bio { font-size: 1rem; }
   .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) min(56%, 400px);

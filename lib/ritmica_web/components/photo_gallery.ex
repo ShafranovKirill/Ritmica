@@ -40,7 +40,7 @@ defmodule RitmicaWeb.PhotoGallery do
       )
     end
 
-    square = assigns.name == "gallery" or String.starts_with?(assigns.name, "works[")
+    square = assigns.name in ["gallery", "media"] or String.starts_with?(assigns.name, "works[")
     {:ok, assign(socket, Map.put(assigns, :square, square))}
   end
 
@@ -58,8 +58,8 @@ defmodule RitmicaWeb.PhotoGallery do
       <div class="order-list" data-gallery-list></div>
       <template><div class="order-card photo-gallery-row">
         <RitmicaWeb.OrderGrip.grip label={gettext("Переместить фотографию")} data-photo-grip />
-        <SaladUI.Label.label :if={@name == "media"} class="service-toggle"><RitmicaWeb.WorkplaceControls.checkbox name="" data-directions-photo />{gettext("Показать в разделе «Как пройти»")}</SaladUI.Label.label>
-        <SaladUI.Button.button :if={@square} type="button" class="work-button work-outline" data-reframe>{gettext("Изменить кадр")}</SaladUI.Button.button>
+        <SaladUI.Label.label :if={@name == "media"} class="service-toggle"><RitmicaWeb.WorkplaceControls.checkbox name="" data-directions-photo />{gettext("Только в разделе «Как пройти»")}</SaladUI.Label.label>
+        <SaladUI.Button.button :if={@square} type="button" variant="outline" class="work-button work-outline" data-reframe>{gettext("Изменить кадр")}</SaladUI.Button.button>
         <SaladUI.Button.button :if={@share_to} type="button" class="work-button work-outline" data-share>{gettext("Добавить в прежнюю подборку локации")}</SaladUI.Button.button>
         <img alt={gettext("Фотография галереи")} />
         <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" data-remove-photo>{gettext("Убрать")}</SaladUI.Button.button>
@@ -68,6 +68,7 @@ defmodule RitmicaWeb.PhotoGallery do
         {gettext("Добавить фотографии")}
         <input type="file" class="work-sr-only" multiple accept="image/png,image/jpeg,image/webp" />
       </SaladUI.Label.label>
+      <p :if={@name == "media"} class="work-hint">{gettext("Фотографии на странице записи идут в этом порядке. Кадр 1:1, рекомендуем от 1280 × 1280 пикселей. Отмеченные фотографии видны в разделе «Как пройти».")}</p>
       <p :if={@square} class="work-hint">{gettext("До 12 фото PNG, JPEG или WebP, до 10 МБ каждое. Alt + ↑ или ↓ меняет порядок.")}</p>
       <RitmicaWeb.PhotoUpload.crop_dialog :if={@square} id={@id} />
       <p data-gallery-error role="alert"></p>
@@ -188,7 +189,17 @@ defmodule RitmicaWeb.PhotoGallery do
          do: {:ok, item["original"]}
   end
 
+  defp original(actor, org, {:branch, branch}, id) do
+    with {:ok, %{media: photos}} <-
+           Ritmica.Organizations.get_branch(actor, org, branch, :branch_settings),
+         %{} = item <- Enum.find(photos || [], &(&1["id"] == id)),
+         do: {:ok, branch_photo_original(item)}
+  end
+
   defp original(_, _, _, _), do: {:error, :not_found}
+
+  defp branch_photo_original(%{"original" => url}) when byte_size(url) <= 13_333_400, do: url
+  defp branch_photo_original(item), do: item["data"]
 
   def decode_works(%{"works" => groups} = params) when is_map(groups) do
     edits =
@@ -225,7 +236,8 @@ defmodule RitmicaWeb.PhotoGallery do
       %{"ref" => ref} = photo, {:ok, acc} ->
         case drafts do
           %{^ref => %{name: ^name, prepared: item, previous: previous}} ->
-            {:cont, {:ok, [%{prepared: item, previous: previous} | acc]}}
+            prepared = %{prepared: item, previous: previous, purpose: photo["purpose"]}
+            {:cont, {:ok, [prepared | acc]}}
 
           %{^ref => %{name: ^name, data: data}} ->
             {:cont, {:ok, [Map.put(Map.delete(photo, "ref"), "data", data) | acc]}}

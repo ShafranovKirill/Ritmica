@@ -2,7 +2,7 @@ import {installEditors, reconcileEditors} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
 import {showPoint} from "./public-booking/map.js";
 import {prepareMapPreview} from "./workplace/map-preview-form.js";
-import {photoUpload} from "./workplace/photo-upload.js";
+import {chooseFrame, photoUpload} from "./workplace/photo-upload.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
@@ -293,7 +293,10 @@ if (csrf) {
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");
-          if (this.el.isConnected) this.unmountAttachment = mountServicePhoto(this.el);
+          const frame = this.el.hasAttribute("data-portrait")
+            ? (file, opener) => chooseFrame(this.el, file, null, opener, 480)
+            : undefined;
+          if (this.el.isConnected) this.unmountAttachment = mountServicePhoto(this.el, frame);
         },
         destroyed() { this.unmountAttachment?.(); }
       },

@@ -85,12 +85,18 @@ try {
   }
   for (const path of mode === "pro" ? ["service", "staff"] : ["master"]) {
     await page.goto(url.split("?")[0]);
-    await stage.locator(".store-cover img").evaluate(img => img.decode());
+    await stage.locator(".store-gallery-open img").evaluate(img => img.decode());
+    assert.equal(await page.locator(".booking-photo-cover img").count(), 0);
     await button("Записаться · Pilates").waitFor();
     await layout();
-    assert(await stage.locator(".store-cover img, .store-card img").evaluateAll(images =>
+    assert(await stage.locator(".store-gallery-open img, .store-card img").evaluateAll(images =>
       images.length > 0 && images.every(img => img.draggable === false &&
         !img.dispatchEvent(new DragEvent("dragstart", {bubbles: true, cancelable: true})))));
+    await stage.locator(".store-identity-avatar img").evaluate(img => img.decode());
+    if (path === "service") await checkLocationGallery();
+    if (path === "master") {
+      assert.equal(await stage.locator(".store-gallery-arrow, .store-gallery-dots").count(), 0);
+    }
     const socials = stage.locator(".store-hero .store-socials a");
     assert.deepEqual(await socials.evaluateAll(links => links.map(a => a.getAttribute("aria-label"))),
       mode === "pro" ? ["Instagram", "VK", "Telegram"] : ["Instagram", "Telegram"]);
@@ -119,6 +125,11 @@ try {
       const mobile = await browser.newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
       try {
         await mobile.goto(url.split("?")[0]);
+        assert(await mobile.locator(".store-gallery-open").evaluate(photo => {
+          const box = photo.getBoundingClientRect();
+          const copy = photo.closest(".store-hero").querySelector(".store-copy").getBoundingClientRect();
+          return box.width === box.height && box.bottom < copy.top && box.width === copy.width;
+        }));
         const dial = mobile.locator(".store-hero").getByRole("link", {name: "Позвонить +7 999 000-01-23"});
         assert.equal(await dial.getAttribute("href"), "tel:+79990000123");
         await dial.evaluate(link => link.addEventListener("click", event => {
@@ -380,6 +391,47 @@ try {
   throw error;
 } finally { await browser.close(); }
 
+async function checkLocationGallery() {
+  const gallery = stage.getByRole("region", {name: "Фото локации", exact: true});
+  const first = gallery.getByRole("button", {name: "Открыть фото локации 1 / 2", exact: true});
+  const second = gallery.getByRole("button", {name: "Открыть фото локации 2 / 2", exact: true});
+  const firstPhoto = await first.locator("img").getAttribute("src");
+  assert.equal(await gallery.locator(".store-gallery-dots span").count(), 2);
+  assert(await first.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    const copy = button.closest(".store-hero").querySelector(".store-copy").getBoundingClientRect();
+    return box.width === 360 && box.height === 360 && box.right < copy.left;
+  }));
+  await gallery.getByRole("button", {name: "Фото локации · Вперёд"}).click();
+  assert.notEqual(await second.locator("img").getAttribute("src"), firstPhoto);
+  await second.press("ArrowLeft");
+  await first.press("Enter");
+  const viewer = stage.getByRole("dialog", {name: "Фото локации 1 / 2"});
+  await viewer.waitFor();
+  assert(await viewer.evaluate(dialog =>
+    dialog.clientWidth === document.documentElement.clientWidth && dialog.clientHeight === innerHeight));
+  await page.keyboard.press("ArrowRight");
+  await stage.getByRole("dialog", {name: "Фото локации 2 / 2"}).waitFor();
+  await page.keyboard.press("Escape");
+  await first.and(stage.locator(":focus-visible")).waitFor();
+
+  const mobile = await browser.newPage({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+  try {
+    await mobile.goto(url + "&lang=ru");
+    const open = mobile.getByRole("button", {name: "Открыть фото локации 1 / 2", exact: true});
+    const bounds = await open.boundingBox();
+    assert(bounds && bounds.width === bounds.height && bounds.width < 390);
+    const cdp = await mobile.context().newCDPSession(mobile);
+    const x = Math.round(bounds.x + bounds.width * .75);
+    const y = Math.round(bounds.y + bounds.height * .5);
+    await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]});
+    await cdp.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{x: x - 90, y}]});
+    await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+    await mobile.getByRole("button", {name: "Открыть фото локации 2 / 2", exact: true}).waitFor();
+    assert.equal(await mobile.locator("dialog[open]").count(), 0);
+  } finally { await mobile.close(); }
+}
+
 async function crowdedStore() {
   const img = "/work-assets/brand/ritmica-icon.svg";
   const landmark = "Аптека рядом со входом";
@@ -411,15 +463,10 @@ async function crowdedStore() {
     json.data.works = Array.from({length: 7}, (_, i) => ({id: i + 1, data: img}));
     await route.fulfill({response, json});
   });
-  await page.route(url + "&wide=1", async route => {
-    const response = await route.fetch();
-    await route.fulfill({response, body: (await response.text()).replace('<div class="booking-studio">',
-      '<div class="booking-studio"><picture class="booking-photo booking-photo-cover"><img src="' + img + '"></picture>')});
-  });
   let releaseMap;
   mapResponse = new Promise(resolve => { releaseMap = resolve; });
   await page.goto(url + "&wide=1");
-  await stage.locator(".store-cover img").waitFor();
+  await stage.locator(".store-gallery-open img").waitFor();
   const mapPreview = button("Карта расположения");
   const address = stage.getByRole("region", {name: "Адрес", exact: true});
   const openMap = address.getByRole("button", {name: "Открыть карту", exact: true});
@@ -469,9 +516,13 @@ async function crowdedStore() {
   };
   const collapsedTitle = await title.evaluate(titlePosition);
   await directions.getByText("Как пройти", {exact: true}).waitFor();
+  const routePhoto = address.locator(".store-route-photos img").first();
+  await routePhoto.waitFor({state: "hidden"});
   await directions.press("Enter");
   assert(await directions.evaluate(summary => summary.matches(":focus-visible")));
   await stage.getByText("Вход со двора").waitFor();
+  await routePhoto.waitFor();
+  await routePhoto.evaluate(img => img.decode());
   assert.equal(await title.evaluate(h => getComputedStyle(h.parentElement, "::after").content), "none");
   const expandedTitle = await title.evaluate(titlePosition);
   assert.deepEqual(expandedTitle.slice(1), collapsedTitle.slice(1));
@@ -482,6 +533,7 @@ async function crowdedStore() {
   }));
   await directions.press("Space");
   await stage.getByText("Вход со двора").waitFor({state: "hidden"});
+  await routePhoto.waitFor({state: "hidden"});
   await stage.getByText("Запись недоступна").waitFor();
   assert.deepEqual(await stage.locator("h3").allTextContents(), ["Secret-street", "Тренеры 4", "Занятия 19", "Примеры работ 7"]);
   await openMap.hover();
@@ -549,8 +601,8 @@ async function crowdedStore() {
         .and(stage.locator(":focus-visible")).waitFor();
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert(await stage.locator(".store-cover img").evaluate(cover =>
-      cover.offsetWidth === cover.closest(".store-hero").clientWidth && getComputedStyle(cover).objectFit === "cover"));
+    assert(await stage.locator(".store-gallery-open img").evaluate(photo =>
+      photo.offsetWidth === photo.offsetHeight && getComputedStyle(photo).objectFit === "cover"));
     assert(await stage.locator(".store-work img").evaluateAll(images => images.every(image =>
       image.offsetWidth > 0 && image.offsetWidth === image.offsetHeight && getComputedStyle(image).objectFit === "cover")));
     assert(await stage.locator(".store-heading [data-all]").evaluateAll(links =>
@@ -651,6 +703,16 @@ async function crowdedStore() {
   assert.equal(await mapPreview.count(), 0);
   await openMap.waitFor();
   locationDetails = {landmarks: null, directions: " ", map_preview_url: null};
+  await page.goto(url + "&wide=1");
+  await title.waitFor();
+  await directions.press("Enter");
+  await routePhoto.waitFor();
+  assert.equal(await address.locator("[data-contact-methods] .booking-muted").count(), 0);
+  await page.route(url + "&wide=1", async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll(' data-location-photo="directions"', "");
+    await route.fulfill({response, body});
+  }, {times: 1});
   await page.goto(url + "&wide=1");
   await title.waitFor();
   assert.equal(await directions.count(), 0);

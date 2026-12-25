@@ -84,9 +84,25 @@ defmodule Ritmica.Browser.PublicBookingTest do
         "data:image/png;base64," <>
           Base.encode64(File.read!("priv/static/brand/exports/png/ritmica-symbol-light-128.png"))
 
+      second_photo =
+        "data:image/png;base64," <>
+          Base.encode64(
+            File.read!("priv/static/brand/exports/png/ritmica-symbol-burgundy-128.png")
+          )
+
+      gallery =
+        if mode == :pro,
+          do: [
+            %{"data" => photo},
+            %{"data" => photo, "purpose" => "directions"},
+            %{"data" => second_photo}
+          ],
+          else: [%{"data" => photo}]
+
       {:ok, _} =
         Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
           logo_data: photo,
+          media: gallery,
           phone: if(mode == :pro, do: "+79991234567"),
           instagram_url: "https://www.instagram.com/studio/",
           telegram_url: "https://t.me/studio",
@@ -212,7 +228,7 @@ defmodule Ritmica.Browser.PublicBookingTest do
       assert {:ok, draft} = Publication.preview(s.owner.id, s.org.id, page.id)
       assert draft.revision == revision + 1
       assert Map.get(draft.content, "bilingual", false) == (mode == :pro)
-      assert get_in(draft.content, ["theme", "media", "cover", "id"])
+      refute get_in(draft.content, ["theme", "media", "cover", "id"])
 
       assert {:ok, %{current: current, versions: [published, prior, original]}} =
                Publication.versions(s.owner.id, s.org.id, page.id)

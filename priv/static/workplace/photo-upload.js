@@ -396,7 +396,7 @@ export const photoUpload = {
 };
 
 // Reuse the staff dialog, gestures, keyboard and orientation for sequential gallery edits.
-export function chooseFrame(el, blob, previous, opener) {
+export function chooseFrame(el, blob, previous, opener, previewSize) {
   return new Promise(resolve => {
     const dialog = el.querySelector("[data-photo-crop]");
     const controller = new AbortController();
@@ -413,8 +413,23 @@ export function chooseFrame(el, blob, previous, opener) {
     on(dialog, "cancel", e => { e.preventDefault(); editor.closeCrop(); });
     on(dialog, "close", () => editor.closeCrop());
     dialog.querySelectorAll("[data-crop-close]").forEach(b => on(b, "click", () => editor.closeCrop()));
-    on(dialog.querySelector("[data-crop-apply]"), "click", () => {
-      if (editor.frame) editor.closeCrop({...editor.frame});
+    const apply = dialog.querySelector("[data-crop-apply]");
+    on(apply, "click", async () => {
+      if (!editor.frame || apply.disabled) return;
+      if (!previewSize) {
+        editor.closeCrop({...editor.frame});
+        return;
+      }
+      apply.disabled = true;
+      try {
+        const canvas = await editor.selection.$toCanvas({width: previewSize, height: previewSize});
+        if (!controller.signal.aborted) editor.closeCrop(canvas.toDataURL("image/webp", 0.8));
+      } catch {
+        editor.closeCrop();
+        editor.error(el.dataset.invalid);
+      } finally {
+        apply.disabled = false;
+      }
     });
     editor.openCrop(blob, previous, opener);
   });

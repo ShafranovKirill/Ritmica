@@ -157,7 +157,9 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
           const {works} = await read(0, gallery);
           const index = works.findIndex(row => row.id === work.id);
           if (index < 0) return work.service ? unavailable() : render(current);
-          if (trigger.isConnected && !stage.querySelector("dialog[open]")) viewer(works, index, trigger, t, undefined, {locale, select: item => open("book", item)});
+          if (trigger.isConnected && !stage.querySelector("dialog[open]")) {
+            viewer(works, index, trigger, t, undefined, {booking: {locale, select: item => open("book", item)}});
+          }
         } catch (error) {
           if (controller.signal.aborted) return;
           if (error.error === "not_found") return unavailable();

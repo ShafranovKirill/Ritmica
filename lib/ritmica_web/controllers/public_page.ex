@@ -86,6 +86,11 @@ defmodule RitmicaWeb.PublicPage do
 
     media = assigns[:media] || "/booking-media/#{form.catalog.slug}/#{form.form_id}"
     theme = form.content["theme"]
+    branches = entries(form.catalog, :branch)
+
+    location_storefront =
+      compact && form.content["booking_page"] == true && match?([_], branches) &&
+        Ritmica.Publication.BookingOptions.kind(form.content) == "individual"
 
     assigns =
       Map.merge(assigns, %{
@@ -96,12 +101,13 @@ defmodule RitmicaWeb.PublicPage do
         preview: assigns[:preview],
         locale: locale(assigns[:locale], form.content),
         funnel_token: assigns[:funnel_token],
-        branches: entries(form.catalog, :branch),
+        branches: branches,
         background:
           if(theme["background_mode"] != "color",
             do: Ritmica.Publication.Appearance.settings(theme, "background")
           ),
-        cover: Ritmica.Publication.Appearance.settings(theme, "cover"),
+        cover:
+          unless(location_storefront, do: Ritmica.Publication.Appearance.settings(theme, "cover")),
         theme: theme
       })
 
@@ -434,13 +440,14 @@ defmodule RitmicaWeb.PublicPage do
           </li>
         </ul>
         <ul :if={@branches != []}>
-          <li :for={branch <- @branches}>
+          <li :for={branch <- @branches} id={"booking-about-location-#{branch.id}"}>
             {branch.name}
             <p :if={branch.address}>{branch.address}</p>
             <div :if={Map.get(branch, :description)}>{Phoenix.HTML.raw(RitmicaWeb.StaffDescription.html(branch.description))}</div>
             <p :for={field <- [:landmarks, :directions]} :if={Map.get(branch, field)}>{Map.get(branch, field)}</p>
             <a :if={map_link(branch)} class="booking-text-link" href={map_link(branch)} target="_blank" rel="noopener noreferrer">{copy(@locale, "На карте", "View on map")}</a>
             <img :for={photo <- Map.get(branch, :media) || []} src={photo["data"]} loading="lazy"
+              data-location-photo={if photo["purpose"] == "directions", do: "directions", else: "gallery"}
               class="booking-location-photo" alt={if photo["purpose"] == "directions", do: copy(@locale, "Как пройти", "Directions"), else: branch.name} />
           </li>
         </ul>

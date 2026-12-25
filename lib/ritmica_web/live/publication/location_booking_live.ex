@@ -16,37 +16,16 @@ defmodule RitmicaWeb.LocationBookingLive do
   @colors ~w(icon_color button_color gradient_color)
 
   @impl true
-  def mount(_, _, socket) do
-    {:ok,
-     allow_upload(socket, :cover,
-       accept: ~w(.png .jpg .jpeg .webp),
-       max_file_size: 10_000_000,
-       auto_upload: true,
-       progress: &progress/3
-     )}
-  end
-
-  @impl true
   def handle_params(params, _, socket), do: {:noreply, load(socket, params)}
 
   defp load(socket, params) do
     Publication.clear_preview()
 
     socket =
-      Enum.reduce(
-        socket.assigns.uploads.cover.entries,
-        socket,
-        &cancel_upload(&2, :cover, &1.ref)
-      )
-
-    socket =
       assign(socket,
         device: "phone",
         preview_open: false,
         editing_gradient: false,
-        pending: nil,
-        task: nil,
-        frame: nil,
         preview: nil,
         errors: %{}
       )
@@ -109,9 +88,7 @@ defmodule RitmicaWeb.LocationBookingLive do
       page: nil,
       values: nil,
       notice: gettext("Нет доступа к странице."),
-      pending: nil,
-      preview: nil,
-      task: nil
+      preview: nil
     )
   end
 
@@ -128,17 +105,10 @@ defmodule RitmicaWeb.LocationBookingLive do
       when event in ["change", "save"] and is_map(attrs) do
     forbidden = ~w(branch branch_id form form_id org organization_id)
 
-    if event == "save" and (a.task != nil or a.uploads.cover.entries != []) do
-      {:noreply,
-       socket
-       |> assign(notice: gettext("Дождитесь обработки фотографии."))
-       |> push_event("editor:invalid", %{id: "publication-settings"})}
+    if Enum.any?(forbidden, &(Map.has_key?(params, &1) or Map.has_key?(attrs, &1))) do
+      {:noreply, denied(socket)}
     else
-      if Enum.any?(forbidden, &(Map.has_key?(params, &1) or Map.has_key?(attrs, &1))) do
-        {:noreply, denied(socket)}
-      else
-        apply_settings(socket, a, event, attrs, params)
-      end
+      apply_settings(socket, a, event, attrs, params)
     end
   end
 
@@ -155,24 +125,6 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   def handle_event("device", %{"value" => device}, socket) when device in ~w(phone desktop),
     do: {:noreply, assign(socket, device: device)}
-
-  def handle_event(
-        "cover-frame",
-        %{"form" => key, "frame" => frame},
-        %{assigns: %{page: %{status: :editor}, branch: branch}} = socket
-      ) do
-    if key == to_string(branch.id),
-      do: {:noreply, assign(socket, frame: frame, task: nil)},
-      else: {:noreply, socket}
-  end
-
-  def handle_event("remove-media", _, %{assigns: %{page: %{status: :editor}}} = socket) do
-    {:noreply,
-     socket
-     |> assign(task: nil, pending: nil, frame: nil)
-     |> update(:values, &Map.put(&1, "cover", nil))
-     |> preview()}
-  end
 
   def handle_event(
         "page-colors",
@@ -199,41 +151,6 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   def handle_event(_, _, socket), do: {:noreply, socket}
 
-  defp progress(:cover, %{done?: true} = entry, %{assigns: %{page: %{status: :editor}}} = socket) do
-    frame = socket.assigns.frame
-    ref = make_ref()
-    bytes = consume_uploaded_entry(socket, entry, fn %{path: path} -> {:ok, File.read!(path)} end)
-
-    {:noreply,
-     socket
-     |> assign(frame: nil, task: ref, notice: nil)
-     |> start_async(ref, fn -> Publication.prepare_cover(bytes, frame) end)}
-  end
-
-  defp progress(_, _, socket), do: {:noreply, socket}
-
-  @impl true
-  def handle_async(ref, result, %{assigns: %{task: ref, page: %{status: :editor}}} = socket) do
-    socket = assign(socket, task: nil)
-
-    case result do
-      {:ok, {:ok, asset}} ->
-        {:noreply,
-         socket
-         |> assign(pending: asset)
-         |> update(:values, &Map.put(&1, "cover", asset.id))
-         |> preview()}
-
-      {:ok, {:error, reason}} ->
-        {:noreply, assign(socket, notice: BookingAppearance.error(reason))}
-
-      _ ->
-        {:noreply, assign(socket, notice: BookingAppearance.error(:failed))}
-    end
-  end
-
-  def handle_async(_, _, socket), do: {:noreply, socket}
-
   defp preview(%{assigns: %{page: %{status: :editor} = page} = a} = socket) do
     case Publication.configure_location(page.draft, a.values) do
       {:ok, content} ->
@@ -243,7 +160,7 @@ defmodule RitmicaWeb.LocationBookingLive do
               Publication.put_preview(
                 {a.actor, a.org.id, :location},
                 {a.branch.id, page.form, page.revision, Map.put(content, "booking_page", true),
-                 a.pending}
+                 nil}
               )
 
         assign(socket, preview: token, errors: %{})
@@ -285,15 +202,13 @@ defmodule RitmicaWeb.LocationBookingLive do
              a.org.id,
              a.branch.id,
              a.page.stamp,
-             values,
-             a.pending
+             values
            ) do
         {:ok, page} ->
           {:noreply,
            socket
            |> assign(
              page: page,
-             pending: nil,
              values: page.values,
              editing_gradient: false,
              notice: gettext("Настройки сохранены.")
@@ -374,7 +289,7 @@ defmodule RitmicaWeb.LocationBookingLive do
                 class="work-button work-outline"
                 aria-haspopup="dialog"
                 phx-click="open-preview"
-                disabled={!@preview || !!@task}
+                disabled={!@preview}
               >
                 {gettext("Предпросмотр")}
               </SaladUI.Button.button>
@@ -382,7 +297,7 @@ defmodule RitmicaWeb.LocationBookingLive do
                 type="submit"
                 form="publication-settings"
                 class="work-button work-primary"
-                disabled={!!@task || (!@page.new && @values == @page.values)}
+                disabled={!@page.new && @values == @page.values}
               >
                 {gettext("Сохранить")}
               </SaladUI.Button.button>
@@ -395,9 +310,8 @@ defmodule RitmicaWeb.LocationBookingLive do
             <p :if={@notice} role="status">{@notice}</p>
             <.access_card :if={@page} org={@org} page={@page} values={@values} branch={@branch} />
             <div :if={@page && @page.status == :editor} class="booking-design">
-              <.cover_card org={@org} branch={@branch} values={@values} preview={@preview} uploads={@uploads} task={@task} />
               <form
-                data-server-dirty={to_string(@values != @page.values || !!@task)}
+                data-server-dirty={to_string(@values != @page.values)}
                 id="publication-settings"
                 data-admin-editor
                 data-editor-key={"location-#{@org.id}-#{@branch.id}"}
@@ -405,6 +319,12 @@ defmodule RitmicaWeb.LocationBookingLive do
                 phx-submit="save"
                 class="admin-stack"
               >
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h2>{gettext("Фотографии на странице")}</h2>
+                  <a class="work-inline-link" href={StudioNavigation.path(@org.id, "branches", @branch.id, %{"via" => "booking"}) <> "#branch-photos-#{@branch.id}"}>
+                    {gettext("Описание и фото локации")}
+                  </a>
+                </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h2>{gettext("Адрес для клиентов")}</h2>
                   <label class="service-toggle">
@@ -534,64 +454,6 @@ defmodule RitmicaWeb.LocationBookingLive do
       page.draft["locale"] == "en" -> "English"
       true -> "Русский"
     end
-  end
-
-  defp cover_card(assigns) do
-    ~H"""
-    <% media = @preview && @values["cover"] && "/panel/companies/#{@org.id}/booking-media/location-#{@preview}/#{@values["cover"]}" %>
-    <SaladUI.Card.card class="work-card admin-card admin-stack booking-cover">
-      <h2>{gettext("Фоновое изображение")}</h2>
-      <div id={"page-cover-#{@branch.id}"} phx-hook="PageCover" data-form={@branch.id} class="admin-stack">
-        <RitmicaWeb.PhotoUpload.crop_dialog id="page-cover" cover />
-        <img :if={media} alt={gettext("Обложка страницы записи")} src={media <> "/480"}
-          srcset={media <> "/480 480w, " <> media <> "/960 960w"} sizes="(max-width: 760px) 90vw, 36rem"
-          width="400" height="237" />
-        <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")} · {gettext("JPG, PNG или WebP до 10 МБ")}</p>
-        <form phx-change="upload-media" id="page-cover-upload">
-          <.live_file_input upload={@uploads.cover} hidden />
-          <p :for={problem <- upload_errors(@uploads.cover)} role="alert">
-            {BookingAppearance.error(problem)}
-          </p>
-        </form>
-        <p data-gallery-error role="alert"></p>
-        <RitmicaWeb.Loading.skeleton
-          :if={@task}
-          type={:cards}
-          visible_label
-          label={gettext("Обработка фотографии…")}
-        />
-        <div class="admin-actions">
-          <SaladUI.Button.button
-            type="button"
-            variant="outline" class="work-button work-outline"
-            data-cover-new
-            disabled={!!@task}
-          >
-            {if @values["cover"], do: gettext("Заменить"), else: gettext("Загрузить обложку")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button
-            :if={@values["cover"]}
-            type="button"
-            variant="outline" class="work-button work-outline"
-            data-cover-original={media && media <> "/original"}
-            disabled={!media || !!@task}
-          >
-            {gettext("Изменить кадр")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button
-            :if={@values["cover"]}
-            type="button"
-            variant="outline" class="work-button work-outline"
-            phx-click="remove-media"
-            phx-value-kind="cover"
-            disabled={!!@task}
-          >
-            {gettext("Убрать")}
-          </SaladUI.Button.button>
-        </div>
-      </div>
-    </SaladUI.Card.card>
-    """
   end
 
   defp colors(assigns) do
