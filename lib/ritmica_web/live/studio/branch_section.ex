@@ -19,6 +19,47 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   attr(:mode, :atom, required: true)
   def section(assigns), do: branch_section(assigns)
 
+  defp contact_settings_path(%{org: org, branch: %{id: branch}}) do
+    alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
+
+    cond do
+      org.mode == :pro and StudioNavigation.allowed_section?(org, "branches", :network_branches) ->
+        NetworkWorkspace.path(org.id, :branches, branch, %{"edit_branch" => branch})
+
+      StudioNavigation.allowed_section?(org, "branches", :settings) ->
+        StudioNavigation.path(org.id, "branches", branch)
+
+      true ->
+        nil
+    end
+  end
+
+  defp contact_settings_path(_), do: nil
+
+  defp branch_address_inputs(assigns) do
+    ~H"""
+    <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{@field_key}"} name="address" map_enabled={true}
+      point={@values["map_point"] || (@branch && @branch.map_point) || %{}}
+      saved_preview_point={if @branch && @branch.has_map_preview, do: @branch.map_point}
+      value={value(@values, @branch, "address")} error={@errors["address"]}
+      token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
+    <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{@field_key}"}
+      value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
+    <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{@field_key}"} values={@values}
+      errors={@errors} record={@branch} field="address" label={gettext("Адрес")} max={255} />
+    """
+  end
+
+  defp invalid_interval?(hours) do
+    Enum.any?(hours, fn
+      {_, %{"enabled" => enabled} = row} when enabled in ["true", true] ->
+        not LocationDetails.valid_interval?(row["from"], row["to"])
+
+      _ ->
+        false
+    end)
+  end
+
   defp profile_container(%{mode: :settings} = assigns) do
     ~H"""
     {render_slot(@inner_block)}
@@ -27,7 +68,7 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
 
   defp profile_container(assigns) do
     ~H"""
-    <RitmicaWeb.AdminFields.create_dialog id={@id} size={@size} title={@title} initial_focus={@initial_focus} trigger={@trigger} close_path={@close_path}>
+    <RitmicaWeb.AdminFields.create_dialog id={@id} size={@size} title={@title} initial_focus={@initial_focus} trigger={@trigger} close_path={@close_path} modal_class="studio-location-editor">
       {render_slot(@inner_block)}
     </RitmicaWeb.AdminFields.create_dialog>
     """

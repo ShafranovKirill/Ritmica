@@ -8,7 +8,12 @@ defmodule RitmicaWeb.PermanentAddressCard do
   end
 
   def update(assigns, socket) do
-    {:ok, socket |> assign(assigns) |> assign_new(:notice, fn -> nil end) |> refresh()}
+    {:ok,
+     socket
+     |> assign(assigns)
+     |> assign_new(:notice, fn -> nil end)
+     |> assign_new(:company_profile, fn -> false end)
+     |> refresh()}
   end
 
   @impl true
@@ -70,9 +75,12 @@ defmodule RitmicaWeb.PermanentAddressCard do
   @impl true
   def render(assigns) do
     ~H"""
-    <section id={@id} class="admin-stack">
+    <section id={@id} class={["admin-stack", @company_profile && @summary && "work-card admin-card studio-company-address"]} hidden={@company_profile && !@summary}>
       <div :if={@summary} class="admin-stack">
         <h2>{gettext("Постоянный поддомен")}</h2>
+        <p :if={@company_profile} class="work-hint">
+          {gettext("Это основа публичных ссылок компании. Проверка подтверждает подключение поддомена. Доступность записи для клиентов зависит от настроек локации.")}
+        </p>
         <div data-copy-group class="admin-stack">
           <SaladUI.Input.input id={@id <> "-host"} aria-label={gettext("Постоянный поддомен")}
             readonly value={@summary.address.host} />

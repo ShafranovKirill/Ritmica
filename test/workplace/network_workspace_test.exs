@@ -6,8 +6,10 @@ defmodule Ritmica.NetworkWorkspaceTest do
   import Ritmica.TestFixtures
   import Ritmica.WorkplaceFixtures, only: [capture_workplace_mail: 0, staff_conn: 2]
 
-  alias Ritmica.{Identity, Organizations}
+  alias Ritmica.{Identity, Organizations, Workplace}
+  alias Ritmica.Organizations.OwnerSetup
   alias RitmicaWeb.{FinanceNavigation, JournalPaths, NetworkWorkspace, StudioNavigation}
+  alias RitmicaWeb.StudioLive.BranchSection
 
   @endpoint RitmicaWeb.Endpoint
   setup do: capture_workplace_mail()
@@ -82,6 +84,189 @@ defmodule Ritmica.NetworkWorkspaceTest do
       refute File.read!(path) =~ native_dropdown,
              "Use RitmicaWeb.SelectField for dropdowns in #{path}"
     end
+  end
+
+  test "the company profile links to the selected location for users with the right to edit it" do
+    s = provisioned_business("company-profile-scope")
+    other = add_branch(s, String.duplicate("Длинное название ", 7))
+    path = NetworkWorkspace.path(s.org.id, "settings/profile", other.id)
+    owner_conn = staff_conn(s.owner, "company-profile-owner@example.test")
+    {:ok, owner, _} = live(owner_conn, path)
+
+    assert has_element?(owner, "#company-name-scope", "Клиенты увидят его в онлайн-записи")
+
+    assert has_element?(
+             owner,
+             ~s(#editor-organization-new input[name=name][aria-describedby="company-name-scope"])
+           )
+
+    assert has_element?(owner, "#owner-permanent-address-#{s.org.id} input[readonly]")
+    assert has_element?(owner, "#company-contact-settings", other.name)
+
+    assert {:ok, location, _} =
+             owner
+             |> element("#company-contact-settings")
+             |> render_click()
+             |> follow_redirect(owner_conn)
+
+    assert has_element?(location, "#editor-branch-#{other.id} input[name=phone]")
+    refute has_element?(location, "#owner-permanent-address-#{s.org.id}")
+
+    admin = account("Company profile admin")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    admin_conn = staff_conn(admin, "company-profile-admin@example.test")
+    allowed_path = NetworkWorkspace.path(s.org.id, "settings/profile", s.branch.id)
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"edit_organization" => true},
+               :any
+             )
+
+    {:ok, restricted, _} = live(admin_conn, allowed_path)
+    assert has_element?(restricted, "#editor-organization-new input[name=name]")
+    refute has_element?(restricted, "#company-contact-settings")
+    refute has_element?(restricted, "#owner-permanent-address-#{s.org.id}")
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"edit_organization" => true, "edit_branch" => true},
+               :any
+             )
+
+    {:ok, scoped, _} = live(admin_conn, allowed_path)
+    scoped_settings = StudioNavigation.path(s.org.id, "branches", s.branch.id)
+    assert has_element?(scoped, ~s(#company-contact-settings[href="#{scoped_settings}"]))
+    refute has_element?(scoped, "#company-contact-settings", other.name)
+  end
+
+  test "the location list shows editable locations and links to the journal only within the working assignment" do
+    s = provisioned_business("branch-directory-scope")
+    other = add_branch(s)
+
+    assert {:ok, _} =
+             Organizations.update_branch(s.owner.id, s.org.id, other.id, %{address: "Садовая 42"})
+
+    admin = account("Location settings admin")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               s.org.id,
+               :admin,
+               %{"manage_branches" => true, "journal" => true},
+               :any
+             )
+
+    conn = staff_conn(admin, "branch-directory-admin@example.test")
+    {:ok, directory, _} = live(conn, NetworkWorkspace.path(s.org.id, :branches, s.branch.id))
+    working_row = "#branch-directory-row-#{s.branch.id}"
+    other_row = "#branch-directory-row-#{other.id}"
+    working_journal = JournalPaths.journal_path(s.org.id, s.branch.id, %{})
+
+    assert has_element?(directory, working_row, "Текущая локация")
+    assert has_element?(directory, ~s(#{working_row} a[href="#{working_journal}"]), "В журнал")
+    assert has_element?(directory, other_row, "Садовая 42")
+    assert has_element?(directory, other_row, other.time_zone)
+    refute has_element?(directory, "#{other_row} a", "В журнал")
+    assert has_element?(directory, "#{other_row} #spaces-trigger-#{other.id}", "1 пространство")
+
+    directory |> element("#spaces-trigger-#{other.id}") |> render_click()
+    assert has_element?(directory, "#detail-branch-#{other.id} #editor-spaces-#{other.id}")
+    refute has_element?(directory, "#editor-spaces-#{s.branch.id}")
+  end
+
+  test "the empty location list offers one entry to the location form" do
+    email = "empty-location-list@example.test"
+    password = "Example-setup-12345"
+    setup = %{"mode" => "pro", "email" => email, "name" => "Новая студия"}
+
+    assert {:ok, org_id} =
+             OwnerSetup.provision(operator().id, "empty-location-list", setup, password)
+
+    owner = Repo.get!(OwnerSetup, org_id).setup_owner_id
+    assert {:ok, %{setup_revision: revision}} = OwnerSetup.get(owner, org_id)
+
+    profile = %{
+      "name" => "Новая студия",
+      "owner_kind" => "legal_entity",
+      "tax_id" => "1234567890"
+    }
+
+    assert {:ok, %{setup_step: :complete}} = OwnerSetup.finish(owner, org_id, revision, profile)
+
+    assert {:ok, token} = Workplace.password_login(email, password, "staff")
+    conn = Plug.Test.init_test_session(build_conn(), %{"workplace_staff" => token})
+    {:ok, directory, html} = live(conn, NetworkWorkspace.path(org_id, :branches, nil))
+
+    assert has_element?(directory, "main .work-empty", "Нет доступных локаций.")
+    refute has_element?(directory, ".studio-branch-list > li")
+
+    assert html
+           |> LazyHTML.from_fragment()
+           |> LazyHTML.query(".admin-page-heading > .admin-actions a[aria-haspopup=dialog]")
+           |> LazyHTML.attribute("id") == ["add_branch-trigger"]
+
+    directory |> element("#add_branch-trigger") |> render_click()
+    assert has_element?(directory, "#branch-create-dialog #editor-branch-new")
+  end
+
+  test "a large location list preserves long names and renders each location link once" do
+    branches =
+      for id <- 1..80 do
+        %{
+          id: id,
+          name: String.duplicate("ОченьДлинноеНазвание", 7) <> " #{id}",
+          address: "Садовая 42",
+          time_zone: "Europe/Moscow",
+          active_space_count: 1
+        }
+      end
+
+    org_id = 1
+    current = hd(branches)
+
+    data = %{
+      org: %{id: org_id, role: :owner, mode: :pro},
+      section: "branches",
+      action: :network_branches,
+      branch: current,
+      branches: branches,
+      working_branches: branches
+    }
+
+    html =
+      render_component(&BranchSection.section/1,
+        data: data,
+        context: %{},
+        params: %{},
+        mode: :network_branches
+      )
+      |> LazyHTML.from_fragment()
+
+    assert html |> LazyHTML.query(".studio-branch-list > li") |> LazyHTML.attribute("id") ==
+             Enum.map(branches, &"branch-directory-row-#{&1.id}")
+
+    names = LazyHTML.query(html, ".studio-branch-summary .table-entity-link")
+    assert Enum.map(names, &LazyHTML.text/1) == Enum.map(branches, & &1.name)
+
+    assert LazyHTML.attribute(names, "href") ==
+             Enum.map(branches, fn branch ->
+               NetworkWorkspace.path(org_id, :branches, current.id, %{"branch_info" => branch.id})
+             end)
+
+    assert html |> LazyHTML.query("a[id^=spaces-trigger-]") |> LazyHTML.attribute("href") ==
+             Enum.map(branches, fn branch ->
+               NetworkWorkspace.path(org_id, :branches, current.id, %{"edit_branch" => branch.id}) <>
+                 "&panel=spaces"
+             end)
   end
 
   test "workspace targets preserve the source while the network report is scoped independently" do
@@ -258,7 +443,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(
              picker,
              "main a[href='#{JournalPaths.journal_path(b_id, created.id, %{})}']",
-             "Перейти"
+             "В журнал"
            )
 
     refute has_element?(picker, "#branch-create-dialog")

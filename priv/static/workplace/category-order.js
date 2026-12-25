@@ -20,7 +20,17 @@ const spaces = sortableOrder({
 export const spaceOrder = {
   ...spaces,
   mounted() {
-    this.handleEvent("spaces:focus", ({id}) => requestAnimationFrame(() => document.getElementById(id)?.focus()));
+    this.handleEvent("spaces:focus", ({id, sync}) => requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      const section = this.el.closest(".space-settings");
+      if (!section) return;
+      if (sync) {
+        const field = this.el.closest("form")?.querySelector('input[name="space_order[]"], input[name=creation_key]');
+        field?.dispatchEvent(new Event("input", {bubbles: true}));
+      }
+      const visibleTarget = section.contains(target) && target.getClientRects().length;
+      (visibleTarget ? target : section.querySelector("#add-space"))?.focus();
+    }));
     this.handleEvent("spaces:invalid", () => requestAnimationFrame(() =>
       this.el.closest("form")?.querySelector('[aria-invalid="true"]')?.focus()));
     spaces.mounted.call(this);

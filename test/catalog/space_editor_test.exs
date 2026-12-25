@@ -118,6 +118,64 @@ defmodule Ritmica.SpaceEditorTest do
     assert keys(view) == []
   end
 
+  test "canceling a space draft keeps the unsaved location fields and selected day" do
+    s = provisioned_business("cancel-space-draft")
+    conn = staff_conn(s.owner, "cancel-space-draft@example.test")
+    path = "/panel/companies/#{s.org.id}/network/locations?branch=#{s.branch.id}&via=setup"
+    {:ok, view, _} = live(conn, path)
+    render_click(element(view, "#add_branch-trigger"))
+    form_id = "#editor-branch-new"
+
+    params = %{
+      "name" => "Танцевальная студия",
+      "opening_hours" => %{"3" => %{"enabled" => "false"}}
+    }
+
+    render_change(form(view, form_id, params))
+    render_click(element(view, "#add-space"))
+    [key] = keys(view)
+
+    render_click(element(view, "#fields-#{key} [phx-click=cancel-edit]"))
+    assert_push_event(view, "spaces:focus", %{id: "add-space", sync: true})
+    assert keys(view) == []
+    assert has_element?(view, "#{form_id} input[name=name][value='Танцевальная студия']")
+    assert has_element?(view, "#branch-hours-rows-new-3-from")
+    assert has_element?(view, "#branch-hours-rows-new-3-enabled:not([checked])")
+    assert has_element?(view, "#branch-hours-rows-new-4-enabled[checked]")
+    assert {:ok, [_]} = Organizations.list_branches(s.owner.id, s.org.id)
+  end
+
+  test "canceling changes to an existing space leaves other space drafts intact" do
+    s = provisioned_business("cancel-existing-space")
+    conn = staff_conn(s.owner, "cancel-existing-space@example.test")
+    path = "/panel/companies/#{s.org.id}/settings/spaces?branch=#{s.branch.id}"
+    {:ok, view, _} = live(conn, path)
+    [saved] = keys(view)
+    render_click(element(view, "#add-space"))
+    [^saved, draft] = keys(view)
+
+    render_change(
+      form(view, "#editor-spaces-#{s.branch.id}", %{"space" => %{draft => %{"name" => "Йога"}}})
+    )
+
+    render_click(element(view, "#row-#{saved}"))
+
+    render_change(
+      form(view, "#editor-spaces-#{s.branch.id}", %{
+        "space" => %{saved => %{"name" => "Новый зал"}}
+      })
+    )
+
+    render_click(element(view, "#fields-#{saved} [phx-click=cancel-edit]"))
+    row_id = "row-#{saved}"
+    assert_push_event(view, "spaces:focus", %{id: ^row_id, sync: true})
+    assert has_element?(view, "#row-#{saved}", "Основной зал")
+    assert has_element?(view, "#row-#{draft}", "Йога")
+
+    assert {:ok, [%{name: "Основной зал"}]} =
+             Spaces.list_spaces(s.owner.id, s.org.id, s.branch.id)
+  end
+
   defp keys(view) do
     Regex.scan(~r/data-space="([^"]+)"/, render(view), capture: :all_but_first) |> List.flatten()
   end

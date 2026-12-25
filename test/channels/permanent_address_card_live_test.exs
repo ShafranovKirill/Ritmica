@@ -149,7 +149,7 @@ defmodule Ritmica.PermanentAddressCardLiveTest do
 
   defp open_owner(s) do
     conn = staff_conn(s.owner, "address-owner@example.test")
-    path = "/panel/companies/#{s.org.id}/network/locations"
+    path = "/panel/companies/#{s.org.id}/network/settings/profile"
     {:ok, view, _} = live(conn, path)
     {view, conn, path}
   end

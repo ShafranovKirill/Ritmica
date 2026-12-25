@@ -1,9 +1,13 @@
-<section id={@id} class="work-card branch-settings-card admin-stack space-settings" tabindex="-1">
+<section id={@id} class={["work-card branch-settings-card admin-stack space-settings", @cabinet && "cabinet-space-settings"]}
+  tabindex="-1" data-location-editor={@cabinet}>
   <input :if={!@branch} type="hidden" name="creation_key" value={@creation_key} />
   <header class="space-header">
     <h3>{gettext("Пространства")}</h3>
     <SaladUI.Button.button id="add-space" type="button" class="work-button work-outline" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</SaladUI.Button.button>
   </header>
+  <p :if={@cabinet && @branch} class="work-hint">
+    {gettext("Выберите пространство, чтобы изменить его параметры. Кнопка «Сохранить» применит изменения только к этой локации.")}
+  </p>
   <p :if={Enum.all?(@rows, &(&1["archived"] == "true"))} class="work-hint">
     {gettext("Занятия проходят в локации без выбора пространства.")}
   </p>
@@ -25,7 +29,7 @@
           </span>
         </SaladUI.Button.button>
         <div :if={row["archived"] == "false"}>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</SaladUI.Button.button>
+          <SaladUI.Button.button id={"space-menu-#{key}"} type="button" variant="outline" class="work-button work-outline team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</SaladUI.Button.button>
           <SaladUI.Menu.menu id={"actions-#{key}"} class="team-action-popover space-actions" popover="auto" phx-hook="TeamActionMenu">
             <SaladUI.Button.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" class="work-button work-outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</SaladUI.Button.button>
           </SaladUI.Menu.menu>
@@ -34,33 +38,49 @@
       </div>
       <div class="admin-stack space-fields" hidden={@open != key} id={"fields-#{key}"}>
         <RitmicaWeb.WorkplaceControls.field_error :if={errors["archived"]}>{errors["archived"]}</RitmicaWeb.WorkplaceControls.field_error>
-    <RitmicaWeb.SpaceField.conflicts dates={errors["conflict_dates"]} />
-        <.field id={"name-#{key}"} name={prefix <> "[name]"} value={row["name"]} required maxlength="160" label={gettext("Название пространства")} error={errors["name"] || errors["id"]} />
-        <RitmicaWeb.AdminFields.schedule_palette id={"color-#{key}"} name={prefix <> "[color]"} label={gettext("Цвет в расписании")} sample={row["name"]} value={row["color"]} error={errors["color"]}/>
-        <div class="branch-contact-grid">
-          <.field type="select" id={"mode-#{key}"} name={prefix <> "[mode]"} value={row["mode"]} options={[{gettext("Целиком"),"exclusive"},{gettext("Совместно"),"shared"}]} label={gettext("Использование")} error={errors["mode"]}/>
-          <.field type="number" id={"capacity-#{key}"} name={prefix <> "[capacity]"} min="1" step="1" required={row["mode"] == "shared"} value={row["capacity"]} error={errors["capacity"] && gettext("Укажите целое число мест от 1.")} label={gettext("Вместимость, мест")}/>
-        </div>
-        <p class="work-hint">{if row["mode"] == "shared", do: gettext("Несколько занятий могут идти одновременно, пока хватает мест. Группа на 4 места и две персональные тренировки займут 6 мест."), else: gettext("В одно время здесь проходит только одно занятие.")}</p>
-        <.field type="select" id={"services-#{key}"} name={prefix <> "[service_mode]"} label={gettext("Услуги")} options={if @data[:space_services] in [nil,[]], do: [{gettext("Все услуги локации"),"all"}], else: [{gettext("Все услуги локации"),"all"},{gettext("Только выбранные"),"selected"}]} value={row["service_mode"]} error={errors["service_ids"] || errors["service_mode"]}/>
-        <RitmicaWeb.ServicePicker.multiple :if={@data[:space_services] not in [nil,[]]} key={key} prefix={prefix} row={row} target={@myself} items={@data.space_services} categories={@data.space_categories}/>
-        <.field type="select" id={"hours-mode-#{key}"} name={prefix <> "[hours_mode]"} label={gettext("Время работы")} options={[{gettext("По графику локации"),"branch"},{gettext("Свой график"),"custom"}]} value={row["hours_mode"]} error={errors["weekly_hours"] && gettext("Укажите часы в пределах графика локации.")}/>
-        <RitmicaWeb.WeeklyHours.rows :if={row["hours_mode"] == "custom"} id={"week-#{key}"} name={prefix <> "[weekly_hours]"} values={row["weekly_hours"] || @hours} error={errors["weekly_hours"]}/>
-        <div :for={{c,i} <- Enum.with_index(row["closures"])} class="admin-stack">
-          <strong>{gettext("Временное закрытие")}</strong>
+        <RitmicaWeb.SpaceField.conflicts dates={errors["conflict_dates"]} />
+        <div class="admin-stack space-field-group" role={@cabinet && "group"} aria-label={@cabinet && gettext("Параметры")}>
+          <h4 :if={@cabinet}>{gettext("Параметры")}</h4>
+          <.field id={"name-#{key}"} name={prefix <> "[name]"} value={row["name"]} required maxlength="160" label={gettext("Название пространства")} error={errors["name"] || errors["id"]} />
+          <RitmicaWeb.AdminFields.schedule_palette id={"color-#{key}"} name={prefix <> "[color]"} label={gettext("Цвет в расписании")} sample={row["name"]} value={row["color"]} error={errors["color"]}/>
           <div class="branch-contact-grid">
-            <.field id={"closure-#{key}-#{i}"} type="datetime-local" name={prefix <> "[closures][#{i}][starts_at]"} value={c["starts_at"]} label={gettext("Начало")} required error={errors["closures"] && gettext("Проверьте начало и окончание закрытия.")}/>
-            <.field type="datetime-local" name={prefix <> "[closures][#{i}][ends_at]"} value={c["ends_at"]} label={gettext("Окончание")} required/>
+            <.field type="select" id={"mode-#{key}"} name={prefix <> "[mode]"} value={row["mode"]} options={[{gettext("Целиком"),"exclusive"},{gettext("Совместно"),"shared"}]} label={gettext("Использование")} error={errors["mode"]}/>
+            <.field type="number" id={"capacity-#{key}"} name={prefix <> "[capacity]"} min="1" step="1" required={row["mode"] == "shared"} value={row["capacity"]} error={errors["capacity"] && gettext("Укажите целое число мест от 1.")} label={gettext("Вместимость, мест")}/>
           </div>
-          <.field name={prefix <> "[closures][#{i}][reason]"} value={c["reason"]} label={gettext("Причина")}/>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</SaladUI.Button.button>
+          <p class="work-hint">{if row["mode"] == "shared", do: gettext("Несколько занятий могут идти одновременно, пока хватает мест. Группа на 4 места и две персональные тренировки займут 6 мест."), else: gettext("В одно время здесь проходит только одно занятие.")}</p>
+        </div>
+        <div class="admin-stack space-field-group" role={@cabinet && "group"} aria-label={@cabinet && gettext("Назначения")}>
+          <h4 :if={@cabinet}>{gettext("Назначения")}</h4>
+          <.field type="select" id={"services-#{key}"} name={prefix <> "[service_mode]"} label={gettext("Услуги")} options={if @data[:space_services] in [nil,[]], do: [{gettext("Все услуги локации"),"all"}], else: [{gettext("Все услуги локации"),"all"},{gettext("Только выбранные"),"selected"}]} value={row["service_mode"]} error={errors["service_ids"] || errors["service_mode"]}/>
+          <RitmicaWeb.ServicePicker.multiple :if={@data[:space_services] not in [nil,[]]} key={key} prefix={prefix} row={row} target={@myself} items={@data.space_services} categories={@data.space_categories}/>
+        </div>
+        <div class="admin-stack space-field-group" role={@cabinet && "group"} aria-label={@cabinet && gettext("Часы и исключения")}>
+          <h4 :if={@cabinet}>{gettext("Часы и исключения")}</h4>
+          <.field type="select" id={"hours-mode-#{key}"} name={prefix <> "[hours_mode]"} label={gettext("Время работы")} options={[{gettext("По графику локации"),"branch"},{gettext("Свой график"),"custom"}]} value={row["hours_mode"]} error={errors["weekly_hours"] && gettext("Укажите часы в пределах графика локации.")}/>
+          <RitmicaWeb.WeeklyHours.rows :if={row["hours_mode"] == "custom"} id={"week-#{key}"} name={prefix <> "[weekly_hours]"} values={row["weekly_hours"] || @hours} error={errors["weekly_hours"]} grouped={@cabinet}/>
+          <div :for={{c,i} <- Enum.with_index(row["closures"])} class="admin-stack space-closure">
+            <strong>{gettext("Временное закрытие")}</strong>
+            <div class="branch-contact-grid">
+              <.field id={"closure-#{key}-#{i}"} type="datetime-local" name={prefix <> "[closures][#{i}][starts_at]"} value={c["starts_at"]} label={gettext("Начало")} required error={errors["closures"] && gettext("Проверьте начало и окончание закрытия.")}/>
+              <.field id={"closure-end-#{key}-#{i}"} type="datetime-local" name={prefix <> "[closures][#{i}][ends_at]"} value={c["ends_at"]} label={gettext("Окончание")} required/>
+            </div>
+            <.field id={"closure-reason-#{key}-#{i}"} name={prefix <> "[closures][#{i}][reason]"} value={c["reason"]} label={gettext("Причина")}/>
+            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</SaladUI.Button.button>
+          </div>
+          <SaladUI.Button.button :if={@cabinet} type="button" variant="outline" class="work-button work-outline space-close-action"
+            phx-click="close" phx-value-key={key} phx-value-origin="editor" phx-target={@myself}>{gettext("Добавить временное закрытие")}</SaladUI.Button.button>
         </div>
         <RitmicaWeb.Disclosure.section id={"media-#{key}"} open={!!(errors["description"] || errors["photos"])}>
           <:title>{gettext("Описание и фото")}</:title>
-          <RitmicaWeb.RichDescription.editor id={"description-#{key}"} name={prefix <> "[description]"} value={row["description"]} label={gettext("Описание для сотрудников")} hint={gettext("Например, где взять ключ или как подготовить зал")} error={errors["description"]}/>
-          <RitmicaWeb.PhotoGallery.gallery id={"gallery-#{key}"} name={prefix <> "[photos]"} photos={row["photos"] || []} copy_from={row["copy_from"]} error={errors["photos"]}/>
+          <RitmicaWeb.RichDescription.editor id={"description-#{media_key(@media_versions, key)}"} name={prefix <> "[description]"} value={row["description"]} label={gettext("Описание для сотрудников")} hint={gettext("Например, где взять ключ или как подготовить зал")} error={errors["description"]}/>
+          <RitmicaWeb.PhotoGallery.gallery id={gallery_id(@media_versions, key)} name={prefix <> "[photos]"} photos={row["photos"] || []} copy_from={row["copy_from"]} error={errors["photos"]}/>
         </RitmicaWeb.Disclosure.section>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="toggle" phx-value-key={key} phx-target={@myself}>{gettext("Свернуть")}</SaladUI.Button.button>
+        <div class="space-field-actions">
+          <SaladUI.Button.button :if={@cabinet} type="button" variant="outline" class="work-button work-outline" phx-click="cancel-edit" phx-value-key={key} phx-target={@myself}>
+            {gettext("Отменить правки пространства")}
+          </SaladUI.Button.button>
+          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="toggle" phx-value-key={key} phx-target={@myself}>{gettext("Свернуть")}</SaladUI.Button.button>
+        </div>
       </div>
     </article>
   </div>

@@ -95,6 +95,70 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
   end
 
+  test "location errors and space cancellation keep context in Chrome" do
+    import Ritmica.SchedulingFixtures
+    alias Ritmica.{Bookings, Organizations}
+    alias Ritmica.Organizations.OwnerSetup
+    alias RitmicaWeb.{NetworkWorkspace, StudioNavigation}
+
+    s = provisioned_studio("location-forms-browser")
+
+    {:ok, _} =
+      Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
+        address: "Исходная улица, 4"
+      })
+
+    person = performer(s)
+    shift(s, person)
+
+    {:ok, _} =
+      Bookings.book(s.owner.id, s.org.id, "existing-visit", s.customer.id, [
+        selection(s, moment(s, ~T[12:00:00]), person)
+      ])
+
+    {:ok, before} =
+      Ritmica.Scheduling.Journal.list(s.owner.id, s.org.id, s.branch.id, s.day, :day)
+
+    assert [_] = before
+    {:ok, [original]} = Organizations.list_branches(s.owner.id, s.org.id)
+
+    profile = Repo.get!(OwnerSetup, s.org.id)
+
+    Repo.update!(
+      Ecto.Changeset.change(profile, setup_owner_id: s.owner.id, setup_step: :complete)
+    )
+
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    path = NetworkWorkspace.path(s.org.id, :branches, s.branch.id, %{"via" => "setup"})
+    settings_path = StudioNavigation.path(s.org.id, "locations", s.branch.id)
+    conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "location-forms-browser@example.test")
+    cookie = get(conn, path).resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/studio_location_forms.mjs"],
+        stderr_to_stdout: true,
+        env: [
+          {"COOKIE", cookie},
+          {"LOCATIONS", path},
+          {"LOCATION_SETTINGS", settings_path},
+          {"BRANCH_ID", to_string(s.branch.id)}
+        ]
+      )
+
+    assert status == 0, output
+    assert {:ok, branches} = Organizations.list_branches(s.owner.id, s.org.id)
+    assert length(branches) == 2
+
+    assert %{opening_hours: original.opening_hours, address: original.address} ==
+             branches
+             |> Enum.find(&(&1.id == s.branch.id))
+             |> Map.take([:opening_hours, :address])
+
+    assert {:ok, ^before} =
+             Ritmica.Scheduling.Journal.list(s.owner.id, s.org.id, s.branch.id, s.day, :day)
+  end
+
   @tag timeout: 180_000
   test "the sidebar is ready independently of the workplace bundle in Chrome" do
     :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()

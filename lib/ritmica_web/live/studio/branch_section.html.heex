@@ -1,48 +1,80 @@
-<SaladUI.Card.card :if={@mode == :network_profile} class="work-card admin-editor studio-organization-profile">
-  <header class="studio-organization-profile-header">
-    <span aria-hidden="true">
-      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7">
-        <use href="#ritmica-icon-building-2" />
-      </svg>
-    </span>
-    <h2>{gettext("Профиль компании")}</h2>
-  </header>
-  <div class="studio-organization-profile-body">
-    <.editor
-      :let={{values, errors}}
-      id="editor-organization-new"
-      undo_kind={:organization_name} undo_id={@data.org.id}
-      context={@context}
-      save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name","translations"]))}
-    >
-      <.field
-        name="name"
-        label={gettext("Название компании")}
-        value={Map.get(values, "name", @data.org.name)}
-        error={errors["name"]}
-        maxlength="160"
-        required
-      />
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={"company"} values={values} errors={errors} record={@data.org} field="name" label={gettext("Название компании")}  />
-    </.editor>
+<div :if={@mode == :network_profile} class="studio-company-profile">
+  <div class="admin-stack">
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Данные компании")}</h2>
+      <p class="work-hint" id="company-name-scope">
+        {gettext("Название видно сотрудникам в кабинете. Клиенты увидят его в онлайн-записи, если для страницы не задано своё название.")}
+      </p>
+      <.editor
+        :let={{values, errors}}
+        id="editor-organization-new"
+        undo_kind={:organization_name} undo_id={@data.org.id}
+        context={@context}
+        save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name","translations"]))}
+      >
+        <.field
+          name="name"
+          label={gettext("Название компании")}
+          value={Map.get(values, "name", @data.org.name)}
+          error={errors["name"]}
+          hint_id="company-name-scope"
+          maxlength="160"
+          required
+        />
+        <RitmicaWeb.BookingTranslation.field context={@context} prefix={"company"} values={values} errors={errors} record={@data.org} field="name" label={gettext("Название компании")} />
+      </.editor>
+      <p class="work-hint">{gettext("Реквизиты контрагента обновляет администратор платформы.")}</p>
+    </SaladUI.Card.card>
+    <SaladUI.Card.card class="work-card admin-card admin-stack">
+      <h2>{gettext("Контакты локации")}</h2>
+      <p class="work-hint">{gettext("Телефон, адрес и ссылки для онлайн-записи задаются отдельно для каждой локации.")}</p>
+      <%= if path = contact_settings_path(@data) do %>
+        <.link id="company-contact-settings" navigate={path} class="work-inline-link">
+          {gettext("Настройки локации «%{name}»", name: @data.branch.name)}
+        </.link>
+      <% end %>
+    </SaladUI.Card.card>
   </div>
-</SaladUI.Card.card>
+  <.live_component
+    :if={@data.org.role == :owner && @data.org.mode == :pro}
+    module={RitmicaWeb.PermanentAddressCard}
+    id={"owner-permanent-address-#{@data.org.id}"}
+    actor={@context.actor}
+    org={@data.org.id}
+    scope={:owner}
+    company_profile={true}
+  />
+</div>
 
 <section :if={@mode != :network_profile} class={if @mode == :settings, do: "branch-settings-page", else: "admin-columns"}>
   <SaladUI.Card.card :if={@mode != :settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
     <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных локаций.")}</p>
+    <% journal = Ritmica.Permissions.available?(@data.org, :journal) %>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
-      <li :for={branch <- @data.branches}>
-        <div class="branch-directory-name"><strong><.link id={"open-branch-#{branch.id}"} class="table-entity-link" aria-haspopup="dialog"
-          patch={RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"branch_info",branch.id)}>{branch.name}</.link></strong>
+      <li :for={branch <- @data.branches} id={"branch-directory-row-#{branch.id}"}>
+        <div class="studio-branch-summary">
+          <strong>
+            <.link id={"open-branch-#{branch.id}"} class="table-entity-link" aria-haspopup="dialog"
+              patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "branch_info", branch.id)}>{branch.name}</.link>
+          </strong>
+          <p class="work-hint">{if branch.address in [nil, ""], do: gettext("Адрес не указан"), else: branch.address}</p>
+        </div>
+        <div class="studio-branch-meta">
+          <SaladUI.Badge.badge :if={@data.branch && @data.branch.id == branch.id} variant="secondary" class="work-badge">
+            {gettext("Текущая локация")}
+          </SaladUI.Badge.badge>
+          <p class="work-hint">{branch.time_zone}</p>
           <.link id={"spaces-trigger-#{branch.id}"} aria-haspopup="dialog" class="work-inline-link"
             patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "edit_branch", branch.id) <> "&panel=spaces"}>
             {SpaceEditor.count_label(branch.active_space_count)}
           </.link>
         </div>
         <div class="admin-actions">
-          <RitmicaWeb.DataTable.action :if={Ritmica.Permissions.available?(@data.org, :journal) && Enum.any?(@data.working_branches, &(&1.id == branch.id))} navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} icon="calendar-days" label={gettext("Перейти")} />
+          <.link :if={journal && RitmicaWeb.TableLinks.working?(@data, branch.id)}
+            navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} class="work-button work-outline">
+            {gettext("В журнал")}
+          </.link>
           <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки локации")} />
         </div>
       </li>
@@ -103,7 +135,7 @@
       </.editor>
     <% end %>
   </.profile_container>
-  <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large}
+  <RitmicaWeb.AdminFields.create_dialog :if={@mode == :network_branches && @params["add_branch"] == "1"} id="branch-create-dialog" size={:large} modal_class="studio-location-editor"
     title={gettext("Добавить локацию")} trigger={if @params["branch_trigger"] == "sidebar", do: "sidebar-add-branch", else: "add_branch-trigger"}
     close_path={RitmicaWeb.StudioNavigation.dialog_path(@data, @params)}>
     <.editor
@@ -119,4 +151,6 @@
         default_zone={Enum.find_value(@data.branches, &(&1.default && &1.time_zone))} />
     </.editor>
   </RitmicaWeb.AdminFields.create_dialog>
+  <RitmicaWeb.LocationBookingLive.leave_dialog :if={@data[:branch_profile] ||
+    (@mode == :network_branches && @params["add_branch"] == "1")} />
 </section>

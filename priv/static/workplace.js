@@ -237,12 +237,15 @@ if (csrf) {
       SectionNavigation: {
         mounted() {
           this.form = this.el.closest("form");
+          const buttonFor = target => [...this.el.querySelectorAll("[aria-controls]")].find(button => {
+            const id = button.getAttribute("aria-controls");
+            return button.contains(target) || document.getElementById(id)?.contains(target) ||
+              (id.startsWith("branch-location-") && target.closest("[data-location-hours]"));
+          });
           this.mark = event => {
-            const buttons = Array.from(this.el.querySelectorAll("[aria-controls]"));
-            const selected = buttons.find(button => button.contains(event.target) ||
-              document.getElementById(button.getAttribute("aria-controls"))?.contains(event.target));
+            const selected = buttonFor(event.target);
             if (selected) this.active = selected.getAttribute("aria-controls");
-            for (const button of buttons) {
+            for (const button of this.el.querySelectorAll("[aria-controls]")) {
               if (button.getAttribute("aria-controls") === this.active) button.setAttribute("aria-current", "location");
               else button.removeAttribute("aria-current");
             }
@@ -282,12 +285,22 @@ if (csrf) {
           this.selectPanel?.();
           this.mark({target: this.el});
           this.form.addEventListener("focusin", this.mark);
+          if (profile?.hasAttribute("data-location-editor")) {
+            this.reveal = event => {
+              this.mark(event);
+              this.selectPanel?.();
+            };
+            this.form.addEventListener("ritmica:reveal-location-error", this.reveal);
+          }
         },
         updated() {
           this.mark({target: document.activeElement});
           this.selectPanel?.();
         },
-        destroyed() { this.form.removeEventListener("focusin", this.mark); }
+        destroyed() {
+          this.form.removeEventListener("focusin", this.mark);
+          this.form.removeEventListener("ritmica:reveal-location-error", this.reveal);
+        }
       },
       PhotoGallery: photoGallery,
       PlanCalendar: planCalendar,

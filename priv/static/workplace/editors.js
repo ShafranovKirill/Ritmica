@@ -71,7 +71,7 @@ function locationExit(dialog, form, signal) {
       dialog.close();
       for (const result of ["saved", "invalid"]) {
         window.addEventListener("phx:editor:" + result, event => {
-          if (event.detail.id === form.id) finish(result === "saved");
+          if (event.detail.id === form.id) finish(result === "saved" && "saved");
         }, options);
       }
       form.requestSubmit();
@@ -114,6 +114,8 @@ export async function confirmExit(event, root, resume, message, keepComment = fa
       }
       return;
     }
+    // Saving a location dialog already closes it through a server patch.
+    if (ok === "saved" && pending[0].closest("dialog.studio-location-editor")) return;
     if (controller.signal.aborted || !root.isConnected || pending.some(node => !node.isConnected)) return;
     for (const node of pending) {
       node.dispatchEvent(new Event("work:discard", {bubbles:true}));
@@ -162,6 +164,27 @@ function installHistory() {
 export function reconcileEditors(root) {
   if (root.matches(selector)) sync(root);
   root.querySelectorAll(selector).forEach(sync);
+}
+
+function focusLocationError(form) {
+  const error = form.querySelector('[aria-invalid="true"], [data-error-id], .ritmica-field-error');
+  if (!error) return false;
+
+  error.dispatchEvent(new Event("ritmica:reveal-location-error", {bubbles: true}));
+  let panel = error.closest(".work-disclosure-content");
+  while (panel) {
+    const item = panel.closest(".work-disclosure-item");
+    const trigger = item?.querySelector(":scope > details");
+    if (trigger) trigger.open = true;
+    panel = item?.parentElement.closest(".work-disclosure-content");
+  }
+
+  const target = error.querySelector("[contenteditable=true]") || error;
+  if (target.tabIndex < 0) target.tabIndex = -1;
+  if (!target.getClientRects().length) return false;
+  target.scrollIntoView({block: "center"});
+  target.focus({preventScroll: true});
+  return true;
 }
 
 export function installEditors() {
@@ -215,6 +238,7 @@ export function installEditors() {
   window.addEventListener("phx:editor:invalid", ({detail:{id}}) => {
     requestAnimationFrame(() => {
       const form = document.getElementById(id);
+      if (form?.querySelector("[data-location-editor]") && focusLocationError(form)) return;
       const target = form?.querySelector('[aria-invalid="true"]') || form?.querySelector('[role="alert"]');
       if (!target) return;
       if (target.tabIndex < 0) target.tabIndex = -1;

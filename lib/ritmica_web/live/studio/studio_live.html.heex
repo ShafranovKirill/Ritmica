@@ -101,8 +101,9 @@
             org={@data.org} branch={@data.workspace_branch}
             query={settings_query(@params["q"])} reset={settings_search_path(@current_path, "")} />
           <.live_component :if={Ritmica.Permissions.available?(@data.org, :manage_branches) &&
+            @data.org.mode == :master &&
             (@live_action == :network_branches ||
-              (@data.section == :settings_index && @data.org.mode == :master && settings_query(@params["q"]) == ""))}
+              (@data.section == :settings_index && settings_query(@params["q"]) == ""))}
             module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
             actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section

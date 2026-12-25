@@ -120,10 +120,18 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
   end
 
   @impl true
-  def mount(socket),
-    do:
-      {:ok,
-       assign(socket, open: nil, archive: false, creation_key: Ecto.UUID.generate(), rows: nil)}
+  def mount(socket) do
+    {:ok,
+     assign(socket,
+       open: nil,
+       archive: false,
+       creation_key: Ecto.UUID.generate(),
+       rows: nil,
+       media_versions: %{},
+       return_focus: nil,
+       cabinet: true
+     )}
+  end
 
   @impl true
   def update(assigns, socket) do
@@ -155,11 +163,17 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
     socket = socket |> assign(assigns) |> assign(rows: rows)
 
     case assigns.error do
-      {index, errors} ->
-        row = Enum.at(rows, index) || hd(rows)
+      {index, errors} when rows != [] ->
+        row = Enum.at(rows, index) || List.first(rows)
+        return_focus = if row["key"] == socket.assigns.open, do: socket.assigns.return_focus
 
         {:ok,
-         assign(socket, open: row["key"], errors: errors, archive: row["archived"] == "true")}
+         assign(socket,
+           open: row["key"],
+           errors: errors,
+           archive: socket.assigns.archive || row["archived"] == "true",
+           return_focus: return_focus
+         )}
 
       _ ->
         {:ok, assign(socket, errors: %{})}
@@ -214,15 +228,20 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
             "key" => Ecto.UUID.generate(),
             "name" => name,
             "closures" => [],
-            "copy_from" => "gallery-#{key}"
-          })
+            "copy_from" => gallery_id(socket.assigns.media_versions, key)
+          }),
+          "space-menu-#{key}"
         )
 
       action == "toggle" && key == socket.assigns.open ->
         focus(assign(socket, open: nil, errors: %{}), "row-#{key}")
 
       action in ["edit", "toggle"] ->
-        focus(assign(socket, open: key, errors: %{}), "name-#{key}")
+        return_focus = if action == "edit", do: "space-menu-#{key}", else: "row-#{key}"
+        focus(assign(socket, open: key, errors: %{}, return_focus: return_focus), "name-#{key}")
+
+      action == "cancel-edit" && key == socket.assigns.open && socket.assigns.cabinet ->
+        cancel_edit(socket, row)
 
       action == "archive" && !row["id"] ->
         focus(assign(socket, rows: List.delete(rows, row), open: nil), "add-space")
@@ -237,7 +256,16 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
 
       action == "close" ->
         updated = Map.update!(row, "closures", &(&1 ++ [%{}]))
-        focus(replace(socket, updated, key), "closure-#{key}-#{length(row["closures"])}")
+
+        originating_control =
+          if params["origin"] == "editor",
+            do: socket.assigns.return_focus,
+            else: "space-menu-#{key}"
+
+        socket
+        |> replace(updated, key)
+        |> assign(return_focus: originating_control)
+        |> focus("closure-#{key}-#{length(row["closures"])}")
 
       action == "remove" ->
         {:noreply,
@@ -271,12 +299,48 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
     end
   end
 
-  defp append(socket, row),
+  defp append(socket, row, return_focus \\ "add-space"),
     do:
       focus(
-        assign(socket, rows: socket.assigns.rows ++ [row], open: row["key"], errors: %{}),
+        assign(socket,
+          rows: socket.assigns.rows ++ [row],
+          open: row["key"],
+          errors: %{},
+          return_focus: return_focus
+        ),
         "name-#{row["key"]}"
       )
+
+  defp cancel_edit(socket, %{"key" => key, "id" => id}) do
+    case Enum.find(socket.assigns.data.spaces, &(&1.id == id)) do
+      nil ->
+        {:noreply, socket}
+
+      saved ->
+        current = existing(saved, socket.assigns.branch)
+        versions = Map.update(socket.assigns.media_versions, key, 1, &(&1 + 1))
+
+        socket
+        |> replace(current, nil)
+        |> assign(media_versions: versions)
+        |> focus(socket.assigns.return_focus || "row-#{key}", true)
+    end
+  end
+
+  defp cancel_edit(socket, row) do
+    socket
+    |> assign(rows: List.delete(socket.assigns.rows, row), open: nil, errors: %{})
+    |> focus(socket.assigns.return_focus || "add-space", true)
+  end
+
+  defp gallery_id(versions, key), do: "gallery-#{media_key(versions, key)}"
+
+  defp media_key(versions, key) do
+    case versions[key] do
+      nil -> key
+      version -> "#{key}-#{version}"
+    end
+  end
 
   defp replace(socket, row, open) do
     rows =
@@ -287,5 +351,6 @@ defmodule RitmicaWeb.StudioLive.SpaceEditor do
     assign(socket, rows: rows, open: open, errors: %{})
   end
 
-  defp focus(socket, id), do: {:noreply, push_event(socket, "spaces:focus", %{id: id})}
+  defp focus(socket, id, sync \\ false),
+    do: {:noreply, push_event(socket, "spaces:focus", %{id: id, sync: sync})}
 end

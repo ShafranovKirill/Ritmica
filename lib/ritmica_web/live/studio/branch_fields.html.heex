@@ -1,12 +1,14 @@
-<div class="branch-profile-fields admin-stack">
+<% cabinet? = @context[:purpose] != "operator" %>
+<div class={["branch-profile-fields admin-stack", cabinet? && "cabinet-location-fields"]}
+  data-location-editor={cabinet?}>
   <% key = if @branch, do: @branch.id, else: "new" %>
   <% sections = [
     {"branch-main-#{key}", gettext("Основное"), Enum.any?(~w(name phone instagram_url vk_url telegram_url), &@errors[&1])},
-    {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url yandex_url landmarks directions opening_hours), &@errors[&1])},
-    {"branch-photos-#{key}", gettext("Описание и фото"), !!(@errors["logo_data"] || @errors["description"] || @errors["media"])},
+    {"branch-location-#{key}", gettext("Адрес и время"), Enum.any?(~w(address time_zone map_url yandex_url landmarks directions opening_hours map_point map_preview), &@errors[&1])},
+    {"branch-photos-#{key}", gettext("Описание и фото"), Enum.any?(~w(logo_data description media works), &@errors[&1])},
   ] ++ if(@branch, do: [], else: [{"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}]) %>
   <RitmicaWeb.AdminFields.section_nav sections={sections} />
-  <div class="admin-stack">
+  <div class="admin-stack branch-profile-content">
   <SaladUI.Card.card id={"branch-main-#{key}"} tabindex="-1" class="work-card branch-settings-card">
     <h3>{gettext("Основное")}</h3>
     <div class="branch-contact-grid">
@@ -15,17 +17,23 @@
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="name" label={gettext("Название")}  />
       <.field name="phone" type="tel" label={gettext("Телефон локации")}
         value={value(@values, @branch, "phone")} error={@errors["phone"]} />
-      <.field type="select" id={"branch-visible-#{key}"} name="booking_visible" label={gettext("Видимость в онлайн-записи")}
-        value={to_string(Map.get(@values, "booking_visible", is_nil(@branch) || @branch.booking_visible))}
-        options={[{gettext("Доступен клиентам"), "true"}, {gettext("Скрыт от клиентов"), "false"}]}
-        hint_id={"branch-visible-hint-#{key}"} />
-      <p class="work-hint" id={"branch-visible-hint-#{key}"}>{gettext("В скрытую локацию нельзя записаться через сайт или виджет.")}</p>
+      <div>
+        <.field type="select" id={"branch-visible-#{key}"} name="booking_visible" label={gettext("Видимость в онлайн-записи")}
+          value={to_string(Map.get(@values, "booking_visible", is_nil(@branch) || @branch.booking_visible))}
+          options={[{gettext("Доступен клиентам"), "true"}, {gettext("Скрыт от клиентов"), "false"}]}
+          hint_id={"branch-visible-hint-#{key}"} />
+        <p class="work-hint" id={"branch-visible-hint-#{key}"}>{gettext("В скрытую локацию нельзя записаться через сайт или виджет.")}</p>
+      </div>
     </div>
-    <RitmicaWeb.AdminFields.booking_links values={@values} errors={@errors} branch={@branch} include_map={false} />
+    <div class="branch-booking-links">
+      <RitmicaWeb.AdminFields.booking_links values={@values} errors={@errors} branch={@branch} include_map={false} />
+    </div>
   </SaladUI.Card.card>
   <SaladUI.Card.card id={"branch-location-#{key}"} tabindex="-1" class="work-card branch-settings-card">
     <h3>{gettext("Адрес и время")}</h3>
     <div class="branch-contact-grid">
+      <.branch_address_inputs :if={cabinet?} branch={@branch} context={@context} values={@values}
+        errors={@errors} default_zone={@default_zone} field_key={key} />
       <.field :for={{field, label} <- [{"landmarks", gettext("Ориентиры")}, {"map_url", gettext("Другая ссылка на карту")}]} name={field} label={label} value={value(@values, @branch, field)} error={@errors[field]} />
       <div>
         <.field name="directions" type="textarea" maxlength="4000" label={gettext("Как пройти")} value={value(@values, @branch, "directions")} error={@errors["directions"]} hint_id={"branch-directions-hint-#{key}"} />
@@ -33,21 +41,21 @@
       </div>
       <RitmicaWeb.AdminFields.booking_map_link values={@values} errors={@errors} branch={@branch} />
       <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="landmarks" label={gettext("Ориентиры")} max={2000} />
-<RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="directions" label={gettext("Как пройти")} max={4000} />
-      <.live_component module={RitmicaWeb.AddressField} id={"branch-address-#{key}"} name="address" map_enabled={true} point={@values["map_point"] || (@branch && @branch.map_point) || %{}}
-        saved_preview_point={if @branch && @branch.has_map_preview, do: @branch.map_point}
-        value={value(@values, @branch, "address")} error={@errors["address"]} token={@context.token} purpose={Map.get(@context, :purpose, "staff")} org={@context.org} />
-      <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="address" label={gettext("Адрес")} max={255} />
-      <.live_component module={RitmicaWeb.TimeZoneField} id={"branch-zone-#{key}"}
-        value={value(@values, @branch, "time_zone") || @default_zone} error={@errors["time_zone"]} />
-
+      <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="directions" label={gettext("Как пройти")} max={4000} />
+      <.branch_address_inputs :if={!cabinet?} branch={@branch} context={@context} values={@values}
+        errors={@errors} default_zone={@default_zone} field_key={key} />
     </div>
   </SaladUI.Card.card>
   <% hours = @values["opening_hours"] || LocationDetails.opening_hours(@branch) %>
-  <RitmicaWeb.Disclosure.section id={"branch-hours-#{key}"} class="work-card branch-settings-card">
-    <:title><strong>{gettext("Рабочее время")}</strong><span class="work-hint">{gettext("Рабочих дней: %{count} из 7", count: Enum.count(hours, fn {_day, row} -> is_map(row) && row["enabled"] == "true" end))}</span><span :if={@errors["opening_hours"]} class="branch-hours-error">{gettext("Проверьте часы работы")}</span></:title>
+  <RitmicaWeb.Disclosure.section id={"branch-hours-#{key}"} class="work-card branch-settings-card"
+    data-location-hours={cabinet?} open={cabinet? && !!@errors["opening_hours"]}>
+    <:title><strong>{gettext("Рабочее время")}</strong><span class="work-hint">{gettext("Рабочих дней: %{count} из 7", count: Enum.count(hours, fn {_day, row} -> is_map(row) && row["enabled"] in [true, "true"] end))}</span><span :if={@errors["opening_hours"]} class="branch-hours-error">{gettext("Проверьте часы работы")}</span></:title>
     <RitmicaWeb.SpaceField.conflicts dates={@errors["conflict_dates"]} />
-    <RitmicaWeb.WeeklyHours.rows id={"branch-hours-rows-#{key}"} name="opening_hours" values={hours} error={@errors["opening_hours"]} />
+    <RitmicaWeb.WeeklyHours.rows id={"branch-hours-rows-#{key}"} name="opening_hours"
+      values={hours} error={@errors["opening_hours"]} grouped={cabinet?} />
+    <RitmicaWeb.WorkplaceControls.field_error :if={cabinet? && @errors["opening_hours"] && !invalid_interval?(hours)}>
+      {@errors["opening_hours"]}
+    </RitmicaWeb.WorkplaceControls.field_error>
   </RitmicaWeb.Disclosure.section>
   <SaladUI.Card.card id={"branch-photos-#{key}"} tabindex="-1" class="work-card branch-settings-card">
     <h3>{gettext("Описание и фото")}</h3>
@@ -91,8 +99,8 @@
     </div>
   </SaladUI.Card.card>
     <.live_component :if={!@branch} module={SpaceEditor} id={"branch-spaces-#{key}"} branch={@branch}
-      data={%{}} values={@values} error={@errors["spaces"]} hours={hours} />
-    <p class="work-hint" aria-live="polite">
+      data={%{}} values={@values} error={@errors["spaces"]} hours={hours} cabinet={cabinet?} />
+    <p :if={!cabinet?} class="work-hint" aria-live="polite">
       {value(@values, @branch, "name")} · {value(@values, @branch, "address")} · {value(@values, @branch, "time_zone") || @default_zone || "Europe/Moscow"}
     </p>
   </div>

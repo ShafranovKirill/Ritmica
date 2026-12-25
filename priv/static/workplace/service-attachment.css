@@ -93,12 +93,61 @@
 .space-actions .work-button { justify-content:flex-start; border:0; box-shadow:none; }
 .space-settings .staff-editor-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
 .space-settings .work-field, .space-settings .staff-rich-editor { min-width:0; }
+.space-settings:not(.cabinet-space-settings) :is(.space-field-group, .space-field-actions) { display:contents; }
+.cabinet-location-fields :is(.branch-settings-card, .branch-profile-content) { min-width:0; }
+.cabinet-location-fields .branch-contact-grid > div { min-width:0; }
+.cabinet-location-fields .branch-booking-links {
+  margin-top:1rem;
+  padding-top:1rem;
+  border-top:1px solid var(--border);
+}
+.cabinet-location-fields .branch-booking-links > .admin-stack { gap:.4rem; }
+.cabinet-location-fields .branch-booking-links .branch-contact-grid { margin-top:.4rem; }
+.cabinet-location-fields .work-section-nav > button {
+  max-width:100%;
+  white-space:normal;
+  justify-content:flex-start;
+  text-align:start;
+  min-height:2.5rem;
+}
+.cabinet-location-fields .work-section-nav > button > span {
+  color:var(--error);
+  font-size:.75rem;
+}
+#branch-create-dialog .studio-create-dialog-body { scroll-padding-block-end:5rem; }
+#editor-branch-new > .form-save-bar {
+  position:sticky;
+  z-index:1;
+  bottom:-1rem;
+  padding:.75rem 0;
+  border-top:1px solid var(--border);
+  background:var(--background);
+}
+.cabinet-space-settings .space-fields { padding:.85rem .45rem .45rem; }
+.cabinet-space-settings .space-field-group,
+.cabinet-space-settings .space-closure { border-top:1px solid var(--border); padding-top:1rem; }
+.cabinet-space-settings .space-field-group > .branch-contact-grid,
+.cabinet-space-settings .space-closure > .branch-contact-grid { margin-top:0; }
+.cabinet-space-settings .space-close-action { justify-self:start; }
+.cabinet-space-settings .space-field-actions { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+.cabinet-space-settings h4, .branch-hours-group h4 { margin:0; font-size:.875rem; line-height:1.4; }
+.branch-hours-group h4 { padding-bottom:.5rem; }
+.branch-hours-group + .branch-hours-group { margin-top:1rem; }
+.cabinet-location-fields :is(.branch-profile-content, .space-details),
+:is(#branch-create-dialog, [id^="detail-branch-"]):has([data-location-editor]) .studio-create-dialog-header h2 {
+  overflow-wrap:anywhere;
+}
 @media (max-width:640px) {
   .space-settings .staff-editor-fields { grid-template-columns:minmax(0,1fr); }
   .space-settings.branch-settings-card { padding:.65rem; }
   .space-summary { gap:.15rem; }
   .space-summary .space-row:first-child, .space-summary .space-restore { grid-column:2 / -1; }
   .space-summary .space-restore { justify-self:start; }
+  .cabinet-location-fields .work-section-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cabinet-location-fields .work-section-nav > button { display:block; width:100%; line-height:1.25; }
+  .cabinet-location-fields .work-section-nav > button > span { display:block; }
+  .cabinet-space-settings .space-field-actions > button { flex:1 1 auto; }
+  #editor-branch-new > .form-save-bar { bottom:-.8rem; }
 }
 
 .photo-gallery-row img.gallery-center-preview { width: 4rem; object-fit: cover; }
