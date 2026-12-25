@@ -119,10 +119,14 @@ defmodule RitmicaWeb.AnalyticsComponents do
         value={value(@now, key)}
         patch={link(@data, @params, %{"detail" => key})}
       >
+        {method(key)}
       </.card>
     </div>
     <RitmicaWeb.Disclosure.section class="admin-detail">
       <:title>{gettext("Сравнение с предыдущим периодом")}</:title>
+      <p class="work-hint" id="report-prior-dates">
+        {period(@data.content.previous_days.first, @data.content.previous_days.last)}
+      </p>
       <dl class="report-breakdown">
         <div :for={{key, label} <- metrics()}>
           <dt>{label}</dt><dd>{Enum.join(comparison(@now, @before, key), " · ")}</dd>
@@ -158,6 +162,52 @@ defmodule RitmicaWeb.AnalyticsComponents do
     </div>
     """
   end
+
+  defp method(:visits),
+    do:
+      gettext("Все статусы, включая отмены. Без замещённых записей и удержаний на время оплаты.")
+
+  defp method(:cancelled),
+    do: gettext("Отменённые визиты по дате начала, без перенесённых на другое время.")
+
+  defp method(:utilization),
+    do: gettext("Доля занятого времени в рабочем. Без рабочего времени доля неизвестна.")
+
+  defp method(:revenue),
+    do: gettext("Оплаты минус возвраты по дате начала визита, отдельно по валютам.")
+
+  defp row_hint(:visits), do: gettext("Строка — визит по местной дате начала.")
+
+  defp row_hint(:cancelled),
+    do: gettext("Строка — отменённый визит по дате запланированного начала.")
+
+  defp row_hint(:revenue),
+    do:
+      gettext("Строка — визит с оплатой. Дата поступления денег может отличаться от даты визита.")
+
+  defp row_hint(:utilization),
+    do:
+      gettext(
+        "Строка — день одной локации. В итоге делим занятые минуты на рабочие за весь период."
+      )
+
+  defp row_hint(:groups),
+    do:
+      gettext(
+        "Строка — завершённое занятие по дате начала. Заполняемость — отношение числа посещений к общему числу мест."
+      )
+
+  defp row_hint(:audience),
+    do:
+      gettext(
+        "Строка в списке — клиент с отметкой о явке за период. Вернувшиеся уже посещали выбранные локации до начала периода."
+      )
+
+  defp row_hint(:renewals),
+    do:
+      gettext(
+        "Строка — абонемент по дате окончания в UTC. В долю входят только абонементы с полной историей и закрытым окном продления."
+      )
 
   attr(:title, :string, required: true)
   attr(:value, :any, required: true)
@@ -362,6 +412,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ~H"""
     <SaladUI.Card.card class="work-card admin-card admin-stack" id="analytics-detail">
       <h2>{@title}</h2>
+      <p class="work-hint" id="report-row-method">{row_hint(@filters.detail)}</p>
       <form class="report-filters" phx-change={if @filters.detail != :visits, do: "report-order"} phx-submit="report-order">
         <RitmicaWeb.FilterBar.panel id="report-visit-options" :if={@filters.detail == :visits} count={RitmicaWeb.FilterBar.count(@params, ~w(status source))}>
           <RitmicaWeb.FilterBar.select id="report-visit-status" name="status" label={gettext("Статус")} value={@params["status"] || ""}

@@ -295,3 +295,16 @@ html:has(#location-booking) { scrollbar-gutter: stable; }
   .booking-check-content { padding-inline: .8rem; }
   #booking-check-dialog { border-radius: 0; border: 0; }
 }
+
+/* The location editor uses local navigation, so the tabbed header rules don't apply. */
+@media (min-height: 32rem) {
+  #location-booking .work-workspace > .admin-page-heading:has(#location-preview-trigger) {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--background);
+  }
+  #location-booking #publication-settings :is(:focus, [id]) {
+    scroll-margin-block-start: calc(var(--page-header-height, 7rem) + .75rem);
+  }
+}

@@ -71,7 +71,11 @@ defmodule RitmicaWeb.ReportBoardEditor do
           []
         end
 
+      visible_exports =
+        for {row, {:ok, report}} <- cards, do: {selected.id, row["number"], report.filters}
+
       assign(socket,
+        exports: Map.take(a.exports, visible_exports),
         boards: boards,
         view: view,
         board_id: selected && selected.id,
@@ -144,7 +148,8 @@ defmodule RitmicaWeb.ReportBoardEditor do
     with {_, {:ok, report}} <- Enum.find(a.cards, fn {r, _} -> r["number"] == number end),
          {:ok, file} <-
            Ritmica.Reports.queue_export(a.actor, a.org, number, a.first, a.last, report.filters) do
-      {:noreply, assign(socket, exports: Map.put(a.exports, number, file))}
+      {:noreply,
+       assign(socket, exports: Map.put(a.exports, {a.board_id, number, report.filters}, file))}
     else
       _ -> {:noreply, assign(socket, error: gettext("Не удалось поставить выгрузку в очередь."))}
     end
@@ -343,9 +348,19 @@ defmodule RitmicaWeb.ReportBoardEditor do
             <RitmicaWeb.OrderGrip.grip :if={@view.role != :viewer} label={gettext("Переместить %{name}", name: card.name)} data-layout-grip />
           </header>
           <p>{card.question}</p><small>{Values.date_range(@first, @last)}</small>
-          <p :if={row["filters"]} class="work-hint">{gettext("Свой фильтр локации")} · {Enum.map_join(row["filters"]["branch_ids"] || [], ", ", fn id -> Enum.find_value(@branches, "—", &(&1.id == id && &1.name)) end)}</p>
           <%= case result do %>
             <% {:ok, report} -> %>
+              <p class="work-hint">
+                <strong>{if row["filters"], do: gettext("Свои фильтры вместо фильтров страницы"), else: gettext("Фильтры страницы")}</strong>
+                · {gettext("Локаций: %{count}", count: map_size(report.zones))}
+                <span :if={row["filters"]}>
+                  {Enum.map_join(Enum.filter(@branches, &Map.has_key?(report.zones, &1.id)), ", ", & &1.name)}
+                </span>
+              </p>
+              <% ignored = ignored_filters(report) %>
+              <p :if={ignored != []} class="work-hint">
+                {gettext("Не применяются к показателю")} · {Enum.join(ignored, ", ")}
+              </p>
               <p>{state_label(report.state)}</p>
               <dl class="report-breakdown"><div :for={total <- report.totals}>
                 <dt>{series_label(total.series)}</dt><dd>{metric(total)} <small :if={total[:comparison_note]}>{total.comparison_note}</small></dd>
@@ -360,6 +375,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
                   <div :for={{day, v} <- points} class="report-trend-row"><time datetime={day}>{Values.date_label(day)}</time><meter min="0" max={maximum} value={abs(chart_value(v))} aria-label={metric(v)}></meter><span>{metric(v)}</span></div>
                 </div>
               </RitmicaWeb.Disclosure.section>
+              <p class="work-hint">{card.method}</p>
               <RitmicaWeb.Disclosure.section id={"report-details-#{card.number}"}>
                 <:title>{gettext("Детализация")}</:title>
                 <p>{gettext("Предыдущий период")} · {Values.date_range(report.comparison.first, report.comparison.last)}</p>
@@ -367,12 +383,14 @@ defmodule RitmicaWeb.ReportBoardEditor do
                 <p>{gettext("Часовые пояса")} · {Enum.join(Enum.uniq(Map.values(report.zones)), ", ")}</p>
                 <p>{gettext("Обновлено")} · <time datetime={DateTime.to_iso8601(report.updated_at)}>{Values.local(report.updated_at, "Etc/UTC")} UTC</time></p>
                 <p :if={report[:estimate]}>{gettext("Оценка")}</p>
+                <p class="work-hint">{gettext("Строка — одно значение показателя на дату события по методике карточки. В Excel попадут итоги, сравнение, доступная динамика и все строки выбранного периода с применёнными фильтрами. Время в файле указано в UTC.")}</p>
                 <ol><li :for={r <- Enum.take(report.rows, 100)}>{Values.local(r.at, report.zones[r[:branch_id]] || "Etc/UTC", "%d.%m.%Y")} · {series_label(r.series)} · {metric(r)}</li></ol>
                 <p :if={length(report.rows) > 100}>{gettext("Первые 100 строк. Полная выборка доступна в Excel.")}</p>
               </RitmicaWeb.Disclosure.section>
               <SaladUI.Button.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} variant="outline" type="button" class="work-button work-outline"
                 phx-click="export" phx-target={@myself} phx-value-number={card.number}>{gettext("Подготовить Excel")}</SaladUI.Button.button>
-              <a :if={@exports[card.number]} href={"/panel/companies/#{@org}/report-exports/#{@exports[card.number]}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
+              <% file = @exports[{@board_id, card.number, report.filters}] %>
+              <a :if={file} href={"/panel/companies/#{@org}/report-exports/#{file}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
               <p :for={goal <- report.goals}>{gettext("Цель")} · {series_label(goal.goal["series"])} · {goal.goal["target"]} {unit_label(goal.goal["unit"])} · {if Map.has_key?(goal, :progress), do: "#{round(goal.progress * 100)}%", else: gettext("Нет сопоставимого значения за период цели")}</p>
               <RitmicaWeb.Disclosure.section :if={@view.role != :viewer && report.totals != []} id={"report-goals-#{card.number}"}>
                 <:title>{gettext("Задать цель")}</:title>
@@ -385,7 +403,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
                   <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Сохранить цель")}</SaladUI.Button.button>
                 </form>
               </RitmicaWeb.Disclosure.section>
-              <p class="work-hint">{card.method}</p>
+            <% {:error, :calculation_failed} -> %><p role="alert">{gettext("Не удалось рассчитать отчёт. Повторите запрос.")}</p>
             <% _ -> %><p>{gettext("Отчёт недоступен для текущего доступа или периода.")}</p>
           <% end %>
           <RitmicaWeb.Disclosure.section :if={@view.role != :viewer} id={"report-actions-#{card.number}"}>
@@ -405,6 +423,20 @@ defmodule RitmicaWeb.ReportBoardEditor do
       </div>
     </section>
     """
+  end
+
+  defp ignored_filters(report) do
+    labels = %{
+      "branch_ids" => gettext("Локация"),
+      "service_ids" => gettext("Услуга"),
+      "category_ids" => gettext("Категория"),
+      "day_type" => gettext("Дни"),
+      "hours" => gettext("Местное время"),
+      "cash_kinds" => gettext("Движение денег")
+    }
+
+    for key <- Map.keys(report.filters) -- Map.keys(report.applied_filters),
+        do: Map.fetch!(labels, key)
   end
 
   defp state_label(:available), do: gettext("Рассчитано")
@@ -454,6 +486,9 @@ defmodule RitmicaWeb.ReportBoardEditor do
   defp chart_value(%{value: value, denominator: nil}), do: value
   defp chart_value(%{value: value, denominator: d}) when d > 0, do: value / d
   defp chart_value(_), do: 0
+
+  defp metric(%{denominator: 0}), do: gettext("Доля неизвестна")
+  defp metric(%{value: nil}), do: gettext("Значение неизвестно")
 
   defp metric(%{unit: unit, value: v, denominator: nil}) do
     case unit do

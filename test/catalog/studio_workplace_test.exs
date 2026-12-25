@@ -895,7 +895,7 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert {:error, :forbidden} = Ritmica.Access.authorize(admin.id, s.org.id, :catalog)
 
     assert {:ok, placements} =
-             Ritmica.Catalog.ServiceStaff.placements(admin.id, s.org.id, s.service.id, :network)
+             Ritmica.Catalog.service_placements(admin.id, s.org.id, s.service.id, :network)
 
     assert %{staff_readable: false, people: []} = Map.fetch!(placements, s.branch.id)
 

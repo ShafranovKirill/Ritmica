@@ -6,6 +6,7 @@
     <div class="admin-stack">
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h2>{gettext("Данные для расчёта")}</h2>
+        <p class="work-hint">{gettext("Визиты и оплаты не добавляются автоматически. Введите исходную сумму и добавьте премии и штрафы вручную. В историю попадёт только зафиксированный расчёт.")}</p>
         <div class="report-filters">
           <.field name="performer" staff={@data.content.performers} label={gettext("Сотрудник")} type="select" value={draft["performer"]} error={@state.errors["performer"]}
             options={[{gettext("Выберите сотрудника"), ""} | options(@data.content.performers)]} required />

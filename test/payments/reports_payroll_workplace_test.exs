@@ -64,6 +64,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:ok, view, _} = live(conn, path)
     assert has_element?(view, "#personal-statistics .report-metric:first-child strong", "1")
     assert has_element?(view, "#work-sidebar-nav a", "Моя статистика")
+    assert has_element?(view, "#report-scope", "Только ваши визиты")
     refute has_element?(view, "#report-filters-performer")
     refute render(view) =~ colleague.name
     assert {:ok, _, html} = live(conn, ReportsLive.path(org, :staff_analytics, branch))
@@ -88,6 +89,38 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
     assert {:error, :forbidden} = Staff.personal(anna.id, org, branch, s.day, s.day)
     assert {:ok, _, html} = live(conn, path)
     assert html =~ "Раздел или локация недоступны"
+  end
+
+  test "board explains local scope and drops the previous export when switching boards" do
+    alias Ritmica.{Organizations, Reports}
+    alias RitmicaWeb.ReportsLive
+
+    s = studio("board-scope")
+    org = s.org.id
+    actor = s.owner.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments, :reports_and_payroll])
+    card = %{"number" => 1, "width" => "full", "hidden" => false}
+    {:ok, first} = Reports.create_board(actor, org, "A")
+    {:ok, second} = Reports.create_board(actor, org, "B")
+    local = Map.put(card, "filters", %{"branch_ids" => [s.branch.id]})
+    {:ok, _} = Reports.save_board(actor, org, first.id, first.revision, %{cards: [local]})
+    {:ok, _} = Reports.save_board(actor, org, second.id, second.revision, %{cards: [card]})
+    conn = staff_conn(s.owner, "board-scope@example.test")
+
+    path =
+      ReportsLive.path(org, :network_analytics, s.branch.id, %{
+        "starts_on" => s.day,
+        "ends_on" => s.day
+      })
+
+    {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#report-placement-1", "Свои фильтры")
+    assert has_element?(view, "#report-details-1", "В Excel попадут")
+    render_click(element(view, "#report-placement-1 [phx-click=export]"))
+    assert has_element?(view, "#report-placement-1 a", "Открыть файл Excel")
+    render_change(element(view, "form[phx-change=choose]"), %{"board" => second.id})
+    assert has_element?(view, "#report-placement-1", "Фильтры страницы")
+    refute has_element?(view, "#report-placement-1 a", "Открыть файл Excel")
   end
 
   test "changing an administrator to own scope clears their open branch report" do
@@ -230,11 +263,15 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     render_click(element(report, ".report-metrics a", "Выручка"))
     assert_patch(report, detail_path)
+    assert has_element?(report, "#report-row-method", "визит с оплатой")
     assert has_element?(report, "#report-visit-details tbody tr", "№#{completed}")
     assert has_element?(report, "#report-visit-details tbody tr", "№#{cancelled}")
     refute has_element?(report, "#report-trend")
     render_click(element(report, "header a", "Вернуться к показателям"))
     assert_patch(report, branch_path)
+    prior = Date.add(s.day, -1)
+    assert has_element?(report, "#report-prior-dates", RitmicaWeb.Values.date_range(prior, prior))
+    assert has_element?(report, ".report-metrics", "Оплаты минус возвраты")
     assert has_element?(report, "#report-trend")
 
     assert has_element?(
@@ -300,6 +337,11 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
              ~s(#report-filters [role=option][aria-selected=true] input[name="branches[]"][value="#{branch}"][checked])
            )
 
+    refute has_element?(reloaded, "#report-branch-#{other.id}")
+    render_click(element(reloaded, ".report-metrics a", "Загрузка"))
+    assert has_element?(reloaded, "#report-row-method", "день одной локации")
+    render_click(element(reloaded, "header a", "Вернуться к показателям"))
+    assert_patch(reloaded, ReportsLive.path(org, :network_analytics, branch, subset))
     refute has_element?(reloaded, "#report-branch-#{other.id}")
 
     assert has_element?(reloaded, ~s(#work-sidebar-nav a[aria-current=page]), "Сводная аналитика")
@@ -469,6 +511,7 @@ defmodule Ritmica.ReportsPayrollWorkplaceTest do
 
     render_click(element(payroll, "a", "Открыть историю расчётов"))
     assert has_element?(payroll, "#payroll-history")
+    assert render(payroll) =~ "проверьте локацию"
     render_click(element(payroll, "#payroll-open-#{revision.id}"))
     assert render(element(payroll, "#payroll-sheet")) =~ "Подмена"
     assert render(element(payroll, "#payroll-sheet")) =~ "Ставка тренера"

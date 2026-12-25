@@ -488,6 +488,7 @@ defmodule RitmicaWeb.LocationBookingLive do
               </span>
               <SaladUI.Button.button
                 id="location-preview-trigger"
+                phx-hook="HeaderTabs"
                 type="button"
                 variant="outline"
                 class="work-button work-outline"

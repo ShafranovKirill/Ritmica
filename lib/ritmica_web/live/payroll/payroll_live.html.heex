@@ -34,6 +34,7 @@
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
+            <p class="work-hint">{gettext("Строка — сохранённая ревизия расчёта сотрудника за выбранный период. Если начисления нет, проверьте локацию, обе границы периода и фиксацию расчёта.")}</p>
             <p :if={@data.content.statements == []} class="work-empty">{gettext("За этот расчётный период ревизий пока нет.")}</p>
             <div :if={@data.content.statements != []} class="report-table">
               <RitmicaWeb.FilterBar.form id="payroll-history-rows-order" phx-change="order" phx-submit="order" class="list-tools">

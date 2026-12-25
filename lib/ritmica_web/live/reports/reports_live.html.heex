@@ -27,7 +27,20 @@
       <SaladUI.Button.button class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
     </RitmicaWeb.FilterBar.form>
     <RitmicaWeb.TodayDashboard.dashboard :if={section == :network_report} data={@data} actor={@actor} />
-    <p :if={section == :branch_report} class="work-hint">{gettext("Выручка учитывает оплаты за визиты выбранного периода. Дата поступления денег может отличаться.")}</p>
+    <p :if={@data.content && !detail} class="work-hint" id="report-scope">
+      <%= case section do %>
+        <% :branch_report -> %>
+          <strong>{branch.name}</strong> · {gettext("Сколько было визитов и какую выручку они принесли? Выберите период по дате начала визита.")}
+        <% :network_analytics -> %>
+          {gettext("Как различаются визиты, загрузка и выручка локаций? Даты визитов считаем по местному времени каждой локации.")}
+        <% :personal_stats -> %>
+          {gettext("Только ваши визиты по дате начала в выбранной локации. Выручка учитывает вашу часть оплат за эти визиты за вычетом возвратов.")}
+        <% :staff_analytics -> %>
+          {gettext("Одна строка — сотрудник в одной локации. Визиты и выручка от них отобраны по дате начала визита.")}
+        <% :network_report -> %>
+          {gettext("Что происходит сегодня? У каждой локации свой местный день.")}
+      <% end %>
+    </p>
     <.filter_form :if={section != :network_report} branch={branch} section={section} data={@data} draft={@draft} params={@params} />
     <.live_component :if={(section == :network_analytics || (section == :branch_report && @data.org.role == :admin)) && @data.org.mode == :pro && @data.content}
       module={RitmicaWeb.ReportBoardEditor} id={"report-boards-#{@data.org.id}"} actor={@actor} org={@data.org.id}
@@ -58,6 +71,7 @@
         <AnalyticsComponents.overview data={@data} params={@params} compact={compact} />
         <SaladUI.Card.card :if={network} class="work-card admin-card admin-stack">
           <h2>{gettext("По локациям")}</h2>
+          <p class="work-hint">{gettext("Одна строка — одна локация. Откройте её название, чтобы проверить визиты за тот же период.")}</p>
           <div class="report-table">
             <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="branch-report-rows" rows={@data.content.branches}
               orders={[{"branch", gettext("По локации"), &String.downcase(label_branch(@data, &1.branch_id))}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>

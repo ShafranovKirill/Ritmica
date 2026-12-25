@@ -1419,7 +1419,7 @@ defmodule Ritmica.Catalog do
   defdelegate assignments(actor, org, kind), to: Ritmica.Catalog.Assignments, as: :list
 
   defdelegate service_placements(actor, org, service, scope),
-    to: Ritmica.Catalog.ServiceStaff,
+    to: ServiceRead,
     as: :placements
 
   def customer_performer_ids(%Access{role: :performer} = member) do
