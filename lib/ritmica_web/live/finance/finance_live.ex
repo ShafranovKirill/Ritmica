@@ -14,6 +14,10 @@ defmodule RitmicaWeb.FinanceLive do
   import RitmicaWeb.FinanceNavigation
   import RitmicaWeb.FinanceFields
 
+  @type_keys ~w(name sort page)
+  @issued_keys ~w(customer status sort after)
+  @return_keys Enum.map(Enum.uniq(@type_keys ++ @issued_keys), &("back_" <> &1))
+
   @impl true
   def mount(_, _, socket) do
     {:ok,
@@ -199,12 +203,12 @@ defmodule RitmicaWeb.FinanceLive do
        )
        when sort in ["", "name", "kind", "reverse", "lowest", "highest"] do
     values = filters |> Map.take(~w(name sort)) |> Map.reject(fn {_, v} -> v == "" end)
-    push_patch(socket, to: towards(data, Map.take(params, ~w(kind)), values))
+    push_patch(socket, to: towards(data, Map.take(params, ["kind" | @return_keys]), values))
   end
 
   defp command("filters", values, %{assigns: %{data: data, live_action: :finance}} = socket) do
     params =
-      TransactionForm.filters(values)
+      Map.merge(Map.take(socket.assigns.params, @return_keys), TransactionForm.filters(values))
 
     push_patch(socket, to: path(data.org.id, data.section, data.branch.id, params))
   end
@@ -318,7 +322,8 @@ defmodule RitmicaWeb.FinanceLive do
     do:
       Map.take(
         params,
-        ~w(from until all_dates status customer actor operation source after sort kind page page_ref name)
+        ~w(from until all_dates status customer actor operation source after sort kind page page_ref name) ++
+          @return_keys
       )
 
   defp towards(data, params, extra \\ %{})
@@ -352,11 +357,49 @@ defmodule RitmicaWeb.FinanceLive do
     end
   end
 
+  # Only carry list filters between the two pages. Never replay a dialog or an operation.
+  defp return_keys, do: @return_keys
+
+  defp counterpart(data, params) do
+    {section, current, previous, defaults} =
+      case data.section do
+        :types ->
+          target = if data.local_kind == "pass", do: :passes, else: :certificates
+          {target, @type_keys, @issued_keys, %{}}
+
+        section ->
+          kind = if section == :passes, do: "pass", else: "certificate"
+          {:types, @issued_keys, @type_keys, %{"kind" => kind}}
+      end
+
+    saved = for key <- current, value = params[key], into: defaults, do: {"back_" <> key, value}
+    query = for key <- previous, value = params["back_" <> key], into: saved, do: {key, value}
+    path(data.org.id, section, data.branch.id, query)
+  end
+
+  defp benefit_state(%{available: left} = pass, _) do
+    expired = pass.expires_at && DateTime.compare(pass.expires_at, DateTime.utc_now()) != :gt
+    balance_state(expired, left, pass.total)
+  end
+
+  defp benefit_state(card, branch) do
+    expiry = card.policy["expires_on"]
+    today = branch.time_zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
+    balance_state(expiry && expiry < today, card.available_minor, card.nominal_minor)
+  end
+
+  defp balance_state(true, _, _), do: gettext("Срок истёк")
+  defp balance_state(_, 0, _), do: gettext("Остаток исчерпан")
+  defp balance_state(_, left, total) when left < total, do: gettext("Частично использован")
+  defp balance_state(_, _, _), do: gettext("Действует")
+
   defp benefit_summary(assigns) do
     ~H"""
     <% product = @item[:pass] || @item.certificate %>
     <dl class="finance-summary">
-      <div><dt>{gettext("Клиент")}</dt><dd>{@item.customer_name}</dd></div>
+      <div><dt>{if @item[:pass], do: gettext("Владелец"), else: gettext("Получатель")}</dt><dd>{@item.customer_name}</dd></div>
+      <div :if={@item[:certificate]}><dt>{gettext("Покупатель")}</dt><dd>{gettext("В карточке не указан")}</dd></div>
+      <div :if={@item[:certificate]}><dt>{gettext("Доставка")}</dt><dd>{gettext("Нет данных о получении письма")}</dd></div>
       <div><dt>{gettext("Локация выдачи")}</dt><dd>{@branch.name}</dd></div>
       <div :if={product.actor_id}><dt>{gettext("Оформил")}</dt><dd>{@item.author || "№#{product.actor_id}"}</dd></div>
       <%= if pass = @item[:pass] do %>
@@ -398,13 +441,15 @@ defmodule RitmicaWeb.FinanceLive do
   defp sheet_focus(%{"new" => mode}), do: "finance-open-#{mode}"
 
   defp sheet_title(:types, %{"edit" => _, "kind" => "certificate"}),
-    do: gettext("Настройки сертификата")
+    do: gettext("Настройки вида сертификата")
 
-  defp sheet_title(:types, %{"edit" => _, "kind" => "pass"}), do: gettext("Настройки абонемента")
+  defp sheet_title(:types, %{"edit" => _, "kind" => "pass"}),
+    do: gettext("Настройки вида абонемента")
+
   defp sheet_title(:types, %{"edit" => _}), do: gettext("Настройки")
   defp sheet_title(:prepayment, _), do: gettext("Обязательная предоплата")
-  defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать сертификат")
-  defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать абонемент")
+  defp sheet_title(:types, %{"kind" => "certificate"}), do: gettext("Создать вид сертификата")
+  defp sheet_title(:types, %{"kind" => "pass"}), do: gettext("Создать вид абонемента")
   defp sheet_title(:types, _), do: gettext("Новый вид")
   defp sheet_title(_, %{"new" => "issue"}), do: gettext("Выдать клиенту")
   defp sheet_title(:certificates, %{"new" => "sell"}), do: gettext("Продать сертификат")

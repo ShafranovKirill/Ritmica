@@ -304,6 +304,7 @@
           </section>
 
           <section :if={section == :bonuses} class="admin-stack">
+            <p class="work-hint">{gettext("За завершённый визит можно один раз начислить баллы. Баланс клиента равен сумме начислений.")}</p>
             <RitmicaWeb.FilterBar.form id="bonus-filters" class="list-tools" phx-submit="filters" phx-change="filters">
               <.field name="name" type="search" label={gettext("Имя клиента")} placeholder={gettext("Поиск по имени клиента")} value={@params["name"]} maxlength="160" phx-debounce="300" />
               <RitmicaWeb.FilterBar.customer_sort id="bonus-sort" value={@params["sort"]} />
@@ -335,6 +336,7 @@
           </section>
 
           <section :if={section == :loyalty} class="admin-stack" aria-label={gettext("Персональные скидки")}>
+            <p class="work-hint">{gettext("При записи скидка действует для выбранного клиента и услуги. Если акция локации выгоднее, применяется только акция.")}</p>
             <RitmicaWeb.FilterBar.form id="growth-loyalty-filters" class="list-tools" phx-submit="filters" phx-change="filters">
               <.field name="name" type="search" label={gettext("Имя клиента")} placeholder={gettext("Поиск по имени клиента")} value={@params["name"]} maxlength="160" phx-debounce="300" />
               <RitmicaWeb.FilterBar.sort id="discount-rows-sort" value={@params["sort"]} options={[{gettext("По названию"),""},{gettext("По клиенту"),"customer"},{gettext("По приоритету"),"priority"}]} />
@@ -688,9 +690,9 @@
                       <.field name="priority" label={gettext("Приоритет")} type="number" value={@draft["priority"] || (rule && rule.priority) || "0"} min="-1000" max="1000" required />
                     </div>
                   </div>
-                  <p class="work-hint">{gettext("Первой применяется скидка с наибольшим приоритетом.")}</p>
+                  <p class="work-hint">{gettext("При 0% правило не действует. Первой применяется скидка с наибольшим приоритетом. Если она запрещает совмещение, остальные скидки не действуют.")}</p>
                   <RitmicaWeb.SharedItem.setting name="combinable" label={gettext("Совмещать с другими скидками")}
-                    hint={gettext("Каждая следующая совместимая скидка уменьшает оставшуюся сумму.")}
+                    hint={gettext("Каждая следующая совместимая скидка уменьшает оставшуюся сумму. Например, две скидки по 10% вместе дают 19% до округления.")}
                     checked={Map.get(@draft,"combinable",to_string(rule && rule.combinable)) == "true"} />
                 </SaladUI.Card.card>
                 <p :if={@error} class="work-alert" role="alert">{@error}</p>

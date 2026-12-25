@@ -235,7 +235,7 @@
   .branch-day-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
 }
 @media (max-width: 760px) {
-  .admin-page-heading:has(#finance-open-type) .work-page-title { flex-basis: max-content; }
+  .admin-page-heading:has(#finance-open-type, #finance-open-issue) .work-page-title { flex-basis: max-content; }
 }
 .loyalty-directory { min-width: 0; overflow: hidden; }
 .loyalty-directory .loyalty-table tbody tr td:first-child { font-weight: 400; }

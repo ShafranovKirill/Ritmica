@@ -360,6 +360,16 @@ try {
     [process.env.PASSES, 1440, "visits", "5"],
   ]) {
     await openSettings(url, width, "#finance-open-type", "Настройки лояльности", field === "nominal" ? "Виды сертификатов" : "Виды абонементов");
+    await page.locator("#finance-issued").press("Enter");
+    await page.locator(".phx-connected #finance-open-issue").waitFor();
+    assert.equal(new URL(page.url()).pathname, url.split("?")[0]);
+    for (const w of [760, 761, width]) {
+      await page.setViewportSize({width: w, height: 800});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    const back = page.locator("header").getByRole("link", {name:"Настройки", exact:true});
+    await back.click();
+    await page.locator(".phx-connected #finance-open-type").waitFor();
     const create = page.locator("#finance-open-type");
     await create.focus();
     await create.press("Enter");

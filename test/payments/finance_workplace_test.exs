@@ -106,6 +106,66 @@ defmodule Ritmica.FinanceWorkplaceTest do
     {:ok, Map.merge(payload, %{"id" => "admin-fixture-refund", "status" => "succeeded"})}
   end
 
+  test "issued balances survive filtering, history and a round trip through type settings" do
+    alias Ritmica.{Organizations, Passes}
+    alias RitmicaWeb.FinanceNavigation
+    s = studio("issued-review")
+    org = s.org.id
+    actor = s.owner.id
+    branch = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:passes_and_gift_cards])
+    conn = staff_conn(s.owner, "review@example.test")
+    {:ok, active} = Passes.issue(actor, org, "active", s.customer.id, %{visits: 4})
+
+    {:ok, expired} =
+      Passes.issue(actor, org, "expired", s.customer.id, %{
+        visits: 4,
+        expires_at: DateTime.add(DateTime.utc_now(), -1, :day)
+      })
+
+    {:ok, before} = Passes.history(actor, org, expired.id)
+    {:ok, page, _} = live(conn, FinanceNavigation.path(org, :passes, branch))
+    assert has_element?(page, "#finance-entry-#{active.id}", "Действует")
+    assert has_element?(page, "#finance-entry-#{expired.id}", "Срок истёк")
+    render_submit(element(page, "#finance-benefit-filters"), %{"status" => "expired"})
+    refute has_element?(page, "#finance-row-#{active.id}")
+
+    {:ok, types, _} =
+      page |> element("header a", "Настройки") |> render_click() |> follow_redirect(conn)
+
+    render_change(element(types, "#finance-type-filters"), %{
+      "name" => String.duplicate("Я", 120),
+      "sort" => "reverse"
+    })
+
+    {:ok, issued, _} =
+      types |> element("#finance-issued") |> render_click() |> follow_redirect(conn)
+
+    refute has_element?(issued, "#finance-row-#{active.id}")
+    render_click(element(issued, "#finance-row-#{expired.id}"))
+    assert has_element?(issued, "#finance-sheet", "Срок истёк")
+    render_click(element(issued, "#finance-sheet-panel-tab-history"))
+    assert has_element?(issued, "#finance-history-rows", "Выдача")
+    assert {:ok, ^before} = Passes.history(actor, org, expired.id)
+    other = add_branch(s)
+
+    {:ok, elsewhere, _} =
+      live(conn, FinanceNavigation.path(org, :passes, other.id, %{"detail" => expired.id}))
+
+    refute has_element?(elsewhere, ".finance-summary")
+    desk = account("Reception")
+    grant(s.owner, s.org, desk, :reception, [s.branch])
+
+    {:ok, denied, _} =
+      live(
+        staff_conn(desk, "review-desk@example.test"),
+        FinanceNavigation.path(org, :certificates, branch, %{"detail" => 1})
+      )
+
+    refute has_element?(denied, "#finance-open-issue")
+    refute render(denied) =~ "₽"
+  end
+
   test "loyalty navigation follows the enabled modules and preserves the branch" do
     alias Ritmica.Organizations
     alias RitmicaWeb.{FinanceNavigation, GrowthNavigation, LoyaltyNavigation}
@@ -428,6 +488,17 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert unpaid_html =~ "/visits/#{card_visit}"
 
     assert card_ui |> form("#visit-finance-cash") |> render_submit() =~ "Оплата на месте"
+
+    {:ok, review, _} =
+      live(
+        conn,
+        FinanceNavigation.path(org, :certificates, branch, %{"detail" => certificate.id})
+      )
+
+    assert has_element?(review, "#finance-sheet", "Частично использован")
+    assert has_element?(review, ".finance-summary", "Получатель")
+    assert has_element?(review, ".finance-summary", "Покупатель")
+    assert has_element?(review, ".finance-summary", "Нет данных о получении письма")
 
     assert {:ok, %{certificate: %{available_minor: 10_000}, entries: entries}} =
              Ritmica.Certificates.history(actor, org, certificate.id)

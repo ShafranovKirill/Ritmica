@@ -27,7 +27,7 @@
       <% section_nav = @data && (settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, settings) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
         <:action :if={(@data[:catalog] || (@data[:local_kind] && Ritmica.Permissions.available?(@data.org, :edit_branch))) && @data.branches != []}>
-          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{sheet_title(:types, %{"kind" => @data[:catalog] || @data[:local_kind]})}</.link>
+          <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{gettext("Создать вид")}</.link>
         </:action>
         <:action :if={@data.section in [:passes, :certificates]}>
           <.link id="finance-open-issue" patch={towards(@data, @params, %{"new" => "issue", "op" => @key})} class="work-button work-primary">{gettext("Выдать")}</.link>
@@ -38,8 +38,7 @@
         <:action :if={@data.section in [:passes, :certificates, :checkout]}>
           <RitmicaWeb.BranchSettingsNavigation.settings_link to={case @data.section do
             :checkout -> RitmicaWeb.StudioPaths.path(@data.org.id, "prepayment", @data.branch.id)
-            :passes -> path(@data.org.id, :types, @data.branch.id, %{"kind" => "pass"})
-            :certificates -> path(@data.org.id, :types, @data.branch.id, %{"kind" => "certificate"})
+            _ -> counterpart(@data, @params)
           end} />
         </:action>
         <:navigation :if={section_nav}>
@@ -109,7 +108,7 @@
               <.field type="search" name="q" label={gettext("Поиск клиента по имени")} placeholder={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
             </RitmicaWeb.FilterBar.form>
             <RitmicaWeb.FilterBar.form id="finance-benefit-filters" phx-submit="filters">
-              <RitmicaWeb.FilterBar.panel id="benefit-options" count={RitmicaWeb.FilterBar.count(@params, ~w(customer status))} reset={path(org.id,section,branch.id)}>
+              <RitmicaWeb.FilterBar.panel id="benefit-options" count={RitmicaWeb.FilterBar.count(@params, ~w(customer status))} reset={path(org.id,section,branch.id,Map.take(@params,return_keys()))}>
                 <RitmicaWeb.FilterBar.select id="finance-benefit-filters-customer" name="customer" label={gettext("Клиент")} value={@params["customer"]}
                   options={[{gettext("Все клиенты"), ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
                 <RitmicaWeb.FilterBar.select id="finance-benefit-filters-status" name="status" label={gettext("Состояние")} value={@params["status"]}
@@ -123,11 +122,17 @@
           <%= if section == :types do %>
             <% product = @data[:local_kind] || @data[:catalog] %>
             <% amount = if product == "certificate", do: gettext("Номинал"), else: gettext("Стоимость") %>
+            <p :if={@data[:local_kind] in ["pass", "certificate"]} class="work-hint">
+              {gettext("Условия вида применяются при новой выдаче или продаже.")}
+              <.link id="finance-issued" navigate={counterpart(@data, @params)} class="work-inline-link">
+                {if product == "pass", do: gettext("Проверить выданные абонементы"), else: gettext("Проверить выданные сертификаты")}
+              </.link>
+            </p>
             <RitmicaWeb.FilterBar.form id="finance-type-filters" class="list-tools" phx-change="type-sort" phx-submit="type-sort">
               <.field type="search" name="name" label={gettext("Поиск по названию")} placeholder={gettext("Поиск по названию")} value={@params["name"]} maxlength="120" phx-debounce="300" />
               <RitmicaWeb.FilterBar.sort id="finance-type-rows-sort" value={@params["sort"]} options={type_orders(product)} />
             </RitmicaWeb.FilterBar.form>
-            <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"] not in [nil, ""], do: towards(@data, Map.take(@params, ~w(kind sort)))}>
+            <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"] not in [nil, ""], do: towards(@data, Map.take(@params, ~w(kind sort) ++ return_keys()))}>
               {if @params["name"] not in [nil, ""], do: gettext("По этому названию ничего не найдено."), else: gettext("Список пока пуст.")}
             </RitmicaWeb.FilterBar.empty>
             <SaladUI.Card.card :if={@data.rows != []} class="work-card loyalty-directory">
@@ -168,7 +173,7 @@
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :passes, :certificates] && !@data[:period_errors]}
             class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
-              {if map_size(params_for(@params)) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
+              {if map_size(Map.drop(params_for(@params), return_keys())) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
               <.link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-button work-outline">{gettext("Очистить фильтры")}</.link>
               <.link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} class="work-button work-outline">{gettext("Посмотреть за всё время")}</.link>
             </p>
@@ -182,6 +187,7 @@
                     </SaladUI.Table.table_row>
                     <SaladUI.Table.table_row :if={section in [:passes, :certificates]}>
                       <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Выдано")}</SaladUI.Table.table_head>
+                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Состояние")}</SaladUI.Table.table_head>
                       <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата выдачи")}</SaladUI.Table.table_head>
                       <SaladUI.Table.table_head {%{scope: "col"}} class="finance-number">{gettext("Доступный остаток")}</SaladUI.Table.table_head>
                     </SaladUI.Table.table_row>
@@ -207,6 +213,7 @@
                             class="work-inline-link">№{row.id}</.link>
                           <div><RitmicaWeb.TableLinks.entity kind={:customer} org={org} branch={branch.id} id={row.customer_id} label={row.customer_name} /></div>
                         </SaladUI.Table.table_cell>
+                        <SaladUI.Table.table_cell data-label={gettext("Состояние")}>{benefit_state(row, branch)}</SaladUI.Table.table_cell>
                         <SaladUI.Table.table_cell data-label={gettext("Дата выдачи")}>{format_time(row.inserted_at, branch)}</SaladUI.Table.table_cell>
                         <SaladUI.Table.table_cell data-label={gettext("Доступный остаток")} class="finance-number">{case section do
                           :passes -> gettext("%{row_available} из %{row_total}", row_available: row.available, row_total: row.total)
@@ -237,7 +244,7 @@
               actor={@actor} token={@work_token} org={org} zone={branch.time_zone}
               target={{if(section == :passes, do: :pass, else: :certificate), product.id}}
               tab={@params["tab"]} tabs={[{"info",gettext("Информация")},{"history",gettext("История")}]} path={tab_path} :let={active}>
-              <:summary><p>{format_time(product.inserted_at,branch)}</p></:summary>
+              <:summary><p>{benefit_state(product, branch)} · {gettext("Выдан")} {format_time(product.inserted_at,branch)}</p></:summary>
               <div :if={active == "info"} class="work-card admin-card"><.benefit_summary item={item} branch={branch} /></div>
               <div :if={active == "history"} class="work-card admin-card admin-stack">
                 <h3>{gettext("История")}</h3>
@@ -286,6 +293,7 @@
                 <input type="hidden" name="values[kind]" value={current_kind} />
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h3>{gettext("Основное")}</h3>
+                  <p class="work-hint">{gettext("Вы настраиваете вид. Уже выданные экземпляры сохранят свои условия и остатки.")}</p>
                   <.field name="values[name]" label={gettext("Название")} value={@draft["name"]} maxlength="120" required />
                   <RitmicaWeb.SharedItem.setting :if={branch} name="values[branch_enabled]" checked={@draft["branch_enabled"] != "false"}
                     label={gettext("Доступен в локации «%{name}»", name: current_branch.name)}
@@ -294,7 +302,17 @@
                     label={gettext("Общий для всех локаций")} hint={gettext("Локации используют одни условия. Каждая локация может отключить выдачу у себя.")} />
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
-                  <h3>{if pass?, do: gettext("Посещения и стоимость"), else: gettext("Номинал и срок")}</h3>
+                  <% previous = if selected && service_choice(selected.terms, @data.services) == "keep", do: [%{id: "keep", name: gettext("Сохранить прежний набор услуг")}], else: [] %>
+                  <% service = Enum.find(previous ++ @data.services, &(to_string(&1.id) == to_string(@draft["service"]))) %>
+                  <RitmicaWeb.Disclosure.section id="benefit-service-options">
+                    <:title>{gettext("Услуги")} · {if service, do: service.name, else: gettext("Все услуги")}</:title>
+                    <RitmicaWeb.ServicePicker.picker id="benefit-service" name="values[service]" query_name="values[service_query]"
+                      value={@draft["service"] || ""} query={@draft["service_query"]} categories={@data.categories} items={@data.services}
+                      shortcuts={previous ++ [%{id: "", name: gettext("Все услуги")}]} />
+                  </RitmicaWeb.Disclosure.section>
+                </SaladUI.Card.card>
+                <SaladUI.Card.card class="work-card admin-card admin-stack">
+                  <h3>{if pass?, do: gettext("Посещения, стоимость и срок"), else: gettext("Номинал и срок")}</h3>
                   <div class="loyalty-fields">
                     <div :if={pass?}>
                       <.field name="values[visits]" label={gettext("Количество посещений")} type="number" value={@draft["visits"]} min="1" max="1000" required />
@@ -313,16 +331,6 @@
                     </div>
                   </div>
                   <p class="work-hint">{gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} {if pass?, do: gettext("Часовой пояс локации — %{zone}.", zone: current_branch.time_zone)}</p>
-                </SaladUI.Card.card>
-                <SaladUI.Card.card class="work-card admin-card admin-stack">
-                  <% previous = if selected && service_choice(selected.terms, @data.services) == "keep", do: [%{id: "keep", name: gettext("Сохранить прежний набор услуг")}], else: [] %>
-                  <% service = Enum.find(previous ++ @data.services, &(to_string(&1.id) == to_string(@draft["service"]))) %>
-                  <RitmicaWeb.Disclosure.section id="benefit-service-options">
-                    <:title>{gettext("Услуги")} · {if service, do: service.name, else: gettext("Все услуги")}</:title>
-                    <RitmicaWeb.ServicePicker.picker id="benefit-service" name="values[service]" query_name="values[service_query]"
-                      value={@draft["service"] || ""} query={@draft["service_query"]} categories={@data.categories} items={@data.services}
-                      shortcuts={previous ++ [%{id: "", name: gettext("Все услуги")}]} />
-                  </RitmicaWeb.Disclosure.section>
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h3>{gettext("Правила использования")}</h3>
