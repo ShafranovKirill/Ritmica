@@ -1,6 +1,6 @@
 import {catalogList} from "./catalog.js";
 import {node, action, icon} from "./dom.js";
-import {galleryKeys, gallerySwipe, locationGallery, locationPhotos} from "./store-gallery.js";
+import {galleryArrows, galleryKeys, gallerySwipe, photoCarousel} from "./store-gallery.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
 const quiet = {class: "booking-button booking-quiet"};
@@ -32,6 +32,11 @@ function phoneContact(phone, t) {
   const content = [icon("phone"), node("span", {}, [number])];
   const control = dial ? node("a", {href: phone.href, ...attrs}, content) : action(content, copy, attrs);
   return node("div", {class: "store-contact store-copy-action"}, [control, status]);
+}
+
+function locationPhotos(branch, purpose) {
+  const source = document.getElementById("booking-about-location-" + branch.id);
+  return Array.from(source?.querySelectorAll('img[data-location-photo="' + purpose + '"][src]') || []);
 }
 
 function locationCard(branch, yandex, t) {
@@ -130,10 +135,12 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
   const photo = node("img", {alt: "", draggable: "false", decoding: "async"});
   const close = action(icon("close"), () => dialog.close(), {...quiet, autofocus: true, "aria-label": t("Закрыть")});
   const details = node("div", {class: "store-viewer-details", "aria-live": "polite"});
-  const move = delta => {
-    index = (index + delta + works.length) % works.length;
+  const multiple = works.length > 1;
+  const arrows = fullScreen && multiple && galleryArrows({previousLabel: t("Назад"), nextLabel: t("Вперёд"), move});
+  function show() {
     title.textContent = t(label) + " " + (index + 1) + " / " + works.length;
     photo.src = works[index].data;
+    if (arrows) arrows.update(index, works.length);
     const item = works[index].service;
     if (item && booking) {
       details.replaceChildren(node("strong", {}, [item.name]),
@@ -143,10 +150,16 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
           booking.select(item);
         }, {class: "booking-button booking-primary"}));
     } else details.replaceChildren();
-  };
+  }
+  function move(delta) {
+    const next = index + delta;
+    if (fullScreen && (next < 0 || next >= works.length)) return;
+    index = (next + works.length) % works.length;
+    show();
+  }
   const frame = node("div", {class: "store-frame"}, [
     photo,
-    works.length > 1 && [
+    arrows ? arrows.elements : multiple && [
       action(icon("previous"), () => move(-1), {...quiet, "aria-label": t("Назад")}),
       action(icon("next"), () => move(1), {...quiet, "aria-label": t("Вперёд")})
     ]
@@ -159,16 +172,16 @@ export function viewer(works, index, trigger, t, label = "Примеры раб�
     frame,
     details
   ]);
-  if (works.length > 1) {
+  if (multiple) {
     galleryKeys(dialog, move);
     if (fullScreen) gallerySwipe(frame, move);
   }
   dialog.onclose = () => {
     dialog.remove();
-    if (document.activeElement === document.body) trigger.focus({preventScroll: true});
+    if (fullScreen || document.activeElement === document.body) trigger.focus({preventScroll: true});
   };
   trigger.closest(".booking-stage").append(dialog);
-  move(0);
+  show();
   dialog.showModal();
 }
 
@@ -194,8 +207,14 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
     .filter(([key]) => links[key]?.startsWith("https://"))
     .map(([key, label]) => externalLink(links[key], {...quiet, "aria-label": label, title: label}, [icon(key)]));
   function hero() {
-    const gallery = locationGallery(branch, t, (photos, index, trigger) =>
-      viewer(photos, index, trigger, t, "Фото локации", {fullScreen: true}));
+    const photos = locationPhotos(branch, "gallery").map(img => ({data: img.getAttribute("src")}));
+    const label = t("Фото локации");
+    const gallery = photoCarousel({
+      photos, label, openLabel: t("Открыть фото локации"),
+      previousLabel: label + " · " + t("Назад"),
+      nextLabel: label + " · " + t("Вперёд"),
+      onOpen: (index, trigger) => viewer(photos, index, trigger, t, "Фото локации", {fullScreen: true})
+    });
     const portrait = master?.photo_available && staffPhoto(master.id, "store-identity-portrait");
     const logo = data.card?.logo && image(data.card.logo);
     if (logo && !data.card.has_location_logo) logo.classList.add("store-identity-company-logo");

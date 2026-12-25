@@ -35,45 +35,53 @@ export function gallerySwipe(element, move) {
   }, {capture: true});
 }
 
-export function locationPhotos(branch, purpose) {
-  const source = document.getElementById("booking-about-location-" + branch.id);
-  return Array.from(source?.querySelectorAll('img[data-location-photo="' + purpose + '"][src]') || []);
+export function galleryArrows({previousLabel, nextLabel, move}) {
+  const arrow = (delta, symbol, label) => action(icon(symbol), () => move(delta), {
+    class: "booking-button store-gallery-arrow store-gallery-arrow-" + symbol,
+    "aria-label": label
+  });
+  const previous = arrow(-1, "previous", previousLabel);
+  const next = arrow(1, "next", nextLabel);
+  return {
+    elements: [previous, next],
+    update(index, count) {
+      const focused = document.activeElement;
+      previous.hidden = index === 0;
+      next.hidden = index === count - 1;
+      if (focused === previous && previous.hidden) next.focus({preventScroll: true});
+      if (focused === next && next.hidden) previous.focus({preventScroll: true});
+    }
+  };
 }
 
-export function locationGallery(branch, t, view) {
-  const photos = locationPhotos(branch, "gallery").map(img => ({data: img.getAttribute("src")}));
+export function photoCarousel({photos, label, openLabel, previousLabel, nextLabel, onOpen}) {
   if (!photos.length) return null;
 
-  const label = t("Фото локации");
-  const picture = node("img", {alt: "", draggable: "false", decoding: "async", width: 360, height: 360});
-  const open = action([picture, node("span", {class: "store-gallery-expand"}, [icon("expand")])],
-    event => view(photos, index, event.currentTarget), {
-      class: "booking-button store-gallery-open", "aria-haspopup": "dialog"
-    });
+  const picture = node("img", {alt: "", draggable: "false", decoding: "async"});
+  const open = action(picture, event => onOpen(index, event.currentTarget), {
+    class: "booking-button store-gallery-open", "aria-haspopup": "dialog"
+  });
+  const multiple = photos.length > 1;
+  const arrows = multiple && galleryArrows({previousLabel, nextLabel, move});
   const status = node("span", {class: "store-gallery-status", role: "status"});
   const dots = photos.map(() => node("span"));
   let index = 0;
+  const position = () => (index + 1) + " / " + photos.length;
   function show() {
-    const position = (index + 1) + " / " + photos.length;
     picture.hidden = false;
     picture.src = photos[index].data;
-    open.setAttribute("aria-label", t("Открыть фото локации") + " " + position);
+    open.setAttribute("aria-label", openLabel + " " + position());
     dots.forEach((dot, i) => dot.classList.toggle("current", index === i));
+    if (arrows) arrows.update(index, photos.length);
   }
   function move(delta) {
-    index = (index + delta + photos.length) % photos.length;
+    const next = index + delta;
+    if (next < 0 || next >= photos.length) return;
+    index = next;
     show();
-    status.textContent = label + " " + (index + 1) + " / " + photos.length;
+    status.textContent = label + " " + position();
   }
-  const multiple = photos.length > 1;
-  const arrow = (delta, symbol, title) => action(icon(symbol), () => move(delta), {
-    class: "booking-button store-gallery-arrow",
-    "aria-label": label + " · " + t(title)
-  });
-  const frame = node("div", {class: "store-gallery-frame"}, [
-    open,
-    multiple && [arrow(-1, "previous", "Назад"), arrow(1, "next", "Вперёд")]
-  ]);
+  const frame = node("div", {class: "store-gallery-frame"}, [open, arrows && arrows.elements]);
   const gallery = node("section", {class: "store-gallery", "aria-label": label}, [
     frame,
     multiple && node("div", {class: "store-gallery-dots", "aria-hidden": "true"}, dots),

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {setTimeout as pause} from "node:timers/promises";
 import {chromium} from "playwright-core";
 
 const [, , mode, day] = process.argv;
@@ -395,23 +396,46 @@ async function checkLocationGallery() {
   const gallery = stage.getByRole("region", {name: "Фото локации", exact: true});
   const first = gallery.getByRole("button", {name: "Открыть фото локации 1 / 2", exact: true});
   const second = gallery.getByRole("button", {name: "Открыть фото локации 2 / 2", exact: true});
+  const previous = gallery.getByRole("button", {name: "Фото локации · Назад", exact: true});
+  const next = gallery.getByRole("button", {name: "Фото локации · Вперёд", exact: true});
   const firstPhoto = await first.locator("img").getAttribute("src");
+  assert.equal(await first.locator("svg").count(), 0);
   assert.equal(await gallery.locator(".store-gallery-dots span").count(), 2);
   assert(await first.evaluate(button => {
     const box = button.getBoundingClientRect();
     const copy = button.closest(".store-hero").querySelector(".store-copy").getBoundingClientRect();
     return box.width === 360 && box.height === 360 && box.right < copy.left;
   }));
-  await gallery.getByRole("button", {name: "Фото локации · Вперёд"}).click();
+  assert.equal(await previous.count(), 0);
+  await checkGalleryArrow(next, "right");
+  await first.press("ArrowLeft");
+  await first.waitFor();
+  await next.press("Enter");
+  await previous.and(gallery.locator(":focus-visible")).waitFor();
+  assert.equal(await next.count(), 0);
+  await checkGalleryArrow(previous, "left");
   assert.notEqual(await second.locator("img").getAttribute("src"), firstPhoto);
-  await second.press("ArrowLeft");
+  await second.press("ArrowRight");
+  await second.waitFor();
+  await previous.press("Enter");
+  await next.and(gallery.locator(":focus-visible")).waitFor();
   await first.press("Enter");
   const viewer = stage.getByRole("dialog", {name: "Фото локации 1 / 2"});
   await viewer.waitFor();
   assert(await viewer.evaluate(dialog =>
     dialog.clientWidth === document.documentElement.clientWidth && dialog.clientHeight === innerHeight));
+  assert.equal(await viewer.getByRole("button", {name: "Назад", exact: true}).count(), 0);
+  await checkGalleryArrow(viewer.getByRole("button", {name: "Вперёд", exact: true}));
+  await page.keyboard.press("ArrowLeft");
+  await viewer.waitFor();
+  await viewer.getByRole("button", {name: "Вперёд", exact: true}).press("Enter");
+  const viewerLast = stage.getByRole("dialog", {name: "Фото локации 2 / 2"});
+  const backInViewer = viewerLast.getByRole("button", {name: "Назад", exact: true});
+  await backInViewer.and(viewerLast.locator(":focus-visible")).waitFor();
+  assert.equal(await viewerLast.getByRole("button", {name: "Вперёд", exact: true}).count(), 0);
+  await checkGalleryArrow(backInViewer);
   await page.keyboard.press("ArrowRight");
-  await stage.getByRole("dialog", {name: "Фото локации 2 / 2"}).waitFor();
+  await viewerLast.waitFor();
   await page.keyboard.press("Escape");
   await first.and(stage.locator(":focus-visible")).waitFor();
 
@@ -419,17 +443,67 @@ async function checkLocationGallery() {
   try {
     await mobile.goto(url + "&lang=ru");
     const open = mobile.getByRole("button", {name: "Открыть фото локации 1 / 2", exact: true});
+    const last = mobile.getByRole("button", {name: "Открыть фото локации 2 / 2", exact: true});
     const bounds = await open.boundingBox();
     assert(bounds && bounds.width === bounds.height && bounds.width < 390);
+    await checkGalleryArrow(mobile.getByRole("button", {name: "Фото локации · Вперёд", exact: true}), "right");
     const cdp = await mobile.context().newCDPSession(mobile);
-    const x = Math.round(bounds.x + bounds.width * .75);
-    const y = Math.round(bounds.y + bounds.height * .5);
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]});
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{x: x - 90, y}]});
-    await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
-    await mobile.getByRole("button", {name: "Открыть фото локации 2 / 2", exact: true}).waitFor();
+    const swipe = async (area, delta) => {
+      const {x: left, y: top, width, height} = await area.boundingBox();
+      const x = Math.round(left + width / 2);
+      const y = Math.round(top + height / 2);
+      await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [{x, y}]});
+      for (let step = 1; step <= 5; step++) {
+        await pause(22);
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove", touchPoints: [{x: x + Math.round(delta * step / 5), y}]
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+    };
+    await open.tap();
+    const fullFirst = mobile.getByRole("dialog", {name: "Фото локации 1 / 2"});
+    const fullLast = mobile.getByRole("dialog", {name: "Фото локации 2 / 2"});
+    await fullFirst.waitFor();
+    await swipe(fullFirst.locator(".store-frame"), 90);
+    await fullFirst.waitFor();
+    await swipe(fullFirst.locator(".store-frame"), -90);
+    await fullLast.waitFor();
+    await swipe(fullLast.locator(".store-frame"), -90);
+    await fullLast.waitFor();
+    await checkGalleryArrow(fullLast.getByRole("button", {name: "Назад", exact: true}));
+    await swipe(fullLast.locator(".store-frame"), 90);
+    await fullFirst.getByRole("button", {name: "Закрыть", exact: true}).press("Enter");
+    await open.waitFor();
+    await swipe(open, 90);
+    await open.waitFor();
+    await swipe(open, -90);
+    await last.waitFor();
+    await checkGalleryArrow(mobile.getByRole("button", {name: "Фото локации · Назад", exact: true}), "left");
+    await swipe(last, -90);
+    await last.waitFor();
     assert.equal(await mobile.locator("dialog[open]").count(), 0);
+    // Pause between gestures as when looking at the selected photo before opening it.
+    await pause(400);
+    await last.tap({position: {x: Math.round(bounds.width / 2 + 50), y: Math.round(bounds.height / 2 + 50)}});
+    await fullLast.waitFor();
   } finally { await mobile.close(); }
+}
+
+async function checkGalleryArrow(arrow, edge = null) {
+  const dimensions = await arrow.evaluate((button, edge) => {
+    const box = button.getBoundingClientRect();
+    const circle = getComputedStyle(button, "::before");
+    const photo = button.closest(".store-gallery-frame")?.querySelector("img").getBoundingClientRect();
+    return {
+      hitsize: [box.width, box.height],
+      circle: [circle.width, circle.height],
+      fits: box.left >= 0 && box.right <= innerWidth,
+      centeredX: !edge || Math.abs(box.left + box.width / 2 - photo[edge]) < 1,
+      centeredY: !edge || Math.abs(box.top + box.height / 2 - (photo.top + photo.height / 2)) < 1
+    };
+  }, edge);
+  assert.deepEqual(dimensions, {hitsize: [44, 44], circle: ["36px", "36px"], fits: true, centeredX: true, centeredY: true});
 }
 
 async function crowdedStore() {

@@ -653,7 +653,7 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
 .store-page .store-hero .booking-quiet:is(:enabled, a):hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .store-gallery { min-width: 0; position: relative; }
 .store-gallery-frame { position: relative; }
-.store-page .store-gallery-open {
+.booking-button.store-gallery-open {
   position: relative;
   display: block;
   width: 100%;
@@ -663,6 +663,7 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   border-radius: 16px;
   overflow: hidden;
   background: var(--booking-surface);
+  cursor: zoom-in;
   touch-action: pan-y pinch-zoom;
 }
 .store-gallery-open img {
@@ -672,30 +673,43 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   height: 100%;
   object-fit: cover;
 }
-.store-page .store-gallery-open:focus-visible { outline-offset: 3px; }
-.store-gallery-expand, .store-page .store-gallery-arrow {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: var(--booking-surface);
-  color: var(--booking-text);
-  border: 1px solid var(--booking-border);
+.booking-button.store-gallery-open:focus-visible {
+  outline: 3px solid var(--booking-focus);
+  outline-offset: 3px;
 }
-.store-gallery-expand {
-  inset-inline-end: 8px;
-  inset-block-end: 8px;
+.booking-button.store-gallery-arrow {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--booking-text);
+}
+.booking-button.store-gallery-arrow:not([hidden]) { display: grid; place-items: center; }
+.booking-button.store-gallery-arrow::before {
+  content: "";
+  box-sizing: border-box;
+  grid-area: 1 / 1;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-}
-.store-page .store-gallery-arrow {
-  inset-block-start: 50%;
-  inset-inline-start: 8px;
-  transform: translateY(-50%);
   border-radius: 50%;
+  background: var(--booking-surface);
+  border: 1px solid var(--booking-border);
 }
-.store-page .store-gallery-arrow:last-child { inset-inline: auto 8px; }
+.booking-button.store-gallery-arrow .booking-icon { grid-area: 1 / 1; position: relative; }
+.booking-button.store-gallery-arrow:enabled:hover { box-shadow: none; }
+.booking-button.store-gallery-arrow:enabled:hover::before { background: var(--booking-field); }
+.booking-button.store-gallery-arrow:focus-visible { outline: none; }
+.booking-button.store-gallery-arrow:focus-visible::before {
+  outline: 2px solid var(--booking-focus);
+  outline-offset: 1px;
+}
+.store-gallery-arrow-previous { inset-inline-start: -22px; }
+.store-gallery-arrow-next { inset-inline-end: -22px; }
 .store-gallery-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .store-gallery-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--booking-muted); opacity: .48; }
 .store-gallery-dots .current { background: var(--booking-text); opacity: 1; }
@@ -1041,8 +1055,8 @@ article.store-card > .booking-muted { padding-block: 12px; text-align: center; }
 .store-viewer .booking-dialog-heading { padding: 0 0 8px 6px; }
 .store-frame { position: relative; display: grid; place-items: center; }
 .store-frame img { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 14px; }
-.store-frame .booking-button { position: absolute; left: 6px; padding: 0; border-radius: 50%; background: var(--booking-surface); }
-.store-frame .booking-button:last-child { left: auto; right: 6px; }
+.store-frame .booking-button:not(.store-gallery-arrow) { position: absolute; left: 6px; padding: 0; border-radius: 50%; background: var(--booking-surface); }
+.store-frame .booking-button:not(.store-gallery-arrow):last-child { left: auto; right: 6px; }
 .store-viewer-details:not(:empty) { display: grid; gap: 6px; padding: 16px 4px 4px; }
 .store-viewer-details p { margin: 0 0 6px; color: var(--booking-muted); }
 .store-page .store-location-viewer[open] {
@@ -1058,6 +1072,8 @@ article.store-card > .booking-muted { padding-block: 12px; text-align: center; }
 }
 .store-location-viewer .store-frame { min-height: 0; touch-action: pinch-zoom; }
 .store-location-viewer .store-frame img { height: 100%; max-height: none; }
+.store-location-viewer .store-gallery-arrow-previous { inset-inline-start: 6px; }
+.store-location-viewer .store-gallery-arrow-next { inset-inline-end: 6px; }
 footer.store-section { display: grid; justify-items: start; gap: 8px; }
 .store-grid, .catalog-filters, .catalog-list, .detail-staff { display: grid; gap: 16px; margin-block: 24px; }
 .store-grid { grid-template-columns: repeat(auto-fill, minmax(min(42%, 190px), 1fr)); }
