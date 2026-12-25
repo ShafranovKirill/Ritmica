@@ -11,6 +11,12 @@
 - Окна сравнения — 1440×900 и 390×844 CSS-пикселей. Суффикс файла указывает ширину окна. Для 16 мобильных снимков прокручиваемых страниц встроенный браузер сохранил видимую область 375×812 пикселей. Изображения не растягивались. При сравнении учитывать размер области и полосу прокрутки.
 - Настройки бизнеса, данные клиентов и расписание не менялись. Кампании, платежи и подключения не запускались. Не выполнялся полный обход ролей, чистой регистрации владельца и переходов после сохранения.
 
+## Итоговая проверка
+
+[9 · Кампании](stage-09/README.md) · [10 · Лояльность](stage-10/README.md) · [11 · Финансы](stage-11/README.md) · [12 · Аналитика, матрица и ограничения приёмки](stage-12/README.md)
+
+В последнем столбце реестра для каждого из 23 состояний указан отчёт с парными кадрами. Сравнивать следует версии внутри каждого этапа. Архивные снимки ниже относятся к другому набору данных.
+
 ## Примеры исходных экранов
 
 | Действующая боковая карточка | Кампания без сегмента |
@@ -46,14 +52,14 @@
 | [7. Сегменты](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/segments?branch=1` | [1440](stage-07/before/segments-light-1440.jpg) · [390](stage-07/before/segments-light-390.jpg) | [1440](stage-07/before/segments-dark-1440.jpg) · [390](stage-07/before/segments-dark-390.jpg) | [Примеры и сохранённые сегменты](stage-07/README.md#segments) |
 | [7. Создание сегмента](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/segments?branch=1 → Создать сегмент` | [1440](stage-07/before/segments-new-light-1440.jpg) · [390](stage-07/before/segments-new-light-390.jpg) | [1440](stage-07/before/segments-new-dark-1440.jpg) · [390](stage-07/before/segments-new-dark-390.jpg) | [Редактор и проверка состава](stage-07/README.md#segment-editor) |
 | [7. Воронка](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/funnel?branch=1` | [1440](stage-07/before/funnel-light-1440.jpg) · [390](stage-07/before/funnel-light-390.jpg) | [1440](stage-07/before/funnel-dark-1440.jpg) · [390](stage-07/before/funnel-dark-390.jpg) | [Расчёт и выборки по ступеням](stage-07/README.md#funnel) |
-| [8. Каналы и события](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/notifications?branch=1` | [1440](before/events-light-1440.jpg) · [390](before/events-light-390.jpg) | [1440](before/events-1440.jpg) · [390](before/events-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
-| [8. Маркетинговые рассылки](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/campaigns?branch=1` | [1440](before/channels-light-1440.jpg) · [390](before/channels-light-390.jpg) | [1440](before/channels-1440.jpg) · [390](before/channels-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
+| [8. Каналы и события](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/notifications?branch=1` | [1440](before/events-light-1440.jpg) · [390](before/events-light-390.jpg) | [1440](before/events-1440.jpg) · [390](before/events-390.jpg) | [Меню · этап 2](stage-02/README.md), [форма · этап 8](stage-08/README.md) |
+| [8. Маркетинговые рассылки](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/campaigns?branch=1` | [1440](before/channels-light-1440.jpg) · [390](before/channels-light-390.jpg) | [1440](before/channels-1440.jpg) · [390](before/channels-390.jpg) | [Меню · этап 2](stage-02/README.md), [форма · этап 8](stage-08/README.md) |
 | [9. Кампании, пустой список](../../../docs/specs/cabinet-ux-spec.md#s09) | `crm/campaigns?branch=1` | [1440](before/campaigns-light-1440.jpg) · [390](before/campaigns-light-390.jpg) | [1440](before/campaigns-1440.jpg) · [390](before/campaigns-390.jpg) | [Этап 9](stage-09/README.md) |
 | [9. Кампания без аудитории](../../../docs/specs/cabinet-ux-spec.md#s09) | `crm/campaigns?branch=1 → Создать кампанию` | [1440](before/campaigns-new-light-1440.jpg) · [390](before/campaigns-new-light-390.jpg) | [1440](before/campaigns-new-1440.jpg) · [390](before/campaigns-new-390.jpg) | [Этап 9](stage-09/README.md) |
 | [10. Виды абонементов](../../../docs/specs/cabinet-ux-spec.md#s10) | `finance/types?branch=1&kind=pass` | [1440](before/passes-light-1440.jpg) · [390](before/passes-light-390.jpg) | [1440](before/passes-1440.jpg) · [390](before/passes-390.jpg) | [Этап 10 · 44 пары](stage-10/README.md) |
 | [11. Предоплата услуг](../../../docs/specs/cabinet-ux-spec.md#s11) | `settings/prepayment?branch=1` | [1440](before/prepayment-light-1440.jpg) · [390](before/prepayment-light-390.jpg) | [1440](before/prepayment-1440.jpg) · [390](before/prepayment-390.jpg) | [Этап 11 · 40 пар](stage-11/README.md) |
 | [11. Рекламные подключения](../../../docs/specs/cabinet-ux-spec.md#s11) | `network/advertising/connections?branch=1` | [1440](before/integrations-light-1440.jpg) · [390](before/integrations-light-390.jpg) | [1440](before/integrations-1440.jpg) · [390](before/integrations-390.jpg) | [Этап 11 · 40 пар](stage-11/README.md) |
-| [12. Отчёт по локации](../../../docs/specs/cabinet-ux-spec.md#s12) | `reports/branch_report?branch=1` | [1440](before/report-light-1440.jpg) · [390](before/report-light-390.jpg) | [1440](before/report-1440.jpg) · [390](before/report-390.jpg) | Не внедрено |
+| [12. Отчёт по локации](../../../docs/specs/cabinet-ux-spec.md#s12) | `reports/branch_report?branch=1` | [1440](before/report-light-1440.jpg) · [390](before/report-light-390.jpg) | [1440](before/report-1440.jpg) · [390](before/report-390.jpg) | [Этап 12 · отчёт и детализация](stage-12/README.md) |
 
 ## Что сравнить после реализации
 
