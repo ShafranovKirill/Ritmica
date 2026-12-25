@@ -663,7 +663,7 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   border-radius: 16px;
   overflow: hidden;
   background: var(--booking-surface);
-  cursor: zoom-in;
+  cursor: pointer;
   touch-action: pan-y pinch-zoom;
 }
 .store-gallery-open img {
