@@ -46,6 +46,60 @@ defmodule Ritmica.Publication.LocationPage do
     end)
   end
 
+  def with_booking_check(actor, org, id, callback) do
+    Access.run_in_block(actor, org, :publication, :online_booking, fn member ->
+      case Access.branch(member, id) do
+        {:ok, branch} ->
+          location = Organizations.booking_location(org, id, false)
+
+          with {:ok, ref} <- check_reference(location, member.role),
+               do: with_booking_catalog(ref, branch, callback)
+
+        {:error, _} ->
+          {:error, :forbidden}
+      end
+    end)
+  end
+
+  defp check_reference(%{booking_visible: false}, _role), do: {:error, :not_visible}
+
+  defp check_reference(%{id: id, company: company} = location, role) do
+    case info(location) do
+      %{reason: nil, url: url} when is_binary(url) ->
+        {:ok, {company.slug, {:branch, :primary, id}, nil}}
+
+      %{reason: :address_not_ready} when role == :owner ->
+        # Match the permanent URL shown by the local demo editor.
+        with true <- Application.get_env(:ritmica, :demo_home, false),
+             true <- company.catalog_public,
+             {:ok, %{id: form}} when is_integer(form) <- source(company.id, id) do
+          {:ok, {company.slug, {:branch, {:id, form}, id}, nil}}
+        else
+          _ -> {:error, :unavailable}
+        end
+
+      _ ->
+        {:error, :unavailable}
+    end
+  end
+
+  defp with_booking_catalog(ref, branch, callback) do
+    PublishedForm.with_version(ref, fn org, _, version ->
+      if Ritmica.Publication.BookingOptions.individual?(version.content) do
+        with {:ok, catalog} <- PublishedForm.catalog(org, version.content) do
+          offers =
+            Enum.filter(catalog.offerings, fn offer ->
+              offer.branch.id == branch.id and offer.service[:service_type] != "group"
+            end)
+
+          callback.(org, branch, ref, version.content, offers)
+        end
+      else
+        callback.(org, branch, ref, version.content, [])
+      end
+    end)
+  end
+
   def save(actor, org, id, expected, values, pending \\ nil) do
     Access.run_in_block(
       actor,

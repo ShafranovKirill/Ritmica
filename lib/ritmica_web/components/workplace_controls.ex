@@ -121,7 +121,8 @@ defmodule RitmicaWeb.WorkplaceControls do
   attr(:id, :string, required: true)
   attr(:title, :string, required: true)
   attr(:class, :string, required: true)
-  attr(:close_path, :string, required: true)
+  attr(:close_path, :string, default: nil)
+  attr(:close_event, :string, default: nil)
   attr(:close_label, :string, default: nil)
   attr(:drawer, :boolean, default: false)
   attr(:close_visit, :boolean, default: false)
@@ -134,7 +135,12 @@ defmodule RitmicaWeb.WorkplaceControls do
     <.dialog id={@id} class={["work-sheet", !@drawer && "wide-editor", @class]}
       aria-labelledby={@id <> "-title"} {@rest}>
       <h2 id={@id <> "-title"} class="work-sr-only">{@title}</h2>
-      <.link patch={@close_path} replace data-group-close={@group_close || nil} data-close-visit={@close_visit || nil}
+      <SaladUI.Button.button :if={@close_event} type="button" phx-click={@close_event}
+        data-group-close={@group_close || nil} class="ritmica-dialog-close"
+        aria-label={@close_label || gettext("Закрыть")}>
+        <span class="work-sr-only">{@close_label || gettext("Закрыть")}</span>
+      </SaladUI.Button.button>
+      <.link :if={!@close_event} patch={@close_path} replace data-group-close={@group_close || nil} data-close-visit={@close_visit || nil}
         class="ritmica-dialog-close" aria-label={@close_label || gettext("Закрыть")}></.link>
       <div class={if !@drawer, do: "wide-editor-body"}>{render_slot(@inner_block)}</div>
     </.dialog>

@@ -35,6 +35,14 @@ defmodule Ritmica.Payments do
   defdelegate register_store(operator, org, attrs), to: Settings
   defdelegate set_store_active(operator, org, id, active), to: Settings
   defdelegate public_policies(org, service_ids), to: Settings
+
+  @doc "Checks configured public checkout for a positive total without starting a payment."
+  def public_prepayment_available?(org, service, amount, currency, modes) do
+    Ritmica.Catalog.online_allowed?(modes) and
+      Ritmica.Payments.Attempts.online_total_valid?(amount, currency) and
+      match?([%{available: true}], public_policies(org, [service]))
+  end
+
   defdelegate set_prepaid(actor, org, service_id, attrs), to: Settings
   defdelegate stores(actor, org, scope), to: Settings
   defdelegate checkout_settings(actor, org), to: Settings

@@ -20,10 +20,20 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
   def active(org, bid, current) do
     Enum.find_value(sections(org, bid), fn {_, title, _, links} ->
       if List.keymember?(links, current, 0) do
+        booking = current in [:booking_settings, :online_availability, "languages"]
+
         %{
           title: title,
           current: current,
           links: links,
+          booking:
+            if(booking && bid && PublicationNavigation.enabled?(org),
+              do: %{
+                status:
+                  PublicationNavigation.settings_path(org.id, bid) <> "#booking-status-and-link",
+                related: booking_related(org, bid)
+              }
+            ),
           local:
             current in [
               :booking_settings,
@@ -137,6 +147,24 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     ]
   end
 
+  defp booking_related(org, bid) do
+    via = %{"via" => "booking"}
+
+    for {true, label, href} <- [
+          {StudioNavigation.allowed_section?(org, "branches", :settings),
+           gettext("Настройки локации"), StudioNavigation.path(org.id, "branches", bid, via)},
+          {Ritmica.Permissions.available?(org, :catalog) &&
+             StudioNavigation.allowed_section?(org, "services", :settings), gettext("Услуги"),
+           StudioNavigation.path(org.id, "services", bid, via)},
+          {org.mode != :master && StudioNavigation.allowed_section?(org, "team", :network_team),
+           gettext("Сотрудники"), NetworkWorkspace.path(org.id, :team, bid, via)},
+          {StudioNavigation.allowed_section?(org, "profile", :network_profile),
+           gettext("Профиль компании"),
+           NetworkWorkspace.path(org.id, "settings/profile", bid, via)}
+        ],
+        do: {label, href}
+  end
+
   attr(:to, :string, required: true)
   attr(:label, :string, default: nil)
 
@@ -165,7 +193,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   def local_layout(%{section: %{local: true}} = assigns) do
     {_, label, _} = List.keyfind(assigns.section.links, assigns.section.current, 0)
-    assigns = assign(assigns, :label, label)
+    assigns = assign(assigns, label: label, booking: Map.get(assigns.section, :booking))
 
     ~H"""
     <div class="settings-section-container">
@@ -187,9 +215,16 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
             </svg>
           </SaladUI.Button.button>
           <SaladUI.Menu.menu id="settings-section-links" class="settings-section-links" popover="auto">
+            <a :if={@booking} class="booking-navigation-status"
+              href={if(@section.current == :booking_settings, do: "#booking-status-and-link", else: @booking.status)}>
+              {gettext("Статус и ссылка")}
+            </a>
+            <p :if={@booking} class="booking-navigation-label">{gettext("Настройка")}</p>
             <.link :for={{key, label, path} <- @section.links} navigate={path} aria-current={if key == @section.current, do: "page"}>
               {label}
             </.link>
+            <p :if={@booking && @booking.related != []} class="booking-navigation-label">{gettext("Связанные данные")}</p>
+            <.link :for={{label, href} <- (@booking && @booking.related) || []} navigate={href}>{label}</.link>
           </SaladUI.Menu.menu>
         </nav>
         <div class="settings-section-content admin-stack">{render_slot(@inner_block)}</div>

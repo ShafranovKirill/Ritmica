@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {join} from "node:path";
 import {chromium} from "playwright-core";
 
 const browser = await chromium.launch({channel: "chrome", args:["--no-proxy-server","--host-resolver-rules=MAP *.ritmica.local 127.0.0.1"]});
@@ -57,13 +59,122 @@ async function switchBranch() {
   await page.locator(`#work-branch-menu [data-workspace-option="${process.env.OTHER}"]`).click();
   await dialog.waitFor();
 }
+async function verifyBookingCheck() {
+  const trigger = page.locator("#booking-check-trigger");
+  const check = page.locator("#booking-check-dialog");
+  const day = check.locator("#booking-check-day");
+  const submit = check.getByRole("button", {name: "Проверить время", exact: true});
+  const result = check.locator("#booking-check-answer");
+  const screenshots = process.env.STAGE06_SCREENSHOTS;
+  const viewport = page.viewportSize();
+  const previousTheme = await page.locator("html").getAttribute("data-theme");
+
+  async function setDate(date) {
+    await day.fill(date);
+    await submit.waitFor();
+  }
+
+  await trigger.press("Enter");
+  await check.locator("#booking-check-title:focus").waitFor();
+  const services = check.locator("#booking-check-service");
+  const serviceToggle = services.getByRole("combobox");
+  const serviceList = services.getByRole("listbox");
+  await checkFocus(page, serviceToggle);
+  await serviceToggle.press("ArrowDown");
+  await serviceList.waitFor();
+  await page.keyboard.press("Escape");
+  await serviceList.waitFor({state: "hidden"});
+  await services.locator('[role="combobox"]:focus[aria-expanded=false]').waitFor();
+  await page.locator("#booking-check-dialog:modal").waitFor();
+  await serviceToggle.press("ArrowDown");
+  await serviceList.locator('input:checked:focus').waitFor();
+  await page.keyboard.press("Enter");
+  await serviceList.waitFor({state: "hidden"});
+  assert.equal(await serviceToggle.locator(".select-value").getAttribute("data-content"), "Pilates");
+  await setDate(process.env.CHECK_DAY);
+  await submit.press("Enter");
+  await result.getByRole("heading", {name: "Запись доступна", exact: true}).waitFor();
+  await result.getByText("Pilates", {exact: true}).waitFor();
+  await checkLayout(page);
+  if (screenshots) {
+    await mkdir(screenshots, {recursive: true});
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.setViewportSize({width, height});
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate(theme => {
+          document.documentElement.dataset.theme = theme;
+          return document.fonts.ready.then(() => undefined);
+        }, theme);
+        await page.screenshot({
+          path: join(screenshots, `check-${theme}-${width}.jpg`),
+          animations: "disabled", type: "jpeg", quality: 86, scale: "css"
+        });
+      }
+    }
+  }
+  await page.setViewportSize(viewport);
+  await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, previousTheme);
+
+  const alternate = new Date(process.env.CHECK_DAY + "T12:00:00Z");
+  alternate.setUTCDate(alternate.getUTCDate() + 1);
+  await setDate(alternate.toISOString().slice(0, 10));
+  await result.waitFor({state: "detached"});
+  await submit.press("Enter");
+  await result.getByRole("heading", {name: "На эту дату времени нет", exact: true}).waitFor();
+  const repair = result.getByRole("link", {name: "Открыть услугу", exact: true});
+  const href = new URL(await repair.getAttribute("href"), url);
+  assert.equal(href.searchParams.get("via"), "booking");
+  assert.match(href.searchParams.get("service_info"), /^\d+$/);
+  await repair.press("Enter");
+  const service = page.locator("#service-info:modal");
+  await service.waitFor();
+  await page.keyboard.press("Escape");
+  await service.waitFor({state: "hidden"});
+  await page.getByRole("link", {name: "Вернуться в онлайн-запись"}).press("Enter");
+  await check.locator("#booking-check-title:focus").waitFor();
+  assert.equal(await day.inputValue(), alternate.toISOString().slice(0, 10));
+  await submit.press("Enter");
+  await result.getByRole("heading", {name: "На эту дату времени нет", exact: true}).waitFor();
+  const staffRepair = result.getByRole("link", {name: "Открыть исполнителя", exact: true});
+  const staffHref = new URL(await staffRepair.getAttribute("href"), url);
+  assert.equal(staffHref.searchParams.get("via"), "booking");
+  assert.match(staffHref.searchParams.get("staff_info"), /^performer-\d+$/);
+  await staffRepair.press("Enter");
+  const staffDrawer = page.locator("#staff-info:modal");
+  await staffDrawer.getByRole("link", {name: "Редактировать", exact: true}).press("Enter");
+  const staffEdit = page.locator("#staff-edit-dialog:modal");
+  await staffEdit.locator('[name=position]').fill("Инструктор пилатеса");
+  await staffEdit.getByRole("button", {name: "Сохранить", exact: true}).click();
+  await staffEdit.waitFor({state: "hidden"});
+  await page.locator(".staff-profile-header").getByText("Инструктор пилатеса", {exact: true}).waitFor();
+  await page.locator(".admin-page-heading").getByRole("link", {name: "Назад", exact: true}).press("Enter");
+  await check.locator("#booking-check-title:focus").waitFor();
+  assert.equal(await day.inputValue(), alternate.toISOString().slice(0, 10));
+  assert.equal(await serviceToggle.locator(".select-value").getAttribute("data-content"), "Pilates");
+  await setDate(process.env.CHECK_DAY);
+  await submit.press("Enter");
+  await result.getByRole("heading", {name: "Запись доступна", exact: true}).waitFor();
+  await page.keyboard.press("Escape");
+  await check.waitFor({state: "detached"});
+  await page.locator("#booking-check-trigger:focus").waitFor();
+  await page.locator("#booking-readiness-title", {hasText: "Запись доступна"}).waitFor();
+}
+
 try {
   await page.goto(process.env.EDITOR);
   await page.locator(".phx-connected #publication-settings").waitFor();
   await checkLayout(page);
   const tabs = page.locator("#settings-section-nav");
   const sectionToggle = tabs.locator("#settings-section-toggle");
-  assert.equal(await tabs.getByRole("link").count(), 3);
+  async function openSectionMenu(method = "keyboard") {
+    await tabs.locator("#settings-section-links[popover=auto]").waitFor({state: "attached"});
+    if (method === "keyboard") await sectionToggle.press("Enter");
+    else await sectionToggle.click();
+    await tabs.locator("#settings-section-links:popover-open a[aria-current=page]:focus").waitFor();
+  }
+  assert.deepEqual(await tabs.getByRole("link").allTextContents().then(labels => labels.map(label => label.trim())), [
+    "Статус и ссылка", "Страница", "Правила записи и отмены", "Языки", "Настройки локации", "Услуги", "Сотрудники", "Профиль компании"
+  ]);
   assert.equal(await sectionToggle.isVisible(), false);
   assert.equal(await page.locator("header #branch-settings-tabs").count(), 0);
   assert.equal(await tabs.evaluate(nav => nav.getBoundingClientRect().width), 224);
@@ -81,17 +192,16 @@ try {
   assert.equal(await tabs.count(), 0);
   await page.getByRole("link", {name:"Вернуться в онлайн-запись"}).press("Enter");
   await page.locator("#booking-related a:focus", {hasText:"Профиль компании"}).waitFor();
-  await sectionToggle.press("Enter");
-  await tabs.locator("#settings-section-links:popover-open a[aria-current=page]:focus").waitFor();
+  await openSectionMenu();
   await page.keyboard.press("ArrowDown");
   await rules.and(page.locator(":focus")).waitFor();
   await page.keyboard.press("Escape");
   await tabs.locator("#settings-section-toggle:focus[aria-expanded=false]").waitFor();
-  await sectionToggle.press("Enter");
+  await openSectionMenu();
   await tabs.getByRole("link", {name:"Языки"}).press("Enter");
   await tabs.locator('a[aria-current=page]', {hasText:"Языки"}).waitFor({state:"attached"});
   assert.equal((await sectionToggle.innerText()).trim(), "Языки");
-  await sectionToggle.click();
+  await openSectionMenu("click");
   await tabs.getByRole("link", {name:"Страница"}).click();
   await page.locator(".phx-connected #publication-settings").waitFor();
   await page.setViewportSize({width:1440, height:900});
@@ -133,6 +243,7 @@ try {
   await page.locator('#location-visible[aria-checked=true]').waitFor();
   await page.getByRole("button", {name:"Сохранить", exact:true}).click();
   await page.locator("#location-navigation:not([data-unsaved]) #location-visible[aria-checked=true]").waitFor();
+  await verifyBookingCheck();
   await guest.goto(direct.href + "?history=1");
   await guest.getByRole("button", {name:"Записаться · Pilates"}).waitFor();
   await checkLayout(guest);
@@ -184,7 +295,7 @@ try {
   await guest.locator('html[lang=en] [data-booking-language]').waitFor();
   await page.goto(process.env.EDITOR);
   await page.locator(".phx-connected #publication-settings").waitFor();
-  await page.getByRole("link",{name:"Настройки локации"}).click();
+  await page.locator("#booking-related").getByRole("link", {name: "Настройки локации", exact: true}).click();
   const telegram = page.locator('form[id^=editor-branch] [name=telegram_url]');
   await telegram.fill("https://vk.com/wrong");
   await page.locator('form[id^=editor-branch] button[type=submit]').first().click();
@@ -237,7 +348,7 @@ try {
   assert.match(await select.locator(".select-value").getAttribute("data-content"), /Услуги/);
   await page.setViewportSize({width:390,height:850});
   await change();
-  await sectionToggle.press("Enter");
+  await openSectionMenu();
   await rules.click();
   await dialog.locator("[data-stay]").click();
   await tabs.locator("#settings-section-toggle:focus").waitFor();

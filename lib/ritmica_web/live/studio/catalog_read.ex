@@ -64,7 +64,7 @@ defmodule RitmicaWeb.StudioLive.CatalogSection.CatalogRead do
 
     if !params["service"] && params["add_service"] != "1" &&
          Enum.any?(services, &(&1.id == card)) do
-      Catalog.ServiceStaff.placements(actor, org, card, scope)
+      Catalog.service_placements(actor, org, card, scope)
     else
       {:ok, nil}
     end

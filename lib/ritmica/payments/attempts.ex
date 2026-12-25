@@ -26,13 +26,13 @@ defmodule Ritmica.Payments.Attempts do
 
     with :ok <- Ritmica.Payments.Transaction.enabled(org),
          true <-
-           amount in 1..999_999_999_999 and
+           valid_total?(amount) and
              Enum.all?(
                bookings,
                &(&1.currency == currency and
                    Ritmica.Customers.same_person?(org, &1.customer_id, customer))
              ) and
-             (kind == :cash or currency == "RUB"),
+             (kind == :cash or online_currency?(currency)),
          {:ok, store} <- charge_store(org, kind, store_id),
          :ok <- check_seller(store, policies),
          {:ok, attempt} <-
@@ -49,6 +49,12 @@ defmodule Ritmica.Payments.Attempts do
       error -> error
     end
   end
+
+  def online_total_valid?(amount, currency),
+    do: valid_total?(amount) and online_currency?(currency)
+
+  defp valid_total?(amount), do: amount in 1..999_999_999_999
+  defp online_currency?(currency), do: currency == "RUB"
 
   @doc false
   def record_certificate_payment(%Ritmica.Payments.Certificate{id: id, organization_id: org}) do

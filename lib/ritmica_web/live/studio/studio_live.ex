@@ -6,7 +6,7 @@ defmodule RitmicaWeb.StudioLive do
   import RitmicaWeb.AdminFields, only: [id: 1]
 
   alias Ritmica.{Access, Organizations}
-  alias RitmicaWeb.{NetworkWorkspace, WorkplaceScope}
+  alias RitmicaWeb.{NetworkWorkspace, PublicationNavigation, WorkplaceScope}
   alias __MODULE__.{BranchSection, CatalogSection, RulesSection, ScheduleSection, TeamSection}
 
   import RitmicaWeb.StudioErrors
@@ -525,6 +525,7 @@ defmodule RitmicaWeb.StudioLive do
         v == "" or {k, v} == {"team_status", "active"}
       end)
       |> Map.merge(Map.take(socket.assigns.params, ["via"]))
+      |> Map.merge(PublicationNavigation.booking_return_params(socket.assigns.params))
 
     branch = NetworkWorkspace.return_context(data.branch, socket.assigns.params)
 
@@ -572,7 +573,10 @@ defmodule RitmicaWeb.StudioLive do
           %{}
       end
 
-    query = Map.merge(query, Map.take(socket.assigns.params, ~w(via add_shift setup_service)))
+    query =
+      query
+      |> Map.merge(Map.take(socket.assigns.params, ~w(via add_shift setup_service)))
+      |> Map.merge(PublicationNavigation.booking_return_params(socket.assigns.params))
 
     {:noreply,
      push_patch(socket, to: path(data.org.id, data.section, branch, query), replace: true)}
@@ -584,7 +588,11 @@ defmodule RitmicaWeb.StudioLive do
          %{assigns: %{data: data, live_action: :network_services}} = socket
        ) do
     query = %{"q" => search(params["q"]), "category" => id(params["category"]) || ""}
-    query = Map.merge(query, Map.take(socket.assigns.params, ["via"]))
+
+    query =
+      query
+      |> Map.merge(Map.take(socket.assigns.params, ["via"]))
+      |> Map.merge(PublicationNavigation.booking_return_params(socket.assigns.params))
 
     query =
       if location = id(params["location"]), do: Map.put(query, "location", location), else: query

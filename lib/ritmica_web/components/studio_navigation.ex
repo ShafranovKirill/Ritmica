@@ -105,7 +105,10 @@ defmodule RitmicaWeb.StudioNavigation do
   def allowed_section?(org, section, _), do: List.keymember?(sections(org), section, 0)
 
   def dialog_path(data, params, key \\ nil, value \\ "1") do
-    query = Map.take(params, ~w(q category location team_q team_role team_branch team_status via))
+    query =
+      params
+      |> Map.take(~w(q category location team_q team_role team_branch team_status via))
+      |> Map.merge(RitmicaWeb.PublicationNavigation.booking_return_params(params))
 
     query =
       if key,

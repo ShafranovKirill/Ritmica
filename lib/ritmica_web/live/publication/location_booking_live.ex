@@ -2,11 +2,12 @@ defmodule RitmicaWeb.LocationBookingLive do
   @moduledoc false
   use Phoenix.LiveView, log: false
   use Gettext, backend: Ritmica.Gettext
-  alias Ritmica.{Organizations, Publication}
+  alias Ritmica.{Organizations, PublicBooking, Publication}
 
   alias RitmicaWeb.{
     AdminFields,
     BranchSettingsNavigation,
+    LocationBookingCheck,
     NetworkWorkspace,
     PublicationNavigation,
     StudioNavigation
@@ -16,7 +17,13 @@ defmodule RitmicaWeb.LocationBookingLive do
   @colors ~w(icon_color button_color gradient_color)
 
   @impl true
-  def handle_params(params, _, socket), do: {:noreply, load(socket, params)}
+  def handle_params(params, _, socket) do
+    socket = load(socket, params)
+
+    if connected?(socket) && params["booking_return"] == "1",
+      do: {:noreply, open_check(socket, params)},
+      else: {:noreply, socket}
+  end
 
   defp load(socket, params) do
     Publication.clear_preview()
@@ -27,7 +34,8 @@ defmodule RitmicaWeb.LocationBookingLive do
         preview_open: false,
         editing_gradient: false,
         preview: nil,
-        errors: %{}
+        errors: %{},
+        check: nil
       )
 
     actor = socket.assigns.actor
@@ -56,7 +64,11 @@ defmodule RitmicaWeb.LocationBookingLive do
            %{} = branch <- Enum.find(branches, &(&1.id == id)),
            {:ok, page} <- location_page(enabled, actor, org_id, id) do
         if socket.assigns.live_action == :staff do
-          summary = page |> Map.take([:visible, :url, :reason]) |> Map.put(:status, :viewer)
+          summary =
+            page
+            |> Map.take([:visible, :url, :reason, :empty, :new])
+            |> Map.put(:status, if(page[:status] == :review, do: :review, else: :viewer))
+
           assign(socket, branch: branch, page: summary)
         else
           assign(socket, branch: branch, page: page, values: page[:values]) |> preview()
@@ -88,13 +100,15 @@ defmodule RitmicaWeb.LocationBookingLive do
       page: nil,
       values: nil,
       notice: gettext("Нет доступа к странице."),
-      preview: nil
+      preview: nil,
+      preview_open: false,
+      check: nil
     )
   end
 
   @impl true
   def handle_info(:workplace_access_changed, socket),
-    do: {:noreply, load(socket, socket.assigns.params)}
+    do: {:noreply, refresh_booking_state(socket)}
 
   @impl true
   def handle_event(
@@ -115,10 +129,13 @@ defmodule RitmicaWeb.LocationBookingLive do
   def handle_event(
         "open-preview",
         _,
-        %{assigns: %{page: %{status: :editor}, preview: token}} = socket
+        %{assigns: %{page: %{status: :editor}, preview: token, check: check}} = socket
       )
-      when is_binary(token),
-      do: {:noreply, assign(socket, preview_open: true)}
+      when is_binary(token) do
+    if check && check.open,
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, preview_open: true)}
+  end
 
   def handle_event("close-preview", _, socket),
     do: {:noreply, assign(socket, preview_open: false)}
@@ -146,10 +163,192 @@ defmodule RitmicaWeb.LocationBookingLive do
      |> preview()}
   end
 
+  def handle_event("open-booking-check", _, socket),
+    do: {:noreply, open_check(socket, %{})}
+
+  def handle_event("close-booking-check", _, %{assigns: %{check: %{} = check}} = socket),
+    do: {:noreply, assign(socket, check: %{check | open: false, task: nil})}
+
+  def handle_event(event, %{"check_id" => raw_id, "check" => params}, socket)
+      when event in ["booking-check-change", "booking-check-submit"] and is_map(params) do
+    case socket.assigns.check do
+      %{id: id, open: true} = check ->
+        if AdminFields.id(raw_id) == id do
+          selection = LocationBookingCheck.selection(check.options, params)
+
+          check =
+            if selection != check.selection do
+              %{
+                check
+                | selection: selection,
+                  result: nil,
+                  task: nil,
+                  checked_at: nil,
+                  date_error: nil
+              }
+            else
+              check
+            end
+
+          socket = assign(socket, check: check)
+
+          requested_performer = AdminFields.id(params["performer"])
+
+          if event == "booking-check-submit" && !check.task &&
+               (socket.assigns.org.mode == :master || requested_performer == selection.performer),
+             do: {:noreply, check_time(socket, check)},
+             else: {:noreply, socket}
+        else
+          {:noreply, socket}
+        end
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_event("save", %{}, socket),
     do: {:noreply, push_event(socket, "editor:invalid", %{id: "publication-settings"})}
 
   def handle_event(_, _, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async({:booking_time, _} = name, result, socket) do
+    case socket.assigns.check do
+      %{task: ^name, open: true} = check ->
+        booking_checked(socket, check, result)
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  defp open_check(%{assigns: %{page: %{} = page, preview_open: false} = a} = socket, params) do
+    if LocationBookingCheck.can_check?(page) do
+      case PublicBooking.check_options(a.actor, a.org.id, a.branch.id) do
+        {:ok, options} ->
+          resume =
+            if params == %{} && a.check do
+              %{
+                "booking_service" => to_string(a.check.selection.service),
+                "booking_performer" => to_string(a.check.selection.performer),
+                "booking_day" => a.check.selection.day
+              }
+            else
+              params
+            end
+
+          check = LocationBookingCheck.start(a.branch, options, resume)
+
+          check =
+            case a.check do
+              %{options: ^options, selection: selection, result: {:ok, _} = result} = previous
+              when selection == check.selection ->
+                %{check | result: result, checked_at: previous.checked_at}
+
+              _ ->
+                check
+            end
+
+          assign(socket, check: check)
+
+        {:error, reason} when reason in [:forbidden, :block_disabled, :not_visible] ->
+          refresh_booking_state(socket)
+
+        _ ->
+          check = LocationBookingCheck.start(a.branch, [], params)
+          assign(socket, check: %{check | result: {:error, :unavailable}})
+      end
+    else
+      socket
+    end
+  end
+
+  defp open_check(socket, _), do: socket
+
+  defp check_time(%{assigns: a} = socket, check) do
+    today = LocationBookingCheck.local_today(a.branch)
+
+    with %{service_id: service, performer_id: performer} <- LocationBookingCheck.pair(check),
+         {:ok, day} <- Date.from_iso8601(check.selection.day),
+         true <- Date.compare(day, today) != :lt do
+      request = {:booking_time, make_ref()}
+      %{actor: actor, org: %{id: org}, branch: %{id: branch}} = a
+
+      socket
+      |> assign(check: %{check | task: request, result: nil, date_error: nil})
+      |> start_async(request, fn ->
+        PublicBooking.check_time(actor, org, branch, service, performer, day)
+      end)
+    else
+      _ ->
+        assign(socket,
+          check: %{
+            check
+            | date_error: gettext("Выберите сегодняшний день или более позднюю дату.")
+          }
+        )
+        |> push_event("editor:invalid", %{id: "booking-check-form"})
+    end
+  end
+
+  defp booking_checked(socket, _, {:ok, {:error, reason}})
+       when reason in [:forbidden, :block_disabled, :not_visible],
+       do: {:noreply, refresh_booking_state(socket)}
+
+  defp booking_checked(%{assigns: a} = socket, check, async_result) do
+    with {:ok, %{url: url, visible: true, reason: nil} = page} <-
+           Publication.location_page(a.actor, a.org.id, a.branch.id),
+         true <- url == a.page.url && !page[:new] && page[:status] != :review,
+         true <- a.page.status != :editor || a.page.stamp == page.stamp do
+      result =
+        case async_result do
+          {:ok, {:ok, %{time: _, payment: _}} = result} -> result
+          {:ok, {:error, reason}} when reason in [:no_pair, :no_time] -> {:error, reason}
+          _ -> {:error, :unavailable}
+        end
+
+      moment =
+        DateTime.utc_now()
+        |> DateTime.shift_zone!(a.branch.time_zone)
+        |> Calendar.strftime("%d.%m.%Y %H:%M")
+
+      {:noreply, assign(socket, check: %{check | result: result, task: nil, checked_at: moment})}
+    else
+      _ -> {:noreply, refresh_booking_state(socket)}
+    end
+  end
+
+  defp refresh_booking_state(%{assigns: a} = socket) do
+    updated = load(socket, a.params)
+
+    case {a, updated.assigns} do
+      {%{page: %{status: :editor, values: saved} = previous, values: draft, branch: %{id: id}},
+       %{page: %{status: :editor} = current, branch: %{id: id}}}
+      when draft != saved ->
+        notice =
+          if previous.stamp != current.stamp || previous.url != current.url ||
+               previous.reason != current.reason do
+            gettext(
+              "Настройки страницы изменились. Ваш черновик сохранён в редакторе. Сверьте его с действующей версией."
+            )
+          else
+            a.notice
+          end
+
+        updated
+        |> assign(
+          page: %{current | stamp: previous.stamp},
+          values: draft,
+          editing_gradient: a.editing_gradient,
+          notice: notice
+        )
+        |> preview()
+
+      _ ->
+        updated
+    end
+  end
 
   defp preview(%{assigns: %{page: %{status: :editor} = page} = a} = socket) do
     case Publication.configure_location(page.draft, a.values) do
@@ -210,6 +409,7 @@ defmodule RitmicaWeb.LocationBookingLive do
            |> assign(
              page: page,
              values: page.values,
+             check: nil,
              editing_gradient: false,
              notice: gettext("Настройки сохранены.")
            )
@@ -309,10 +509,11 @@ defmodule RitmicaWeb.LocationBookingLive do
           </AdminFields.page_header>
           <main class="work-main admin-main admin-stack">
             <p :if={@notice} role="status">{@notice}</p>
-            <.access_card :if={@page} page={@page} values={@values} branch={@branch} />
+            <LocationBookingCheck.summary :if={@page}
+              page={@page} org={@org} branch={@branch} check={@check} viewer={@live_action == :staff}
+              editor={@page.status == :editor} />
             <BranchSettingsNavigation.local_layout section={section_nav}>
-            <.related_settings :if={@page && @page.status == :editor && @org.role == :owner}
-              org={@org} page={@page} branch={@branch} />
+            <.access_card :if={@page && @page.reason != :block_disabled} page={@page} values={@values} />
             <div :if={@page && @page.status == :editor} class="booking-design">
               <form
                 data-server-dirty={to_string(@values != @page.values)}
@@ -355,9 +556,14 @@ defmodule RitmicaWeb.LocationBookingLive do
                 <.colors values={@values} errors={@errors} gradient={@editing_gradient || @values["gradient_color"] != ""} />
               </form>
             </div>
+            <.related_settings :if={@page && @page.status == :editor && @org.role == :owner}
+              org={@org} page={@page} branch={@branch} />
             </BranchSettingsNavigation.local_layout>
           </main>
         </div>
+        <LocationBookingCheck.drawer :if={@page && @check && @check.open}
+          check={@check} page={@page} org={@org} branch={@branch} viewer={@live_action == :staff}
+          dirty={@page.status == :editor && @values != @page.values} />
         <.preview_dialog :if={@page && @preview_open && @preview}
           org={@org} branch={@branch} device={@device} errors={@errors} preview={@preview} />
         <.leave_dialog :if={@live_action != :staff} />
@@ -368,9 +574,9 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   defp access_card(assigns) do
     ~H"""
-    <SaladUI.Card.card class="work-card admin-card admin-stack booking-access">
+    <SaladUI.Card.card id="booking-status-and-link" class="work-card admin-card admin-stack booking-access">
       <div class="admin-heading">
-        <h2>{@branch.name}</h2>
+        <h2 tabindex="-1">{gettext("Статус и ссылка")}</h2>
         <form :if={@page.status == :editor} id="location-visibility" phx-change="change">
           <label class="service-toggle">
             <RitmicaWeb.WorkplaceControls.checkbox id="location-visible" role="switch" name="settings[visible]"
@@ -383,11 +589,10 @@ defmodule RitmicaWeb.LocationBookingLive do
           {if @page.visible, do: gettext("Запись включена"), else: gettext("Запись выключена")}
         </span>
       </div>
-      <p :if={@page.status == :editor && @values["visible"] != to_string(@page.visible)} role="status" class="work-hint">
-        {if @page.visible,
-          do: gettext("После сохранения клиенты смогут открыть страницу, но не смогут записаться."),
-          else: gettext("Сейчас запись выключена. Она станет доступна после сохранения.")}
-      </p>
+      <div :if={@page.status == :editor && @values["visible"] != to_string(@page.visible)} role="status" class="work-hint booking-visibility-change">
+        <p><strong>{gettext("Уже действует")}</strong> · {if @page.visible, do: gettext("Видимость записи включена."), else: gettext("Видимость записи выключена.")}</p>
+        <p><strong>{gettext("После сохранения")}</strong> · {if @page.visible, do: gettext("Клиенты смогут открыть страницу без возможности записаться."), else: gettext("Клиенты смогут выбрать доступную услугу и время при готовом адресе.")}</p>
+      </div>
       <div :if={@page.url} data-copy-group class="booking-address">
         <div class="work-field">
           <SaladUI.Input.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
@@ -398,16 +603,13 @@ defmodule RitmicaWeb.LocationBookingLive do
         </div>
         <span data-copy-feedback role="status"></span>
       </div>
-      <p :if={@page[:empty]}>{gettext("Нет доступных услуг")}</p>
-      <p :if={@page.reason == :block_disabled}>{gettext("Модуль онлайн-записи отключён для компании.")}</p>
+
       <p :if={@page.reason == :missing_path}>{gettext("Путь локации ещё не назначен.")}</p>
       <p :if={@page.reason == :address_not_ready}>{gettext("Платформа ещё не подтвердила доступность поддомена.")}</p>
       <p :if={@page.reason == :missing_address}>{gettext("Платформа ещё не назначила адрес локации.")}</p>
       <p :if={@page.reason == :catalog_closed}>{gettext("Публичный каталог компании закрыт.")}</p>
       <p :if={@page.reason == :unpublished}>{gettext("Страница по этому адресу ещё не опубликована.")}</p>
-      <p :if={@page.status == :review}>
-        {gettext("Требуется сверить прежние настройки этой локации. Публикации сохранены без изменений.")}
-      </p>
+
     </SaladUI.Card.card>
     """
   end
@@ -433,7 +635,7 @@ defmodule RitmicaWeb.LocationBookingLive do
             </.link>
             <p class="work-hint">{gettext("Текст адреса, метка, «Как пройти» и ссылка на Яндекс Карты.")}</p>
           </div>
-          <div>
+          <div :if={Ritmica.Permissions.available?(@org, :catalog)}>
             <.link class="work-inline-link" navigate={StudioNavigation.path(@org.id, "services", @branch.id, via)}>
               {gettext("Услуги")}
             </.link>

@@ -33,6 +33,16 @@ defmodule Ritmica.Catalog.ServiceStaff do
       locations = Access.branches(member)
       locations = if scope == :network, do: locations, else: where(locations, [b], b.id == ^scope)
 
+      locations =
+        from(b in locations,
+          select: %{
+            id: b.id,
+            organization_id: b.organization_id,
+            booking_visible:
+              fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b)
+          }
+        )
+
       staff_access =
         if scope == :network, do: Access.authorize(actor, org, :catalog), else: {:ok, member}
 
@@ -73,7 +83,7 @@ defmodule Ritmica.Catalog.ServiceStaff do
           from(a in "service_branches",
             join: s in Service,
             on: s.id == a.service_id and s.organization_id == a.organization_id,
-            join: b in Ritmica.Organizations.Branch,
+            join: b in subquery(locations),
             on: b.id == a.branch_id and b.organization_id == a.organization_id,
             left_join: category in "branch_category_settings",
             on: category.category_id == s.category_id and category.branch_id == a.branch_id,
@@ -81,15 +91,12 @@ defmodule Ritmica.Catalog.ServiceStaff do
             on: readable.id == a.branch_id,
             left_join: staff in subquery(assigned),
             on: staff.branch_id == readable.id,
-            where:
-              a.organization_id == ^org and a.service_id == ^service_id and a.active == true and
-                a.branch_id in subquery(select(locations, [location], location.id)),
+            where: a.organization_id == ^org and a.service_id == ^service_id and a.active == true,
             select: {
               a.branch_id,
               %{
                 staff_readable: not is_nil(readable.id),
-                location_visible:
-                  fragment("coalesce((to_jsonb(?) ->> 'booking_visible')::boolean,true)", b),
+                location_visible: b.booking_visible,
                 service_visible: a.visible,
                 category_visible: coalesce(category.visible, true)
               },

@@ -7,6 +7,7 @@ defmodule Ritmica.PublicBooking do
     Bookings,
     ClientLogin,
     EmailContacts,
+    Payments,
     Publication,
     Catalog,
     Repo,
@@ -105,6 +106,102 @@ defmodule Ritmica.PublicBooking do
           | group_result()
           | choices()
           | %{optional(pos_integer()) => [DateTime.t()]}
+
+  @doc "Lists public service and performer pairs at the authorized location."
+  def check_options(actor, org, branch) do
+    check_read(actor, org, branch, fn _, _, _, _, offers ->
+      pairs =
+        for %{service: service, performer: performer} <- offers do
+          %{
+            service_id: service.id,
+            service: service.name,
+            performer_id: performer.id,
+            performer: performer.name
+          }
+        end
+
+      {:ok, Enum.uniq_by(pairs, &{&1.service_id, &1.performer_id})}
+    end)
+  end
+
+  @doc "Checks one pair on one local date. Does not reserve time or initiate payment."
+  def check_time(actor, org, branch, service, performer, %Date{} = date)
+      when is_integer(service) and is_integer(performer) do
+    check_read(actor, org, branch, fn company, location, ref, content, offers ->
+      if offer = Enum.find(offers, &(&1.service.id == service and &1.performer.id == performer)) do
+        filters = %{
+          "view" => "starts",
+          "date" => to_string(date),
+          "service_id" => service,
+          "performer_id" => performer
+        }
+
+        case published_day(ref, company.id, content, filters) do
+          {:ok, %{slots: []}} ->
+            {:error, :no_time}
+
+          {:ok, %{slots: slots}} ->
+            first = Enum.min_by(slots, &DateTime.to_unix(&1.starts_at, :microsecond))
+            local = DateTime.shift_zone!(first.starts_at, location.time_zone)
+
+            {:ok,
+             %{
+               time: Elixir.Calendar.strftime(local, "%H:%M"),
+               payment: check_payment(company.id, content, offer.service, first)
+             }}
+
+          {:error, _} ->
+            {:error, :unavailable}
+        end
+      else
+        {:error, :no_pair}
+      end
+    end)
+  end
+
+  def check_time(_, _, _, _, _, _), do: {:error, :unavailable}
+
+  defp check_read(actor, org, branch, read) do
+    case Publication.with_location_booking_check(actor, org, branch, read) do
+      {:ok, _} = success ->
+        success
+
+      {:error, reason}
+      when reason in [:forbidden, :block_disabled, :not_visible, :no_pair, :no_time] ->
+        {:error, reason}
+
+      {:error, _} ->
+        {:error, :unavailable}
+    end
+  end
+
+  defp check_payment(org, content, service, slot) do
+    pass_only =
+      service.active_pass_only || service.pass_required || service.payment_modes == ["pass"] ||
+        BookingOptions.pass_mode(content) == "required"
+
+    cond do
+      pass_only ->
+        :unverified
+
+      slot.prepayment_required && slot.price_ceiling_minor ->
+        :unverified
+
+      slot.prepayment_required && slot.price_minor > 0 ->
+        if Payments.public_prepayment_available?(
+             org,
+             service.id,
+             slot.price_minor,
+             slot.currency,
+             service.payment_modes
+           ),
+           do: :available,
+           else: :unverified
+
+      true ->
+        :none
+    end
+  end
 
   @doc """
   Reads a published form for its origin and pinned branch. With date, branch_id

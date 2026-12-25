@@ -58,6 +58,11 @@ defmodule Ritmica.Publication do
   def defaults, do: Draft.defaults()
   defdelegate location_page(actor, org, id), to: Ritmica.Publication.LocationPage, as: :read
 
+  @doc "Reads the authorized branch and its published individual offers for a staff check."
+  defdelegate with_location_booking_check(actor, org, id, callback),
+    to: Ritmica.Publication.LocationPage,
+    as: :with_booking_check
+
   defdelegate location_for_form(actor, org, form),
     to: Ritmica.Publication.LocationPage,
     as: :resolve

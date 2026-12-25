@@ -15,6 +15,29 @@ defmodule RitmicaWeb.PublicationNavigation do
   def settings_path(org, branch, params \\ %{}),
     do: RitmicaWeb.StudioPaths.path(org, "online-booking", branch, params)
 
+  def booking_return_params(%{"via" => "booking", "booking_source" => source} = params)
+      when source in ["settings", "promotion"] do
+    params
+    |> Map.take(~w(booking_source booking_service booking_performer booking_day))
+    |> Map.filter(fn {_, value} -> is_binary(value) and byte_size(value) <= 19 end)
+  end
+
+  def booking_return_params(_), do: %{}
+
+  def booking_return_path(org, branch, params) do
+    case booking_return_params(params) do
+      %{"booking_source" => source} = context ->
+        query = context |> Map.delete("booking_source") |> Map.put("booking_return", "1")
+
+        if source == "promotion",
+          do: path(org, branch, query),
+          else: settings_path(org, branch, query)
+
+      _ ->
+        settings_path(org, branch)
+    end
+  end
+
   def release_path(org, branch, form),
     do: with_query("/panel/companies/#{org}/online-booking/release", branch, %{form: form})
 

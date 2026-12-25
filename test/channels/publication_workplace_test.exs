@@ -563,7 +563,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     for link <- ["Услуги", "Сотрудники", "Профиль компании", "Настройки локации"] do
       {:ok, current, _} = live(owner, selected)
-      refute has_element?(current, "#settings-section-nav a", link)
+      assert has_element?(current, "#settings-section-nav a", link)
 
       {:ok, related, _} =
         current

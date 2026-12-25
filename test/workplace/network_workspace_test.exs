@@ -579,7 +579,11 @@ defmodule Ritmica.NetworkWorkspaceTest do
       |> render_click()
       |> follow_redirect(conn)
 
-    assert has_element?(summary, "main", "Модуль онлайн-записи отключён")
+    assert has_element?(
+             summary,
+             "#booking-readiness-title",
+             "Онлайн-запись отключена для компании"
+           )
 
     refute has_element?(
              summary,

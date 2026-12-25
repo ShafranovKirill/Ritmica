@@ -27,7 +27,12 @@ defmodule Ritmica.Browser.PublicBookingTest do
     {output, status} =
       System.cmd("node", ["test/browser/location_booking.mjs"],
         stderr_to_stdout: true,
-        env: [{"COOKIE", cookie}, {"EDITOR", path}, {"OTHER", to_string(other.id)}]
+        env: [
+          {"COOKIE", cookie},
+          {"EDITOR", path},
+          {"OTHER", to_string(other.id)},
+          {"CHECK_DAY", Date.to_iso8601(s.day)}
+        ]
       )
 
     assert status == 0, output

@@ -10,6 +10,7 @@ defmodule RitmicaWeb.StaffProfileLive do
     JournalComponents,
     JournalPaths,
     NetworkWorkspace,
+    PublicationNavigation,
     WorkplaceLayout,
     WorkplaceScope
   }
@@ -196,14 +197,20 @@ defmodule RitmicaWeb.StaffProfileLive do
     end
   end
 
-  defp team_path(%{network: true} = a),
-    do:
+  defp team_path(%{network: true} = a) do
+    return = PublicationNavigation.booking_return_params(a.params)
+
+    if a.branch && return != %{} && PublicationNavigation.enabled?(a.org) do
+      PublicationNavigation.booking_return_path(a.org.id, a.branch.id, a.params)
+    else
       NetworkWorkspace.path(
         a.org.id,
         :team,
         NetworkWorkspace.return_context(a.branch, a.params),
-        Map.take(a.params, ~w(team_q team_role team_branch team_status))
+        Map.take(a.params, ~w(team_q team_role team_branch team_status via))
       )
+    end
+  end
 
   defp team_path(a), do: "/panel/companies/#{a.org.id}/locations/#{a.branch.id}/work-schedule"
 
@@ -236,6 +243,7 @@ defmodule RitmicaWeb.StaffProfileLive do
     params =
       assigns.params
       |> Map.take(~w(team_q team_role team_branch team_status via))
+      |> Map.merge(PublicationNavigation.booking_return_params(assigns.params))
       |> Map.merge(opts)
       |> Map.put("tab", tab)
 

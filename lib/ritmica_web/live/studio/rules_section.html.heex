@@ -1,6 +1,10 @@
-<SaladUI.Card.card :if={@booking && @data.branch} class="work-card admin-card admin-stack admin-editor">
+<SaladUI.Card.card :if={@booking && @data.branch} class="work-card admin-card admin-stack admin-editor booking-rules-card">
   <% branch = @data.branch %>
-  <h2>{branch.name}</h2>
+  <header class="booking-rules-heading">
+    <h2>{gettext("Правила записи и отмены")}</h2>
+    <p class="work-hint">{gettext("Локация · %{branch}", branch: branch.name)}</p>
+    <p class="work-hint">{gettext("Правила применяются к записи через публичную страницу этой локации. У услуги могут быть свои сроки и шаг.")}</p>
+  </header>
   <.editor
     :let={{values, errors}}
     id={"editor-#{@data.section}-#{branch.id}"} undo_kind={:branch} undo_id={branch.id}
@@ -8,7 +12,7 @@
     save={&save_booking_rules(@context.actor, &2.id, branch.id, &1)}
     validate={&Organizations.validate_branch(branch, &1)}
   >
-    <div :for={{key, label, type} <- rule_fields()} class="work-field">
+    <div :for={{key, label, type} <- rule_fields()} class="booking-rule-row">
       <.field
         id={"#{key}-#{branch.id}"}
         name={key}
@@ -20,10 +24,10 @@
       />
       <p id={"#{key}-hint-#{branch.id}"} class="work-hint">
         {case key do
-          "booking_step_minutes" -> gettext("Интервал между вариантами начала. Например, при шаге 15 минут клиент может выбрать 10:00, 10:15 или 10:30, если время свободно.")
-          "booking_notice_minutes" -> gettext("За сколько минут до визита ещё можно записаться. При значении 60 запись на 15:00 доступна до 14:00 включительно.")
-          "cancellation_notice_minutes" -> gettext("За сколько минут до визита отмена становится поздней. При значении 60 отмена визита на 15:00 считается поздней с 14:00. Для уже созданных записей сохраняется прежний срок.")
-          "booking_horizon_days" -> gettext("На сколько дней вперёд клиент может записаться. При значении 7 доступны сегодня и следующие семь дней, при 0 — только сегодня. Даты считаются по времени локации.")
+          "booking_step_minutes" -> gettext("При шаге 15 минут клиент может начать визит в 10:00, 10:15 или 10:30, если время свободно.")
+          "booking_notice_minutes" -> gettext("При минимуме 60 минут на визит в 15:00 можно записаться до 14:00 включительно.")
+          "cancellation_notice_minutes" -> gettext("При минимуме 60 минут отмена визита на 15:00 считается поздней с 14:00. Для уже созданных записей сохраняется прежний срок.")
+          "booking_horizon_days" -> gettext("7 дней — сегодня и следующие семь дней. 0 — только сегодня. Даты считаются по времени локации.")
         end}
       </p>
     </div>

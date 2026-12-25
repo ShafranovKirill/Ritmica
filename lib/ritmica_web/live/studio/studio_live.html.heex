@@ -49,7 +49,7 @@
             class="work-inline-link work-back-link">{gettext("Вернуться к началу работы")}</.link>
         </:action>
         <:action :if={return_to_booking}>
-          <RitmicaWeb.AdminFields.back_link navigate={RitmicaWeb.PublicationNavigation.settings_path(@data.org.id, branch_id)} label={gettext("Вернуться в онлайн-запись")} />
+          <RitmicaWeb.AdminFields.back_link navigate={RitmicaWeb.PublicationNavigation.booking_return_path(@data.org.id, branch_id, @params)} label={gettext("Вернуться в онлайн-запись")} />
         </:action>
         <:action :for={{label, key} <- create_actions(@data)}>
           <.link id={key <> "-trigger"} class="work-button work-primary"
