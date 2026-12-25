@@ -1,0 +1,15 @@
+<div id="segment-preview-result" class="segment-preview" role="status" aria-live="polite">
+  <%= if @preview do %>
+    <p class="work-hint">{gettext("Проверено")} · {RitmicaWeb.Values.local(@preview.result.checked_at, "Europe/Moscow")} МСК</p>
+    <%= if @stale do %>
+      <p>{gettext("Условия изменились. Проверьте состав ещё раз.")}</p>
+    <% else %>
+      <strong>{gettext("Подходят по условиям")} · {@preview.result.total}</strong>
+      <p :if={@preview.result.examples == []}>{gettext("Подходящих клиентов нет.")}</p>
+      <p :if={@preview.result.examples != []} class="work-hint">{gettext("Примеры клиентов")}</p>
+      <ul :if={@preview.result.examples != []} class="segment-condition-list">
+        <li :for={client <- @preview.result.examples}>{client.name}</li>
+      </ul>
+    <% end %>
+  <% end %>
+</div>

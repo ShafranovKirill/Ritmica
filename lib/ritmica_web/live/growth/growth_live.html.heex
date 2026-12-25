@@ -12,7 +12,11 @@
     />
     <div class="work-workspace">
       <% section_nav = @data && (@data.section in [:connections, :campaign_channels]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
+      <% clients_return = @data && RitmicaWeb.OperationsNavigation.crm_return(@data.org, @data.branch, @data[:client_list_origin]) %>
       <AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
+        <:action :if={clients_return}>
+          <AdminFields.back_link navigate={clients_return} label={gettext("К клиентской базе")} />
+        </:action>
         <:action :if={@data.section == :campaigns && @data.result}>
           <AdminFields.back_link patch={towards(@data, Map.take(@params, ~w(page)))} label={gettext("К списку")} />
         </:action>
@@ -37,7 +41,10 @@
 
       <main class="work-main admin-main admin-stack growth-main">
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-        <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
+        <p :if={@load_error || (@error && !(@data && @data.section == :segments))} class="work-alert" role="alert">{@load_error || @error}</p>
+        <AdminFields.back_link
+          :if={@data && @data.section in [:segments, :funnel] && @card_params["client"] && !@customer && @error}
+          patch={CustomerOverlay.url(@data, @params, %{})} replace label={CustomerCard.source_label(@data.section)} />
         <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
@@ -51,14 +58,37 @@
             <% key = if segments?, do: "segment", else: "category_id" %>
             <% owner? = org.role == :owner %>
             <% editing? = owner? && @params["new"] in ["1", "edit"] %>
-            <SaladUI.Card.card class="work-card crm-directory" aria-label={@data.title} role="region">
-              <p :if={entries == []} class="work-empty">{gettext("Категорий пока нет.")}</p>
+            <section :if={segments?} id="segment-examples" class="segment-section admin-stack" aria-labelledby="segment-examples-title">
+              <header>
+                <h2 id="segment-examples-title">{gettext("Начать с примера")}</h2>
+                <p class="work-hint">{gettext("Возьмите готовые условия и подстройте их под свою задачу.")}</p>
+              </header>
+              <div class="segment-examples-grid">
+                <SaladUI.Card.card :for={example <- @data.templates} class="work-card segment-example">
+                  <h3>
+                    <.link id={"crm-open-#{example.id}"} patch={towards(@data, %{"segment" => example.id})}
+                      aria-haspopup="dialog" class="table-entity-link">{example.name}</.link>
+                  </h3>
+                  <p class="work-hint">{example.description}</p>
+                  <.link :if={owner?} id={"crm-edit-#{example.id}"}
+                    patch={towards(@data, %{"segment" => example.id, "new" => "edit"})}
+                    aria-label={gettext("Использовать пример «%{name}»", name: example.name)}
+                    aria-haspopup="dialog" class="work-button work-outline">{gettext("Использовать пример")}</.link>
+                </SaladUI.Card.card>
+              </div>
+            </section>
+            <header :if={segments?} class="segment-section" id="saved-segments">
+              <h2>{gettext("Сохранённые сегменты")}</h2>
+              <p class="work-hint">{gettext("Включённые сегменты пересчитываются ежедневно в 03:30 МСК.")}</p>
+            </header>
+            <SaladUI.Card.card class={if segments?, do: "work-card crm-directory saved-segments", else: "work-card crm-directory"} aria-label={@data.title} role="region">
+              <p :if={entries == []} class="work-empty">{if segments?, do: gettext("Доступных сохранённых сегментов пока нет."), else: gettext("Категорий пока нет.")}</p>
               <RitmicaWeb.DataTable.table :if={entries != []} id="crm-directory">
                 <SaladUI.Table.table_header>
                   <SaladUI.Table.table_row>
                     <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head>{gettext("Описание")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head :if={segments?}>{gettext("Статус")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head>{if segments?, do: gettext("Сводка"), else: gettext("Описание")}</SaladUI.Table.table_head>
+                    <SaladUI.Table.table_head :if={segments?}>{gettext("Регулярный пересчёт")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head :if={segments?}>{gettext("Последний расчёт")}</SaladUI.Table.table_head>
                     <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
                   </SaladUI.Table.table_row>
@@ -68,12 +98,12 @@
                     <% base = Map.put(list,key,entry.id) %>
                     <SaladUI.Table.table_cell data-label={gettext("Название")}>
                       <.link id={"crm-open-#{entry.id}"} patch={towards(@data,base)} aria-haspopup="dialog" class="table-entity-link">{entry.name}</.link>
-                      <small :if={is_binary(entry.id)} class="work-hint">{gettext("Шаблон")}</small>
+                      <small :if={segments? && entry.description not in [nil, ""]} class="crm-excerpt">{entry.description}</small>
                     </SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={gettext("Описание")}>
-                      <span class="crm-excerpt">{if entry.description in [nil,""], do: "—", else: entry.description}</span>
+                    <SaladUI.Table.table_cell data-label={if segments?, do: gettext("Сводка"), else: gettext("Описание")}>
+                      <span class="crm-excerpt">{if segments?, do: Enum.join(summary(segment_fields(entry.criteria), @data, @stages), " · "), else: if(entry.description in [nil, ""], do: "—", else: entry.description)}</span>
                     </SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell :if={segments?} data-label={gettext("Статус")}>
+                    <SaladUI.Table.table_cell :if={segments?} data-label={gettext("Регулярный пересчёт")}>
                       <SaladUI.Badge.badge class="work-badge">{if entry.enabled, do: gettext("Включён"), else: gettext("Выключен")}</SaladUI.Badge.badge>
                     </SaladUI.Table.table_cell>
                     <SaladUI.Table.table_cell :if={segments?} data-label={gettext("Последний расчёт")}>
@@ -90,11 +120,9 @@
               </RitmicaWeb.DataTable.table>
               <RitmicaWeb.Pagination.bounded :if={!segments?} id="category-pages" first={towards(@data)} result={@data.categories} />
             </SaladUI.Card.card>
-            <p :if={segments?} class="work-hint">{gettext("Включённые сегменты пересчитываются ежедневно в 03:30 по Москве.")}</p>
-
-            <%= if selected do %>
+            <%= if selected && (!segments? || (!editing? && !@customer)) do %>
               <% base = Map.put(list,key,selected.id) %>
-              <% detail = Map.take(@params, ~w(page members_page category_id segment add name sort after)) %>
+              <% detail = Map.take(@params, ~w(page members_page category_id segment add name sort after page_ref)) %>
               <% caption = if segments?, do: gettext("Сегмент"), else: gettext("Категория") %>
               <RitmicaWeb.EntityDrawer.drawer id="crm-card" trigger={if @params["new"] == "edit", do: "crm-edit-#{selected.id}", else: "crm-open-#{selected.id}"} title={selected.name}
                 actor={@actor} token={@work_token} org={org} target={nil} caption={caption}
@@ -102,13 +130,20 @@
                 focus_when={if editing?, do: "edit", else: "view"}>
                 <:summary>
                   <p :if={!editing?} class="crm-description">{if selected.description in [nil,""], do: gettext("Нет описания"), else: selected.description}</p>
-                  <p :if={segments? && !editing?} class="work-hint">{if selected.enabled, do: gettext("Включён · ежедневно в 03:30 МСК"), else: gettext("Выключен")}</p>
+                  <p :if={segments? && is_integer(selected.id)} class="work-hint">{if selected.enabled, do: gettext("Регулярный пересчёт включён"), else: gettext("Регулярный пересчёт выключен")}</p>
                   <p :if={segments? && selected.calculated_at && !editing?}>{gettext("Последний расчёт")} · {RitmicaWeb.Values.local(selected.calculated_at, "Europe/Moscow")} МСК</p>
                 </:summary>
                 <:actions :if={!editing?}>
-                  <.link :if={owner?} id={if segments?, do: "edit-segment", else: "edit-category"} patch={towards(@data, Map.put(detail,"new","1"))} class="work-button work-outline">{gettext("Изменить")}</.link>
+                  <.link :if={owner?} id={if segments?, do: "edit-segment", else: "edit-category"} patch={towards(@data, Map.put(detail,"new","1"))}
+                    class="work-button work-outline">{if segments? && is_binary(selected.id), do: gettext("Использовать пример"), else: gettext("Изменить")}</.link>
                   <%= if segments? do %>
-                    <SaladUI.Button.button :if={owner?} variant="outline" class="work-button work-outline" phx-click={if selected.enabled, do: "disable", else: "enable"}>{if selected.enabled, do: gettext("Выключить"), else: gettext("Включить")}</SaladUI.Button.button>
+                    <SaladUI.Button.button :if={owner?} variant="outline" class="work-button work-outline" phx-click={if selected.enabled, do: "disable", else: "enable"}>
+                      {cond do
+                        is_binary(selected.id) -> gettext("Сохранить и включить")
+                        selected.enabled -> gettext("Выключить пересчёт")
+                        true -> gettext("Включить пересчёт")
+                      end}
+                    </SaladUI.Button.button>
                     <SaladUI.Button.button :if={owner? && selected.enabled} size="sm" variant="outline" class="work-button work-outline" phx-click="refresh" phx-disable-with={gettext("Считаем…")}>{gettext("Пересчитать")}</SaladUI.Button.button>
                   <% else %>
                     <.link :if={!@data.search} patch={towards(@data,Map.put(base,"add","1"))} class="work-button work-primary">{gettext("Добавить клиента")}</.link>
@@ -121,25 +156,22 @@
                   <p :if={@error && !editing?} class="work-alert" role="alert">{@error}</p>
                   <%= cond do %>
                     <% editing? -> %>
-                      <.group_editor data={@data} draft={@draft} error={@error} stages={@stages} />
+                      <.group_editor data={@data} draft={@draft} error={@error} errors={%{}} preview={nil} stages={@stages} />
                     <% segments? -> %>
                       <% segment = selected %>
                       <section class="entity-facts admin-stack">
                         <h3>{gettext("Условия")}</h3>
-                        <% rules = @data.fields %>
-                        <div class="admin-actions">
-                          <span :if={rules["visit_state"]}>{label(visit_options(),rules["visit_state"])}</span>
-                          <span :if={rules["inactive_days"]}>{gettext("Без визитов от %{days} дн.", days: rules["inactive_days"])}</span>
-                          <span :if={rules["pass_status"]}>{gettext("Абонемент")} · {label(pass_options(),rules["pass_status"])}</span>
-                          <span :if={rules["branch_id"]}>{label(options(@data.branches),rules["branch_id"])}</span>
-                          <span :if={rules["category_id"]}>{gettext("Категория")} · {label(options(@data.categories),rules["category_id"])}</span>
-                          <span :if={rules["stage"]}>{gettext("Этап")} · {label(@stages,rules["stage"])}</span>
-                          <span :if={rules["name"]}>{gettext("Имя содержит")} · {rules["name"]}</span>
-                          <span :if={rules["tag"]}>{gettext("Тег")} · {rules["tag"]}</span>
-                          <span :if={rules["last_visit_from"]}>{gettext("Последний визит с")} {rules["last_visit_from"]}</span>
-                          <span :if={rules["last_visit_until"]}>{gettext("Последний визит по")} {rules["last_visit_until"]}</span>
-                          <span :if={rules["turnover_min"]}>{gettext("Оборот клиента")} · {rules["turnover_min"]}–{rules["turnover_max"]} {rules["currency"]}</span>
-                        </div>
+                        <ul class="segment-condition-list">
+                          <li :for={condition <- summary(@data.fields, @data, @stages)}>{condition}</li>
+                        </ul>
+                      </section>
+                      <section :if={is_integer(segment.id)} class="entity-facts admin-stack">
+                        <h3>{gettext("Разовая проверка состава")}</h3>
+                        <p class="work-hint">{gettext("Проверка по текущим данным не меняет последний регулярный расчёт.")}</p>
+                        <SaladUI.Button.button id="preview-saved-segment" type="button" variant="outline" class="work-button work-outline"
+                          phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</SaladUI.Button.button>
+                        <.segment_preview preview={@segment_preview}
+                          stale={@segment_preview && @segment_preview.criteria != selected.criteria} />
                       </section>
                       <strong :if={segment.enabled}>{gettext("Клиентов в сегменте")} · {@data.total}</strong>
                       <RitmicaWeb.FilterBar.form :if={segment.enabled} id="growth-audience" class="list-tools" phx-change="filters" phx-submit="filters">
@@ -150,19 +182,19 @@
                         <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"], do: towards(@data,Map.take(@params,~w(segment sort)))}>{gettext("По выбранным условиям клиентов нет.")}</RitmicaWeb.FilterBar.empty>
                         <div :if={@data.rows != []} class="growth-table">
                           <RitmicaWeb.DataTable.table>
-                            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Локация")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
+                            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Локация")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Категория")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Этап карточки")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
                             <SaladUI.Table.table_body>
                               <SaladUI.Table.table_row :for={client <- @data.rows}>
                                 <SaladUI.Table.table_cell data-label={gettext("Клиент")}><.link id={"client-open-#{client.id}"} aria-haspopup="dialog" patch={CustomerOverlay.path(@data, @params, client)} class="work-inline-link">{client.name}</.link></SaladUI.Table.table_cell>
                                 <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={client.branch_id} label={label(options(@data.branches), client.branch_id)} /></SaladUI.Table.table_cell>
                                 <SaladUI.Table.table_cell data-label={gettext("Категория")}>{category(@data.categories, client.category_id)}</SaladUI.Table.table_cell>
-                                <SaladUI.Table.table_cell data-label={gettext("Этап")}>{label(@stages, client.stage)}</SaladUI.Table.table_cell>
+                                <SaladUI.Table.table_cell data-label={gettext("Этап карточки")}>{label(@stages, client.stage)}</SaladUI.Table.table_cell>
                               </SaladUI.Table.table_row>
                             </SaladUI.Table.table_body>
                           </RitmicaWeb.DataTable.table>
                         </div>
                         <.live_component module={RitmicaWeb.Pagination} id="segment-pages" trail={@data.trail} empty={@data.rows == []}
-                          first={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment sort)))}
+                          first={towards(@data, Map.take(@params, ~w(segment name sort)))}
                           current={Map.take(@params, ~w(after))} next={@data.next && %{"after" => @data.next}} />
                       </SaladUI.Card.card>
                     <% true -> %>
@@ -194,33 +226,46 @@
           <section :if={section == :funnel} class="admin-stack customer-funnel">
             <% steps = funnel_steps(@data.totals) %>
             <% selected = Enum.find(steps, &(@data.stage in [&1.key, &1.gap])) %>
-            <SaladUI.Card.card class="work-card admin-card funnel-summary">
+            <section class="admin-stack" aria-labelledby="funnel-title">
               <header class="growth-heading">
-                <h2>{gettext("Путь клиента")}</h2>
+                <h2 id="funnel-title">{gettext("Путь клиента")}</h2>
                 <span class="work-hint">{branch.name} · {gettext("За всё время")}</span>
               </header>
-              <div class="funnel-grid funnel-labels">
-                <span>{gettext("Этап")}</span><span>{gettext("Клиенты")}</span><span>{gettext("От предыдущего")}</span>
-              </div>
-              <div :for={step <- steps} class="funnel-line">
-                <.link id={"funnel-" <> step.key} class="funnel-grid funnel-step"
-                  patch={funnel_path(@data, @params, step.key)} aria-current={if @data.stage == step.key, do: "true"}>
-                  <span class="funnel-caption">{step.title}<span class="funnel-track" aria-hidden="true"><span style={"width: #{step.width}%"} /></span></span>
-                  <strong>{step.count}</strong>
-                  <span>{step.conversion}</span>
-                </.link>
-                <.link :if={step.gap} id={"funnel-" <> step.gap} class="funnel-gap"
-                  patch={funnel_path(@data, @params, step.gap)} aria-current={if @data.stage == step.gap, do: "true"}>
-                  {step.label} <strong>{@data.totals[step.gap]}</strong>
-                </.link>
-              </div>
-              <p class="work-hint">{gettext("Учитываем записи без отмен и отмеченные посещения. Вернулись — пришли дважды или больше.")}</p>
-            </SaladUI.Card.card>
+              <p class="work-hint">{gettext("Этапы воронки рассчитываются по записям и визитам. Этап карточки клиента задаётся вручную. Полосы показывают долю от базы.")}</p>
+              <ol class="funnel-steps" aria-label={gettext("Расчётные этапы воронки")}>
+                <li :for={step <- steps}>
+                  <SaladUI.Card.card class="work-card funnel-milestone">
+                    <.link id={"funnel-" <> step.key} class="funnel-step"
+                      patch={funnel_path(@data, @params, step.key)} aria-controls="funnel-selection"
+                      aria-current={if @data.stage == step.key, do: "true"}
+                      aria-describedby={"funnel-basis-#{step.key} funnel-period-#{step.key} funnel-comparison-#{step.key}"}
+                      aria-label={gettext("К выборке «%{step}» · %{count}", step: step.title, count: step.count)}>
+                      <span class="funnel-step-title">{step.title} <span aria-hidden="true">→</span></span>
+                      <span class="funnel-count">{gettext("Клиентов")} · <strong>{step.count}</strong></span>
+                      <span class="funnel-track" aria-hidden="true"><span style={"width: #{step.width}%"} /></span>
+                      <span id={"funnel-basis-" <> step.key} class="work-hint">{step.basis}</span>
+                      <span id={"funnel-period-" <> step.key} class="work-hint">{gettext("За всё время")}</span>
+                      <span id={"funnel-comparison-" <> step.key} class="funnel-comparison">{step.comparison}</span>
+                    </.link>
+                    <.link :if={step.gap} id={"funnel-" <> step.gap} class="funnel-gap"
+                      patch={funnel_path(@data, @params, step.gap)} aria-controls="funnel-selection"
+                      aria-current={if @data.stage == step.gap, do: "true"}>
+                      {step.label} <strong>{@data.totals[step.gap]}</strong>
+                    </.link>
+                  </SaladUI.Card.card>
+                </li>
+              </ol>
+            </section>
 
-            <div class="growth-heading">
-              <h2>{if @data.stage == selected.key, do: selected.title, else: selected.label} · {@data.total}</h2>
+            <div id="funnel-selection" class="growth-heading">
+              <h2 aria-live="polite">
+                {gettext("Выборка «%{step}» · %{count}",
+                  step: if(@data.stage == selected.key, do: selected.title, else: selected.label),
+                  count: @data.total
+                )}
+              </h2>
               <RitmicaWeb.FilterBar.form class="list-tools" id="funnel-tools" phx-change="filters" phx-submit="filters">
-                <.field name="name" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
+                <.field id="funnel-search" name="name" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
                   value={@params["name"]} maxlength="160" phx-debounce="300" />
                 <RitmicaWeb.FilterBar.customer_sort id="funnel-order" value={@params["sort"]} />
               </RitmicaWeb.FilterBar.form>
@@ -506,11 +551,36 @@
             <Conversions.results :if={section == :conversions && @data[:conversions]} data={@data} params={@params} goals={@goals} />
           </div>
 
-          <AdminFields.create_dialog :if={@params["new"] == "1" && org.role == :owner && section in [:categories, :segments] && !@data[:selected] && !@data[:category]}
-            id="growth-editor" title={if section == :segments, do: gettext("Создать сегмент"), else: gettext("Создать категорию")}
-            trigger="growth-open" close_path={towards(@data, Map.take(@params, ~w(page)))} size={if section == :segments, do: :large, else: :default}>
-            <.group_editor data={@data} draft={@draft} error={@error} stages={@stages} />
+          <AdminFields.create_dialog :if={@params["new"] == "1" && org.role == :owner && section == :categories && !@data[:category]}
+            id="growth-editor" title={gettext("Создать категорию")}
+            trigger="growth-open" close_path={towards(@data, Map.take(@params, ~w(page)))}>
+            <.group_editor data={@data} draft={@draft} error={@error} errors={%{}} preview={nil} stages={@stages} />
           </AdminFields.create_dialog>
+          <%= if SegmentForm.editor?(@data, @params) do %>
+            <% from_card? = @data.selected && @params["new"] == "1" %>
+            <% title = if is_integer(@data.selected && @data.selected.id), do: gettext("Изменить сегмент"), else: gettext("Создать сегмент") %>
+            <AdminFields.create_dialog id="segment-editor" title={title}
+              trigger={cond do
+                from_card? -> "edit-segment"
+                @data.selected -> "crm-edit-#{@data.selected.id}"
+                true -> "growth-open"
+              end}
+              fallback_trigger="growth-open" initial_focus="segment_name"
+              close_path={towards(@data, if(from_card?, do: Map.take(@params, ~w(segment name sort after page_ref)), else: %{}))}
+              modal_class="segment-editor" size={:wide}>
+              <.group_editor data={@data} draft={@draft} error={@error} errors={@segment_errors}
+                preview={@segment_preview} stages={@stages} />
+            </AdminFields.create_dialog>
+            <RitmicaWeb.WorkplaceControls.dialog id="segment-editor-leave" class="work-card work-confirm"
+              aria-labelledby="segment-leave-title">
+              <h2 id="segment-leave-title">{gettext("Сохранить изменения сегмента?")}</h2>
+              <div class="work-confirm-actions">
+                <SaladUI.Button.button type="button" class="work-button work-primary" data-save>{gettext("Сохранить и выйти")}</SaladUI.Button.button>
+                <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-discard>{gettext("Выйти без сохранения")}</SaladUI.Button.button>
+                <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-stay>{gettext("Продолжить редактирование")}</SaladUI.Button.button>
+              </div>
+            </RitmicaWeb.WorkplaceControls.dialog>
+          <% end %>
           <%= if section == :loyalty && org.role == :owner && (@params["new"] == "1" || @data.discount) do %>
             <% {rule, customer} = @data.discount || {nil, nil} %>
             <AdminFields.create_dialog id="growth-sheet" size={:large} modal_class="loyalty-editor"
@@ -598,6 +668,8 @@
             list_params={Map.take(@card_params, ~w(client_branch))}
             route={fn query -> CustomerOverlay.url(@data, @params, query) end}
             source_label={CustomerCard.source_label(section)}
+            fallback_trigger={if section == :funnel, do: "funnel-search"}
+            explain_classification={section in [:segments, :funnel]}
             draft={@draft} errors={@card_errors} feedback={@card_feedback} />
         </div>
       </main>

@@ -208,6 +208,16 @@ defmodule Ritmica.CRMTest do
     assert {:ok, []} =
              search.(Map.put(filters, "last_visit_until", Date.to_iso8601(Date.add(s.day, -1))))
 
+    assert {:ok, %{total: 1, examples: [%{id: ^id}]}} =
+             CRM.preview_segment(s.owner.id, s.org.id, filters)
+
+    for {boundary, offset} <- [{"last_visit_from", 1}, {"last_visit_until", -1}] do
+      outside = Map.put(filters, boundary, Date.to_iso8601(Date.add(s.day, offset)))
+
+      assert {:ok, %{total: 0, examples: []}} =
+               CRM.preview_segment(s.owner.id, s.org.id, outside)
+    end
+
     assert {:ok, []} = search.(%{"marketing_consent" => true})
     expires = DateTime.add(DateTime.utc_now(), 60, :second)
 

@@ -257,6 +257,14 @@ defmodule RitmicaWeb.OperationsLive do
     with {:ok, card} <- CustomerCard.load(data, assigns.actor, params),
          {:ok, list} <- card_background(data, assigns, card) do
       {:ok, Map.merge(list, card)}
+    else
+      {:error, reason}
+      when reason in [:not_found, :forbidden] and not is_map_key(params, "via") ->
+        with {:ok, list} <- customer_list(data, assigns),
+             do: {:ok, Map.put(list, :client_unavailable, true)}
+
+      error ->
+        error
     end
   end
 

@@ -23,7 +23,12 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
          branch: branch,
          branches: branches,
          section: section,
-         title: title
+         title: title,
+         client_list_origin:
+           if(section in [:segments, :funnel],
+             do: RitmicaWeb.OperationsNavigation.crm_origin_params(params),
+             else: %{}
+           )
        })}
     else
       nil -> {:error, :forbidden}
@@ -79,16 +84,16 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
 
   defp content(:segments, actor, org, _, params) do
     with {:ok, categories} <- CRM.categories(actor, org.id),
-         {:ok, segments} <- CRM.segments(actor, org.id),
-         templates =
-           Enum.reject(templates(org), fn t -> Enum.any?(segments, &(&1.name == t.name)) end),
+         {:ok, segments} <- CRM.available_segments(actor, org.id),
+         templates = templates(org),
          entries = segments ++ templates,
          selected = Enum.find(entries, &(to_string(&1.id) == params["segment"])),
          {:ok, rows, filters, next, total} <- segment_rows(actor, org.id, selected, params) do
       {:ok,
        %{
          categories: categories,
-         segments: entries,
+         segments: segments,
+         templates: templates,
          selected: selected,
          rows: rows,
          total: total,

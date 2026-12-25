@@ -14,7 +14,7 @@
 <% else %>
   <RitmicaWeb.EntityDrawer.drawer id="customer-card" trigger={@trigger || "client-open-#{client.id}"} title={client.name}
     caption={gettext("Клиент")} panel_back={@panel_back} close={close} back={back} actor={@actor} token={@work_token} org={org}
-    zone={branch.time_zone} target={{:customer,client.id}} tab={current} tabs={client_tabs(org)} path={path}>
+    fallback_trigger={@fallback_trigger} zone={branch.time_zone} target={{:customer,client.id}} tab={current} tabs={client_tabs(org)} path={path}>
     <:summary>
       <.link :if={!back && !@journal} patch={close} class="schedule-drawer-back" data-group-close>
         <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />{@source_label || gettext("К клиентской базе")}
@@ -60,11 +60,15 @@
   </SaladUI.Card.card>
   <div :if={current == "loyalty" && @data.loyalty} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h3>{gettext("Категория и этап клиента")}</h3>
+      <h3>{if @explain_classification, do: gettext("Категория и этап карточки клиента"), else: gettext("Категория и этап клиента")}</h3>
+      <p :if={@explain_classification} class="work-hint">
+        {gettext("Категорию и этап карточки назначают вручную. Сегменты определяются условиями, а воронка — записями и визитами.")}
+      </p>
       <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
         <.field name="category" label={gettext("Категория")} type="select" value={@draft["category"] || client.category_id}
           options={[{gettext("Без категории"), ""} | AdminFields.options(@data.loyalty.categories)]} />
-        <.field name="stage" label={gettext("Этап")} type="select" value={@draft["stage"] || client.stage} options={GrowthNavigation.stages()} />
+        <.field name="stage" label={if @explain_classification, do: gettext("Этап карточки клиента"), else: gettext("Этап")}
+          type="select" value={@draft["stage"] || client.stage} options={GrowthNavigation.stages()} />
         <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
       </form>
     </SaladUI.Card.card>

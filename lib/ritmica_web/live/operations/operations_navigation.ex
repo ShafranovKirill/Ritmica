@@ -3,6 +3,9 @@ defmodule RitmicaWeb.OperationsNavigation do
   use Gettext, backend: Ritmica.Gettext
   alias RitmicaWeb.JournalPaths
 
+  @client_list_filters ~w(q sort cursor page_ref)
+  @crm_origin_filters Enum.map(@client_list_filters, &("clients_" <> &1))
+
   defp localized_sections(),
     do: [
       {:clients, gettext("Клиенты")},
@@ -32,6 +35,34 @@ defmodule RitmicaWeb.OperationsNavigation do
     base = "/panel/companies/#{org}/#{suffix}"
     if map_size(query) == 0, do: base, else: base <> "?" <> URI.encode_query(query)
   end
+
+  def crm_origin(filters) do
+    for {key, value} <- Map.take(filters, @client_list_filters),
+        into: %{"from_clients" => "1"},
+        do: {"clients_" <> key, value}
+  end
+
+  def crm_origin_params(%{"from_clients" => "1"} = params),
+    do: Map.take(params, ["from_clients" | @crm_origin_filters])
+
+  def crm_origin_params(_), do: %{}
+
+  def crm_origin_keys, do: ["from_clients" | @crm_origin_filters]
+
+  def crm_return(org, %{id: branch}, %{"from_clients" => "1"} = params) do
+    if Keyword.has_key?(sections(org), :clients) do
+      filters =
+        for key <- @client_list_filters,
+            value = params["clients_" <> key],
+            is_binary(value),
+            into: %{},
+            do: {key, value}
+
+      path(org.id, :clients, branch, filters)
+    end
+  end
+
+  def crm_return(_, _, _), do: nil
 
   def from_journal(org, section, branch, day, today, params) do
     journal = params |> Map.take(JournalPaths.filter_keys()) |> URI.encode_query()

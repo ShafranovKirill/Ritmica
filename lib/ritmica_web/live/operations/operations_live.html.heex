@@ -40,9 +40,15 @@
         :if={section == :clients && !@data[:exchange_kind] && !@data[:back] && !@data[:standalone]}
         class="admin-stack"
       >
+        <div :if={@data[:client_unavailable]} class="work-alert">
+          <p role="alert">{gettext("Карточка клиента недоступна.")}</p>
+          <RitmicaWeb.AdminFields.back_link patch={path(org.id, :clients, branch.id, @client_filters)}
+            replace label={gettext("К клиентской базе")} />
+        </div>
         <div class="admin-heading ops-client-toolbar">
           <RitmicaWeb.FilterBar.form id="customer-search" class="list-tools" phx-change="search" phx-submit="search">
             <.field
+              id="customer-query"
               name="query"
               label={gettext("Найти клиента")}
               type="search"
@@ -54,6 +60,15 @@
             <RitmicaWeb.FilterBar.customer_sort id="branch-customer-order" value={@client_filters["sort"]} />
           </RitmicaWeb.FilterBar.form>
           <div class="admin-actions">
+            <.link
+              :for={{target, label} <- RitmicaWeb.GrowthNavigation.crm_sections(org)}
+              :if={target in [:segments, :funnel]}
+              id={"clients-#{target}"}
+              navigate={RitmicaWeb.GrowthNavigation.path(org.id, target, branch.id, crm_origin(@client_filters))}
+              class="work-button work-outline"
+            >
+              {label}
+            </.link>
             <.link
               :if={@data.exchange?}
               patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}
@@ -117,6 +132,8 @@
         draft={@draft}
         errors={@errors}
         editor_id={@editor_id}
+        fallback_trigger="customer-query"
+        explain_classification={!@data[:back] && !@data[:standalone]}
       />
 
       <.live_component :if={section == :waitlist} module={RitmicaWeb.WaitlistPanel}

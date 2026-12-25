@@ -23,6 +23,8 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   attr(:panel_back, :any, default: nil)
   attr(:journal, :map, default: nil)
   attr(:trigger, :string, default: nil)
+  attr(:fallback_trigger, :string, default: nil)
+  attr(:explain_classification, :boolean, default: false)
   attr(:source_label, :string, default: nil)
   attr(:feedback, :string, default: nil)
   attr(:editor_id, :string, required: true)

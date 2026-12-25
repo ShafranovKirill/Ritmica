@@ -216,6 +216,53 @@ defmodule Ritmica.CRM do
     end)
   end
 
+  @doc "Segments whose purchase criteria the account is allowed to see."
+  def available_segments(actor, org) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      restricted =
+        Enum.reject(
+          ~w(turnover pass_status),
+          &Ritmica.CRM.AudienceFilters.purchase_allowed?(member, &1)
+        )
+
+      segments = Repo.all(from(s in Segment, where: s.organization_id == ^org, order_by: s.name))
+
+      {:ok,
+       Enum.reject(segments, fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)}
+    end)
+  end
+
+  @doc "Evaluate the current segment conditions without changing membership or scheduling work."
+  def preview_segment(actor, org, {:saved, segment_id})
+      when segment_id in 1..9_223_372_036_854_775_807 do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      with {:ok, saved} <-
+             Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)) do
+        evaluate_segment(member, saved.criteria)
+      end
+    end)
+  end
+
+  def preview_segment(actor, org, criteria) when is_map(criteria) and map_size(criteria) > 0 do
+    Access.run_in_block(actor, org, :crm, :crm, &evaluate_segment(&1, criteria))
+  end
+
+  def preview_segment(_, _, _), do: {:error, :invalid_criteria}
+
+  defp evaluate_segment(member, criteria) do
+    with {:ok, query} <- audience(member, criteria) do
+      total = Repo.aggregate(query, :count)
+      page = Customers.customer_page(query, member, 5, 0, :name)
+
+      {:ok,
+       %{
+         total: total,
+         examples: Enum.map(page.rows, &Map.take(&1, [:id, :branch_id, :name])),
+         checked_at: DateTime.utc_now()
+       }}
+    end
+  end
+
   def segment_members(actor, org, segment_id) when segment_id in 1..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, _, query ->
       {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}

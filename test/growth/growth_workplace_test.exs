@@ -148,7 +148,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
     conn = staff_conn(s.owner, "segments@example.test")
     {:ok, v, _} = live(conn, RitmicaWeb.GrowthNavigation.path(o, :segments, s.branch.id))
     refute has_element?(v, "a", s.customer.name)
-    assert has_element?(v, "#crm-directory tbody", "Ещё не посещали")
+    assert has_element?(v, "#segment-examples h3", "Ещё не посещали")
     render_click(element(v, "#crm-open-never"))
     assert has_element?(v, "dialog#crm-card", "У клиента нет ни одного отмеченного посещения.")
     assert {:ok, []} = CRM.segments(a, o)
@@ -177,8 +177,8 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert has_element?(v, "#crm-directory", "Пока не пришли")
     render_click(element(v, "#crm-card [data-group-close]"))
     render_click(element(v, "#crm-edit-#{seg.id}"))
-    assert has_element?(v, "#crm-card textarea", "Пока не пришли")
-    render_click(element(v, "#crm-card [data-group-close]"))
+    assert has_element?(v, "#segment-editor textarea", "Пока не пришли")
+    render_click(element(v, "#segment-editor [data-group-close]"))
     refute has_element?(v, "#crm-card")
     render_click(element(v, "#crm-open-#{seg.id}"))
     assert has_element?(v, "#crm-card .crm-description", "Пока не пришли")
@@ -192,6 +192,109 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert :ok = perform_job(CRM.Nightly, %{actor: a, org: o, segment: seg.id})
     assert {:ok, []} = CRM.segment_members(a, o, seg.id)
     assert {:ok, []} = CRM.search(a, o, %{"inactive_days" => 30, "visit_state" => "no_upcoming"})
+  end
+
+  test "segment examples can be edited, previewed, saved and checked independently of refresh" do
+    alias Ritmica.{CRM, Organizations}
+    alias RitmicaWeb.GrowthNavigation
+    s = studio("segment-preview")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, o, [:crm, :payments, :passes_and_gift_cards])
+
+    conn = staff_conn(s.owner, "preview-segment@example.test")
+    {:ok, view, _} = live(conn, GrowthNavigation.path(o, :segments, b))
+
+    assert has_element?(view, "#segment-examples h2", "Начать с примера")
+    assert has_element?(view, "#segment-examples #crm-edit-ended")
+    render_click(element(view, "#crm-edit-inactive"))
+    assert has_element?(view, "#segment-editor input[name=inactive_days][value='30']")
+    assert has_element?(view, "#segment-result", "Нет будущей записи")
+    render_click(element(view, "#preview-segment"))
+    assert has_element?(view, "#segment-preview-result strong", "Подходят по условиям · 0")
+
+    draft = %{
+      "segment_name" => "Тест предпросмотра",
+      "name" => s.customer.name,
+      "inactive_days" => "",
+      "visit_state" => "no_upcoming"
+    }
+
+    render_change(form(view, "#growth-segment", draft))
+    render_click(element(view, "#preview-segment"))
+    assert has_element?(view, "#segment-preview-result strong", "Подходят по условиям · 1")
+    assert has_element?(view, "#segment-preview-result li", s.customer.name)
+    assert {:ok, []} = CRM.segments(a, o)
+
+    changed = Map.put(draft, "name", "Такого клиента нет")
+    render_change(form(view, "#growth-segment", changed))
+    assert has_element?(view, "#segment-preview-result", "Условия изменились.")
+    refute has_element?(view, "#segment-preview-result li")
+    render_click(element(view, "#preview-segment"))
+    assert has_element?(view, "#segment-preview-result", "Подходят по условиям · 0")
+
+    render_change(form(view, "#growth-segment", draft))
+    render_click(element(view, "#preview-segment"))
+    render_submit(form(view, "#growth-segment", draft))
+    assert {:ok, [%{enabled: false, calculated_at: nil} = segment]} = CRM.segments(a, o)
+
+    render_click(element(view, "#preview-saved-segment"))
+    assert has_element?(view, "#segment-preview-result", "Подходят по условиям · 1")
+    assert {:ok, [^segment]} = CRM.segments(a, o)
+    assert {:ok, []} = CRM.segment_members(a, o, segment.id)
+  end
+
+  test "a role without finance cannot see purchase examples or preview a saved financial segment" do
+    alias Ritmica.{CRM, Identity, Organizations}
+    alias RitmicaWeb.GrowthNavigation
+    s = studio("segment-preview-scope")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, o, [:crm, :payments, :passes_and_gift_cards])
+
+    desk = account("Segment reader")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+
+    assert {:ok, :admin} =
+             Identity.update_role(
+               s.operator.id,
+               o,
+               :admin,
+               %{"crm" => true, "finance" => false},
+               :any
+             )
+
+    criteria = %{"turnover" => %{"currency" => "RUB", "min_minor" => 0, "max_minor" => 100}}
+
+    {:ok, restricted} =
+      CRM.create_segment(a, o, "Скрытый критерий", "Оборот до 1 RUB", criteria, false)
+
+    assert {:error, :forbidden} = CRM.preview_segment(desk.id, o, criteria)
+    assert {:error, :forbidden} = CRM.preview_segment(desk.id, o, {:saved, restricted.id})
+
+    {:ok, regular} =
+      CRM.create_segment(a, o, "Доступное условие", "", %{"visit_state" => "never"}, false)
+
+    conn = staff_conn(desk, "segment-reader@example.test")
+    {:ok, view, html} = live(conn, GrowthNavigation.path(o, :segments, b))
+    refute html =~ "Скрытый критерий"
+    refute has_element?(view, "#crm-edit-ended")
+    render_click(element(view, "#crm-open-#{regular.id}"))
+    render_click(element(view, "#preview-saved-segment"))
+    assert has_element?(view, "#segment-preview-result", "Подходят по условиям · 1")
+
+    {:ok, _, denied} =
+      live(conn, GrowthNavigation.path(o, :segments, b, %{"segment" => restricted.id}))
+
+    refute denied =~ "Скрытый критерий"
+    refute denied =~ "Оборот до 1 RUB"
+    refute denied =~ "Проверить состав"
   end
 
   test "funnel counts distinct customers and only marked visits, independently of manual stages" do
@@ -341,7 +444,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
       render_click(element(source, "a", target.name))
       card = source
       assert has_element?(card, "#growth-screen #customer-card")
-      assert has_element?(card, "#growth-screen tbody a", target.name)
+      refute has_element?(card, "#crm-card")
       refute has_element?(card, "#operations-screen")
 
       refute has_element?(card, "#customer-search")
@@ -359,6 +462,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
       render_click(element(card, "#customer-card a", label))
       assert_patch(card, return_path)
       refute has_element?(card, "#customer-card")
+      if label == "К сегменту", do: assert(has_element?(card, "#crm-card"))
       assert has_element?(card, "a", target.name)
     end
 
@@ -426,7 +530,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
                "description" => "Текст",
                "visit_state" => "never"
              })
-           ) =~ "Проверьте название и описание."
+           ) =~ "Введите название длиной до 100 символов."
 
     render_submit(
       form(segments, "#growth-segment", %{

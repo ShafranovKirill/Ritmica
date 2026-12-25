@@ -213,6 +213,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
 
     {:ok, view, _} = live(conn, card_path)
     render_click(element(view, "#customer-card a", "Данные клиента"))
+    assert_patch(view, path.(%{"client" => s.customer.id, "tab" => "edit"}))
     assert has_element?(view, "#customer-editor input[name=phone][value='#{s.customer.phone}']")
 
     render_submit(element(view, "#customer-editor"), %{
@@ -241,6 +242,113 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert has_element?(view, "#customer-search input[value=Client]")
     assert has_element?(view, "#client-#{s.customer.id}", "Client Updated")
     assert has_element?(view, "#client-#{other.id}", "Client Two")
+  end
+
+  test "funnel keeps the list filters and visit context independently of the manual stage" do
+    alias Ritmica.{Bookings, CRM, Customers, Organizations}
+    alias RitmicaWeb.{GrowthNavigation, OperationsNavigation}
+
+    s = studio("client-funnel-source")
+    org = s.org.id
+    branch = s.branch.id
+    actor = s.owner.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
+    {:ok, _} = CRM.move_stage(actor, org, s.customer.id, "lost")
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, [booking]} =
+      Bookings.book(actor, org, "client-funnel-source", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    conn = staff_conn(s.owner, "client-funnel-source@example.test")
+    origin = %{"q" => "Client", "sort" => "name"}
+    clients = OperationsNavigation.path(org, :clients, branch, origin)
+    crm_origin = OperationsNavigation.crm_origin(origin)
+    funnel = GrowthNavigation.path(org, :funnel, branch, crm_origin)
+
+    {:ok, list, _} = live(conn, clients)
+    assert has_element?(list, "#clients-segments")
+    {:ok, view, _} = list |> element("#clients-funnel") |> render_click() |> follow_redirect(conn)
+
+    assert has_element?(view, "#funnel-booked .funnel-comparison", "100% от «В базе» (1)")
+    assert has_element?(view, "#funnel-repeat .funnel-comparison", "Доля не рассчитывается")
+    assert has_element?(view, "#funnel-visited .funnel-comparison", "0% от «Записались» (1)")
+    assert has_element?(view, "#funnel-booked .work-hint", "За всё время")
+    assert has_element?(view, "#funnel-basis-booked", "Есть хотя бы одна запись без отмены.")
+
+    render_click(element(view, "#funnel-booked"))
+    selected = URI.decode_query(URI.parse(funnel).query) |> Map.put("stage", "booked")
+    selected = GrowthNavigation.path(org, :funnel, branch, selected)
+    assert_patch(view, selected)
+
+    render_change(element(view, "#funnel-tools"), %{"name" => "Client", "sort" => "name"})
+    scope = Map.merge(crm_origin, %{"name" => "Client", "sort" => "name", "stage" => "booked"})
+    filtered = GrowthNavigation.path(org, :funnel, branch, scope)
+    assert_patch(view, filtered)
+
+    render_click(element(view, "#client-open-#{s.customer.id}"))
+    assert has_element?(view, "#customer-card")
+    assert {:ok, %{stage: "lost"}} = Customers.get(actor, org, s.customer.id)
+    render_click(element(view, "#customer-card nav a", "Визиты"))
+
+    {:error, {:live_redirect, %{to: visit_path}}} =
+      render_click(element(view, "#customer-card a", "К записи"))
+
+    assert visit_path =~ "/visits/#{booking}?"
+    {:ok, visit, _} = live(conn, visit_path)
+
+    {:ok, view, _} =
+      visit |> element("a", "Вернуться к клиенту") |> render_click() |> follow_redirect(conn)
+
+    assert has_element?(view, "#customer-card h3", "История визитов")
+    render_click(element(view, "#customer-card a", "К воронке"))
+    assert_patch(view, filtered)
+    assert has_element?(view, "#funnel-search[value=Client]")
+    assert has_element?(view, "#funnel-booked[aria-current=true]")
+
+    assert {:ok, list, _} =
+             view
+             |> element(".admin-page-heading a[aria-label='К клиентской базе']")
+             |> render_click()
+             |> follow_redirect(conn, clients)
+
+    assert has_element?(list, "#customer-query[value=Client]")
+  end
+
+  test "an old customer link cannot reveal a customer from another location" do
+    alias Ritmica.Customers
+    alias RitmicaWeb.OperationsNavigation
+
+    s = studio("old-customer-link")
+    other = add_branch(s, "Other location")
+
+    {:ok, hidden} =
+      Customers.create(s.owner.id, s.org.id, other.id, %{
+        name: "Other location client",
+        phone: "+79991234561"
+      })
+
+    desk = account("Reception")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+    conn = staff_conn(desk, "old-customer-link@example.test")
+
+    path = fn filters ->
+      OperationsNavigation.path(s.org.id, :clients, s.branch.id, filters)
+    end
+
+    search = %{"q" => "Client", "sort" => "name"}
+    {:ok, view, html} = live(conn, path.(Map.put(search, "client", hidden.id)))
+    assert html =~ "Карточка клиента недоступна."
+    refute html =~ hidden.name
+    refute html =~ hidden.phone
+    refute has_element?(view, "#customer-card")
+    assert has_element?(view, "#client-open-#{s.customer.id}")
+    render_click(element(view, ".work-alert a", "К клиентской базе"))
+    assert_patch(view, path.(search))
+    assert has_element?(view, "#customer-query[value=Client]")
+    refute has_element?(view, "#clients-funnel")
   end
 
   test "registries restore each URL, paginate and scope direct details" do

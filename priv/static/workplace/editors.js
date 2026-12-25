@@ -69,9 +69,13 @@ function locationExit(dialog, form, signal) {
     dialog.querySelector("[data-discard]").addEventListener("click", () => finish(true), options);
     dialog.querySelector("[data-save]").addEventListener("click", () => {
       dialog.close();
+      if (!form.reportValidity()) {
+        finish("invalid");
+        return;
+      }
       for (const result of ["saved", "invalid"]) {
         window.addEventListener("phx:editor:" + result, event => {
-          if (event.detail.id === form.id) finish(result === "saved" && "saved");
+          if (event.detail.id === form.id) finish(result);
         }, options);
       }
       form.requestSubmit();
@@ -101,11 +105,13 @@ export async function confirmExit(event, root, resume, message, keepComment = fa
     root.querySelector("[data-group-close]")?.focus({preventScroll:true});
   }
   try {
-    const dialog = pending.length === 1 && pending[0].matches(selector) && document.getElementById("location-leave");
+    const dialog = pending.length === 1 && pending[0].matches(selector)
+      && document.getElementById(pending[0].dataset.editorLeave ?? "location-leave");
     const ok = dialog ? await locationExit(dialog, pending[0], controller.signal) : await askConfirmation(t(message || "Выйти без сохранения?"), {
       signal:controller.signal, description:t("Несохранённые изменения будут потеряны."),
       cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения")
     });
+    if (ok === "invalid") return;
     if (!ok) {
       if (focused?.isConnected) {
         const closedMenu = focused.closest(".settings-section-links[popover]:not(:popover-open)");

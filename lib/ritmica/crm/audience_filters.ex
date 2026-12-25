@@ -6,9 +6,18 @@ defmodule Ritmica.CRM.AudienceFilters do
 
   alias Ritmica.CRM.Sources.Pass
 
+  def purchase_allowed?(member, "pass_status"),
+    do:
+      Permissions.available?(member, :finance) and
+        Blocks.enabled?(member.organization_id, :passes_and_gift_cards)
+
+  def purchase_allowed?(member, "turnover"),
+    do:
+      Permissions.available?(member, :finance) and
+        Blocks.enabled?(member.organization_id, :payments)
+
   def apply(query, member, "pass_status", value) when value in ~w(active ended never) do
-    if Permissions.available?(member, :finance) and
-         Blocks.enabled?(member.organization_id, :passes_and_gift_cards) do
+    if purchase_allowed?(member, "pass_status") do
       {:ok, pass_filter(query, value, DateTime.utc_now())}
     else
       {:error, :forbidden}
@@ -27,8 +36,7 @@ defmodule Ritmica.CRM.AudienceFilters do
       not Regex.match?(~r/\A[A-Z]{3}\z/, cur) ->
         {:error, :invalid_criteria}
 
-      not Permissions.available?(member, :finance) or
-          not Blocks.enabled?(member.organization_id, :payments) ->
+      not purchase_allowed?(member, "turnover") ->
         {:error, :forbidden}
 
       true ->

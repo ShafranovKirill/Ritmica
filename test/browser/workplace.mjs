@@ -214,22 +214,53 @@ try {
   await page.locator(".phx-connected").first().waitFor();
   for (const width of [1440, 840, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    const opener = page.locator("#crm-edit-never");
+    const opener = page.locator("#crm-edit-inactive");
     await opener.focus();
     await opener.press("Enter");
-    await page.locator("#crm-card:modal #growth-segment").waitFor();
+    const editor = page.locator("#segment-editor:modal");
+    await editor.locator("#growth-segment").waitFor();
+    await editor.locator("#segment_name:focus").waitFor();
+    assert.equal(await editor.locator('input[name="inactive_days"]').inputValue(), "30");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.closest("dialog")?.id), "segment-editor");
+    await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden");
-    await page.keyboard.press("Escape");
-    await page.locator("#crm-card:modal").waitFor({ state: "hidden" });
-    await page.locator("#crm-edit-never:focus-visible").waitFor();
-    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden");
-    const row = page.locator("#crm-directory tbody tr").first();
-    assert.equal(await row.evaluate(el => getComputedStyle(el).display), width === 1440 ? "table-row" : "grid");
-    if (width < 1440) {
-      const panel = page.locator(".work-card.crm-directory");
-      assert.equal(await panel.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
-      assert.equal(await panel.evaluate(el => getComputedStyle(el).boxShadow), "none");
+    if (width === 390) {
+      await editor.locator("#segment-name-navigation").getByRole("button", { name: "Итог", exact: true }).press("Enter");
+      await editor.locator("#segment-result:focus").waitFor();
+      await editor.locator("#preview-segment").press("Enter");
+      const result = editor.locator("#segment-preview-result");
+      await result.getByText("Подходят по условиям").waitFor();
+      await editor.locator('input[name="name"]').fill("Несуществующее имя");
+      await result.getByText("Условия изменились. Проверьте состав ещё раз.").waitFor();
+      await editor.locator("#preview-segment").press("Enter");
+      await result.getByText("Подходящих клиентов нет.").waitFor();
+      await page.keyboard.press("Escape");
+      const leave = page.locator("#segment-editor-leave:modal");
+      await leave.getByRole("button", { name: "Продолжить редактирование" }).press("Enter");
+      await leave.waitFor({ state: "hidden" });
+      await editor.waitFor();
+      const segmentName = editor.locator("#segment_name");
+      await segmentName.fill("");
+      await page.keyboard.press("Escape");
+      await leave.getByRole("button", { name: "Сохранить и выйти" }).press("Enter");
+      await leave.waitFor({ state: "hidden" });
+      await editor.locator("#segment_name:focus:invalid").waitFor();
+
+      await segmentName.fill("   ");
+      await page.keyboard.press("Escape");
+      await leave.getByRole("button", { name: "Сохранить и выйти" }).press("Enter");
+      await editor.locator('#segment_name:focus[aria-invalid="true"]').waitFor();
+      await leave.waitFor({ state: "hidden" });
+
+      await page.keyboard.press("Escape");
+      await leave.getByRole("button", { name: "Выйти без сохранения" }).press("Enter");
+    } else {
+      await page.keyboard.press("Escape");
     }
+    await editor.waitFor({ state: "hidden" });
+    await page.locator("#crm-edit-inactive:focus").waitFor();
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), "hidden");
   }
 
   await page.locator("#crm-open-never").click();
@@ -239,10 +270,23 @@ try {
   await page.locator("#customer-card:modal").waitFor();
   assert.equal(await page.locator("#customer-search").count(), 0);
   assert.ok(await page.locator("#crm-directory").isVisible());
-  assert.ok(await page.locator("#crm-card").isVisible());
+  assert.equal(await page.locator("dialog:modal").count(), 1);
+  assert.equal(await page.locator("#crm-card").count(), 0);
   await page.keyboard.press("Escape");
   await page.locator("#customer-card").waitFor({ state: "detached" });
   await customer.waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#crm-card").waitFor({ state: "detached" });
+  for (const width of [1440, 840, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const row = page.locator("#crm-directory tbody tr").first();
+    assert.equal(await row.evaluate(el => getComputedStyle(el).display), width === 1440 ? "table-row" : "grid");
+    if (width < 1440) {
+      const panel = page.locator(".work-card.crm-directory");
+      assert.equal(await panel.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+      assert.equal(await panel.evaluate(el => getComputedStyle(el).boxShadow), "none");
+    }
+  }
 
   async function openSettings(url, width, selector, title, active) {
     await page.setViewportSize({ width, height: 800 });

@@ -140,7 +140,7 @@ Delivery Ritmica.Analytics.Delivery analytics_deliveries -
 Delivery Ritmica.Analytics.Import direct_imports -
 Delivery Ritmica.Analytics.Worker - -
 Delivery Ritmica.Analytics.Yandex - -
-Growth Ritmica.CRM - assign_category/5,audience/2,award/5,bonus_balance/3,bonus_balances/5,bonus_balances/6,bonus_page/4,categories/2,category_members/5,category_page/3,classify/5,create_segment/6,delete_category/3,discounts/5,funnel/4,move_stage/4,price/6,price/7,save_category/3,save_segment/4,search/3,search_page/5,segment_members/3,segment_members/5,segment_members/6,segment_members/7,segments/2,set_discount/8,set_tags/4,staff_manager/1,tags/3,update_segment/4,valid_text?/2,visit_bonus/4,write_category/5
+Growth Ritmica.CRM - assign_category/5,audience/2,available_segments/2,award/5,bonus_balance/3,bonus_balances/5,bonus_balances/6,bonus_page/4,categories/2,category_members/5,category_page/3,classify/5,create_segment/6,delete_category/3,discounts/5,funnel/4,move_stage/4,preview_segment/3,price/6,price/7,save_category/3,save_segment/4,search/3,search_page/5,segment_members/3,segment_members/5,segment_members/6,segment_members/7,segments/2,set_discount/8,set_tags/4,staff_manager/1,tags/3,update_segment/4,valid_text?/2,visit_bonus/4,write_category/5
 Growth Ritmica.CRM.Audience - -
 Growth Ritmica.CRM.AudienceFilters - -
 Growth Ritmica.CRM.BonusEntry customer_bonus_entries -

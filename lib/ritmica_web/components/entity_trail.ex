@@ -5,7 +5,8 @@ defmodule RitmicaWeb.EntityTrail do
   @fields %{
     customer:
       ~w(client client_branch source_ref name stage segment category_id members_page add campaign status after standalone q cursor before entries_page network_return network_source customer_history_return) ++
-        RitmicaWeb.CustomerReturn.crm_keys() ++ RitmicaWeb.JournalPaths.filter_keys(),
+        RitmicaWeb.CustomerReturn.crm_keys() ++
+        RitmicaWeb.OperationsNavigation.crm_origin_keys() ++ RitmicaWeb.JournalPaths.filter_keys(),
     product: ~w(detail history_page from until all_dates status customer after kind),
     service: ~w(service_info q category location),
     schedule:

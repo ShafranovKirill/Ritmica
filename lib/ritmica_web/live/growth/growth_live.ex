@@ -11,11 +11,19 @@ defmodule RitmicaWeb.GrowthLive do
   alias RitmicaWeb.OperationsLive.CustomerCard
   alias RitmicaWeb.GrowthLive.CustomerOverlay
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
-  alias RitmicaWeb.GrowthLive.{Advertising, CampaignComposer, CampaignRegistry, Conversions}
+
+  alias RitmicaWeb.GrowthLive.{
+    Advertising,
+    CampaignComposer,
+    CampaignRegistry,
+    Conversions,
+    SegmentForm
+  }
 
   import RitmicaWeb.GrowthNavigation
 
   embed_templates("group_editor.html")
+  embed_templates("segment_preview.html")
 
   @impl true
   def mount(_, _, socket) do
@@ -30,6 +38,8 @@ defmodule RitmicaWeb.GrowthLive do
        load_error: nil,
        notice: nil,
        draft: %{},
+       segment_preview: nil,
+       segment_errors: %{},
        key: nil,
        stages: stages(),
        goals: goals(),
@@ -64,6 +74,8 @@ defmodule RitmicaWeb.GrowthLive do
         card_feedback: nil,
         key: key,
         draft: %{},
+        segment_preview: if(same_source, do: socket.assigns.segment_preview),
+        segment_errors: %{},
         error: nil,
         notice: Phoenix.Flash.get(socket.assigns.flash, :info)
       )
@@ -105,7 +117,7 @@ defmodule RitmicaWeb.GrowthLive do
       {:noreply,
        socket
        |> RitmicaWeb.PageTrail.reset()
-       |> assign(draft: %{}, key: Ecto.UUID.generate())
+       |> assign(draft: %{}, segment_preview: nil, segment_errors: %{}, key: Ecto.UUID.generate())
        |> refresh()}
 
   @impl true
@@ -156,8 +168,16 @@ defmodule RitmicaWeb.GrowthLive do
     {:noreply, assign(socket, draft: values, error: nil, notice: nil)}
   end
 
+  def handle_event("segment-draft", params, socket) do
+    if SegmentForm.editor?(socket.assigns.data, socket.assigns.params) do
+      {:noreply, assign(socket, draft: text_values(params), error: nil, segment_errors: %{})}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_event(event, params, socket) do
-    params = Map.filter(params, fn {_, value} -> is_binary(value) end)
+    params = text_values(params)
     socket = refresh(socket)
 
     {:noreply,
@@ -166,6 +186,8 @@ defmodule RitmicaWeb.GrowthLive do
        else: socket
      )}
   end
+
+  defp text_values(params), do: Map.filter(params, fn {_, value} -> is_binary(value) end)
 
   defp change_discount_page(socket, name, cursors) do
     %{data: data, actor: actor, draft: draft} = socket.assigns
@@ -224,6 +246,47 @@ defmodule RitmicaWeb.GrowthLive do
   defp command("enable", _, %{section: :segments, selected: %{id: key} = template} = data, socket)
        when is_binary(key) do
     save_rules(socket, data, template.name, template.description, template.criteria, true)
+  end
+
+  defp command("preview-segment", _, %{section: :segments} = data, socket) do
+    %{actor: actor, params: params, draft: draft} = socket.assigns
+
+    if SegmentForm.editor?(data, params) do
+      case criteria(Map.merge(data.fields, draft)) do
+        {:ok, rules} when map_size(rules) > 0 ->
+          case CRM.preview_segment(actor, data.org.id, rules) do
+            {:ok, result} ->
+              assign(socket,
+                segment_preview: %{criteria: rules, result: result},
+                error: nil,
+                segment_errors: %{}
+              )
+
+            {:error, reason} ->
+              socket |> assign(segment_preview: nil) |> segment_failure(reason)
+          end
+
+        validation ->
+          segment_failure(socket, validation)
+      end
+    else
+      case data.selected do
+        %{id: id} when is_integer(id) ->
+          case CRM.preview_segment(actor, data.org.id, {:saved, id}) do
+            {:ok, result} ->
+              assign(socket,
+                segment_preview: %{criteria: data.selected.criteria, result: result},
+                error: nil
+              )
+
+            {:error, reason} ->
+              socket |> assign(segment_preview: nil) |> fail(reason)
+          end
+
+        _ ->
+          socket
+      end
+    end
   end
 
   defp command(action, _, %{section: :segments, selected: %{id: id}} = data, socket)
@@ -342,14 +405,18 @@ defmodule RitmicaWeb.GrowthLive do
          %{section: :segments} = data,
          socket
        ) do
-    socket = assign(socket, draft: values)
+    if SegmentForm.editor?(data, socket.assigns.params) do
+      socket = assign(socket, draft: values)
 
-    case criteria(values) do
-      {:ok, rules} when map_size(rules) > 0 ->
-        save_rules(socket, data, name, values["description"] || "", rules, false)
+      case criteria(values) do
+        {:ok, rules} when map_size(rules) > 0 ->
+          save_rules(socket, data, name, values["description"] || "", rules, false)
 
-      _ ->
-        assign(socket, error: gettext("Задайте хотя бы одно условие и проверьте значения."))
+        validation ->
+          segment_failure(socket, validation)
+      end
+    else
+      socket
     end
   end
 
@@ -434,26 +501,73 @@ defmodule RitmicaWeb.GrowthLive do
       end
 
     with {:ok, segment} <- result do
+      socket =
+        if SegmentForm.editor?(data, socket.assigns.params),
+          do: push_event(socket, "editor:saved", %{id: "growth-segment"}),
+          else: socket
+
       patch(socket, data, %{"segment" => segment.id})
     else
       {:error, %Ecto.Changeset{errors: errors}} ->
-        message =
+        {field, message} =
           cond do
             errors[:name] && elem(errors[:name], 1)[:constraint] ->
-              gettext("Сегмент с таким названием уже есть.")
+              {"segment_name", gettext("Сегмент с таким названием уже есть.")}
 
-            errors[:description] && elem(errors[:description], 1)[:validation] == :length ->
-              gettext("Описание не должно превышать 1000 символов.")
+            errors[:name] ->
+              {"segment_name", gettext("Введите название длиной до 100 символов.")}
+
+            errors[:description] ->
+              {"description", gettext("Описание не должно превышать 1000 символов.")}
 
             true ->
-              gettext("Проверьте название и описание.")
+              {nil, gettext("Проверьте название и описание.")}
           end
 
-        assign(socket, error: message)
+        if SegmentForm.editor?(data, socket.assigns.params),
+          do: segment_error(socket, field, message),
+          else: assign(socket, error: message)
 
       {:error, reason} ->
-        fail(socket, reason)
+        if SegmentForm.editor?(data, socket.assigns.params),
+          do: segment_failure(socket, reason),
+          else: fail(socket, reason)
     end
+  end
+
+  defp segment_failure(socket, result) do
+    {field, message} =
+      case result do
+        {:error, :invalid_period} ->
+          {"last_visit_until", gettext("Конец периода должен быть не раньше начала.")}
+
+        {:error, {:invalid_date, field}} ->
+          {field, gettext("Укажите дату в календаре.")}
+
+        {:error, :invalid_turnover} ->
+          {"turnover_min",
+           gettext("Укажите обе суммы. Верхняя граница должна быть не меньше нижней.")}
+
+        {:error, {:invalid_field, field}} ->
+          {field, gettext("Проверьте значение.")}
+
+        :forbidden ->
+          {nil, gettext("Одно из условий недоступно для вашей роли.")}
+
+        _ ->
+          {nil, gettext("Задайте хотя бы одно условие и проверьте значения.")}
+      end
+
+    segment_error(socket, field, message)
+  end
+
+  defp segment_error(socket, field, message) do
+    socket
+    |> assign(
+      error: if(!field, do: message),
+      segment_errors: if(field, do: %{field => message}, else: %{})
+    )
+    |> push_event("editor:invalid", %{id: "growth-segment"})
   end
 
   defp finish(socket, {:ok, _}, notice),
@@ -465,7 +579,13 @@ defmodule RitmicaWeb.GrowthLive do
   defp patch(socket, data, query), do: push_patch(socket, to: towards(data, query))
 
   defp towards(data, query \\ %{}),
-    do: path(data.org.id, data.section, data.branch && data.branch.id, query)
+    do:
+      path(
+        data.org.id,
+        data.section,
+        data.branch && data.branch.id,
+        Map.merge(data[:client_list_origin] || %{}, query)
+      )
 
   defp advertising_paths(%{section: section, org: org, branch: branch}, params)
        when section in [:sources, :conversions] do
@@ -479,25 +599,46 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp funnel_steps(totals) do
     [
-      {"all", gettext("В базе"), nil, "unbooked", gettext("Без записи")},
-      {"booked", gettext("Записались"), "all", "waiting", gettext("Без визита")},
-      {"visited", gettext("Пришли"), "booked", "once", gettext("Один визит")},
-      {"repeat", gettext("Вернулись"), "visited", nil, nil}
+      {"all", gettext("В базе"), gettext("Локация указана в карточке клиента."), "unbooked",
+       gettext("Без записи")},
+      {"booked", gettext("Записались"), gettext("Есть хотя бы одна запись без отмены."),
+       "waiting", gettext("Без визита")},
+      {"visited", gettext("Пришли"), gettext("Отмечено хотя бы одно посещение."), "once",
+       gettext("Один визит")},
+      {"repeat", gettext("Вернулись"), gettext("Отмечено два посещения или больше."), nil, nil}
     ]
-    |> Enum.map(fn {key, title, previous, gap, label} ->
-      %{
+    |> Enum.map_reduce(nil, fn {key, title, basis, gap, label}, previous ->
+      count = totals[key]
+
+      step = %{
         key: key,
         title: title,
-        count: totals[key],
+        basis: basis,
+        count: count,
         gap: gap,
         label: label,
-        width: totals[key] * 100 / max(totals["all"], 1),
-        conversion: conversion(totals[key], totals[previous])
+        width: count * 100 / max(totals["all"], 1),
+        comparison: funnel_comparison(count, previous)
       }
+
+      {step, {title, count}}
     end)
+    |> elem(0)
   end
 
-  defp conversion(_, n) when n in [nil, 0], do: "—"
+  defp funnel_comparison(_, nil), do: gettext("Начальный этап")
+
+  defp funnel_comparison(_, {previous, 0}) do
+    gettext("На этапе «%{step}» — 0. Доля не рассчитывается.", step: previous)
+  end
+
+  defp funnel_comparison(count, {previous, total}) do
+    gettext("%{percent} от «%{step}» (%{count})",
+      percent: conversion(count, total),
+      step: previous,
+      count: total
+    )
+  end
 
   defp conversion(n, total) do
     percent = round(n * 1000 / total)
