@@ -71,6 +71,7 @@ defmodule RitmicaWeb.PhotoUpload do
 
   attr(:id, :string, required: true)
   attr(:cover, :boolean, default: false)
+  attr(:fit, :boolean, default: false)
 
   def crop_dialog(assigns) do
     ~H"""
@@ -99,6 +100,7 @@ defmodule RitmicaWeb.PhotoUpload do
         </div>
         <div class="staff-photo-actions staff-photo-footer">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-close>{gettext("Отмена")}</SaladUI.Button.button>
+          <SaladUI.Button.button :if={@fit} type="button" variant="outline" class="work-button work-outline" data-crop-fit>{gettext("Вписать целиком")}</SaladUI.Button.button>
           <SaladUI.Button.button type="button" class="work-button work-primary" data-crop-apply>{gettext("Применить")}</SaladUI.Button.button>
         </div>
       </RitmicaWeb.WorkplaceControls.dialog>

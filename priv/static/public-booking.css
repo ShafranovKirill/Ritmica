@@ -636,8 +636,8 @@ html:not([data-ritmica-focus="pointer"]) .booking-page .booking-map-marker:focus
   color: var(--booking-muted);
 }
 .store-identity-avatar > * { grid-area: 1 / 1; }
-.store-identity-avatar img { width: 100%; height: 100%; object-fit: contain; background: var(--booking-surface); }
-.store-identity-avatar .store-identity-portrait { object-fit: cover; }
+.store-identity-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center; background: var(--booking-surface); }
+.store-identity-avatar .store-identity-company-logo { object-fit: contain; }
 .store-identity-avatar .booking-icon { width: 24px; height: 24px; }
 .store-page .store-identity h2 {
   font-size: clamp(1.75rem, 3.6vw, 3rem);

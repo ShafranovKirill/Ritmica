@@ -1,6 +1,6 @@
 ## Галерея локации в шапке · 25.12.2026
 
-Ветка `feat/booking-location-gallery`. Для [индивидуальной записи Master и Pro](../docs/specs/location-online-booking-spec.md#page) первая фотография из «Описание и фото» открывает [слайдер](../priv/static/public-booking/store-gallery.js). Кадр 1:1, до 1280 × 1280 px, аватар мастера 480 × 480 px. Фотографии маршрута и примеры работ остаются отдельно.
+Ветка `feat/booking-location-gallery`. Для [индивидуальной записи Master и Pro](../docs/specs/location-online-booking-spec.md#page) первая фотография из «Описание и фото» открывает [слайдер](../priv/static/public-booking/store-gallery.js). Кадр 1:1, до 1280 × 1280 px. «Логотип локации» у Pro и «Основное фото» у Master сохраняются в квадрате 480 × 480 px. Логотип можно вписать целиком. В демо Sorella Space · Центр используется [двухстрочный логотип](../scripts/demo_assets/sorella-logo.webp). Фотографии маршрута и примеры работ остаются отдельно.
 
 [Миграция](../priv/repo/migrations/20261225000100_copy_booking_covers_to_location_galleries.exs) добавляет прежнюю обложку в конец галереи при однозначной связи с локацией и наличии места. В остальных случаях оригинал остаётся в прежней форме. Для новой шапки отдельный редактор обложки больше не нужен.
 

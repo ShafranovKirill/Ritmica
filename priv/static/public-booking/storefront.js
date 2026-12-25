@@ -198,6 +198,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
       viewer(photos, index, trigger, t, "Фото локации", {fullScreen: true}));
     const portrait = master?.photo_available && staffPhoto(master.id, "store-identity-portrait");
     const logo = data.card?.logo && image(data.card.logo);
+    if (logo && !data.card.has_location_logo) logo.classList.add("store-identity-company-logo");
     const avatar = node("span", {class: "store-identity-avatar", "aria-hidden": "true"}, [
       icon(master ? "person" : "pin"), logo, portrait
     ]);

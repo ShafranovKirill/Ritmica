@@ -54,20 +54,24 @@
     <div class="admin-stack">
       <div class="work-field">
         <% portrait = @company_mode == :master %>
-        <span>{if portrait, do: gettext("Основное фото"), else: gettext("Логотип")}</span>
+        <span>{if portrait, do: gettext("Основное фото"), else: gettext("Логотип локации")}</span>
+        <small class="work-hint">
+          <span :if={!portrait}>{gettext("Показывается рядом с названием студии или локации на странице записи.")}</span>
+          {gettext("Квадрат 1:1, 480 × 480 пикселей.")}
+        </small>
         <div id={"branch-logo-#{key}"} phx-hook="ImageAttachment" phx-update="ignore"
-          data-portrait={portrait}
+          data-avatar
           data-drop={if portrait, do: gettext("Перетащите фото сюда"), else: gettext("Перетащите логотип сюда")}
           data-saved={if portrait, do: gettext("Фото загружено"), else: gettext("Логотип загружен")}
-          data-formats={if portrait, do: gettext("Кадр 480 × 480 пикселей, PNG, JPEG или WebP до 10 МБ"), else: gettext("PNG, JPEG или WebP, до 500 КБ")}
+          data-formats={gettext("PNG, JPEG или WebP до 10 МБ")}
           data-kib={gettext("КБ")}
-          data-invalid={if portrait, do: gettext("Выберите фотографию PNG, JPEG или WebP до 10 МБ."), else: gettext("Выберите изображение PNG, JPEG или WebP до 500 КБ.")}
+          data-invalid={gettext("Выберите изображение PNG, JPEG или WebP до 10 МБ.")}
           data-reading={gettext("Загрузка изображения…")} data-choose={gettext("Выбрать файл")}
           data-replace={gettext("Заменить")} data-remove={if portrait, do: gettext("Удалить фото"), else: gettext("Удалить логотип")}>
           <input type="hidden" name="logo_data" value={value(@values, @branch, "logo_data")} />
           <div data-surface></div>
-          <RitmicaWeb.PhotoUpload.crop_dialog :if={portrait} id={"branch-logo-#{key}"} />
-          <p :if={portrait} data-gallery-error role="alert"></p>
+          <RitmicaWeb.PhotoUpload.crop_dialog id={"branch-logo-#{key}"} fit />
+          <p data-gallery-error role="alert"></p>
         </div>
         <RitmicaWeb.WorkplaceControls.field_error :if={@errors["logo_data"]}>{@errors["logo_data"]}</RitmicaWeb.WorkplaceControls.field_error>
       </div>

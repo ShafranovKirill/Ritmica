@@ -418,7 +418,7 @@ defmodule RitmicaDemo.Fixtures do
           details <- [demo_location(key, branch.name)],
           details != nil do
         {:ok, profile} = Organizations.get_branch(owner, org, branch.id, :branch_settings)
-        complete_location(owner, org, profile, details)
+        complete_location(owner, org, profile, key, details)
         complete_future_spaces(owner, org, branch, key, service_name)
         if mode == "master", do: refresh_master_windows(owner, org, branch)
         ensure_future_visit(owner, org, branch)
@@ -477,8 +477,9 @@ defmodule RitmicaDemo.Fixtures do
 
   defp demo_location(_, _), do: nil
 
-  defp complete_location(owner, org, branch, {address, directions, rooms}) do
+  defp complete_location(owner, org, branch, key, {address, directions, rooms}) do
     {_, cover, _, description} = hd(rooms)
+    room_logo = room_photo(cover)
 
     profile =
       missing_fields(branch, %{
@@ -495,9 +496,18 @@ defmodule RitmicaDemo.Fixtures do
             "09" -> "+74955552004"
           end,
         opening_hours: demo_opening_hours(),
-        logo_data: room_photo(cover),
+        logo_data: room_logo,
         media: Enum.map(rooms, fn {_, image, _, _} -> %{"data" => room_photo(image)} end)
       })
+
+    profile =
+      if key == "sorella-space" and branch.name == "Sorella Space · Центр" and
+           branch.logo_data in [nil, "", room_logo] do
+        logo = File.read!(Path.join(__DIR__, "demo_assets/sorella-logo.webp"))
+        Map.put(profile, :logo_data, "data:image/webp;base64," <> Base.encode64(logo))
+      else
+        profile
+      end
 
     {:ok, spaces} = Spaces.list_spaces(owner, org, branch.id, include_archived: true)
 

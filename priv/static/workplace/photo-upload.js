@@ -395,14 +395,24 @@ export const photoUpload = {
   }
 };
 
-// Reuse the staff dialog, gestures, keyboard and orientation for sequential gallery edits.
+function fitImage(source, size) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const scale = size / Math.max(source.naturalWidth, source.naturalHeight);
+  const width = Math.max(1, Math.round(source.naturalWidth * scale));
+  const height = Math.max(1, Math.round(source.naturalHeight * scale));
+  canvas.getContext("2d").drawImage(source, (size - width) / 2, (size - height) / 2, width, height);
+  return canvas;
+}
+
+// Reuse the staff dialog, gestures, keyboard and orientation for gallery and avatar edits.
 export function chooseFrame(el, blob, previous, opener, previewSize) {
   return new Promise(resolve => {
     const dialog = el.querySelector("[data-photo-crop]");
     const controller = new AbortController();
     const editor = Object.assign(Object.create(photoUpload), {
       el, dialog, gallery: true, stage: dialog.querySelector("[data-crop-stage]"),
-      error(message) { if (message) el.querySelector("[data-gallery-error]").textContent = message; },
+      error(message) { el.querySelector("[data-gallery-error]").textContent = message; },
       closeCrop(frame) {
         controller.abort();
         photoUpload.closeCrop.call(this);
@@ -414,23 +424,30 @@ export function chooseFrame(el, blob, previous, opener, previewSize) {
     on(dialog, "close", () => editor.closeCrop());
     dialog.querySelectorAll("[data-crop-close]").forEach(b => on(b, "click", () => editor.closeCrop()));
     const apply = dialog.querySelector("[data-crop-apply]");
-    on(apply, "click", async () => {
+    const fit = dialog.querySelector("[data-crop-fit]");
+    const finish = async useEntireImage => {
       if (!editor.frame || apply.disabled) return;
       if (!previewSize) {
         editor.closeCrop({...editor.frame});
         return;
       }
       apply.disabled = true;
+      if (fit) fit.disabled = true;
       try {
-        const canvas = await editor.selection.$toCanvas({width: previewSize, height: previewSize});
+        const canvas = useEntireImage
+          ? fitImage(editor.source, previewSize)
+          : await editor.selection.$toCanvas({width: previewSize, height: previewSize});
         if (!controller.signal.aborted) editor.closeCrop(canvas.toDataURL("image/webp", 0.8));
       } catch {
         editor.closeCrop();
         editor.error(el.dataset.invalid);
       } finally {
         apply.disabled = false;
+        if (fit) fit.disabled = false;
       }
-    });
+    };
+    on(apply, "click", () => finish(false));
+    if (fit) on(fit, "click", () => finish(true));
     editor.openCrop(blob, previous, opener);
   });
 }

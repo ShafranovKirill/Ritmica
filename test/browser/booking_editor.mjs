@@ -26,6 +26,20 @@ async function closePreview() {
   await page.locator("#location-preview-trigger:focus").waitFor();
   assert.equal(await page.locator("#publication-live-preview iframe").count(), 0);
 }
+async function checkSavedAvatar(image, fit) {
+  const result = await image.evaluate(async img => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 480;
+    const context = canvas.getContext("2d");
+    context.drawImage(img, 0, 0);
+    return {
+      size: [img.naturalWidth, img.naturalHeight],
+      alpha: [context.getImageData(0, 240, 1, 1).data[3], context.getImageData(240, 240, 1, 1).data[3]]
+    };
+  });
+  assert.deepEqual(result, {size: [480, 480], alpha: [fit ? 0 : 255, 255]});
+}
 try {
   await page.goto(process.env.EDITOR);
   const photoLink = page.getByRole("link", {name: "Описание и фото локации", exact: true});
@@ -49,6 +63,11 @@ try {
   await openPreview();
   const language = frame.locator("[data-booking-language] [role=combobox]");
   const bilingual = process.argv[2] === "pro";
+  assert.deepEqual(await stage.locator(".store-identity-avatar img").evaluate(async img => {
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight, img.width === img.height,
+      getComputedStyle(img).objectFit, getComputedStyle(img).objectPosition];
+  }), [320, 75, true, "cover", "50% 50%"]);
   assert.equal(await language.count(), bilingual ? 1 : 0);
   assert.equal(await page.locator("#booking-languages").count(), 0);
   await page.locator('[phx-click=device][value=phone][aria-pressed=true]').waitFor();
@@ -59,6 +78,18 @@ try {
   await preview.locator('[value=phone][aria-pressed=true]').waitFor();
   assert(await preview.locator("iframe").evaluate(el => el.clientWidth <= 390));
   await closePreview();
+  if (bilingual) {
+    await page.route("**/booking-preview/**/catalog?view=catalog*", async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.data.card.has_location_logo = false;
+      await route.fulfill({response, json});
+    }, {times: 1});
+    await openPreview();
+    assert.equal(await stage.locator(".store-identity-avatar img").evaluate(img =>
+      getComputedStyle(img).objectFit), "contain");
+    await closePreview();
+  }
   for (const [field, label] of [["services","Занятия"],["performers","Тренеры"]]) {
     if (field === "performers" && process.argv[2] === "master") continue;
     const select = page.locator('[data-field-name="settings[' + field + ']"]');
@@ -116,6 +147,7 @@ try {
   await openPreview();
   await stage.locator(".store-gallery-open img").first().evaluate(img => img.decode());
   await closePreview();
+  await page.setViewportSize({width: bilingual ? 390 : 1440, height: 900});
   await photoLink.click();
   const branch = page.locator(".phx-connected form[id^='editor-branch-']");
   const gallery = branch.locator("[id^='branch-gallery-']");
@@ -145,21 +177,18 @@ try {
   });
   const direction = galleryRows.nth(count).locator("[data-directions-photo]");
   await direction.check();
-  if (!bilingual) {
-    const avatar = branch.locator("[id^='branch-logo-'][data-portrait]");
-    const choose = avatar.locator("[data-surface] button").first();
-    await choose.waitFor();
-    await avatar.locator("input[type=file]").setInputFiles(image);
-    const dialog = avatar.locator("dialog[open]");
-    await dialog.locator("cropper-selection:focus").waitFor();
-    await page.keyboard.press("ArrowRight");
-    await dialog.locator("[data-crop-apply]").click();
-    await avatar.locator("[data-surface] button:focus").first().waitFor();
-    await avatar.locator("[data-surface] img").evaluate(async img => {
-      await img.decode();
-      if (img.naturalWidth !== 480 || img.naturalHeight !== 480) throw new Error("Expected 480 × 480 avatar");
-    });
-  }
+  const avatar = branch.locator("[id^='branch-logo-'][data-avatar]");
+  const choose = avatar.locator("[data-surface] button").first();
+  await choose.waitFor();
+  await avatar.locator("input[type=file]").setInputFiles(image);
+  const dialog = avatar.locator("dialog[open]");
+  const avatarSelection = dialog.locator("cropper-selection:focus");
+  await avatarSelection.waitFor();
+  assert(await avatarSelection.evaluate(el => Math.abs(el.width - el.height) < 1));
+  await page.keyboard.press("ArrowDown");
+  await dialog.locator(bilingual ? "[data-crop-fit]" : "[data-crop-apply]").click();
+  await avatar.locator("[data-surface] button:focus").first().waitFor();
+  await checkSavedAvatar(avatar.locator("[data-surface] img"), bilingual);
   await branch.getByRole("button", {name: "Сохранить", exact: true}).click();
   await branch.locator("[data-gallery-list] img").nth(count).waitFor();
   await branch.locator("input[name=media_json]:disabled").waitFor({state: "attached"});
@@ -172,12 +201,7 @@ try {
   await page.keyboard.press("Escape");
   await reframe.waitFor();
   assert(await reframe.evaluate(el => el === document.activeElement));
-  if (!bilingual) {
-    await branch.locator("[id^='branch-logo-'] [data-surface] img").evaluate(async img => {
-      await img.decode();
-      if (img.naturalWidth !== 480 || img.naturalHeight !== 480) throw new Error("Avatar was not saved");
-    });
-  }
+  await checkSavedAvatar(avatar.locator("[data-surface] img"), bilingual);
   assert.deepEqual(errors, []);
 } catch (e) {
   console.error(errors, (await page.locator("body").innerText()).slice(-800), await stage.innerText({timeout:500}).catch(() => ""));

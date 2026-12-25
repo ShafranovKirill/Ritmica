@@ -293,7 +293,7 @@ if (csrf) {
       ImageAttachment: {
         async mounted() {
           const {mountServicePhoto} = await import("./vendor/staff-description.js");
-          const frame = this.el.hasAttribute("data-portrait")
+          const frame = this.el.hasAttribute("data-avatar")
             ? (file, opener) => chooseFrame(this.el, file, null, opener, 480)
             : undefined;
           if (this.el.isConnected) this.unmountAttachment = mountServicePhoto(this.el, frame);

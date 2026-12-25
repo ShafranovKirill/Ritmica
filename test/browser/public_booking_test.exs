@@ -101,7 +101,11 @@ defmodule Ritmica.Browser.PublicBookingTest do
 
       {:ok, _} =
         Ritmica.Organizations.update_branch(s.owner.id, s.org.id, s.branch.id, %{
-          logo_data: photo,
+          logo_data:
+            "data:image/png;base64," <>
+              Base.encode64(
+                File.read!("priv/static/brand/exports/png/ritmica-wordmark-burgundy-320.png")
+              ),
           media: gallery,
           phone: if(mode == :pro, do: "+79991234567"),
           instagram_url: "https://www.instagram.com/studio/",
