@@ -23,7 +23,7 @@
         <:action :if={@data.section == :notifications}>
           <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "notifications", @data.branch.id)} />
         </:action>
-        <:navigation :if={section_nav}>
+        <:navigation :if={section_nav && !section_nav.local}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
@@ -146,12 +146,13 @@
         operation_path={fn operation -> exchange_path(@data, %{"operation" => operation}) end}
       />
 
-      <DeliveryRegistry.delivery_registry
-        :if={section in [:notifications, :notification_rules]}
-        data={@data}
-        params={RegistryFilters.params(:notifications, @params)}
-        draft={@draft}
-      />
+      <RitmicaWeb.BranchSettingsNavigation.local_layout :if={section in [:notifications, :notification_rules]} section={section_nav}>
+        <DeliveryRegistry.delivery_registry
+          data={@data}
+          params={RegistryFilters.params(:notifications, @params)}
+          draft={@draft}
+        />
+      </RitmicaWeb.BranchSettingsNavigation.local_layout>
 
       <AuditRegistry.audit_registry
         :if={section == :audit}

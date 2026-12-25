@@ -137,6 +137,7 @@
 html:has(#location-booking) { scrollbar-gutter: stable; }
 #location-booking .admin-page-heading .admin-actions { align-items: center; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 #location-booking .booking-design, .booking-access { container-type: inline-size; }
+.booking-access h2 { min-width: 0; overflow-wrap: anywhere; }
 .booking-address, .booking-headings, .booking-design, .booking-color {
   display: grid;
   align-items: start;
@@ -150,7 +151,7 @@ html:has(#location-booking) { scrollbar-gutter: stable; }
 .booking-address [data-copy-feedback]:empty, .booking-cover [data-gallery-error]:empty,
 .booking-cover #page-cover-upload:not(:has([role=alert])) { display: none; }
 .booking-address [data-copy-feedback] { grid-column: 1 / -1; color: var(--muted); }
-.booking-details { border-top: 1px solid var(--border); padding-top: .85rem; }
+.booking-details { container-type: inline-size; }
 .booking-design { grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); }
 .booking-cover img {
   display: block;

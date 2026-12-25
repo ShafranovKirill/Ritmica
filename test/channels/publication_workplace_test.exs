@@ -518,7 +518,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     refute has_element?(
              summary,
-             "#publication-settings, #location-visible, #location-preview-trigger, .booking-tabs, #booking-related"
+             "#publication-settings, #location-visible, #location-preview-trigger, #settings-section-nav, #booking-related"
            )
 
     render_submit(summary, "save", %{"settings" => %{"visible" => "false"}})
@@ -551,19 +551,19 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
       {:ok, related, _} =
         current
-        |> element("header .booking-tabs a", link)
+        |> element("#settings-section-nav a", link)
         |> render_click()
         |> follow_redirect(owner)
 
-      assert has_element?(related, ".booking-tabs a[href='#{selected}']", "Страница")
-      assert has_element?(related, "header .booking-tabs a[aria-current=page]", link)
+      assert has_element?(related, "#settings-section-nav a[href='#{selected}']", "Страница")
+      assert has_element?(related, "#settings-section-nav a[aria-current=page]", link)
       refute has_element?(related, "#branch-settings-tabs")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
 
     for link <- ["Услуги", "Сотрудники", "Профиль компании", "Настройки локации"] do
       {:ok, current, _} = live(owner, selected)
-      refute has_element?(current, ".booking-tabs a", link)
+      refute has_element?(current, "#settings-section-nav a", link)
 
       {:ok, related, _} =
         current
@@ -571,7 +571,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
         |> render_click()
         |> follow_redirect(owner)
 
-      refute has_element?(related, ".booking-tabs")
+      refute has_element?(related, "#settings-section-nav")
       assert has_element?(related, "header .work-back-link[href='#{selected}']")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
@@ -643,12 +643,12 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     refute has_element?(
              admin_view,
-             "#location-visible, .booking-tabs, #booking-related, #location-preview-trigger"
+             "#location-visible, #settings-section-nav, #booking-related, #location-preview-trigger"
            )
 
     refute has_element?(admin_view, "#configure-booking")
     {:ok, blocked_settings, _} = live(admin_conn, selected)
-    refute has_element?(blocked_settings, "#publication-settings, .booking-tabs")
+    refute has_element?(blocked_settings, "#publication-settings, #settings-section-nav")
     refute admin_html =~ "Курсы"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")

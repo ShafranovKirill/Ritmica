@@ -59,18 +59,24 @@ defmodule RitmicaWeb.StudioLive do
           params
       end
 
-    {:noreply,
-     socket
-     |> assign(
-       params: params,
-       status: Phoenix.Flash.get(socket.assigns.flash, :info),
-       current_path: current_path,
-       undo_token: if(keep_undo, do: socket.assigns.undo_token),
-       undo_path: if(keep_undo, do: socket.assigns.undo_path),
-       scope: socket.assigns.scope + 1
-     )
-     |> clear_flash(:info)
-     |> refresh()}
+    if socket.assigns.live_action in [:settings_index, :network_settings] && socket.assigns.data &&
+         socket.assigns.data.action == socket.assigns.live_action &&
+         Map.delete(socket.assigns.params, "q") == Map.delete(params, "q") do
+      {:noreply, assign(socket, params: params, current_path: current_path)}
+    else
+      {:noreply,
+       socket
+       |> assign(
+         params: params,
+         status: Phoenix.Flash.get(socket.assigns.flash, :info),
+         current_path: current_path,
+         undo_token: if(keep_undo, do: socket.assigns.undo_token),
+         undo_path: if(keep_undo, do: socket.assigns.undo_path),
+         scope: socket.assigns.scope + 1
+       )
+       |> clear_flash(:info)
+       |> refresh()}
+    end
   end
 
   @impl true
@@ -499,6 +505,21 @@ defmodule RitmicaWeb.StudioLive do
      )}
   end
 
+  defp command(
+         "search-settings",
+         %{"q" => raw},
+         %{assigns: %{data: %{section: :settings_index}}} = socket
+       ) do
+    query = settings_query(raw)
+    target = settings_search_path(socket.assigns.current_path, query)
+
+    if socket.assigns.current_path == target do
+      {:noreply, socket}
+    else
+      {:noreply, push_patch(socket, to: target, replace: true)}
+    end
+  end
+
   defp command("filters", params, %{assigns: %{data: data, live_action: :settings}} = socket) do
     branch = id(params["branch"]) || (data.branch && data.branch.id)
 
@@ -640,6 +661,15 @@ defmodule RitmicaWeb.StudioLive do
 
   defp search(text) when is_binary(text), do: String.slice(text, 0, 160)
   defp search(_), do: ""
+
+  defp settings_query(text), do: text |> search() |> String.trim()
+
+  defp settings_search_path(current_path, query) do
+    uri = URI.parse(current_path)
+    params = URI.decode_query(uri.query || "")
+    params = if query == "", do: Map.delete(params, "q"), else: Map.put(params, "q", query)
+    URI.to_string(%{uri | query: if(map_size(params) > 0, do: URI.encode_query(params))})
+  end
 
   defp open_dialog?(data, params) do
     (data.action in [:network_team, :network_roles] and

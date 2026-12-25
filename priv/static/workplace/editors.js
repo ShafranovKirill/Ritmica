@@ -107,7 +107,11 @@ export async function confirmExit(event, root, resume, message, keepComment = fa
       cancel:t("Продолжить редактирование"), action:t("Выйти без сохранения")
     });
     if (!ok) {
-      if (focused?.isConnected) focused.focus({preventScroll:true});
+      if (focused?.isConnected) {
+        const closedMenu = focused.closest(".settings-section-links[popover]:not(:popover-open)");
+        const target = closedMenu?.closest("nav").querySelector(".settings-section-toggle") ?? focused;
+        target.focus({preventScroll:true});
+      }
       return;
     }
     if (controller.signal.aborted || !root.isConnected || pending.some(node => !node.isConnected)) return;

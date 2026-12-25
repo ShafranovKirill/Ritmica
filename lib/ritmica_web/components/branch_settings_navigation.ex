@@ -24,7 +24,14 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
           title: title,
           current: current,
           links: links,
-          booking: current in [:booking_settings, :online_availability, "languages"]
+          local:
+            current in [
+              :booking_settings,
+              :online_availability,
+              "languages",
+              :notification_rules,
+              :campaign_channels
+            ]
         }
       end
     end)
@@ -145,15 +152,55 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   def tabs(assigns) do
     ~H"""
-    <AdminFields.header_tabs
-      id={if @section.booking, do: "booking-tabs", else: "branch-settings-tabs"}
-      class={if @section.booking, do: "booking-tabs"}
-      label={@section.title}
-    >
+    <AdminFields.header_tabs :if={!@section.local} id="branch-settings-tabs" label={@section.title}>
       <.link :for={{key, label, path} <- @section.links} navigate={path} aria-current={if key == @section.current, do: "page"}>
         {label}
       </.link>
     </AdminFields.header_tabs>
+    """
+  end
+
+  attr(:section, :any, required: true)
+  slot(:inner_block, required: true)
+
+  def local_layout(%{section: %{local: true}} = assigns) do
+    {_, label, _} = List.keyfind(assigns.section.links, assigns.section.current, 0)
+    assigns = assign(assigns, :label, label)
+
+    ~H"""
+    <div class="settings-section-container">
+      <div class="settings-section-layout">
+        <nav id="settings-section-nav" aria-label={@section.title} phx-hook="SettingsSectionNavigation">
+          <SaladUI.Button.button
+            id="settings-section-toggle"
+            class="work-button work-outline settings-section-toggle"
+            type="button"
+            variant="outline"
+            aria-controls="settings-section-links"
+            aria-expanded="false"
+            {%{popovertarget: "settings-section-links"}}
+          >
+            <span>{@label}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <use href="#ritmica-icon-chevron-down" />
+            </svg>
+          </SaladUI.Button.button>
+          <SaladUI.Menu.menu id="settings-section-links" class="settings-section-links" popover="auto">
+            <.link :for={{key, label, path} <- @section.links} navigate={path} aria-current={if key == @section.current, do: "page"}>
+              {label}
+            </.link>
+          </SaladUI.Menu.menu>
+        </nav>
+        <div class="settings-section-content admin-stack">{render_slot(@inner_block)}</div>
+      </div>
+    </div>
+    """
+  end
+
+  def local_layout(assigns) do
+    ~H"""
+    {render_slot(@inner_block)}
     """
   end
 end

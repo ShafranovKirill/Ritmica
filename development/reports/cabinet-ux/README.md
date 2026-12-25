@@ -1,6 +1,6 @@
 # Обновление кабинета Ritmica · визуальный отчёт
 
-[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). Внедрение открыто.
+[Этап 1 · Макет А/Б и выбор навигации](stage-01/README.md) · [Защищённые экраны](stage-01/controls.md) · [Редактируемый Pen](../../design/cabinet-ux.pen). [Этап 2 · Настройки и локальная навигация](stage-02/README.md).
 
 [ТЗ и 12 этапов](../../../docs/specs/cabinet-ux-spec.md#stages) · [Что нельзя менять](../../../docs/specs/cabinet-ux-spec.md#scope) · [Снимки по экранам](#gallery) · [Порядок сравнения](#pairs) · [Все отчёты](../README.md)
 
@@ -32,7 +32,7 @@
 | Этап и состояние | Исходный экран | Светлая тема или стандартный вид | Тёмная тема | После |
 | --- | --- | --- | --- | --- |
 | [1. Карточка услуги](../../../docs/specs/cabinet-ux-spec.md#s01) | `settings/services?branch=1&service_info=1` | [1440](before/service-drawer-light-1440.jpg) · [390](before/service-drawer-light-390.jpg) | [1440](before/service-drawer-1440.jpg) · [390](before/service-drawer-390.jpg) | Эталон для регрессии |
-| [2. Главная настроек](../../../docs/specs/cabinet-ux-spec.md#s02) | `settings?branch=1` | [1440](before/settings-light-1440.jpg) · [390](before/settings-light-390.jpg) | [1440](before/settings-1440.jpg) · [390](before/settings-390.jpg) | Не внедрено |
+| [2. Главная настроек](../../../docs/specs/cabinet-ux-spec.md#s02) | `settings?branch=1` | [1440](before/settings-light-1440.jpg) · [390](before/settings-light-390.jpg) | [1440](before/settings-1440.jpg) · [390](before/settings-390.jpg) | [Этап 2 · до и после](stage-02/README.md) |
 | [3. Рабочий вход](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/sign-in` | [1440](before/sign-in-1440.jpg) · [390](before/sign-in-390.jpg) | Общий вид | Не внедрено |
 | [3. Регистрация сотрудника](../../../docs/specs/cabinet-ux-spec.md#s03) | `/panel/register` | [1440](before/invitation-1440.jpg) · [390](before/invitation-390.jpg) | Общий вид | Не внедрено |
 | [4. Профиль компании](../../../docs/specs/cabinet-ux-spec.md#s04) | `network/settings/profile?branch=1` | [1440](before/company-light-1440.jpg) · [390](before/company-light-390.jpg) | [1440](before/company-1440.jpg) · [390](before/company-390.jpg) | Не внедрено |
@@ -41,13 +41,13 @@
 | [4. Пространства](../../../docs/specs/cabinet-ux-spec.md#s04) | `settings/spaces?branch=1` | [1440](before/spaces-light-1440.jpg) · [390](before/spaces-light-390.jpg) | [1440](before/spaces-1440.jpg) · [390](before/spaces-390.jpg) | Не внедрено |
 | [5. Добавление сотрудника](../../../docs/specs/cabinet-ux-spec.md#s05) | `network/team?add_performer=1&branch=1` | [1440](before/staff-light-1440.jpg) · [390](before/staff-light-390.jpg) | [1440](before/staff-1440.jpg) · [390](before/staff-390.jpg) | Не внедрено |
 | [5. Добавление услуги](../../../docs/specs/cabinet-ux-spec.md#s05) | `settings/services?add_service=1&branch=1` | [1440](before/service-new-light-1440.jpg) · [390](before/service-new-light-390.jpg) | [1440](before/service-new-1440.jpg) · [390](before/service-new-390.jpg) | Не внедрено |
-| [6. Онлайн-запись, страница](../../../docs/specs/cabinet-ux-spec.md#s06) | `settings/online-booking?branch=1` | [1440](before/booking-light-1440.jpg) · [390](before/booking-light-390.jpg) | [1440](before/booking-1440.jpg) · [390](before/booking-390.jpg) | Не внедрено |
+| [6. Онлайн-запись, страница](../../../docs/specs/cabinet-ux-spec.md#s06) | `settings/online-booking?branch=1` | [1440](before/booking-light-1440.jpg) · [390](before/booking-light-390.jpg) | [1440](before/booking-1440.jpg) · [390](before/booking-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
 | [6. Правила записи](../../../docs/specs/cabinet-ux-spec.md#s06) | `online-booking/availability?branch=1&via=settings` | [1440](before/rules-light-1440.jpg) · [390](before/rules-light-390.jpg) | [1440](before/rules-1440.jpg) · [390](before/rules-390.jpg) | Не внедрено |
 | [7. Сегменты](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/segments?branch=1` | [1440](before/segments-light-1440.jpg) · [390](before/segments-light-390.jpg) | [1440](before/segments-1440.jpg) · [390](before/segments-390.jpg) | Не внедрено |
 | [7. Создание сегмента](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/segments?branch=1 → Создать сегмент` | [1440](before/segments-new-light-1440.jpg) · [390](before/segments-new-light-390.jpg) | [1440](before/segments-new-1440.jpg) · [390](before/segments-new-390.jpg) | Не внедрено |
 | [7. Воронка](../../../docs/specs/cabinet-ux-spec.md#s07) | `crm/funnel?branch=1` | [1440](before/funnel-light-1440.jpg) · [390](before/funnel-light-390.jpg) | [1440](before/funnel-1440.jpg) · [390](before/funnel-390.jpg) | Не внедрено |
-| [8. Каналы и события](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/notifications?branch=1` | [1440](before/events-light-1440.jpg) · [390](before/events-light-390.jpg) | [1440](before/events-1440.jpg) · [390](before/events-390.jpg) | Не внедрено |
-| [8. Маркетинговые рассылки](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/campaigns?branch=1` | [1440](before/channels-light-1440.jpg) · [390](before/channels-light-390.jpg) | [1440](before/channels-1440.jpg) · [390](before/channels-390.jpg) | Не внедрено |
+| [8. Каналы и события](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/notifications?branch=1` | [1440](before/events-light-1440.jpg) · [390](before/events-light-390.jpg) | [1440](before/events-1440.jpg) · [390](before/events-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
+| [8. Маркетинговые рассылки](../../../docs/specs/cabinet-ux-spec.md#s08) | `settings/campaigns?branch=1` | [1440](before/channels-light-1440.jpg) · [390](before/channels-light-390.jpg) | [1440](before/channels-1440.jpg) · [390](before/channels-390.jpg) | [Меню · этап 2](stage-02/README.md), форма в очереди |
 | [9. Кампании, пустой список](../../../docs/specs/cabinet-ux-spec.md#s09) | `crm/campaigns?branch=1` | [1440](before/campaigns-light-1440.jpg) · [390](before/campaigns-light-390.jpg) | [1440](before/campaigns-1440.jpg) · [390](before/campaigns-390.jpg) | Не внедрено |
 | [9. Кампания без аудитории](../../../docs/specs/cabinet-ux-spec.md#s09) | `crm/campaigns?branch=1 → Создать кампанию` | [1440](before/campaigns-new-light-1440.jpg) · [390](before/campaigns-new-light-390.jpg) | [1440](before/campaigns-new-1440.jpg) · [390](before/campaigns-new-390.jpg) | Не внедрено |
 | [10. Виды абонементов](../../../docs/specs/cabinet-ux-spec.md#s10) | `finance/types?branch=1&kind=pass` | [1440](before/passes-light-1440.jpg) · [390](before/passes-light-390.jpg) | [1440](before/passes-1440.jpg) · [390](before/passes-390.jpg) | Не внедрено |

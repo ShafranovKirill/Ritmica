@@ -253,7 +253,22 @@ try {
     await settings.press("Enter");
     await page.locator(".phx-connected " + selector).first().waitFor({state:"attached"});
     assert.equal((await page.locator("header h1").innerText()).trim(), title);
-    assert.equal((await page.locator("#branch-settings-tabs a[aria-current=page]").innerText()).trim(), active);
+    const local = title === "Настройки уведомлений";
+    const nav = page.locator(local ? "#settings-section-nav" : "#branch-settings-tabs");
+    const current = nav.locator("a[aria-current=page]");
+    await current.waitFor({state:"attached"});
+    assert.equal((await current.textContent()).trim(), active);
+    if (local) {
+      const toggle = nav.locator("#settings-section-toggle");
+      assert.equal(await toggle.isVisible(), width === 390);
+      if (width === 390) {
+        assert.equal((await toggle.innerText()).trim(), active);
+        await toggle.press("Enter");
+        await nav.locator("#settings-section-links:popover-open a[aria-current=page]:focus").waitFor();
+        await page.keyboard.press("Escape");
+        await nav.locator("#settings-section-toggle:focus[aria-expanded=false]").waitFor();
+      }
+    }
     assert.equal(await page.locator("header .work-back-link").count(), 0);
     assert.equal(new URL(page.url()).searchParams.get("branch"), new URL(url, page.url()).searchParams.get("branch"));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

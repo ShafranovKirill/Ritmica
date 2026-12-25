@@ -9,7 +9,7 @@ const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 await page.context().addCookies([{url, name: "_ritmica_work", value: process.env.COOKIE}]);
 const dialog = page.locator("#location-leave[open]");
-const rules = page.locator("header .booking-tabs a[href*='/availability']");
+const rules = page.locator("#settings-section-nav a[href*='/availability']");
 const select = page.locator("#publication-settings [role=combobox]").last();
 async function checkFocus(target, control) {
   await control.focus();
@@ -61,22 +61,13 @@ try {
   await page.goto(process.env.EDITOR);
   await page.locator(".phx-connected #publication-settings").waitFor();
   await checkLayout(page);
-  const tabs = page.locator("header .header-tabs.booking-tabs");
+  const tabs = page.locator("#settings-section-nav");
+  const sectionToggle = tabs.locator("#settings-section-toggle");
   assert.equal(await tabs.getByRole("link").count(), 3);
-  assert.equal(await tabs.locator("svg").count(), 0);
-  assert(await tabs.evaluate(nav => nav.scrollWidth <= nav.clientWidth));
-  await rules.hover();
-  const lines = await tabs.evaluate(nav => {
-    const active = nav.querySelector("a[aria-current=page]");
-    const hovered = nav.querySelector("a:hover");
-    return [active, hovered].map(link => {
-      const line = getComputedStyle(link, "::after");
-      return {height: line.height, color: line.backgroundColor, background: getComputedStyle(link).backgroundColor};
-    });
-  });
-  assert.deepEqual(lines.map(line => line.height), ["2px", "1px"]);
-  assert.notEqual(lines[0].color, lines[1].color);
-  assert.equal(lines[1].background, "rgba(0, 0, 0, 0)");
+  assert.equal(await sectionToggle.isVisible(), false);
+  assert.equal(await page.locator("header #branch-settings-tabs").count(), 0);
+  assert.equal(await tabs.evaluate(nav => nav.getBoundingClientRect().width), 224);
+  assert.equal(await tabs.evaluate(nav => getComputedStyle(nav.parentElement).columnGap), "24px");
   await page.setViewportSize({width:390, height:850});
   await page.locator("#booking-related").getByRole("link", {name:"Адрес и карта", exact:true}).press("Enter");
   await page.locator('[id^="branch-location-"]:focus').waitFor();
@@ -90,13 +81,17 @@ try {
   assert.equal(await tabs.count(), 0);
   await page.getByRole("link", {name:"Вернуться в онлайн-запись"}).press("Enter");
   await page.locator("#booking-related a:focus", {hasText:"Профиль компании"}).waitFor();
+  await sectionToggle.press("Enter");
+  await tabs.locator("#settings-section-links:popover-open a[aria-current=page]:focus").waitFor();
+  await page.keyboard.press("ArrowDown");
+  await rules.and(page.locator(":focus")).waitFor();
+  await page.keyboard.press("Escape");
+  await tabs.locator("#settings-section-toggle:focus[aria-expanded=false]").waitFor();
+  await sectionToggle.press("Enter");
   await tabs.getByRole("link", {name:"Языки"}).press("Enter");
-  await tabs.locator('a[aria-current=page]', {hasText:"Языки"}).waitFor();
-  assert(await tabs.evaluate(nav => {
-    const rect = nav.getBoundingClientRect();
-    const item = nav.querySelector("[aria-current=page]").getBoundingClientRect();
-    return item.left >= rect.left - 1 && item.right <= rect.right + 1;
-  }), "active header tab is visible on mobile");
+  await tabs.locator('a[aria-current=page]', {hasText:"Языки"}).waitFor({state:"attached"});
+  assert.equal((await sectionToggle.innerText()).trim(), "Языки");
+  await sectionToggle.click();
   await tabs.getByRole("link", {name:"Страница"}).click();
   await page.locator(".phx-connected #publication-settings").waitFor();
   await page.setViewportSize({width:1440, height:900});
@@ -117,7 +112,7 @@ try {
   await page.goto(process.env.EDITOR.replace("/settings/online-booking", "/online-booking"));
   await page.locator(".phx-connected #configure-booking").waitFor();
   await page.getByText("Запись выключена", {exact:true}).waitFor();
-  assert.equal(await page.locator("#location-visible, .booking-tabs, #publication-settings, #location-preview-trigger").count(), 0);
+  assert.equal(await page.locator("#location-visible, #settings-section-nav, #publication-settings, #location-preview-trigger").count(), 0);
   await checkLayout(page);
   const link = await page.locator("#publication-link").inputValue();
   assert.equal(await page.getByRole("link", {name:"Открыть", exact:true}).getAttribute("href"), link);
@@ -162,9 +157,9 @@ try {
   assert.doesNotMatch(guest.url(), /Guest|9991234579|Private/);
   await guest.reload();
   await guest.getByRole("button", {name:"Записаться · Pilates"}).waitFor();
-  await page.locator(".booking-tabs").getByRole("link", {name:"Языки"}).click();
+  await page.locator("#settings-section-nav").getByRole("link", {name:"Языки"}).click();
   await page.getByRole("heading", {name:"Настройки онлайн-записи", exact:true}).waitFor();
-  await page.locator(".booking-tabs a[aria-current=page]", {hasText:"Языки"}).waitFor();
+  await page.locator("#settings-section-nav a[aria-current=page]", {hasText:"Языки"}).waitFor();
   await page.locator("#workplace-sidebar").getByRole("link", {name:"Настройки", exact:true}).click();
   const languages = page.getByRole("navigation", {name:"Разделы настроек"}).getByRole("link", {name:"Языки", exact:true});
   await languages.waitFor();
@@ -176,7 +171,7 @@ try {
   await page.locator("#booking-settings-page:focus").waitFor();
   assert.equal(await page.locator("#booking-languages").count(), 0);
   await languages.press("Enter");
-  await page.locator("header #booking-tabs.header-tabs a[aria-current=page]", {hasText:"Языки"}).waitFor();
+  await page.locator("#settings-section-nav a[aria-current=page]", {hasText:"Языки"}).waitFor();
   assert.equal(await page.locator("header .work-back-link").count(), 0);
   assert.equal(await tabs.count(), 1);
   await page.getByText("Русский включён всегда.", {exact:true}).waitFor();
@@ -220,17 +215,17 @@ try {
   await rules.focus();
   await page.keyboard.press("Enter");
   await dialog.locator("[data-stay]").click();
-  await page.locator("header .booking-tabs a[href*='/availability']:focus").waitFor();
+  await page.locator("#settings-section-nav a[href*='/availability']:focus").waitFor();
   await rules.click();
   await dialog.locator("[data-discard]").click();
   const step = page.locator('[name=booking_step_minutes]');
   await page.locator("form[id^=editor-availability] [name=cancellation_notice_minutes]").waitFor();
   await step.fill("-1");
-  await page.locator("header .booking-tabs a", {hasText:"Страница"}).click();
+  await page.locator("#settings-section-nav a", {hasText:"Страница"}).click();
   await dialog.locator("[data-save]").click();
   await page.locator('form[id^=editor-availability] [aria-invalid=true]').first().waitFor();
   assert.equal(await step.inputValue(), "-1");
-  await page.locator("header .booking-tabs a", {hasText:"Страница"}).click();
+  await page.locator("#settings-section-nav a", {hasText:"Страница"}).click();
   await dialog.locator("[data-discard]").click();
   await page.locator(".phx-connected #publication-settings").waitFor();
   assert.match(await select.locator(".select-value").getAttribute("data-content"), /Услуги/);
@@ -242,9 +237,10 @@ try {
   assert.match(await select.locator(".select-value").getAttribute("data-content"), /Услуги/);
   await page.setViewportSize({width:390,height:850});
   await change();
+  await sectionToggle.press("Enter");
   await rules.click();
   await dialog.locator("[data-stay]").click();
-  await page.locator("header .booking-tabs a[href*='/availability']:focus").waitFor();
+  await tabs.locator("#settings-section-toggle:focus").waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
 } catch (error) {

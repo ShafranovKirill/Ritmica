@@ -302,13 +302,13 @@ defmodule RitmicaWeb.LocationBookingLive do
                 {gettext("Сохранить")}
               </SaladUI.Button.button>
             </:action>
-            <:navigation :if={section_nav}>
-              <BranchSettingsNavigation.tabs section={section_nav} />
-            </:navigation>
           </AdminFields.page_header>
           <main class="work-main admin-main admin-stack">
             <p :if={@notice} role="status">{@notice}</p>
-            <.access_card :if={@page} org={@org} page={@page} values={@values} branch={@branch} />
+            <.access_card :if={@page} page={@page} values={@values} branch={@branch} />
+            <BranchSettingsNavigation.local_layout section={section_nav}>
+            <.related_settings :if={@page && @page.status == :editor && @org.role == :owner}
+              org={@org} page={@page} branch={@branch} />
             <div :if={@page && @page.status == :editor} class="booking-design">
               <form
                 data-server-dirty={to_string(@values != @page.values)}
@@ -351,6 +351,7 @@ defmodule RitmicaWeb.LocationBookingLive do
                 <.colors values={@values} errors={@errors} gradient={@editing_gradient || @values["gradient_color"] != ""} />
               </form>
             </div>
+            </BranchSettingsNavigation.local_layout>
           </main>
         </div>
         <.preview_dialog :if={@page && @preview_open && @preview}
@@ -403,7 +404,13 @@ defmodule RitmicaWeb.LocationBookingLive do
       <p :if={@page.status == :review}>
         {gettext("Требуется сверить прежние настройки этой локации. Публикации сохранены без изменений.")}
       </p>
-      <div :if={@page.status == :editor && @org.role == :owner} class="booking-details admin-stack">
+    </SaladUI.Card.card>
+    """
+  end
+
+  defp related_settings(assigns) do
+    ~H"""
+    <SaladUI.Card.card class="work-card admin-card admin-stack booking-details">
         <div class="admin-heading">
           <h3 id="booking-related-title">{gettext("Где настроить данные для записи")}</h3>
           <span class="work-hint">{gettext("Язык страницы")} · {language(@org, @page)}</span>
@@ -441,7 +448,6 @@ defmodule RitmicaWeb.LocationBookingLive do
             <p class="work-hint">{gettext("Название компании для всех локаций.")}</p>
           </div>
         </nav>
-      </div>
     </SaladUI.Card.card>
     """
   end
