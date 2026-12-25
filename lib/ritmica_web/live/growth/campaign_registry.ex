@@ -17,9 +17,20 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
   end
 
   def channels(actor, org) do
-    with {:ok, rules} <- Notifications.list_rules(actor, org.id) do
-      channels =
+    with {:ok, rules} <- Notifications.list_rules(actor, org.id),
+         {:ok, latest} <- Campaigns.latest_by_channel(actor, org.id) do
+      permissions =
         for rule <- rules, rule.event == :campaign, into: %{}, do: {rule.channel, rule.enabled}
+
+      channels =
+        for channel <- [:sms, :push], into: %{} do
+          {channel,
+           %{
+             allowed?: Map.get(permissions, channel, false),
+             ready?: Notifications.campaign_channel_available?(org.id, channel),
+             latest: latest[channel]
+           }}
+        end
 
       {:ok, %{campaign_channels: channels}}
     end

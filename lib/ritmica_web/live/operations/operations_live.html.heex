@@ -164,10 +164,16 @@
       />
 
       <RitmicaWeb.BranchSettingsNavigation.local_layout :if={section in [:notifications, :notification_rules]} section={section_nav}>
+        <DeliveryRegistry.notification_rules
+          :if={section == :notification_rules}
+          data={@data}
+          draft={@draft}
+          rule_error={if @draft["event"], do: @notice}
+        />
         <DeliveryRegistry.delivery_registry
+          :if={section == :notifications}
           data={@data}
           params={RegistryFilters.params(:notifications, @params)}
-          draft={@draft}
         />
       </RitmicaWeb.BranchSettingsNavigation.local_layout>
 

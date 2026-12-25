@@ -360,16 +360,74 @@
           </section>
 
           <RitmicaWeb.BranchSettingsNavigation.local_layout :if={section == :campaign_channels} section={section_nav}>
-            <SaladUI.Card.card class="work-card admin-card admin-stack">
-              <h2>{gettext("Каналы маркетинговых кампаний")}</h2>
-              <div class="admin-actions">
-                <SaladUI.Button.button :for={{label, raw} <- @channels} type="button" class="work-button work-outline"
-                  role="switch" aria-label={label} aria-checked={to_string(!!@data.campaign_channels[CampaignComposer.channel(raw)])}
-                  phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!@data.campaign_channels[CampaignComposer.channel(raw)])}>
-                  {if @data.campaign_channels[CampaignComposer.channel(raw)], do: gettext("Отключить"), else: gettext("Включить")} {label}
-                </SaladUI.Button.button>
-              </div>
-            </SaladUI.Card.card>
+            <section id="campaign-channel-settings" class="admin-stack">
+              <SaladUI.Card.card class="work-card admin-card notification-card admin-stack">
+                <header class="notification-heading">
+                  <div>
+                    <h2>{gettext("Маркетинговые каналы")}</h2>
+                    <p class="work-hint">{gettext("Разрешения действуют во всей компании. В кампании участвуют только клиенты с действующим согласием на маркетинг и подходящим контактом.")}</p>
+                  </div>
+                  <.link navigate={path(org.id, :campaigns, branch && branch.id)}
+                    class="work-button work-outline">
+                    {gettext("К кампаниям")}
+                  </.link>
+                </header>
+                <ul class="notification-list">
+                  <li :for={{label, raw} <- @channels} id={"campaign-channel-#{raw}"} class="campaign-channel-row">
+                    <% channel = @data.campaign_channels[CampaignComposer.channel(raw)] %>
+                    <div class="notification-heading">
+                      <h3>{label}</h3>
+                      <SaladUI.Button.button type="button" class="work-button work-outline"
+                        role="switch" aria-label={gettext("Разрешить %{channel} для маркетинга", channel: label)}
+                        aria-checked={to_string(channel.allowed?)}
+                        phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!channel.allowed?)}>
+                        {if channel.allowed?, do: gettext("Отключить канал"), else: gettext("Разрешить канал")}
+                      </SaladUI.Button.button>
+                    </div>
+                    <dl class="campaign-channel-facts">
+                      <div>
+                        <dt>{gettext("Разрешение для кампаний")}</dt>
+                        <dd><span class="notification-badge" data-tone={if channel.allowed?, do: :success, else: :neutral}>
+                          {if channel.allowed?, do: gettext("Разрешён"), else: gettext("Отключён")}
+                        </span></dd>
+                      </div>
+                      <div>
+                        <dt>{gettext("Техническая готовность")}</dt>
+                        <dd><span class="notification-badge" data-tone={if channel.ready?, do: :success, else: :warning}>
+                          {if channel.ready?, do: gettext("Канал настроен"), else: gettext("Канал недоступен")}
+                        </span></dd>
+                      </div>
+                      <div>
+                        <dt>{gettext("Результаты последней кампании")}</dt>
+                        <dd>
+                          <%= if latest = channel.latest do %>
+                            <.link navigate={path(org.id, :campaigns, branch && branch.id, %{"campaign" => latest.id})}
+                              class="work-inline-link">
+                              {gettext("Кампания №%{id}", id: latest.id)}
+                            </.link>
+                            <small class="work-hint">{RitmicaWeb.Values.local(latest.started_at, (branch && branch.time_zone) || "Etc/UTC")}</small>
+                            <p :if={map_size(latest.counts) == 0} class="work-hint">{gettext("Нет сведений об отправках")}</p>
+                            <ul :if={map_size(latest.counts) > 0} class="notification-summary">
+                              <li :for={state <- CampaignRegistry.states()} :if={latest.counts[state]}>
+                                {status(state)} · {latest.counts[state]}
+                              </li>
+                            </ul>
+                          <% else %>
+                            <span class="work-hint">{gettext("Истории пока нет")}</span>
+                          <% end %>
+                        </dd>
+                      </div>
+                    </dl>
+                    <p :if={!channel.ready?} class="work-hint">
+                      {gettext("Попросите поддержку Ritmica проверить подключение этого канала. Статус отдельных сообщений доступен в результатах кампании.")}
+                    </p>
+                    <p :if={channel.ready?} class="work-hint">
+                      {gettext("Доступность канала и согласия получателей проверяются на предпросмотре кампании. Фактические статусы видны после запуска.")}
+                    </p>
+                  </li>
+                </ul>
+              </SaladUI.Card.card>
+            </section>
           </RitmicaWeb.BranchSettingsNavigation.local_layout>
 
           <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">

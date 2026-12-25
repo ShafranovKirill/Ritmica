@@ -240,7 +240,7 @@ defmodule RitmicaWeb.OperationsLive do
     do: RitmicaWeb.WaitlistData.catalog(data, assigns.actor)
 
   defp load_section(%{section: :notification_rules, org: org}, assigns),
-    do: DeliveryRegistry.settings(assigns.actor, org)
+    do: DeliveryRegistry.settings(assigns.actor, org, assigns.params)
 
   defp load_section(%{section: :notifications} = data, assigns),
     do:
@@ -416,11 +416,19 @@ defmodule RitmicaWeb.OperationsLive do
   defp command(
          "filter",
          filters,
-         %{assigns: %{data: %{section: section, org: org, branch: branch}}} = socket
+         %{assigns: %{data: %{section: section, org: org, branch: branch}, params: params}} =
+           socket
        )
        when section in [:notifications, :audit] do
     push_patch(socket,
-      to: path(org.id, section, branch.id, RegistryFilters.submitted(section, filters))
+      to:
+        path(
+          org.id,
+          section,
+          branch.id,
+          RegistryFilters.submitted(section, filters)
+          |> Map.merge(Map.take(RegistryFilters.params(section, params), ["origin_rule"]))
+        )
     )
   end
 
@@ -447,14 +455,26 @@ defmodule RitmicaWeb.OperationsLive do
          %{
            assigns: %{
              actor: actor,
-             data: %{section: :notification_rules, events: events, org: org}
+             data: %{
+               section: :notification_rules,
+               events: events,
+               org: org,
+               rule_editor: %{event: selected}
+             }
            }
          } =
            socket
        ) do
-    case DeliveryRegistry.save(actor, org.id, events, event, params) do
-      {:ok, _} -> socket |> assign(notice: gettext("Правило сохранено."), draft: %{}) |> refresh()
-      error -> failure(socket, error, params)
+    if to_string(selected) == event do
+      complete(
+        socket,
+        DeliveryRegistry.save(actor, org.id, events, event, params),
+        gettext("Правило сохранено."),
+        params,
+        "notify-form-#{event}"
+      )
+    else
+      socket
     end
   end
 

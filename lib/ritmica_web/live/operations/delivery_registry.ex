@@ -6,7 +6,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
   alias Ritmica.{Notifications, Waitlist}
-  alias RitmicaWeb.OperationsNavigation
+  alias RitmicaWeb.{OperationsNavigation, StudioPaths}
+  alias RitmicaWeb.OperationsLive.RegistryFilters
 
   defp localized_events(),
     do: [
@@ -35,19 +36,70 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   @page_size Ritmica.ListPage.size()
 
   embed_templates("delivery_registry.html")
+  embed_templates("notification_rules.html")
 
-  def settings(actor, org) do
+  def settings(actor, org, params) do
     with {:ok, rules} <- Notifications.list_rules(actor, org.id),
          {:ok, transport} <- Notifications.transport_status(actor, org.id) do
+      events = events(org)
+      rules = Map.new(rules, &{{&1.event, &1.channel}, &1})
+
+      ready = %{
+        push: Notifications.campaign_channel_available?(org.id, :push),
+        sms: transport.sms?,
+        email: transport.email.configured
+      }
+
+      rows =
+        for {event, label} <- events do
+          enabled =
+            for {channel, _} <- channels(),
+                match?(%{enabled: true}, rules[{event, channel}]),
+                do: channel
+
+          %{
+            event: event,
+            label: label,
+            enabled: enabled,
+            timing: timing(event, rules, enabled),
+            status: rule_status(rules, ready, event, enabled)
+          }
+        end
+
+      selected = choice(params["rule"], events)
+
       {:ok,
        %{
-         rules: Map.new(rules, &{{&1.event, &1.channel}, &1}),
-         events: events(org),
-         email_transport: transport.email,
-         sms?: transport.sms?
+         rules: rules,
+         events: events,
+         rule_rows: rows,
+         rule_editor: Enum.find(rows, &(&1.event == selected)),
+         invalid_rule?: is_binary(params["rule"]) and is_nil(selected),
+         history_return: history_return(params["return_delivery"]),
+         email_sender: transport.email.sender,
+         ready: ready
        }}
     end
   end
+
+  defp rule_status(rules, _ready, event, []) do
+    if Enum.any?(channels(), fn {channel, _} -> Map.has_key?(rules, {event, channel}) end),
+      do: :disabled,
+      else: :unconfigured
+  end
+
+  defp rule_status(_rules, ready, _event, channels) do
+    if Enum.all?(channels, &ready[&1]), do: :configured, else: :attention
+  end
+
+  defp rule_state(:disabled), do: gettext("Выключено")
+  defp rule_state(:unconfigured), do: gettext("Нет настройки")
+  defp rule_state(:configured), do: gettext("Настроено")
+  defp rule_state(:attention), do: gettext("Канал требует внимания")
+
+  defp rule_tone(:configured), do: :success
+  defp rule_tone(status) when status in [:attention, :unconfigured], do: :warning
+  defp rule_tone(_), do: :neutral
 
   defp events(org) do
     Enum.reject(localized_events(), fn {event, _} ->
@@ -56,6 +108,8 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   end
 
   def load(actor, %{org: org, branch: branch}, params) do
+    waitlist? = OperationsNavigation.waitlist_available?(org)
+
     filters =
       period(params)
       |> Map.merge(%{
@@ -74,18 +128,22 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     with {:ok, deliveries} <-
            page(:delivery, actor, org.id, branch.id, filters, params["before_delivery"]),
          {:ok, wait_sms} <-
-           page(
-             :wait,
-             actor,
-             org.id,
-             branch.id,
-             %{filters | limit: max(0, @page_size + 1 - length(deliveries))},
-             params["before_wait"]
+           if(waitlist?,
+             do:
+               page(
+                 :wait,
+                 actor,
+                 org.id,
+                 branch.id,
+                 %{filters | limit: max(0, @page_size + 1 - length(deliveries))},
+                 params["before_wait"]
+               ),
+             else: {:ok, []}
            ),
-         {:ok, detail} <- detail(actor, org.id, branch.id, params["record"]) do
+         {:ok, detail} <- detail(actor, org, branch.id, params["record"]) do
       {:ok,
        %{
-         events: events(org),
+         events: events(org) ++ if(waitlist?, do: [waitlist: event_label(:waitlist)], else: []),
          delivery: Enum.take(deliveries, @page_size),
          wait_sms: Enum.take(wait_sms, max(0, @page_size - length(deliveries))),
          delivery_next: next(deliveries, wait_sms, params["before_wait"]),
@@ -169,9 +227,15 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
             filters = %{id: id, limit: 1, branch: branch}
 
             result =
-              if kind == "wait",
-                do: Waitlist.sms_deliveries(actor, org, branch, filters),
-                else: Notifications.delivery_overview(actor, org, filters)
+              case kind do
+                "delivery" ->
+                  Notifications.delivery_overview(actor, org.id, filters)
+
+                "wait" ->
+                  if OperationsNavigation.waitlist_available?(org),
+                    do: Waitlist.sms_deliveries(actor, org.id, branch, filters),
+                    else: {:ok, []}
+              end
 
             case result do
               {:ok, rows} -> {:ok, Enum.find_value(rows, &{kind, &1})}
@@ -187,10 +251,90 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   defp path(org, branch, params),
     do: OperationsNavigation.path(org, :notifications, branch, params)
 
+  defp detail_kind({kind, _}), do: kind
+  defp detail_kind(_), do: nil
+  defp detail_row({_, row}), do: row
+  defp detail_row(_), do: nil
+
+  defp rule_path(org, branch, params),
+    do: StudioPaths.path(org, "notifications", branch, params)
+
+  defp rule_history(org, branch, event, channel \\ nil) do
+    params = %{"event" => event, "origin_rule" => event}
+    path(org, branch, if(channel, do: Map.put(params, "channel", channel), else: params))
+  end
+
+  defp rule_close(org, branch, %{"record" => _} = params), do: path(org, branch, params)
+  defp rule_close(org, branch, _params), do: rule_path(org, branch, %{})
+
+  defp history_return(raw) when is_binary(raw) and byte_size(raw) <= 6_000 do
+    RegistryFilters.params(:notifications, URI.decode_query(raw))
+  rescue
+    ArgumentError -> %{}
+  end
+
+  defp history_return(_), do: %{}
+
+  defp history_source(org, branch, params) do
+    if event = choice(params["origin_rule"], events(org)),
+      do: rule_path(org.id, branch.id, %{"rule" => event})
+  end
+
+  defp failure_source(org, branch, params, event) do
+    if Keyword.has_key?(events(org), event),
+      do:
+        rule_path(org.id, branch.id, %{
+          "rule" => event,
+          "return_delivery" => URI.encode_query(params)
+        })
+  end
+
   defp channels, do: localized_channels()
   defp states, do: localized_states()
   def event_label(:waitlist), do: gettext("Приглашение из очереди")
   def event_label(event), do: Keyword.get(localized_events(), event, to_string(event))
+
+  defp channel_label(channel), do: Keyword.fetch!(channels(), channel)
+  defp timing(:confirmed, _, _), do: gettext("При подтверждении записи")
+  defp timing(:rescheduled, _, _), do: gettext("При переносе записи")
+  defp timing(:cancelled, _, _), do: gettext("При отмене записи")
+  defp timing(:refund_started, _, _), do: gettext("При начале возврата")
+  defp timing(:refund_completed, _, _), do: gettext("При завершении возврата")
+  defp timing(:repeat_visit, _, _), do: gettext("После визита, по интервалу услуги")
+
+  defp timing(:reminder, rules, enabled) do
+    offsets =
+      enabled
+      |> Enum.map(&rules[{:reminder, &1}].lead_minutes)
+      |> Enum.uniq()
+
+    case offsets do
+      [] -> gettext("Перед началом визита")
+      [minutes] -> reminder_lead(minutes)
+      _ -> gettext("Перед началом визита · сроки по каналам")
+    end
+  end
+
+  defp reminder_lead(0), do: gettext("0 ч · по общему правилу без отправки")
+
+  defp reminder_lead(minutes) when rem(minutes, 60) == 0,
+    do: gettext("До начала визита · %{hours} ч", hours: div(minutes, 60))
+
+  defp reminder_lead(minutes), do: gettext("До начала визита · %{minutes} мин", minutes: minutes)
+
+  defp event_condition(:repeat_visit),
+    do:
+      gettext(
+        "Нужны завершённый визит, интервал повторной записи в услуге и действующее согласие клиента на маркетинг."
+      )
+
+  defp event_condition(:confirmed),
+    do: gettext("Отправку подтверждения можно отключить в конкретном визите.")
+
+  defp event_condition(:reminder),
+    do: gettext("В конкретном визите можно изменить срок напоминания или отключить его.")
+
+  defp event_condition(_), do: nil
 
   defp rule_enabled(rules, event, channel, draft) do
     if draft["event"] == to_string(event),
@@ -199,10 +343,27 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   end
 
   defp reminder_hours(rules, draft) do
-    rule =
-      Enum.find_value(localized_channels(), fn {channel, _} -> rules[{:reminder, channel}] end)
+    offsets =
+      for {channel, _} <- channels(),
+          %{enabled: true, lead_minutes: minutes} <- [rules[{:reminder, channel}]],
+          uniq: true,
+          do: minutes
 
-    draft["hours"] || if(rule, do: div(rule.lead_minutes, 60), else: 24)
+    draft["hours"] ||
+      case offsets do
+        [] ->
+          case Enum.find_value(channels(), fn {channel, _} -> rules[{:reminder, channel}] end) do
+            nil -> 24
+            %{lead_minutes: minutes} when rem(minutes, 60) == 0 -> div(minutes, 60)
+            _ -> nil
+          end
+
+        [minutes] when rem(minutes, 60) == 0 ->
+          div(minutes, 60)
+
+        _ ->
+          nil
+      end
   end
 
   def state(value) do
@@ -218,9 +379,37 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
       end
   end
 
+  defp delivery_tone(status) when status in [:delivered, "delivered"], do: :success
+  defp delivery_tone(status) when status in [:failed, "failed"], do: :error
+  defp delivery_tone(status) when status in [:unknown, "unknown"], do: :warning
+  defp delivery_tone(_), do: :neutral
+
+  defp delivery_next_step(status) when status in [:unknown, "unknown"],
+    do:
+      gettext(
+        "Сверьте статус у провайдера перед любым повтором. Ritmica не отправляет сообщение снова автоматически при неизвестном результате."
+      )
+
+  defp delivery_next_step(status) when status in [:failed, "failed"],
+    do: gettext("Проверьте канал и причину ошибки перед следующей попыткой.")
+
+  defp delivery_next_step(_), do: nil
+
   defp delivery_reason("consent_revoked"), do: gettext("Согласие отозвано")
   defp delivery_reason("no_verified_contact"), do: gettext("Нет подтверждённого контакта")
-  defp delivery_reason(reason), do: reason
+
+  defp delivery_reason("contact_missing_or_changed"),
+    do: gettext("Контакт отсутствует или изменился")
+
+  defp delivery_reason("refund_share_unverified"),
+    do: gettext("Сумма возврата по записи не подтверждена")
+
+  defp delivery_reason("no_refund_on_share"), do: gettext("Для этой записи возврат не начислен")
+  defp delivery_reason("provider_rejected"), do: gettext("Провайдер отклонил сообщение")
+  defp delivery_reason("provider_timeout"), do: gettext("Провайдер не ответил вовремя")
+  defp delivery_reason(raw) when raw in ["failed", "skipped", "accepted", "delivered"], do: nil
+  defp delivery_reason(nil), do: nil
+  defp delivery_reason(_), do: gettext("Подробности результата недоступны")
 
   defp lead_minutes(:reminder, %{"hours" => raw}) do
     case Integer.parse(if is_binary(raw), do: raw, else: "") do
@@ -229,6 +418,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
     end
   end
 
+  defp lead_minutes(:reminder, _), do: {:error, :invalid_hours}
   defp lead_minutes(_, _), do: {:ok, 1440}
 
   defp choice(raw, options),

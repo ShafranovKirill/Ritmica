@@ -10,6 +10,69 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
   setup do: capture_workplace_mail()
 
+  test "marketing channel settings separate permission, readiness and latest recipient statuses" do
+    alias Ritmica.{CRM, Campaigns, Notifications, Organizations}
+    alias Ritmica.Campaigns.{Campaign, Recipient}
+    alias RitmicaWeb.StudioPaths
+
+    s = studio("campaign-channel-status")
+    other = studio("foreign-campaign-channel-status")
+    org = s.org.id
+    actor = s.owner.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
+    {:ok, _} = Organizations.set_blocks(other.operator.id, other.org.id, [:crm])
+    {:ok, segment} = CRM.save_segment(actor, org, "Proof audience", %{"stage" => "new"})
+    {:ok, _} = Notifications.configure(actor, org, :campaign, :sms, true)
+
+    older =
+      Repo.insert!(%Campaign{
+        organization_id: org,
+        request_key: "previous",
+        segment_id: segment.id,
+        actor_id: actor,
+        channel: :sms,
+        body: "Synthetic previous campaign"
+      })
+
+    recent =
+      Repo.insert!(%Campaign{
+        organization_id: org,
+        request_key: "current",
+        segment_id: segment.id,
+        actor_id: actor,
+        channel: :sms,
+        body: "Synthetic recent campaign"
+      })
+
+    for {campaign, status} <- [{older, :delivered}, {recent, :failed}] do
+      Repo.insert!(%Recipient{
+        organization_id: org,
+        campaign_id: campaign.id,
+        customer_id: s.customer.id,
+        status: status
+      })
+    end
+
+    assert {:ok, %{sms: %{id: id, counts: %{failed: 1}}, push: nil}} =
+             Campaigns.latest_by_channel(actor, org)
+
+    assert id == recent.id
+    assert {:error, :forbidden} = Campaigns.latest_by_channel(other.owner.id, org)
+
+    assert {:ok, %{sms: nil, push: nil}} =
+             Campaigns.latest_by_channel(other.owner.id, other.org.id)
+
+    conn = staff_conn(s.owner, "campaign-channel-status@example.test")
+    path = StudioPaths.path(org, "campaigns", s.branch.id)
+    assert {:ok, view, _} = live(conn, path)
+    assert has_element?(view, "#campaign-channel-sms [role=switch][aria-checked=true]")
+    assert has_element?(view, "#campaign-channel-sms", "Канал недоступен")
+    assert has_element?(view, "#campaign-channel-sms", "Ошибка · 1")
+    refute has_element?(view, "#campaign-channel-sms", "Доставлено")
+    assert has_element?(view, "#campaign-channel-push", "Истории пока нет")
+    assert [] == all_enqueued(worker: Campaigns.Worker)
+  end
+
   test "discount picker bounds 10000 customers, keeps selection and rechecks the branch" do
     alias RitmicaWeb.GrowthLive.SectionData
     s = studio("paged-discount")

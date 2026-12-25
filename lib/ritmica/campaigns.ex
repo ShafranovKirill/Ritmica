@@ -25,18 +25,42 @@ defmodule Ritmica.Campaigns do
   def summary(actor, org, id) when is_integer(id) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       with {:ok, campaign} <- Access.found(Repo.get_by(Campaign, organization_id: org, id: id)) do
-        counts =
-          Repo.all(
-            from(r in Recipient,
-              where: r.organization_id == ^org and r.campaign_id == ^id,
-              group_by: r.status,
-              select: {r.status, count(r.id)}
-            )
-          )
-
-        {:ok, {campaign, Map.new(counts)}}
+        {:ok, {campaign, status_counts(org, campaign.id)}}
       end
     end)
+  end
+
+  @doc "Current recipient statuses of the most recently created campaign on each supported channel."
+  def latest_by_channel(actor, org) do
+    Access.run_in_block(actor, org, :manage, :crm, fn _ ->
+      channels =
+        for channel <- [:sms, :push], into: %{} do
+          latest =
+            Repo.one(
+              from(c in Campaign,
+                where: c.organization_id == ^org and c.channel == ^channel,
+                order_by: [desc: c.id],
+                limit: 1,
+                select: %{id: c.id, started_at: c.inserted_at}
+              )
+            )
+
+          {channel, if(latest, do: Map.put(latest, :counts, status_counts(org, latest.id)))}
+        end
+
+      {:ok, channels}
+    end)
+  end
+
+  defp status_counts(org, id) do
+    Repo.all(
+      from(r in Recipient,
+        where: r.organization_id == ^org and r.campaign_id == ^id,
+        group_by: r.status,
+        select: {r.status, count(r.id)}
+      )
+    )
+    |> Map.new()
   end
 
   def preview(actor, org, segment_id, channel, body) when channel in [:sms, :push] do

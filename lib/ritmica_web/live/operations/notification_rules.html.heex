@@ -1,0 +1,165 @@
+<section id="notification-rules" class="admin-stack">
+  <% %{org: org, branch: branch, rule_rows: rows} = @data %>
+  <% configured = Enum.count(rows, &(&1.status == :configured)) %>
+  <% attention = Enum.count(rows, &(&1.status in [:attention, :unconfigured])) %>
+  <% disabled = length(rows) - configured - attention %>
+
+  <SaladUI.Card.card id="notify-events" class="work-card admin-card notification-card admin-stack">
+    <header class="notification-heading">
+      <div>
+        <h2 id="notify-events-title" tabindex="-1">{gettext("События для клиентов")}</h2>
+        <p class="work-hint">{gettext("Эти правила действуют во всей компании. Оповещения сотрудников здесь не настраиваются.")}</p>
+      </div>
+      <.link id="notify-history" patch={path(org.id, branch.id, %{})} class="work-button work-outline">
+        {gettext("История доставки")}
+      </.link>
+    </header>
+
+    <p :if={@data.invalid_rule?} role="status" class="work-alert">{gettext("Настройка этого события недоступна.")}</p>
+
+    <ul class="notification-summary" aria-label={gettext("Состояние событий")}>
+      <li><span class="notification-dot" data-tone="success"></span>{gettext("Настроено · %{count}", count: configured)}</li>
+      <li><span class="notification-dot" data-tone="warning"></span>{gettext("Требуют внимания · %{count}", count: attention)}</li>
+      <li :if={disabled > 0}><span class="notification-dot"></span>{gettext("Выключено · %{count}", count: disabled)}</li>
+    </ul>
+
+    <ul class="notification-list">
+      <li :for={row <- rows} id={"notify-#{row.event}"}>
+        <.link id={"notify-edit-#{row.event}"} patch={rule_path(org.id, branch.id, %{"rule" => row.event})}
+          aria-haspopup="dialog" class="notification-line notification-event-line">
+          <span>
+            <strong>{row.label}</strong>
+            <small>{gettext("Клиент")} · {row.timing}</small>
+          </span>
+          <span class="notification-line-state">
+            <span class="notification-badge" data-tone={rule_tone(row.status)}>{rule_state(row.status)}</span>
+            <small>{if row.enabled == [], do: gettext("Без каналов"), else: Enum.map_join(row.enabled, " · ", &channel_label/1)}</small>
+          </span>
+          <RitmicaWeb.JournalComponents.journal_icon name="chevron-down" />
+        </.link>
+      </li>
+    </ul>
+  </SaladUI.Card.card>
+
+  <SaladUI.Card.card id="notification-transports" class="work-card admin-card notification-card admin-stack">
+    <div>
+      <h2>{gettext("Каналы доставки")}</h2>
+      <p class="work-hint">{gettext("Техническая готовность для компании. Результаты отправок доступны в журнале выбранной локации.")}</p>
+    </div>
+    <ul class="notification-list">
+      <li :for={{channel, label} <- channels()} class="notification-line notification-transport-line">
+        <span>
+          <strong>{label}</strong>
+          <small :if={channel == :email && @data.ready.email && @data.email_sender}>{@data.email_sender}</small>
+        </span>
+        <span class="notification-badge" data-tone={if @data.ready[channel], do: :success, else: :warning}>
+          {if @data.ready[channel], do: gettext("Канал настроен"), else: gettext("Канал недоступен")}
+        </span>
+        <.link patch={path(org.id, branch.id, %{"channel" => channel})} class="work-inline-link">
+          {gettext("История канала")}
+        </.link>
+      </li>
+    </ul>
+  </SaladUI.Card.card>
+
+  <%= if row = @data.rule_editor do %>
+    <% editor_id = "notify-form-#{row.event}" %>
+    <RitmicaWeb.WorkplaceControls.editor_dialog
+      id="notify-rule-dialog"
+      class="notification-drawer"
+      title={row.label}
+      close_path={rule_close(org.id, branch.id, @data.history_return)}
+      drawer={true}
+      phx-hook="GroupSheet"
+      data-initial-focus="notify-rule-title"
+      data-return-focus={"notify-edit-#{row.event}"}
+      data-return-focus-fallback="notify-events-title"
+    >
+      <div class="notification-drawer-layout">
+        <header class="notification-drawer-heading">
+          <p class="work-context-caption">{gettext("Событие для клиента")}</p>
+          <h2 id="notify-rule-title" tabindex="-1">{row.label}</h2>
+          <p class="work-hint">{row.timing}</p>
+        </header>
+
+        <div class="notification-drawer-content">
+          <div class="notification-drawer-links">
+            <.link :if={@data.history_return["record"]} id="notify-return-delivery"
+              patch={rule_close(org.id, branch.id, @data.history_return)} class="work-button work-outline">
+              {gettext("К попытке доставки")}
+            </.link>
+            <.link id="notify-rule-history" patch={rule_history(org.id, branch.id, row.event)} class="work-button work-outline">
+              {gettext("Доставки по событию")}
+            </.link>
+          </div>
+
+          <p :if={event_condition(row.event)} class="work-hint">{event_condition(row.event)}</p>
+
+          <form id={editor_id} phx-submit="save-rules" class="admin-stack" data-admin-editor
+            data-editor-key={row.event} data-editor-leave="notify-rule-leave">
+            <input type="hidden" name="event" value={row.event} />
+            <p :if={@rule_error && row.event != :reminder} role="alert" class="work-alert">{@rule_error}</p>
+            <fieldset class="notification-channel-fields">
+              <legend>{gettext("Разрешённые каналы")}</legend>
+              <div :for={{channel, label} <- channels()} class="notification-line notification-channel-field">
+                <div>
+                  <SaladUI.Label.label class="ops-check" for={"notify-#{row.event}-#{channel}"}>
+                    <RitmicaWeb.WorkplaceControls.checkbox
+                      id={"notify-#{row.event}-#{channel}"}
+                      name={channel}
+                      checked={rule_enabled(@data.rules, row.event, channel, @draft)}
+                    />
+                    {label}
+                  </SaladUI.Label.label>
+                  <small :if={row.event == :reminder && channel in row.enabled}>
+                    {reminder_lead(@data.rules[{:reminder, channel}].lead_minutes)}
+                  </small>
+                </div>
+                <span class="notification-badge" data-tone={if @data.ready[channel], do: :success, else: :warning}>
+                  {if @data.ready[channel], do: gettext("Канал настроен"), else: gettext("Канал недоступен")}
+                </span>
+                <.link patch={rule_history(org.id, branch.id, row.event, channel)} class="work-inline-link"
+                  aria-label={gettext("Доставки по событию через %{channel}", channel: label)}>
+                  {gettext("История")}
+                </.link>
+              </div>
+            </fieldset>
+
+            <div :if={row.event == :reminder} class="notification-reminder-field">
+              <.field
+                id="notify-reminder-hours"
+                type="number"
+                name="hours"
+                label={gettext("Часов до начала визита")}
+                min="0"
+                max="720"
+                value={reminder_hours(@data.rules, @draft)}
+                error={@rule_error}
+                required
+              />
+              <p class="work-hint">{gettext("Общий срок для включённых каналов. При 0 ч напоминание не отправится, если в визите не задан другой срок.")}</p>
+            </div>
+
+            <p class="work-hint">{gettext("Текст сообщения формируется автоматически. Изменения правил сами по себе не отправляют сообщения и не меняют согласия клиентов.")}</p>
+          </form>
+        </div>
+
+        <footer class="notification-drawer-actions">
+          <SaladUI.Button.button type="submit" form={editor_id} class="work-button work-primary">
+            {gettext("Сохранить правило")}
+          </SaladUI.Button.button>
+        </footer>
+      </div>
+    </RitmicaWeb.WorkplaceControls.editor_dialog>
+
+    <RitmicaWeb.WorkplaceControls.dialog id="notify-rule-leave" class="work-card work-confirm"
+      aria-labelledby="notify-rule-leave-title">
+      <h2 id="notify-rule-leave-title">{gettext("Сохранить изменения правила?")}</h2>
+      <div class="work-confirm-actions">
+        <SaladUI.Button.button type="button" class="work-button work-primary" data-save>{gettext("Сохранить и выйти")}</SaladUI.Button.button>
+        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-discard>{gettext("Выйти без сохранения")}</SaladUI.Button.button>
+        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-stay>{gettext("Продолжить редактирование")}</SaladUI.Button.button>
+      </div>
+    </RitmicaWeb.WorkplaceControls.dialog>
+  <% end %>
+</section>

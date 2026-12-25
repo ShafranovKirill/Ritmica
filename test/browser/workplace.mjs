@@ -318,7 +318,15 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   for (const width of [390, 1440]) {
-    await openSettings(process.env.NOTICES, width, "#notify-form-reminder", "Настройки уведомлений", "Каналы и события");
+    await openSettings(process.env.NOTICES, width, "#notify-edit-reminder", "Настройки уведомлений", "Каналы и события");
+    const reminder = page.locator("#notify-edit-reminder");
+    await reminder.press("Enter");
+    const notification = page.locator("#notify-rule-dialog:modal");
+    await notification.locator("#notify-form-reminder").waitFor();
+    await notification.locator("#notify-rule-title:focus").waitFor();
+    await page.keyboard.press("Escape");
+    await notification.waitFor({state:"detached"});
+    await page.locator("#notify-edit-reminder:focus").waitFor();
     await openSettings(process.env.CAMPAIGNS, width, "[phx-click=channel]", "Настройки уведомлений", "Маркетинговые рассылки");
     await openSettings(process.env.CHECKOUT, width, "[id^=finance-row-]", "Настройки финансов", "Предоплата услуг");
     const configure = page.locator("[id^=finance-row-]").first();

@@ -10,7 +10,11 @@ defmodule RitmicaWeb.OperationsLive.RegistryFilters do
     do: filters(params, @audit_fields ++ ~w(before record object_offset page_ref))
 
   def params(:notifications, params),
-    do: filters(params, @delivery_fields ++ ~w(before_delivery before_wait record page_ref))
+    do:
+      filters(
+        params,
+        @delivery_fields ++ ~w(before_delivery before_wait record page_ref origin_rule)
+      )
 
   def submitted(:audit, params) do
     params

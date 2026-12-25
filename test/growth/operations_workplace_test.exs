@@ -508,6 +508,10 @@ defmodule Ritmica.OperationsWorkplaceTest do
     detail = assert_patch(view)
     assert {:ok, direct, _} = live(conn, detail)
     assert has_element?(direct, "#delivery-detail", "local-registry@example.test")
+    render_click(element(view, "#delivery-source-rule"))
+    assert assert_patch(view) =~ "rule=confirmed"
+    render_click(element(view, "#notify-return-delivery"))
+    assert_patch(view, detail)
     render_click(element(view, "#delivery-detail a", "К доставкам"))
     assert_patch(view, delivery_end)
     assert has_element?(view, "#work-sidebar-nav a[href*='/settings?']", "Настройки")
@@ -536,7 +540,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     assert has_element?(view, "#delivery-detail", "Объект недоступен.")
     refute render(view) =~ "foreign-registry@example.test"
     render_patch(view, url.(:notifications, %{"channel" => "sms"}))
-    assert render(view) =~ "Доставок по выбранным условиям нет."
+    assert has_element?(view, ".notification-empty", "Нет доставок по выбранным условиям")
 
     admin = account("Notifications desk")
     grant(local.owner, local.org, admin, :admin, [local.branch])
@@ -577,11 +581,14 @@ defmodule Ritmica.OperationsWorkplaceTest do
         returning: [:id]
       )
 
+    assert {:ok, organizations} = Ritmica.Organizations.list_for_account(local.owner.id)
+    owner_org = Enum.find(organizations, &(&1.id == local.org.id))
+
     load = fn cursor ->
       {:ok, result} =
         RitmicaWeb.OperationsLive.DeliveryRegistry.load(
           local.owner.id,
-          local,
+          %{local | org: owner_org},
           Map.put(Map.new(cursor, fn {k, v} -> {k, to_string(v)} end), "status", "delivered")
         )
 
@@ -944,6 +951,9 @@ defmodule Ritmica.OperationsWorkplaceTest do
     refute has_element?(rules_view, "#delivery-filter")
     assert has_element?(rules_view, "#work-sidebar-nav a[aria-current=page]", "Настройки")
 
+    render_click(element(rules_view, "#notify-edit-reminder"))
+    assert assert_patch(rules_view) =~ "rule=reminder"
+
     render_submit(element(rules_view, "#notify-form-reminder"), %{
       "event" => "reminder",
       "hours" => "12",
@@ -957,6 +967,151 @@ defmodule Ritmica.OperationsWorkplaceTest do
              &(&1.event == :reminder && &1.channel == :email && &1.enabled &&
                  &1.lead_minutes == 720)
            )
+  end
+
+  test "notification rules distinguish setup states and delivery details return to filtered history" do
+    alias Ritmica.{Bookings, Customers, Notifications}
+    alias Ritmica.Notifications.Delivery
+    alias Ritmica.Scheduling.Event
+    alias RitmicaWeb.{OperationsNavigation, StudioPaths}
+
+    s = studio("notification-rules")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+    trainer = performer(s)
+    shift(s, trainer)
+
+    {:ok, [booking]} =
+      Bookings.book(actor, org, "notification-rules", s.customer.id, [
+        selection(s, moment(s, ~T[10:00:00]), trainer)
+      ])
+
+    {:ok, rule} = Notifications.configure(actor, org, :confirmed, :email, false)
+    {:ok, _} = Notifications.configure(actor, org, :reminder, :email, true, 30)
+
+    {failed, unknown} =
+      for {status, reason} <- [failed: "provider_rejected", unknown: "provider_timeout"] do
+        at = DateTime.utc_now()
+
+        event =
+          Repo.insert!(%Event{
+            organization_id: org,
+            booking_id: booking,
+            kind: :confirmed,
+            initiative: :staff,
+            inserted_at: at
+          })
+
+        Repo.insert!(%Delivery{
+          rule_id: rule.id,
+          event_id: event.id,
+          due_at: at,
+          status: status,
+          email_result: reason
+        })
+      end
+      |> List.to_tuple()
+
+    rules_path = StudioPaths.path(org, "notifications", branch)
+    conn = staff_conn(s.owner, "notification-rules@example.test")
+    {:ok, view, _} = live(conn, rules_path)
+    assert has_element?(view, "#notify-confirmed", "Выключено")
+    assert has_element?(view, "#notify-rescheduled", "Нет настройки")
+    assert has_element?(view, "#notify-reminder", "30 мин")
+
+    render_click(element(view, "#notify-edit-reminder"))
+    assert assert_patch(view) =~ "rule=reminder"
+    assert has_element?(view, "#notify-rule-dialog", "30 мин")
+
+    render_submit(element(view, "#notify-form-reminder"), %{
+      "event" => "confirmed",
+      "email" => "on"
+    })
+
+    assert {:ok, rule_rows} = Notifications.list_rules(actor, org)
+    assert Enum.any?(rule_rows, &(&1.id == rule.id && !&1.enabled))
+
+    render_submit(element(view, "#notify-form-reminder"), %{
+      "event" => "reminder",
+      "hours" => "721",
+      "email" => "on"
+    })
+
+    assert has_element?(view, "#notify-reminder-hours[aria-invalid=true]")
+
+    render_submit(element(view, "#notify-form-reminder"), %{"event" => "reminder"})
+    assert has_element?(view, "#notify-reminder-hours[aria-invalid=true]")
+    assert {:ok, unchanged} = Notifications.list_rules(actor, org)
+    assert Enum.any?(unchanged, &(&1.event == :reminder && &1.lead_minutes == 30))
+
+    render_patch(view, rules_path)
+    assert_patch(view, rules_path)
+    render_click(element(view, "#notify-edit-confirmed"))
+    assert assert_patch(view) =~ "rule=confirmed"
+    render_click(element(view, "#notify-rule-history"))
+    assert assert_patch(view) =~ "event=confirmed"
+    assert has_element?(view, "#delivery-#{failed.id}", "Ошибка")
+    assert has_element?(view, "#delivery-#{unknown.id}", "Результат неизвестен")
+    assert has_element?(view, "#delivery-return-rule")
+
+    render_submit(element(view, "#delivery-filter"), %{
+      "event" => "confirmed",
+      "channel" => "email",
+      "status" => "failed"
+    })
+
+    filters = assert_patch(view)
+    assert filters =~ "origin_rule=confirmed"
+    assert filters =~ "status=failed"
+    refute has_element?(view, "#delivery-#{unknown.id}")
+    render_click(element(view, "#delivery-#{failed.id} a"))
+    detail = assert_patch(view)
+    assert has_element?(view, "#delivery-detail", "Провайдер отклонил сообщение")
+    render_click(element(view, "#delivery-source-rule"))
+    assert assert_patch(view) =~ "rule=confirmed"
+    assert has_element?(view, "#notify-rule-dialog", "При подтверждении записи")
+    render_click(element(view, "#notify-return-delivery"))
+    assert_patch(view, detail)
+    render_click(element(view, "#delivery-detail a", "К доставкам"))
+    assert_patch(view, filters)
+
+    render_patch(
+      view,
+      OperationsNavigation.path(org, :notifications, branch, %{
+        "record" => "delivery:#{unknown.id}"
+      })
+    )
+
+    assert has_element?(view, "#delivery-detail", "не отправляет сообщение снова автоматически")
+    assert has_element?(view, "#delivery-detail", "Провайдер не ответил вовремя")
+
+    admin = account("Notifications without waiting list")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    assert {:ok, _} = Ritmica.Identity.delegate_notifications(actor, org, admin.id, true)
+
+    assert {:ok, :admin} =
+             Ritmica.Identity.update_role(
+               s.operator.id,
+               org,
+               :admin,
+               %{"waitlist" => false},
+               :any
+             )
+
+    admin_conn = staff_conn(admin, "notification-admin@example.test")
+    journal = OperationsNavigation.path(org, :notifications, branch)
+    assert {:ok, restricted, html} = live(admin_conn, journal)
+    assert has_element?(restricted, "#delivery-#{failed.id}")
+    refute html =~ "Приглашение из очереди"
+    render_submit(element(restricted, "#delivery-filter"), %{"channel" => "sms"})
+    assert has_element?(restricted, ".notification-empty")
+    render_patch(restricted, journal <> "&record=wait:#{unknown.id}")
+    assert has_element?(restricted, "#delivery-detail", "Объект недоступен.")
+
+    assert {:ok, consents} = Customers.list_consents(actor, org, s.customer.id)
+    refute Enum.any?(consents, &(&1.purpose == "marketing"))
+    assert [] == all_enqueued(worker: Notifications.Worker)
   end
 
   defp upload_workbook(view, data) do
