@@ -62,7 +62,7 @@
   </SaladUI.Card.card>
   <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
     <div id="weekly-group-rows">
-      <RitmicaWeb.FilterBar.form id="weekly-group-order" phx-change="weekly-order" phx-submit="weekly-order" class="list-tools">
+      <RitmicaWeb.FilterBar.form id="weekly-group-order" phx-change="weekly-order" phx-submit="weekly-order" compact>
         <RitmicaWeb.FilterBar.sort id="weekly-group-rows-sort" value={@data.weekly_sort} options={[{gettext("По умолчанию"),""},{gettext("По названию"),"name"},{gettext("По дате"),"date"}]} />
       </RitmicaWeb.FilterBar.form>
       <RitmicaWeb.DataTable.table class="work-table group-table">

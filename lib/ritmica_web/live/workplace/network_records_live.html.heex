@@ -16,7 +16,7 @@
         </:action>
       </AdminFields.page_header>
       <main class="work-main admin-main admin-stack">
-        <RitmicaWeb.FilterBar.form :if={@org} id="network-register-filters" data-auto-period="true" phx-submit="filter" class="list-tools">
+        <RitmicaWeb.FilterBar.form :if={@org} id="network-register-filters" data-auto-period="true" phx-submit="filter" compact>
           <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")}
             placeholder={gettext("Поиск по имени")} value={@filters["customer_name"]} maxlength="160" phx-change="search" phx-debounce="350" />
           <RitmicaWeb.FilterBar.period :if={visit_rows?(@kind)} id="network-register-period"

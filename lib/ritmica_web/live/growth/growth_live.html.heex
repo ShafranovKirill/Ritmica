@@ -34,7 +34,7 @@
         <:action :if={@data.section == :campaigns}>
           <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "campaigns", @data.branch && @data.branch.id)} />
         </:action>
-        <:navigation :if={section_nav && !section_nav.local}>
+        <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </AdminFields.page_header>
@@ -176,7 +176,7 @@
                           stale={@segment_preview && @segment_preview.criteria != selected.criteria} />
                       </section>
                       <strong :if={segment.enabled}>{gettext("Клиентов в сегменте")} · {@data.total}</strong>
-                      <RitmicaWeb.FilterBar.form :if={segment.enabled} id="growth-audience" class="list-tools" phx-change="filters" phx-submit="filters">
+                      <RitmicaWeb.FilterBar.form :if={segment.enabled} id="growth-audience" compact phx-change="filters" phx-submit="filters">
                         <.field name="name" label={gettext("Поиск по имени")} type="search" maxlength="160" value={@params["name"]} phx-debounce="300" />
                         <RitmicaWeb.FilterBar.customer_sort id="segment-customer-order" value={@params["sort"]} />
                       </RitmicaWeb.FilterBar.form>
@@ -266,7 +266,7 @@
                   count: @data.total
                 )}
               </h2>
-              <RitmicaWeb.FilterBar.form class="list-tools" id="funnel-tools" phx-change="filters" phx-submit="filters">
+              <RitmicaWeb.FilterBar.form compact id="funnel-tools" phx-change="filters" phx-submit="filters">
                 <.field id="funnel-search" name="name" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
                   value={@params["name"]} maxlength="160" phx-debounce="300" />
                 <RitmicaWeb.FilterBar.customer_sort id="funnel-order" value={@params["sort"]} />
@@ -305,7 +305,7 @@
 
           <section :if={section == :bonuses} class="admin-stack">
             <p class="work-hint">{gettext("За завершённый визит можно один раз начислить баллы. Баланс клиента равен сумме начислений.")}</p>
-            <RitmicaWeb.FilterBar.form id="bonus-filters" class="list-tools" phx-submit="filters" phx-change="filters">
+            <RitmicaWeb.FilterBar.form id="bonus-filters" compact phx-submit="filters" phx-change="filters">
               <.field name="name" type="search" label={gettext("Имя клиента")} placeholder={gettext("Поиск по имени клиента")} value={@params["name"]} maxlength="160" phx-debounce="300" />
               <RitmicaWeb.FilterBar.customer_sort id="bonus-sort" value={@params["sort"]} />
             </RitmicaWeb.FilterBar.form>
@@ -337,7 +337,7 @@
 
           <section :if={section == :loyalty} class="admin-stack" aria-label={gettext("Персональные скидки")}>
             <p class="work-hint">{gettext("При записи скидка действует для выбранного клиента и услуги. Если акция локации выгоднее, применяется только акция.")}</p>
-            <RitmicaWeb.FilterBar.form id="growth-loyalty-filters" class="list-tools" phx-submit="filters" phx-change="filters">
+            <RitmicaWeb.FilterBar.form id="growth-loyalty-filters" compact phx-submit="filters" phx-change="filters">
               <.field name="name" type="search" label={gettext("Имя клиента")} placeholder={gettext("Поиск по имени клиента")} value={@params["name"]} maxlength="160" phx-debounce="300" />
               <RitmicaWeb.FilterBar.sort id="discount-rows-sort" value={@params["sort"]} options={[{gettext("По названию"),""},{gettext("По клиенту"),"customer"},{gettext("По приоритету"),"priority"}]} />
             </RitmicaWeb.FilterBar.form>
@@ -363,8 +363,7 @@
             </SaladUI.Card.card>
           </section>
 
-          <RitmicaWeb.BranchSettingsNavigation.local_layout :if={section == :campaign_channels} section={section_nav}>
-            <section id="campaign-channel-settings" class="admin-stack">
+          <section :if={section == :campaign_channels} id="campaign-channel-settings" class="admin-stack">
               <SaladUI.Card.card class="work-card admin-card notification-card admin-stack">
                 <header class="notification-heading">
                   <div>
@@ -432,8 +431,7 @@
                   </li>
                 </ul>
               </SaladUI.Card.card>
-            </section>
-          </RitmicaWeb.BranchSettingsNavigation.local_layout>
+          </section>
 
           <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
             <p :if={@data.campaigns.rows == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
@@ -469,7 +467,7 @@
             </SaladUI.Card.card>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
               <h2>{gettext("Получатели")}</h2>
-              <RitmicaWeb.FilterBar.form id="campaign-result-filters" phx-change="filters">
+              <RitmicaWeb.FilterBar.form id="campaign-result-filters" compact phx-change="filters">
                 <input :if={@params["page"]} type="hidden" name="page" value={@params["page"]} />
                 <input type="hidden" name="campaign" value={campaign.id} />
                 <RitmicaWeb.FilterBar.sort id="campaign-result-order" value={@params["sort"]}
@@ -569,20 +567,18 @@
           </div>
 
           <div :if={section in [:sources, :conversions]} class="admin-stack">
-            <SaladUI.Card.card class="work-card admin-card admin-stack">
-              <.link class="work-inline-link" navigate={path(org.id, :connections, branch && branch.id)}>{gettext("Рекламные подключения")}</.link>
-              <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
-              <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" phx-submit="filters">
-                <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
-                  options={Enum.map(@data.connections, &{gettext("№%{value1}, %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
-                <RitmicaWeb.FilterBar.sort :if={section == :conversions} id="growth-conversions-order" value={@params["sort"]}
-                  options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
-                <RitmicaWeb.FilterBar.period id="growth-report-period" from_name="from" to_name="to"
-                  from={@data.from} to={@data.to} time_zone={@data.zone} required />
-                <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
-              </RitmicaWeb.FilterBar.form>
-              <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
-            </SaladUI.Card.card>
+            <.link class="work-inline-link" navigate={path(org.id, :connections, branch && branch.id)}>{gettext("Рекламные подключения")}</.link>
+            <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
+            <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" compact phx-submit="filters">
+              <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
+                options={Enum.map(@data.connections, &{gettext("№%{value1}, %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
+              <RitmicaWeb.FilterBar.period id="growth-report-period" from_name="from" to_name="to"
+                from={@data.from} to={@data.to} time_zone={@data.zone} required show_label />
+              <RitmicaWeb.FilterBar.sort :if={section == :conversions} id="growth-conversions-order" value={@params["sort"]}
+                options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
+              <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
+            </RitmicaWeb.FilterBar.form>
+            <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <div class="growth-heading">
                 <h2>{gettext("Расходы Директа")}</h2>

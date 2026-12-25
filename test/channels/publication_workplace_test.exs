@@ -518,7 +518,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     refute has_element?(
              summary,
-             "#publication-settings, #location-visible, #location-preview-trigger, #settings-section-nav, #booking-related"
+             "#publication-settings, #location-visible, #location-preview-trigger, header #branch-settings-tabs, #booking-related"
            )
 
     render_submit(summary, "save", %{"settings" => %{"visible" => "false"}})
@@ -546,24 +546,33 @@ defmodule Ritmica.PublicationWorkplaceTest do
     assert {:ok, reopened, _} = live(owner, editor <> "/release?form=#{local.id}")
     assert has_element?(reopened, "#publication-settings", "Курсы")
 
+    assert has_element?(first, "header #branch-settings-tabs a[aria-current=page]", "Страница")
+    refute has_element?(first, "header #branch-settings-tabs a", "Статус и ссылка")
+    assert has_element?(first, "main #booking-status-and-link", "Статус и ссылка")
+
     for link <- ["Правила записи и отмены", "Языки"] do
       {:ok, current, _} = live(owner, selected)
 
       {:ok, related, _} =
         current
-        |> element("#settings-section-nav a", link)
+        |> element("header #branch-settings-tabs a", link)
         |> render_click()
         |> follow_redirect(owner)
 
-      assert has_element?(related, "#settings-section-nav a[href='#{selected}']", "Страница")
-      assert has_element?(related, "#settings-section-nav a[aria-current=page]", link)
-      refute has_element?(related, "#branch-settings-tabs")
+      assert has_element?(
+               related,
+               "header #branch-settings-tabs a[href='#{selected}']",
+               "Страница"
+             )
+
+      assert has_element?(related, "header #branch-settings-tabs a[aria-current=page]", link)
+      refute has_element?(related, "main #branch-settings-tabs")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
 
     for link <- ["Услуги", "Сотрудники", "Профиль компании", "Настройки локации"] do
       {:ok, current, _} = live(owner, selected)
-      assert has_element?(current, "#settings-section-nav a", link)
+      refute has_element?(current, "header #branch-settings-tabs a", link)
 
       {:ok, related, _} =
         current
@@ -571,7 +580,7 @@ defmodule Ritmica.PublicationWorkplaceTest do
         |> render_click()
         |> follow_redirect(owner)
 
-      refute has_element?(related, "#settings-section-nav")
+      refute has_element?(related, "header #branch-settings-tabs a", "Страница")
       assert has_element?(related, "header .work-back-link[href='#{selected}']")
       assert has_element?(related, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     end
@@ -643,12 +652,12 @@ defmodule Ritmica.PublicationWorkplaceTest do
 
     refute has_element?(
              admin_view,
-             "#location-visible, #settings-section-nav, #booking-related, #location-preview-trigger"
+             "#location-visible, header #branch-settings-tabs, #booking-related, #location-preview-trigger"
            )
 
     refute has_element?(admin_view, "#configure-booking")
     {:ok, blocked_settings, _} = live(admin_conn, selected)
-    refute has_element?(blocked_settings, "#publication-settings, #settings-section-nav")
+    refute has_element?(blocked_settings, "#publication-settings, header #branch-settings-tabs")
     refute admin_html =~ "Курсы"
     refute admin_html =~ "Запись на Соколе"
     refute has_element?(admin_view, "#publication-settings")

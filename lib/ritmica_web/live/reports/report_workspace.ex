@@ -400,7 +400,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     <% network = network_report?(@section) %>
     <% available = if network, do: @data.branches != [], else: @branch != nil %>
     <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных локаций.")}</p>
-    <FilterBar.form :if={available && @section != :payroll_rules} id="report-filters" phx-submit="filters" class="work-card">
+    <FilterBar.form :if={available && @section != :payroll_rules} id="report-filters" compact phx-submit="filters">
       <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
       <% {choice, extra_options} = branch_choice(@data, Map.merge(@params, @draft)) %>
       <FilterBar.branch :if={network} name="branches[]" branches={@data.branches}
@@ -409,7 +409,7 @@ defmodule RitmicaWeb.ReportWorkspace do
         value={filters["branch"] || @branch.id} include_all={false} required />
       <FilterBar.period :if={@section != :payroll_calculation} id="report-period"
         from={filters["starts_on"]} to={filters["ends_on"]}
-        time_zone={if network, do: hd(@data.branches).time_zone, else: @branch.time_zone} required />
+        time_zone={if network, do: hd(@data.branches).time_zone, else: @branch.time_zone} required show_label />
       <RitmicaWeb.FilterBar.select id="report-filters-performer" staff={get_in(@data, [:content, :performers]) || []} :if={@section == :staff_analytics} name="performer" label={gettext("Сотрудник")}
         value={@draft["performer"] || @params["performer"] || ""}
         options={[{gettext("Все сотрудники"), ""} | options(get_in(@data, [:content, :performers]) || [])]} />

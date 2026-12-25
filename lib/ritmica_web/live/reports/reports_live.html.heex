@@ -22,7 +22,7 @@
   </:header>
   <div :if={@data} class="admin-stack">
     <% %{section: section, branch: branch} = @data %>
-    <RitmicaWeb.FilterBar.form :if={section == :network_report && length(@data.branches) > 1} id="today-filter" phx-submit="today-filter" class="work-card">
+    <RitmicaWeb.FilterBar.form :if={section == :network_report && length(@data.branches) > 1} id="today-filter" compact phx-submit="today-filter">
       <RitmicaWeb.FilterBar.branch name="location" branches={@data.branches} value={@params["location"]} />
       <SaladUI.Button.button class="work-button work-primary">{gettext("Показать")}</SaladUI.Button.button>
     </RitmicaWeb.FilterBar.form>

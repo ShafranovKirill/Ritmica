@@ -19,7 +19,7 @@
 
 /* Respond to the available panel width, including sheets and the open sidebar. */
 .admin-stack:has(> .work-card:is(.crm-directory, .loyalty-directory, .segment-table, .ops-table)),
-:is(.admin-stack, .report-details):has(> .admin-card > :is(.finance-table-wrap, .report-table, .growth-table, .publication-table, .ops-table)),
+:is(.admin-stack, .report-details):has(> .admin-card > :is(.report-table, .growth-table, .publication-table, .ops-table)),
 #work-journal:has(> .work-journal-results) {
   container: list-panel / inline-size;
 }
@@ -35,7 +35,7 @@
 /* Registry panels also have the responsive padding from .admin-card in shell.css.
    Keep it in the layout so switching modes cannot change the table width. */
 @container list-panel (max-width: calc(762px + clamp(2rem, 3.4vw, 3rem))) {
-  .work-card.admin-card:has(> :is(.finance-table-wrap, .report-table, .growth-table, .publication-table, .ops-table) :is(.data-table, .network-register-table)) {
+  .work-card.admin-card:has(> :is(.report-table, .growth-table, .publication-table, .ops-table) :is(.data-table, .network-register-table)) {
     background: transparent;
     border-color: transparent;
     border-radius: 0;

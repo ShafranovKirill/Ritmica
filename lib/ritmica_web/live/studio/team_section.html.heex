@@ -1,5 +1,5 @@
 <section class="work-card admin-card admin-stack team-directory">
-  <RitmicaWeb.FilterBar.form id="team-filters" class="list-tools" phx-change="team-filters" phx-submit="team-filters">
+  <RitmicaWeb.FilterBar.form id="team-filters" compact phx-change="team-filters" phx-submit="team-filters">
     <RitmicaWeb.AdminFields.field name="team_q" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
       value={@filters["team_q"]} maxlength="160" phx-debounce="300" />
     <RitmicaWeb.FilterBar.panel id="team-options" live

@@ -5,7 +5,6 @@ import {prepareMapPreview} from "./workplace/map-preview-form.js";
 import {chooseFrame, photoUpload} from "./workplace/photo-upload.js";
 import {photoGallery} from "./workplace/photo-gallery.js";
 import {journalFilterMenu} from "./workplace/journal-filter-menu.js";
-import {settingsSectionNavigation} from "./workplace/settings-section-navigation.js";
 import {installActionConfirmations, moduleConfirmation} from "./workplace/confirmation.js";
 import {installPhoneFields, preparePhone} from "./workplace/phone-field.js";
 import {serviceEditor} from "./workplace/service-editor.js";
@@ -478,7 +477,6 @@ if (csrf) {
         }
       },
       AdminForms: adminForms,
-      SettingsSectionNavigation: settingsSectionNavigation,
       PublicationForms: publicationForms,
       PageCover: pageCover,
       HeaderTabs: headerTabs,

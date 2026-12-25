@@ -296,23 +296,23 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
 .network-settings-grid .studio-settings-card .work-button { justify-content: start; padding: .5rem .75rem; color: var(--ink); }
 
 .settings-overview { max-width: 68rem; min-width: 0; }
-.settings-overview-scope { overflow-wrap: anywhere; }
-.settings-overview #settings-search .work-field { max-width: 25rem; }
-.settings-overview #settings-search .work-filter-row { align-items: end; }
 .settings-overview-grid {
   max-width: none;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: stretch;
   gap: 1rem;
 }
-.settings-overview-card { padding: .9rem; }
+.settings-overview-card { align-content: start; gap: .45rem; padding: .9rem; }
 .settings-overview-card h2 {
   gap: .6rem;
-  padding: .2rem .55rem;
-  margin-bottom: .35rem;
-  font-size: 1.06rem;
+  padding: .2rem .55rem .65rem;
+  border-block-end: 1px solid var(--border);
+  margin: 0;
+  font-size: 1.1rem;
   overflow-wrap: anywhere;
 }
 .settings-overview-card h2 svg { flex: none; }
+.settings-overview-card ul { display: grid; gap: .125rem; margin: 0; padding: 0; list-style: none; }
 .settings-overview-card a {
   display: grid;
   gap: .16rem;
@@ -321,70 +321,6 @@ ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(
   overflow-wrap: anywhere;
 }
 .settings-overview-link-label { font-weight: 600; }
-
-.settings-section-container { container: settings-section / inline-size; min-width: 0; }
-.settings-section-layout {
-  display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-}
-.settings-section-content { min-width: 0; }
-.settings-section-toggle.work-button { display: none; }
-.settings-section-links {
-  position: static;
-  display: grid;
-  gap: .25rem;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.settings-section-links a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: .5rem .75rem;
-  border-radius: var(--radius);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-.settings-section-links a:hover { background: var(--hover); }
-.settings-section-links a[aria-current=page] {
-  color: var(--on-primary);
-  background: var(--primary);
-  font-weight: 600;
-}
-.settings-section-links a:focus-visible { outline-offset: -3px; }
-
-@container settings-section (width < 808px) {
-  .settings-section-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .settings-section-toggle.work-button {
-    display: inline-flex;
-    anchor-name: --settings-section-toggle;
-    min-height: 44px;
-    max-width: 100%;
-    text-align: start;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .settings-section-toggle svg { flex: none; }
-  .settings-section-links:not(:popover-open) { display: none; }
-  .settings-section-links:popover-open {
-    position: fixed;
-    position-anchor: --settings-section-toggle;
-    position-area: bottom span-right;
-    position-try-fallbacks: flip-block;
-    justify-self: start;
-    margin: .35rem 0;
-    max-width: calc(100dvw - 1.6rem);
-    padding: .3rem;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    box-shadow: 0 6px 20px var(--shadow-dialog);
-  }
-}
 
 .studio-company-profile {
   display: grid;

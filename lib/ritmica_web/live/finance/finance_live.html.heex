@@ -46,7 +46,7 @@
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
-      <main class="work-main admin-main admin-stack finance-main">
+      <main class="work-main admin-main admin-stack">
         <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте локацию.")}</p>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
@@ -85,8 +85,7 @@
           </SaladUI.Card.card>
 
           <p :if={section == :cash} class="work-hint">{gettext("Период кассы определяется датой операции, независимо от даты визита.")}</p>
-          <SaladUI.Card.card :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
-            <RitmicaWeb.FilterBar.form id="finance-filters" phx-change={if section == :cash, do: "cash-search"} data-auto-period="true" class="list-tools" phx-submit="filters">
+          <RitmicaWeb.FilterBar.form :if={section in [:payments, :cash, :receipts]} id="finance-filters" compact phx-change={if section == :cash, do: "cash-search"} data-auto-period="true" data-auto-sort="true" phx-submit="filters">
               <RitmicaWeb.FilterBar.period id="finance-period" from_name="from" to_name="until"
                 from={@data.period_filters["from"]} to={@data.period_filters["until"]} time_zone={branch.time_zone}
                 errors={@data[:period_errors] || %{}} />
@@ -109,14 +108,13 @@
               </RitmicaWeb.FilterBar.panel>
               <RitmicaWeb.FilterBar.sort id="finance-filters-sort" value={@params["sort"]}
                 options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
-            </RitmicaWeb.FilterBar.form>
-          </SaladUI.Card.card>
+          </RitmicaWeb.FilterBar.form>
 
-          <SaladUI.Card.card :if={section in [:passes, :certificates] && !@params["new"]} class="benefit-tools">
-            <RitmicaWeb.FilterBar.form id="finance-client-search" class="list-tools" phx-change="search">
+          <RitmicaWeb.FilterBar.row :if={section in [:passes, :certificates] && !@params["new"]} compact>
+            <RitmicaWeb.FilterBar.form id="finance-client-search" compact phx-change="search">
               <.field type="search" name="q" label={gettext("Поиск клиента по имени")} placeholder={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
             </RitmicaWeb.FilterBar.form>
-            <RitmicaWeb.FilterBar.form id="finance-benefit-filters" phx-submit="filters">
+            <RitmicaWeb.FilterBar.form id="finance-benefit-filters" compact phx-submit="filters">
               <RitmicaWeb.FilterBar.panel id="benefit-options" count={RitmicaWeb.FilterBar.count(@params, ~w(customer status))} reset={path(org.id,section,branch.id,Map.take(@params,return_keys()))}>
                 <RitmicaWeb.FilterBar.select id="finance-benefit-filters-customer" name="customer" label={gettext("Клиент")} value={@params["customer"]}
                   options={[{gettext("Все клиенты"), ""} | Enum.map(@data.people, &{&1.name, &1.id})]} />
@@ -126,7 +124,7 @@
               <RitmicaWeb.FilterBar.sort id="finance-benefit-filters-sort" value={@params["sort"]}
                 options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
             </RitmicaWeb.FilterBar.form>
-          </SaladUI.Card.card>
+          </RitmicaWeb.FilterBar.row>
 
           <%= if section == :types do %>
             <% product = @data[:local_kind] || @data[:catalog] %>
@@ -137,7 +135,7 @@
                 {if product == "pass", do: gettext("Проверить выданные абонементы"), else: gettext("Проверить выданные сертификаты")}
               </.link>
             </p>
-            <RitmicaWeb.FilterBar.form id="finance-type-filters" class="list-tools" phx-change="type-sort" phx-submit="type-sort">
+            <RitmicaWeb.FilterBar.form id="finance-type-filters" compact phx-change="type-sort" phx-submit="type-sort">
               <.field type="search" name="name" label={gettext("Поиск по названию")} placeholder={gettext("Поиск по названию")} value={@params["name"]} maxlength="120" phx-debounce="300" />
               <RitmicaWeb.FilterBar.sort id="finance-type-rows-sort" value={@params["sort"]} options={type_orders(product)} />
             </RitmicaWeb.FilterBar.form>
@@ -180,14 +178,14 @@
           <% end %>
 
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :passes, :certificates] && !@data[:period_errors]}
-            class="work-card admin-card admin-stack" aria-label={gettext("Реестр")} role="region">
+            class={"work-card admin-stack finance-registry " <> if(@data.rows == [], do: "admin-card", else: "loyalty-directory")}
+            aria-label={gettext("Реестр")} role="region">
             <p :if={@data.rows == []} class="work-empty">
               {if map_size(Map.drop(params_for(@params), return_keys())) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
               <.link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} class="work-button work-outline">{gettext("Очистить фильтры")}</.link>
               <.link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} class="work-button work-outline">{gettext("Посмотреть за всё время")}</.link>
             </p>
-            <div :if={@data.rows != []} class="finance-table-wrap">
-                <RitmicaWeb.DataTable.table class="finance-table">
+            <RitmicaWeb.DataTable.table :if={@data.rows != []} class="finance-table loyalty-table">
                   <SaladUI.Table.table_header>
                     <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
                       <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Операция")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Дата и время")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Тип")}
@@ -231,8 +229,7 @@
                       <% end %>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
-                </RitmicaWeb.DataTable.table>
-            </div>
+            </RitmicaWeb.DataTable.table>
             <.live_component module={RitmicaWeb.Pagination} id="finance-pages" trail={@data.trail} empty={@data.rows == [] && !@params["detail"] && !@data[:period_errors]}
               first={towards(@data, Map.delete(@params, "after"))}
               current={Map.take(@params, ~w(after))}

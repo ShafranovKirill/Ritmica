@@ -15,7 +15,7 @@
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
 
-      <main class="work-main admin-main admin-stack finance-main">
+      <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <div :if={!@data} class="admin-actions">

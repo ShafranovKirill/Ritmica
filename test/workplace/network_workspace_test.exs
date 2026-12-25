@@ -493,7 +493,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
     languages = StudioNavigation.path(org, "languages", branch, %{"via" => "settings"})
     assert has_element?(settings, ~s(.studio-settings-card a[href="#{languages}"]), "Языки")
     {:ok, language_page, _} = live(conn, languages)
-    assert has_element?(language_page, "#settings-section-nav a[aria-current=page]", "Языки")
+    assert has_element?(language_page, "#branch-settings-tabs a[aria-current=page]", "Языки")
     assert has_element?(language_page, "#booking-languages", "Русский включён всегда.")
     assert has_element?(language_page, "#booking-languages [role=switch][aria-checked=false]")
     assert has_element?(settings, "main .studio-settings-card", "Команда")
@@ -587,7 +587,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     refute has_element?(
              summary,
-             "#configure-booking, #location-visible, #publication-settings, #settings-section-nav"
+             "#configure-booking, #location-visible, #publication-settings, #branch-settings-tabs"
            )
   end
 
@@ -658,54 +658,27 @@ defmodule Ritmica.NetworkWorkspaceTest do
     assert has_element?(policy_settings, "main .studio-settings-grid a", "Роли и права доступа")
     refute has_element?(policy_settings, "main .studio-settings-grid a", "Локации")
 
-    policy_settings |> form("#settings-search", q: "Профиль компании") |> render_change()
-    assert_patch(policy_settings)
-    assert has_element?(policy_settings, "main .work-empty", "Настройки не найдены")
+    refute has_element?(policy_settings, "#settings-search")
     refute has_element?(policy_settings, "#setting-network_profile")
   end
 
-  test "settings search keeps the allowed results in the working location" do
+  test "settings cards keep the working location and notifications use header tabs" do
     operator = operator()
-    studio = business(operator, "settings-search")
-    first = studio.branch.id
+    studio = business(operator, "settings-cards")
     second = add_branch(studio, "Second location")
     org = studio.org.id
 
     assert {:ok, _} =
              Organizations.set_blocks(operator.id, org, [:online_booking, :payments, :crm])
 
-    conn = staff_conn(studio.owner, "settings-search@example.test")
-    settings_path = StudioNavigation.path(org, :settings_index, second.id)
+    conn = staff_conn(studio.owner, "settings-cards@example.test")
+    settings_path = StudioNavigation.path(org, :settings_index, second.id, %{"q" => "SMS"})
     {:ok, settings, _} = live(conn, settings_path)
-    assert has_element?(settings, ".settings-overview-scope", second.name)
 
-    for {query, results} <- [
-          {"Где принимаю", ["branches"]},
-          {"ВОЗВРАТ", ["network_payments"]},
-          {"sms", ["notification_rules", "campaign_channels"]}
-        ] do
-      settings |> form("#settings-search", q: query) |> render_change()
-      target = assert_patch(settings)
-
-      assert URI.decode_query(URI.parse(target).query) == %{
-               "branch" => "#{second.id}",
-               "q" => query
-             }
-
-      {:ok, reopened, _} = live(conn, target)
-      assert has_element?(reopened, "#settings-query[value='#{query}']")
-
-      for result <- results do
-        assert has_element?(reopened, "#setting-#{result}[href*='branch=#{second.id}']")
-      end
-
-      assert render(reopened)
-             |> LazyHTML.from_fragment()
-             |> LazyHTML.query(".settings-overview-grid a")
-             |> Enum.count() ==
-               length(results)
-    end
-
+    refute has_element?(settings, "#settings-search, .settings-overview-scope")
+    assert has_element?(settings, ".settings-overview-card h2", "Онлайн-запись")
+    assert has_element?(settings, ".settings-overview-card ul li #booking-settings-page")
+    assert has_element?(settings, "#booking-settings-page[href*='branch=#{second.id}']")
     assert has_element?(settings, "#setting-notification_rules", "сообщения о событиях записи")
     assert has_element?(settings, "#setting-campaign_channels", "каналы для кампаний")
 
@@ -717,28 +690,20 @@ defmodule Ritmica.NetworkWorkspaceTest do
 
     assert has_element?(
              notifications,
-             "#settings-section-nav a[aria-current=page]",
+             "header #branch-settings-tabs a[aria-current=page]",
              "Каналы и события"
            )
 
-    assert has_element?(notifications, "#settings-section-nav a", "Маркетинговые рассылки")
-    refute has_element?(notifications, "#branch-settings-tabs")
+    assert has_element?(
+             notifications,
+             "header #branch-settings-tabs a[href*='branch=#{second.id}']",
+             "Маркетинговые рассылки"
+           )
 
-    {:ok, settings, _} =
-      live(conn, StudioNavigation.path(org, :settings_index, second.id, %{"q" => "sms"}))
+    refute has_element?(notifications, "main #branch-settings-tabs")
 
-    assert has_element?(settings, "#settings-query[value=sms]")
-    assert has_element?(settings, "#setting-notification_rules")
-    settings |> form("#settings-search", q: "Нет такого раздела") |> render_submit()
-    assert_patch(settings)
-    assert has_element?(settings, "main .work-empty", "Настройки не найдены")
-    refute has_element?(settings, ".settings-overview-grid")
-    settings |> element("main .work-empty a", "Сбросить") |> render_click()
-    assert_patch(settings, settings_path)
-    assert has_element?(settings, "#booking-settings-page")
-
-    render_patch(settings, StudioNavigation.path(org, :settings_index, first))
-    refute has_element?(settings, ".settings-overview-scope", second.name)
+    first = studio.branch.id
+    {:ok, settings, _} = live(conn, StudioNavigation.path(org, :settings_index, first))
     assert has_element?(settings, "#booking-settings-page[href*='branch=#{first}']")
   end
 

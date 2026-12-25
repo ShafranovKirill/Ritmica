@@ -218,7 +218,14 @@ defmodule Ritmica.BookingCheckTest do
 
     assert live_check(view).selection.performer == second.id
     refute has_element?(view, "#booking-check-answer")
-    assert has_element?(view, "#booking-readiness-title", "Время ещё не проверено")
+    refute has_element?(view, "#booking-readiness")
+
+    assert has_element?(
+             view,
+             "#booking-status-and-link #booking-check-trigger",
+             "Проверить время"
+           )
+
     submit_check(view, current)
     assert has_element?(view, "#booking-check-answer h3", "На эту дату времени нет")
   end

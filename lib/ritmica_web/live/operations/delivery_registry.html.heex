@@ -11,7 +11,7 @@
         {gettext("К настройке события")}
       </.link>
     </header>
-    <RitmicaWeb.FilterBar.form id="delivery-filter" data-auto-period="true" class="list-tools" phx-submit="filter">
+    <RitmicaWeb.FilterBar.form id="delivery-filter" data-auto-period="true" compact phx-submit="filter">
       <RitmicaWeb.FilterBar.period id="delivery-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
       <RitmicaWeb.FilterBar.panel id="delivery-options" count={RitmicaWeb.FilterBar.count(@params, ~w(event channel status))} reset={path(org.id,branch.id,Map.take(@params, ["origin_rule"]))}>
         <RitmicaWeb.FilterBar.select id="delivery-filter-event"

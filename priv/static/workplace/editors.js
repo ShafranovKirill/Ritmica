@@ -113,11 +113,7 @@ export async function confirmExit(event, root, resume, message, keepComment = fa
     });
     if (ok === "invalid") return;
     if (!ok) {
-      if (focused?.isConnected) {
-        const closedMenu = focused.closest(".settings-section-links[popover]:not(:popover-open)");
-        const target = closedMenu?.closest("nav").querySelector(".settings-section-toggle") ?? focused;
-        target.focus({preventScroll:true});
-      }
+      if (focused?.isConnected) focused.focus({preventScroll:true});
       return;
     }
     // Saving a location dialog already closes it through a server patch.

@@ -1008,12 +1008,12 @@ defmodule Ritmica.WorkplaceAccessTest do
 
     assert has_element?(
              returned,
-             "#settings-section-nav a[href^='#{availability}'][href*='branch=#{branch}']"
+             "header #branch-settings-tabs a[href^='#{availability}'][href*='branch=#{branch}']"
            )
 
     {:ok, rules, _} =
       returned
-      |> element("#settings-section-nav a[href^='#{availability}']")
+      |> element("header #branch-settings-tabs a[href^='#{availability}']")
       |> render_click()
       |> follow_redirect(conn)
 

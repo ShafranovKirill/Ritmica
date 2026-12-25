@@ -413,7 +413,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     <SaladUI.Card.card class="work-card admin-card admin-stack" id="analytics-detail">
       <h2>{@title}</h2>
       <p class="work-hint" id="report-row-method">{row_hint(@filters.detail)}</p>
-      <form class="report-filters" phx-change={if @filters.detail != :visits, do: "report-order"} phx-submit="report-order">
+      <RitmicaWeb.FilterBar.form compact phx-change={if @filters.detail != :visits, do: "report-order"} phx-submit="report-order">
         <RitmicaWeb.FilterBar.panel id="report-visit-options" :if={@filters.detail == :visits} count={RitmicaWeb.FilterBar.count(@params, ~w(status source))}>
           <RitmicaWeb.FilterBar.select id="report-visit-status" name="status" label={gettext("Статус")} value={@params["status"] || ""}
             options={[{gettext("Все статусы"), ""} | Enum.map(localized_statuses(), fn {k, v} -> {v, to_string(k)} end)]} />
@@ -422,7 +422,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         </RitmicaWeb.FilterBar.panel>
         <RitmicaWeb.FilterBar.sort id="report-detail-order" value={@params["sort"]}
           options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
-      </form>
+      </RitmicaWeb.FilterBar.form>
       <.utilization_detail :if={@filters.detail == :utilization} data={@data} params={@params} />
       <.visits_detail
         :if={@filters.detail in [:visits, :cancelled, :revenue]}
@@ -550,7 +550,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ~H"""
     <% groups = @data.content.groups %>
     <% summary = groups.summary %>
-    <RitmicaWeb.FilterBar.form id="report-group-filters" phx-submit="group-filters">
+    <RitmicaWeb.FilterBar.form id="report-group-filters" compact phx-submit="group-filters">
       <RitmicaWeb.FilterBar.panel id="report-group-options" count={RitmicaWeb.FilterBar.count(@params, ~w(course trainer))}>
         <RitmicaWeb.FilterBar.select id="report-group-filters-course"
           name="course"

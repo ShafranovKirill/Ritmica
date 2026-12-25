@@ -7,14 +7,25 @@ defmodule RitmicaWeb.FilterBar do
   alias Phoenix.LiveView.JS
 
   attr(:class, :any, default: nil)
+  attr(:compact, :boolean, default: false)
   attr(:rest, :global)
   slot(:inner_block, required: true)
 
   def form(assigns) do
     ~H"""
     <form class={["work-filter-bar", @class]} {@rest}>
-      <div class="work-filter-row">{render_slot(@inner_block)}</div>
+      <.row compact={@compact}>{render_slot(@inner_block)}</.row>
     </form>
+    """
+  end
+
+  attr(:class, :any, default: nil)
+  attr(:compact, :boolean, default: false)
+  slot(:inner_block, required: true)
+
+  def row(assigns) do
+    ~H"""
+    <div class={["work-filter-row", @compact && "work-filter-row-compact", @class]}>{render_slot(@inner_block)}</div>
     """
   end
 
@@ -144,6 +155,7 @@ defmodule RitmicaWeb.FilterBar do
   attr(:to_name, :string, default: "ends_on")
   attr(:errors, :map, default: %{})
   attr(:required, :boolean, default: false)
+  attr(:show_label, :boolean, default: false)
   attr(:utc, :boolean, default: false)
   attr(:time_zone, :string, default: "Etc/UTC")
 
@@ -171,7 +183,7 @@ defmodule RitmicaWeb.FilterBar do
 
     ~H"""
     <SaladUI.Popover.popover id={@id} class="work-field work-filter-period" phx-hook="FilterPeriod"
-      data-empty-label={gettext("Весь период")}>
+      data-empty-label={gettext("Весь период")} data-show-label={@show_label && "true"}>
       <label id={@id <> "-label"} for={@id <> "-trigger"}>{gettext("Период")}</label>
       <SaladUI.Popover.popover_trigger target={@panel_id}>
         <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-filter-period-trigger" variant="outline"

@@ -763,7 +763,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert has_element?(
              channels,
-             "#settings-section-nav a[aria-current=page]",
+             "header #branch-settings-tabs a[aria-current=page]",
              "Маркетинговые рассылки"
            )
 

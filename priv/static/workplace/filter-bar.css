@@ -1,5 +1,5 @@
 .work-filter-bar, .work-filter-row { max-width:100%; }
-.work-filter-bar { position: relative; min-width: 0; margin: 0; }
+.work-filter-bar { position: relative; --filter-control-size: 2.55rem; min-width: 0; margin: 0; }
 .work-filter-bar.work-card:not(.admin-card) { padding: .8rem; }
 .work-filter-row {
   display: flex;
@@ -130,26 +130,31 @@
 }
 .work-filter-select-list[popover]:not(:popover-open) { display:none; }
 
-/* List tools keep the query visible and group detailed criteria in a popover. */
-.segment-tools, .benefit-tools, .list-tools .work-filter-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .55rem;
+/* Keep the search, date and icon controls aligned. Details stay in the filter panel. */
+.work-filter-row-compact { align-items: end; gap: .5rem; }
+.work-filter-row-compact > .work-filter-bar:has(input[type=search]),
+.work-filter-row-compact > .work-field:has(input[type=search]) {
+  flex: 1 1 10rem;
   min-width: 0;
+  max-width: 22rem;
 }
-.segment-tools > form:first-child:not(:only-child) { flex: 0 1 15rem; min-width: 0; }
-#growth-audience, #finance-client-search { flex: 1 1 16rem; }
+.work-filter-row-compact > .work-filter-period { flex: 0 1 13.5rem; }
+.work-filter-row-compact > .work-button { min-height: var(--filter-control-size, 2.55rem); }
+.work-filter-row-compact > .work-field > .work-filter-select > .work-filter-select-trigger,
+.work-filter-row-compact > .work-field > .ritmica-search > input,
+.work-filter-row-compact > .work-filter-period .work-filter-period-trigger {
+  --field-border: var(--border);
+  min-height: var(--filter-control-size, 2.55rem);
+  box-shadow: var(--filter-control-shadow);
+}
+.work-filter-row-compact, .list-sort {
+  --filter-control-shadow: 0 1px 2px var(--shadow-subtle);
+}
 #customer-search { flex: 1 1 16rem; }
-.list-tools .work-filter-row > .work-field:has(input[type=search]) {
-  min-width: 6rem;
-  flex: 1 1 6rem;
-  max-width: 28rem;
-}
-.list-tools .work-filter-row > .work-filter-period { flex: 0 1 15rem; }
 #group-search .work-field > span:first-child,
-.list-tools .work-filter-row > .work-field:has(input[type=search]) > span:first-child,
-.list-tools .work-filter-period > label, #saved-segments .work-field > span:first-child,
+.work-filter-row-compact > .work-field:has(input[type=search]) > span:first-child,
+.work-filter-row-compact > .work-filter-period:not([data-show-label]) > label,
+#saved-segments .work-field > span:first-child,
 .list-sort .work-field > span:first-child {
   position: absolute;
   width: 1px;
@@ -160,11 +165,19 @@
 }
 .list-sort, .work-button.filter-toggle, .list-sort .work-filter-select-trigger {
   position: relative;
-  width: 2.65rem;
-  min-width: 2.65rem;
-  height: 2.65rem;
+  width: var(--filter-control-size, 2.55rem);
+  min-width: var(--filter-control-size, 2.55rem);
+  height: var(--filter-control-size, 2.55rem);
+  min-height: var(--filter-control-size, 2.55rem);
   padding: 0;
   flex: none;
+}
+.list-sort .work-filter-select-trigger { --field-border: var(--border); box-shadow: var(--filter-control-shadow); }
+.list-sort:hover .work-filter-select-trigger,
+.work-filter-row-compact > .work-field > .work-filter-select > .work-filter-select-trigger:hover,
+.work-filter-row-compact > .work-filter-period .work-filter-period-trigger:hover {
+  border-color: var(--border);
+  background: var(--background);
 }
 .list-sort .work-filter-select-trigger > span { display: none; }
 .list-sort > svg {
@@ -237,11 +250,10 @@
 .segment-table { overflow: hidden; }
 .segment-table .table-pagination { padding: 0 1rem .8rem; }
 @media (max-width: 600px) {
-  .segment-tools > form:first-child:not(:only-child) { flex-basis: 100%; }
-  .list-tools .work-filter-row > .work-filter-period { flex: 1 1 7rem; }
+  .work-filter-bar, .work-filter-row-compact { --filter-control-size: 2.75rem; }
+  .work-filter-row-compact > .work-filter-period { flex: 1 1 8rem; }
   .list-filter-panel[popover] { margin: auto auto .75rem; }
   .list-filter-panel > footer > * { flex: 1; }
-  .list-sort, .work-button.filter-toggle, .list-sort .work-filter-select-trigger { width: 2.85rem; min-width: 2.85rem; height: 2.85rem; }
 }
 @media (max-width: 380px) {
   .list-filter-fields { grid-template-columns: 1fr; }

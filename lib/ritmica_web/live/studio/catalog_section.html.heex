@@ -4,7 +4,7 @@
   <% listed_services = setup_service_rows(@data, @params) %>
   <RitmicaWeb.FilterBar.form
     :if={network || @data.branch}
-    id="studio-service-filters" class="list-tools"
+    id="studio-service-filters" compact
     phx-change="filters"
     phx-submit="filters"
     data-admin-filter

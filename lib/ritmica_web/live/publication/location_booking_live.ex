@@ -507,14 +507,18 @@ defmodule RitmicaWeb.LocationBookingLive do
                 {gettext("Сохранить")}
               </SaladUI.Button.button>
             </:action>
+            <:navigation :if={section_nav}>
+              <BranchSettingsNavigation.tabs section={section_nav} />
+            </:navigation>
           </AdminFields.page_header>
           <main class="work-main admin-main admin-stack">
             <p :if={@notice} role="status">{@notice}</p>
-            <LocationBookingCheck.summary :if={@page}
+            <% compact_check = @page && @page.status == :editor && LocationBookingCheck.status(@page, @check) == :unchecked %>
+            <LocationBookingCheck.summary :if={@page && !compact_check}
               page={@page} org={@org} branch={@branch} check={@check} viewer={@live_action == :staff}
               editor={@page.status == :editor} />
-            <BranchSettingsNavigation.local_layout section={section_nav}>
-            <.access_card :if={@page && @page.reason != :block_disabled} page={@page} values={@values} />
+            <.access_card :if={@page && @page.reason != :block_disabled}
+              page={@page} values={@values} compact_check={compact_check} />
             <div :if={@page && @page.status == :editor} class="booking-design">
               <form
                 data-server-dirty={to_string(@values != @page.values)}
@@ -559,7 +563,6 @@ defmodule RitmicaWeb.LocationBookingLive do
             </div>
             <.related_settings :if={@page && @page.status == :editor && @org.role == :owner}
               org={@org} page={@page} branch={@branch} />
-            </BranchSettingsNavigation.local_layout>
           </main>
         </div>
         <LocationBookingCheck.drawer :if={@page && @check && @check.open}
@@ -605,6 +608,9 @@ defmodule RitmicaWeb.LocationBookingLive do
         <span data-copy-feedback role="status"></span>
       </div>
 
+      <div :if={@compact_check} class="admin-actions">
+        <LocationBookingCheck.trigger />
+      </div>
       <p :if={@page.reason == :missing_path}>{gettext("Путь локации ещё не назначен.")}</p>
       <p :if={@page.reason == :address_not_ready}>{gettext("Платформа ещё не подтвердила доступность поддомена.")}</p>
       <p :if={@page.reason == :missing_address}>{gettext("Платформа ещё не назначила адрес локации.")}</p>

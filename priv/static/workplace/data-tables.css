@@ -44,7 +44,7 @@
 .table-order-form { width: fit-content; margin: 0 0 .6rem auto; }
 .table-pagination { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.65rem; margin-top:.75rem; }
 .table-filter-count { border-radius: 1rem; padding: 0 .45rem; color: var(--ink); background: var(--hover); }
-:is(.report-table, .growth-table, .ops-table, .finance-table-wrap):has(> .table-collection) { min-width: 0; overflow: visible; }
+:is(.report-table, .growth-table, .ops-table):has(> .table-collection) { min-width: 0; overflow: visible; }
 .table-page-number { display:grid; place-items:center; min-width:2.5rem; min-height:2.5rem; border-radius:var(--radius); }
 .table-page-number:hover, .table-page-number[aria-current=page] { background:var(--hover); }
 .table-page-number[aria-current=page] { font-weight:650; }

@@ -55,7 +55,7 @@
           <.link id={key <> "-trigger"} class="work-button work-primary"
             aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
         </:action>
-        <:navigation :if={section_nav && !section_nav.local}>
+        <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
         <:navigation :if={!booking_settings && !network && @data.branch && @data.section in ["services", "categories"]}>
@@ -78,8 +78,7 @@
             {gettext("Повторить")}
           </SaladUI.Button.button>
         </div>
-        <RitmicaWeb.BranchSettingsNavigation.local_layout :if={@data} section={section_nav}>
-        <div class="admin-stack">
+        <div :if={@data} class="admin-stack">
           <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
             <p>{gettext("В разработке")}</p>
           </SaladUI.Card.card>
@@ -98,12 +97,10 @@
             </SaladUI.Button.button>
           </SaladUI.Card.card>
           <RitmicaWeb.SettingsOverview.overview :if={@data.section == :settings_index}
-            org={@data.org} branch={@data.workspace_branch}
-            query={settings_query(@params["q"])} reset={settings_search_path(@current_path, "")} />
+            org={@data.org} branch={@data.workspace_branch} />
           <.live_component :if={Ritmica.Permissions.available?(@data.org, :manage_branches) &&
             @data.org.mode == :master &&
-            (@live_action == :network_branches ||
-              (@data.section == :settings_index && settings_query(@params["q"]) == ""))}
+            (@live_action == :network_branches || @data.section == :settings_index)}
             module={RitmicaWeb.PermanentAddressCard} id={"owner-permanent-address-#{@data.org.id}"}
             actor={@actor} org={@data.org.id} scope={:owner} />
           <BranchSection.section
@@ -148,7 +145,6 @@
             ip={@ip}
           />
         </div>
-        </RitmicaWeb.BranchSettingsNavigation.local_layout>
       </main>
     </div>
   </div>

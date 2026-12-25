@@ -23,7 +23,7 @@
         <:action :if={@data.section == :notifications}>
           <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "notifications", @data.branch.id)} />
         </:action>
-        <:navigation :if={section_nav && !section_nav.local}>
+        <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
@@ -46,7 +46,7 @@
             replace label={gettext("К клиентской базе")} />
         </div>
         <div class="admin-heading ops-client-toolbar">
-          <RitmicaWeb.FilterBar.form id="customer-search" class="list-tools" phx-change="search" phx-submit="search">
+          <RitmicaWeb.FilterBar.form id="customer-search" compact phx-change="search" phx-submit="search">
             <.field
               id="customer-query"
               name="query"
@@ -163,19 +163,17 @@
         operation_path={fn operation -> exchange_path(@data, %{"operation" => operation}) end}
       />
 
-      <RitmicaWeb.BranchSettingsNavigation.local_layout :if={section in [:notifications, :notification_rules]} section={section_nav}>
-        <DeliveryRegistry.notification_rules
-          :if={section == :notification_rules}
-          data={@data}
-          draft={@draft}
-          rule_error={if @draft["event"], do: @notice}
-        />
-        <DeliveryRegistry.delivery_registry
-          :if={section == :notifications}
-          data={@data}
-          params={RegistryFilters.params(:notifications, @params)}
-        />
-      </RitmicaWeb.BranchSettingsNavigation.local_layout>
+      <DeliveryRegistry.notification_rules
+        :if={section == :notification_rules}
+        data={@data}
+        draft={@draft}
+        rule_error={if @draft["event"], do: @notice}
+      />
+      <DeliveryRegistry.delivery_registry
+        :if={section == :notifications}
+        data={@data}
+        params={RegistryFilters.params(:notifications, @params)}
+      />
 
       <AuditRegistry.audit_registry
         :if={section == :audit}

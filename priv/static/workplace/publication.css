@@ -234,15 +234,6 @@ html:has(#location-booking) { scrollbar-gutter: stable; }
 .booking-repair-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 #booking-status-and-link { scroll-margin-block-start: calc(var(--page-header-height, 0px) + 1rem); }
 .booking-visibility-change { display: grid; gap: .15rem; }
-#settings-section-links .booking-navigation-label {
-  margin: .5rem .75rem .125rem;
-  color: var(--muted);
-  font-size: .82rem;
-}
-#settings-section-links .booking-navigation-status {
-  border-block-end: 1px solid var(--border);
-  border-radius: var(--radius) var(--radius) 0 0;
-}
 #booking-check-dialog {
   width: min(37rem, 100%);
   border-inline-start: 1px solid var(--border);

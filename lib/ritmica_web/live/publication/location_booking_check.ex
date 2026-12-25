@@ -110,22 +110,29 @@ defmodule RitmicaWeb.LocationBookingCheck do
         </div>
       </div>
       <div :if={@state in [:unchecked, :ready, :no_time, :unverified, :failed, :no_pair] || (@editor && @state == :hidden)} class="admin-actions booking-readiness-actions">
-        <SaladUI.Button.button
-          :if={can_check?(@page)}
-          id="booking-check-trigger"
-          type="button"
-          class="work-button work-outline"
-          variant="outline"
-          phx-click="open-booking-check"
-          aria-haspopup="dialog"
-        >
-          {if @check && @check.result, do: gettext("Открыть проверку"), else: gettext("Проверить время")}
-        </SaladUI.Button.button>
+        <.trigger :if={can_check?(@page)} checked={!!(@check && @check.result)} />
         <a :if={@editor && @state == :hidden} href="#location-visible" class="work-inline-link">{gettext("Настроить видимость")}</a>
         <.link :if={@state == :unverified && payment_path(@org, @branch)} navigate={payment_path(@org, @branch)} class="work-inline-link">{gettext("Настройки предоплаты")}</.link>
         <.repair_links :if={@state == :no_pair && (!@check || !@check.open)} org={@org} branch={@branch} check={@check} viewer={@viewer} />
       </div>
     </SaladUI.Card.card>
+    """
+  end
+
+  attr(:checked, :boolean, default: false)
+
+  def trigger(assigns) do
+    ~H"""
+    <SaladUI.Button.button
+      id="booking-check-trigger"
+      type="button"
+      class="work-button work-outline"
+      variant="outline"
+      phx-click="open-booking-check"
+      aria-haspopup="dialog"
+    >
+      {if @checked, do: gettext("Открыть проверку"), else: gettext("Проверить время")}
+    </SaladUI.Button.button>
     """
   end
 

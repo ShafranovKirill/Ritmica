@@ -63,7 +63,8 @@ export const filterSelect = {
     this.onChange = () => {
       this.updated();
       const form = this.el.closest("form");
-      if (this.sort && form?.hasAttribute("phx-submit") && !form.hasAttribute("phx-change")) {
+      if (this.sort && form?.hasAttribute("phx-submit") &&
+          (!form.hasAttribute("phx-change") || form.dataset.autoSort === "true")) {
         form.requestSubmit();
       }
     };

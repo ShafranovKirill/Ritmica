@@ -1,6 +1,6 @@
 <% %{org: org, branch: branch, audit: page} = @data %>
 <SaladUI.Card.card :if={!@params["record"]} class="work-card admin-card audit-controls">
-  <RitmicaWeb.FilterBar.form id="audit-filter" data-auto-period="true" class="list-tools" phx-submit="filter" phx-change="audit-type">
+  <RitmicaWeb.FilterBar.form id="audit-filter" data-auto-period="true" compact phx-submit="filter" phx-change="audit-type">
     <input :if={@params["size"]} type="hidden" name="size" value={page.size} />
     <RitmicaWeb.FilterBar.period id="audit-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
     <RitmicaWeb.FilterBar.panel id="audit-options" count={RitmicaWeb.FilterBar.count(@params, ~w(actor action filter_branch subject_type subject))}
