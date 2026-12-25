@@ -39,6 +39,7 @@ defmodule RitmicaWeb.GrowthLive do
        notice: nil,
        draft: %{},
        segment_preview: nil,
+       connection_errors: nil,
        segment_errors: %{},
        key: nil,
        campaign_return: nil,
@@ -75,6 +76,7 @@ defmodule RitmicaWeb.GrowthLive do
         card_feedback: nil,
         key: key,
         draft: %{},
+        connection_errors: nil,
         segment_preview: if(same_source, do: socket.assigns.segment_preview),
         segment_errors: %{},
         error: nil,
@@ -137,7 +139,13 @@ defmodule RitmicaWeb.GrowthLive do
       {:noreply,
        socket
        |> RitmicaWeb.PageTrail.reset()
-       |> assign(draft: %{}, segment_preview: nil, segment_errors: %{}, key: Ecto.UUID.generate())
+       |> assign(
+         connection_errors: nil,
+         draft: %{},
+         segment_preview: nil,
+         segment_errors: %{},
+         key: Ecto.UUID.generate()
+       )
        |> refresh()}
 
   @impl true
@@ -186,6 +194,15 @@ defmodule RitmicaWeb.GrowthLive do
 
   def handle_event("discount-draft", values, %{assigns: %{data: %{section: :loyalty}}} = socket) do
     {:noreply, assign(socket, draft: values, error: nil, notice: nil)}
+  end
+
+  def handle_event(
+        "connection-edit",
+        values,
+        %{assigns: %{data: %{section: :connections}}} = socket
+      ) do
+    draft = Map.take(text_values(values), ~w(counter_id direct_login time_zone include_vat))
+    {:noreply, assign(socket, draft: draft, connection_errors: nil, error: nil, notice: nil)}
   end
 
   def handle_event("segment-draft", params, socket) do
@@ -512,8 +529,37 @@ defmodule RitmicaWeb.GrowthLive do
     )
   end
 
+  defp command(
+         "connection",
+         %{"intent" => "check"} = values,
+         %{section: :connections} = data,
+         socket
+       ) do
+    attrs = Map.take(values, ~w(counter_id direct_login secret_ref time_zone include_vat))
+
+    case Ritmica.Analytics.validate_connection(socket.assigns.actor, data.org.id, attrs) do
+      {:ok, fields} ->
+        socket =
+          assign(socket,
+            connection_errors: fields,
+            error: nil,
+            notice: nil,
+            draft: Map.delete(attrs, "secret_ref")
+          )
+
+        if fields == [],
+          do: socket,
+          else: push_event(socket, "editor:invalid", %{id: "growth-connection"})
+
+      {:error, reason} ->
+        fail(socket, reason)
+    end
+  end
+
   defp command(event, values, %{section: section} = data, socket)
        when section in [:connections, :sources] do
+    socket = assign(socket, connection_errors: nil)
+
     case Advertising.command(event, values, data, socket.assigns.actor) do
       {:handled, result, notice, draft} -> finish(assign(socket, :draft, draft), result, notice)
       :ignore -> socket

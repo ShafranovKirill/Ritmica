@@ -47,7 +47,25 @@ defmodule Ritmica.Payments.Queries do
           for share <- relevant_shares,
               {:ok, booking} <- [VisitFacts.note_target(member, share.booking_id)],
               booking.branch_id == branch_id do
+            paid =
+              case Refunds.allocation(booking.id) do
+                {current, payment} -> Balance.received(current, payment.status)
+                nil -> 0
+              end
+
+            credit = Certificates.credit(booking.id)
+            pass = Passes.coverage(booking.id)
+
             share_details(share)
+            |> Map.merge(%{
+              starts_at: booking.starts_at,
+              service: booking.terms["service_name"],
+              discount: booking.terms["discount"],
+              price: booking.price_minor,
+              paid: paid,
+              credit: credit,
+              balance: Balance.calculate(booking, paid, credit, pass && pass.status)
+            })
           end
 
         all_shares = length(entries) == length(relevant_shares)
@@ -304,12 +322,55 @@ defmodule Ritmica.Payments.Queries do
           end)
 
         {rows, rest} = query |> Repo.all() |> Enum.split(30)
-        {:ok, %{rows: rows, next: if(rest != [], do: List.last(rows).id)}}
+        page = %{rows: rows, next: if(rest != [], do: List.last(rows).id)}
+
+        case opts[:people] do
+          %{name: name, customer: customer, actor: actor} ->
+            {:ok,
+             Map.merge(page, %{
+               customers: choices(base, :customer, name, customer),
+               actors: choices(base, :actor, name, actor)
+             })}
+
+          _ ->
+            {:ok, page}
+        end
       else
         false -> {:error, :forbidden}
         error -> error
       end
     end)
+  end
+
+  # Both lists use exactly the same branch and cross-location exclusions as the ledger.
+  defp choices(base, role, name, selected) do
+    query =
+      case role do
+        :customer ->
+          from([e, _, c] in base,
+            group_by: [c.id, c.name],
+            select: %{id: c.id, name: c.name, entry: max(e.id)}
+          )
+
+        :actor ->
+          from(e in base,
+            join: a in Ritmica.Payments.Directory.Author,
+            on: a.id == e.actor_id,
+            group_by: [a.id, a.name],
+            select: %{id: a.id, name: a.name, entry: max(e.id)}
+          )
+      end
+
+    chosen = selected || 0
+    term = String.trim(name)
+
+    Repo.all(
+      from(p in subquery(query),
+        where: p.id == ^chosen or fragment("strpos(lower(?), lower(?)) > 0", p.name, ^term),
+        order_by: [desc: p.id == ^chosen, asc: p.name, asc: p.id],
+        limit: 51
+      )
+    )
   end
 
   defp validate_journal_filters(opts) do

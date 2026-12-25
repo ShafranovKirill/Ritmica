@@ -103,7 +103,7 @@ defmodule BoundaryPolicy do
 
   defp conversion_access?("Ritmica.Analytics", op),
     do:
-      op in ~w(ref configure/3 save_goals/4 connections/2 disconnect/3 import_costs/5 activity/3 conversions/7)
+      op in ~w(ref configure/3 validate_connection/3 save_goals/4 connections/2 disconnect/3 import_costs/5 activity/3 conversions/7)
 
   defp conversion_access?(_, _), do: false
 

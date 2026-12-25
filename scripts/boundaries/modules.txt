@@ -129,8 +129,8 @@ Delivery Ritmica.PlatformIntegrations platform_integrations address_details/3,ch
 Delivery Inspect.Ritmica.Analytics.Attribution - -
 Delivery Inspect.Ritmica.Analytics.Connection - -
 Growth Inspect.Ritmica.Campaigns.Campaign - -
-Growth Ritmica.Analytics - activity/3,configure/3,connections/2,conversions/6,conversions/7,disconnect/2,disconnect/3,import_costs/4,import_costs/5,report/5,save_goals/4
-Delivery Ritmica.Analytics.Conversions - activity/3,capture/2,configure/3,connections/2,conversions/6,conversions/7,disconnect/2,disconnect/3,import_costs/4,import_costs/5,pin_context/2,record/1,save_goals/4
+Growth Ritmica.Analytics - activity/3,configure/3,connections/2,conversions/6,conversions/7,disconnect/2,disconnect/3,import_costs/4,import_costs/5,report/5,save_goals/4,validate_connection/3
+Delivery Ritmica.Analytics.Conversions - activity/3,capture/2,configure/3,connections/2,conversions/6,conversions/7,disconnect/2,disconnect/3,import_costs/4,import_costs/5,pin_context/2,record/1,save_goals/4,validate_connection/3
 Core Ritmica.Analytics.Context - public_context/3,safe_tag?/1
 Delivery Ritmica.Analytics.Attribution booking_attributions -
 Growth Ritmica.Analytics.CampaignReport - -

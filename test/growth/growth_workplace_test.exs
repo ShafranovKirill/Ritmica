@@ -907,6 +907,32 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     assert has_element?(legacy, "#growth-connection")
 
+    assert has_element?(connections, "#growth-connections", "Подключений пока нет")
+
+    for section <- [:sources, :conversions] do
+      assert has_element?(
+               connections,
+               "#growth-connections a[href='#{GrowthNavigation.path(org, section, branch)}']"
+             )
+    end
+
+    check = %{
+      "intent" => "check",
+      "secret_ref" => "DO_NOT_ECHO",
+      "time_zone" => "Etc/UTC",
+      "include_vat" => "false"
+    }
+
+    html = render_submit(connections, "connection", check)
+    assert html =~ "Повторить проверку"
+    refute html =~ "DO_NOT_ECHO"
+    assert has_element?(connections, "#growth-connection [name=counter_id][aria-invalid=true]")
+
+    assert render_submit(connections, "connection", Map.put(check, "counter_id", "321")) =~
+             "Формат полей верный"
+
+    assert {:ok, []} = Analytics.connections(actor, org)
+
     assert render_submit(
              form(connections, "#growth-connection", %{
                "counter_id" => "321",
@@ -918,6 +944,11 @@ defmodule Ritmica.GrowthWorkplaceTest do
            ) =~ "Счётчик №321"
 
     assert {:ok, [active]} = Analytics.connections(actor, org)
+
+    assert render_submit(connections, "connection", Map.put(check, "counter_id", "456")) =~
+             "Счётчик №321"
+
+    assert {:ok, [^active]} = Analytics.connections(actor, org)
 
     assert render_submit(form(connections, "#growth-goals", %{"confirmed" => "booking"})) =~
              "Цели сохранены"

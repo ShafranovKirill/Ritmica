@@ -7,7 +7,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
   alias Ritmica.{Payments, Registries}
   alias Ritmica.Organizations.BranchTime, as: Calendar
 
-  def load(:cash, org, branch, actor, params) do
+  def load(:cash, org, branch, actor, params, people) do
     with {:ok, period} <- period(params, branch),
          {:ok, page} <-
            Payments.journal(
@@ -17,6 +17,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
              Map.merge(period, %{
                direction: if(params["sort"] == "newest", do: :desc, else: :asc),
                after_id: id(params["after"]) || 0,
+               people: people,
                customer_id: identifier(params["customer"]),
                actor_id: identifier(params["actor"]),
                status: RitmicaWeb.FinanceFields.status(params["status"]),
@@ -28,7 +29,7 @@ defmodule RitmicaWeb.FinanceLive.Ledger do
     end
   end
 
-  def load(section, org, branch, actor, params) when section in [:payments, :receipts] do
+  def load(section, org, branch, actor, params, _people) when section in [:payments, :receipts] do
     with {:ok, period} <- period(params, branch) do
       opts =
         Map.merge(period, %{

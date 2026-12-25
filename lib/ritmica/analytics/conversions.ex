@@ -10,6 +10,13 @@ defmodule Ritmica.Analytics.Conversions do
   @model "tagged_campaign_first_booking"
   @max_id 9_223_372_036_854_775_807
 
+  def validate_connection(actor, org, attrs) do
+    Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
+      changeset = connection_changeset(%Connection{organization_id: org}, attrs)
+      {:ok, Keyword.keys(changeset.errors)}
+    end)
+  end
+
   def configure(actor, org, attrs) do
     Access.run_in_block(
       actor,

@@ -27,9 +27,21 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
     {s, store, trainer} = payment_studio("admin_fixture")
     {attempt, booking} = pending_payment(s, store, trainer, "tab-payment", ~T[10:00:00])
-    complete_payment(attempt, store)
-
     conn = staff_conn(s.owner, "refund-tabs@example.test")
+
+    pending_path =
+      FinanceNavigation.path(s.org.id, :payments, s.branch.id, %{"detail" => attempt.id})
+
+    {:ok, pending, _} = live(conn, pending_path)
+    assert has_element?(pending, "#finance-sheet [role=status]", "без повторного списания")
+    refute has_element?(pending, "#finance-refund-#{booking}")
+    render_click(element(pending, "#finance-sheet [phx-click=refresh]"))
+    prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
+    assert Repo.aggregate(Ritmica.Payments.Attempt, :count, prefix: prefix) == 1
+    complete_payment(attempt, store)
+    render_click(element(pending, "#finance-sheet [phx-click=refresh]"))
+    refute has_element?(pending, "#finance-sheet [role=status]", "без повторного списания")
+
     {:ok, first, _} = live(conn, FinanceNavigation.path(s.org.id, :payments, s.branch.id))
     first |> element("#finance-row-#{attempt.id}") |> render_click()
     detail_path = assert_patch(first)
@@ -48,8 +60,6 @@ defmodule Ritmica.FinanceWorkplaceTest do
 
       assert has_element?(tab, "ritmica-toast", "Операция сохранена.")
     end
-
-    prefix = Ritmica.OrganizationStorage.studio_prefix(s.org.id)
 
     assert %{id: refund_id, amount_minor: 12_505, status: :pending} =
              Repo.get_by!(Refund, [attempt_id: attempt.id], prefix: prefix)
@@ -518,6 +528,13 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert payments |> element("#finance-row-#{cash.attempt_id}") |> render_click() =~
              "Оформить возврат"
 
+    assert has_element?(payments, "#finance-sheet", "Зачёт сертификата")
+    assert has_element?(payments, "#finance-sheet", "400 ₽")
+    assert has_element?(payments, "#finance-sheet", "1 100 ₽")
+    assert has_element?(payments, "#finance-sheet", "Дата операции")
+    assert has_element?(payments, "#finance-sheet", "Pilates")
+    assert has_element?(payments, "#finance-sheet", "Возвраты по платежу №#{cash.attempt_id}")
+
     refund_selector = "#finance-refund-#{card_visit}"
     refund_values = %{amount: "100", reason: "Возврат на месте"}
     operation_path = assert_patch(payments)
@@ -682,6 +699,59 @@ defmodule Ritmica.FinanceWorkplaceTest do
     assert {:ok, "replacement"} = YooKassa.secret(updated)
     {:ok, _} = Organizations.set_blocks(s.operator.id, org, [])
     assert {:error, :block_disabled} = connect.(s.owner.id, "other", "test")
+  end
+
+  test "cash search separates namesakes by ledger entry and keeps names out of the URL" do
+    alias Ritmica.{Organizations, Customers, Bookings, Payments}
+    alias RitmicaWeb.FinanceNavigation
+    s = studio("cash-people")
+    actor = s.owner.id
+    org = s.org.id
+    branch = s.branch.id
+    trainer = performer(s)
+    shift(s, trainer)
+    {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:payments])
+
+    people =
+      for hour <- [10, 13] do
+        {:ok, person} = Customers.create(actor, org, branch, %{name: "Иванова Анна"})
+
+        {:ok, [booking]} =
+          Bookings.book(actor, org, "visit-#{hour}", person.id, [
+            selection(s, moment(s, Time.new!(hour, 0, 0)), trainer)
+          ])
+
+        {:ok, _} = Payments.charge(actor, org, "charge-#{hour}", [booking], :cash, nil)
+        person
+      end
+
+    {:ok, [first, second]} = Payments.journal(actor, org, branch)
+    conn = staff_conn(s.owner, "namesakes@example.test")
+    {:ok, view, _} = live(conn, FinanceNavigation.path(org, :cash, branch))
+    render_change(view, "cash-search", %{"q" => "иванов"})
+
+    for row <- [first, second] do
+      assert has_element?(view, "#cash-customer", "Иванова Анна · операция №#{row.id}")
+    end
+
+    render_change(view, "cash-search", %{"q" => "нет совпадений"})
+    assert has_element?(view, "#finance-options", "Совпадений нет")
+
+    render_submit(view, "filters", %{
+      "customer" => to_string(hd(people).id),
+      "actor" => to_string(actor),
+      "q" => "иванов"
+    })
+
+    query = assert_patch(view) |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+    assert query["customer"] == to_string(hd(people).id)
+    assert query["actor"] == to_string(actor)
+    refute Map.has_key?(query, "q")
+    assert has_element?(view, "#finance-entry-#{first.id}")
+    refute has_element?(view, "#finance-entry-#{second.id}")
+    other = add_branch(s, "Пустая касса")
+    {:ok, _, html} = live(conn, FinanceNavigation.path(org, :cash, other.id))
+    refute html =~ "Иванова Анна"
   end
 
   test "reversed dates stay editable in all three financial registers" do

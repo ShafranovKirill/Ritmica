@@ -62,6 +62,8 @@
             <div class="finance-heading"><h2>{gettext("Магазины компании")}</h2>
               <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
             </div>
+            <p class="work-hint">{gettext("Здесь видны магазины для онлайн-оплаты всей компании. В настройках выберите услуги с предоплатой.")}</p>
+            <.link :if={RitmicaWeb.StoreNavigation.available?(org)} class="work-inline-link" navigate={RitmicaWeb.StoreNavigation.path(org.id, branch.id)}>{gettext("Управление магазинами")}</.link>
             <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
             <div :for={store <- @data.stores} class="finance-line">
               <span><strong>{store.provider} №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
@@ -70,7 +72,7 @@
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section == :prepayment} class="work-card admin-card admin-stack" aria-label={gettext("Предоплата услуг")} role="region">
-            <p class="work-hint">{gettext("Предоплата действует во всех локациях, где доступна услуга.")}</p>
+            <p class="work-hint">{gettext("Предоплата и проценты возврата действуют во всех локациях, где доступна услуга.")}</p>
             <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">{gettext("Для включения нужен активный магазин.")}</p>
             <p :if={@data.services == []} class="work-empty">{gettext("В каталоге пока нет услуг.")}</p>
             <div :for={service <- @data.services} class="finance-line">
@@ -84,7 +86,7 @@
 
           <p :if={section == :cash} class="work-hint">{gettext("Период кассы определяется датой операции, независимо от даты визита.")}</p>
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts]} class="work-card admin-card admin-stack">
-            <RitmicaWeb.FilterBar.form id="finance-filters" data-auto-period="true" class="list-tools" phx-submit="filters">
+            <RitmicaWeb.FilterBar.form id="finance-filters" phx-change={if section == :cash, do: "cash-search"} data-auto-period="true" class="list-tools" phx-submit="filters">
               <RitmicaWeb.FilterBar.period id="finance-period" from_name="from" to_name="until"
                 from={@data.period_filters["from"]} to={@data.period_filters["until"]} time_zone={branch.time_zone}
                 errors={@data[:period_errors] || %{}} />
@@ -93,8 +95,15 @@
                   value={@params["status"]} options={[{gettext("Все состояния"), ""} | Enum.map(@statuses, fn {key, text} -> {text, key} end)]} />
                 <RitmicaWeb.FilterBar.select id="finance-filters-source" :if={section == :cash} label={gettext("Источник")} name="source" value={@params["source"]}
                   options={[{gettext("Все источники"), ""}, {gettext("Касса: ") <> branch.name, "cash"}, {gettext("Онлайн-оплата"), "online"}]} />
-                <.field :if={section == :cash} name="customer" type="number" min="1" label={gettext("Номер клиента")} value={@params["customer"]} />
-                <.field :if={section == :cash} name="actor" type="number" min="1" label={gettext("Номер сотрудника кассы")} value={@params["actor"]} />
+                <%= if section == :cash do %>
+                  <% selected = Map.merge(@params, @draft) %>
+                  <.field name="q" type="search" label={gettext("Поиск по имени")} placeholder={gettext("Клиент или сотрудник")} maxlength="160" value={@search} phx-debounce="250" />
+                  <p class="work-hint">{gettext("Рядом с именем — последняя операция в этой кассе за всё время.")}</p>
+                  <RitmicaWeb.FilterBar.select :for={{key, rows, title, all} <- [{"customer", @data[:customers] || [], gettext("Клиент"), gettext("Все клиенты")}, {"actor", @data[:actors] || [], gettext("Сотрудник кассы"), gettext("Все сотрудники")}]}
+                    id={"cash-" <> key} name={key} label={title} value={selected[key]} options={cash_options(rows, selected[key], all)} />
+                  <p :if={length(@data[:customers] || []) == 51 || length(@data[:actors] || []) == 51} class="work-hint">{gettext("Показаны первые совпадения. Уточните имя.")}</p>
+                  <p :if={@search != "" && @data[:customers] == [] && @data[:actors] == []} class="work-hint">{gettext("Совпадений нет. Измените имя.")}</p>
+                <% end %>
                 <RitmicaWeb.FilterBar.select :if={section == :cash} id="cash-operation" name="operation" label={gettext("Операция")} value={@params["operation"]}
                   options={[{gettext("Все операции"), ""}, {gettext("Приход"), "charge"}, {gettext("Возврат"), "refund"}]} />
               </RitmicaWeb.FilterBar.panel>
@@ -388,7 +397,8 @@
                 <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">
                   {gettext("Подключите активный магазин в настройках компании.")}
                 </p>
-                <p class="work-hint">{gettext("Возврат при поздней отмене — %{late}%, при неявке — %{absent}%.", late: if(policy, do: policy.late_refund_percent, else: 0), absent: if(policy, do: policy.no_show_refund_percent, else: 0))}</p>
+                <p class="work-hint">{gettext("Условия общие для всех локаций этой услуги.")}</p>
+                <p :if={policy} class="work-hint">{gettext("Возврат при поздней отмене — %{late}%, при неявке — %{absent}%.", late: policy.late_refund_percent, absent: policy.no_show_refund_percent)}</p>
                 <p :if={policy} class="work-hint">{gettext("Если отключить предоплату, условия возврата для этой услуги будут удалены.")}</p>
                 <.link :if={policy} navigate={RitmicaWeb.NetworkWorkspace.path(org.id, :payments, branch.id) <> "#detail-payment-policy-#{policy.id}"} class="work-inline-link">{gettext("Правила возвратов")}</.link>
                 <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
@@ -397,10 +407,13 @@
               <div :if={section == :payments && is_map(@data[:detail])} class="admin-stack">
                 <% item = @data.detail %>
                 <dl class="finance-summary">
+                  <div><dt>{gettext("Дата операции")}</dt><dd>{format_time(item.row.inserted_at, branch)}</dd></div>
+                  <div><dt>{gettext("Способ оплаты")}</dt><dd>{kind(item.row.kind)}</dd></div>
                   <div><dt>{gettext("Сумма в локации")}</dt><dd>{amount(item.row)}</dd></div>
                   <div><dt>{gettext("Состояние учёта")}</dt><dd>{record_label(item.row)}</dd></div>
                   <div :if={item.provider_id}><dt>{gettext("Номер у провайдера")}</dt><dd>{item.provider_id}</dd></div>
                 </dl>
+                <p :if={item.row.status in [:pending, :review]} role="status" class="work-hint">{gettext("Итог пока не подтверждён. Обновите состояние, чтобы проверить данные Ritmica без повторного списания.")}</p>
                 <.checkout_link :if={item.checkout && item.checkout.checkout_url} checkout={item.checkout} show_status={false} />
                 <.link :for={receipt <- item.sale_receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
                   class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
@@ -411,6 +424,20 @@
                       <.link navigate={"/panel/companies/#{org.id}/visits/#{entry.share.booking_id}"} class="work-inline-link">{gettext("Визит №")}{entry.share.booking_id}</.link>
                       <strong>{booking_price(entry.share.amount_minor, item.row.currency)}</strong>
                     </div>
+                    <p>{entry.service} · {format_time(entry.starts_at, branch)}</p>
+                    <dl class="finance-summary">
+                      <div><dt>{gettext("Стоимость визита")}</dt><dd>{booking_price(entry.price, item.row.currency)}</dd></div>
+                      <div><dt>{gettext("Получено")}</dt><dd>{booking_price(entry.paid, item.row.currency)}</dd></div>
+                      <div :if={entry.credit > 0}><dt>{gettext("Зачёт сертификата")}</dt><dd>{booking_price(entry.credit, item.row.currency)}</dd></div>
+                      <div :if={entry.discount}><dt>{gettext("Учтённые скидки")}</dt><dd>{Enum.map_join(entry.discount["rules"], ", ", &"#{&1["name"]} (#{&1["percent"]}%)")}</dd></div>
+                      <div><dt>{gettext("К оплате за визит")}</dt><dd>{booking_price(entry.balance, item.row.currency)}</dd></div>
+                    </dl>
+                    <h3>{gettext("Чеки")}</h3>
+                    <p :if={entry.receipts == []} class="work-hint">{gettext("Чеков пока нет.")}</p>
+                    <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
+                      class="work-inline-link">{gettext("Чек №")}{receipt.id} {kind(receipt.kind)} · {label(receipt.status)}</.link>
+                    <h3>{gettext("Возвраты по платежу №%{id}", id: item.row.id)}</h3>
+                    <p class="work-hint">{gettext("По условиям платежа при поздней отмене — %{late}%, при неявке — %{absent}%.", late: entry.share.policy["late_refund_percent"] || 0, absent: entry.share.policy["no_show_refund_percent"] || 0)}</p>
                     <p :if={entry.decision} class="work-hint">
                       {if entry.decision.status == :review, do: gettext("Решение о возврате ожидается"), else: gettext("Решение о возврате сохранено")}
                       {booking_price(entry.decision.suggested_minor || 0, item.row.currency)}
@@ -419,8 +446,6 @@
                       <span>{gettext("Возврат №")}{refund.id} {label(refund.status)}</span>
                       <strong>{booking_price(refund.amount_minor, item.row.currency)}</strong>
                     </p>
-                    <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
-                      class="work-inline-link">{gettext("Чек №")}{receipt.id} {label(receipt.status)}</.link>
                     <.live_component
                       :if={org.role == :owner || org.refund_payments}
                       module={RefundForm}
@@ -444,6 +469,7 @@
                 <dl class="finance-summary">
                   <div><dt>{gettext("Тип")}</dt><dd>{kind(item.kind)}</dd></div>
                   <div><dt>{gettext("Сумма")}</dt><dd>{amount(item)}</dd></div>
+                  <div><dt>{gettext("Дата чека")}</dt><dd>{format_time(item.inserted_at, branch)}</dd></div>
                   <div><dt>{gettext("Фискализация")}</dt><dd>{if item.status == :pending, do: gettext("В обработке"), else: label(item.status)}</dd></div>
                   <div><dt>{gettext("Идентификатор чека")}</dt><dd>{item.external_id || "—"}</dd></div>
                 </dl>

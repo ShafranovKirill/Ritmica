@@ -5,6 +5,7 @@ defmodule Ritmica.Analytics do
   alias Ritmica.Analytics.Conversions
   alias Ritmica.Analytics.Facts.{Attribution, Connection, Event}
 
+  defdelegate validate_connection(actor, org, attrs), to: Conversions
   defdelegate configure(actor, org, attrs), to: Conversions
   defdelegate save_goals(actor, org, id, goals), to: Conversions
   defdelegate connections(actor, org), to: Conversions

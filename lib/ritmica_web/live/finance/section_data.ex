@@ -124,7 +124,10 @@ defmodule RitmicaWeb.FinanceLive.SectionData do
     filters = RitmicaWeb.PeriodFilters.default(a.params, branch.time_zone, "from", "until")
     values = Map.take(filters, ~w(from until))
 
-    case Ledger.load(section, org, branch, a.actor, filters) do
+    selection = Map.merge(filters, a.draft)
+    people = %{name: a.search, customer: id(selection["customer"]), actor: id(selection["actor"])}
+
+    case Ledger.load(section, org, branch, a.actor, filters, people) do
       {:ok, data} ->
         {:ok, Map.put(data, :period_filters, values)}
 

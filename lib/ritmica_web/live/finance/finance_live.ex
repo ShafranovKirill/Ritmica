@@ -118,6 +118,16 @@ defmodule RitmicaWeb.FinanceLive do
     {:noreply, socket |> assign(search: query) |> refresh(:search)}
   end
 
+  def handle_event(
+        "cash-search",
+        %{"q" => query} = values,
+        %{assigns: %{data: %{section: :cash}}} = socket
+      )
+      when is_binary(query) and byte_size(query) <= 640 do
+    draft = Map.take(values, ~w(customer actor))
+    {:noreply, socket |> assign(search: query, draft: draft) |> refresh(:search)}
+  end
+
   # A filter only changes the URL. handle_params authenticates and loads the new page.
   def handle_event(
         "filters",
@@ -336,6 +346,21 @@ defmodule RitmicaWeb.FinanceLive do
 
   defp towards(data, params, extra),
     do: path(data.org.id, data.section, data.branch.id, Map.merge(params_for(params), extra))
+
+  defp cash_options(rows, selected, title) do
+    items =
+      Enum.map(
+        rows,
+        &{gettext("%{name} · операция №%{number}", name: &1.name, number: &1.entry), &1.id}
+      )
+
+    missing =
+      if id(selected) && !Enum.any?(rows, &(&1.id == id(selected))),
+        do: [{gettext("Нет доступных операций"), selected}],
+        else: []
+
+    [{title, ""} | missing ++ items]
+  end
 
   defp format_time(date, branch), do: RitmicaWeb.Values.local(date, branch.time_zone)
 
