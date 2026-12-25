@@ -33,7 +33,7 @@
 | --- | --- |
 | Оформление Ritmica | [Макет формы](design/README.md) · [Фирменные материалы](brand/ritmica/README.md) · [Структура лендинга](landing/README.md) |
 | Сравнение форм и пути клиента | [Исследование клиентской записи](client-research/README.md) · [Рынок](market-research/README.md) · [Заметки](research-notes/README.md) |
-| Меню и логика других сервисов | [YCLIENTS](yclients/README.md) · [vivaCRM](vivacrm/README.md) |
+| Меню и логика других сервисов | [YCLIENTS](yclients/README.md) · [vivaCRM](vivacrm/README.md) · [DIKIDI Business](research-notes/dikidi/README.md) |
 | Технические варианты и ранние решения | [Исследования](technical-research/README.md) · [Архив](archive/README.md) |
 
 Сравнения помогают понять сценарий. Для решения о поведении Ritmica используйте [ТЗ](../docs/specs/README.md) и действующие правила проекта.
