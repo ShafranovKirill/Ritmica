@@ -18,7 +18,21 @@ defmodule Ritmica.Campaigns do
   def page(actor, org, requested) do
     Access.run_in_block(actor, org, :manage, :crm, fn _ ->
       query = from(c in Campaign, where: c.organization_id == ^org, order_by: [desc: c.id])
-      {:ok, Ritmica.ListPage.read(query, requested)}
+      page = Ritmica.ListPage.read(query, requested)
+      ids = Enum.map(page.rows, & &1.id)
+
+      totals =
+        Repo.all(
+          from(r in Recipient,
+            where: r.organization_id == ^org and r.campaign_id in ^ids,
+            group_by: [r.campaign_id, r.status],
+            select: {r.campaign_id, r.status, count(r.id)}
+          )
+        )
+        |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
+
+      rows = Enum.map(page.rows, &Map.put(&1, :counts, Map.new(Map.get(totals, &1.id, []))))
+      {:ok, %{page | rows: rows}}
     end)
   end
 
@@ -125,8 +139,13 @@ defmodule Ritmica.Campaigns do
 
   def results(actor, org, id, status, limit, after_id, direction \\ :asc)
 
-  def results(actor, org, id, status, limit, after_id, direction)
-      when direction in [:asc, :desc] and is_integer(id) and is_integer(limit) and limit in 1..100 and
+  def results(actor, org, id, status, limit, after_id, direction),
+    do: results(actor, org, id, status, limit, after_id, direction, nil)
+
+  def results(actor, org, id, status, limit, after_id, direction, reason)
+      when reason in [nil, "consent", "destination", "channel", "provider"] and
+             direction in [:asc, :desc] and is_integer(id) and is_integer(limit) and
+             limit in 1..100 and
              is_integer(after_id) and
              after_id in 0..9_223_372_036_854_775_807 and
              status in [
@@ -143,6 +162,7 @@ defmodule Ritmica.Campaigns do
       people = Customers.scoped_customers(member)
       query = if status, do: where(query, [r], r.status == ^status), else: query
 
+      query = if reason, do: where(query, [r], r.skip_reason == ^reason), else: query
       query = exclude(query, :order_by)
 
       query =
@@ -177,7 +197,7 @@ defmodule Ritmica.Campaigns do
     end)
   end
 
-  def results(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
+  def results(_, _, _, _, _, _, _, _), do: {:error, :invalid_filters}
 
   defp with_recipients(actor, org, id, fun) do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->

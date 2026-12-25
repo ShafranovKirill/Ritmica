@@ -10,9 +10,10 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
              do: {:ok, nil},
              else: Campaigns.page(actor, org.id, params["page"])
            ),
-         {:ok, segments} <- CRM.segments(actor, org.id),
+         {:ok, segments} <- CRM.available_segments(actor, org.id),
+         {:ok, categories} <- CRM.categories(actor, org.id),
          {:ok, result} <- campaign_result(actor, org.id, params) do
-      {:ok, %{campaigns: campaigns, segments: segments, result: result}}
+      {:ok, %{categories: categories, campaigns: campaigns, segments: segments, result: result}}
     end
   end
 
@@ -49,7 +50,8 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
              state(params["status"]),
              Ritmica.ListPage.size(),
              id(params["after"]) || 0,
-             if(params["sort"] == "newest", do: :desc, else: :asc)
+             if(params["sort"] == "newest", do: :desc, else: :asc),
+             Enum.find(reasons(), &(&1 == params["reason"]))
            ) do
       {:ok, %{campaign: campaign, page: page, counts: counts}}
     else
@@ -58,6 +60,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
     end
   end
 
+  def reasons, do: ~w(consent destination channel provider)
   def states, do: [:pending, :sending, :accepted, :delivered, :failed, :skipped, :unknown]
 
   defp state(raw), do: Enum.find(states(), &(Atom.to_string(&1) == raw))

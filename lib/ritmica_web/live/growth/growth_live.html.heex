@@ -137,6 +137,8 @@
                   <.link :if={owner?} id={if segments?, do: "edit-segment", else: "edit-category"} patch={towards(@data, Map.put(detail,"new","1"))}
                     class="work-button work-outline">{if segments? && is_binary(selected.id), do: gettext("Использовать пример"), else: gettext("Изменить")}</.link>
                   <%= if segments? do %>
+                    <.link :if={owner? && is_integer(selected.id)} class="work-button work-outline" id="segment-campaign"
+                      patch={path(org.id, :campaigns, branch && branch.id, Map.merge(Map.take(detail, ~w(name sort after page_ref)), %{"new" => "1", "segment" => selected.id, "from_segment" => selected.id, "op" => @key}))}>{gettext("Создать кампанию")}</.link>
                     <SaladUI.Button.button :if={owner?} variant="outline" class="work-button work-outline" phx-click={if selected.enabled, do: "disable", else: "enable"}>
                       {cond do
                         is_binary(selected.id) -> gettext("Сохранить и включить")
@@ -367,7 +369,8 @@
                     <h2>{gettext("Маркетинговые каналы")}</h2>
                     <p class="work-hint">{gettext("Разрешения действуют во всей компании. В кампании участвуют только клиенты с действующим согласием на маркетинг и подходящим контактом.")}</p>
                   </div>
-                  <.link navigate={path(org.id, :campaigns, branch && branch.id)}
+                  <.link :if={@campaign_return} patch={CampaignComposer.return_path(@campaign_return)} class="work-button work-outline">{gettext("Вернуться к кампании")}</.link>
+                  <.link :if={!@campaign_return} navigate={path(org.id, :campaigns, branch && branch.id)}
                     class="work-button work-outline">
                     {gettext("К кампаниям")}
                   </.link>
@@ -434,7 +437,12 @@
             <p :if={@data.campaigns.rows == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
             <div id="growth-campaign-list" class="table-collection">
               <div :for={campaign <- @data.campaigns.rows} class="growth-row growth-heading">
-                <div><strong>{gettext("Кампания №")}{campaign.id}</strong><p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p></div>
+                <div><strong class="growth-message">{label(options(@data.segments), campaign.segment_id)}</strong>
+                  <p class="work-hint">{label(@channels, campaign.channel)} · {RitmicaWeb.Values.local(campaign.inserted_at, (branch && branch.time_zone) || "Etc/UTC")} · №{campaign.id}</p>
+                  <p :if={campaign.counts == %{}}>{gettext("Нет получателей")}</p>
+                  <ul :if={campaign.counts != %{}} class="notification-summary">
+                    <li :for={state <- CampaignRegistry.states()} :if={campaign.counts[state]}>{status(state)} · {campaign.counts[state]}</li>
+                  </ul></div>
                 <RitmicaWeb.DataTable.action patch={towards(@data, Map.put(Map.take(@params,~w(page)), "campaign", campaign.id))} icon="chart-no-axes-column-increasing" label={gettext("Результаты")} />
               </div>
             <RitmicaWeb.Pagination.bounded id="growth-campaign-list-pages" result={@data.campaigns} first={towards(@data)} />
@@ -444,8 +452,8 @@
           <section :if={section == :campaigns && @data.result} class="admin-stack" id="growth-campaign-result">
             <% %{campaign: campaign, counts: counts, page: page} = @data.result %>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
-              <h2>{gettext("Кампания №")}{campaign.id}</h2>
-              <p class="work-hint">{label(options(@data.segments), campaign.segment_id)} {label(@channels, campaign.channel)}</p>
+              <h2 class="growth-message">{label(options(@data.segments), campaign.segment_id)}</h2>
+              <p class="work-hint">{label(@channels, campaign.channel)} · {RitmicaWeb.Values.local(campaign.inserted_at, (branch && branch.time_zone) || "Etc/UTC")} · {gettext("Кампания №")}{campaign.id}</p>
               <p class="growth-message">{campaign.body}</p>
               <dl class="growth-metrics">
                 <div><dt>{gettext("Получателей в сегменте")}</dt><dd>{Enum.sum(Map.values(counts))}</dd></div>
@@ -466,8 +474,10 @@
                   options={[{gettext("Сначала ранние"), ""}, {gettext("Сначала новые"), "newest"}]} />
                 <RitmicaWeb.FilterBar.select id="campaign-result-status" name="status" label={gettext("Статус")} value={@params["status"]}
                   options={[{gettext("Все статусы"), ""} | Enum.map(CampaignRegistry.states(), &{status(&1), &1})]} />
+                <RitmicaWeb.FilterBar.select id="campaign-result-reason" name="reason" label={gettext("Причина пропуска")} value={@params["reason"]}
+                  options={[{gettext("Все причины"), ""} | Enum.map(CampaignRegistry.reasons(), &{skip_reason(&1), &1})]} />
               </RitmicaWeb.FilterBar.form>
-              <p :if={page.rows == []} class="work-empty">{gettext("Аудитория пуста.")}</p>
+              <p :if={page.rows == []} class="work-empty">{gettext("Нет получателей по выбранным условиям.")}</p>
               <div :if={page.rows != []} class="growth-table">
                 <RitmicaWeb.DataTable.table>
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина пропуска")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
@@ -483,7 +493,7 @@
                 </RitmicaWeb.DataTable.table>
               </div>
               <.live_component module={RitmicaWeb.Pagination} id="campaign-recipient-pages" trail={@data.trail} empty={page.rows == []}
-                first={towards(@data, Map.put(Map.take(@params, ~w(sort status page)), "campaign", campaign.id))}
+                first={towards(@data, Map.put(Map.take(@params, ~w(sort status reason page)), "campaign", campaign.id))}
                 current={Map.take(@params, ~w(after))} next={page.next && %{"after" => page.next}} />
             </SaladUI.Card.card>
           </section>
@@ -624,7 +634,7 @@
                 true -> "growth-open"
               end}
               fallback_trigger="growth-open" initial_focus="segment_name"
-              close_path={towards(@data, if(from_card?, do: Map.take(@params, ~w(segment name sort after page_ref)), else: %{}))}
+              close_path={if @campaign_return, do: CampaignComposer.return_path(@campaign_return), else: towards(@data, if(from_card?, do: Map.take(@params, ~w(segment name sort after page_ref)), else: %{}))}
               modal_class="segment-editor" size={:wide}>
               <.group_editor data={@data} draft={@draft} error={@error} errors={@segment_errors}
                 preview={@segment_preview} stages={@stages} />
@@ -688,8 +698,14 @@
               </form>
             </AdminFields.create_dialog>
           <% end %>
-          <RitmicaWeb.WorkplaceControls.dialog :if={(@params["new"] == "1" && org.role == :owner && section == :campaigns) ||
-            (section == :connections && @data.active && id(@params["disconnect"]) == @data.active.id)}
+          <RitmicaWeb.WorkplaceControls.editor_dialog :if={@params["new"] == "1" && org.role == :owner && section == :campaigns && !@data.result}
+            id="growth-sheet" class="notification-drawer" title={gettext("Новая кампания")} drawer={true}
+            close_event="close-campaign" phx-hook="GroupSheet" data-return-focus={if @params["from_segment"], do: "segment-campaign", else: "growth-open"} data-return-focus-fallback="growth-open" data-initial-focus="campaign-title">
+            <.live_component module={CampaignComposer} id={CampaignComposer.identity(@data, @key, @params)} actor={@actor} work_token={@work_token}
+              org={org.id} branch={branch && branch.id} key={@key} data={@data} segments={@data.segments}
+              initial={@campaign_return} params={@params} />
+          </RitmicaWeb.WorkplaceControls.editor_dialog>
+          <RitmicaWeb.WorkplaceControls.dialog :if={section == :connections && @data.active && id(@params["disconnect"]) == @data.active.id}
             id="growth-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="growth-sheet-title" data-return-focus={if section == :connections, do: "growth-disconnect-open", else: "growth-open"}>
@@ -703,17 +719,6 @@
             <div class="work-sheet-body admin-stack">
               <p :if={@error} class="work-alert" role="alert">{@error}</p>
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-              <.live_component
-                :if={section == :campaigns}
-                module={CampaignComposer}
-                id={"campaign-#{org.id}-#{branch && branch.id}-#{@key}"}
-                actor={@actor}
-                work_token={@work_token}
-                org={org.id}
-                branch={branch && branch.id}
-                key={@key}
-                segments={@data.segments}
-              />
               <div :if={section == :connections} class="admin-stack">
                 <p>{gettext("Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.")}</p>
                 <SaladUI.Button.button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} class="work-button work-primary">{gettext("Подтвердить отключение")}</SaladUI.Button.button>

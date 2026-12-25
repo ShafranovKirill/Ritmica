@@ -159,6 +159,138 @@ defmodule Ritmica.GrowthWorkplaceTest do
     def send(:sms, _), do: {:delivered, "workplace-test"}
   end
 
+  test "campaign creation returns from segment and channel without launching or leaking drafts" do
+    alias Ritmica.{Campaigns, CRM, Organizations}
+    alias RitmicaWeb.GrowthNavigation
+    s = studio("composer")
+    o = s.org.id
+    a = s.owner.id
+    b = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
+    conn = staff_conn(s.owner, "composer@example.test")
+    {:ok, view, _} = live(conn, GrowthNavigation.path(o, :campaigns, b))
+    view |> element("#growth-open") |> render_click()
+    assert_patch(view)
+    view |> element("#growth-sheet [phx-click=segment]") |> render_click()
+    assert_patch(view)
+
+    view
+    |> form("#growth-segment", %{"segment_name" => "Тест", "visit_state" => "never"})
+    |> render_submit()
+
+    assert {:ok, [segment]} = CRM.segments(a, o)
+    assert assert_patch(view) =~ "segment=#{segment.id}"
+    assert has_element?(view, "#growth-campaign", "Тест")
+    fields = %{"segment" => to_string(segment.id), "body" => "PrivateDraft", "channel" => "sms"}
+    assert render_submit(form(view, "#growth-campaign", fields)) =~ "Все получатели исключены"
+    refute has_element?(view, "#growth-launch")
+    view |> element("#growth-preview [phx-click=settings]") |> render_click()
+    refute assert_patch(view) =~ "PrivateDraft"
+    view |> element("#campaign-channel-sms [role=switch]") |> render_click()
+    view |> element("a", "Вернуться к кампании") |> render_click()
+    refute assert_patch(view) =~ "PrivateDraft"
+    assert has_element?(view, "#growth-campaign textarea", "PrivateDraft")
+    refute has_element?(view, "#growth-preview")
+    view |> form("#growth-campaign", fields) |> render_submit()
+    view |> element("#growth-preview [phx-click=segment]") |> render_click()
+    assert_patch(view)
+    assert has_element?(view, "#growth-segment")
+
+    view
+    |> form("#growth-segment", %{"segment_name" => "Тест", "name" => "NobodyHere"})
+    |> render_submit()
+
+    assert_patch(view)
+    assert render_submit(form(view, "#growth-campaign", fields)) =~ "В сегменте нет клиентов"
+    refute has_element?(view, "#growth-launch")
+    render_click(view, "close-campaign")
+    view |> element("[phx-click=discard]") |> render_click()
+    assert_patch(view)
+    refute has_element?(view, "#growth-sheet")
+    assert {:ok, []} = Campaigns.list(a, o)
+
+    {:ok, card, _} =
+      live(conn, GrowthNavigation.path(o, :segments, b, %{"segment" => segment.id}))
+
+    card |> element("a", "Создать кампанию") |> render_click()
+    assert has_element?(card, "#growth-campaign", "Тест")
+    refute render(card) =~ "PrivateDraft"
+    url = assert_patch(card)
+    card |> form("#growth-campaign", fields) |> render_change()
+    other = add_branch(s)
+    render_patch(card, String.replace(url, "branch=#{b}", "branch=#{other.id}"))
+    refute render(card) =~ "PrivateDraft"
+    admin = account("Restricted")
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+    {:ok, _, denied} = live(staff_conn(admin, "restricted@example.test"), url)
+    assert denied =~ "Раздел недоступен"
+    refute denied =~ "growth-campaign"
+    assert {:error, :forbidden} = Campaigns.preview(admin.id, o, segment.id, :sms, "Test")
+  end
+
+  test "campaign preview accepts 1000, rejects 1001 and always rechecks after editing" do
+    alias Ritmica.{Campaigns, CRM, Customers, Notifications, Organizations}
+    s = studio("campaign-limit")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    previous = Application.get_env(:ritmica, :notification_adapter)
+    Application.put_env(:ritmica, :notification_adapter, GrowthDeliveryAdapter)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :notification_adapter, previous),
+        else: Application.delete_env(:ritmica, :notification_adapter)
+    end)
+
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
+    {:ok, _} = Notifications.configure(a, o, :campaign, :sms, true)
+
+    {:ok, _} =
+      Customers.record_consent(a, o, s.customer.id, %{
+        purpose: "marketing",
+        policy_version: "1",
+        granted: true
+      })
+
+    {:ok, seg} = CRM.save_segment(a, o, "Все", %{"visit_state" => "never"})
+    now = DateTime.utc_now()
+
+    rows =
+      for i <- 2..1000,
+          do: %{
+            organization_id: o,
+            branch_id: b,
+            name: "Member #{i}",
+            inserted_at: now,
+            updated_at: now
+          }
+
+    {999, _} = Repo.insert_all(Customers.Customer, rows)
+    conn = staff_conn(s.owner, "limit@example.test")
+
+    {:ok, view, _} =
+      live(conn, RitmicaWeb.GrowthNavigation.path(o, :campaigns, b, %{"new" => "1"}))
+
+    fields = %{
+      "segment" => to_string(seg.id),
+      "channel" => "sms",
+      "body" => String.duplicate("Я", 500)
+    }
+
+    view |> form("#growth-campaign", fields) |> render_submit()
+    assert has_element?(view, "#growth-preview", "1000")
+    assert has_element?(view, "#growth-launch", "Запустить для 1")
+    view |> element("[phx-click=edit-campaign]") |> render_click()
+    view |> form("#growth-campaign", %{fields | "body" => "Изменено"}) |> render_change()
+    refute has_element?(view, "#growth-launch")
+    {:ok, _} = Customers.create(a, o, b, %{name: "Overflow"})
+    view |> form("#growth-campaign", fields) |> render_submit()
+    assert has_element?(view, "#growth-preview", "больше 1000")
+    refute has_element?(view, "#growth-launch")
+    assert {:ok, []} = Campaigns.list(a, o)
+  end
+
   test "category membership is shared with the client card, preserves stage and checks stale transfers" do
     alias Ritmica.{CRM, Customers, Organizations}
     s = studio("membership")
@@ -677,6 +809,29 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     render_click(element(campaigns, "#growth-launch"))
     assert {:ok, [campaign]} = Campaigns.list(actor, org)
+    assert {:ok, preview} = Campaigns.preview(actor, org, segment.id, :sms, "Fixture")
+
+    assert {:ok, repeated} =
+             Campaigns.start(
+               actor,
+               org,
+               campaign.request_key,
+               segment.id,
+               :sms,
+               "Fixture",
+               preview.fingerprint
+             )
+
+    assert repeated == campaign.id
+    assert {:ok, [^campaign]} = Campaigns.list(actor, org)
+    assert has_element?(campaigns, "#campaign-result-reason")
+
+    render_change(element(campaigns, "#campaign-result-filters"), %{
+      "campaign" => to_string(campaign.id),
+      "reason" => "consent"
+    })
+
+    assert has_element?(campaigns, "#growth-campaign-result", "Excluded")
     assert render(campaigns) =~ "Нет согласия на маркетинг"
 
     assert {:ok,
@@ -684,6 +839,15 @@ defmodule Ritmica.GrowthWorkplaceTest do
               rows: [%{id: queued, status: :pending}, %{status: :skipped, skip_reason: "consent"}]
             }} =
              Campaigns.results(actor, org, campaign.id, nil, 10, 0)
+
+    assert {:ok, %{rows: [%{skip_reason: "consent"}]}} =
+             Campaigns.results(actor, org, campaign.id, nil, 10, 0, :asc, "consent")
+
+    assert {:ok, %{rows: []}} =
+             Campaigns.results(actor, org, campaign.id, nil, 10, 0, :asc, "destination")
+
+    assert {:ok, %{rows: [%{counts: %{pending: 1, skipped: 1}}]}} =
+             Campaigns.page(actor, org, nil)
 
     assert [_] = all_enqueued(worker: Campaigns.Worker)
 

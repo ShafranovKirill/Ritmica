@@ -275,6 +275,25 @@ try {
   await page.keyboard.press("Escape");
   await page.locator("#customer-card").waitFor({ state: "detached" });
   await customer.waitFor();
+  await page.locator("#segment-campaign").press("Enter");
+  const composer = page.locator("#growth-sheet:modal");
+  await composer.locator("#campaign-title:focus").waitFor();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.closest("dialog")?.id), "growth-sheet");
+  const channel = composer.getByRole("combobox").last();
+  await channel.press("Enter");
+  await channel.press("ArrowDown");
+  await channel.press("Escape");
+  await channel.waitFor();
+  await composer.locator("textarea").fill("Synthetic draft");
+  await composer.getByRole("button", {name: "Проверить аудиторию"}).press("Enter");
+  await composer.locator("#growth-preview").waitFor();
+  assert.equal(await composer.locator("#growth-launch").count(), 0);
+  await page.keyboard.press("Escape");
+  await composer.locator("#campaign-leave:focus").waitFor();
+  await composer.getByRole("button", {name: "Отбросить", exact: true}).press("Enter");
+  await page.locator("#segment-campaign:focus").waitFor();
   await page.keyboard.press("Escape");
   await page.locator("#crm-card").waitFor({ state: "detached" });
   for (const width of [1440, 840, 390]) {

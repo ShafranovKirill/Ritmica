@@ -14,41 +14,126 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
   def channel("push"), do: :push
   def channel(_), do: nil
 
+  alias RitmicaWeb.GrowthLive.{SectionData, SegmentForm}
+  alias RitmicaWeb.GrowthNavigation
+
+  def identity(data, key, params),
+    do: "campaign-#{data.org.id}-#{data.branch && data.branch.id}-#{key}-#{id(params["segment"])}"
+
+  def return_path(saved, segment \\ nil) do
+    query = Map.merge(saved.query, %{"op" => saved.key, "new" => "1"})
+    query = if segment, do: Map.put(query, "segment", segment), else: query
+    GrowthNavigation.path(saved.org, :campaigns, saved.branch, query)
+  end
+
   @impl true
-  def mount(socket),
-    do: {:ok, assign(socket, preview: nil, draft: %{}, error: nil, channels: @channels)}
+  def update(%{close: true}, socket) do
+    if socket.assigns.dirty do
+      {:ok, assign(socket, leaving: !socket.assigns.leaving)}
+    else
+      {:ok, close(socket)}
+    end
+  end
+
+  def update(attrs, socket) do
+    draft = if attrs.initial, do: attrs.initial.draft, else: %{}
+
+    draft =
+      if attrs.params["segment"],
+        do: Map.put(draft, "segment", attrs.params["segment"]),
+        else: draft
+
+    {:ok,
+     socket
+     |> assign(attrs)
+     |> assign_new(:draft, fn -> draft end)
+     |> assign_new(:dirty, fn -> attrs.initial != nil end)
+     |> assign_new(:leaving, fn -> false end)
+     |> assign_new(:templates, fn -> false end)
+     |> assign_new(:preview, fn -> nil end)
+     |> assign_new(:error, fn -> nil end)
+     |> assign(channels: @channels)}
+  end
+
+  defp close(%{assigns: a} = socket) do
+    to =
+      if source = id(a.params["from_segment"]) do
+        query = Map.put(Map.take(a.params, ~w(name sort after page_ref)), "segment", source)
+        GrowthNavigation.path(a.org, :segments, a.branch, query)
+      else
+        GrowthNavigation.path(a.org, :campaigns, a.branch, Map.take(a.params, ~w(page)))
+      end
+
+    push_patch(socket, to: to, replace: true)
+  end
+
+  defp eligible(p), do: Map.get(p.counts, nil, 0)
+  defp launchable?(p), do: p.enabled && length(p.rows) <= 1000 && eligible(p) > 0
 
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="admin-stack">
-      <p :if={@error} class="work-alert" role="alert">{@error}</p>
-      <p :if={@segments == []} class="work-empty">{gettext("Сначала сохраните сегмент.")}</p>
-      <form :if={@segments != [] && !@preview} id="growth-campaign" phx-submit="preview" phx-target={@myself} class="admin-stack">
+    <div class="notification-drawer-layout">
+      <header class="notification-drawer-heading">
+        <h2 tabindex="-1" id="campaign-title">{gettext("Новая кампания")}</h2>
+      </header>
+      <div class="notification-drawer-content">
+      <%= if @leaving do %>
+        <h3 id="campaign-leave" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{gettext("Отбросить изменения?")}</h3>
+        <p>{gettext("Текст и выбранные условия не сохранятся. Кампания не запустится.")}</p>
+        <div class="admin-actions">
+          <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="continue" phx-target={@myself}>{gettext("Продолжить")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="discard" phx-target={@myself}>{gettext("Отбросить")}</SaladUI.Button.button>
+        </div>
+      <% else %>
+      <p :if={@error} id="campaign-error" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()} class="work-alert" role="alert">{@error}</p>
+      <%= if @segments == [] do %>
+        <h3>{gettext("Кому отправить сообщение?")}</h3>
+        <p class="work-hint">{gettext("Сохраните условия отбора клиентов. Сегмент появится здесь автоматически.")}</p>
+        <div class="admin-actions">
+          <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="templates" phx-target={@myself}>{gettext("Выбрать шаблон")}</SaladUI.Button.button>
+          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="segment" phx-target={@myself}>{gettext("Создать сегмент")}</SaladUI.Button.button>
+        </div>
+        <div :if={@templates} class="admin-stack">
+          <SaladUI.Button.button :for={item <- SectionData.templates(@data.org)} type="button" class="work-button work-outline"
+            phx-click="segment" phx-value-id={item.id} phx-target={@myself}>{item.name}</SaladUI.Button.button>
+        </div>
+      <% end %>
+      <form :if={@segments != [] && !@preview} id="growth-campaign" phx-change="draft" phx-submit="preview" phx-target={@myself} class="admin-stack">
         <.field name="segment" label={gettext("Сегмент")} type="select" value={@draft["segment"]} options={[{gettext("Выберите сегмент"), ""} | options(@segments)]} required />
+        <%= if selected = Enum.find(@segments, &(to_string(&1.id) == @draft["segment"])) do %>
+          <ul class="work-hint"><li :for={condition <- SegmentForm.summary(SegmentForm.segment_fields(selected.criteria), @data, GrowthNavigation.stages())}>{condition}</li></ul>
+        <% end %>
         <.field name="channel" label={gettext("Канал")} type="select" value={@draft["channel"] || "sms"} options={@channels} required />
         <.field name="body" label={gettext("Сообщение")} type="textarea" value={@draft["body"]} maxlength="500" required />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Проверить аудиторию")}</SaladUI.Button.button>
+        <p class="work-hint">{String.length(@draft["body"] || "")} / 500</p>
       </form>
       <SaladUI.Card.card :if={@preview} class="work-card admin-card admin-stack" id="growth-preview">
         <h3>{gettext("Предпросмотр рассылки")}</h3>
         <p class="work-hint">{label(options(@segments), @preview.segment)} {label(@channels, @preview.channel)}</p>
         <p class="growth-message">{@preview.body}</p>
         <dl class="growth-metrics">
+          <div><dt>{gettext("Проверено")}</dt><dd>{length(@preview.rows)}</dd></div>
           <div><dt>{gettext("К отправке")}</dt><dd>{Map.get(@preview.counts, nil, 0)}</dd></div>
           <div><dt>{gettext("Нет согласия на маркетинг")}</dt><dd>{Map.get(@preview.counts, "consent", 0)}</dd></div>
           <div><dt>{gettext("Нет доступного адресата")}</dt><dd>{Map.get(@preview.counts, "destination", 0)}</dd></div>
         </dl>
         <p :if={!@preview.enabled} class="work-alert" role="status">{message(@preview.channel_error)}</p>
         <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</p>
-        <div class="admin-actions">
-          <SaladUI.Button.button :if={@preview.enabled && length(@preview.rows) <= 1000} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
+        <p :if={eligible(@preview) == 0} role="status">{if @preview.rows == [], do: gettext("В сегменте нет клиентов."), else: gettext("Все получатели исключены.")}</p>
+        <SaladUI.Button.button :if={!@preview.enabled} type="button" class="work-button work-outline" phx-click="settings" phx-target={@myself}>{gettext("Настроить канал")}</SaladUI.Button.button>
+        <SaladUI.Button.button :if={eligible(@preview) == 0 || length(@preview.rows) > 1000} type="button" class="work-button work-outline" phx-click="segment" phx-value-id={@preview.segment} phx-target={@myself}>{gettext("Изменить условия")}</SaladUI.Button.button>
+      </SaladUI.Card.card>
+      <% end %>
+      </div>
+      <footer :if={!@leaving && @segments != []} class="notification-drawer-actions admin-actions">
+          <SaladUI.Button.button :if={!@preview} type="submit" form="growth-campaign" class="work-button work-primary">{gettext("Проверить аудиторию")}</SaladUI.Button.button>
+          <SaladUI.Button.button :if={@preview && launchable?(@preview)} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
             class="work-button work-primary" phx-disable-with={gettext("Запускаем…")}>
             {gettext("Запустить для")} {Map.get(@preview.counts, nil, 0)}
           </SaladUI.Button.button>
-          <SaladUI.Button.button type="button" phx-click="edit-campaign" phx-target={@myself} class="work-button work-outline">{gettext("Изменить")}</SaladUI.Button.button>
-        </div>
-      </SaladUI.Card.card>
+          <SaladUI.Button.button type="button" :if={@preview} phx-click="edit-campaign" phx-target={@myself} class="work-button work-outline">{gettext("Изменить")}</SaladUI.Button.button>
+      </footer>
     </div>
     """
   end
@@ -64,8 +149,47 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
     end
   end
 
+  defp edit("continue", _, socket), do: assign(socket, leaving: false)
+  defp edit("discard", _, socket), do: close(socket)
+  defp edit("templates", _, socket), do: assign(socket, templates: !socket.assigns.templates)
+
+  defp edit("draft", values, socket),
+    do:
+      assign(socket,
+        draft: Map.take(values, ~w(segment channel body)),
+        preview: nil,
+        dirty: true,
+        error: nil
+      )
+
+  defp edit(action, values, %{assigns: a} = socket) when action in ["settings", "segment"] do
+    saved = %{
+      org: a.org,
+      branch: a.branch,
+      key: a.key,
+      draft: a.draft,
+      query: Map.take(a.params, ~w(page from_segment name sort after page_ref))
+    }
+
+    to =
+      if action == "settings" do
+        RitmicaWeb.StudioPaths.path(a.org, "campaigns", a.branch, %{"op" => a.key})
+      else
+        query =
+          if values["id"],
+            do: %{"new" => "edit", "segment" => values["id"]},
+            else: %{"new" => "1"}
+
+        GrowthNavigation.path(a.org, :segments, a.branch, Map.put(query, "op", a.key))
+      end
+
+    send(self(), {:campaign_detour, saved, to})
+    assign(socket, preview: nil)
+  end
+
   defp edit("preview", values, socket) do
-    socket = assign(socket, draft: values, preview: nil)
+    socket =
+      assign(socket, draft: Map.take(values, ~w(segment channel body)), dirty: true, preview: nil)
 
     with segment when is_integer(segment) <- id(values["segment"]),
          channel when channel in [:sms, :push] <- channel(values["channel"]),
@@ -88,8 +212,14 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
   defp edit(
          "launch",
          _,
-         %{assigns: %{preview: %{enabled: true} = preview}} = socket
-       ) do
+         %{
+           assigns: %{
+             preview: %{enabled: true, counts: %{nil => n}, rows: rows} = preview,
+             leaving: false
+           }
+         } = socket
+       )
+       when n > 0 and length(rows) <= 1000 do
     case Campaigns.start(
            socket.assigns.actor,
            socket.assigns.org,
@@ -106,9 +236,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
               socket.assigns.org,
               :campaigns,
               socket.assigns.branch,
-              %{
-                "campaign" => campaign
-              }
+              Map.put(Map.take(socket.assigns.params, ~w(page)), "campaign", campaign)
             )
         )
 

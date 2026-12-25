@@ -41,6 +41,7 @@ defmodule RitmicaWeb.GrowthLive do
        segment_preview: nil,
        segment_errors: %{},
        key: nil,
+       campaign_return: nil,
        stages: stages(),
        goals: goals(),
        channels: CampaignComposer.channels(),
@@ -81,10 +82,29 @@ defmodule RitmicaWeb.GrowthLive do
       )
       |> clear_flash(:info)
 
-    {:noreply, if(same_source, do: load_card(socket), else: refresh(socket))}
+    socket = if same_source, do: load_card(socket), else: refresh(socket)
+    saved = socket.assigns.campaign_return
+    data = socket.assigns.data
+
+    keep =
+      saved && data && data.org.role == :owner && data.org.id == saved.org &&
+        (data.branch && data.branch.id) == saved.branch && key == saved.key &&
+        (data.section in [:segments, :campaign_channels] ||
+           (data.section == :campaigns && params["new"] == "1"))
+
+    {:noreply, if(keep, do: socket, else: assign(socket, campaign_return: nil))}
   end
 
   @impl true
+  def handle_info({:campaign_detour, saved, to}, socket) do
+    if socket.assigns.key == saved.key && socket.assigns.data &&
+         socket.assigns.data.section == :campaigns do
+      {:noreply, socket |> assign(campaign_return: saved) |> push_patch(to: to)}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:empty_registry, %{"before" => before}, to}, socket) do
     if socket.assigns.card_params["before"] == to_string(before),
       do: {:noreply, push_patch(socket, to: to, replace: true)},
@@ -174,6 +194,19 @@ defmodule RitmicaWeb.GrowthLive do
     else
       {:noreply, socket}
     end
+  end
+
+  def handle_event(
+        "close-campaign",
+        _,
+        %{assigns: %{data: %{section: :campaigns}, key: key}} = socket
+      ) do
+    send_update(CampaignComposer,
+      id: CampaignComposer.identity(socket.assigns.data, key, socket.assigns.params),
+      close: true
+    )
+
+    {:noreply, socket}
   end
 
   def handle_event(event, params, socket) do
@@ -307,7 +340,7 @@ defmodule RitmicaWeb.GrowthLive do
         key when key in [:loyalty, :bonuses] -> ~w(name sort)
         :sources -> ~w(connection from to)
         :conversions -> ~w(connection from to sort)
-        :campaigns -> ~w(campaign sort status page)
+        :campaigns -> ~w(campaign sort status reason page)
         _ -> []
       end
 
@@ -506,7 +539,11 @@ defmodule RitmicaWeb.GrowthLive do
           do: push_event(socket, "editor:saved", %{id: "growth-segment"}),
           else: socket
 
-      patch(socket, data, %{"segment" => segment.id})
+      if saved = socket.assigns.campaign_return do
+        push_patch(socket, to: CampaignComposer.return_path(saved, segment.id))
+      else
+        patch(socket, data, %{"segment" => segment.id})
+      end
     else
       {:error, %Ecto.Changeset{errors: errors}} ->
         {field, message} =
