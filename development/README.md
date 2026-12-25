@@ -8,6 +8,7 @@
 
 | Тема | Карточки и результаты | Основание |
 | --- | --- | --- |
+| Обновление кабинета Ritmica | [12 этапов UX и UI](../docs/specs/cabinet-ux-spec.md#stages) · [Снимки и отчёт](reports/cabinet-ux/README.md) | [ТЗ](../docs/specs/cabinet-ux-spec.md) · [Сравнение с DIKIDI и VivaCRM](research-notes/cabinet-ux-dikidi-vivacrm.md) |
 | Масштабирование Ritmica | [15 этапов и 42 задачи](schedule-reads/README.md) · [Аудит](reports/read-models/README.md) · [KYOP и Афина](research-notes/kyop-athena.md) | [Общее ТЗ на масштабирование и сопровождение](../docs/specs/schedule-reads-spec.md) |
 | Архитектура и единый интерфейс | [9 этапов и 39 задач](architecture/README.md) | [ТЗ](../docs/specs/architecture-spec.md) |
 | Модульность по Афине | [12 отчётов и вход в очередь](modularity/README.md) | [Карта модулей](../docs/modules/README.md) |

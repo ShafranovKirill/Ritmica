@@ -1,3 +1,7 @@
+## Обновление кабинета Ritmica · 25.12.2026
+
+Ветка `docs/cabinet-ux-proposals`. После [сравнения DIKIDI и VivaCRM](research-notes/cabinet-ux-dikidi-vivacrm.md) Кирилл согласовал границы переработки и повторное использование существующего бокового окна. Подготовлены [ТЗ из 12 этапов](../docs/specs/cabinet-ux-spec.md#stages) и [исходные кадры Ritmica](reports/cabinet-ux/README.md). Приложение не изменено. Дальше — [этап 1](../docs/specs/cabinet-ux-spec.md#s01), макеты двух вариантов навигации в Pen. Сохранить журнал, графики, формы визитов, главный сайдбар и публичную страницу. При реализации каждого этапа добавить в отчёт сопоставимые снимки до и после.
+
 ## Галерея локации в шапке · 25.12.2026
 
 Ветка `feat/booking-location-gallery`. Для [индивидуальной записи Master и Pro](../docs/specs/location-online-booking-spec.md#page) первая фотография из «Описание и фото» открывает [слайдер](../priv/static/public-booking/store-gallery.js). «Логотип локации» у Pro и «Основное фото» у Master сохраняются в квадрате 480 × 480 px. Логотип можно вписать целиком. В демо Sorella Space · Центр используется [двухстрочный логотип](../scripts/demo_assets/sorella-logo.webp). Фотографии маршрута и примеры работ остаются отдельно.
