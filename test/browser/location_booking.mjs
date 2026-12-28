@@ -307,6 +307,9 @@ try {
   await page.keyboard.press("Escape");
   await dialog.waitFor({state:"hidden"});
   assert.match(await select.locator(".select-value").getAttribute("data-content"), /Курсы/);
+  await page.locator("header .settings-back").press("Enter");
+  await dialog.locator("[data-stay]").click();
+  await page.locator("header .settings-back:focus").waitFor();
   await rules.focus();
   await page.keyboard.press("Enter");
   await dialog.locator("[data-stay]").click();

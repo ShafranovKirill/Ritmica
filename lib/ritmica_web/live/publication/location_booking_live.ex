@@ -473,6 +473,9 @@ defmodule RitmicaWeb.LocationBookingLive do
         <div class="work-workspace">
           <% section_nav = @org && (@live_action != :staff && @org.role == :owner) && BranchSettingsNavigation.active(@org, @branch && @branch.id, :booking_settings) %>
           <AdminFields.page_header heading_id="publication-title" title={if section_nav, do: section_nav.title, else: gettext("Онлайн-запись")}>
+            <:compact_actions :if={section_nav}>
+              <BranchSettingsNavigation.back section={section_nav} />
+            </:compact_actions>
             <:action :if={@org && RitmicaWeb.SetupNavigation.active?(@org, @params)}>
               <.link id="setup-return" navigate={RitmicaWeb.SetupNavigation.path(@org.id, @branch && @branch.id)}
                 class="work-inline-link work-back-link">{gettext("Вернуться к началу работы")}</.link>

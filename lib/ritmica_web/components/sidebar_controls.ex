@@ -13,6 +13,8 @@ defmodule RitmicaWeb.SidebarControls do
   def brand_source(:mark), do: @brand_source
   def brand_source(:wordmark), do: @wordmark_source
 
+  slot(:inner_block)
+
   def rail_toggle(assigns) do
     ~H"""
     <ritmica-rail-toggle>
@@ -21,6 +23,7 @@ defmodule RitmicaWeb.SidebarControls do
         aria-label={gettext("Свернуть или развернуть меню")} data-tooltip={gettext("Боковое меню")}>
         <.icon name="panel-left" />
       </SaladUI.Button.button>
+      {render_slot(@inner_block)}
     </ritmica-rail-toggle>
     """
   end

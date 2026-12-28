@@ -26,6 +26,9 @@
     <div class="work-workspace">
       <% section_nav = @data && (settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, settings) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
+        <:compact_actions :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
+        </:compact_actions>
         <:action :if={(@data[:catalog] || (@data[:local_kind] && Ritmica.Permissions.available?(@data.org, :edit_branch))) && @data.branches != []}>
           <.link id="finance-open-type" patch={towards(@data, @params, %{"new" => @data[:catalog] || @data[:local_kind], "op" => @key})} class="work-button work-primary">{gettext("Создать вид")}</.link>
         </:action>

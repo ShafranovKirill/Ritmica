@@ -16,6 +16,7 @@ defmodule RitmicaWeb.AdminFields do
   attr(:title, :string, required: true)
   attr(:sidebar, :boolean, default: true)
   attr(:heading_id, :string, default: nil)
+  slot(:compact_actions)
   slot(:action)
   slot(:title_content)
   slot(:navigation)
@@ -24,7 +25,11 @@ defmodule RitmicaWeb.AdminFields do
     ~H"""
     <header class="admin-heading admin-page-heading">
       <div class="work-page-title">
-        <RitmicaWeb.SidebarControls.rail_toggle :if={@sidebar} />
+        <RitmicaWeb.SidebarControls.rail_toggle :if={@sidebar}>
+          <span :if={@compact_actions != []} class="header-compact-actions">
+            {render_slot(@compact_actions)}
+          </span>
+        </RitmicaWeb.SidebarControls.rail_toggle>
         <h1 id={@heading_id} class={@title_content != [] && "work-sr-only"}>{@title}</h1>
         {render_slot(@title_content)}
         <span id="branch-panel-header"></span>

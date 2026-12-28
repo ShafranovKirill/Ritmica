@@ -333,7 +333,15 @@ try {
     const current = page.locator("header #branch-settings-tabs a[aria-current=page]");
     await current.waitFor();
     assert.equal((await current.textContent()).trim(), active);
-    assert.equal(await page.locator("header .work-back-link").count(), 0);
+    const back = page.locator("header ritmica-rail-toggle").getByRole("link", {name:"Все настройки", exact:true});
+    await back.waitFor();
+    assert.equal((await back.innerText()).trim(), "");
+    assert.equal(await back.getAttribute("title"), "Все настройки");
+    const appearance = link => link.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.width, style.height, style.border, style.borderRadius, style.backgroundColor];
+    });
+    assert.deepEqual(await appearance(back), await appearance(page.locator("header [data-journal-rail]")));
     assert.equal(new URL(page.url()).searchParams.get("branch"), new URL(url, page.url()).searchParams.get("branch"));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
@@ -347,6 +355,11 @@ try {
     await page.keyboard.press("Escape");
     await notification.waitFor({state:"detached"});
     await page.locator("#notify-edit-reminder:focus").waitFor();
+    const branch = new URL(page.url()).searchParams.get("branch");
+    await page.locator("header .settings-back").press("Enter");
+    await page.locator(".phx-connected #setting-notification_rules").waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("branch"), branch);
+    assert.equal(await page.locator("header .settings-back").count(), 0);
     await openSettings(process.env.CAMPAIGNS, width, "[phx-click=channel]", "Настройки уведомлений", "Маркетинговые рассылки");
     await openSettings(process.env.CHECKOUT, width, "[id^=finance-row-]", "Настройки финансов", "Предоплата услуг");
     const configure = page.locator("[id^=finance-row-]").first();

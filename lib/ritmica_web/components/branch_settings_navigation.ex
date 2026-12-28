@@ -22,6 +22,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
       if List.keymember?(links, current, 0) do
         %{
           title: title,
+          overview_path: StudioNavigation.path(org.id, :settings_index, bid),
           current: current,
           links: links
         }
@@ -127,6 +128,17 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
        StudioNavigation.path(org.id, "languages", bid, %{"via" => "settings"}),
        StudioNavigation.allowed_section?(org, "languages", :settings)}
     ]
+  end
+
+  attr(:section, :map, required: true)
+
+  def back(assigns) do
+    ~H"""
+    <.link navigate={@section.overview_path} class="work-button work-outline settings-back"
+      aria-label={gettext("Все настройки")} title={gettext("Все настройки")}>
+      <RitmicaWeb.SidebarControls.icon name="arrow-left" />
+    </.link>
+    """
   end
 
   attr(:to, :string, required: true)

@@ -44,6 +44,9 @@
           _ -> title(@data.section)
         end}
       >
+        <:compact_actions :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
+        </:compact_actions>
         <:action :if={RitmicaWeb.SetupNavigation.active?(@data.org, @params)}>
           <.link id="setup-return" navigate={RitmicaWeb.SetupNavigation.path(@data.org.id, (@data.branch && @data.branch.id) || branch_id)}
             class="work-inline-link work-back-link">{gettext("Вернуться к началу работы")}</.link>

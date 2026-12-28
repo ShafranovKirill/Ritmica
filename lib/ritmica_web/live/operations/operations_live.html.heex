@@ -12,6 +12,9 @@
           true -> @data.title
         end}
       >
+        <:compact_actions :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
+        </:compact_actions>
         <:action :if={@data.section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(@data.org)}>
           <.link id="add-client-trigger" aria-haspopup="dialog" patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
             {gettext("Добавить клиента")}

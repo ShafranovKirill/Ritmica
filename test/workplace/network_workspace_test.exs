@@ -488,7 +488,7 @@ defmodule Ritmica.NetworkWorkspaceTest do
            )
 
     refute has_element?(settings, sidebar, "Расчёт зарплат")
-    refute has_element?(settings, "#branch-settings-tabs")
+    refute has_element?(settings, "#branch-settings-tabs, .settings-back")
     refute has_element?(settings, "#booking-languages")
     languages = StudioNavigation.path(org, "languages", branch, %{"via" => "settings"})
     assert has_element?(settings, ~s(.studio-settings-card a[href="#{languages}"]), "Языки")
@@ -701,6 +701,17 @@ defmodule Ritmica.NetworkWorkspaceTest do
            )
 
     refute has_element?(notifications, "main #branch-settings-tabs")
+
+    overview = StudioNavigation.path(org, :settings_index, second.id)
+
+    back =
+      ~s(header .work-page-title a.settings-back[aria-label="Все настройки"][href="#{overview}"])
+
+    {:ok, returned, _} =
+      notifications |> element(back) |> render_click() |> follow_redirect(conn)
+
+    assert has_element?(returned, "#booking-settings-page[href*='branch=#{second.id}']")
+    refute has_element?(returned, ".settings-back")
 
     first = studio.branch.id
     {:ok, settings, _} = live(conn, StudioNavigation.path(org, :settings_index, first))

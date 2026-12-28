@@ -245,21 +245,27 @@
 #branch-panel-star.branch-header-star[aria-pressed=true]:hover { color:var(--muted); }
 #branch-panel-star.branch-header-star:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 .journal-topline .favorite-star-icon, .branch-header-star .favorite-star-icon { width:18px; height:18px; }
+.work-page-title:has(.header-compact-actions) { flex-wrap: wrap; }
+.work-page-title:has(.header-compact-actions) h1 { flex: 1 1 10rem; }
 .work-page-title { display:flex; align-items:center; gap:.5rem; min-width:0; }
 .work-workspace > .admin-page-heading .work-page-title h1 { margin:0; font-size:clamp(19px, 2vw, 22px); line-height:1.3; font-weight:620; letter-spacing:-.015em; overflow-wrap:anywhere; }
 ritmica-rail-toggle { display:inline-flex; align-items:center; flex:none; gap:.5rem; }
 ritmica-rail-toggle::after { content:""; width:1px; height:24px; background:var(--border); }
-.work-shell .work-menu-toggle {
+.work-shell :is(.work-menu-toggle, .header-compact-actions > *) {
   align-items:center; justify-content:center; flex:none; width:40px; height:40px; padding:0;
   border:1px solid var(--border); border-radius:var(--control-radius-compact); box-shadow:none; background:var(--surface); color:var(--ink); cursor:pointer;
 }
-.work-shell .work-menu-toggle:hover { background:var(--hover); color:var(--primary-hover); }
-.work-shell .work-menu-toggle:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
-.work-shell .work-menu-toggle svg { width:22px; height:22px; }
+.work-shell :is(.work-menu-toggle, .header-compact-actions > *):hover { background:var(--hover); color:var(--primary-hover); }
+.work-shell :is(.work-menu-toggle, .header-compact-actions > *):focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+.work-shell :is(.work-menu-toggle, .header-compact-actions > *) svg { width:22px; height:22px; }
 @media (max-width:760px) {
   .work-shell .work-menu-toggle { width:44px; height:44px; }
 }
-.work-shell ritmica-rail-toggle .work-menu-toggle { width:var(--header-action-height); height:var(--header-action-height); }
+.work-shell ritmica-rail-toggle :is(.work-menu-toggle, .header-compact-actions > *) {
+  width:var(--header-action-height); height:var(--header-action-height); padding:0;
+}
+ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
+.header-compact-actions { display:inline-flex; align-items:center; gap:.5rem; }
 .admin-page-heading .admin-actions { justify-content:flex-end; margin-inline-start:auto; }
 .admin-page-heading .work-back-link {
   display: inline-flex;

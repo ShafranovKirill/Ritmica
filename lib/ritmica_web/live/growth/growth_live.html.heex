@@ -14,6 +14,9 @@
       <% section_nav = @data && (@data.section in [:connections, :campaign_channels]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
       <% clients_return = @data && RitmicaWeb.OperationsNavigation.crm_return(@data.org, @data.branch, @data[:client_list_origin]) %>
       <AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
+        <:compact_actions :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
+        </:compact_actions>
         <:action :if={clients_return}>
           <AdminFields.back_link navigate={clients_return} label={gettext("К клиентской базе")} />
         </:action>

@@ -10,6 +10,9 @@
     <div class="work-workspace">
       <% section_nav = @data && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, :stores) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: gettext("Касса и платежи")}>
+        <:compact_actions :if={section_nav}>
+          <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
+        </:compact_actions>
         <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
