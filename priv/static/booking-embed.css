@@ -4,24 +4,24 @@
 html.ritmica-booking-open { overflow: hidden; }
 
 [data-ritmica-booking] > button {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--booking-control-height);
+  min-width: var(--booking-control-height);
   box-sizing: border-box;
   max-width: min(100%, calc(100vw - 2rem));
   white-space: normal;
   overflow-wrap: anywhere;
   font: inherit;
   cursor: pointer;
-  padding: .6rem 1.1rem;
+  padding: var(--booking-control-padding);
   color: var(--ritmica-ink);
   background: var(--ritmica-button);
-  border: 1px solid currentColor;
-  border-radius: 999px;
+  border: var(--booking-control-width) solid var(--booking-control-border);
+  border-radius: var(--booking-control-radius);
 }
 
 [data-ritmica-booking] > button:focus-visible {
-  outline: 2px solid var(--booking-text);
-  outline-offset: 3px;
+  outline: 2px solid var(--booking-focus);
+  outline-offset: 2px;
 }
 
 [data-ritmica-booking][data-ritmica-style="floating"] > button {
@@ -58,7 +58,7 @@ html.ritmica-booking-open { overflow: hidden; }
 [data-ritmica-panel] dialog iframe {
   display: block;
   width: 100%;
-  height: calc(100% - 44px);
+  height: calc(100% - var(--booking-control-height));
   border: 0;
 }
 

@@ -80,7 +80,13 @@
 .schedule-editor-grid .work-field { gap: .19rem; }
 .schedule-editor-grid .work-field :is(input:not([type=hidden]), textarea),
 .schedule-editor-grid .work-filter-select-trigger,
-.schedule-editor-grid .work-button { min-height: 2.15rem; }
+.schedule-editor-grid .work-button {
+  min-height: var(--control-height-compact);
+  border-radius: var(--control-radius-compact);
+  line-height: 1.25;
+  padding: var(--control-padding-compact);
+  padding-inline-end: var(--search-icon-space, .55rem);
+}
 .schedule-editor-grid :is(.group-schedule-times, .group-schedule-weekdays) { min-width: 0; gap: .25rem; }
 .series-weekday {
   display: grid;
@@ -115,7 +121,7 @@
   padding: 1.15rem 1.25rem 0;
 }
 .schedule-editor-modal .wide-editor-body { scroll-padding-block: .4rem 5.5rem; }
-.schedule-editor-form { --field-border: var(--border); gap: 1rem; padding: 1px; }
+.schedule-editor-form { gap: 1rem; padding: 1px; }
 .series-editor-heading {
   display: flex;
   align-items: center;
@@ -164,14 +170,13 @@
 .series-editor-columns .work-field { gap: .35rem; }
 .series-editor-columns .work-field :is(input:not([type=hidden]), textarea),
 .series-editor-columns .work-filter-select-trigger {
-  min-height: 2.55rem;
+  min-height: var(--control-height);
   font-size: .94rem;
   max-width: 100%;
   box-sizing: border-box;
 }
 .series-editor-columns input:is([type=date], [type=time])::-webkit-calendar-picker-indicator { margin-inline-start: auto; }
-.series-editor-columns .work-field :is(input,textarea):not([aria-invalid=true]):hover { border-color: var(--muted); }
-.series-editor-columns .work-button { min-height: 2.4rem; }
+.series-editor-columns .work-button { min-height: var(--control-height); }
 .series-editor-columns :is(.schedule-editor-dates,.group-schedule-times,.schedule-editor-place) {
   min-width: 0;
   gap: .75rem;

@@ -262,7 +262,7 @@
   width: 100%;
   max-width: 100%;
   height: auto;
-  min-height: 2.5rem;
+  min-height: var(--control-height);
   padding: .5rem .75rem;
   line-height: 1.3;
   white-space: normal;

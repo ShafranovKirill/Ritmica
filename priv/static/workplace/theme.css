@@ -38,6 +38,22 @@
   --calendar-slate: #b4c0dc;
   --logo-backplate: #fff;
   --radius: 12px;
+  --control-radius: var(--radius);
+  --control-radius-compact: 8px;
+  --calendar-day-radius: .4rem;
+  --control-height: 2.55rem;
+  --control-height-compact: 2.15rem;
+  --control-height-login: 3rem;
+  --control-height-action: 2.25rem;
+  --control-height-touch: 2.75rem;
+  --control-border-width: 1px;
+  --control-padding-compact: .25rem .55rem;
+  --check-size: 1rem;
+  --switch-height: 1.35rem;
+  --switch-travel: 1rem;
+  --radius-pill: 999px;
+  --control-padding: .43rem .62rem;
+  --control-focus: 3px solid var(--focus);
   font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif;
 }
 

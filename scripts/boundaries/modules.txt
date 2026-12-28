@@ -79,7 +79,7 @@ Core Ritmica.OrganizationStorage - for_organization/2,legacy_routes?/0,lock_cont
 Core Ritmica.OrganizationStorage.Context - -
 Core Ritmica.OrganizationVersions - files/1,history!/1
 Core Ritmica.Phone - normalize/1,normalize_change/1,normalize_draft/1,search_patterns/1
-Core Ritmica.PublicURL - base_url/0,demo_form_id/2,form_path/1,form_path/2
+Core Ritmica.PublicURL - base_url/0,demo_form_id/2,form_path/1,form_path/2,local?/0
 Core Ritmica.Repo - journal_read/1,__adapter__/0,aggregate/2,aggregate/3,aggregate/4,all/1,all/2,all_by/2,all_by/3,check_revision/2,checked_out?/0,checkout/1,checkout/2,child_spec/1,config/0,default_options/1,delete!/1,delete!/2,delete/1,delete/2,delete_all/1,delete_all/2,disconnect_all/1,disconnect_all/2,exists?/1,exists?/2,explain/2,explain/3,get!/2,get!/3,get/2,get/3,get_by!/2,get_by!/3,get_by/2,get_by/3,get_dynamic_repo/0,in_transaction?/0,insert!/1,insert!/2,insert/1,insert/2,insert_all/2,insert_all/3,insert_or_update!/1,insert_or_update!/2,insert_or_update/1,insert_or_update/2,load/2,one!/1,one!/2,one/1,one/2,organization_id/0,organization_prefix/0,preload/2,preload/3,prepare_query/3,prepare_transaction/2,put_dynamic_repo/1,query!/1,query!/2,query!/3,query/1,query/2,query/3,query_many!/1,query_many!/2,query_many!/3,query_many/1,query_many/2,query_many/3,reload!/1,reload!/2,reload/1,reload/2,revision/1,rollback/1,start_link/0,start_link/1,stop/0,stop/1,stream/1,stream/2,studio_id/0,to_sql/2,to_sql/3,transact/1,transact/2,transaction/1,transaction/2,update!/1,update!/2,update/1,update/2,update_all/2,update_all/3,with_organization/2
 Core Ritmica.ReportMetrics - ratio/2,validate_period/2
 Core Ritmica.Revision - check/2,of/1
@@ -298,7 +298,7 @@ Organizations Ritmica.ReservationFacts.BookingReservations booking_reservations 
 Organizations Ritmica.ReservationFacts.Occupancy performer_occupancies -
 Organizations Ritmica.ReservationFacts.Session class_sessions -
 Organizations Ritmica.SiteAddresses.Host - canonical_host?/1,dns_mode/0
-Organizations Ritmica.SiteAddresses - location_link/2,publish_branch_path/2,branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
+Organizations Ritmica.SiteAddresses - local?/0,location_link/2,publish_branch_path/2,branch_path/2,branch_path_changeset/1,branch_paths_for/1,branch_paths_for_editing/1,branch_url/2,change_subdomain/3,claim/4,delete_unpublished_branch_path/2,ensure_branch_path/3,error_message/1,known_branch_path?/2,list/2,lock_creation_hosts/2,locked_branch_path/2,owner_status/2,permanent/1,permanent_summary/3,probe_permanent/2,public_domain/0,ready_url/1,request_permanent_check/3,reserve_legacy_slug/1,reserve_permanent/3,resolve/1,resolve/2,resolve_branch_path/2,set_primary/3,set_primary/4,status_label/1,subdomain_host/1,suggest_subdomain/1,sync_public_branch_paths/2,update_branch_path/3,update_branch_path/4,validate_subdomain/1,verify/3
 Organizations Ritmica.SiteAddresses.DNSVerifier - -
 Organizations Ritmica.SiteAddresses.PermanentCheck - -
 Organizations Ritmica.SiteAddresses.RegRu - -
@@ -841,7 +841,7 @@ Access Ritmica.Access.Forms.Page publications -
 Access Ritmica.Access.Forms.Version publication_versions -
 Access Ritmica.Access.Forms.Address site_addresses -
 Core Ritmica.URLOrigin - normalize_origin/1,origin_of/1,safe_url?/1
-Access Ritmica.Access.Forms - active/2,allow_display/3,allow_public/1,branch?/2,branch_path/2,branch_url/2,current/2,default_page/1,known_branch_path?/2,permanent_path/2,primary_form_id/1,public_organization/1,published?/1,published_versions/1,reference/1,required?/1,return_to/4,scenario/1,scope_link/2,scoped_path/3,with_version/2
+Access Ritmica.Access.Forms - active/2,allow_display/3,allow_public/1,branch?/2,branch_path/2,branch_url/2,current/2,default_page/1,known_branch_path?/2,local_url/2,permanent_path/2,primary_form_id/1,public_organization/1,published?/1,published_versions/1,reference/1,required?/1,return_to/4,scenario/1,scope_link/2,scoped_path/3,with_version/2
 Identity Ritmica.Identity.Ownership - -
 Publication Ritmica.Publication.LoginMethods - -
 Setup Ritmica.Organizations.Settings - -

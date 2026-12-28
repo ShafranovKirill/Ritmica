@@ -5,6 +5,7 @@ defmodule Ritmica.PublicURL do
     Application.get_env(:ritmica, :demo_location_forms, %{})[{org, branch}]
   end
 
+  def local?, do: Application.get_env(:ritmica, :local_site_addresses, false)
   def base_url, do: Application.get_env(:ritmica, :public_base_url, "https://ritmica.local")
   def form_path(slug), do: "/public/" <> slug <> "/form"
   def form_path(slug, "form"), do: form_path(slug)

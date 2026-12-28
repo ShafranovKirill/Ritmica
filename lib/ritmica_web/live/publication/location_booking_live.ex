@@ -599,7 +599,7 @@ defmodule RitmicaWeb.LocationBookingLive do
       </div>
       <div :if={@page.url} data-copy-group class="booking-address">
         <div class="work-field">
-          <SaladUI.Input.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
+          <RitmicaWeb.WorkplaceControls.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
         </div>
         <div class="admin-actions">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-copy-field="publication-link">{gettext("Скопировать")}</SaladUI.Button.button>

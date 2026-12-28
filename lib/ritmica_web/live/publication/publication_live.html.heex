@@ -35,7 +35,7 @@
         <div :if={@data} class="admin-stack">
           <% adjacent_preview = @data.editor && @data.page && section in ~w(page scenario layout fields login theme) %>
           <div :if={@data.editor && @data.published && section == "page"} class="admin-actions" data-copy-group>
-            <SaladUI.Input.input id="published-page-url" readonly value={@data.published.url} aria-label={gettext("Адрес опубликованной страницы")} />
+            <RitmicaWeb.WorkplaceControls.input id="published-page-url" readonly value={@data.published.url} aria-label={gettext("Адрес опубликованной страницы")} />
             <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="published-page-url">{gettext("Скопировать")}</SaladUI.Button.button>
             <span data-copy-feedback role="status"></span>
           </div>
@@ -55,7 +55,7 @@
                       {form.name}
                     </.link>
                     <span class="work-hint">{form_type(form.content)} {form_branches(form, @data.branches)}</span>
-                    <SaladUI.Input.input :if={form.url} id={"publication-form-url-#{form.id}"} class="publication-form-address"
+                    <RitmicaWeb.WorkplaceControls.input :if={form.url} id={"publication-form-url-#{form.id}"} class="publication-form-address"
                       aria-label={gettext("Адрес формы «%{form_name}»", form_name: form.name)} title={form.url} readonly value={form.url} />
                   </div>
                   <div class="publication-form-meta">
@@ -805,14 +805,14 @@
               </div>
               <SaladUI.Label.label class="work-field">
                 <span>{gettext("Постоянная ссылка")}</span>
-                <SaladUI.Input.input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
+                <RitmicaWeb.WorkplaceControls.input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
               </SaladUI.Label.label>
               <ul :if={@data.editor && IndividualSettings.active(@data.published.content)}>
                 <li :for={{key, target} <- Enum.sort(@data.published.content["individual"]["links"])}>
                   <a href={@data.published.url <> "/l/" <> key} target="_blank" rel="noopener">{key}</a>
                   <span>{if target["mode"] == "fixed", do: gettext(" Только этот вариант"), else: gettext(" Предвыбор")}</span>
                   <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field={"target-booking-" <> key}>{gettext("Скопировать")}</SaladUI.Button.button>
-                  <SaladUI.Input.input id={"target-booking-" <> key} aria-label={gettext("Ссылка ") <> key} readonly value={@data.published.url <> "/l/" <> key} />
+                  <RitmicaWeb.WorkplaceControls.input id={"target-booking-" <> key} aria-label={gettext("Ссылка ") <> key} readonly value={@data.published.url <> "/l/" <> key} />
                 </li>
               </ul>
               <form id="publication-preselection" phx-change="choose-link" class="admin-form-grid">
@@ -864,7 +864,7 @@
               <% url = placement_link(@data.published.url, @selection, @placement) %>
               <SaladUI.Label.label class="work-field">
                 <span>{gettext("Ссылка с предвыбором")}</span>
-                <SaladUI.Input.input id="publication-preselected" readonly
+                <RitmicaWeb.WorkplaceControls.input id="publication-preselected" readonly
                   value={if @embed == "groups", do: placement_link(@data.published.url, Map.put(@selection, "embed", "groups"), @placement), else: url} />
               </SaladUI.Label.label>
               <div class="admin-actions">

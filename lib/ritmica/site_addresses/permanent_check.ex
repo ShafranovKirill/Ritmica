@@ -3,7 +3,7 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   use Oban.Worker, queue: :default, max_attempts: 6
   import Ecto.Query
 
-  alias Ritmica.{Access, OrganizationStorage, Repo, Workplace}
+  alias Ritmica.{Access, OrganizationStorage, PublicURL, Repo, Workplace}
   alias Ritmica.Access.Forms, as: PublishedForm
   alias Ritmica.Organizations.Organization
   alias Ritmica.SiteAddresses.{Address, DNSVerifier, RegRu}
@@ -15,21 +15,29 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   defdelegate provider_mode(), to: Address
 
   def enqueue_initial(actor, address) do
-    with {:ok, _} <- RegRu.enqueue(actor, address), do: enqueue(address)
+    if PublicURL.local?() do
+      {:ok, address}
+    else
+      with {:ok, _} <- RegRu.enqueue(actor, address), do: enqueue(address)
+    end
   end
 
   def summary(actor, org, scope) do
     authorized(actor, org, scope, fn ->
-      with {:ok, address} <- Access.found(Address.permanent(org)),
+      local = PublicURL.local?()
+      address = unless local, do: Address.permanent(org)
+
+      with true <- local || not is_nil(address),
            %Organization{} = organization <- Repo.get(Organization, org) do
-        state = job(address)
+        state = unless local, do: job(address)
         booking = :online_booking in organization.enabled_blocks
 
-        published =
-          booking and organization.catalog_public and
-            OrganizationStorage.for_organization(org, fn context ->
-              Repo.with_organization(context, fn -> {:ok, PublishedForm.published?(org)} end)
-            end) == {:ok, true}
+        {published, link} =
+          if booking and organization.catalog_public do
+            publication(org, address, local)
+          else
+            {false, nil}
+          end
 
         {:ok,
          %{
@@ -38,50 +46,81 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
            next_at: if(state && state.state in ~w(retryable scheduled), do: state.scheduled_at),
            booking: booking,
            published: published,
-           link: if(published && address.verified_at, do: "https://#{address.host}/")
+           local: local,
+           link: link
          }}
+      else
+        _ -> {:error, :not_found}
       end
     end)
   end
 
+  defp publication(org, address, local) do
+    result =
+      OrganizationStorage.for_organization(org, fn context ->
+        Repo.with_organization(context, fn ->
+          published = PublishedForm.published?(org)
+
+          link =
+            cond do
+              not published -> nil
+              local -> PublishedForm.local_url(org, :primary)
+              address.verified_at -> "https://#{address.host}/"
+              true -> nil
+            end
+
+          {:ok, {published, link}}
+        end)
+      end)
+
+    case result do
+      {:ok, status} -> status
+      _ -> {false, nil}
+    end
+  end
+
   def request(actor, org, scope) do
     authorized(actor, org, scope, fn ->
-      address =
-        Repo.one(
-          from(a in Address,
-            where: a.organization_id == ^org and a.permanent,
-            lock: "FOR UPDATE"
-          )
-        )
-
-      with {:ok, address} <- Access.found(address) do
-        now = DateTime.utc_now()
-        current = job(address)
-        limit = Application.get_env(:ritmica, :address_check_rate_seconds, 60)
-
-        cond do
-          address.check_requested_at &&
-              DateTime.diff(now, address.check_requested_at) < limit ->
-            if current && current.state in @active,
-              do: {:ok, :already_queued},
-              else: {:error, :rate_limited}
-
-          current && current.state in @active ->
-            # Only move a job whose state is still waiting. A worker may have
-            # claimed it since the first read.
-            waiting =
-              from(j in Oban.Job,
-                where: j.id == ^current.id and j.state in ~w(scheduled retryable)
-              )
-
-            with {:ok, _} <- Oban.retry_all_jobs(waiting),
-                 do: Repo.update(Ecto.Changeset.change(address, check_requested_at: now))
-
-          true ->
-            enqueue(address)
-        end
-      end
+      if PublicURL.local?(), do: {:error, :local_mode}, else: request_check(org)
     end)
+  end
+
+  defp request_check(org) do
+    address =
+      Repo.one(
+        from(a in Address,
+          where: a.organization_id == ^org and a.permanent,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    with {:ok, address} <- Access.found(address) do
+      now = DateTime.utc_now()
+      current = job(address)
+      limit = Application.get_env(:ritmica, :address_check_rate_seconds, 60)
+
+      cond do
+        address.check_requested_at &&
+            DateTime.diff(now, address.check_requested_at) < limit ->
+          if current && current.state in @active,
+            do: {:ok, :already_queued},
+            else: {:error, :rate_limited}
+
+        current && current.state in @active ->
+          # Only move a job whose state is still waiting. A worker may have
+          # claimed it since the first read.
+          waiting =
+            from(j in Oban.Job,
+              where: j.id == ^current.id and j.state in ~w(scheduled retryable)
+            )
+
+          with {:ok, _} <- Oban.retry_all_jobs(waiting),
+               do: Repo.update(Ecto.Changeset.change(address, check_requested_at: now))
+
+        true ->
+          enqueue(address)
+      end
+    end
   end
 
   defp authorized(actor, _, :operator, fun), do: Access.run_operator(actor, fun)
@@ -117,12 +156,16 @@ defmodule Ritmica.SiteAddresses.PermanentCheck do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{
-        id: job_id,
-        attempt: attempt,
-        max_attempts: max,
-        args: %{"address_id" => id}
-      }) do
+  def perform(job) do
+    if PublicURL.local?(), do: :ok, else: perform_check(job)
+  end
+
+  defp perform_check(%Oban.Job{
+         id: job_id,
+         attempt: attempt,
+         max_attempts: max,
+         args: %{"address_id" => id}
+       }) do
     address = Repo.get(Address, id)
 
     query =

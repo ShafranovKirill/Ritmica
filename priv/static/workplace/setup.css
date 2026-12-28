@@ -119,7 +119,7 @@
 
 .setup-auth .ritmica-login-header .work-button {
   padding-block: .4rem;
-  min-height: 2.5rem;
+  min-height: var(--control-height);
   white-space: normal;
   text-align: center;
 }

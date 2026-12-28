@@ -86,8 +86,8 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <div role="group" aria-label={gettext("Время для записи онлайн")}>
             <p>{gettext("Время для записи онлайн")}</p>
             <div class="workdays-hours">
-              <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><SaladUI.Input.input type="time" name="range[from]" value={@range["from"]} /></SaladUI.Label.label>
-              <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><SaladUI.Input.input type="time" name="range[to]" value={@range["to"]} /></SaladUI.Label.label>
+              <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><RitmicaWeb.WorkplaceControls.input type="time" name="range[from]" value={@range["from"]} /></SaladUI.Label.label>
+              <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><RitmicaWeb.WorkplaceControls.input type="time" name="range[to]" value={@range["to"]} /></SaladUI.Label.label>
             </div>
           </div>
           <p :if={@slots == []} class="work-hint">{gettext("В этот день у сотрудника нет рабочих часов.")}</p>
@@ -367,8 +367,8 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <legend>{@title}</legend>
       <div :for={{row, index} <- Enum.with_index(@rows)}>
         <div class="workdays-hours">
-          <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><SaladUI.Input.input type="time" name={"#{@field}[#{index}][from]"} value={row["from"]} required /></SaladUI.Label.label>
-          <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><SaladUI.Input.input type="time" name={"#{@field}[#{index}][to]"} value={row["to"]} required
+          <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><RitmicaWeb.WorkplaceControls.input type="time" name={"#{@field}[#{index}][from]"} value={row["from"]} required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><RitmicaWeb.WorkplaceControls.input type="time" name={"#{@field}[#{index}][to]"} value={row["to"]} required
             aria-invalid={if index == @conflict, do: "true"}
             aria-describedby={if index == @conflict, do: "staff-shift-conflict"} /></SaladUI.Label.label>
           <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" variant="outline" class="ritmica-dialog-close workdays-remove"

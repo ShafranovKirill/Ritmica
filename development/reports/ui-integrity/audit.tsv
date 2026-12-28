@@ -1,0 +1,308 @@
+rule	file	line	detail
+native	assets/workplace/service-photo.jsx	107	input file
+button-class	assets/workplace/shadcn/attachment.tsx	152	Button {cn(className)}
+native	assets/workplace/tiptap-ui/components/tiptap-ui-primitive/button/button.tsx	46	button button {cn("work-button work-outline tiptap-button", className)}
+native	assets/workplace/tiptap-ui/components/tiptap-ui-primitive/input/input.tsx	6	input {cn("tiptap-input", className)}
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/blockquote-button/blockquote-button.tsx	94	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/heading-button/heading-button.tsx	99	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/link-popover/link-popover.tsx	78	Button button {className}
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/link-popover/link-popover.tsx	147	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/link-popover/link-popover.tsx	160	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/link-popover/link-popover.tsx	169	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/list-button/list-button.tsx	92	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/mark-button/mark-button.tsx	94	Button button
+button-class	assets/workplace/tiptap-ui/components/tiptap-ui/undo-redo-button/undo-redo-button.tsx	96	Button button
+native	lib/ritmica_web/booking_embed.ex	54	button button
+native	lib/ritmica_web/booking_embed.ex	54	button
+button-class	lib/ritmica_web/components/branch_panel_ui.ex	43	SaladUI.Button.button button
+native	lib/ritmica_web/components/branch_panel_ui.ex	91	button button "branch-panel-remove"
+button-class	lib/ritmica_web/components/branch_panel_ui.ex	138	SaladUI.Button.button button "branch-header-star"
+button-class	lib/ritmica_web/components/filter_bar.ex	204	SaladUI.Button.button button "work-filter-period-option"
+button-class	lib/ritmica_web/components/filter_bar.ex	209	SaladUI.Button.button button "work-filter-period-option"
+button-class	lib/ritmica_web/components/filter_bar.ex	227	SaladUI.Button.button button "work-filter-period-option"
+button-class	lib/ritmica_web/components/month_calendar.ex	16	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/month_calendar.ex	19	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/month_calendar.ex	22	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/month_calendar.ex	25	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/month_calendar.ex	30	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/order_grip.ex	11	SaladUI.Button.button button "order-grip"
+button-class	lib/ritmica_web/components/pagination.ex	112	SaladUI.Button.button button {@class}
+native	lib/ritmica_web/components/photo_gallery.ex	69	input file "work-sr-only"
+native	lib/ritmica_web/components/photo_upload.ex	51	input file
+button-class	lib/ritmica_web/components/sidebar_content.ex	63	SaladUI.Button.button button "work-branch-trigger"
+button-class	lib/ritmica_web/components/sidebar_content.ex	77	SaladUI.Button.button button "work-sidebar-toggle work-menu-toggle"
+button-class	lib/ritmica_web/components/sidebar_content.ex	87	SaladUI.Button.button button "work-organization-switch"
+native	lib/ritmica_web/components/sidebar_content.ex	115	button button
+native	lib/ritmica_web/components/sidebar_content.ex	120	button button "work-nav-item"
+button-class	lib/ritmica_web/components/sidebar_content.ex	360	SaladUI.Button.button button "work-account-trigger"
+button-class	lib/ritmica_web/components/sidebar_content.ex	374	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/sidebar_content.ex	385	SaladUI.Button.button submit
+button-class	lib/ritmica_web/components/sidebar_content.ex	391	SaladUI.Button.button submit
+button-class	lib/ritmica_web/components/sidebar_controls.ex	19	SaladUI.Button.button button "work-menu-toggle"
+button-class	lib/ritmica_web/components/sidebar_staff.ex	128	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/components/sidebar_staff.ex	160	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/components/staff_schedule_dialog.ex	100	SaladUI.Button.button button
+button-class	lib/ritmica_web/components/workplace_controls.ex	34	SaladUI.Button.button button "ritmica-toast-close"
+utility	lib/ritmica_web/components/workplace_controls.ex	123	rounded-md
+native	lib/ritmica_web/controllers/public_page.ex	268	button button "booking-button"
+native	lib/ritmica_web/controllers/public_page.ex	492	input date
+native	lib/ritmica_web/controllers/public_page.ex	556	button button "booking-brand-name"
+native	lib/ritmica_web/controllers/public_page.ex	560	button "ritmica-dialog-close"
+button-class	lib/ritmica_web/live/groups/session_body.html.heex	235	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/groups/session_body.html.heex	242	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/groups/session_body.html.heex	249	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_components.ex	83	SaladUI.Button.button button "journal-control"
+button-class	lib/ritmica_web/live/journal/journal_components.ex	158	SaladUI.Button.button button "journal-control"
+button-class	lib/ritmica_web/live/journal/journal_grid.ex	23	SaladUI.Button.button button "journal-manual-window-trigger"
+button-class	lib/ritmica_web/live/journal/journal_grid.ex	28	SaladUI.Button.button button "journal-preview-trigger"
+button-class	lib/ritmica_web/live/journal/journal_grid.ex	325	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_header.ex	351	SaladUI.Button.button button "journal-control journal-icon-control"
+button-class	lib/ritmica_web/live/journal/journal_header.ex	372	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_header.ex	388	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_sales.ex	42	SaladUI.Button.button button "journal-control journal-icon-control"
+button-class	lib/ritmica_web/live/journal/journal_sales.ex	50	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_windows.ex	25	SaladUI.Button.button button "journal-control journal-service-trigger"
+button-class	lib/ritmica_web/live/journal/journal_windows.ex	330	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/journal/journal_windows.ex	340	SaladUI.Button.button button "journal-action"
+button-class	lib/ritmica_web/live/studio/space_editor.html.heex	23	SaladUI.Button.button button "space-row"
+button-class	lib/ritmica_web/live/studio/work_schedule_live.ex	361	SaladUI.Button.button button {if @cell.intervals == [], do: "work-schedule-empty", else: "work-schedule-shift"}
+radius	priv/static/public-booking.css	34	.booking-page-preview | border-radius: 16px
+radius	priv/static/public-booking.css	41	@media (min-width: 689px) | .booking-body:not(.booking-embedded) .booking-page | border-radius: 16px
+radius	priv/static/public-booking.css	121	.booking-choice-icon | border-radius: 10px
+radius	priv/static/public-booking.css	141	.booking-footer a | border-radius: 4px
+border	priv/static/public-booking.css	179	:is(.booking-button, .booking-choice)[aria-pressed="true"] | border-color: currentColor
+radius	priv/static/public-booking.css	206	.booking-summary | border-radius: 16px
+radius	priv/static/public-booking.css	224	.booking-choice-row | border-radius: 16px
+radius	priv/static/public-booking.css	237	.booking-info | border-radius: 10px
+height	priv/static/public-booking.css	272	.booking-classic-days button | min-height: 60px
+border	priv/static/public-booking.css	276	.booking-classic-days button:not([aria-pressed="true"]) | border-color: transparent
+radius	priv/static/public-booking.css	323	.booking-dialog | border-radius: 1rem
+radius	priv/static/public-booking.css	350	.booking-photo-band | border-radius: 15px 15px 0 0
+radius	priv/static/public-booking.css	368	.booking-branch-map | border-radius: .75rem
+custom-border	priv/static/public-booking.css	388	.booking-map-marker | border: 2px solid var(--booking-accent-ink)
+token-override	priv/static/public-booking.css	440	.booking-body .work-filter-select | --radius: var(--booking-control-radius)
+border	priv/static/public-booking.css	450	.booking-body [data-booking-language] .work-filter-select-trigger | border: 0
+height	priv/static/public-booking.css	459	.booking-body [data-booking-language] .work-field > span:first-child | height: 1px
+radius	priv/static/public-booking.css	468	.booking-performer-photo | border-radius: .75rem
+radius	priv/static/public-booking.css	500	.visit-summary | border-radius: 18px
+radius	priv/static/public-booking.css	503	.visit-summary img | border-radius: 14px
+border	priv/static/public-booking.css	514	.visit-month button | border: 0
+border	priv/static/public-booking.css	520	.visit-picker input:focus-visible | border: none
+border	priv/static/public-booking.css	526	@container (max-width: 343px) | .visit-days button.booking-button | border: 2px solid var(--booking-surface)
+control-radius	priv/static/public-booking.css	533	.visit-days .booking-button | border-radius: 14px
+border	priv/static/public-booking.css	536	.visit-days .booking-button | border-color: transparent
+radius	priv/static/public-booking.css	610	.store-hero | border-radius: 20px
+radius	priv/static/public-booking.css	632	.store-identity-avatar | border-radius: 16px
+border	priv/static/public-booking.css	661	.booking-button.store-gallery-open | border: 0
+control-radius	priv/static/public-booking.css	662	.booking-button.store-gallery-open | border-radius: 16px
+border	priv/static/public-booking.css	686	.booking-button.store-gallery-arrow | border: 0
+control-radius	priv/static/public-booking.css	687	.booking-button.store-gallery-arrow | border-radius: 50%
+height	priv/static/public-booking.css	697	.booking-button.store-gallery-arrow::before | height: 36px
+control-radius	priv/static/public-booking.css	698	.booking-button.store-gallery-arrow::before | border-radius: 50%
+border	priv/static/public-booking.css	700	.booking-button.store-gallery-arrow::before | border: 1px solid var(--booking-border)
+control-radius	priv/static/public-booking.css	752	.store-copy-action [role=status]:not(:empty) | border-radius: 8px
+radius	priv/static/public-booking.css	766	.store-address | border-radius: 22px
+height	priv/static/public-booking.css	824	.store-map-action .booking-icon | height: 16px
+height	priv/static/public-booking.css	834	.store-map-action .store-yandex-symbol .booking-icon | height: 10px
+radius	priv/static/public-booking.css	880	.store-route-photos .booking-location-photo | border-radius: 12px
+radius	priv/static/public-booking.css	881	.store-map-snapshot | border-radius: 14px
+radius	priv/static/public-booking.css	931	.store-map-credits, .store-map .maplibregl-ctrl-attrib | border-radius: 4px
+radius	priv/static/public-booking.css	944	.store-page .store-map-dialog | border-radius: 22px
+radius	priv/static/public-booking.css	962	.store-map | border-radius: 14px
+radius	priv/static/public-booking.css	973	.store-map-fallback-message | border-radius: 8px
+control-radius	priv/static/public-booking.css	985	.store-map-zoom .booking-button:first-child | border-radius: 10px 10px 0 0
+control-radius	priv/static/public-booking.css	986	.store-map-zoom .booking-button:last-child | border-radius: 0 0 10px 10px
+border	priv/static/public-booking.css	1004	.store-arrows button | border: 0
+control-radius	priv/static/public-booking.css	1004	.store-arrows button | border-radius: 50%
+radius	priv/static/public-booking.css	1015	.store-details img, .store-initial | border-radius: 16px
+radius	priv/static/public-booking.css	1035	.store-services .store-card > .store-details img | border-radius: 10px
+radius	priv/static/public-booking.css	1039	.store-page .store-work | border-radius: 14px
+border	priv/static/public-booking.css	1094	.booking-button.store-viewer-close | border: 0
+border	priv/static/public-booking.css	1101	.booking-button.booking-photo-trigger | border: 0
+radius	priv/static/public-booking.css	1110	.store-detail > img | border-radius: 18px
+radius	priv/static/public-booking.css	1116	@media (min-width: 768px) | .store-hero | border-radius: 24px
+radius	priv/static/public-booking.css	1137	@media (min-width: 768px) | .store-address:has(.store-address-map > .store-map-snapshot:not([hidden])) > .store-heading:not(:has(details[open]))::after | border-bottom-left-radius: 21px
+created	priv/static/public-booking.js	1433	input
+created	priv/static/public-booking.js	1459	input
+created	priv/static/public-booking.js	1768	input
+created	priv/static/public-booking.js	1948	button
+created	priv/static/public-booking.js	2174	input
+created	priv/static/public-booking/dom.js	82	button
+created	priv/static/public-booking/dom.js	147	input
+created	priv/static/public-booking/visit.js	302	input
+height	priv/static/staff_profile.css	34	.staff-rich-editor .tiptap-button svg | height: 1.05rem
+height	priv/static/work_schedule.css	57	.work-schedule-table tbody td button | height: 2.8rem
+border	priv/static/work_schedule.css	57	.work-schedule-table tbody td button | border: 0
+border	priv/static/work_schedule.css	77	.schedule-switch .work-button | border: 0
+radius	priv/static/work_schedule.css	87	.schedule-legend i | border-radius: .2rem
+height	priv/static/work_schedule.css	123	.work-schedule-pro .schedule-plan-day button, .schedule-plan-preview | min-height: 3.1rem
+control-radius	priv/static/work_schedule.css	123	.work-schedule-pro .schedule-plan-day button, .schedule-plan-preview | border-radius: .4rem
+radius	priv/static/work_schedule.css	147	.schedule-actual-day :is(.schedule-actual-interval,.schedule-day-booking) | border-radius: .4rem
+border	priv/static/work_schedule.css	154	.schedule-actual-day .schedule-activity-trigger:is(:hover,[aria-expanded=true]) | border-color: var(--focus)
+radius	priv/static/work_schedule.css	168	.schedule-activity-row | border-radius: .4rem
+radius	priv/static/work_schedule.css	187	.schedule-actual-note | border-radius: .25rem
+height	priv/static/work_schedule.css	244	.schedule-controls-plan :is(.schedule-filter-panel:not([popover]) .work-field,.work-field:has(#schedule-search)) > :is(label,span:first-child) | height: 1px
+border	priv/static/workplace.css	78	.work-field .work-otp input | border: 0
+radius	priv/static/workplace.css	91	.work-alert-popup, dialog#journal-move-confirm, #dismiss-staff-dialog .staff-confirm | border-radius: .75rem
+radius	priv/static/workplace/base.css	22	.work-brand > span | border-radius: .55rem
+border	priv/static/workplace/base.css	41	.work-button | border: var(--control-border-width) solid transparent
+border	priv/static/workplace/base.css	107	.customer-picker-results | border: 1px solid var(--border)
+border	priv/static/workplace/base.css	118	.customer-picker-results .customer-picker-result | border: 0
+radius	priv/static/workplace/base.css	127	.work-alert | border-radius: .5rem
+radius	priv/static/workplace/base.css	132	.work-badge | border-radius: 2rem
+radius	priv/static/workplace/base.css	181	.work-sheet.wide-editor | border-radius: 1rem
+radius	priv/static/workplace/base.css	293	.admin-tag | border-radius: 1rem
+radius	priv/static/workplace/base.css	321	.staff-avatar | border-radius: 6px
+radius	priv/static/workplace/base.css	323	.staff-avatar-medium | border-radius: 9px
+radius	priv/static/workplace/base.css	324	.staff-avatar-large | border-radius: 14px
+height	priv/static/workplace/compact-lists.css	61	@container records (max-width: 760px) | :is(.data-table:not(.group-schedule-table), .network-register-table) > thead:not(:has(form,details,button)) | height: 1px
+border	priv/static/workplace/compact-lists.css	81	@container records (max-width: 760px) | :is(.data-table,#network-register .network-register-table) thead tr th:has(form,details,button) | border: 0
+radius	priv/static/workplace/data-tables.css	46	.table-filter-count | border-radius: 1rem
+height	priv/static/workplace/data-tables.css	171	.wait-message textarea | min-height: 5rem
+height	priv/static/workplace/data-tables.css	173	@container wait-picker (max-width: 40rem) | .wait-message textarea | min-height: 8rem
+radius	priv/static/workplace/detail-panel.css	29	.entity-facts, .entity-notes article, .entity-notes form | border-radius: .8rem
+radius	priv/static/workplace/detail-panel.css	37	.entity-product | border-radius: .6rem
+radius	priv/static/workplace/detail-panel.css	47	.entity-notes .note-start:has(p) | border-radius: .75rem
+height	priv/static/workplace/detail-panel.css	53	.entity-notes form textarea | min-height: 5.5rem
+border	priv/static/workplace/dialog-close.css	10	:is(.ritmica-dialog-close, [data-ritmica-panel] dialog form button) | border: 0
+height	priv/static/workplace/disclosure.css	19	.work-disclosure-trigger > svg | height: 1rem
+height	priv/static/workplace/filter-bar.css	33	.work-filter-select-trigger > span:last-child | height: .45rem
+border	priv/static/workplace/filter-bar.css	35	.work-filter-select-trigger > span:last-child | border: solid var(--muted)
+border	priv/static/workplace/filter-bar.css	36	.work-filter-select-trigger > span:last-child | border-width: 0 1.5px 1.5px 0
+border	priv/static/workplace/filter-bar.css	53	.work-filter-select-list, .work-filter-period-panel | border: 1px solid var(--border)
+border	priv/static/workplace/filter-bar.css	71	.work-filter-select-option, .work-filter-period-option | border: 0
+height	priv/static/workplace/filter-bar.css	89	.work-filter-select .work-filter-select-option input[type=radio] | height: 1px
+height	priv/static/workplace/filter-bar.css	101	.work-filter-period-option[data-period-from][aria-pressed=true]::after, .work-filter-select-option[aria-selected=true]::after | height: .75rem
+border	priv/static/workplace/filter-bar.css	103	.work-filter-period-option[data-period-from][aria-pressed=true]::after, .work-filter-select-option[aria-selected=true]::after | border: solid currentColor
+border	priv/static/workplace/filter-bar.css	104	.work-filter-period-option[data-period-from][aria-pressed=true]::after, .work-filter-select-option[aria-selected=true]::after | border-width: 0 2px 2px 0
+height	priv/static/workplace/filter-bar.css	151	#group-search .work-field > span:first-child, .work-filter-row-compact > .work-field:has(input[type=search]) > span:first-child, .work-filter-row-compact > .work-filter-period:not([data-show-label]) > label, #saved-segments .work-field > span:first-child, .list-sort .work-field > span:first-child | height: 1px
+radius	priv/static/workplace/filter-bar.css	186	.filter-count | border-radius: 1rem
+radius	priv/static/workplace/groups-dialog.css	3	#group-sheet.group-session-modal | border-radius: 1rem
+radius	priv/static/workplace/groups-dialog.css	47	.schedule-editor-panel, #schedule-session-drawer.schedule-session-editor .schedule-session-edit-grid > :is(.schedule-session-service, .schedule-session-people, .group-session-participants) | border-radius: 1rem
+radius	priv/static/workplace/groups-dialog.css	144	.series-editor-columns > :is(.schedule-editor-panel, .schedule-editor-timing) | border-radius: 1rem
+radius	priv/static/workplace/groups.css	21	.group-schedule-row | border-radius: .55rem
+height	priv/static/workplace/groups.css	22	.group-schedule-row .work-field > :is(span:first-child, label) | height: 1px
+height	priv/static/workplace/groups.css	86	.group-series-date-card .table-order-form .work-field > span:first-child | height: 1px
+radius	priv/static/workplace/groups.css	259	.work-sheet.schedule-record-drawer, #visit-sheet.saved-visit-dialog.schedule-record-drawer | border-radius: 1rem 0 0 1rem
+height	priv/static/workplace/groups.css	285	.schedule-record-drawer .saved-visit-time textarea | min-height: 4rem
+radius	priv/static/workplace/groups.css	295	.schedule-session-editor .schedule-session-fields, .schedule-session-editor .schedule-session-service | border-radius: .65rem
+radius	priv/static/workplace/groups.css	356	.schedule-dates-list | border-radius: .75rem
+radius	priv/static/workplace/groups.css	362	.schedule-date-row | border-radius: .45rem
+radius	priv/static/workplace/groups.css	376	#schedule-session-drawer.schedule-record-drawer .work-card | border-radius: .75rem
+height	priv/static/workplace/groups.css	406	.schedule-people-heading .work-button > svg, .group-session-participants .list-sort > svg | height: 18px
+height	priv/static/workplace/groups.css	408	.schedule-people-heading .work-button > span | height: 1px
+radius	priv/static/workplace/groups.css	427	.schedule-participant-booking | border-radius: .65rem
+border	priv/static/workplace/groups.css	451	.schedule-session-action-list | border: 1px solid var(--border)
+border	priv/static/workplace/groups.css	455	.schedule-session-action-list > .work-button | border: 0
+height	priv/static/workplace/groups.css	465	.session-cancel-dialog textarea | min-height: 6rem
+radius	priv/static/workplace/groups.css	504	.schedule-history .work-history | border-radius: .75rem
+radius	priv/static/workplace/growth.css	118	.funnel-step, .funnel-gap | border-radius: .6rem
+radius	priv/static/workplace/growth.css	123	.funnel-track | border-radius: .3rem
+radius	priv/static/workplace/growth.css	153	.loyalty-card | border-radius: 1rem
+radius	priv/static/workplace/growth.css	304	.segment-preview | border-radius: .55rem
+border	priv/static/workplace/journal-calendar.css	6	.journal-calendar .ec-pointer.journal-free-pointer, .journal-calendar .journal-personal-window-control, .journal-calendar .journal-selected-slot | border: 1px dashed var(--focus)
+control-radius	priv/static/workplace/journal-calendar.css	6	.journal-calendar .ec-pointer.journal-free-pointer, .journal-calendar .journal-personal-window-control, .journal-calendar .journal-selected-slot | border-radius: 5px
+height	priv/static/workplace/journal-calendar.css	33	.journal-window-control:not(:focus-visible) | height: 1px
+border	priv/static/workplace/journal-calendar.css	34	.journal-window-control:focus-visible | border: 0
+radius	priv/static/workplace/journal-calendar.css	49	.journal-calendar .ec-time-grid .ec-event:has(.journal-grid-entry) | border-radius: .5rem
+radius	priv/static/workplace/journal-calendar.css	55	.journal-grid-entry | border-radius: .5rem / calc(.5rem - var(--journal-card-inset))
+height	priv/static/workplace/journal-calendar.css	70	.journal-card-header .journal-preview-trigger | height: 18px
+border	priv/static/workplace/journal-calendar.css	71	.journal-card-header .journal-preview-trigger | border: 0
+control-radius	priv/static/workplace/journal-calendar.css	71	.journal-card-header .journal-preview-trigger | border-radius: 4px
+radius	priv/static/workplace/journal-calendar.css	90	.booking-preview-summary | border-radius: 5px
+radius	priv/static/workplace/journal-calendar.css	118	.journal-calendar-break | border-radius: .5rem
+custom-border	priv/static/workplace/journal-calendar.css	148	.journal-calendar .ec-bg-event.journal-selected-window | border: 2px solid var(--focus)
+radius	priv/static/workplace/journal-calendar.css	148	.journal-calendar .ec-bg-event.journal-selected-window | border-radius: 4px
+radius	priv/static/workplace/journal-calendar.css	154	.journal-calendar .ec-bg-event.journal-manual-window | border-radius: 4px
+border	priv/static/workplace/journal-calendar.css	165	.journal-calendar .journal-manual-window-trigger | border: 0
+radius	priv/static/workplace/journal-calendar.css	198	.journal-calendar-spaces .ec-bg-event.journal-space-busy | border-radius: 6px
+radius	priv/static/workplace/journal-calendar.css	214	.journal-calendar-spaces .ec-bg-event.journal-space-closed | border-radius: 4px
+radius	priv/static/workplace/journal-calendar.css	228	.journal-space-load-label | border-radius: 4px
+radius	priv/static/workplace/journal-calendar.css	232	@container space-load (max-height:16px) | .journal-space-load-label | border-radius: 2px
+created	priv/static/workplace/journal-calendar.js	615	button
+radius	priv/static/workplace/journal-editor.css	11	.journal-filter | border-radius: .5rem
+radius	priv/static/workplace/journal-editor.css	41	#visit-sheet.saved-visit-dialog | border-radius: 1rem
+radius	priv/static/workplace/journal-editor.css	55	.saved-visit-section | border-radius: .75rem
+radius	priv/static/workplace/journal-editor.css	66	.saved-visit-order | border-radius: .6rem
+border	priv/static/workplace/journal-editor.css	108	.booking-modes .work-button | border: 0
+border	priv/static/workplace/journal-editor.css	117	@media (max-width:760px) | .booking-panel-tabs button | border: 0
+radius	priv/static/workplace/journal-editor.css	135	.booking-section | border-radius: .75rem
+radius	priv/static/workplace/journal-editor.css	176	.journal-fieldset | border-radius: .55rem
+border	priv/static/workplace/journal-editor.css	208	.appointment-editor button[aria-pressed=true] | border-color: var(--primary)
+radius	priv/static/workplace/journal-editor.css	215	.appointment-series-preview | border-radius: .4rem
+height	priv/static/workplace/journal-editor.css	224	.appointment-pins .appointment-advanced-field :is(.work-field > span:first-child, strong:first-child) | min-height: 2rem
+radius	priv/static/workplace/journal-move.css	4	.journal-move-confirm | border-radius: .85rem
+height	priv/static/workplace/journal-workspace.css	34	.journal-control svg, .work-account-menu :is(.work-segments button, [data-work-signout] button) svg | height: 16px
+border	priv/static/workplace/journal-workspace.css	56	.journal-staff-picker.is-selected .journal-control | border: 0
+border	priv/static/workplace/journal-workspace.css	120	.journal-profile .journal-pop-panel button | border: 0
+border	priv/static/workplace/journal-workspace.css	128	button.journal-staff-heading | border: 0
+border	priv/static/workplace/journal-workspace.css	137	.journal-action-menu | border: 1px solid var(--border)
+height	priv/static/workplace/journal-workspace.css	144	.journal-action-separator | height: 1px
+border	priv/static/workplace/journal-workspace.css	148	.journal-action-menu .journal-action | border: 0
+height	priv/static/workplace/journal-workspace.css	154	.journal-action svg | height: 1rem
+radius	priv/static/workplace/journal-workspace.css	276	.journal-week-arrow | border-radius: 4px
+height	priv/static/workplace/journal-workspace.css	328	.journal-window-filters .work-field > span:first-child | height: 1px
+height	priv/static/workplace/journal-workspace.css	376	#window-date-trigger svg | height: 1rem
+border	priv/static/workplace/journal-workspace.css	436	.journal-days .schedule-date-picker .journal-control | border: 0
+radius	priv/static/workplace/journal-workspace.css	483	#journal-color-legend | border-radius: 6px
+radius	priv/static/workplace/journal-workspace.css	488	#journal-color-legend li::before | border-radius: 4px
+radius	priv/static/workplace/loading.css	76	.work-navigation-loading::after | border-radius: 2px
+height	priv/static/workplace/loading.css	90	button:is(.phx-submit-loading,.work-action-pending)::after | height: 1em
+border	priv/static/workplace/loading.css	91	button:is(.phx-submit-loading,.work-action-pending)::after | border: 2px solid currentColor
+control-radius	priv/static/workplace/loading.css	92	button:is(.phx-submit-loading,.work-action-pending)::after | border-radius: 50%
+radius	priv/static/workplace/operations.css	167	.work-sheet.notification-drawer | border-radius: 1rem 0 0 1rem
+height	priv/static/workplace/operations.css	193	.notification-channel-field .ops-check | min-height: 1.75rem
+border	priv/static/workplace/publication.css	3	.publication-choice:has(input:checked) | border-color: var(--primary)
+radius	priv/static/workplace/publication.css	14	.publication-preview | border-radius: .65rem
+radius	priv/static/workplace/publication.css	34	.publication-preview-scroll | border-radius: .75rem
+height	priv/static/workplace/publication.css	163	.booking-color .work-field:nth-child(2) > span:first-child | height: 1px
+radius	priv/static/workplace/publication.css	229	#booking-check-dialog | border-radius: 1rem 0 0 1rem
+created	priv/static/workplace/publication.js	108	input
+radius	priv/static/workplace/reports-payroll.css	73	.today-status-track | border-radius: 1rem
+radius	priv/static/workplace/service-attachment.css	56	.schedule-color-sample | border-radius: .4rem
+border	priv/static/workplace/service-attachment.css	93	.space-actions .work-button | border: 0
+radius	priv/static/workplace/shell-startup.css	19	.work-startup-rail | border-radius: .75rem
+radius	priv/static/workplace/shell-startup.css	29	.work-startup-context > i:first-child | border-radius: 6px
+radius	priv/static/workplace/shell-startup.css	31	.work-startup-context b | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	34	.work-startup-context > i:last-child | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	60	.work-startup-row i | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	61	.work-startup-row b | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	67	.work-startup-calendar-header b | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	77	.work-startup-shortcut | border-radius: .65rem
+radius	priv/static/workplace/shell-startup.css	82	.work-startup-shortcut i | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	83	.work-startup-shortcut b | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	88	.work-startup-account i:first-child | border-radius: 6px
+radius	priv/static/workplace/shell-startup.css	89	.work-startup-account i:last-child | border-radius: 4px
+radius	priv/static/workplace/shell-startup.css	90	.work-startup-account b | border-radius: 4px
+border	priv/static/workplace/shell.css	11	.work-nav-item, .work-sidebar-footer :is(button,a), [data-sidebar-toggle] | border: 0
+border	priv/static/workplace/shell.css	106	.work-branch-trigger | border: 0
+height	priv/static/workplace/shell.css	110	.work-branch-trigger img | height: 28px
+height	priv/static/workplace/shell.css	137	.work-organization-summary :is(a,button) svg | height: .9rem
+border	priv/static/workplace/shell.css	154	.work-branch-heading button | border: 0
+height	priv/static/workplace/shell.css	158	.work-branch-heading :is(button svg, a span) | height: .8rem
+radius	priv/static/workplace/shell.css	380	.studio-row-with-photo img | border-radius: .5rem
+border	priv/static/workplace/shell.css	383	.studio-time-zone > button | border: 0
+radius	priv/static/workplace/shell.css	451	.order-list .order-drop-slot::after | border-radius: 1px
+radius	priv/static/workplace/shell.css	467	.staff-editor-preview | border-radius: .6rem
+border	priv/static/workplace/shell.css	509	.team-action-popover | border: 1px solid var(--border)
+radius	priv/static/workplace/shell.css	523	#dismiss-staff-dialog .staff-confirm | border-radius: .9rem
+height	priv/static/workplace/shell.css	547	.service-duration .work-field > span:first-child, .service-team-picker .work-field > span:first-child, .service-team-table .work-field > span:first-child | height: 1px
+radius	priv/static/workplace/shell.css	594	.operator-integration-logo | border-radius: .4rem
+radius	priv/static/workplace/shell.css	608	.operator-overview-identity img | border-radius: .5rem
+radius	priv/static/workplace/shell.css	682	.staff-photo-stage cropper-canvas | border-radius: .35rem
+height	priv/static/workplace/sidebar.css	58	.work-shell:not(.journal-rail-compact) .work-sidebar-brand :is(.work-brand,.work-branch-trigger), .work-shell.sidebar-expanded .work-sidebar-brand :is(.work-brand,.work-branch-trigger) | min-height: 3rem
+border	priv/static/workplace/sidebar.css	82	.sidebar-person-actions :is(a,button) | border: 0
+height	priv/static/workplace/sidebar.css	95	.workdays-month button,.workdays-grid button | min-height: 2.25rem
+border	priv/static/workplace/sidebar.css	95	.workdays-month button,.workdays-grid button | border: 0
+radius	priv/static/workplace/sidebar.css	102	.work-tooltip | border-radius: 6px
+radius	priv/static/workplace/sidebar.css	115	dialog.staff-schedule-dialog | border-radius: .85rem
+radius	priv/static/workplace/sidebar.css	121	.staff-dialog-person | border-radius: .65rem
+height	priv/static/workplace/sidebar.css	134	.staff-schedule-dialog .workdays-grid button | min-height: 2.5rem
+border	priv/static/workplace/sidebar.css	141	.staff-slot-grid button[aria-pressed=true] | border-color: var(--primary)
+border	priv/static/workplace/sidebar.css	192	.staff-plan-people-list .work-button | border-color: transparent
+border	priv/static/workplace/sidebar.css	200	.staff-plan-calendar calendar-multi::part(button) | border: 1px solid var(--border)
+radius	priv/static/workplace/sidebar.css	222	.staff-plan-dialog .staff-working-legend::before | border-radius: 1px
+native	priv/static/workplace/sidebar.js	31	button button
+native	priv/static/workplace/sidebar.js	32	button button
+radius	priv/static/workplace/text-links.css	35	&:focus-visible | border-radius: .2rem
+radius	priv/static/workplace/toast.css	4	.ritmica-toast:popover-open | border-radius: .8rem

@@ -3,9 +3,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  min-width: 2.25rem;
-  min-height: 2.25rem;
+  width: var(--control-height-action);
+  min-width: var(--control-height-action);
+  min-height: var(--control-height-action);
   padding: 0;
   flex: none;
   vertical-align: middle;
@@ -14,7 +14,7 @@
 .row-actions .table-action + .table-action { margin-left: .25rem; }
 #network-register .network-register-open .table-action { display: inline-flex; }
 @media (max-width: 760px), (pointer: coarse) {
-  .work-button.table-action { width: 2.8rem; min-height: 2.8rem; }
+  .work-button.table-action { width: var(--control-height-touch); min-height: var(--control-height-touch); }
 }
 
 /* Respond to the available panel width, including sheets and the open sidebar. */
@@ -131,7 +131,7 @@
     width: auto;
     justify-self: end;
   }
-  #operator-organizations .organization-actions button { min-height: 2.8rem; }
+  #operator-organizations .organization-actions button { min-height: var(--control-height-touch); }
   #operator-counterparties tbody tr > :first-child { grid-column: 1; grid-row: 1; }
   #operator-counterparties tbody tr > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   #operator-counterparties tbody tr > .counterparty-actions { grid-column: 2; grid-row: 1; width: auto; }
@@ -173,8 +173,8 @@
   .team-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
   .team-table tbody td:nth-child(4) { grid-column: 1 / -1; }
   .team-table tbody td.team-action-cell { position: absolute; top: .65rem; right: 0; }
-  .team-table .team-more { width: 2.8rem; min-height: 2.8rem; }
-  .service-team-table .service-team-action .service-remove { width: 2.8rem; min-height: 2.8rem; }
+  .team-table .team-more { width: var(--control-height-touch); min-height: var(--control-height-touch); }
+  .service-team-table .service-team-action .service-remove { width: var(--control-height-touch); min-height: var(--control-height-touch); }
   .studio-branch-list > li, .ops-items > li, .growth-row {
     gap: .45rem;
     padding-block: .75rem;
@@ -202,7 +202,7 @@
   .category-card, .space-card .space-summary { gap: .45rem; }
   .operator-card-grid .admin-card { padding: .85rem; gap: .5rem; }
   .operator-directory-card .operator-directory-actions { display: flex; align-items: center; justify-content: end; gap: .4rem; }
-  .operator-directory-actions .work-button.table-action { width: 2.8rem; }
+  .operator-directory-actions .work-button.table-action { width: var(--control-height-touch); }
   .operator-card-grid .operator-directory-card:has(> .table-action) {
     display: grid;
     grid-template-columns: minmax(0,1fr) auto;

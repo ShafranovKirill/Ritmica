@@ -9,7 +9,7 @@
 .ritmica-toast-icon { display:grid; place-items:center; flex:none; width:1.25rem; height:1.25rem; border:1px solid currentColor; border-radius:50%; font-weight:700; font-size:.8rem; }
 .ritmica-toast[data-kind="success"] .ritmica-toast-icon { color:var(--success,var(--booking-success)); }
 .ritmica-toast[data-kind="error"] .ritmica-toast-icon { color:var(--error,var(--booking-error)); }
-.ritmica-toast .ritmica-toast-close { display:grid; place-items:center; flex:none; width:2rem; height:2rem; padding:0; margin-left:auto; background:transparent; color:inherit; border:0; border-radius:.4rem; cursor:pointer; font:inherit; font-size:1.25rem; }
+.ritmica-toast .ritmica-toast-close { display:grid; place-items:center; flex:none; width:2rem; height:2rem; padding:0; margin-left:auto; background:transparent; color:inherit; border:0; border-radius:var(--control-radius-compact); cursor:pointer; font:inherit; font-size:1.25rem; }
 .ritmica-toast .ritmica-toast-close:hover { background:color-mix(in srgb,currentColor 8%,transparent); }
 .ritmica-toast :focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 @media (prefers-reduced-motion:no-preference) {

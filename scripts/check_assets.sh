@@ -4,6 +4,8 @@ set -euo pipefail
 # Tailwind scans both the application and the locked SaladUI sources.
 test -f deps/salad_ui/lib/salad_ui/button.ex
 npm ci --prefix assets/workplace --no-audit --no-fund
+node scripts/check_ui.mjs --test
+node scripts/check_ui.mjs
 
 check() {
   npm --prefix assets/workplace run "$1"

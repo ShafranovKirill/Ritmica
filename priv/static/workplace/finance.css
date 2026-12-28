@@ -15,7 +15,7 @@
 
 .finance-sheet { width: min(100vw, 34rem); }
 .finance-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .85rem; margin: 0; }
-.finance-summary div { padding: .75rem; border: 1px solid var(--border); border-radius: .65rem; }
+.finance-summary div { padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); }
 .finance-summary dt { font-size: .82rem; color: var(--muted); }
 .finance-summary dd { margin: .35rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
@@ -50,8 +50,6 @@
 }
 .loyalty-editor .loyalty-setting + .loyalty-setting { border-top: 1px solid var(--border); padding-top: .85rem; }
 .loyalty-setting small { display: block; margin-top: .25rem; color: var(--muted); font-size: .86rem; line-height: 1.4; font-weight: 400; }
-.loyalty-editor .service-toggle input[role="switch"]:checked { background: var(--ink); }
-.loyalty-editor .service-toggle input[role="switch"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .loyalty-editor .form-save-bar {
   position: sticky; bottom: 0; z-index: 2; padding: .8rem 1rem max(.8rem, env(safe-area-inset-bottom));
   margin: auto -1rem 0; border-top: 1px solid var(--border); background: var(--surface);

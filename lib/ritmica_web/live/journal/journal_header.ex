@@ -296,7 +296,7 @@ defmodule RitmicaWeb.JournalHeader do
           </RitmicaWeb.WorkplaceControls.toast>
           <SaladUI.Label.label :if={@feed_url} class="work-field">
             <span>{gettext("Ссылка iCalendar")}</span>
-            <SaladUI.Input.input id="calendar-feed-url" type="url" readonly value={@feed_url} />
+            <RitmicaWeb.WorkplaceControls.input id="calendar-feed-url" type="url" readonly value={@feed_url} />
           </SaladUI.Label.label>
           <SaladUI.Button.button
             :if={@feed_url}

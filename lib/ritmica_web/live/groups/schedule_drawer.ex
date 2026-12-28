@@ -186,7 +186,7 @@ defmodule RitmicaWeb.ScheduleDrawer do
         host_hook?={@host_hook?} client_branch={@record.client_branch} journal_base={@customer_base || @journal_base} panel_back={@panel_back}
         session_edit_path={edit_personal_visit_path(@actor, @data.org, @data.branch, @record.visit, @base, @nav.params)} />
       <RitmicaWeb.WorkplaceControls.editor_dialog :if={@editing?} id="new-booking-sheet" phx-hook={unless @host_hook?, do: "GroupSheet"}
-        class="booking-dialog appointment-dialog" title={gettext("Редактирование записи")}
+        class="appointment-dialog" title={gettext("Редактирование записи")}
         close_visit close_path={path(@base, :visit, @record.visit.id, @nav.params)} data-return-focus={@trigger}>
         <div class="booking-editor-container">
           <.live_component module={RitmicaWeb.NewJournalEntry} id="new-journal-entry"

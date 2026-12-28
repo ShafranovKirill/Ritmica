@@ -19,7 +19,7 @@
 
 .audit-controls, .audit-feed { container-type: inline-size; }
 #audit-filter .work-field { min-width: 0; max-width: none; }
-#audit-filter .admin-actions { min-height: 2.55rem; align-items: stretch; }
+#audit-filter .admin-actions { min-height: var(--control-height); align-items: stretch; }
 .audit-list, .audit-changes { list-style: none; padding: 0; margin: 0; }
 .audit-feed.admin-stack { gap: 0; }
 .audit-line, .audit-changes > div {

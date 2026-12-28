@@ -150,7 +150,7 @@ defmodule RitmicaWeb.AdminFields do
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
       <.search_input :if={@type == "search"} name={@name} value={@value}
         aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <SaladUI.Input.input :if={@type not in ["textarea", "select", "search"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <RitmicaWeb.WorkplaceControls.input :if={@type not in ["textarea", "select", "search"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
     </SaladUI.Label.label>
     <RitmicaWeb.WorkplaceControls.field_error :if={@type != "select" && @error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
     """

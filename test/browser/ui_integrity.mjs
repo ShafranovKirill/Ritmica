@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright-core";
+import {resolve, sep} from "node:path";
+
+const browser = await chromium.launch({channel: "chrome"});
+try {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const root = resolve("priv/static");
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  // Serve real CSS imports from the checkout, without opening a second web instance.
+  await page.route("**/*", route => {
+    const {pathname} = new URL(route.request().url());
+    const path = resolve(root, "." + pathname);
+    if (path.startsWith(root + sep) && path.endsWith(".css"))
+      return route.fulfill({path, contentType:"text/css"});
+    if (pathname === "/vendor/staff-description.js")
+      return route.fulfill({path, contentType:"text/javascript"});
+    if (pathname === "/booking") return route.fulfill({contentType:"text/html", body:
+      '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/workplace/filter-bar.css">' +
+      '<link rel="stylesheet" href="/public-booking.css"><link rel="stylesheet" href="/booking-embed.css"><body class="booking-body"><main class="booking-page">' +
+      '<label class="booking-field">Имя<input></label><div class="catalog-filters"></div>' +
+      '<button class="booking-button">Записаться</button></main><div data-ritmica-booking data-ritmica-panel><button>Открыть</button></div>'});
+    if (pathname !== "/") return route.abort();
+    return route.fulfill({contentType:"text/html", body:
+      '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/workplace.css">' +
+      '<link rel="stylesheet" href="/staff_profile.css"><link rel="stylesheet" href="/work_schedule.css"><link rel="stylesheet" href="/public-booking.css">' + process.env.UI_FIXTURE});
+  });
+  page.on("response", r => { if (!r.ok()) errors.push(r.url()); });
+  for (const width of [390,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("http://fixture.test/");
+    const mount = () => page.evaluate(async () => {
+      const {StaffDescription} = await import("/vendor/staff-description.js");
+      window.editor?.destroyed();
+      window.editor = {...StaffDescription, el:document.querySelector("#description")};
+      window.editor.mounted();
+    });
+    await mount();
+    await page.locator(".tiptap").fill("Описание услуги");
+    await page.waitForFunction(() => document.querySelector("[name=description]").value.includes("Описание услуги"));
+    await mount();
+    await page.locator(".tiptap").getByText("Описание услуги").waitFor();
+    await page.evaluate(async () => {
+      const {mountServicePhoto} = await import("/vendor/staff-description.js");
+      mountServicePhoto(document.querySelector("#photo"));
+    });
+    const choose = page.getByRole("button", {name:"Выбрать фото"});
+    await choose.waitFor();
+    await page.locator("#photo input[type=file]").setInputFiles({
+      name:"invalid.txt", mimeType:"text/plain", buffer:Buffer.from("invalid")
+    });
+    await page.getByText("Ошибка формата").waitFor();
+    const select = await page.locator("#field-location").evaluate(e => e.outerHTML);
+    for (const theme of ["light","dark"]) {
+      const result = await page.evaluate(async theme => {
+        document.documentElement.dataset.theme = theme;
+        await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+        const css = selector => getComputedStyle(document.querySelector(selector));
+        const shape = selector => {
+          const s = css(selector);
+          return [s.borderRadius,s.borderWidth,s.borderStyle,s.borderColor,s.minHeight,s.backgroundColor, selector === "textarea" ? null : document.querySelector(selector).getBoundingClientRect().height];
+        };
+        const standard = ["[name=name]","[name=query]","textarea","#field-location [role=combobox]",
+          "#link","#checkout-url-fixture",".finance-checkout button[data-copy-field]",".finance-checkout a","#photo button"];
+        const compact = ["[name=filter]","#field-sort [role=combobox]",".work-filter-row-compact .work-button"];
+        return {
+          switches: [...document.querySelectorAll('[role=switch]')].map(e => {
+            const s = getComputedStyle(e);
+            return [s.width,s.height,s.border,s.borderRadius,s.appearance,getComputedStyle(e,"::after").width];
+          }),
+          toolbar: shape(".tiptap-button"),
+          dense: ["[name=compact]","#field-room [role=combobox]",".schedule-editor-grid .work-button"].map(shape),
+          fields: standard.map(shape), filters: compact.map(shape), primary: shape(".work-primary"),
+          error: css("[name=invalid]").borderColor, selectError: css("#field-missing [role=combobox]").borderColor,
+          disabled: css("#disabled").opacity, overflow: document.documentElement.scrollWidth > innerWidth
+        };
+      }, theme);
+      const label = theme + " " + width;
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        await page.emulateMedia({reducedMotion});
+        const backdrops = await page.locator("#workplace > dialog").evaluateAll(dialogs =>
+          dialogs.map(dialog => {
+            dialog.showModal();
+            const color = getComputedStyle(dialog, "::backdrop").backgroundColor;
+            dialog.close();
+            return [dialog.id, color];
+          }));
+        assert.equal(backdrops.length, 5);
+        for (const [id, color] of backdrops)
+          assert.equal(color, theme === "dark" ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)",
+            [label, reducedMotion, id].join(" "));
+      }
+      assert.equal(result.switches.length,3);
+      for (const item of result.switches) assert.deepEqual(item,result.switches[0]);
+      assert.equal(result.switches[0][4],"none");
+      assert.deepEqual(result.toolbar.slice(0,5),result.dense[0].slice(0,5));
+      const toggle = page.locator(".service-toggle [role=switch]");
+      await toggle.focus();
+      await page.keyboard.press("Space");
+      assert.ok(await toggle.isChecked());
+      assert.ok(await toggle.evaluate(e => getComputedStyle(e,"::after").transform !== "none" &&
+        parseFloat(getComputedStyle(e).outlineWidth) >= 2));
+      await page.keyboard.press("Space");
+      for (const group of [result.fields,result.filters,result.dense])
+        for (const item of group) {
+          assert.deepEqual(item.slice(0,6), group[0].slice(0,6), label + JSON.stringify(group));
+          if (item[6]) assert.ok(Math.abs(item[6] - group[0][6]) < 1, label + JSON.stringify(group));
+        }
+      assert.deepEqual(result.fields[0].slice(0,3),["12px","1px","solid"],label);
+      assert.equal(result.primary[0],result.fields[0][0]);
+      assert.equal(result.primary[4],result.fields[0][4]);
+      assert.notEqual(result.error,result.fields[0][3]);
+      assert.equal(result.error,result.selectError);
+      assert.ok(Number(result.disabled) < 1);
+      assert.equal(result.overflow,false);
+      const focusStyles = [];
+      for (const selector of ["[name=query]", "#field-location [role=combobox]", "#checkout-url-fixture",
+        ".finance-checkout button[data-copy-field]", ".finance-checkout a", ".service-toggle [role=switch]"]) {
+        const control = page.locator(selector);
+        await control.focus();
+        focusStyles.push(await control.evaluate(e => {
+          const s = getComputedStyle(e);
+          return [s.outlineStyle,s.outlineWidth,s.outlineColor,s.outlineOffset];
+        }));
+      }
+      for (const style of focusStyles) assert.deepEqual(style,focusStyles[0],label + JSON.stringify(focusStyles));
+      await choose.focus();
+      await page.evaluate(async () => {
+        const {showConfirmation} = await import("/vendor/staff-description.js");
+        window.confirmed = showConfirmation({title:"Проверка",cancel:"Отмена",action:"Применить"});
+      });
+      const cancel = page.getByRole("button", {name:"Отмена"});
+      await cancel.waitFor();
+      await page.waitForFunction(() => document.activeElement.closest(".work-alert-actions"));
+      assert.deepEqual(await cancel.evaluate(e => {
+        const s = getComputedStyle(e);
+        return [s.borderRadius,s.borderWidth,s.borderStyle,s.borderColor,s.minHeight,s.backgroundColor];
+      }),result.fields[0].slice(0,6));
+      await page.keyboard.press("Escape");
+      await cancel.waitFor({state:"detached"});
+      assert.equal(await page.evaluate(() => window.confirmed),false);
+      assert.ok(await choose.evaluate(e => e === document.activeElement));
+      await page.locator("[name=name]").focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await page.locator("[name=query]").evaluate(e =>
+        e.matches(":focus-visible") && parseFloat(getComputedStyle(e).outlineWidth) >= 2));
+    }
+    await page.goto("http://fixture.test/booking");
+    await page.locator(".catalog-filters").evaluate((e, html) => { e.innerHTML = html; }, select);
+    for (const dark of [false,true]) {
+      const [input, dropdown, button, embed] = await page.evaluate(dark => {
+        document.body.classList.toggle("booking-dark",dark);
+        document.querySelector("[data-ritmica-panel]").dataset.ritmicaTheme = dark ? "dark" : "light";
+        return [".booking-field input","[role=combobox]",".booking-button","[data-ritmica-booking] > button"].map(selector => {
+          const s = getComputedStyle(document.querySelector(selector));
+          return [s.borderRadius, s.borderStyle, s.borderWidth, s.minHeight, s.borderColor];
+        });
+      },dark);
+      assert.deepEqual(input.slice(0,4),["12px","solid","1px","44px"]);
+      assert.deepEqual(input,dropdown);
+      assert.deepEqual(input,button);
+      assert.deepEqual(input,embed);
+    }
+  }
+  assert.deepEqual(errors,[]);
+} finally {
+  await browser.close();
+}

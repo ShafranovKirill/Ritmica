@@ -58,7 +58,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
         value={@form["series_template"] || "new"} options={@template_options} />
       <SaladUI.Label.label :if={@shared_settings?} class="work-field">
         <span>{gettext("Название шаблона")}</span>
-        <SaladUI.Input.input name="entry[series_name]" placeholder={gettext("Введите название шаблона")} maxlength="100" value={@form["series_name"]} />
+        <RitmicaWeb.WorkplaceControls.input name="entry[series_name]" placeholder={gettext("Введите название шаблона")} maxlength="100" value={@form["series_name"]} />
       </SaladUI.Label.label>
       <div class="booking-clock">
         <AdminFields.field type="select" name="entry[series_frequency]" label={gettext("Повторение")} value={@frequency}

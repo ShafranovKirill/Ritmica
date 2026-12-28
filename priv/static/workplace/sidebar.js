@@ -9,7 +9,7 @@ class SidebarCalendar extends HTMLElement {
           :host {display:block; font-size:.78rem; font-variant-numeric:tabular-nums}
           header {display:flex; align-items:center; justify-content:space-between; margin-bottom:.35rem}
           strong {font-weight:620; text-transform:capitalize}
-          button, a {font:inherit; color:inherit; border:0; border-radius:.4rem; cursor:pointer}
+          button, a {font:inherit; color:inherit; border:0; border-radius:var(--calendar-day-radius); cursor:pointer}
           button {background:transparent; width:1.75rem; height:1.75rem; display:grid; place-items:center}
           svg {width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.7}
           .grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; text-align:center}
@@ -24,8 +24,8 @@ class SidebarCalendar extends HTMLElement {
           a:is([aria-current], .in-week):focus-visible {outline-color:var(--on-primary)}
           :host([data-week-start]) .grid {column-gap:0}
           a.in-week {border-radius:0}
-          a.in-week:nth-child(7n+1) {border-radius:.4rem 0 0 .4rem}
-          a.in-week:nth-child(7n) {border-radius:0 .4rem .4rem 0}
+          a.in-week:nth-child(7n+1) {border-radius:var(--calendar-day-radius) 0 0 var(--calendar-day-radius)}
+          a.in-week:nth-child(7n) {border-radius:0 var(--calendar-day-radius) var(--calendar-day-radius) 0}
           :focus-visible {outline:2px var(--ritmica-focus-outline-style, solid) var(--focus); outline-offset:-2px}
         </style>
         <header><button type="button" aria-label="${t("Предыдущий месяц")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>

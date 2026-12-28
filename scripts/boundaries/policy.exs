@@ -84,7 +84,9 @@ defmodule BoundaryPolicy do
   defp form_access?("Ritmica.SiteAddresses", op),
     do: op in ~w(ref branch_path/2 branch_url/2 known_branch_path?/2)
 
-  defp form_access?("Ritmica.SiteAddresses.PermanentCheck", op), do: op in ~w(ref published?/1)
+  defp form_access?("Ritmica.SiteAddresses.PermanentCheck", op),
+    do: op in ~w(ref local_url/2 published?/1)
+
   defp form_access?("Ritmica.Organizations.Directory", op), do: op in ~w(ref allow_public/1)
 
   defp form_access?("Ritmica.ClientLogin.Session", op),

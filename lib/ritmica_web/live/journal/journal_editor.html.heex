@@ -36,11 +36,11 @@
       <div :if={@mode in ["move", "repeat"]} class="journal-fields">
         <SaladUI.Label.label class="work-field">
           <span>{if @mode == "repeat", do: gettext("Дата первого повторения"), else: gettext("Дата")}</span>
-          <SaladUI.Input.input type="date" name="entry[day]" value={@form["day"]} required />
+          <RitmicaWeb.WorkplaceControls.input type="date" name="entry[day]" value={@form["day"]} required />
         </SaladUI.Label.label>
         <SaladUI.Label.label class="work-field">
           <span>{gettext("Начало")}</span>
-          <SaladUI.Input.input
+          <RitmicaWeb.WorkplaceControls.input
             type="time"
             name="entry[time]"
             value={@form["time"]}
@@ -65,7 +65,7 @@
         />
         <SaladUI.Label.label :if={@mode == "repeat"} class="work-field">
           <span>{gettext("Каждые, недель")}</span>
-          <SaladUI.Input.input
+          <RitmicaWeb.WorkplaceControls.input
             type="number"
             name="entry[every]"
             min="1"
@@ -76,7 +76,7 @@
         </SaladUI.Label.label>
         <SaladUI.Label.label :if={@mode == "repeat"} class="work-field">
           <span>{gettext("Число повторений")}</span>
-          <SaladUI.Input.input
+          <RitmicaWeb.WorkplaceControls.input
             type="number"
             name="entry[count]"
             min="1"

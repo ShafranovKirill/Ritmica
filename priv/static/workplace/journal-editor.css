@@ -86,7 +86,7 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
   .saved-visit-switcher { display:flex; flex:none; border:0; margin:.6rem .75rem 0; padding:0; gap:.25rem; }
   .saved-visit-switcher label { display:grid; place-items:center; flex:1; cursor:pointer; position:relative; }
   .saved-visit-switcher input { position:absolute; opacity:0; }
-  .saved-visit-switcher span { width:100%; border-radius:.45rem; padding:.5rem; text-align:center; font-weight:580; color:var(--muted); }
+  .saved-visit-switcher span { width:100%; border-radius:var(--control-radius-compact); padding:.5rem; text-align:center; font-weight:580; color:var(--muted); }
   .saved-visit-switcher input:checked + span { background:var(--accent); color:var(--primary-hover); }
   .saved-visit-switcher input:focus-visible + span { outline:2px solid var(--focus); outline-offset:-2px; }
   .saved-visit-dialog:has(.saved-visit-switcher [value=time]:checked) :is(.saved-visit-service,.saved-visit-client),
@@ -99,13 +99,13 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
 }
 
 /* The appointment editor follows the time / service / customer workflow. */
-.booking-dialog .work-sheet-heading { background:var(--surface); border-bottom:1px solid var(--border); padding:1rem 1.25rem; align-items:center; }
+.appointment-dialog .work-sheet-heading { background:var(--surface); border-bottom:1px solid var(--border); padding:1rem 1.25rem; align-items:center; }
 .booking-editor-container, .booking-editor-container .work-journal-editor, .booking-editor {
   display:flex; flex:1; flex-direction:column; min-height:0;
 }
 .booking-editor-container .work-journal-editor { margin:0; }
 .booking-editor .booking-modes { margin:.75rem 1rem; flex:none; }
-.booking-modes .work-button { min-height:2rem; padding:.25rem .85rem; border:0; box-shadow:none; background:transparent; color:var(--muted); }
+.booking-modes .work-button { min-height:var(--control-height-compact); padding:.25rem .85rem; border:0; box-shadow:none; background:transparent; color:var(--muted); }
 .booking-modes .work-button[aria-pressed=true] { color:var(--ink); background:var(--surface); box-shadow:0 1px 3px var(--shadow-subtle); }
 .booking-panel-tabs { display:none; }
 @media (max-width:760px) {
@@ -114,7 +114,7 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
     border-bottom:1px solid var(--border); margin-bottom:.65rem;
   }
   .booking-panel-tabs button {
-    flex:1; min-height:2.45rem; border:0; border-radius:.45rem;
+    flex:1; min-height:var(--control-height-touch); border:0; border-radius:var(--control-radius-compact);
     color:var(--muted); background:transparent; font:inherit; font-weight:580; cursor:pointer;
   }
   .booking-panel-tabs button[aria-selected="true"] { color:var(--primary-hover); background:var(--accent); }
@@ -136,18 +136,18 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
 }
 .booking-section h3 { font-size:1.04rem; line-height:1.3; }
 .booking-section-header { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:.45rem; }
-.booking-section-header .work-button { font-size:.8rem; min-height:1.95rem; padding:.25rem .5rem; }
+.booking-section-header .work-button { font-size:.8rem; min-height:var(--control-height-compact); padding:.25rem .5rem; }
 .booking-time { grid-column:1; grid-row:1; }
 .booking-services { grid-column:2; grid-row:1; }
 .booking-customer { grid-column:3; grid-row:1; }
 .booking-clock { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
-.booking-end output { display:grid; align-items:center; min-height:2.55rem; padding:.43rem .62rem; border-radius:.5rem; background:var(--background); font-variant-numeric:tabular-nums; }
+.booking-end output { display:grid; align-items:center; min-height:var(--control-height); padding:var(--control-padding); border-radius:var(--control-radius); background:var(--background); font-variant-numeric:tabular-nums; }
 .booking-options { display:grid; align-content:start; }
 .booking-option { display:flex; gap:.65rem; align-items:center; padding:.65rem .5rem; cursor:pointer; border-bottom:1px solid var(--border); }
 .booking-option:last-child { border-bottom-color:transparent; }
 .booking-option:hover { background:var(--background); }
-.booking-option:has(input:checked) { border-radius:.45rem; background:var(--accent); }
-.booking-option input { margin:0; flex:none; width:1rem; height:1rem; accent-color:var(--primary-hover); }
+.booking-option:has(input:checked) { border-radius:var(--control-radius-compact); background:var(--accent); }
+.booking-option input { margin:0; flex:none; width:var(--check-size); height:var(--check-size); accent-color:var(--primary-hover); }
 .booking-option strong { font-weight:580; font-size:.9rem; }
 .booking-option small { display:block; font-size:.78rem; color:var(--muted); }
 .booking-price { font-size:.83rem; white-space:nowrap; margin-left:auto; }
@@ -188,7 +188,7 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
 .appointment-form { margin:0; row-gap:.5rem; font-size:.9rem; }
 .appointment-columns,.appointment-column { scrollbar-width:thin; }
 .appointment-editor .work-field { gap:.15rem; }
-.appointment-editor .work-field :is(input:not([type=hidden]),textarea),.appointment-editor .work-filter-select-trigger,.appointment-editor .work-button { min-height:2.05rem; padding:.25rem .55rem; padding-inline-end:var(--search-icon-space, .55rem); font-size:.88rem; }
+.appointment-editor .work-field :is(input:not([type=hidden]),textarea),.appointment-editor .work-filter-select-trigger,.appointment-editor .work-button { min-height:var(--control-height-compact); border-radius:var(--control-radius-compact); padding:var(--control-padding-compact); padding-inline-end:var(--search-icon-space, .55rem); font-size:.88rem; }
 .appointment-editor .work-button { font-weight:500; }
 .appointment-editor .work-field > :is(label,span):first-child,
 .appointment-pins strong,.appointment-editor .appointment-nav .work-button { font-size:.82rem; font-weight:550; }

@@ -9,6 +9,7 @@
     "build:map-preview": "install -m 644 node_modules/maplibre-gl/dist/maplibre-gl.mjs node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs ../../priv/static/vendor/ && install -m 644 node_modules/maplibre-gl/LICENSE.txt ../../priv/static/vendor/maplibre-gl-LICENSE.txt"
   },
   "devDependencies": {
+    "postcss": "8.5.34",
     "tailwindcss": "3.4.17"
   },
   "dependencies": {

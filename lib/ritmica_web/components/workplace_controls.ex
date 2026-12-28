@@ -58,16 +58,22 @@ defmodule RitmicaWeb.WorkplaceControls do
     """
   end
 
-  attr(:type, :string, required: true)
+  attr(:type, :string, default: "text")
+  attr(:class, :any, default: nil)
 
   attr(:rest, :global,
-    include: ~w(name value checked required min max step disabled placeholder autocomplete)
+    include:
+      ~w(name value checked required min max step disabled placeholder autocomplete
+                accept form list maxlength minlength pattern readonly inputmode autofocus multiple)
   )
 
-  # SaladUI replaces "" with default-value. Without value="", a radio submits "on".
   def input(assigns) do
     ~H"""
-    <SaladUI.Input.input type={@type} default-value={@rest[:value]} class={if @type in ["radio", "checkbox"], do: "w-4 h-4 p-0 shrink-0"} {@rest} />
+    <input type={@type} class={[
+      @type in ~w(checkbox radio) && "w-4 h-4 p-0 shrink-0",
+      @type not in ~w(checkbox radio range hidden) && "work-input",
+      @class
+    ]} {@rest} />
     """
   end
 
@@ -102,7 +108,7 @@ defmodule RitmicaWeb.WorkplaceControls do
   def otp(assigns) do
     ~H"""
     <span class="work-otp">
-      <SaladUI.Input.input name={@name} type="text" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required {%{inputmode: "numeric"}} {@rest} />
+      <.input name={@name} type="text" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required {%{inputmode: "numeric"}} {@rest} />
     </span>
     """
   end

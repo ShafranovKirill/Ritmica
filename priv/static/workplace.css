@@ -42,10 +42,10 @@ body.work-auth { display: block; padding: 0; min-height: 100vh; }
 .ritmica-login-panel { display: grid; gap: 1.2rem; }
 .ritmica-login-panel h1 { font-size: clamp(22px, 3vw, 26px); line-height: 1.2; margin: 0; }
 .ritmica-login-options { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
-.ritmica-login-panel input:not([type=checkbox]), .ritmica-login-panel button { min-height: 3rem; }
+.ritmica-login-panel input:not([type=checkbox]), .ritmica-login-panel button { min-height: var(--control-height-login); }
 
 .ritmica-login-header { box-sizing: border-box; width: 100%; }
-.ritmica-login-panel .work-button { width: 100%; min-height: 52px; font-size: 16px; }
+.ritmica-login-panel .work-button { width: 100%; min-height: var(--control-height-login); font-size: 16px; }
 
 @media (forced-colors: none) {
   .ritmica-login-panel .work-field input:is(:autofill, :-webkit-autofill) {
@@ -63,11 +63,12 @@ body.work-auth { display: block; padding: 0; min-height: 100vh; }
 .work-auth input[type="checkbox"], #workplace input[type="checkbox"] { accent-color: var(--primary); }
 
 /* One native input keeps paste, selection and OS one-time-code autofill. */
-.work-otp { display: block; width: min(100%, 18rem); container-type: inline-size; overflow: clip; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-:is(input, textarea, select):focus-visible,
+.work-otp { display: block; width: min(100%, 18rem); container-type: inline-size; overflow: clip; border: var(--control-border-width) solid var(--field-border); border-radius: var(--control-radius); background: var(--surface); }
+.work-otp:has([aria-invalid="true"]) { border-color: var(--error); }
+:is(input, textarea, select, .work-filter-select-trigger, .work-filter-period-trigger, .work-button):focus-visible,
 .work-otp:focus-within {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline: var(--control-focus);
+  outline-offset: 2px;
   --tw-ring-offset-shadow: 0 0 transparent;
   --tw-ring-shadow: 0 0 transparent;
 }

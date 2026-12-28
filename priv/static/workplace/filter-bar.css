@@ -1,5 +1,5 @@
 .work-filter-bar, .work-filter-row { max-width:100%; }
-.work-filter-bar { position: relative; --filter-control-size: 2.55rem; min-width: 0; margin: 0; }
+.work-filter-bar { position: relative; --filter-control-size: var(--control-height); min-width: 0; margin: 0; }
 .work-filter-bar.work-card:not(.admin-card) { padding: .8rem; }
 .work-filter-row {
   display: flex;
@@ -9,28 +9,18 @@
   gap: .65rem .8rem;
   min-width: 0;
 }
-:is(.schedule-controls-plan, .group-list-filters) :is(.work-filter-period-trigger, .work-filter-select-trigger) {
-  --field-border: var(--border);
-}
 .work-filter-row > .work-field { flex: 1 1 12rem; max-width: 20rem; }
 .work-filter-select, .work-filter-period { position: relative; min-width:0; }
 .work-filter-period-trigger { white-space:normal; overflow-wrap:anywhere; }
 .work-filter-select-trigger, .work-filter-period-trigger {
   appearance: none;
+  height: auto;
   display: flex;
   align-items: center;
   gap: .55rem;
-  width: 100%;
-  min-height: 2.55rem;
-  padding: .43rem .75rem;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
   text-align: start;
   cursor: pointer;
 }
-.work-filter-select-trigger:hover, .work-filter-period-trigger:hover { border-color: var(--muted); }
 .work-filter-select-trigger .select-value {
   min-width: 0;
   overflow: hidden;
@@ -71,14 +61,15 @@
 .work-filter-select-option, .work-filter-period-option {
   position: relative;
   appearance: none;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--control-height);
   padding: .4rem .65rem;
   border: 0;
-  border-radius: .45rem;
+  border-radius: var(--control-radius-compact);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -139,12 +130,11 @@
   max-width: 22rem;
 }
 .work-filter-row-compact > .work-filter-period { flex: 0 1 13.5rem; }
-.work-filter-row-compact > .work-button { min-height: var(--filter-control-size, 2.55rem); }
+.work-filter-row-compact > .work-button { min-height: var(--filter-control-size, var(--control-height)); }
 .work-filter-row-compact > .work-field > .work-filter-select > .work-filter-select-trigger,
 .work-filter-row-compact > .work-field > .ritmica-search > input,
 .work-filter-row-compact > .work-filter-period .work-filter-period-trigger {
-  --field-border: var(--border);
-  min-height: var(--filter-control-size, 2.55rem);
+  min-height: var(--filter-control-size, var(--control-height));
   box-shadow: var(--filter-control-shadow);
 }
 .work-filter-row-compact, .list-sort {
@@ -165,18 +155,17 @@
 }
 .list-sort, .work-button.filter-toggle, .list-sort .work-filter-select-trigger {
   position: relative;
-  width: var(--filter-control-size, 2.55rem);
-  min-width: var(--filter-control-size, 2.55rem);
-  height: var(--filter-control-size, 2.55rem);
-  min-height: var(--filter-control-size, 2.55rem);
+  width: var(--filter-control-size, var(--control-height));
+  min-width: var(--filter-control-size, var(--control-height));
+  height: var(--filter-control-size, var(--control-height));
+  min-height: var(--filter-control-size, var(--control-height));
   padding: 0;
   flex: none;
 }
-.list-sort .work-filter-select-trigger { --field-border: var(--border); box-shadow: var(--filter-control-shadow); }
+.list-sort .work-filter-select-trigger { box-shadow: var(--filter-control-shadow); }
 .list-sort:hover .work-filter-select-trigger,
 .work-filter-row-compact > .work-field > .work-filter-select > .work-filter-select-trigger:hover,
 .work-filter-row-compact > .work-filter-period .work-filter-period-trigger:hover {
-  border-color: var(--border);
   background: var(--background);
 }
 .list-sort .work-filter-select-trigger > span { display: none; }
@@ -188,10 +177,6 @@
   pointer-events: none;
 }
 .list-sort[data-active=true] button, .filter-toggle:has(.filter-count) { background: var(--hover); }
-.list-sort .work-filter-select-trigger:focus-visible, .work-button.filter-toggle:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 .filter-count {
   position: absolute;
   inset: -.4rem -.35rem auto auto;
@@ -250,7 +235,7 @@
 .segment-table { overflow: hidden; }
 .segment-table .table-pagination { padding: 0 1rem .8rem; }
 @media (max-width: 600px) {
-  .work-filter-bar, .work-filter-row-compact { --filter-control-size: 2.75rem; }
+  .work-filter-bar, .work-filter-row-compact { --filter-control-size: var(--control-height-touch); }
   .work-filter-row-compact > .work-filter-period { flex: 1 1 8rem; }
   .list-filter-panel[popover] { margin: auto auto .75rem; }
   .list-filter-panel > footer > * { flex: 1; }

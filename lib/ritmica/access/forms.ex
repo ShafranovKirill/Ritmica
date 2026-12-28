@@ -260,13 +260,30 @@ defmodule Ritmica.Access.Forms do
   end
 
   def branch_url(organization_id, branch_id) do
-    with path when is_binary(path) <- branch_path(organization_id, branch_id),
-         %Address{host: host} <-
-           Repo.get_by(Address, organization_id: organization_id, permanent: true) do
-      local? = Application.get_env(:ritmica, :local_site_addresses, false)
-      scheme = if local?, do: "http", else: "https"
-      port = if local?, do: ":4000", else: ""
-      "#{scheme}://#{host}#{port}/#{path}"
+    if Ritmica.PublicURL.local?() do
+      local_url(organization_id, {:branch, :primary, branch_id})
+    else
+      with path when is_binary(path) <- branch_path(organization_id, branch_id),
+           %Address{host: host} <-
+             Repo.get_by(Address, organization_id: organization_id, permanent: true) do
+        "https://#{host}/#{path}"
+      end
+    end
+  end
+
+  def local_url(org, :primary) do
+    case primary_form_id(org) do
+      nil -> local_url(org, :default_path)
+      id -> local_url(org, {:id, id})
+    end
+  end
+
+  def local_url(org, selector) do
+    with {:ok, page, _} <- active(org, selector),
+         %Company{slug: slug} <- Repo.get(Company, org) do
+      base_url() <> permanent_path(slug, page)
+    else
+      _ -> nil
     end
   end
 

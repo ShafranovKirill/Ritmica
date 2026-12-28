@@ -717,12 +717,12 @@ async function crowdedStore() {
       for (const control of [open, yandex]) {
         const style = getComputedStyle(control);
         if (style.backgroundColor !== "rgb(255, 255, 255)" || style.borderTopWidth !== "1px" ||
-            style.borderTopLeftRadius !== "10px" || style.boxShadow === "none" || control.scrollWidth > control.clientWidth) return false;
+            style.borderTopLeftRadius !== "12px" || style.boxShadow === "none" || control.scrollWidth > control.clientWidth) return false;
         const label = document.createRange();
         label.selectNodeContents(control.lastElementChild);
         if (label.getClientRects().length !== 1) return false;
       }
-      if (first.height < 40 || second.height < 40 || Math.abs(first.width - second.width) > 1 ||
+      if (first.height < 44 || second.height < 44 || Math.abs(first.width - second.width) > 1 ||
           Math.abs(first.left - map.left - 10) > 1 || Math.abs(map.right - second.right - 10) > 1 ||
           first.top <= map.top || Math.abs(map.bottom - second.bottom - 10) > 1) return false;
       if (singleRow ? first.top !== second.top || Math.abs(second.left - first.right - 8) > 1

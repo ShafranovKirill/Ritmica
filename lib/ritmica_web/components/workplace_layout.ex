@@ -173,8 +173,8 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <RitmicaWeb.WorkplaceControls.field_error :if={@message && @error?}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
         <form :if={!@recovery} method="post" action={@prefix <> "/sign-in"} class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Label.label class="work-field">{gettext("Почта")}<SaladUI.Input.input name="email" type="email" autocomplete="username" required /></SaladUI.Label.label>
-          <SaladUI.Label.label class="work-field">{gettext("Пароль")}<SaladUI.Input.input id="work-password" name="password" type="password" autocomplete="current-password" required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field">{gettext("Почта")}<RitmicaWeb.WorkplaceControls.input name="email" type="email" autocomplete="username" required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field">{gettext("Пароль")}<RitmicaWeb.WorkplaceControls.input id="work-password" name="password" type="password" autocomplete="current-password" required /></SaladUI.Label.label>
           <div class="ritmica-login-options"><SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label><a href={@prefix <> "/password"}>{gettext("Не помню пароль")}</a></div>
           <SaladUI.Button.button class="work-button work-primary">{gettext("Войти")}</SaladUI.Button.button>
         </form>
@@ -185,7 +185,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         </form>
         <form :if={@recovery && @verified} method="post" action={@prefix <> "/verify"} class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<SaladUI.Input.input id="work-password" type="password" name="password" autocomplete="new-password" minlength="12" required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<RitmicaWeb.WorkplaceControls.input id="work-password" type="password" name="password" autocomplete="new-password" minlength="12" required /></SaladUI.Label.label>
           <SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label>
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить пароль и войти")}</SaladUI.Button.button>
         </form>
@@ -205,7 +205,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <RitmicaWeb.WorkplaceControls.field_error :if={@message}>{@message}</RitmicaWeb.WorkplaceControls.field_error>
         <form method="post" action="/panel/initial-password" class="work-stack">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<SaladUI.Input.input id="work-password" type="password" name="password" minlength="12" autocomplete="new-password" required /></SaladUI.Label.label>
+          <SaladUI.Label.label class="work-field">{gettext("Новый пароль (минимум 12 символов)")}<RitmicaWeb.WorkplaceControls.input id="work-password" type="password" name="password" minlength="12" autocomplete="new-password" required /></SaladUI.Label.label>
           <SaladUI.Label.label><SaladUI.Checkbox.checkbox data-show-password /> {gettext("Показать пароль")}</SaladUI.Label.label>
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сменить пароль")}</SaladUI.Button.button>
         </form>
@@ -343,7 +343,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
     ~H"""
     <form method="post" action={@prefix <> "/password"} class="work-stack">
       <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-      <SaladUI.Label.label class="work-field"><span>{if @registration, do: gettext("Почта"), else: gettext("Телефон или почта")}</span><SaladUI.Input.input name="email" type={if @registration, do: "email", else: "text"} autocomplete="username" required /></SaladUI.Label.label>
+      <SaladUI.Label.label class="work-field"><span>{if @registration, do: gettext("Почта"), else: gettext("Телефон или почта")}</span><RitmicaWeb.WorkplaceControls.input name="email" type={if @registration, do: "email", else: "text"} autocomplete="username" required /></SaladUI.Label.label>
       <SaladUI.Button.button class="work-button work-primary">{gettext("Получить код")}</SaladUI.Button.button>
     </form>
     """

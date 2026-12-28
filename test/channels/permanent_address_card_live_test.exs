@@ -147,6 +147,49 @@ defmodule Ritmica.PermanentAddressCardLiveTest do
     refute has_element?(owner, "##{id} a[href='#{url}']")
   end
 
+  test "development shows the published local URL without DNS checks", %{
+    studio: s,
+    address: address
+  } do
+    for {key, value} <- [local_site_addresses: true, public_base_url: "http://127.0.0.1:4000"] do
+      previous = Application.fetch_env(:ritmica, key)
+      Application.put_env(:ritmica, key, value)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, old} -> Application.put_env(:ritmica, key, old)
+          :error -> Application.delete_env(:ritmica, key)
+        end
+      end)
+    end
+
+    job = Repo.get!(Oban.Job, address.check_job_id)
+    assert :ok = PermanentCheck.perform(%{job | attempt: 1})
+    refute Repo.reload!(address).verified_at
+
+    assert {:error, :local_mode} =
+             SiteAddresses.request_permanent_check(s.owner.id, s.org.id, :owner)
+
+    assert {:ok, _} = Organizations.set_blocks(s.operator.id, s.org.id, [:online_booking])
+    assert {:ok, _} = Organizations.set_catalog_public(s.operator.id, s.org.id, true)
+    assert {:ok, page} = Publication.save_draft(s.owner.id, s.org.id, %{})
+    assert {:ok, _} = Publication.mark_ready(s.owner.id, s.org.id, page.revision)
+    assert {:ok, _} = Publication.publish(s.owner.id, s.org.id, page.revision, "local-card")
+
+    {owner, _, _} = open_owner(s)
+    id = "owner-permanent-address-#{s.org.id}"
+    url = "http://127.0.0.1:4000/public/#{s.org.slug}/form"
+    assert has_element?(owner, "##{id}", "в режиме разработки")
+    refute has_element?(owner, "##{id}-host")
+    refute has_element?(owner, "##{id} [phx-click=verify-address]")
+    refute has_element?(owner, "##{id} dt", "Подключение")
+    assert has_element?(owner, "##{id}-url.work-input[readonly][value='#{url}']")
+    assert has_element?(owner, "##{id} a[href='#{url}']")
+    assert {:ok, _} = Publication.unpublish(s.owner.id, s.org.id)
+    refresh(owner, id)
+    refute has_element?(owner, "##{id}-url")
+  end
+
   defp open_owner(s) do
     conn = staff_conn(s.owner, "address-owner@example.test")
     path = "/panel/companies/#{s.org.id}/network/settings/profile"

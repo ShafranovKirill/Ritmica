@@ -86,7 +86,7 @@ defmodule RitmicaWeb.JournalGrid do
         </div>
         <form class="booking-preview-reason" hidden>
           <SaladUI.Label.label class="work-field">
-            {gettext("Причина неявки")}<SaladUI.Input.input name="reason" required maxlength="255" />
+            {gettext("Причина неявки")}<RitmicaWeb.WorkplaceControls.input name="reason" required maxlength="255" />
           </SaladUI.Label.label>
           <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
         </form>

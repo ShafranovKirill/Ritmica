@@ -77,12 +77,15 @@ defmodule RitmicaWeb.PermanentAddressCard do
     ~H"""
     <section id={@id} class={["admin-stack", @company_profile && @summary && "work-card admin-card studio-company-address"]} hidden={@company_profile && !@summary}>
       <div :if={@summary} class="admin-stack">
-        <h2>{gettext("Постоянный поддомен")}</h2>
-        <p :if={@company_profile} class="work-hint">
+        <h2>{if @summary.local, do: gettext("Онлайн-запись"), else: gettext("Постоянный поддомен")}</h2>
+        <p :if={@summary.local} class="work-hint">
+          {gettext("Ritmica запущена в режиме разработки. Для онлайн-записи используется локальная ссылка.")}
+        </p>
+        <p :if={@company_profile && !@summary.local} class="work-hint">
           {gettext("Это основа публичных ссылок компании. Проверка подтверждает подключение поддомена. Доступность записи для клиентов зависит от настроек локации.")}
         </p>
-        <div data-copy-group class="admin-stack">
-          <SaladUI.Input.input id={@id <> "-host"} aria-label={gettext("Постоянный поддомен")}
+        <div :if={!@summary.local} data-copy-group class="admin-stack">
+          <RitmicaWeb.WorkplaceControls.input id={@id <> "-host"} aria-label={gettext("Постоянный поддомен")}
             readonly value={@summary.address.host} />
           <div class="admin-actions">
             <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
@@ -91,7 +94,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
           <span data-copy-feedback role="status"></span>
         </div>
         <dl class="operator-facts" aria-live="polite">
-          <div><dt>{gettext("Подключение")}</dt><dd>{address_status(@summary)}</dd></div>
+          <div :if={!@summary.local}><dt>{gettext("Подключение")}</dt><dd>{address_status(@summary)}</dd></div>
           <div :if={@summary.state in ~w(executing available scheduled retryable)}>
             <dt>{gettext("Текущая проверка")}</dt>
             <dd>{if @summary.state == "executing", do: gettext("Проверяем…"), else: gettext("Ожидает запуска")}</dd>
@@ -99,11 +102,11 @@ defmodule RitmicaWeb.PermanentAddressCard do
           <div :if={@summary.next_at}>
             <dt>{gettext("Следующая попытка")}</dt><dd>{timestamp(@summary.next_at)}</dd>
           </div>
-          <div :if={@summary.address.checked_at}>
+          <div :if={!@summary.local && @summary.address.checked_at}>
             <dt>{gettext("Последняя проверка")}</dt>
             <dd>{timestamp(@summary.address.checked_at)} {reason(@summary.address.check_reason)}</dd>
           </div>
-          <div :if={@summary.address.verified_at && @summary.address.check_reason}>
+          <div :if={!@summary.local && @summary.address.verified_at && @summary.address.check_reason}>
             <dt>{gettext("Последняя успешная проверка")}</dt><dd>{timestamp(@summary.address.verified_at)}</dd>
           </div>
           <div>
@@ -116,7 +119,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
           </div>
         </dl>
         <div :if={@summary.link} data-copy-group class="admin-stack">
-          <SaladUI.Input.input id={@id <> "-url"} aria-label={gettext("Ссылка для записи")}
+          <RitmicaWeb.WorkplaceControls.input id={@id <> "-url"} aria-label={gettext("Ссылка для записи")}
             readonly value={@summary.link} />
           <div class="admin-actions">
             <a href={@summary.link} class="work-button work-outline">{gettext("Открыть форму записи")}</a>
@@ -125,7 +128,7 @@ defmodule RitmicaWeb.PermanentAddressCard do
           </div>
           <span data-copy-feedback role="status"></span>
         </div>
-        <div class="admin-actions">
+        <div :if={!@summary.local} class="admin-actions">
           <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
             phx-click="verify-address" phx-target={@myself}>
             {gettext("Проверить поддомен")}

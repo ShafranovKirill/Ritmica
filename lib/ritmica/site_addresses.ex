@@ -149,7 +149,20 @@ defmodule Ritmica.SiteAddresses do
   defdelegate verify(actor, org, id), to: Address
   defdelegate set_primary(actor, org, id, expected \\ :any), to: Address
 
+  defdelegate local?(), to: PublicURL
+
   def location_link(org, branch) do
+    if PublicURL.local?() do
+      case branch_url(org, branch) do
+        nil -> {:error, :unpublished}
+        url -> {:ok, url}
+      end
+    else
+      hosted_location_link(org, branch)
+    end
+  end
+
+  defp hosted_location_link(org, branch) do
     address =
       Address.permanent(org) ||
         Repo.get_by(Address, organization_id: org, primary: true, kind: :subdomain)
@@ -166,18 +179,23 @@ defmodule Ritmica.SiteAddresses do
       is_nil(path) ->
         {:error, :missing_path}
 
-      Application.get_env(:ritmica, :local_site_addresses, false) ->
-        {:ok, "http://#{address.host}:4000/#{path}"}
-
       true ->
         {:ok, "https://#{address.host}/#{path}"}
     end
   end
 
   def ready_url(org) do
-    case Repo.get_by(Address, organization_id: org, primary: true) do
-      address ->
-        if ready?(address), do: {:ok, url(address)}, else: {:error, :address_not_ready}
+    if PublicURL.local?() do
+      case Repo.get(Organization, org) do
+        nil -> {:error, :address_not_ready}
+        company -> {:ok, PublicURL.base_url() <> PublicURL.form_path(company.slug)}
+      end
+    else
+      address = Repo.get_by(Address, organization_id: org, primary: true)
+
+      if ready?(address),
+        do: {:ok, "https://#{address.host}/form"},
+        else: {:error, :address_not_ready}
     end
   end
 
@@ -581,15 +599,6 @@ defmodule Ritmica.SiteAddresses do
 
       error ->
         error
-    end
-  end
-
-  defp url(address) do
-    if address.kind == :subdomain && Application.get_env(:ritmica, :local_site_addresses, false) do
-      "http://127.0.0.1:4000" <>
-        PublicURL.form_path(Repo.get!(Organization, address.organization_id).slug)
-    else
-      "https://#{address.host}/form"
     end
   end
 

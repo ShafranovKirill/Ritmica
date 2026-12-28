@@ -396,7 +396,9 @@
         cancel={organization_tab(@data.organization.id, "profile", @params)} />
       <div :if={active_section(@data.tab) == "site"} class="admin-stack">
         <SaladUI.Card.card class="work-card admin-card admin-stack">
-          <div class="admin-heading">
+          <.live_component :if={Ritmica.SiteAddresses.local?()} module={RitmicaWeb.PermanentAddressCard}
+            id={"operator-local-address-#{@data.organization.id}"} actor={@actor} org={@data.organization.id} scope={:operator} />
+          <div :if={!Ritmica.SiteAddresses.local?()} class="admin-heading">
             <h2>{gettext("Сайт и онлайн-запись")}</h2>
             <.link :if={@data.permanent || :online_booking in @data.organization.enabled_blocks}
               id="operator-change-domain" patch={organization_tab(@data.organization.id, "domain", @params)} aria-haspopup="dialog"
@@ -404,12 +406,11 @@
             <.link :if={!@data.permanent && :online_booking not in @data.organization.enabled_blocks}
               patch={organization_tab(@data.organization.id, "blocks", @params)} class="work-button work-outline">{gettext("Настроить модуль")}</.link>
           </div>
-          <dl class="operator-facts">
+          <dl :if={!Ritmica.SiteAddresses.local?()} class="operator-facts">
             <div><dt>{gettext("Поддомен")}</dt><dd>{(@data.permanent && @data.permanent.host) || (@data.address && @data.address.host) || gettext("Не задан")}</dd></div>
             <div><dt>{gettext("Онлайн-запись")}</dt><dd>{if :online_booking in @data.organization.enabled_blocks, do: gettext("Включена"), else: gettext("Выключена")}</dd></div>
             <div><dt>{gettext("Публикация")}</dt><dd><.link :if={@data.summary.published_url} href={@data.summary.published_url} class="work-inline-link">{@data.summary.published_url}</.link><span :if={!@data.summary.published_url}>{gettext("Не опубликовано")}</span></dd></div>
             <div :if={@data.address && !@data.permanent}><dt>{gettext("Состояние адреса")}</dt><dd>{cond do
-              Application.get_env(:ritmica, :local_site_addresses, false) && @data.address.kind == :subdomain -> gettext("Локальный режим")
               @data.address.primary -> gettext("Основной адрес")
               :failed in [@data.address.dns, @data.address.https] -> gettext("Проверка не пройдена")
               true -> gettext("Ожидает подключения")

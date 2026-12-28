@@ -37,6 +37,15 @@ defmodule Ritmica.BookingCheckTest do
     %{s: s, trainer: trainer, actor: s.owner.id, org: s.org.id, branch: s.branch.id}
   end
 
+  test "development links to the published location form by path", c do
+    publish_location(c)
+    Application.put_env(:ritmica, :local_site_addresses, true)
+    on_exit(fn -> Application.delete_env(:ritmica, :local_site_addresses) end)
+    assert {:ok, %{url: url, reason: nil}} = Publication.location_page(c.actor, c.org, c.branch)
+    assert String.starts_with?(url, Ritmica.PublicURL.base_url() <> "/public/#{c.s.org.slug}/f/")
+    assert {:ok, %{time: "10:15"}} = check(c)
+  end
+
   test "uses the published day for one pair and does not create a visit", c do
     publish_location(c)
 

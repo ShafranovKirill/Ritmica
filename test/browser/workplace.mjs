@@ -17,6 +17,11 @@ try {
   // Loading must preserve the layout and never expose the fallback before the calendar is ready.
   const loadingProbe = await browser.newPage({ baseURL: "http://localhost:4000" });
   await loadingProbe.context().addCookies(await page.context().cookies());
+  async function checkJournalBackdrop(dialog) {
+    const color = await dialog.evaluate(el => getComputedStyle(el, "::backdrop").backgroundColor);
+    const dark = await page.locator("html").evaluate(el => el.dataset.theme === "dark");
+    assert.equal(color, dark ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)");
+  }
   const journalPath = process.env.LOCATION + process.env.GROUP_PATH.split("&record=")[0];
   const fallback = loadingProbe.locator(".work-journal-results[data-has-rows]");
   const calendar = loadingProbe.locator("#journal-calendar");
@@ -180,6 +185,7 @@ try {
     await card.locator("[title='К записи']").click();
     const visit = page.locator("#visit-sheet:modal");
     await visit.waitFor();
+    await checkJournalBackdrop(visit);
     assert.equal(await journal.evaluate(el => el.isConnected), true);
     for (const [dialog, label] of [[visit, "Назад к клиенту"], [card, "Назад к занятию"]]) {
       const arrow = dialog.getByRole("link", { name: label, exact: true });
@@ -208,6 +214,14 @@ try {
     assert.equal(await page.locator("dialog:modal").count(), 0);
     assert.equal(await grid.evaluate(el => el.isConnected && el.scrollTop), scrollTop);
     assert.equal(new URL(page.url()).searchParams.get("scale"), "5");
+    await page.goto(journalPath);
+    await page.locator(".phx-connected").first().waitFor();
+    await page.locator("#journal-new-booking").click();
+    const booking = page.locator("#new-booking-sheet:modal");
+    await booking.waitFor();
+    await checkJournalBackdrop(booking);
+    await page.keyboard.press("Escape");
+    await booking.waitFor({state:"detached"});
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(process.env.SEGMENTS);

@@ -52,7 +52,7 @@ defmodule Ritmica.Publication.LocationPage do
         {:ok, branch} ->
           location = Organizations.booking_location(org, id, false)
 
-          with {:ok, ref} <- check_reference(location, member.role),
+          with {:ok, ref} <- check_reference(location),
                do: with_booking_catalog(ref, branch, callback)
 
         {:error, _} ->
@@ -61,22 +61,12 @@ defmodule Ritmica.Publication.LocationPage do
     end)
   end
 
-  defp check_reference(%{booking_visible: false}, _role), do: {:error, :not_visible}
+  defp check_reference(%{booking_visible: false}), do: {:error, :not_visible}
 
-  defp check_reference(%{id: id, company: company} = location, role) do
+  defp check_reference(%{id: id, company: company} = location) do
     case info(location) do
       %{reason: nil, url: url} when is_binary(url) ->
         {:ok, {company.slug, {:branch, :primary, id}, nil}}
-
-      %{reason: :address_not_ready} when role == :owner ->
-        # Match the permanent URL shown by the local demo editor.
-        with true <- Application.get_env(:ritmica, :demo_home, false),
-             true <- company.catalog_public,
-             {:ok, %{id: form}} when is_integer(form) <- source(company.id, id) do
-          {:ok, {company.slug, {:branch, {:id, form}, id}, nil}}
-        else
-          _ -> {:error, :unavailable}
-        end
 
       _ ->
         {:error, :unavailable}
@@ -215,7 +205,8 @@ defmodule Ritmica.Publication.LocationPage do
             not company.catalog_public ->
               :catalog_closed
 
-            not Enum.any?(SiteAddresses.branch_paths_for(org), &(&1.branch_id == id)) ->
+            not Ritmica.PublicURL.local?() and
+                not Enum.any?(SiteAddresses.branch_paths_for(org), &(&1.branch_id == id)) ->
               :unpublished
 
             true ->
@@ -248,20 +239,6 @@ defmodule Ritmica.Publication.LocationPage do
     do: {page.organization_id, id, page.id, page.revision, page.version_id, visible}
 
   defp snapshot(page, id, info) do
-    info =
-      if Application.get_env(:ritmica, :demo_home, false) && page.id &&
-           info.reason == :address_not_ready do
-        url = "http://127.0.0.1:4000" <> PublishedForm.permanent_path(info.company.slug, page)
-
-        %{
-          info
-          | url: url,
-            reason: if(info.company.catalog_public, do: nil, else: :catalog_closed)
-        }
-      else
-        info
-      end
-
     values =
       Map.new(Branding.headings(), fn {key, choices} ->
         {key, get_in(page.draft, ["theme", key]) || hd(choices)}

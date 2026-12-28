@@ -1,7 +1,7 @@
 .work-schedule-screen .work-workspace {display:flex; flex-direction:column; height:100dvh}
 .work-schedule-main {flex:1; min-height:0; max-width:none; padding:1rem}
 .schedule-content {display:flex; flex-direction:column; height:100%; min-height:0}
-.schedule-controls {--schedule-control-size:2.55rem; display:flex; flex:none; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.65rem; min-width:0}
+.schedule-controls {--schedule-control-size:var(--control-height); display:flex; flex:none; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.65rem; min-width:0}
 .schedule-filter-panel {min-width:0}
 .schedule-filter-panel:not([popover]) {display:contents}
 .schedule-filter-toggle.work-button,.schedule-week-short {display:none}
@@ -19,7 +19,7 @@
 .schedule-filter-fields > .work-field {flex:1 1 10rem; width:clamp(7rem,10vw,11rem)}
 .schedule-filter-panel[popover] .schedule-filter-fields {display:grid; gap:.5rem}
 .schedule-filter-panel[popover] .schedule-filter-fields > .work-field {width:100%}
-.work-schedule-filter-form .schedule-reset {flex:none; height:2.55rem; width:2.55rem; padding:0}
+.work-schedule-filter-form .schedule-reset {flex:none; height:var(--control-height); width:var(--control-height); padding:0}
 .work-schedule-filter-form .work-field {min-width:0; max-width:none}
 #schedule-staff-trigger span {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
 .work-schedule-people {
@@ -27,10 +27,10 @@
   margin:.35rem 0; padding:.35rem; width:min(20rem,calc(100vw - 2rem)); max-height:min(22rem,50dvh); overflow:auto;
   color:var(--ink); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 .45rem 1.25rem var(--shadow-popover);
 }
-.work-schedule-people label {display:flex; align-items:center; gap:.55rem; min-height:2.5rem; padding:.35rem .55rem; border-radius:.4rem; cursor:pointer}
+.work-schedule-people label {display:flex; align-items:center; gap:.55rem; min-height:2.5rem; padding:.35rem .55rem; border-radius:var(--control-radius-compact); cursor:pointer}
 .work-schedule-people label:is(:hover,:focus-within) {background:var(--hover)}
 .work-schedule-people label:focus-within {outline:2px solid var(--focus); outline-offset:-2px}
-.work-schedule-people input[type=checkbox] {flex:none; width:1.1rem; height:1.1rem; min-height:0; padding:0}
+.work-schedule-people input[type=checkbox] {flex:none; width:var(--check-size); height:var(--check-size); min-height:0; padding:0}
 .work-schedule-people p {margin:.5rem}
 .work-schedule-toolbar {display:flex; align-items:center; gap:.4rem; flex-wrap:nowrap; margin:0}
 .schedule-controls:not(.schedule-controls-pro) .work-schedule-toolbar {order:-1}
@@ -74,7 +74,7 @@
   display:inline-flex; align-items:center; justify-self:start; gap:.15rem; width:max-content;
   padding:3px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface);
 }
-.schedule-switch .work-button {min-width:0; min-height:calc(var(--schedule-control-size) - 8px); padding:.25rem .75rem; border-radius:calc(var(--radius) - 4px); border:0; box-shadow:none; white-space:nowrap; color:var(--muted)}
+.schedule-switch .work-button {min-width:0; min-height:calc(var(--schedule-control-size) - 8px); padding:.25rem .75rem; border-radius:var(--control-radius-compact); border:0; box-shadow:none; white-space:nowrap; color:var(--muted)}
 .schedule-switch .work-button.is-current {background:var(--hover); color:var(--ink); font-weight:650}
 .schedule-switch .work-button:hover {color:var(--ink)}
 .schedule-switch .work-button:focus-visible {outline:2px solid var(--focus); outline-offset:-2px}
@@ -215,11 +215,6 @@
 .schedule-entry-date {color:var(--muted)}
 .schedule-entry-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
 .schedule-entry-switch {display:flex; align-items:center; gap:.55rem; cursor:pointer}
-.schedule-entry-switch input[role=switch] {appearance:none; flex:none; width:2.35rem; height:1.35rem; padding:.13rem; border:1px solid var(--border); border-radius:1rem; background:var(--surface); cursor:pointer}
-.schedule-entry-switch input[role=switch]::after {content:""; display:block; width:.95rem; height:.95rem; border-radius:50%; background:var(--muted)}
-.schedule-entry-switch input[role=switch]:checked {background:var(--ink)}
-.schedule-entry-switch input[role=switch]:checked::after {transform:translateX(.94rem); background:var(--surface)}
-.schedule-entry-switch input[role=switch]:focus-visible {outline:2px solid var(--focus); outline-offset:2px}
 @media (max-width:760px) {
   .work-schedule-pro {--schedule-person-width:7rem; --schedule-total-width:3.75rem}
   .work-schedule-pro tbody th .staff-avatar {display:none}
@@ -260,7 +255,7 @@
 .schedule-controls-plan .work-schedule-people label:has(input:checked) {background:var(--hover); font-weight:650}
 .schedule-controls-plan .schedule-all-staff {
   justify-content:start; width:100%; min-height:2.25rem; padding:.35rem .55rem;
-  margin-bottom:.2rem; border-radius:.4rem
+  margin-bottom:.2rem; border-radius:var(--control-radius-compact)
 }
 .schedule-controls-plan .schedule-all-staff[aria-current=true] {background:var(--hover); font-weight:650}
 .schedule-controls-plan .work-field:has(#schedule-staff-list:popover-open) #schedule-staff-trigger svg {transform:rotate(180deg)}
