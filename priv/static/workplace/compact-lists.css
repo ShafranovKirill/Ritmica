@@ -12,7 +12,6 @@
 }
 .table-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .row-actions .table-action + .table-action { margin-left: .25rem; }
-#network-register .network-register-open .table-action { display: inline-flex; }
 @media (max-width: 760px), (pointer: coarse) {
   .work-button.table-action { width: var(--control-height-touch); min-height: var(--control-height-touch); }
 }
@@ -32,7 +31,7 @@
     box-shadow: none;
   }
 }
-/* Registry panels also have the responsive padding from .admin-card in shell.css.
+/* Registry panels also have the responsive padding from .admin-card in base.css.
    Keep it in the layout so switching modes cannot change the table width. */
 @container list-panel (max-width: calc(762px + clamp(2rem, 3.4vw, 3rem))) {
   .work-card.admin-card:has(> :is(.report-table, .growth-table, .publication-table, .ops-table) :is(.data-table, .network-register-table)) {
@@ -42,15 +41,15 @@
     box-shadow: none;
   }
 }
-.data-table-scroll, #network-register .report-table { container: records / inline-size; }
+.data-table-scroll { container: records / inline-size; }
 @container records (max-width: 760px) {
-  :is(.data-table:not(.group-schedule-table), #network-register .network-register-table) {
+  .data-table:not(.group-schedule-table) {
     display: block;
     min-width: 0;
     width: 100%;
     white-space: normal;
   }
-  :is(.data-table:not(.group-schedule-table), .network-register-table) > :is(tbody, tfoot) {
+  .data-table:not(.group-schedule-table) > :is(tbody, tfoot) {
     display: grid;
     gap: .55rem;
     background: var(--background);
@@ -80,7 +79,7 @@
     padding: .5rem;
     border: 0;
   }
-  :is(.data-table:not(.group-schedule-table), .network-register-table) > :is(tbody,tfoot) > tr {
+  .data-table:not(.group-schedule-table) > :is(tbody,tfoot) > tr {
     display: grid;
     grid-template-columns: repeat(2,minmax(0,1fr));
     align-items: center;
@@ -90,7 +89,7 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
-  :is(.data-table:not(.group-schedule-table), #network-register .network-register-table) > :is(tbody,tfoot) > tr > :is(td,th) {
+  .data-table:not(.group-schedule-table) > :is(tbody,tfoot) > tr > :is(td,th) {
     display: block;
     min-width: 0;
     width: auto;
@@ -138,13 +137,13 @@
   #operator-counterparties tbody tr > .counterparty-actions::before { display: none; }
   .data-table tbody tr > td.finance-number:last-child { font-weight: 600; }
   .data-table tfoot { margin-top: .6rem; font-weight: 600; }
-  .ops-clients .data-table tbody tr { grid-template-areas: "client phone" "branch staff"; }
+  .ops-clients .data-table tbody tr { grid-template-areas: "client actions" "branch staff" "phone phone"; }
   .ops-clients .data-table tbody tr td:first-child { grid-area: client; }
   .ops-clients td:nth-child(2) { grid-area: branch; }
-  .ops-clients td:nth-child(3) { grid-area: staff; }
-  .ops-clients .data-table tbody tr td:nth-child(4) { grid-area: phone; justify-self: end; }
-  .ops-clients .data-table tbody td[data-label]:nth-child(4)::before { display: none; }
-  .ops-clients .data-table tbody tr:not(:has(td:nth-child(4))) td:first-child { grid-column: 1 / -1; }
+  .ops-clients td:nth-child(3):not(.customer-phone,.row-actions) { grid-area: staff; }
+  .ops-clients .data-table tbody tr td.customer-phone { grid-area: phone; }
+  .ops-clients .data-table tbody td.customer-phone[data-label]::before { display: none; }
+  .ops-clients .data-table tbody tr td.row-actions { grid-area: actions; white-space: nowrap; }
   .journal-entries tbody tr { grid-template-areas: "subject time" "staff status" "staff action"; }
   .journal-entries.data-table tbody tr td:first-child { grid-area: time; justify-self: end; }
   .journal-entries tbody td:nth-child(2) { grid-area: subject; }
@@ -152,6 +151,16 @@
   .journal-entries tbody td:nth-child(4) { grid-area: status; justify-self: end; }
   .journal-entries.data-table tbody tr td:last-child { grid-area: action; justify-self: end; }
   .journal-entries.data-table tbody td[data-label]:nth-child(2)::before { display: none; }
+  .data-table.team-table tbody tr { position: relative; }
+  .data-table.team-table tbody tr th:first-child { padding-right: 3.5rem; }
+  .team-table tbody td:nth-child(4) { grid-column: 1 / -1; }
+  .data-table.team-table tbody td.team-action-cell { width: auto; position: absolute; top: .65rem; right: .65rem; }
+  .team-table .team-more { width: var(--control-height-touch); min-height: var(--control-height-touch); }
+  .data-table.today-table tbody tr th:first-child { grid-column: 1; }
+  .today-table tbody td:last-child { grid-area: 1 / 2; justify-self: end; }
+  .branch-day-table caption { display: block; }
+  .data-table.branch-day-table tbody tr td:first-child { grid-area: 1 / 2; text-align: end; }
+  .branch-day-table tbody td:nth-child(2) { grid-area: 1 / 1; }
   .network-register-table td[data-label] { align-self: start; }
   .network-register-table .network-register-customer { grid-column: 1 / -1; grid-row: 1; }
   .network-register-table .network-register-open { grid-column: 2; grid-row: 1; justify-self: end; }
@@ -161,19 +170,6 @@
 }
 
 @media (max-width: 760px) {
-  .team-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    gap: .55rem .7rem;
-    align-items: center;
-    padding: .8rem 0;
-  }
-  .team-table tbody tr > :is(td,th) { min-width: 0; padding: 0; }
-  .team-table tbody th:first-child { grid-column: 1 / -1; padding-right: 3rem; }
-  .team-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
-  .team-table tbody td:nth-child(4) { grid-column: 1 / -1; }
-  .team-table tbody td.team-action-cell { position: absolute; top: .65rem; right: 0; }
-  .team-table .team-more { width: var(--control-height-touch); min-height: var(--control-height-touch); }
   .service-team-table .service-team-action .service-remove { width: var(--control-height-touch); min-height: var(--control-height-touch); }
   .studio-branch-list > li, .ops-items > li, .growth-row {
     gap: .45rem;
@@ -215,14 +211,7 @@
     overflow-wrap: anywhere;
   }
   .staff-profile-rows > li > a:first-child { grid-column: 1 / -1; }
-  .today-table tbody tr {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    align-items: center;
-    gap: .55rem;
-  }
-  .today-table tbody td[data-label] { display: block; }
-  .today-table tbody td[data-label]::before { display: block; font-size: .78rem; }
-  .today-table tbody td:last-child { grid-area: 1 / 2; justify-self: end; padding: 0; }
+
 }
 @media (max-width: 760px) {
   .admin-page-heading:has(#finance-open-type, #finance-open-issue) .work-page-title { flex-basis: max-content; }

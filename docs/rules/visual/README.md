@@ -37,16 +37,18 @@
 | Разделы формы | [SectionTabs.sections](../../../lib/ritmica_web/components/section_tabs.ex) с `<:panel id="details" label={gettext("Данные")}>`. Для видимых одновременно блоков используйте stacked, для смены URL оставьте ссылки шапки или DetailPanel. |
 | Действия и состояния | [WorkplaceControls](../../../lib/ritmica_web/components/workplace_controls.ex) задаёт вариант кнопки и ссылки через `variant="outline"`. Для выхода с черновиком используйте leave_dialog, для отсутствия данных empty_state, для поиска FilterBar.empty. Звезда, ручка и расчёт последствий отмены занятия сохраняют своё поведение. |
 | Поля | [AdminFields](../../../lib/ritmica_web/components/admin_fields.ex) объединяет подпись, единицы и ошибки в field, границы периода в interval, отправку в save_bar. Для одиночного выбора задайте `type="select"`. Редактор текста сохраняет свой хук. |
-| Таблицы | [DataTable.table](../../../lib/ritmica_web/components/data_table.ex) получает готовые строки. Передавайте строки текущей страницы из TableCollection, сортировку и параметры возврата сохраняйте у списка. Для нескольких типов строк, итогов и объединённых ячеек используйте прежний слот с разметкой SaladUI.Table. |
+| Таблицы | Соблюдайте [общую геометрию страницы и таблиц](integrity.md#таблицы-и-отступы-страниц). [DataTable.table](../../../lib/ritmica_web/components/data_table.ex) получает готовые строки. Передавайте строки текущей страницы из TableCollection, сортировку и параметры возврата сохраняйте у списка. Для нескольких типов строк, итогов и объединённых ячеек используйте прежний слот с разметкой SaladUI.Table. |
 
 В [финансах](../../../lib/ritmica_web/live/finance/finance_live.html.heex) условие видимости колонки одновременно управляет заголовком и ячейкой. Обычная таблица с загрузкой и пустым результатом выглядит так.
 
 ```heex
+<SaladUI.Card.card class="work-card ops-table">
 <RitmicaWeb.DataTable.table rows={@rows} loading={@loading} row_id={fn row -> "entry-#{row.id}" end}>
   <:col :let={row} label={gettext("Название")} row_header>{row.name}</:col>
   <:col :let={row} label={gettext("Сумма")} align="end">{row.amount}</:col>
   <:empty><RitmicaWeb.WorkplaceControls.empty_state>{gettext("Список пока пуст.")}</RitmicaWeb.WorkplaceControls.empty_state></:empty>
 </RitmicaWeb.DataTable.table>
+</SaladUI.Card.card>
 ```
 
 В колонку можно вложить ссылку или DataTable.action. По умолчанию label служит и мобильной подписью. Для компактных действий задайте `label_visibility={:header}`, для заголовка только для скринридера — `label_visibility={:sr_only}`. Сохраните доступное имя каждого действия.

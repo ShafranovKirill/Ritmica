@@ -54,7 +54,7 @@ defmodule RitmicaWeb.BranchDayCards do
       {gettext("На сегодня нет предстоящих визитов и записей без отметки о приходе.")}
     </p>
     <div :for={{label, visits} <- [{gettext("Пора отметить приход"), @rows.pending}, {gettext("Ближайшие визиты"), @rows.upcoming}]} :if={visits != []} class="branch-day-slice">
-      <table class="branch-day-table">
+      <RitmicaWeb.DataTable.table class="branch-day-table">
         <caption>{label}</caption>
         <thead><tr><th scope="col">{gettext("Время")}</th><th scope="col">{gettext("Клиент")}</th><th scope="col">{gettext("Услуга")}</th><th scope="col">{gettext("Специалист")}</th></tr></thead>
         <tbody><tr :for={row <- visits}>
@@ -64,7 +64,7 @@ defmodule RitmicaWeb.BranchDayCards do
           <td data-label={gettext("Услуга")}><TableLinks.entity kind={:service} org={@scope.org} branch={@scope.branch.id} id={row.service_id} label={row.service} /></td>
           <td data-label={gettext("Специалист")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.performer_id} label={row.performer} /> <span :if={row.room} class="work-row-service">{row.room}</span></td>
         </tr></tbody>
-      </table>
+      </RitmicaWeb.DataTable.table>
     </div>
     """
   end
@@ -72,7 +72,7 @@ defmodule RitmicaWeb.BranchDayCards do
   defp body(%{kind: "groups"} = assigns) do
     ~H"""
     <p :if={@rows == []} class="branch-day-empty">{gettext("Сегодня больше нет занятий.")}</p>
-    <table :if={@rows != []} class="branch-day-table" aria-label={gettext("Ближайшие занятия")}>
+    <RitmicaWeb.DataTable.table :if={@rows != []} class="branch-day-table" aria-label={gettext("Ближайшие занятия")}>
       <thead><tr><th scope="col">{gettext("Время")}</th><th scope="col">{gettext("Занятие")}</th><th scope="col">{gettext("Тренер")}</th><th scope="col">{gettext("Занято мест")}</th></tr></thead>
       <tbody><tr :for={row <- @rows}>
         <td><time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></td>
@@ -80,21 +80,21 @@ defmodule RitmicaWeb.BranchDayCards do
         <td data-label={gettext("Тренер")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.trainer_id} label={row.trainer} /></td>
         <td data-label={gettext("Занято мест")}>{row.booked} / {row.capacity}</td>
       </tr></tbody>
-    </table>
+    </RitmicaWeb.DataTable.table>
     """
   end
 
   defp body(%{kind: "waitlist"} = assigns) do
     ~H"""
     <p :if={@rows == []} class="branch-day-empty">{gettext("На сегодня нет подходящих окон для заявок.")}</p>
-    <table :if={@rows != []} class="branch-day-table" aria-label={gettext("Лист ожидания")}>
+    <RitmicaWeb.DataTable.table :if={@rows != []} class="branch-day-table" aria-label={gettext("Лист ожидания")}>
       <thead><tr><th scope="col">{gettext("Доступное время")}</th><th scope="col">{gettext("Заявка клиента")}</th><th scope="col">{gettext("Услуга")}</th><th scope="col">{gettext("Специалист")}</th></tr></thead>
       <tbody><tr :for={row <- @rows}>
         <td><time datetime={row.starts_at}>{clock(row.starts_at, @scope.branch)}</time></td>
         <td><.link navigate={OperationsNavigation.path(@scope.org.id, :waitlist, @scope.branch.id, %{"entry" => row.id, "day" => @scope.day})} class="table-entity-link">{row.customer}</.link></td>
         <td data-label={gettext("Услуга")}><TableLinks.entity kind={:service} org={@scope.org} branch={@scope.branch.id} id={row.service_id} label={row.service} /></td><td data-label={gettext("Специалист")}><TableLinks.entity kind={:staff} org={@scope.org} branch={@scope.branch.id} id={row.performer_id} label={row.performer_name} /></td>
       </tr></tbody>
-    </table>
+    </RitmicaWeb.DataTable.table>
     """
   end
 

@@ -1,4 +1,4 @@
-<div id="network-register" class="admin-screen">
+<div id="network-register" class="admin-screen" phx-hook="AdminForms">
   <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
@@ -33,51 +33,61 @@
               options={[{"10", "10"}, {"25", "25"}, {"30", ""}, {"50", "50"}, {"100", "100"}]} />
           </RitmicaWeb.FilterBar.panel>
           <RitmicaWeb.FilterBar.sort id="network-filter-sort" value={@filters["sort"]} options={sort_options(@kind)} />
+          <RitmicaWeb.FilterBar.more :if={@kind == :customers && @result && @result.total > 0 && Ritmica.Permissions.available?(@org, :exchange) && Ritmica.Access.contacts?(@org)} id="network-customers-more">
+            <a :if={@result.total <= NetworkRecords.export_limit()} id="network-register-export" href={export_path(assigns)}>{gettext("Скачать Excel")}</a>
+            <p :if={@result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
+          </RitmicaWeb.FilterBar.more>
         </RitmicaWeb.FilterBar.form>
         <RitmicaWeb.WorkplaceControls.alert :if={@error}>{error_message(@error)}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.action_link :if={!@org} navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
-        <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
-          <div class="report-heading">
+        <section :if={@result} id="network-register-results" class="admin-stack">
+          <div :if={@kind != :customers} class="report-heading">
             <p id="network-register-count" role="status">{gettext("Найдено: %{count}", count: @result.total)}</p>
-            <RitmicaWeb.WorkplaceControls.action_link :if={Ritmica.Permissions.available?(@org, :exchange) && (@kind != :customers || Ritmica.Access.contacts?(@org)) && @kind != :customer_history && @result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} variant="outline" id="network-register-export">
+            <RitmicaWeb.WorkplaceControls.action_link :if={Ritmica.Permissions.available?(@org, :exchange) && @kind != :customer_history && @result.total in 1..NetworkRecords.export_limit()} href={export_path(assigns)} variant="outline" id="network-register-export">
               {gettext("Скачать Excel")}
             </RitmicaWeb.WorkplaceControls.action_link>
-            <p :if={Ritmica.Permissions.available?(@org, :exchange) && (@kind != :customers || Ritmica.Access.contacts?(@org)) && @kind != :customer_history && @result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
+            <p :if={Ritmica.Permissions.available?(@org, :exchange) && @kind != :customer_history && @result.total > NetworkRecords.export_limit()} class="work-hint">{gettext("Для экспорта сузьте выборку до 1000 строк.")}</p>
           </div>
-          <p :if={@result.total == 0} class="work-hint">{gettext("По этим фильтрам ничего не найдено.")}</p>
-          <div :if={@result.rows != []} class="report-table" tabindex="0" role="region" aria-label={title(@kind)}>
-            <table class="network-register-table" style={if @kind == :customers, do: "--columns:4", else: "--columns:6"} role="table">
-              <thead role="rowgroup"><tr role="row">
-                <th scope="col" role="columnheader">{gettext("Локация")}</th>
-                <th scope="col" role="columnheader">{gettext("Клиент")}
-                </th>
-                <th :if={@kind == :customers} scope="col" role="columnheader">{gettext("Телефон")}
-                </th>
-                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Услуга")}</th>
-                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Дата и время")}</th>
-                <th :if={visit_rows?(@kind)} scope="col" role="columnheader">{gettext("Статус")}</th>
-                <th scope="col" role="columnheader">{if visit_rows?(@kind), do: gettext("Запись"), else: gettext("История")}</th>
-              </tr></thead>
-              <tbody role="rowgroup">
-                <tr role="row" :for={row <- @result.rows} id={"network-#{@kind}-#{row.id}"}>
-                  <td role="cell" class="network-register-branch" data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={visit_rows?(@kind) && row.space}> · {row.space}</span></td>
-                  <th scope="row" role="rowheader" class="network-register-customer"><RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} /></th>
-                  <td role="cell" class="network-register-phone" data-label={gettext("Телефон")} :if={@kind == :customers}>{row.phone || "—"}</td>
-                  <td role="cell" class="network-register-service" data-label={gettext("Услуга")} :if={visit_rows?(@kind)}><RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} /></td>
-                  <td role="cell" class="network-register-time" data-label={gettext("Дата и время")} :if={visit_rows?(@kind)}>
-                    <time datetime={DateTime.to_iso8601(row.starts_at)} title={row.time_zone}>{local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}</time>
-                  </td>
-                  <td role="cell" class="network-register-status" data-label={gettext("Статус")} :if={visit_rows?(@kind)}><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></td>
-                  <td role="cell" class="network-register-open"><RitmicaWeb.DataTable.action :if={visit_rows?(@kind) && RitmicaWeb.TableLinks.journal?(@org,row.branch_id)} navigate={record_path(assigns, row)} icon="calendar-days" label={gettext("К записи")} />
-                    <RitmicaWeb.DataTable.action :if={@kind == :customers} navigate={history_path(assigns, row)} icon="clock" label={gettext("История клиента")} />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <RitmicaWeb.FilterBar.empty :if={@result.total == 0} class="work-card">{gettext("По этим фильтрам ничего не найдено.")}</RitmicaWeb.FilterBar.empty>
+          <RitmicaWeb.CustomerTable.table :if={@kind == :customers} rows={@result.rows}
+            row_id={fn row -> "network-customers-#{row.id}" end} name={& &1.customer}
+            contacts={Ritmica.Access.contacts?(@org)} open={fn row -> open_path(assigns, row) end}>
+            <:location :let={row}>
+              <RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} />
+            </:location>
+            <:action :let={row}>
+              <RitmicaWeb.DataTable.action navigate={history_path(assigns, row)} icon="clock" label={gettext("История клиента")} />
+            </:action>
+          </RitmicaWeb.CustomerTable.table>
+          <SaladUI.Card.card :if={visit_rows?(@kind) && @result.rows != []} class="work-card ops-table">
+            <RitmicaWeb.DataTable.table class="network-register-table" aria-label={title(@kind)}
+              rows={@result.rows} row_id={fn row -> "network-#{@kind}-#{row.id}" end}>
+              <:col :let={row} label={gettext("Локация")} class="network-register-branch">
+                <RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} /><span :if={row.space}> · {row.space}</span>
+              </:col>
+              <:col :let={row} label={gettext("Клиент")} class="network-register-customer" row_header>
+                <RitmicaWeb.TableLinks.entity kind={:customer} org={@org} branch={row.customer_branch_id} id={row.customer_id} label={row.customer} params={customer_origin(assigns)} />
+              </:col>
+              <:col :let={row} label={gettext("Услуга")} class="network-register-service">
+                <RitmicaWeb.TableLinks.entity kind={:service} org={@org} branch={row.branch_id} id={row.service_id} label={row.service || "—"} />
+              </:col>
+              <:col :let={row} label={gettext("Дата и время")} class="network-register-time">
+                <time datetime={DateTime.to_iso8601(row.starts_at)} title={row.time_zone}>{local(row.starts_at, row.time_zone, "%d.%m.%Y %H:%M")}</time>
+              </:col>
+              <:col :let={row} label={gettext("Статус")} class="network-register-status"><span class="work-badge" data-status={row.status}>{status_label(row.status)}</span></:col>
+              <:col :let={row} label={gettext("Запись")} class="network-register-open" label_visibility={:header}>
+                <RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(@org,row.branch_id)} navigate={record_path(assigns, row)} icon="calendar-days" label={gettext("К записи")} />
+              </:col>
+            </RitmicaWeb.DataTable.table>
+          </SaladUI.Card.card>
           <RitmicaWeb.Pagination.pages :if={@result.total > 0} id="network-register" page={@result.page}
             pages={@result.pages} path={fn n -> result_path(assigns, n) end} />
         </section>
+        <CustomerCard.customer_card :if={@customer} data={@customer} actor={@actor} work_token={@work_token}
+          editor_id={@editor_id} params={Map.take(@params, ~w(client_branch tab before entries_page page_ref))}
+          list_params={Map.take(@params, ~w(client_branch))}
+          route={fn query -> card_path(assigns, query) end} source_label={gettext("К клиентам компании")}
+          draft={@draft} errors={@card_errors} feedback={@card_feedback} />
       </main>
   </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

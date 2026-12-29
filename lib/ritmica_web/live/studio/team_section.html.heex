@@ -1,4 +1,4 @@
-<section class="work-card admin-card admin-stack team-directory">
+<section class="admin-stack team-directory">
   <RitmicaWeb.FilterBar.form id="team-filters" compact phx-change="team-filters" phx-submit="team-filters">
     <RitmicaWeb.AdminFields.field name="team_q" type="search" label={gettext("Имя")} placeholder={gettext("Поиск по имени")}
       value={@filters["team_q"]} maxlength="160" phx-debounce="300" />
@@ -12,54 +12,56 @@
     </RitmicaWeb.FilterBar.panel>
     </RitmicaWeb.FilterBar.form>
   <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
-  <table :if={@rows != []} id="team-table" class="ops-table team-table" aria-label={gettext("Сотрудники")}>
-    <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Локации")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
-    <tbody>
-      <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
-        <th scope="row">
-          <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} patch={StudioNavigation.dialog_path(@data,@params,"staff_info","#{row.kind}-#{row.id}")} aria-haspopup="dialog" class="staff-person-label team-open">
-            <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
-            <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
-          </.link>
-          <span :if={row.kind == :invite}>{row.name}</span>
-        </th>
-        <td data-label={gettext("Должность")}>{row.position || "—"}</td>
-        <td data-label={gettext("Роль в кабинете")}>
-          <%= if @can_open_roles && row.role != :none do %>
-            <.link navigate={role_path(@data, row.role, @params)} class="team-cell-link">{row.role_label}</.link>
-          <% else %>
-            {row.role_label}
-          <% end %>
-          <small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
-        </td>
-        <td data-label={gettext("Локации")}>
-          <%= if row.branch_labels == [] do %>
-            —
-          <% else %>
-            <span :for={{branch_id, name} <- row.branch_labels} class="team-branch-label">
-              <%= if @can_open_branches do %>
-                <.link navigate={StudioNavigation.path(@data.org.id, "branches", branch_id)} class="team-cell-link">{name}</.link>
-              <% else %>
-                {name}
-              <% end %>
-            </span>
-          <% end %>
-        </td>
-        <td class="team-action-cell">
-          <RitmicaWeb.WorkplaceControls.button :if={row.kind != :invite} type="button" variant="outline" class="team-more"
-            title={gettext("Действия для %{name}", name: row.name)} aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
-            <RitmicaWeb.WorkplaceControls.more_icon />
-          </RitmicaWeb.WorkplaceControls.button>
-          <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">
-            <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>
-            <.link :if={@data.org.role == :owner && !row.dismissed? && row.role != :owner}
-              class="team-dismiss" navigate={profile_path(@data, row, @params, %{"action" => "dismiss"})}>{gettext("Уволить")}</.link>
-          </div>
-          <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <SaladUI.Card.card :if={@rows != []} class="work-card ops-table">
+    <RitmicaWeb.DataTable.table id="team-table" class="team-table" aria-label={gettext("Сотрудники")}>
+      <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Локации")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>
+      <tbody>
+        <tr :for={row <- @rows} id={"team-#{row.kind}-#{row.id}"}>
+          <th scope="row">
+            <.link :if={row.kind != :invite} id={"open-#{row.kind}-#{row.id}"} patch={StudioNavigation.dialog_path(@data,@params,"staff_info","#{row.kind}-#{row.id}")} aria-haspopup="dialog" class="staff-person-label team-open">
+              <RitmicaWeb.StaffAvatar.avatar name={row.name} photo={row.photo} size={:medium}/>
+              <span>{row.name}<small :if={row.dismissed?}>{gettext("Уволен")}</small></span>
+            </.link>
+            <span :if={row.kind == :invite}>{row.name}</span>
+          </th>
+          <td data-label={gettext("Должность")}>{row.position || "—"}</td>
+          <td data-label={gettext("Роль в кабинете")}>
+            <%= if @can_open_roles && row.role != :none do %>
+              <.link navigate={role_path(@data, row.role, @params)} class="team-cell-link">{row.role_label}</.link>
+            <% else %>
+              {row.role_label}
+            <% end %>
+            <small :if={row.invite}>{if row.invite.expired, do: gettext("Истекло"), else: gettext("Ожидает принятия")}</small>
+          </td>
+          <td data-label={gettext("Локации")}>
+            <%= if row.branch_labels == [] do %>
+              —
+            <% else %>
+              <span :for={{branch_id, name} <- row.branch_labels} class="team-branch-label">
+                <%= if @can_open_branches do %>
+                  <.link navigate={StudioNavigation.path(@data.org.id, "branches", branch_id)} class="team-cell-link">{name}</.link>
+                <% else %>
+                  {name}
+                <% end %>
+              </span>
+            <% end %>
+          </td>
+          <td class="team-action-cell">
+            <RitmicaWeb.WorkplaceControls.button :if={row.kind != :invite} type="button" variant="outline" class="team-more"
+              title={gettext("Действия для %{name}", name: row.name)} aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
+              <RitmicaWeb.WorkplaceControls.more_icon />
+            </RitmicaWeb.WorkplaceControls.button>
+            <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">
+              <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>
+              <.link :if={@data.org.role == :owner && !row.dismissed? && row.role != :owner}
+                class="team-dismiss" navigate={profile_path(@data, row, @params, %{"action" => "dismiss"})}>{gettext("Уволить")}</.link>
+            </div>
+            <.dialog_link :if={row.kind == :invite} data={@data} params={@params} action="revoke_invite" item={row.id} label={gettext("Отозвать приглашение")}/>
+          </td>
+        </tr>
+      </tbody>
+    </RitmicaWeb.DataTable.table>
+  </SaladUI.Card.card>
   <%= for invite <- @data.standalone_invites, invite.id == id(@params["revoke_invite"]) do %>
     <RitmicaWeb.AdminFields.create_dialog id="invite-dialog" trigger={"revoke_invite-#{invite.id}"} title={invite.name} close_path={StudioNavigation.dialog_path(@data,@params)}>
       <.editor :let={_} id={"revoke-invitation-#{invite.id}"} context={@context} track_changes={false} danger save={fn _, org -> Identity.revoke_invitation(@context.actor, org.id, invite.id) end} button={gettext("Отозвать приглашение")}>

@@ -7,9 +7,6 @@
 .report-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .report-details > :last-child { grid-column: 1 / -1; }
 .report-table { overflow-x: auto; }
-.report-table table { width: 100%; border-collapse: collapse; }
-.report-table th, .report-table td { padding: .7rem .55rem; text-align: start; border-block-end: 1px solid var(--border); }
-.report-table th { font-size: .85rem; font-weight: 650; color: var(--muted); }
 @media (max-width: 740px) {
   .report-main .work-tabs { flex-wrap: wrap; }
   .report-details { grid-template-columns: minmax(0, 1fr); }
@@ -29,7 +26,6 @@
 .payroll-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); align-items: start; gap: .85rem; }
 .payroll-reasons { display: grid; gap: .65rem; padding: 0; margin: 0; list-style: none; overflow-wrap: anywhere; }
 .payroll-reasons span { display: block; }
-#reports-screen .report-table tbody th, #reports-screen .report-table tfoot :is(th, td) { padding: .7rem .75rem; text-align: left; }
 #reports-screen .report-table tfoot { border-top: 1px solid var(--border); font-weight: 600; }
 @media (max-width: 850px) {
   .report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -80,31 +76,13 @@
 .today-status-list dt { color:var(--muted); }
 .today-status-list dd { margin:0; font-weight:650; }
 .today-status-list i { width:.55rem; height:.55rem; border-radius:50%; }
-.today-table { border-collapse:collapse; width:100%; text-align:start; font-variant-numeric:tabular-nums; }
-.today-table :is(td,th) { text-align:start; padding:.7rem .5rem; border-bottom:1px solid var(--border); }
-.today-table th { font-weight:600; }
-.today-table thead th { color:var(--muted); font-size:.85rem; }
-.today-table tbody tr:last-child > * { border-bottom:0; }
 .today-shortcuts { flex-wrap:wrap; }
 @media (max-width:900px) { .today-widget-half { grid-column:1 / -1; } .today-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:600px) {
   .today-metric,.today-card { padding:.85rem; }
   .today-metrics,.today-sections { gap:.6rem; }
   .today-status-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:.5rem; font-size:.85rem; overflow-wrap:anywhere; }
-  .today-table { min-width:32rem; }
 }
-@media (max-width:600px) {
-  .today-table { min-width:0; }
-  .today-table,.today-table tbody { display:block; }
-  .today-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-  .today-table tbody tr { display:grid; gap:.3rem; padding:.75rem 0; }
-  .today-table tbody tr + tr { border-top:1px solid var(--border); }
-  .today-table tbody :is(td,th) { padding:0; border:0; }
-  .today-table td[data-label] { display:flex; justify-content:space-between; gap:.75rem; }
-  .today-table td[data-label]::before { content:attr(data-label); color:var(--muted); }
-  .today-table td:last-child { padding-top:.35rem; }
-}
-
 @media (min-width:900px) {
   .report-board-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1rem; }
   .report-board-grid > * { grid-column:span 6; }

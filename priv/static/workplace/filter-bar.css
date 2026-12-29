@@ -140,7 +140,6 @@
 .work-filter-row-compact, .list-sort {
   --filter-control-shadow: 0 1px 2px var(--shadow-subtle);
 }
-#customer-search { flex: 1 1 16rem; }
 #group-search .work-field > span:first-child,
 .work-filter-row-compact > .work-field:has(input[type=search]) > span:first-child,
 .work-filter-row-compact > .work-filter-period:not([data-show-label]) > label,

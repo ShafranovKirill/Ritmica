@@ -7,9 +7,6 @@
 .finance-line { padding-block: .65rem; border-bottom: 1px solid var(--border); }
 .finance-line > :first-child { flex: 1; }
 .finance-line small { display: block; color: var(--muted); }
-.finance-table { width: 100%; border-collapse: collapse; text-align: start; white-space: nowrap; }
-.finance-table th, .finance-table td { padding: .75rem .9rem; border-bottom: 1px solid var(--border); text-align: start; }
-.finance-table th { font-weight: 600; color: var(--muted); }
 .finance-registry.loyalty-directory { gap: 0; }
 .finance-registry .table-pagination { padding-inline: .85rem; padding-bottom: .75rem; }
 
@@ -20,7 +17,6 @@
 .finance-summary dd { margin: .35rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .finance-filters .work-field { max-width: none; }
-  .finance-table th, .finance-table td { padding: .65rem; }
 }
 .finance-actions { display: grid; gap: .65rem; }
 .finance-actions .finance-form { padding-top: .65rem; }

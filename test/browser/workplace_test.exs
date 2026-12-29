@@ -97,6 +97,23 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
   end
 
+  test "customer dialogs stay over their own list in Chrome" do
+    s = Ritmica.SchedulingFixtures.studio("customer-lists-browser")
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+    network = RitmicaWeb.NetworkWorkspace.path(s.org.id, :customers, s.branch.id)
+    clients = RitmicaWeb.OperationsNavigation.path(s.org.id, :clients, s.branch.id)
+    conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "customer-browser@example.test")
+    cookie = get(conn, network).resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/customer_lists.mjs"],
+        stderr_to_stdout: true,
+        env: [{"COOKIE", cookie}, {"NETWORK", network}, {"CLIENTS", clients}]
+      )
+
+    assert status == 0, output
+  end
+
   test "service sections preserve changes and reveal errors in Chrome" do
     import Ritmica.SchedulingFixtures
     :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()

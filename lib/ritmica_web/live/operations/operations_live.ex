@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperationsLive do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.LiveView, log: false
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1, initials: 1]
+  import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
 
   alias Ritmica.{
     Customers,
@@ -87,7 +87,10 @@ defmodule RitmicaWeb.OperationsLive do
   def handle_info({:customer_saved, editor, customer}, socket) do
     case socket.assigns do
       %{editor_id: ^editor, data: %{section: :clients, org: org, branch: branch}} ->
-        params = Map.put(socket.assigns.client_filters, "client", customer)
+        params =
+          if socket.assigns.params["quick_edit"] == "1" && socket.assigns.params["tab"] == "edit",
+            do: socket.assigns.client_filters,
+            else: Map.put(socket.assigns.client_filters, "client", customer)
 
         {:noreply,
          socket

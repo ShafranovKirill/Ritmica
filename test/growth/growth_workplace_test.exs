@@ -663,7 +663,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
 
     clients = OperationsNavigation.path(org, :clients, branch, %{"q" => "Верон"})
     {:ok, list, _} = live(conn, clients)
-    list |> element("a", target.name) |> render_click()
+    list |> element("#client-name-#{target.id}", target.name) |> render_click()
     list |> element("#customer-card a", "К клиентской базе") |> render_click()
     assert_patch(list, clients)
   end

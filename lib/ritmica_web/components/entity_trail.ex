@@ -4,7 +4,7 @@ defmodule RitmicaWeb.EntityTrail do
   @common ~w(branch sort page tab page_ref)
   @fields %{
     customer:
-      ~w(client client_branch source_ref name stage segment category_id members_page add campaign status after standalone q cursor before entries_page network_return network_source customer_history_return) ++
+      ~w(client client_branch location customer_name customer_phone size source_ref name stage segment category_id members_page add campaign status after standalone q cursor before entries_page network_return network_source customer_history_return) ++
         RitmicaWeb.CustomerReturn.crm_keys() ++
         RitmicaWeb.OperationsNavigation.crm_origin_keys() ++ RitmicaWeb.JournalPaths.filter_keys(),
     product: ~w(detail history_page from until all_dates status customer after kind),
@@ -136,6 +136,10 @@ defmodule RitmicaWeb.EntityTrail do
 
   defp classify(["crm", section], q)
        when section in ~w(categories segments funnel bonuses loyalty campaigns) do
+    if AdminFields.id(q["client_branch"]), do: target(:customer, q["client"], q)
+  end
+
+  defp classify(["network", "customers"], q) do
     if AdminFields.id(q["client_branch"]), do: target(:customer, q["client"], q)
   end
 

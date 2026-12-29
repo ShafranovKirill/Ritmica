@@ -59,44 +59,44 @@
   <RitmicaWeb.WorkplaceControls.empty_state :if={@data.rows == []} class="work-card">
     {gettext("На эту неделю занятий нет.")}
   </RitmicaWeb.WorkplaceControls.empty_state>
-  <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
-    <div id="weekly-group-rows">
+    <div :if={@data.rows != []} id="weekly-group-rows" class="admin-stack">
       <RitmicaWeb.FilterBar.form id="weekly-group-order" phx-change="weekly-order" phx-submit="weekly-order" compact>
         <RitmicaWeb.FilterBar.sort id="weekly-group-rows-sort" value={@data.weekly_sort} options={[{gettext("По умолчанию"),""},{gettext("По названию"),"name"},{gettext("По дате"),"date"}]} />
       </RitmicaWeb.FilterBar.form>
-      <RitmicaWeb.DataTable.table class="work-table group-table">
-        <SaladUI.Table.table_header>
-          <SaladUI.Table.table_row>
-            <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head :if={length(@data.spaces) > 1}>{gettext("Пространство")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
-            <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_header>
-        <SaladUI.Table.table_body>
-          <SaladUI.Table.table_row :for={row <- @data.rows} id={"group-series-#{row.series.id}"} class="schedule-click-row">
-            <SaladUI.Table.table_cell data-label={gettext("Название")}>
-              <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
-                patch={GroupNavigation.series_path(@data, row.series.id)}>{row.series.name}</.link>
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell :if={length(@data.spaces) > 1} data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
-              {local(row.session.starts_at, @data.branch)}
-            </SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
-            <SaladUI.Table.table_cell class="row-actions">
-              <RitmicaWeb.DataTable.action :if={is_nil(row.session.cancelled_at) && Ritmica.WindowAccess.can_place_groups?(@data.org)} id={"copy-row-#{row.session.id}"}
-                patch={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => DateTime.to_date(DateTime.shift_zone!(row.session.starts_at, @data.branch.time_zone)), "copy_row" => row.session.id})} icon="copy" label={gettext("Копировать строку")} />
-              <RitmicaWeb.DataTable.action id={"group-dates-#{row.series.id}"}
-                patch={GroupNavigation.series_path(@data, row.series.id)} label={gettext("Открыть занятия")} icon="calendar-days" />
-            </SaladUI.Table.table_cell>
-          </SaladUI.Table.table_row>
-        </SaladUI.Table.table_body>
-      </RitmicaWeb.DataTable.table>
+      <SaladUI.Card.card class="work-card ops-table">
+        <RitmicaWeb.DataTable.table class="work-table group-table">
+          <SaladUI.Table.table_header>
+            <SaladUI.Table.table_row>
+              <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head :if={length(@data.spaces) > 1}>{gettext("Пространство")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Дата на неделе")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Всего дат")}</SaladUI.Table.table_head>
+              <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_header>
+          <SaladUI.Table.table_body>
+            <SaladUI.Table.table_row :for={row <- @data.rows} id={"group-series-#{row.series.id}"} class="schedule-click-row">
+              <SaladUI.Table.table_cell data-label={gettext("Название")}>
+                <.link id={"group-series-open-#{row.series.id}"} class="schedule-list-title"
+                  patch={GroupNavigation.series_path(@data, row.series.id)}>{row.series.name}</.link>
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={@data.branch.id} id={row.session.performer_id} label={row.trainer} /></SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell :if={length(@data.spaces) > 1} data-label={gettext("Пространство")}>{row.session.room}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Дата на неделе")}>
+                {local(row.session.starts_at, @data.branch)}
+              </SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell data-label={gettext("Всего дат")}>{row.count}</SaladUI.Table.table_cell>
+              <SaladUI.Table.table_cell class="row-actions">
+                <RitmicaWeb.DataTable.action :if={is_nil(row.session.cancelled_at) && Ritmica.WindowAccess.can_place_groups?(@data.org)} id={"copy-row-#{row.session.id}"}
+                  patch={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => DateTime.to_date(DateTime.shift_zone!(row.session.starts_at, @data.branch.time_zone)), "copy_row" => row.session.id})} icon="copy" label={gettext("Копировать строку")} />
+                <RitmicaWeb.DataTable.action id={"group-dates-#{row.series.id}"}
+                  patch={GroupNavigation.series_path(@data, row.series.id)} label={gettext("Открыть занятия")} icon="calendar-days" />
+              </SaladUI.Table.table_cell>
+            </SaladUI.Table.table_row>
+          </SaladUI.Table.table_body>
+        </RitmicaWeb.DataTable.table>
+      </SaladUI.Card.card>
       <RitmicaWeb.Pagination.bounded id="weekly-group-rows-pages" result={@data.schedule_page} param="schedule_page" first={GroupNavigation.schedule_path(Map.delete(@data,:schedule_page),%{"day"=>@data.day})} />
     </div>
-  </SaladUI.Card.card>
 </div>

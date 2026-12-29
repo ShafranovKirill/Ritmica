@@ -87,8 +87,8 @@ defmodule RitmicaWeb.TodayDashboard do
     ~H"""
     <section class="today-card">
       <h2>{gettext("По локациям")}</h2>
-      <div class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели локаций")}>
-        <table id="report-network" class="today-table">
+      <div class="report-table">
+        <RitmicaWeb.DataTable.table id="report-network" class="today-table" aria-label={gettext("Показатели локаций")}>
           <thead><tr><th>{gettext("Локация")}</th><th>{gettext("Визиты")}</th><th>{gettext("Загрузка")}</th><th>{gettext("Выручка")}</th><th>{gettext("Ближайшая запись")}</th><th>{gettext("Расписание")}</th></tr></thead>
           <tbody><tr :for={row <- @data.content.branches}>
             <th scope="row">{@names[row.branch_id]}
@@ -104,7 +104,7 @@ defmodule RitmicaWeb.TodayDashboard do
             </td>
             <td><RitmicaWeb.DataTable.action :if={RitmicaWeb.TableLinks.journal?(@data.org, row.branch_id)} navigate={JournalPaths.journal_path(@data.org.id, row.branch_id, %{"day" => Date.to_iso8601(row.day)})} aria-label={gettext("Журнал локации %{name}", name: @names[row.branch_id])} icon="calendar-days" label={gettext("Открыть")} /></td>
           </tr></tbody>
-        </table>
+        </RitmicaWeb.DataTable.table>
       </div>
     </section>
     """

@@ -1,4 +1,5 @@
-.data-table-scroll, #network-register .report-table {
+.data-table-scroll {
+  border-radius: var(--radius);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -8,7 +9,7 @@
   overscroll-behavior-x: contain;
 }
 .data-table-scroll:focus-visible { outline-offset: -2px; }
-:is(.data-table-scroll, #network-register) table {
+.data-table-scroll table {
   width: 100%;
   min-width: calc(var(--columns, 3) * 10rem);
   border-collapse: collapse;
@@ -19,17 +20,16 @@
 .data-table:has(thead tr > :nth-child(6)) { --columns: 6; }
 .data-table:has(thead tr > :nth-child(7)) { --columns: 7; }
 .data-table:has(thead tr > :nth-child(8)) { --columns: 8; }
-.data-table-scroll table:is(.data-table), #network-register table { font-variant-numeric: tabular-nums; }
-.data-table-scroll .data-table :is(td, th), #network-register .network-register-table :is(td, th) {
+.data-table-scroll table:is(.data-table) { font-variant-numeric: tabular-nums; }
+.data-table-scroll .data-table :is(td, th) {
   text-align: start;
   vertical-align: middle;
   overflow-wrap: anywhere;
   white-space: normal;
   border-bottom: 1px solid var(--border);
+  padding: .8rem .85rem;
 }
-.data-table-scroll .data-table :is(td, th), #network-register .network-register-table :is(td, th),
-.team-table :is(td, th) { padding: .8rem .85rem; }
-.data-table-scroll .data-table thead th, #network-register thead th, .team-table thead th {
+.data-table-scroll .data-table thead th {
   color: var(--muted);
   font-size: .85rem;
   font-weight: 600;
@@ -38,11 +38,13 @@
 .data-table-scroll .data-table [data-align="end"] { text-align: end; }
 .data-table-scroll .data-table [data-align="center"] { text-align: center; }
 .data-table-scroll .data-table .finance-number { text-align: end; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
-.data-table-scroll tbody tr:hover, #network-register tbody tr:hover { background: var(--background); }
-.data-table-scroll table .work-badge, #network-register table .work-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border: 0; box-shadow: none; }
-#network-register tbody th { color: var(--ink); font-size: inherit; font-weight: 600; }
-.network-register-open a { display: block; }
-.network-register-open a + a { margin-top: .3rem; }
+.data-table-scroll tbody tr:hover { background: var(--background); }
+.data-table-scroll table .work-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border: 0; box-shadow: none; }
+.data-table-scroll .data-table tbody th { color: var(--ink); font-size: inherit; font-weight: 600; background: transparent; }
+.data-table-scroll .data-table tbody:last-child tr:last-child > * { border-bottom: 0; }
+.data-table-scroll .data-table caption { caption-side: top; }
+.ops-table { min-width: 0; overflow-x: auto; }
+.work-card.ops-table { padding: 0; overflow: hidden; }
 .table-collection { min-width: 0; }
 .table-order-form { width: fit-content; margin: 0 0 .6rem auto; }
 .table-pagination { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.65rem; margin-top:.75rem; }
@@ -121,7 +123,6 @@
 @container records (min-width: 761px) {
   .waitlist-table th:nth-child(2) { width: 25%; }
   .waitlist-table th:last-child { width: 12rem; }
-  #waitlist-rows .waitlist-table :is(td, th) { padding: .85rem .75rem; }
   #waitlist-rows .waitlist-table td:last-child { text-align: center; }
 }
 @container records (max-width: 760px) {

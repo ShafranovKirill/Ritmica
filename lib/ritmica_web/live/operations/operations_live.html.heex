@@ -4,16 +4,16 @@
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do
           section_nav -> section_nav.title
-          @data[:client] -> @data.client.name
+          @data[:client] && (@data[:back] || @data[:standalone]) -> @data.client.name
           @data[:exchange_kind] == :customers -> gettext("Обмен клиентами с Excel")
-          @data.section == :clients -> gettext("Клиентская база")
+          @data.section == :clients -> gettext("Клиентская база") <> " · " <> @data.branch.name
           true -> @data.title
         end}
       >
         <:compact_actions :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
         </:compact_actions>
-        <:action :if={@data.section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(@data.org)}>
+        <:action :if={@data.section == :clients && !@data[:back] && !@data[:standalone] && !@data[:exchange_kind] && manager?(@data.org)}>
           <RitmicaWeb.WorkplaceControls.action_link id="add-client-trigger" aria-haspopup="dialog" patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} variant="primary">
             {gettext("Добавить клиента")}
           </RitmicaWeb.WorkplaceControls.action_link>
@@ -46,39 +46,24 @@
           <RitmicaWeb.AdminFields.back_link patch={path(org.id, :clients, branch.id, @client_filters)}
             replace label={gettext("К клиентской базе")} />
         </div>
-        <div class="admin-heading ops-client-toolbar">
-          <RitmicaWeb.FilterBar.form id="customer-search" compact phx-change="search" phx-submit="search">
-            <.field
-              id="customer-query"
-              name="query"
-              label={gettext("Найти клиента")}
-              type="search"
-              maxlength="160"
-              value={@client_filters["q"]}
-              placeholder={if contacts?(org), do: gettext("Имя или полный телефон"), else: gettext("Имя")}
-              phx-debounce="300"
-            />
-            <RitmicaWeb.FilterBar.customer_sort id="branch-customer-order" value={@client_filters["sort"]} />
-          </RitmicaWeb.FilterBar.form>
-          <div class="admin-actions">
-            <RitmicaWeb.WorkplaceControls.action_link
-              :for={{target, label} <- RitmicaWeb.GrowthNavigation.crm_sections(org)}
-              :if={target in [:segments, :funnel]}
-              id={"clients-#{target}"}
-              navigate={RitmicaWeb.GrowthNavigation.path(org.id, target, branch.id, crm_origin(@client_filters))}
-              variant="outline"
-            >
-              {label}
-            </RitmicaWeb.WorkplaceControls.action_link>
-            <RitmicaWeb.WorkplaceControls.action_link
-              :if={@data.exchange?}
-              patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}
-              variant="outline"
-            >
+        <RitmicaWeb.FilterBar.form id="customer-search" compact phx-change="search" phx-submit="search">
+          <.field
+            id="customer-query"
+            name="query"
+            label={gettext("Найти клиента")}
+            type="search"
+            maxlength="160"
+            value={@client_filters["q"]}
+            placeholder={if contacts?(org), do: gettext("Имя или полный телефон"), else: gettext("Имя")}
+            phx-debounce="300"
+          />
+          <RitmicaWeb.FilterBar.customer_sort id="branch-customer-order" value={@client_filters["sort"]} />
+          <RitmicaWeb.FilterBar.more :if={@data.exchange?} id="clients-more">
+            <.link patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}>
               {gettext("Обмен с Excel")}
-            </RitmicaWeb.WorkplaceControls.action_link>
-          </div>
-        </div>
+            </.link>
+          </RitmicaWeb.FilterBar.more>
+        </RitmicaWeb.FilterBar.form>
         <RitmicaWeb.AdminFields.create_dialog :if={!@data[:client] && @params["new"] == "1" && manager?(org)}
           id="client-create-dialog" title={gettext("Добавить клиента")} trigger="add-client-trigger"
           close_path={path(org.id, :clients, branch.id, @client_filters)}>
@@ -89,22 +74,19 @@
           reset={if @client_filters["q"] not in [nil, ""], do: path(org.id, :clients, branch.id, Map.take(@client_filters, ~w(sort)))}>
           {if @client_filters["q"] in [nil, ""], do: gettext("Список пока пуст."), else: gettext("Клиенты не найдены.")}
         </RitmicaWeb.FilterBar.empty>
-        <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
-          <RitmicaWeb.DataTable.table rows={@data.page.rows} row_id={fn client -> "client-#{client.id}" end}>
-            <:col :let={client} label={gettext("Имя")}>
-              <.link
-                patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
-                id={"client-open-#{client.id}"} class="ops-client-link"
-              >
-                <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
-                {client.name}
-              </.link>
-            </:col>
-            <:col :let={_client} label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></:col>
-            <:col :let={client} label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} /></:col>
-            <:col :let={client} label={gettext("Телефон")} :if={contacts?(org)}>{client.phone || "—"}</:col>
-          </RitmicaWeb.DataTable.table>
-        </SaladUI.Card.card>
+        <RitmicaWeb.CustomerTable.table rows={@data.page.rows} row_id={fn client -> "client-#{client.id}" end}
+          name={& &1.name} contacts={contacts?(org)}
+          open={fn client -> path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id)) end}>
+          <:location><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></:location>
+          <:performer :let={client}>
+            <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} />
+          </:performer>
+          <:action :let={client}>
+            <RitmicaWeb.DataTable.action :if={manager?(org)} id={"client-edit-#{client.id}"} icon="pencil" aria-haspopup="dialog"
+              patch={path(org.id, :clients, branch.id, Map.merge(@client_filters, %{"client" => client.id, "tab" => "edit", "quick_edit" => "1"}))}
+              label={gettext("Изменить «%{name}»", name: client.name)} />
+          </:action>
+        </RitmicaWeb.CustomerTable.table>
         <.live_component module={RitmicaWeb.Pagination} id="customer-pages" trail={@data.trail} empty={@data.page.rows == [] && !@params["client"]}
           first={path(org.id, :clients, branch.id, Map.delete(@client_filters, "cursor"))}
           current={Map.take(@client_filters, ~w(cursor))}
@@ -121,6 +103,7 @@
         draft={@draft}
         errors={@errors}
         editor_id={@editor_id}
+        quick_edit={@params["quick_edit"] == "1" && !@data[:back] && !@data[:standalone]}
         fallback_trigger="customer-query"
         explain_classification={!@data[:back] && !@data[:standalone]}
       />

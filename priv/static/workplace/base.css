@@ -35,6 +35,9 @@ th:has(> .work-sr-only) { position: relative; }
 .work-context-link strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work-context-link + .work-context-link { border-left: 1px solid var(--border); border-radius: 0 var(--control-radius-compact) var(--control-radius-compact) 0; padding-left: 1rem; }
 .work-main { position: relative; width: 100%; max-width: 110rem; margin-inline: auto; padding: clamp(1rem, 2.1vw, 2.25rem); }
+@media (max-width: 760px) {
+  .work-main { padding: 1rem .8rem; }
+}
 .work-mobile-menu { display: none !important; }
 
 .work-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -154,8 +157,6 @@ input[type="checkbox"][role="switch"]:disabled { opacity: .58; cursor: default; 
 .work-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem .75rem; }
 .work-journal-results { overflow: hidden; }
 .work-table { border-collapse: collapse; width: 100%; text-align: left; }
-.work-table th { padding: .66rem 1rem; background: var(--background); color: var(--muted); font-size: .8rem; font-weight: 650; }
-.work-table td { padding: .72rem 1rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .work-row-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .work-row-service { display: block; color: var(--muted); font-size: .86rem; }
 .work-row-action { text-align: right; }
@@ -285,7 +286,7 @@ body:has(.admin-screen) { margin: 0; background: var(--background); color: var(-
 .admin-tabs { border-bottom: 1px solid var(--border); }
 .admin-tabs a { color: var(--muted); padding: .65rem .75rem; border-bottom: 2px solid transparent; }
 .admin-tabs a[aria-current] { color: var(--primary-hover); border-color: var(--primary); font-weight: 650; }
-.admin-card { padding: clamp(.85rem, 2vw, 1.35rem); min-width: 0; }
+.admin-card { padding: clamp(1rem, 1.7vw, 1.5rem); min-width: 0; }
 .admin-editor { max-width: 43rem; }
 .admin-columns { display: grid; align-items: start; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .admin-row { min-width: 0; padding-block: .55rem; border-bottom: 1px solid var(--border); }

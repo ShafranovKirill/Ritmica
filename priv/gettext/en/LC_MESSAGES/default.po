@@ -8567,3 +8567,12 @@ msgstr "Integration settings"
 
 msgid "Служебные настройки"
 msgstr "System settings"
+
+msgid "Клиенты компании"
+msgstr "Company clients"
+
+msgid "Открыть карточку «%{name}»"
+msgstr "Open profile for %{name}"
+
+msgid "Изменить «%{name}»"
+msgstr "Edit %{name}"

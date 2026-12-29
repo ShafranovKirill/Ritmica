@@ -6,9 +6,6 @@
 .publication-steps { display: grid; gap: .35rem; padding-inline-start: 1.4rem; color: var(--muted); }
 .publication-toggle, .publication-method { display: flex; align-items: center; gap: .65rem; }
 .publication-method { justify-content: space-between; padding-block: .6rem; border-bottom: 1px solid var(--border); }
-.publication-table table { width: 100%; border-collapse: collapse; text-align: left; }
-.publication-table th, .publication-table td { border-bottom: 1px solid var(--border); padding: .6rem .45rem; }
-.publication-table thead { color: var(--muted); font-size: .85rem; }
 .publication-logo { width: 3rem; height: 3rem; object-fit: contain; }
 .publication-save { position: sticky; bottom: 0; padding: .7rem 0; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .publication-preview { display: grid; justify-items: center; padding: clamp(.5rem, 3vw, 1.5rem); background: var(--hover); border: 1px solid var(--border); border-radius: .65rem; }
@@ -24,7 +21,6 @@
 .publication-table { min-width: 0; overflow-x: auto; }
 .publication-table th { overflow-wrap: anywhere; }
 @media (max-width: 500px) {
-  .publication-table th, .publication-table td { padding-inline: .25rem; font-size: .8rem; }
   .publication-table th { overflow-wrap: normal; }
 }
 

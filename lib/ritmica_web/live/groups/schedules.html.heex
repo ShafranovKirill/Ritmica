@@ -54,7 +54,7 @@
   </RitmicaWeb.WorkplaceControls.empty_state>
   <% personal? = @data.kind == :personal %>
   <% editable? = GroupNavigation.can_schedule?(@data.org, @data.kind) %>
-  <SaladUI.Card.card :if={@data.schedules != []} id={if personal?, do: "personal-schedule-list"} class="work-card admin-card">
+  <SaladUI.Card.card :if={@data.schedules != []} id={if personal?, do: "personal-schedule-list"} class="work-card ops-table">
     <% list_id = if personal?, do: "personal-schedule-page", else: "group-schedule-list" %>
     <div id={list_id} class="table-collection">
       <RitmicaWeb.DataTable.table class="work-table group-table group-schedule-table">

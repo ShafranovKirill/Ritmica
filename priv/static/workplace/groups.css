@@ -40,11 +40,9 @@
   .group-schedule-service-setup { grid-template-columns: minmax(0, 1fr); }
 }
 
-#groups-screen .work-main { max-width: none; padding: 1rem; }
 #groups-screen .journal-days { --schedule-control-size: var(--control-height); gap: .65rem; }
 #groups-screen .journal-days > .journal-control { min-height: var(--schedule-control-size); }
 #groups-screen .schedule-date-picker .journal-date > .journal-control { min-width: 13.5rem; }
-#groups-screen .schedule-list > .admin-card { padding: 0; overflow: hidden; }
 #groups-screen .schedule-list .table-pagination { padding-inline: 1rem; }
 #groups-screen .group-list-filters { position: relative; margin: 0 0 1rem; align-items: center; flex-wrap: wrap; gap: .5rem; }
 #group-search { flex: 1 1 14rem; min-width: 0; max-width: 22rem; }
@@ -58,9 +56,8 @@
 .group-list-row-actions { display: inline-grid; grid-template-columns: repeat(2, max-content); gap: .25rem; vertical-align: middle; }
 .group-list-row-actions .work-button { min-width: 2rem; min-height: var(--control-height-compact); padding: 0; justify-content: center; }
 #groups-screen .group-schedule-table { min-width: 0; }
-#groups-screen .group-schedule-table :is(td, th) { padding: .95rem .8rem; vertical-align: middle; }
+#groups-screen .group-schedule-table :is(td, th) { vertical-align: middle; }
 #groups-screen .group-schedule-table td { font-size: .95rem; }
-#groups-screen .group-schedule-table thead th { overflow-wrap: normal; font-size: .86rem; }
 .group-schedule-table thead th:first-child { width: 28%; }
 .group-schedule-table thead th:last-child { width: 6.5rem; }
 #groups-screen .group-schedule-table :is(th,td):last-child { text-align: right; }
@@ -68,9 +65,6 @@
 .group-schedule-table .schedule-list-title { font-size: 1rem; }
 .group-schedule-table .work-hint { margin: .15rem 0 0; }
 .group-schedule-table time { white-space: nowrap; }
-@media (max-width: 760px) {
-  #groups-screen .work-main { padding: .75rem; }
-}
 .group-series-editor { display: grid; align-content: start; gap: .65rem; min-width: 0; }
 .group-series-editor .group-series-sections { flex-wrap: wrap; row-gap: .2rem; }
 #groups-screen .group-series-editor .group-series-table { min-width: 0; }
@@ -98,7 +92,7 @@
 }
 
 @container group-schedules (max-width: 900px) {
-  #groups-screen .schedule-list > .admin-card { border: 0; box-shadow: none; background: transparent; }
+  #groups-screen .schedule-list > .ops-table { border: 0; box-shadow: none; background: transparent; }
   .group-schedule-table tbody tr { background: var(--surface); }
   .schedule-list .data-table-scroll { overflow: visible; }
   #groups-screen .group-schedule-table, .group-schedule-table tbody { display: block; min-width: 0; }

@@ -1,9 +1,4 @@
 .ops-journal-actions { margin-block: 0 1rem; }
-.ops-table { min-width: 0; overflow-x: auto; }
-.ops-table table { width: 100%; border-collapse: collapse; text-align: left; }
-.ops-table th, .ops-table td { padding: .75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-.ops-table th { font-size: .8rem; }
-.ops-table tr:last-child td { border-bottom: 0; }
 .ops-items, .ops-channel-status { margin: 0; padding: 0; list-style: none; }
 .ops-items > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 0; border-bottom: 1px solid var(--border); }
 .ops-items > li:last-child { border-bottom: 0; }

@@ -235,7 +235,8 @@ defmodule Ritmica.OperationsWorkplaceTest do
     render_patch(view, path.(%{"client" => s.customer.id, "tab" => "edit"}))
     render_submit(element(view, "#customer-editor"), %{"name" => "Client Updated"})
     assert_patch(view, card_path)
-    assert has_element?(view, "h1", "Client Updated")
+    assert has_element?(view, "h1", "Клиентская база · #{s.branch.name}")
+    assert has_element?(view, "#customer-card", "Client Updated")
 
     render_click(element(view, "#customer-card a", "К клиентской базе"))
     assert_patch(view, path.(%{}))
@@ -269,8 +270,14 @@ defmodule Ritmica.OperationsWorkplaceTest do
     funnel = GrowthNavigation.path(org, :funnel, branch, crm_origin)
 
     {:ok, list, _} = live(conn, clients)
-    assert has_element?(list, "#clients-segments")
-    {:ok, view, _} = list |> element("#clients-funnel") |> render_click() |> follow_redirect(conn)
+    refute has_element?(list, "#clients-segments")
+    refute has_element?(list, "#clients-funnel")
+    assert has_element?(list, "#customer-search #clients-more-menu a", "Обмен с Excel")
+    assert has_element?(list, "#client-open-#{s.customer.id}[aria-haspopup=dialog]")
+    render_click(element(list, "#client-edit-#{s.customer.id}"))
+    assert has_element?(list, "#customer-edit-dialog")
+    assert has_element?(list, "#customer-search")
+    {:ok, view, _} = live(conn, funnel)
 
     assert has_element?(view, "#funnel-booked .funnel-comparison", "100% от «В базе» (1)")
     assert has_element?(view, "#funnel-repeat .funnel-comparison", "Доля не рассчитывается")

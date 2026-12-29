@@ -60,24 +60,6 @@
   overflow-x: auto;
 }
 
-.growth-table table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.growth-table th,
-.growth-table td {
-  padding: .7rem .55rem;
-  text-align: start;
-  border-block-end: 1px solid var(--border);
-}
-
-.growth-table th {
-  font-size: .85rem;
-  font-weight: 650;
-  color: var(--muted);
-}
-
 @media (max-width: 740px) {
   .growth-main .work-tabs { flex-wrap: wrap; }
 }

@@ -205,46 +205,41 @@ defmodule Ritmica.NetworkRecordsTest do
     list = NetworkWorkspace.path(org, :customers, s.branch.id, filters)
     conn = staff_conn(s.owner, "network-customers-owner@example.test")
     {:ok, customers, _} = live(conn, list)
-    assert has_element?(customers, "#network-register-count", "2")
+    refute has_element?(customers, "#network-register-count")
     assert has_element?(customers, "#network-customers-#{s.customer.id}", "Main")
     assert has_element?(customers, "#network-customers-#{east.id}", "East")
     refute has_element?(customers, "#network-customers-#{foreign.id}")
 
     {:ok, legacy, _} = live(conn, NetworkWorkspace.path(org, :customers, nil, filters))
-    assert has_element?(legacy, "#network-register-count", "2")
+    assert has_element?(legacy, "#network-register-results tbody tr:nth-child(2):last-child")
     assert has_element?(legacy, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
     assert has_element?(legacy, "#work-sidebar-nav a[href$='/locations/#{s.branch.id}/journal']")
     customers_path = NetworkWorkspace.path(org, :customers, s.branch.id)
     assert has_element?(legacy, "#work-sidebar-nav a[href='#{customers_path}']")
 
     {:ok, from_east, _} = live(conn, NetworkWorkspace.path(org, :customers, second.id, filters))
-    assert has_element?(from_east, "#network-register-count", "2")
+    assert has_element?(from_east, "#network-register-results tbody tr:nth-child(2):last-child")
     assert has_element?(from_east, "#workplace-sidebar[data-workspace-branch='#{second.id}']")
 
-    {:ok, card, _} =
-      customers
-      |> element("#network-customers-#{east.id} .network-register-customer a", east.name)
-      |> render_click()
-      |> follow_redirect(conn)
+    assert has_element?(customers, "#network-customers-more-menu #network-register-export")
+    render_click(element(customers, "#client-open-#{east.id}"))
+    assert has_element?(customers, "#customer-card")
+    assert has_element?(customers, "#network-register-results")
+    assert has_element?(customers, "#workplace-sidebar[data-workspace-branch='#{s.branch.id}']")
+    refute has_element?(customers, "#operations-screen")
 
-    assert has_element?(card, "#customer-card")
-
-    assert has_element?(
-             card,
-             ~s(#customer-card a[href*="branch=#{second.id}"]),
-             "Контакты и согласия"
-           )
-
-    card |> element("#customer-card a", "Контакты и согласия") |> render_click()
-    assert has_element?(card, "#customer-card a", "К клиентам компании")
-
-    {:ok, returned, _} =
-      card
-      |> element("#customer-card a", "К клиентам компании")
-      |> render_click()
-      |> follow_redirect(conn)
-
-    assert has_element?(returned, ~s(input[name="customer_name"][value="#{s.customer.name}"]))
+    customers |> element("#customer-card a", "Контакты и согласия") |> render_click()
+    assert has_element?(customers, "#customer-consent")
+    render_click(element(customers, "#customer-card a", "К клиентам компании"))
+    refute has_element?(customers, "#customer-card")
+    assert has_element?(customers, ~s(input[name="customer_name"][value="#{s.customer.name}"]))
+    render_click(element(customers, "#client-name-#{east.id}"))
+    assert has_element?(customers, "#customer-card")
+    render_click(element(customers, "#customer-edit"))
+    assert has_element?(customers, "#network-register-results")
+    render_submit(element(customers, "#customer-editor"), %{"name" => east.name})
+    assert has_element?(customers, "#customer-card")
+    refute has_element?(customers, "#customer-edit-dialog")
 
     export = "/panel/companies/#{org}/network/customers/export?" <> URI.encode_query(filters)
     bytes = conn |> get(export) |> response(200)
@@ -273,7 +268,7 @@ defmodule Ritmica.NetworkRecordsTest do
     for limited <- [limited_admin, limited_practitioner] do
       assert {:ok, denied, html} = live(limited, list)
       refute html =~ s.customer.phone
-      refute has_element?(denied, "#network-register-count")
+      refute has_element?(denied, "#network-register-results")
       refute has_element?(denied, "#network-register-export")
       refute render_submit(denied, "filter", filters) =~ s.customer.phone
       assert limited |> get(export) |> response(404)
@@ -312,7 +307,7 @@ defmodule Ritmica.NetworkRecordsTest do
     assert {:ok, other_view, _} =
              live(conn, NetworkWorkspace.path(other.org.id, :customers, nil, filters))
 
-    assert has_element?(other_view, "#network-register-count", "1")
+    assert has_element?(other_view, "#network-customers-#{foreign.id}:only-child")
     refute render(other_view) =~ "East"
   end
 
@@ -393,8 +388,26 @@ defmodule Ritmica.NetworkRecordsTest do
     customers_path = NetworkWorkspace.path(org, :customers, s.branch.id, filters)
     {:ok, customers, _} = live(conn, customers_path)
 
-    {:ok, history, _} =
+    render_click(element(customers, "#client-open-#{relative.id}"))
+
+    {:ok, visit, _} =
       customers
+      |> element("#customer-card a", "К записи")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    {:ok, returned, _} =
+      visit
+      |> element("#visit-sheet a[aria-label='Закрыть визит']")
+      |> render_click()
+      |> follow_redirect(conn)
+
+    assert has_element?(returned, "#customer-card", relative.name)
+    render_click(element(returned, "#customer-card a", "К клиентам компании"))
+    assert_patch(returned, customers_path)
+
+    {:ok, history, _} =
+      returned
       |> element("#network-customers-#{relative.id} a", "История клиента")
       |> render_click()
       |> follow_redirect(conn)

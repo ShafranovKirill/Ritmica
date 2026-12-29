@@ -25,6 +25,20 @@ function scan(file, source) {
       const report = rule => add(rule, d.source.start.line,
         [...context, selector, prop + ": " + value].join(" | "));
       const control = controls.test(selector);
+      // The page owns its outer gutter. Only the calendar and shift grid fill the viewport.
+      if (/^(padding|margin)(-|$)/.test(prop) && selector.split(",").some(part =>
+        /\.(?:work-main|admin-main)(?:[.#:][^\s]*)?$/.test(part.trim())) &&
+        !(file === "priv/static/workplace/base.css" && selector === ".work-main") &&
+        !(file === "priv/static/workplace/journal-workspace.css" && selector === ".work-main:has(#work-journal)"))
+        report("forbidden");
+      if (/^(padding|margin|border-radius)(-|$)/.test(prop) &&
+          !["priv/static/workplace/data-tables.css", "priv/static/workplace/compact-lists.css"].includes(file) &&
+          /\.(?:ops-table|data-table-scroll|data-table|ops-clients|work-card\.ops-table)\s*$/.test(selector))
+        report("forbidden");
+      if (prop.startsWith("padding") && !context.length &&
+          file !== "priv/static/workplace/data-tables.css" &&
+          /\.(?:data-table|work-table|ops-table|ops-clients|report-table|growth-table|finance-table|publication-table|team-table)\b[^{}]*\b(?:th|td)\b/.test(selector))
+        report("forbidden");
       if (/^border(?:-[\w-]+)?-radius$/.test(prop) && /\d(?:px|r?em|v[hw]|%)/.test(value)) {
         if (!/^(50%|9999?px)$/.test(value) || control) report(control ? "control-radius" : "radius");
       }
@@ -53,7 +67,26 @@ function scan(file, source) {
       fn(match, line);
     }
   };
+  // The two editable matrices have their own keyboard and scrolling contracts.
+  if (file !== "lib/ritmica_web/components/data_table.ex") {
+    matches(/<(?:table|(?:SaladUI\.)?Table\.table)(?=[\s/>])[^>]*>/gi, ([tag], n) => {
+      if (file === "lib/ritmica_web/live/studio/work_schedule_live.ex" &&
+          tag === "<SaladUI.Table.table class={table_class(@data)}>") return;
+      if (file === "lib/ritmica_web/live/studio/staff_table.html.heex" &&
+          tag.includes('"service-team-table"')) return;
+      add("forbidden", n, "Use RitmicaWeb.DataTable.table");
+    });
+  }
   if (file.startsWith("lib/ritmica_web/live/")) {
+    matches(/<main\b[^>]*>/g, ([tag], n) => {
+      if (!/["'\s]work-main(?=["'\s])/.test(tag)) add("forbidden", n, "Missing work-main");
+    });
+    matches(/<[^<>]+\bclass="[^"]*\badmin-card\b[^"]*"[^>]*>\s*<(?:RitmicaWeb\.)?(?:CustomerTable|DataTable)\.table\b/g,
+      (_, n) => add("forbidden", n, "Padded table frame"));
+    matches(/\bclass="([^"]*)"/g, ([, names], n) => {
+      const classes = names.split(/\s+/);
+      if (classes.includes("admin-card") && classes.includes("ops-table")) add("forbidden", n, "Padded table frame");
+    });
     matches(/\bclass\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/g, ([attr], n) => {
       for (const [, name] of attr.matchAll(/["'\s](work-shell|work-workspace|work-empty)(?=["'\s])/g))
         add("forbidden", n, name);
@@ -122,6 +155,13 @@ if (process.argv.includes("--test")) {
   assert.deepEqual(scan(view, '<div class="admin-screen work-shell"><div class={["work-workspace"]}><div class="work-card work-empty">')
     .map(x => x.detail), ["work-shell", "work-workspace", "work-empty"]);
   assert.deepEqual(scan(view, '<div class="work-shell-startup">'), []);
+  for (const sample of ["<table>", "<SaladUI.Table.table id={@id}>", "<main class='custom'>",
+    '<div class="work-card admin-card"><RitmicaWeb.DataTable.table rows={@rows}>',
+    '<section class="ops-table admin-card">'])
+    assert.equal(scan(view, sample)[0].rule, "forbidden");
+  assert.deepEqual(scan(view, '<main class="work-main"><div class="work-card ops-table"><RitmicaWeb.DataTable.table /></div></main>'), []);
+  assert.equal(scan("x.css", "#foo .work-main {padding: 1rem} .ops-table {margin: 1rem}").length, 2);
+  assert.equal(scan("x.css", ".report-table th, .report-table td { padding: 5px }")[0].rule, "forbidden");
   console.log("UI rule tests passed");
   process.exit(0);
 }

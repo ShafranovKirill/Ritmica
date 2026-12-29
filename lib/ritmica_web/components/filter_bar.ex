@@ -29,6 +29,25 @@ defmodule RitmicaWeb.FilterBar do
     """
   end
 
+  attr(:id, :string, required: true)
+  slot(:inner_block, required: true)
+
+  def more(assigns) do
+    ~H"""
+    <div>
+      <RitmicaWeb.WorkplaceControls.button id={@id} type="button" variant="icon" class="filter-toggle"
+        aria-label={gettext("Дополнительно")} title={gettext("Дополнительно")}
+        aria-controls={@id <> "-menu"} {%{popovertarget: @id <> "-menu"}}>
+        <RitmicaWeb.WorkplaceControls.more_icon />
+      </RitmicaWeb.WorkplaceControls.button>
+      <SaladUI.Menu.menu id={@id <> "-menu"} popover="auto" role="group" aria-labelledby={@id}
+        class="team-action-popover" phx-hook="TeamActionMenu">
+        {render_slot(@inner_block)}
+      </SaladUI.Menu.menu>
+    </div>
+    """
+  end
+
   attr(:reset, :string, default: nil)
   attr(:class, :string, default: nil)
   slot(:inner_block, required: true)

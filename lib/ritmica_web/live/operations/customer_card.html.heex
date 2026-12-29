@@ -7,8 +7,8 @@
 <% trail = RitmicaWeb.EntityTrail.push(@actor,org.id,route.(Map.put(@params,"client",client.id)),@params) %>
 <% back = @data.back %>
 <%= if current == "edit" do %>
-  <% card = route.(base) %>
-  <RitmicaWeb.AdminFields.create_dialog id="customer-edit-dialog" title={gettext("Данные клиента")} trigger="customer-edit" close_path={card}>
+  <% card = if @quick_edit, do: close, else: route.(base) %>
+  <RitmicaWeb.AdminFields.create_dialog id="customer-edit-dialog" title={gettext("Данные клиента")} trigger={if @quick_edit, do: "client-edit-#{client.id}", else: "customer-edit"} close_path={card}>
     <.live_component module={CustomerEditor} id={@editor_id} data={@data} actor={@actor} work_token={@work_token} cancel_path={card} />
   </RitmicaWeb.AdminFields.create_dialog>
 <% else %>

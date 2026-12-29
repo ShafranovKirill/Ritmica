@@ -463,6 +463,8 @@ try {
       const heading = getComputedStyle(table.querySelector("thead th"));
       const button = tr.querySelector(".team-more").getBoundingClientRect();
       return {
+        available: table.parentElement.clientWidth,
+        mode: getComputedStyle(tr).display,
         heading: [heading.fontSize, heading.fontWeight],
         padding: [...tr.cells].map(cell => getComputedStyle(cell).padding),
         fits: table.offsetWidth <= table.parentElement.clientWidth &&
@@ -470,8 +472,9 @@ try {
           tr.querySelector(".team-open").getBoundingClientRect().right <= button.left
       };
     });
-    assert(dimensions.fits, String(width));
-    if (width > 900) {
+    assert(dimensions.fits, JSON.stringify({width, dimensions}));
+    assert.equal(dimensions.mode, dimensions.available > 760 ? "table-row" : "grid");
+    if (dimensions.available > 760) {
       assert.deepEqual(dimensions.heading, ["12.75px", "600"]);
       assert(dimensions.padding.every(value => value === "12px 12.75px"));
     }
@@ -544,7 +547,7 @@ function checkDayTables(elements) {
         throw Error(`Invalid caption at ${innerWidth}: ${caption.offsetWidth}×${caption.offsetHeight}`);
       }
     }
-    const mobile = innerWidth <= 640;
+    const mobile = table.closest(".data-table-scroll").clientWidth <= 760;
     const header = getComputedStyle(table.tHead);
     const clipped = header.position === "absolute" && header.clipPath === "inset(50%)" &&
       header.overflow === "hidden";

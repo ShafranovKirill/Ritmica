@@ -5,6 +5,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   import RitmicaWeb.JournalComponents, only: [local: 3, status_label: 1]
 
+  alias RitmicaWeb.OperationsLive.CustomerCard
   alias Ritmica.{NetworkRecords, Organizations}
 
   alias RitmicaWeb.{
@@ -19,13 +20,47 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   def mount(_, _, socket), do: {:ok, socket}
 
   @impl true
-  def handle_params(params, _, socket),
-    do: {:noreply, socket |> assign(params: params) |> refresh()}
+  def handle_params(params, uri, socket) do
+    {params, trail} = RitmicaWeb.PageTrail.read(params, uri, socket.assigns.actor)
+
+    {:noreply,
+     socket
+     |> assign(
+       params: params,
+       trail: trail,
+       editor_id: Ecto.UUID.generate(),
+       card_feedback: nil,
+       card_errors: %{},
+       draft: %{}
+     )
+     |> refresh()}
+  end
 
   @impl true
   def handle_info(:workplace_access_changed, socket), do: {:noreply, refresh(socket)}
 
+  def handle_info({:empty_registry, current, to}, socket),
+    do: RitmicaWeb.Pagination.recover(socket, current, to)
+
+  def handle_info({:customer_saved, editor, id}, socket) do
+    case socket.assigns do
+      %{editor_id: ^editor, customer: %{client: %{id: ^id, branch_id: branch}}} = assigns ->
+        {:noreply,
+         push_patch(socket,
+           to: card_path(assigns, %{"client" => id, "client_branch" => branch}),
+           replace: true
+         )}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
   @impl true
+  def handle_event(event, params, %{assigns: %{customer: %{client: _}}} = socket)
+      when event in ["classify-customer", "save-consent"],
+      do: CustomerCard.submit(socket, event, params, &refresh/1)
+
   def handle_event("search", %{"customer_name" => name}, %{assigns: %{kind: :customers}} = socket) do
     filters = socket.assigns.filters |> Map.delete("page") |> Map.put("customer_name", name)
     handle_event("filter", filters, socket)
@@ -99,11 +134,42 @@ defmodule RitmicaWeb.NetworkRecordsLive do
         result: result,
         error: error
       )
+      |> load_card()
     else
       _ -> unavailable(socket)
     end
   rescue
     DBConnection.ConnectionError -> socket |> unavailable() |> assign(error: :offline)
+  end
+
+  defp load_card(
+         %{assigns: %{kind: :customers, result: %{}, params: %{"client" => _}} = a} = socket
+       ) do
+    card = Map.take(a.params, ~w(client client_branch tab before entries_page))
+
+    case CustomerCard.load_overlay(
+           a.actor,
+           %{org: a.org, branches: a.org.working_branches},
+           card,
+           a.trail
+         ) do
+      {:ok, customer} -> assign(socket, customer: customer)
+      {:error, _} -> assign(socket, customer: nil, error: :client_unavailable)
+    end
+  end
+
+  defp load_card(socket), do: assign(socket, customer: nil)
+
+  defp open_path(assigns, row) do
+    if RitmicaWeb.TableLinks.working?(assigns.org, row.customer_branch_id) &&
+         Ritmica.Permissions.available?(assigns.org, :customers) do
+      card_path(assigns, %{"client" => row.customer_id, "client_branch" => row.customer_branch_id})
+    end
+  end
+
+  defp card_path(assigns, card) do
+    source = Map.take(assigns.params, ["page" | NetworkRecords.filter_keys(:customers)])
+    NetworkWorkspace.path(assigns.org.id, :customers, assigns.source, Map.merge(source, card))
   end
 
   defp effective_filters(kind, params, branch) when kind in [:records, :customer_history],
@@ -126,6 +192,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
 
   defp unavailable(socket) do
     assign(socket,
+      customer: nil,
       org: nil,
       kind: socket.assigns.live_action,
       branch: nil,
@@ -137,7 +204,7 @@ defmodule RitmicaWeb.NetworkRecordsLive do
   end
 
   defp title(:records), do: gettext("Реестр записей")
-  defp title(:customers), do: gettext("Клиенты")
+  defp title(:customers), do: gettext("Клиенты компании")
   defp title(:customer_history), do: gettext("История клиента")
 
   defp section(:records), do: :network_records
@@ -164,6 +231,8 @@ defmodule RitmicaWeb.NetworkRecordsLive do
     ]
 
   defp error_message(:invalid_phone), do: gettext("Проверьте номер телефона.")
+
+  defp error_message(:client_unavailable), do: gettext("Карточка клиента недоступна.")
 
   defp error_message(:invalid_filters),
     do: gettext("Проверьте фильтры и период. Укажите обе даты и выберите период до 366 дней.")
