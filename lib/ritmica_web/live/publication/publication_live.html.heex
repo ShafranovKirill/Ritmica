@@ -240,9 +240,9 @@
                     options={[{gettext("Список по датам"), "list"}, {gettext("Недельная сетка"), "week"}]} />
                   <.toggle name="settings[conditional][show_phone]" label={gettext("Показывать занятия с записью по телефону")}
                     checked={conditional["show_phone"]} />
-                  <.field name="settings[conditional][max_seats]" label={gettext("Мест на одно занятие")}
+                  <.field name="settings[conditional][max_seats]" unit={gettext("мест")} label={gettext("Мест на одно занятие")}
                     type="number" min="1" max="100" value={conditional["max_seats"]} />
-                  <.field name="settings[conditional][max_dates]" label={gettext("Занятий одной услуги за запись")}
+                  <.field name="settings[conditional][max_dates]" unit={gettext("шт.")} label={gettext("Занятий одной услуги за запись")}
                     type="number" min="1" max="10" value={conditional["max_dates"]} />
                   <.field name="settings[conditional][pass_mode]" label={gettext("Абонементы")} type="select"
                     value={conditional["pass_mode"]}

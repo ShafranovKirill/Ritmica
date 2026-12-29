@@ -1753,7 +1753,7 @@ defmodule Ritmica.StudioWorkplaceTest do
 
     back_link = ~s(header a[href="#{root}#{query}"])
 
-    refute has_element?(rules, back_link)
+    assert has_element?(rules, back_link <> ~s(.settings-back[aria-label="Все настройки"]))
 
     assert {:ok, returned, _} =
              rules

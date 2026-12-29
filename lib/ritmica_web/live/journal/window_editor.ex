@@ -725,7 +725,7 @@ defmodule RitmicaWeb.WindowEditor do
               <AdminFields.field :if={@draft["kind"] not in ["exact","group"]} name="w[end]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Конец")} value={@draft["end"]} required/>
             </div>
             <SaladUI.Label.label :if={!@batch && !@editing} class="work-check"><RitmicaWeb.WorkplaceControls.checkbox name="w[repeats]" value="true" checked={@draft["repeats"] == "true"}/>{gettext("Повторять еженедельно")}</SaladUI.Label.label>
-            <AdminFields.field :if={@draft["repeats"] == "true"} type="number" name="w[count]" min="2" max="104" label={gettext("Количество недель (включая первую)")} value={@draft["count"] || "2"} required/>
+            <AdminFields.field :if={@draft["repeats"] == "true"} type="number" name="w[count]" unit={gettext("нед.")} min="2" max="104" label={gettext("Количество недель (включая первую)")} value={@draft["count"] || "2"} required/>
             <AdminFields.field :if={@ambiguous} id="window-fold" type="select" name="w[fold]" label={gettext("При переводе часов назад")} options={[{gettext("Уточнить при совпадении"),""},{gettext("Первое вхождение"),"first"},{gettext("Второе вхождение"),"second"}]} value={@draft["fold"]}/>
           </SaladUI.Card.card>
           </div>
@@ -733,7 +733,7 @@ defmodule RitmicaWeb.WindowEditor do
             <h3>{gettext("Услуга")}</h3>
             <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этой локации.")}</p>
             <RitmicaWeb.ServicePicker.picker id="window-service" name="w[service]" value={@service} query_name="w[service_query]" query={@query} categories={@categories} items={@items} shortcuts={@shortcuts}/>
-            <AdminFields.field :if={@group} type="number" name="w[capacity]" min="1" label={gettext("Вместимость")} value={@draft["capacity"]} placeholder={gettext("Из карточки занятия")}/>
+            <AdminFields.field :if={@group} type="number" name="w[capacity]" min="1" label={gettext("Вместимость")} unit={gettext("мест")} value={@draft["capacity"]} placeholder={gettext("Из карточки занятия")}/>
             <RitmicaWeb.SpaceField.field :if={@group} id="window-space" name="w[space_id]"
               value={@draft["space_id"]} spaces={@spaces} service_id={@service} />
           </SaladUI.Card.card>

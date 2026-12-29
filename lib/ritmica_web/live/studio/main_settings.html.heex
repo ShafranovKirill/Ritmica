@@ -1,0 +1,40 @@
+<% key = (@branch && @branch.id) || "new" %>
+<div class="settings-sections" id={"branch-settings-#{key}"} phx-hook={@autosave && "SettingsAutosave"}>
+  <Settings.section title={gettext("Профиль локации")} description={gettext("Основные данные локации для сотрудников и клиентов.")}>
+    <Settings.row :let={hint} id={"branch-name-#{key}"} label={gettext("Название")}
+      description={gettext("Клиенты видят это название при выборе локации для записи.")}>
+      <.field hide_label name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
+        required maxlength="160" hint_id={hint} error={@errors["name"]} />
+    </Settings.row>
+    <Settings.row :if={@context[:booking_english]} :let={hint} id={"branch-en-#{key}"} label={gettext("Название на английском")}
+      description={gettext("Для английской версии страницы записи.")}>
+      <.field hide_label name="translations[en][name]" label={gettext("Название на английском")} maxlength="160"
+        value={get_in(@values, ["translations", "en", "name"]) || (@branch && get_in(@branch.translations, ["en", "name"]))}
+        hint_id={hint} error={@errors["translations"]} />
+    </Settings.row>
+    <Settings.row :let={hint} id={"branch-phone-#{key}"} label={gettext("Телефон локации")}
+      description={gettext("Номер для связи с локацией.")}>
+      <.field hide_label name="phone" type="tel" label={gettext("Телефон локации")} hint_id={hint}
+        value={value(@values, @branch, "phone")} error={@errors["phone"]} />
+    </Settings.row>
+  </Settings.section>
+  <Settings.section title={gettext("Онлайн-запись")} description={gettext("Доступность локации и адрес страницы записи.")}>
+    <Settings.row :let={hint} id={"branch-visibility-#{key}"} label={gettext("Видимость в онлайн-записи")}
+      description={gettext("В скрытую локацию нельзя записаться через сайт или виджет.")}>
+      <.field hide_label type="select" id={"branch-visible-#{key}"} name="booking_visible" label={gettext("Видимость в онлайн-записи")}
+        value={to_string(Map.get(@values, "booking_visible", is_nil(@branch) || @branch.booking_visible))}
+        options={[{gettext("Доступна клиентам"), "true"}, {gettext("Скрыта от клиентов"), "false"}]}
+        hint_id={hint} error={@errors["booking_visible"]} />
+    </Settings.row>
+    <Settings.row :let={hint} id={"branch-slug-#{key}"} :if={@public_path} label={gettext("Слаг локации")}
+      description={if @public_path.first_published_at, do: gettext("После публикации слаг изменить нельзя."), else: gettext("Эту часть ссылки можно изменить до первой публикации.")}>
+      <%= if @public_path.first_published_at do %>
+        <RitmicaWeb.WorkplaceControls.input readonly value={@public_path.path} aria-label={gettext("Слаг локации")} aria-describedby={hint} />
+      <% else %>
+        <.field hide_label name="path" label={gettext("Слаг локации")} value={Map.get(@values, "path", @public_path.path)}
+          error={@errors["path"]} hint_id={hint} maxlength="63" required />
+      <% end %>
+    </Settings.row>
+  </Settings.section>
+  <RitmicaWeb.LocationLinks.booking_links values={@values} errors={@errors} branch={@branch} include_map={false} />
+</div>

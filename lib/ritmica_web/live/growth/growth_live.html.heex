@@ -524,21 +524,26 @@
               <SaladUI.Card.card class="work-card admin-card admin-stack">
                 <h2>{gettext("Настройки подключения")}</h2>
                 <form id="growth-connection" phx-submit="connection" phx-change="connection-edit" class="admin-stack">
-                  <div class="finance-filters">
-                    <.field name="counter_id" error={if :counter_id in errors, do: gettext("Укажите положительный ID счётчика или заполните логин Директа.")} label={gettext("ID счётчика Метрики")} value={@draft["counter_id"] || (@data.active && @data.active.counter_id)} inputmode="numeric" />
-                    <.field name="direct_login" error={if :direct_login in errors, do: gettext("Используйте латинские буквы, цифры и знаки _.@-.")} label={gettext("Логин Директа")} value={@draft["direct_login"] || (@data.active && @data.active.direct_login)} maxlength="100" />
-                    <div>
+                  <RitmicaWeb.Settings.section title={gettext("Яндекс")} description={gettext("Укажите счётчик Метрики, логин Директа или оба значения.")}>
+                    <RitmicaWeb.Settings.field id="connection-counter_id" description={gettext("Номер счётчика для передачи целей.")}
+                      name="counter_id" error={if :counter_id in errors, do: gettext("Укажите положительный ID счётчика или заполните логин Директа.")} label={gettext("ID счётчика Метрики")} value={@draft["counter_id"] || (@data.active && @data.active.counter_id)} inputmode="numeric" />
+                    <RitmicaWeb.Settings.field id="connection-direct_login" description={gettext("Аккаунт для загрузки расходов на рекламу.")}
+                      name="direct_login" error={if :direct_login in errors, do: gettext("Используйте латинские буквы, цифры и знаки _.@-.")} label={gettext("Логин Директа")} value={@draft["direct_login"] || (@data.active && @data.active.direct_login)} maxlength="100" />
+                    <RitmicaWeb.Settings.row id="connection-credentials" label={gettext("Имя переменной с учётными данными")}
+                      description={gettext("Введите только имя переменной, без токена.")}>
                       <div id={"connection-variable-#{@data.active && @data.active.id}"} phx-update="ignore">
-                      <.field name="secret_ref" id="connection-reference" hint_id="connection-variable-help" label={gettext("Имя переменной с учётными данными")} autocomplete="off" required maxlength="80" />
+                      <.field hide_label name="secret_ref" id="connection-reference" hint_id="connection-variable-help" label={gettext("Имя переменной с учётными данными")} autocomplete="off" required maxlength="80" />
                       </div>
                       <p :if={:secret_ref in errors} class="ritmica-field-error" role="alert">{gettext("Начните с заглавной латинской буквы. Допустимы A–Z, цифры и подчёркивание.")}</p>
-                    </div>
-                    <.field name="time_zone" error={if :time_zone in errors, do: gettext("Выберите часовой пояс.")} label={gettext("Часовой пояс")} value={@draft["time_zone"] || @data.zone}
+                    </RitmicaWeb.Settings.row>
+                    <RitmicaWeb.Settings.field id="connection-time_zone" description={gettext("По этому времени определяются границы дня.")}
+                      name="time_zone" error={if :time_zone in errors, do: gettext("Выберите часовой пояс.")} label={gettext("Часовой пояс")} value={@draft["time_zone"] || @data.zone}
                       type="select" options={Enum.map(AdminFields.zones(), &{&1, &1})} required />
-                    <.field name="include_vat" error={if :include_vat in errors, do: gettext("Выберите вариант учёта НДС.")} label={gettext("НДС в расходах (RUB)")} type="select"
+                    <RitmicaWeb.Settings.field id="connection-include_vat" description={gettext("Как учитывать налог в сумме рекламных расходов.")}
+                      name="include_vat" error={if :include_vat in errors, do: gettext("Выберите вариант учёта НДС.")} label={gettext("НДС в расходах (RUB)")} type="select"
                       value={Map.get(@draft, "include_vat", (@data.active && @data.active.include_vat) || false)}
                       options={[{gettext("Без НДС"), "false"}, {gettext("С НДС"), "true"}]} />
-                  </div>
+                  </RitmicaWeb.Settings.section>
                   <p id="connection-variable-help" class="work-hint" title={"RITMICA_YANDEX_#{org.id}_<имя>"}>{gettext("Укажите только имя переменной. Не вводите токен. Проверка полей не сохраняет изменения и не обращается к Яндексу.")}</p>
                   <p :if={@connection_errors == []} role="status" class="work-hint">{gettext("Формат полей верный. Доступ к Яндексу не проверялся.")}</p>
                   <p :if={errors != []} role="alert" class="work-alert">{gettext("Исправьте отмеченные поля и повторите проверку. Настройки не изменились.")}</p>
@@ -554,7 +559,7 @@
                 <p :if={!(@data.active && @data.active.counter_id)} class="work-empty">{gettext("Добавьте счётчик Метрики.")}</p>
                 <form :if={@data.active && @data.active.counter_id} id="growth-goals" phx-submit="goals" class="admin-stack">
                   <input type="hidden" name="connection" value={@data.active.id} />
-                  <.field :for={{label, event} <- @goals} name={event} label={label} value={@data.active.goals[event]} maxlength="80" placeholder={gettext("Цель не задана")} />
+                  <RitmicaWeb.Settings.field :for={{label, event} <- @goals} id={"goal-#{event}"} name={event} label={label} description={gettext("Идентификатор цели в Метрике.")} value={@data.active.goals[event]} maxlength="80" placeholder={gettext("Цель не задана")} />
                   <SaladUI.Button.button class="work-button work-outline">{gettext("Сохранить цели")}</SaladUI.Button.button>
                 </form>
               </SaladUI.Card.card>
@@ -695,16 +700,13 @@
                   <% end %>
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
-                  <h3>{gettext("Условия скидки")}</h3>
-                  <div class="loyalty-fields">
-                    <div>
-                      <.field name="percent" label={gettext("Скидка, %")} type="number" value={@draft["percent"] || (rule && rule.percent)} min="0" max="100" required />
-                    </div>
-                    <div>
-                      <.field name="priority" label={gettext("Приоритет")} type="number" value={@draft["priority"] || (rule && rule.priority) || "0"} min="-1000" max="1000" required />
-                    </div>
-                  </div>
-                  <p class="work-hint">{gettext("При 0% правило не действует. Первой применяется скидка с наибольшим приоритетом. Если она запрещает совмещение, остальные скидки не действуют.")}</p>
+                  <RitmicaWeb.Settings.section title={gettext("Условия скидки")}
+                    description={gettext("Если первая скидка запрещает совмещение, остальные скидки не действуют.")}>
+                    <RitmicaWeb.Settings.field id="discount-percent" name="percent" label={gettext("Скидка")} unit="%" type="number"
+                      description={gettext("При 0% правило не действует.")} value={@draft["percent"] || (rule && rule.percent)} min="0" max="100" required />
+                    <RitmicaWeb.Settings.field id="discount-priority" name="priority" label={gettext("Приоритет")} type="number"
+                      description={gettext("Первой применяется скидка с наибольшим приоритетом.")} value={@draft["priority"] || (rule && rule.priority) || "0"} min="-1000" max="1000" required />
+                  </RitmicaWeb.Settings.section>
                   <RitmicaWeb.SharedItem.setting name="combinable" label={gettext("Совмещать с другими скидками")}
                     hint={gettext("Каждая следующая совместимая скидка уменьшает оставшуюся сумму. Например, две скидки по 10% вместе дают 19% до округления.")}
                     checked={Map.get(@draft,"combinable",to_string(rule && rule.combinable)) == "true"} />

@@ -75,6 +75,9 @@ defmodule RitmicaWeb.Values do
   def duration(n),
     do: gettext("%{hours} ч %{minutes} мин", hours: div(n, 60), minutes: rem(n, 60))
 
+  def currency_unit("RUB"), do: "₽"
+  def currency_unit(code), do: code
+
   def booking_price(minor, currency) when minor < 0, do: "−" <> booking_price(-minor, currency)
 
   def booking_price(minor, currency) do
@@ -86,7 +89,7 @@ defmodule RitmicaWeb.Values do
 
     cents = rem(minor, 100)
     fraction = if cents == 0, do: "", else: "," <> String.pad_leading(to_string(cents), 2, "0")
-    unit = if currency == "RUB", do: "₽", else: currency
+    unit = currency_unit(currency)
     rubles <> fraction <> " " <> unit
   end
 

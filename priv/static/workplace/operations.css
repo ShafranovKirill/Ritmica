@@ -192,8 +192,7 @@ a.notification-line:focus-visible { outline: 2px solid var(--focus); outline-off
 .notification-channel-field { grid-template-columns: minmax(0, 1fr) minmax(0, 9.5rem) auto; border-block-start: 1px solid var(--border); }
 .notification-channel-field .ops-check { min-height: 1.75rem; }
 .notification-channel-field .ops-check input[type="checkbox"] { accent-color: var(--primary); }
-.notification-reminder-field { display: grid; gap: .25rem; }
-.notification-reminder-field input { width: min(100%, 8rem); }
+.notification-reminder-field { display:grid; container-type:inline-size; }
 .notification-detail-card .ops-facts { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
 
 .campaign-channel-row { display: grid; gap: .7rem; padding-block: 1rem; }

@@ -50,7 +50,7 @@
             <.field name="end_time" type="time" label={gettext("Конец")} value={@schedule_draft["end_time"] || local(session.ends_at,@data.branch,"%H:%M")} required/>
           </div>
           <RitmicaWeb.SpaceField.field id={@id <> "-legacy-space"} name="space_id" value={@schedule_draft["space_id"] || session.space_id} spaces={@data.spaces} service_id={session.service_id} />
-          <.field name="capacity" type="number" label={gettext("Вместимость")} value={@schedule_draft["capacity"] || session.capacity} min={max(1,session.capacity-details.remaining)} required/>
+          <.field name="capacity" type="number" label={gettext("Вместимость")} unit={gettext("мест")} value={@schedule_draft["capacity"] || session.capacity} min={max(1,session.capacity-details.remaining)} required/>
           <p :if={@schedule_error} class="admin-error" role="alert">{@schedule_error}</p>
           <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
         </form>

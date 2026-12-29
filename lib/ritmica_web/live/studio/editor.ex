@@ -14,6 +14,8 @@ defmodule RitmicaWeb.StudioLive.Editor do
   attr(:review, :any, default: nil)
   slot(:review_details)
   attr(:button, :string, default: nil)
+  attr(:manual_save, :boolean, default: true)
+  attr(:autosave_fields, :list, default: [])
   attr(:track_changes, :boolean, default: true)
   attr(:danger, :boolean, default: false)
   attr(:undo_kind, :any, default: nil)
@@ -34,6 +36,8 @@ defmodule RitmicaWeb.StudioLive.Editor do
       review={@review}
       review_details={@review_details}
       button={@button || gettext("Сохранить")}
+      manual_save={@manual_save}
+      autosave_fields={@autosave_fields}
       track_changes={@track_changes}
       danger={@danger}
       undo_kind={@undo_kind}
@@ -46,6 +50,22 @@ defmodule RitmicaWeb.StudioLive.Editor do
 
   @impl true
   def mount(socket), do: {:ok, clear(socket)}
+
+  # Once the parent has refreshed, render the persisted field from the record.
+  # Other tabs can still have drafts, so clearing the entire editor would lose work.
+  @impl true
+  def update(assigns, socket) do
+    socket = assign(socket, assigns)
+
+    saved = socket.assigns[:saved_fields] || []
+
+    values =
+      Enum.reduce(saved, socket.assigns.values, fn {keys, value}, values ->
+        if get_in(values, keys) == value, do: elem(pop_in(values, keys), 1), else: values
+      end)
+
+    {:ok, assign(socket, values: values, saved_fields: [])}
+  end
 
   @impl true
   def render(assigns) do
@@ -72,7 +92,7 @@ defmodule RitmicaWeb.StudioLive.Editor do
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} id={@form_id <> "-notice"}>
         {@notice}
       </RitmicaWeb.WorkplaceControls.toast>
-      <AdminFields.save_bar danger={@danger} label={cond do
+      <AdminFields.save_bar :if={@manual_save} danger={@danger} label={cond do
     !@reviewed -> @button
     Map.has_key?(@reviewed,:shared) -> gettext("Подтвердить изменение")
     true -> gettext("Подтвердить назначения")
@@ -97,13 +117,34 @@ defmodule RitmicaWeb.StudioLive.Editor do
      )}
   end
 
+  def handle_event("autosave", %{"name" => name, "value" => value}, socket)
+      when is_binary(name) and is_binary(value) do
+    %{context: context, autosave_fields: fields} = socket.assigns
+
+    with true <- name in fields,
+         {:ok, org} <- authorized_org(context),
+         params = Plug.Conn.Query.decode(URI.encode_query(%{name => value})),
+         {:ok, %{token: token}} <- submit_with_undo(socket, params, org) do
+      send(self(), {:studio_saved, context.scope, token})
+      keys = String.split(name, ["[", "]"], trim: true)
+      {:reply, %{ok: true}, update(socket, :saved_fields, &[{keys, value} | &1])}
+    else
+      {:error, :unauthenticated} ->
+        {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
+
+      {:error, reason} ->
+        errors = AdminFields.errors({:error, reason})
+        {:reply, %{ok: false}, assign(socket, errors: Map.merge(socket.assigns.errors, errors))}
+
+      _ ->
+        {:reply, %{ok: false}, socket}
+    end
+  end
+
   def handle_event("save", params, socket) do
     %{context: context, form_id: form_id} = socket.assigns
 
-    with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
-         {:ok, orgs} <- Organizations.list_for_account(actor),
-         %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
-         true <- StudioNavigation.allowed_section?(org, context.section, context.action),
+    with {:ok, org} <- authorized_org(context),
          false <- Map.has_key?(params, "organization_id") or Map.has_key?(params, "branch_id") do
       case submit_with_undo(socket, params, org) do
         {:error, {:scope_review, reviewed}} ->
@@ -139,6 +180,18 @@ defmodule RitmicaWeb.StudioLive.Editor do
       {:error, :unauthenticated} -> {:noreply, RitmicaWeb.WorkplaceAuth.expired(socket)}
       {:error, reason} -> invalid(socket, params, reason)
       _ -> invalid(socket, params, :forbidden)
+    end
+  end
+
+  defp authorized_org(context) do
+    with {:ok, actor} <- RitmicaWeb.WorkplaceAuth.current(context.token, "staff", context.actor),
+         {:ok, orgs} <- Organizations.list_for_account(actor),
+         %{} = org <- Enum.find(orgs, &(&1.id == context.org)),
+         true <- StudioNavigation.allowed_section?(org, context.section, context.action) do
+      {:ok, org}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :forbidden}
     end
   end
 

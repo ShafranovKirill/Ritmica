@@ -22,6 +22,13 @@ try {
     const main = list.getByRole("tab", {name: "Основное"});
     const slug = edit.locator("#branch-main-" + branch + " input[name=path]");
     assert.ok(await slug.isVisible());
+    assert.equal(await edit.locator(".form-save-bar").isVisible(), false);
+    assert.equal(await edit.locator(".settings-sections .settings-section").count(), 3);
+    assert.ok(await edit.locator(".settings-sections").evaluate(el => el.scrollWidth <= el.clientWidth));
+    const row = edit.locator(".settings-row").first();
+    const label = await row.locator("strong").boundingBox();
+    const input = await row.locator("input").boundingBox();
+    assert.ok(vertical ? input.x > label.x + label.width : input.y > label.y + label.height);
     assert.equal(await edit.locator("details input[name=path]").count(), 0);
     assert.equal(await list.locator("svg").count(), 0);
     for (const tab of await list.getByRole("tab").all()) {
@@ -59,6 +66,28 @@ try {
     assert.equal(await main.getAttribute("aria-selected"), "true");
     assert.ok(await main.evaluate(el => el.matches(":focus-visible") && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
   }
+  const vk = edit.locator("input[name=vk_url]");
+  await vk.fill("https://example.test/invalid");
+  await vk.press("Enter");
+  await edit.locator(".settings-control .failed").waitFor();
+  assert.equal(await vk.getAttribute("aria-invalid"), "true");
+  await vk.fill("https://vk.com/ritmica");
+  await vk.press("Enter");
+  await page.locator("[phx-click=undo-studio]").click();
+  await page.waitForFunction(el => el.value === "", await vk.elementHandle());
+  await vk.fill("https://vk.com/ritmica");
+  await vk.press("Enter");
+  await edit.locator(".settings-control .saved").first().waitFor();
+  await page.reload();
+  await page.locator(".phx-connected").first().waitFor();
+  assert.equal(await vk.inputValue(), "https://vk.com/ritmica");
+  const visibility = edit.locator(".settings-row [role=combobox]");
+  await visibility.click();
+  await edit.getByRole("option", {name: "Скрыта от клиентов"}).click();
+  await edit.locator(".settings-control .saved").first().waitFor();
+  await page.reload();
+  await page.locator(".phx-connected").first().waitFor();
+  assert.equal(await edit.locator("input[name=booking_visible]:checked").inputValue(), "false");
   await edit.getByRole("tab", { name: "Адрес и время" }).click();
   await edit.locator("#branch-hours-" + branch + " summary").click();
   const closingTime = edit.locator("#branch-hours-rows-" + branch + "-1-to");
@@ -66,6 +95,11 @@ try {
   await closingTime.fill("08:00");
   await closingTime.evaluate(el => el.blur());
   await edit.getByRole("tab", { name: "Основное" }).press("Enter");
+  await vk.fill("https://vk.com/ritmica2");
+  await vk.blur();
+  await edit.locator(".settings-control .saved").first().waitFor();
+  assert.ok(await edit.evaluate(el => el.hasAttribute("data-dirty")));
+  await edit.getByRole("tab", { name: "Адрес и время" }).click();
   await edit.getByRole("button", { name: "Сохранить", exact: true }).press("Enter");
   await edit.locator("#branch-hours-rows-" + branch + "-1-to[aria-invalid=true]:focus").waitFor();
   await closingTime.fill(previous);

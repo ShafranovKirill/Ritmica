@@ -248,3 +248,94 @@ export function installEditors() {
     });
   });
 }
+
+// A successful row save must leave drafts in the other tabs dirty.
+export const settingsAutosave = {
+  mounted() {
+    const form = this.el.closest("form");
+    const pending = new Set();
+    const timers = new Map();
+    const save = field => {
+      const {name, value} = field;
+      const state = editors.get(form);
+      if (!name || !state || field.readOnly || pending.has(name)) return;
+      const normalize = raw => field.type === "tel" ? phoneValue(raw) : raw;
+      const original = JSON.parse(state.initial)[0].find(([key]) => key === name);
+      if (!original || original[1] === normalize(value)) return;
+      const status = field.closest(".settings-row").querySelector("[role=status]");
+      function show(kind, symbol) {
+        clearTimeout(timers.get(name));
+        status.className = kind;
+        status.title = status.dataset[kind] || "";
+        status.setAttribute("aria-label", status.title);
+        status.textContent = symbol;
+      }
+      show("saving", "…");
+      pending.add(name);
+      this.pushEventTo(this.el, "autosave", {name, value: normalize(value)}, ({ok}) => {
+        pending.delete(name);
+        if (!form.isConnected || state !== editors.get(form)) return;
+        if (ok) {
+          this.lastSaved = {name, status, normalize};
+          const snapshot = JSON.parse(state.initial);
+          snapshot[0].find(([key]) => key === name)[1] = normalize(value);
+          state.initial = JSON.stringify(snapshot);
+          sync(form);
+        }
+        const current = form.elements.namedItem(name);
+        if (current && current.value !== value) {
+          show("", "");
+          if (current !== document.activeElement) save(this.el.querySelector("input:checked[name='" + name + "']") || current);
+          return;
+        }
+        show(ok ? "saved" : "failed", ok ? "✓" : "!");
+        if (ok) timers.set(name, setTimeout(() => show("", ""), 3000));
+      });
+    };
+    this.el.addEventListener("input", event => {
+      const status = event.target.closest(".settings-row")?.querySelector("[role=status]");
+      if (status && !pending.has(event.target.name)) {
+        status.textContent = "";
+        status.title = "";
+        status.removeAttribute("aria-label");
+        status.className = "";
+      }
+    });
+    this.el.addEventListener("change", event => save(event.target));
+    this.el.addEventListener("keydown", event => {
+      if (event.key === "Enter" && event.target.matches("input:not([type=radio])") && !event.isComposing) {
+        event.preventDefault();
+        event.target.blur();
+        save(event.target);
+      }
+    });
+    this.timers = timers;
+  },
+  beforeUpdate() {
+    const form = this.el.closest("form");
+    this.previous = this.lastSaved && form.elements.namedItem(this.lastSaved.name)?.value;
+  },
+  updated() {
+    // Undo and server-side normalization may change the saved value in a patch.
+    if (!this.lastSaved) return;
+    const {name, status, normalize} = this.lastSaved;
+    const form = this.el.closest("form");
+    const state = editors.get(form);
+    const current = form.elements.namedItem(name)?.value;
+    if (!state || current == null || this.previous == null || current === this.previous) return;
+    const snapshot = JSON.parse(state.initial);
+    const original = snapshot[0].find(([key]) => key === name);
+    if (!original || original[1] !== normalize(this.previous)) return;
+    original[1] = normalize(current);
+    state.initial = JSON.stringify(snapshot);
+    this.lastSaved = null;
+    status.className = "";
+    status.textContent = "";
+    status.removeAttribute("aria-label");
+    status.title = "";
+    sync(form);
+  },
+  destroyed() {
+    for (const timer of this.timers.values()) clearTimeout(timer);
+  }
+};

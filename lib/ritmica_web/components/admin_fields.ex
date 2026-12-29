@@ -111,6 +111,8 @@ defmodule RitmicaWeb.AdminFields do
   attr(:staff, :list, default: [])
   attr(:error, :string, default: nil)
   attr(:hint_id, :string, default: nil)
+  attr(:hide_label, :boolean, default: false)
+  attr(:unit, :string, default: nil)
 
   attr(:rest, :global,
     include:
@@ -131,6 +133,18 @@ defmodule RitmicaWeb.AdminFields do
 
   def field(assigns), do: render_field(assigns)
 
+  defp with_unit(%{unit: unit} = assigns) when unit in [nil, ""],
+    do: ~H"{render_slot(@inner_block)}"
+
+  defp with_unit(assigns) do
+    ~H"""
+    <span class="work-unit-field">
+      {render_slot(@inner_block)}
+      <span class="work-unit">{@unit}</span>
+    </span>
+    """
+  end
+
   defp render_field(assigns) do
     assigns =
       assign(
@@ -149,13 +163,15 @@ defmodule RitmicaWeb.AdminFields do
 
     ~H"""
     <RitmicaWeb.SelectField.select :if={@type == "select"} id={@rest[:id] || "field-" <> String.replace(@name, ~r/[^a-zA-Z0-9_-]+/, "-")} name={@name}
-      label={@label} value={@value} options={@options} staff={@staff} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
+      label={@label} hide_label={@hide_label} value={@value} options={@options} staff={@staff} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
     <SaladUI.Label.label :if={@type != "select"} class="work-field">
-      <span>{@label}</span>
+      <span class={@hide_label && "work-sr-only"}>{@label}</span>
       <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
       <.search_input :if={@type == "search"} name={@name} value={@value}
         aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
-      <RitmicaWeb.WorkplaceControls.input :if={@type not in ["textarea", "select", "search"]} type={@type} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <.with_unit :if={@type not in ["textarea", "select", "search"]} unit={@unit}>
+        <RitmicaWeb.WorkplaceControls.input type={@type} name={@name} value={@value} aria-label={@error && !@unit && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      </.with_unit>
     </SaladUI.Label.label>
     <RitmicaWeb.WorkplaceControls.field_error :if={@type != "select" && @error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
     """
@@ -300,46 +316,6 @@ defmodule RitmicaWeb.AdminFields do
   def id(_), do: nil
 
   def options(items), do: Enum.map(items, &{&1.name, &1.id})
-  attr(:values, :map, required: true)
-  attr(:errors, :map, required: true)
-  attr(:branch, :map, default: nil)
-  attr(:include_map, :boolean, default: true)
-
-  def booking_links(assigns) do
-    ~H"""
-    <div class="admin-stack">
-      <h3>{gettext("Ссылки для онлайн-записи")}</h3>
-      <p class="work-hint">{gettext("В шапке страницы появятся иконки только для заполненных ссылок.")}</p>
-      <div class="branch-contact-grid">
-        <.field :for={{field, label, example} <- [
-          {:instagram_url, "Instagram", "https://www.instagram.com/studio/"},
-          {:vk_url, gettext("ВКонтакте"), "https://vk.com/studio"},
-          {:telegram_url, "Telegram", "https://t.me/studio"}
-        ]} name={to_string(field)} type="url" label={label} placeholder={example} maxlength="2048"
-          value={Map.get(@values, to_string(field), @branch && Map.get(@branch, field))}
-          error={@errors[to_string(field)]} />
-        <.booking_map_link :if={@include_map} values={@values} errors={@errors} branch={@branch} />
-      </div>
-    </div>
-    """
-  end
-
-  attr(:values, :map, required: true)
-  attr(:errors, :map, required: true)
-  attr(:branch, :map, default: nil)
-
-  def booking_map_link(assigns) do
-    ~H"""
-    <div>
-      <% hint = "booking-yandex-hint-#{@branch && @branch.id || "new"}" %>
-      <.field name="yandex_url" type="url" label={gettext("Ссылка на Яндекс Карты")}
-        placeholder="https://yandex.ru/maps/org/…" maxlength="2048" hint_id={hint}
-        value={Map.get(@values, "yandex_url", @branch && Map.get(@branch, :yandex_url))}
-        error={@errors["yandex_url"]} />
-      <p class="work-hint" id={hint}>{gettext("Эта необязательная ссылка добавляет отдельную кнопку Яндекс Карт в блок адреса.")}</p>
-    </div>
-    """
-  end
 
   def zones, do: Tzdata.zone_list() |> Enum.sort()
 

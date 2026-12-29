@@ -3,7 +3,7 @@ defmodule RitmicaWeb.OperationsLive.DeliveryRegistry do
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
 
-  import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
+  import RitmicaWeb.AdminFields, only: [id: 1]
   import RitmicaWeb.OperationsLive.RegistryFilters, only: [period: 1, time: 2]
   alias Ritmica.{Notifications, Waitlist}
   alias RitmicaWeb.{OperationsNavigation, StudioPaths}

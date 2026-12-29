@@ -1,27 +1,27 @@
 <div :if={@mode == :network_profile} class="studio-company-profile">
   <div class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h2>{gettext("Данные компании")}</h2>
-      <p class="work-hint" id="company-name-scope">
-        {gettext("Название видно сотрудникам в кабинете. Клиенты увидят его в онлайн-записи, если для страницы не задано своё название.")}
-      </p>
       <.editor
         :let={{values, errors}}
         id="editor-organization-new"
         undo_kind={:organization_name} undo_id={@data.org.id}
         context={@context}
+        manual_save={false} autosave_fields={~w(name translations[en][name])}
         save={&Organizations.update_name(@context.actor, &2.id, Map.take(&1, ["name","translations"]))}
       >
-        <.field
-          name="name"
-          label={gettext("Название компании")}
-          value={Map.get(values, "name", @data.org.name)}
-          error={errors["name"]}
-          hint_id="company-name-scope"
-          maxlength="160"
-          required
-        />
-        <RitmicaWeb.BookingTranslation.field context={@context} prefix={"company"} values={values} errors={errors} record={@data.org} field="name" label={gettext("Название компании")} />
+        <div id="company-settings" phx-hook="SettingsAutosave">
+          <Settings.section title={gettext("Данные компании")} description={gettext("Название компании в кабинете и на странице записи.")}>
+            <Settings.row :let={hint} id="company-name" hint_id="company-name-scope" label={gettext("Название компании")}
+              description={gettext("Название видно сотрудникам в кабинете. Клиенты увидят его в онлайн-записи, если для страницы не задано своё название.")}>
+              <.field hide_label name="name" label={gettext("Название компании")} value={Map.get(values, "name", @data.org.name)}
+                error={errors["name"]} hint_id={hint} maxlength="160" required />
+            </Settings.row>
+            <Settings.field :if={@context[:booking_english]} id="company-en-name" name="translations[en][name]"
+              label={gettext("Название на английском")} description={gettext("Для английской версии страницы записи.")}
+              value={get_in(values, ["translations", "en", "name"]) || get_in(@data.org[:translations], ["en", "name"])}
+              maxlength="160" error={errors["translations"]} />
+          </Settings.section>
+        </div>
       </.editor>
       <p class="work-hint">{gettext("Реквизиты контрагента обновляет администратор платформы.")}</p>
     </SaladUI.Card.card>
@@ -114,6 +114,7 @@
       <.editor
         :let={{values, errors}}
         id={"editor-branch-#{branch.id}"}
+        autosave_fields={if @mode == :settings, do: ~w(name phone booking_visible instagram_url vk_url telegram_url path translations[en][name]), else: []}
         undo_kind={:branch} undo_id={branch.id}
         context={@context}
         save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}

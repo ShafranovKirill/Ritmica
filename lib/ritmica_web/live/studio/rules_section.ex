@@ -5,8 +5,8 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
 
   import RitmicaWeb.StudioLive.Editor, only: [editor: 1, value: 3]
 
-  import RitmicaWeb.AdminFields, only: [field: 1]
   alias Ritmica.{Organizations, Payments}
+  alias RitmicaWeb.Settings
 
   embed_templates("rules_section.html")
 
@@ -18,10 +18,11 @@ defmodule RitmicaWeb.StudioLive.RulesSection do
 
   defp rule_fields,
     do: [
-      {"booking_step_minutes", gettext("Шаг начала, мин"), "number"},
-      {"booking_horizon_days", gettext("Горизонт записи, дней"), "number"},
-      {"booking_notice_minutes", gettext("Минимум до начала, мин"), "number"},
-      {"cancellation_notice_minutes", gettext("Минимум до самостоятельной отмены, мин"), "number"}
+      {"booking_step_minutes", gettext("Шаг начала записи"), gettext("мин")},
+      {"booking_horizon_days", gettext("Горизонт записи"), gettext("дн.")},
+      {"booking_notice_minutes", gettext("Минимум до начала"), gettext("мин")},
+      {"cancellation_notice_minutes", gettext("Минимум до самостоятельной отмены"),
+       gettext("мин")}
     ]
 
   def load(actor, org) do

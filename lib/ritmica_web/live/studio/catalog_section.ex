@@ -168,8 +168,8 @@ defmodule RitmicaWeb.StudioLive.CatalogSection do
 
   defp price_fields(assigns) do
     ~H"""
-    <.field name="price" label={gettext("Цена")} inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
-    <.field name="duration_minutes" label={gettext("Длительность у специалиста, мин")} placeholder={gettext("Как в услуге")} inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
+    <.field name="price" label={gettext("Цена")} unit={RitmicaWeb.Values.currency_unit(selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB")))} inputmode="decimal" value={selected(@values, "price", @offering && money(@offering.price_minor))} error={@errors["price"] || @errors["price_minor"]} />
+    <.field name="duration_minutes" label={gettext("Длительность у специалиста")} unit={gettext("мин")} placeholder={gettext("Как в услуге")} inputmode="numeric" value={selected(@values, "duration_minutes", @offering && @offering.duration_minutes)} error={@errors["duration_minutes"]} />
     <.field name="currency" label={gettext("Валюта")} value={selected(@values, "currency", if(@offering, do: @offering.currency, else: "RUB"))} error={@errors["currency"]} />
     <input :if={@online} type="hidden" name="online_editor" value="true" />
     <SaladUI.Label.label :if={@online}>

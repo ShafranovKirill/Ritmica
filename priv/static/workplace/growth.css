@@ -10,9 +10,12 @@
 
 .growth-connection-editor {
   display: grid; gap: 1rem; align-items: start;
-  grid-template-columns: minmax(0, 3fr) minmax(14rem, 2fr);
+  grid-template-columns: minmax(0, 1fr);
+  max-width:56rem;
 }
 
+
+#growth-goals { container-type:inline-size; }
 
 .growth-heading {
   display: flex;
@@ -77,7 +80,6 @@
 
 @media (max-width: 740px) {
   .growth-main .work-tabs { flex-wrap: wrap; }
-  .growth-connection-editor { grid-template-columns: minmax(0, 1fr); }
 }
 
 .customer-funnel {

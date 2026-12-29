@@ -236,14 +236,14 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         </fieldset>
 
         <div :if={@plan["pattern"] == "cycle"} class="staff-plan-cycle">
-          <RitmicaWeb.AdminFields.field type="number" name="plan[working_days]" label={gettext("Рабочих дней подряд")}
+          <RitmicaWeb.AdminFields.field type="number" name="plan[working_days]" unit={gettext("дн.")} label={gettext("Рабочих дней подряд")}
             value={@plan["working_days"]} error={@working_days_error} min="1" max="56" required />
-          <RitmicaWeb.AdminFields.field type="number" name="plan[days_off]" label={gettext("Выходных подряд")}
+          <RitmicaWeb.AdminFields.field type="number" name="plan[days_off]" unit={gettext("дн.")} label={gettext("Выходных подряд")}
             value={@plan["days_off"]} error={@days_off_error} min="1" max="56" required />
         </div>
 
         <RitmicaWeb.AdminFields.field :if={@plan["pattern"] != "manual"}
-          type="number" name="plan[weeks]" label={gettext("Срок действия, недель")} value={@plan["weeks"]}
+          type="number" name="plan[weeks]" label={gettext("Срок действия")} unit={gettext("нед.")} value={@plan["weeks"]}
           error={@weeks_error} min="1" max="8" required />
       </div>
 

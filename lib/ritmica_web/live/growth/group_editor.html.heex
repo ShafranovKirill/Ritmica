@@ -38,7 +38,7 @@
         <h3>{gettext("Посещения и будущие записи")}</h3>
         <div class="segment-form-fields">
           <.field type="select" name="visit_state" label={gettext("Посещения и записи")} value={fields["visit_state"]} options={visit_options()} />
-          <.field name="inactive_days" type="number" min="1" max="3650" label={gettext("Дней с последнего визита, минимум")} value={fields["inactive_days"]} error={@errors["inactive_days"]} />
+          <.field name="inactive_days" type="number" unit={gettext("дн.")} min="1" max="3650" label={gettext("Дней с последнего визита, минимум")} value={fields["inactive_days"]} error={@errors["inactive_days"]} />
         </div>
         <fieldset class="segment-range">
           <legend>{gettext("Дата последнего визита")}</legend>
@@ -82,7 +82,7 @@
           <legend>{gettext("Оборот клиента")}</legend>
           <div class="segment-range-fields">
             <.field :for={{key, label} <- [{"turnover_min", gettext("От")}, {"turnover_max", gettext("До, включительно")}]}
-              name={key} label={label} inputmode="decimal" value={fields[key]} error={@errors[key]} />
+              name={key} label={label} inputmode="decimal" unit={RitmicaWeb.Values.currency_unit(fields["currency"] || "RUB")} value={fields[key]} error={@errors[key]} />
             <.field name="currency" label={gettext("Валюта")} value={fields["currency"] || "RUB"} maxlength="3" />
           </div>
         </fieldset>

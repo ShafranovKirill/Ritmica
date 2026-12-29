@@ -59,10 +59,7 @@ defmodule RitmicaWeb.SharedItem do
 
   def setting(assigns) do
     ~H"""
-    <SaladUI.Label.label class="service-toggle loyalty-setting">
-      <span>{@label}<small :if={@hint}>{@hint}</small></span>
-      <RitmicaWeb.WorkplaceControls.checkbox name={@name} role="switch" value="true" checked={@checked} />
-    </SaladUI.Label.label>
+    <RitmicaWeb.Settings.switch name={@name} label={@label} hint={@hint} checked={@checked} />
     """
   end
 

@@ -131,17 +131,17 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
     <section id={@id} class="admin-stack admin-editor">
       <p :if={@error} class="work-alert" role="alert">{@error}</p>
       <form id="operator-business-profile" phx-change="change" phx-submit="save" phx-target={@myself} class="work-card admin-card admin-stack" novalidate>
-        <h2>{if @data.organization.mode == :master, do: gettext("Данные мастера"), else: gettext("Данные компании")}</h2>
-        <AdminFields.field name="name" label={if @data.organization.mode == :master, do: gettext("Название кабинета мастера"), else: gettext("Название компании")} required value={@values["name"]} error={@errors["name"]} />
-        <div class="staff-editor-fields operator-profile-contacts">
-          <div>
-            <AdminFields.field name="phone" type="tel" label={gettext("Рабочий телефон")} value={@values["phone"]} error={@errors["phone"]} />
-          </div>
-          <div>
-            <AdminFields.field name="email" type="email" label={if @data.organization.mode == :master, do: gettext("Контактная почта мастера"), else: gettext("Контактная почта компании")} value={@values["email"]} error={@errors["email"]} />
-          </div>
-        </div>
-        <AdminFields.booking_links :if={@branch && @data.organization.mode == :master && @profile.setup_step == :complete} values={@values} errors={@errors} branch={@branch} />
+        <RitmicaWeb.Settings.section title={if @data.organization.mode == :master, do: gettext("Данные мастера"), else: gettext("Данные компании")}
+          description={gettext("Название и рабочие контакты кабинета.")}>
+          <RitmicaWeb.Settings.field id="operator-profile-name" name="name" label={if @data.organization.mode == :master, do: gettext("Название кабинета мастера"), else: gettext("Название компании")}
+            description={gettext("Отображается в списке кабинетов.")} required value={@values["name"]} error={@errors["name"]} />
+          <RitmicaWeb.Settings.field id="operator-profile-phone" name="phone" type="tel" label={gettext("Рабочий телефон")}
+            description={gettext("Номер для связи по рабочим вопросам.")} value={@values["phone"]} error={@errors["phone"]} />
+          <RitmicaWeb.Settings.field id="operator-profile-email" name="email" type="email"
+            label={if @data.organization.mode == :master, do: gettext("Контактная почта мастера"), else: gettext("Контактная почта компании")}
+            description={gettext("Адрес для деловой переписки.")} value={@values["email"]} error={@errors["email"]} />
+        </RitmicaWeb.Settings.section>
+        <RitmicaWeb.LocationLinks.booking_links :if={@branch && @data.organization.mode == :master && @profile.setup_step == :complete} values={@values} errors={@errors} branch={@branch} />
         <.live_component :if={@profile.setup_owner_id && @data.organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="operator-master-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
         <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={if @data.organization.mode == :master, do: gettext("Логотип мастера"), else: gettext("Логотип компании")} width="80" />
         <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.logo} class="work-sr-only" /></SaladUI.Label.label>

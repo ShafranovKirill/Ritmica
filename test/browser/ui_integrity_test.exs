@@ -10,6 +10,11 @@ defmodule Ritmica.Browser.UIIntegrityTest do
     <main id="workplace">
       <AdminFields.field name="name" label="Название" />
       <AdminFields.field name="query" label="Поиск" type="search" />
+      <form id="unit-fixture">
+        <AdminFields.field name="amount" label="Цена" unit="₽" value="1250,50" inputmode="decimal" />
+        <AdminFields.field name="duration" label="Время" unit="мин" type="number" value="15" />
+        <AdminFields.field name="capacity" label="Количество" unit="шт." type="number" value="0" error="Укажите количество" />
+      </form>
       <AdminFields.field name="notes" label="Описание" type="textarea" />
       <AdminFields.field name="location" label="Локация" type="select" options={[{"Центр", "1"}]} />
       <WorkplaceControls.input readonly id="link" value="https://example.test/" />

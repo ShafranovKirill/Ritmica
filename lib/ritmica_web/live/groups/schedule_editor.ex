@@ -41,7 +41,7 @@ defmodule RitmicaWeb.GroupsLive.ScheduleEditor do
       <RitmicaWeb.SpaceField.field :if={!@row_key || @space_id != ""} id={field_id.("space")} name={name.("space_id")}
         value={@space_id} spaces={@spaces} service_id={@service_id} />
       <.field :if={@kind == :group} id={field_id.("capacity")} name={name.("capacity")}
-        label={gettext("Места")} type="number" value={@capacity} min={@minimum} required={is_nil(@row_key)} />
+        label={gettext("Вместимость")} unit={gettext("мест")} type="number" value={@capacity} min={@minimum} required={is_nil(@row_key)} />
     </div>
     <div class="group-schedule-times">
       <.field id={field_id.("start")} type="time" name={if @row_key, do: name.("start"), else: "time"}

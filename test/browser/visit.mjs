@@ -717,7 +717,7 @@ async function crowdedStore() {
       for (const control of [open, yandex]) {
         const style = getComputedStyle(control);
         if (style.backgroundColor !== "rgb(255, 255, 255)" || style.borderTopWidth !== "1px" ||
-            style.borderTopLeftRadius !== "12px" || style.boxShadow === "none" || control.scrollWidth > control.clientWidth) return false;
+            style.borderTopLeftRadius !== "8px" || style.boxShadow === "none" || control.scrollWidth > control.clientWidth) return false;
         const label = document.createRange();
         label.selectNodeContents(control.lastElementChild);
         if (label.getClientRects().length !== 1) return false;

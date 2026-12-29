@@ -126,18 +126,10 @@
             </fieldset>
 
             <div :if={row.event == :reminder} class="notification-reminder-field">
-              <.field
-                id="notify-reminder-hours"
-                type="number"
-                name="hours"
-                label={gettext("Часов до начала визита")}
-                min="0"
-                max="720"
-                value={reminder_hours(@data.rules, @draft)}
-                error={@rule_error}
-                required
-              />
-              <p class="work-hint">{gettext("Общий срок для включённых каналов. При 0 ч напоминание не отправится, если в визите не задан другой срок.")}</p>
+              <RitmicaWeb.Settings.field id="notify-reminder-hours" type="number" name="hours" unit={gettext("ч")}
+                label={gettext("Время до начала визита")} min="0" max="720" required
+                description={gettext("Общий срок для включённых каналов. При 0 ч напоминание не отправится, если в визите не задан другой срок.")}
+                value={reminder_hours(@data.rules, @draft)} error={@rule_error} />
             </div>
 
             <p class="work-hint">{gettext("Текст сообщения формируется автоматически. Изменения правил сами по себе не отправляют сообщения и не меняют согласия клиентов.")}</p>

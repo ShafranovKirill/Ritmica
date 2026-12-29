@@ -16,7 +16,7 @@
         <div class="report-filters">
           <.field name="rule" label={gettext("Правило")} type="select" value={draft["rule"]} error={@state.errors["rule"]}
             options={[{gettext("Ручная база без шаблона"), ""} | options(@data.content.rules)]} />
-          <.field name="base" label={gettext("Исходная сумма")} value={draft["base"]} error={@state.errors["base"]} inputmode="decimal" maxlength="14" required />
+          <.field name="base" label={gettext("Исходная сумма")} value={draft["base"]} error={@state.errors["base"]} inputmode="decimal" unit={RitmicaWeb.Values.currency_unit(draft["currency"])} maxlength="14" required />
           <.field name="currency" label={gettext("Валюта")} value={draft["currency"]} error={@state.errors["currency"]} maxlength="3" required />
         </div>
       </SaladUI.Card.card>
@@ -33,7 +33,7 @@
           <.field name={"adjustments[#{index}][kind]"} label={gettext("Вид")} type="select" options={adjustment_kinds()}
             value={row["kind"]} error={@state.errors[index]["kind"]} required />
           <.field name={"adjustments[#{index}][amount]"} label={gettext("Сумма")} value={row["amount"]}
-            error={@state.errors[index]["amount"]} inputmode="decimal" maxlength="14" required />
+            error={@state.errors[index]["amount"]} inputmode="decimal" unit={RitmicaWeb.Values.currency_unit(draft["currency"])} maxlength="14" required />
           <.field name={"adjustments[#{index}][reason]"} label={gettext("Причина")} value={row["reason"]}
             error={@state.errors[index]["reason"]} maxlength="200" required />
           <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-adjustment" phx-value-index={index}>{gettext("Убрать")}</SaladUI.Button.button>

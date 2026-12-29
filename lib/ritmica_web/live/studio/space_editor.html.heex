@@ -43,11 +43,14 @@
           <h4 :if={@cabinet}>{gettext("Параметры")}</h4>
           <.field id={"name-#{key}"} name={prefix <> "[name]"} value={row["name"]} required maxlength="160" label={gettext("Название пространства")} error={errors["name"] || errors["id"]} />
           <RitmicaWeb.AdminFields.schedule_palette id={"color-#{key}"} name={prefix <> "[color]"} label={gettext("Цвет в расписании")} sample={row["name"]} value={row["color"]} error={errors["color"]}/>
-          <div class="branch-contact-grid">
-            <.field type="select" id={"mode-#{key}"} name={prefix <> "[mode]"} value={row["mode"]} options={[{gettext("Целиком"),"exclusive"},{gettext("Совместно"),"shared"}]} label={gettext("Использование")} error={errors["mode"]}/>
-            <.field type="number" id={"capacity-#{key}"} name={prefix <> "[capacity]"} min="1" step="1" required={row["mode"] == "shared"} value={row["capacity"]} error={errors["capacity"] && gettext("Укажите целое число мест от 1.")} label={gettext("Вместимость, мест")}/>
-          </div>
-          <p class="work-hint">{if row["mode"] == "shared", do: gettext("Несколько занятий могут идти одновременно, пока хватает мест. Группа на 4 места и две персональные тренировки займут 6 мест."), else: gettext("В одно время здесь проходит только одно занятие.")}</p>
+          <RitmicaWeb.Settings.section title={gettext("Загрузка пространства")} description={gettext("Как занятия делят пространство в одно и то же время.")}>
+            <RitmicaWeb.Settings.field type="select" id={"mode-#{key}"} name={prefix <> "[mode]"} value={row["mode"]}
+              options={[{gettext("Целиком"),"exclusive"},{gettext("Совместно"),"shared"}]} label={gettext("Использование")} error={errors["mode"]}
+              description={if row["mode"] == "shared", do: gettext("Несколько занятий могут идти одновременно, пока хватает мест."), else: gettext("В одно время здесь проходит только одно занятие.")} />
+            <RitmicaWeb.Settings.field type="number" id={"capacity-#{key}"} name={prefix <> "[capacity]"} min="1" step="1" required={row["mode"] == "shared"}
+              value={row["capacity"]} error={errors["capacity"] && gettext("Укажите целое число мест от 1.")} label={gettext("Вместимость")} unit={gettext("мест")}
+              description={gettext("Группа на 4 места и две персональные тренировки займут 6 мест.")} />
+          </RitmicaWeb.Settings.section>
         </div>
         <div class="admin-stack space-field-group" role={@cabinet && "group"} aria-label={@cabinet && gettext("Назначения")}>
           <h4 :if={@cabinet}>{gettext("Назначения")}</h4>

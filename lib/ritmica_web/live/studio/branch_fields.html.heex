@@ -8,61 +8,25 @@
     extra_links={if @branch, do: [], else: [{"branch-spaces-#{key}", gettext("Пространства"), !!@errors["spaces"]}]}>
     <:panel id={"branch-main-#{key}"} label={gettext("Основное")}
       error={Enum.any?(~w(name phone path instagram_url vk_url telegram_url), &@errors[&1])}>
-      <SaladUI.Card.card class="work-card branch-settings-card">
-        <h3>{gettext("Основное")}</h3>
-        <div class="branch-contact-grid">
-          <.field name="name" label={gettext("Название")} value={value(@values, @branch, "name")}
-            required maxlength="160" error={@errors["name"]} />
-          <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="name" label={gettext("Название")}  />
-          <.field name="phone" type="tel" label={gettext("Телефон локации")}
-            value={value(@values, @branch, "phone")} error={@errors["phone"]} />
-          <div>
-            <.field type="select" id={"branch-visible-#{key}"} name="booking_visible" label={gettext("Видимость в онлайн-записи")}
-              value={to_string(Map.get(@values, "booking_visible", is_nil(@branch) || @branch.booking_visible))}
-              options={[{gettext("Доступен клиентам"), "true"}, {gettext("Скрыт от клиентов"), "false"}]}
-              hint_id={"branch-visible-hint-#{key}"} />
-            <p class="work-hint" id={"branch-visible-hint-#{key}"}>{gettext("В скрытую локацию нельзя записаться через сайт или виджет.")}</p>
-          </div>
-          <%= if public_path = assigns[:public_path] do %>
-            <div id={"branch-slug-#{key}"}>
-              <%= if public_path.first_published_at do %>
-                <SaladUI.Label.label class="work-field">
-                  <span>{gettext("Слаг локации")}</span>
-                  <RitmicaWeb.WorkplaceControls.input readonly value={public_path.path}
-                    aria-describedby={"branch-slug-hint-#{key}"} />
-                </SaladUI.Label.label>
-                <p class="work-hint" id={"branch-slug-hint-#{key}"}>
-                  {gettext("После публикации слаг изменить нельзя.")}
-                  <a :if={public_path.url} class="work-inline-link" href={public_path.url} target="_blank" rel="noopener noreferrer">{gettext("Открыть страницу")}</a>
-                </p>
-              <% else %>
-                <.field name="path" label={gettext("Слаг локации")} value={Map.get(@values, "path", public_path.path)}
-                  error={@errors["path"]} hint_id={"branch-slug-hint-#{key}"} maxlength="63" required />
-                <p class="work-hint" id={"branch-slug-hint-#{key}"}>
-                  {gettext("Эту часть ссылки можно изменить до первой публикации.")}
-                </p>
-              <% end %>
-            </div>
-          <% end %>
-        </div>
-        <div class="branch-booking-links">
-          <RitmicaWeb.AdminFields.booking_links values={@values} errors={@errors} branch={@branch} include_map={false} />
-        </div>
-      </SaladUI.Card.card>
+      <.main_settings branch={@branch} context={@context} values={@values} errors={@errors}
+        public_path={assigns[:public_path]} autosave={tabs?} />
     </:panel>
     <:panel id={"branch-location-#{key}"} label={gettext("Адрес и время")}
       error={Enum.any?(~w(address time_zone map_url yandex_url landmarks directions opening_hours map_point map_preview), &@errors[&1])}>
       <SaladUI.Card.card class="work-card branch-settings-card">
         <h3>{gettext("Адрес и время")}</h3>
-        <div class="branch-contact-grid">
+        <div class="admin-stack location-address-settings">
           <.branch_address_inputs :if={cabinet?} branch={@branch} context={@context} values={@values}
             errors={@errors} default_zone={@default_zone} field_key={key} />
-          <.field :for={{field, label} <- [{"landmarks", gettext("Ориентиры")}, {"map_url", gettext("Другая ссылка на карту")}]} name={field} label={label} value={value(@values, @branch, field)} error={@errors[field]} />
-          <div>
-            <.field name="directions" type="textarea" maxlength="4000" label={gettext("Как пройти")} value={value(@values, @branch, "directions")} error={@errors["directions"]} hint_id={"branch-directions-hint-#{key}"} />
-            <p id={"branch-directions-hint-#{key}"} class="work-hint">{gettext("Можно указать вход, этаж, домофон или ориентир.")}</p>
-          </div>
-          <RitmicaWeb.AdminFields.booking_map_link values={@values} errors={@errors} branch={@branch} />
+          <Settings.section title={gettext("Как добраться")} description={gettext("Подсказки для клиентов на странице записи.")}>
+            <Settings.field id={"landmarks-#{key}"} name="landmarks" label={gettext("Ориентиры")}
+              description={gettext("Заметные места рядом со входом.")} value={value(@values, @branch, "landmarks")} error={@errors["landmarks"]} />
+            <Settings.field id={"directions-#{key}"} name="directions" type="textarea" maxlength="4000" label={gettext("Как пройти")}
+              description={gettext("Можно указать вход, этаж, домофон или ориентир.")} value={value(@values, @branch, "directions")} error={@errors["directions"]} />
+            <Settings.field id={"map-url-#{key}"} name="map_url" label={gettext("Другая ссылка на карту")}
+              description={gettext("Адрес локации в другом картографическом сервисе.")} value={value(@values, @branch, "map_url")} error={@errors["map_url"]} />
+            <RitmicaWeb.LocationLinks.booking_map_link values={@values} errors={@errors} branch={@branch} />
+          </Settings.section>
           <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="landmarks" label={gettext("Ориентиры")} max={2000} />
           <RitmicaWeb.BookingTranslation.field context={@context} prefix={"branch-#{key}"} values={@values} errors={@errors} record={@branch} field="directions" label={gettext("Как пройти")} max={4000} />
           <.branch_address_inputs :if={!cabinet?} branch={@branch} context={@context} values={@values}

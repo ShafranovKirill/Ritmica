@@ -46,13 +46,19 @@
                 value={Payments.webhook_url(store.webhook_token)} readonly />
             </div>
             <form id="finance-register-store" phx-submit="register-store" class="finance-form">
-              <h3>{gettext("Подключение ЮKassa")}</h3>
-              <p class="work-hint">{gettext("Чтобы обновить ключ подключённого магазина, введите его shopId и новый ключ.")}</p>
-              <.field name="values[account_ref]" label={gettext("Идентификатор магазина (shopId)")} value={@draft["account_ref"]} maxlength="30" inputmode="numeric" error={@field_errors["account_ref"]} required />
-              <.field name="values[secret_key]" type="password" label={gettext("Секретный ключ ЮKassa")} autocomplete="new-password" maxlength="1024" error={@field_errors["secret_key"]} required />
-              <.field name="values[mode]" type="select" label={gettext("Режим")} value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{gettext("Тестовый"), "test"}, {gettext("Рабочий"), "live"}]} />
-              <.field name="values[fiscal]" type="select" label={gettext("Фискализация")} value={@draft["fiscal"] || "manual"} options={[{gettext("Вручную"), "manual"}, {gettext("У провайдера"), "provider"}]} />
-              <.field name="values[vat]" type="number" label={gettext("Код НДС для провайдера")} value={@draft["vat"]} min="1" max="12" error={@field_errors["vat"]} />
+              <RitmicaWeb.Settings.section title={gettext("Подключение ЮKassa")}
+                description={gettext("Чтобы обновить ключ подключённого магазина, введите его shopId и новый ключ.")}>
+                <RitmicaWeb.Settings.field id="store-shop" description={gettext("Номер магазина из личного кабинета ЮKassa.")}
+                  name="values[account_ref]" label={gettext("Идентификатор магазина (shopId)")} value={@draft["account_ref"]} maxlength="30" inputmode="numeric" error={@field_errors["account_ref"]} required />
+                <RitmicaWeb.Settings.field id="store-key" description={gettext("Ключ для подключения магазина к кабинету.")}
+                  name="values[secret_key]" type="password" value={nil} label={gettext("Секретный ключ ЮKassa")} autocomplete="new-password" maxlength="1024" error={@field_errors["secret_key"]} required />
+                <RitmicaWeb.Settings.field id="store-mode" description={gettext("Тестовый режим позволяет проверить подключение до начала продаж.")}
+                  name="values[mode]" type="select" label={gettext("Режим")} value={@draft["mode"] || "test"} error={@field_errors["mode"]} options={[{gettext("Тестовый"), "test"}, {gettext("Рабочий"), "live"}]} />
+                <RitmicaWeb.Settings.field id="store-fiscal" description={gettext("Кто формирует чеки для клиентов.")}
+                  name="values[fiscal]" type="select" label={gettext("Фискализация")} value={@draft["fiscal"] || "manual"} options={[{gettext("Вручную"), "manual"}, {gettext("У провайдера"), "provider"}]} />
+                <RitmicaWeb.Settings.field id="store-vat" description={gettext("Код ставки по справочнику провайдера.")}
+                  name="values[vat]" type="number" label={gettext("Код НДС для провайдера")} value={@draft["vat"]} min="1" max="12" error={@field_errors["vat"]} />
+              </RitmicaWeb.Settings.section>
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Проверить и сохранить")}</SaladUI.Button.button>
             </form>
           </SaladUI.Card.card>

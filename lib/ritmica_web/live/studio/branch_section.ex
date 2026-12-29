@@ -10,8 +10,10 @@ defmodule RitmicaWeb.StudioLive.BranchSection do
   alias Ritmica.Organizations.LocationDetails
   alias RitmicaWeb.StudioLive.SpaceEditor
 
+  alias RitmicaWeb.Settings
   embed_templates("branch_section.html")
   embed_templates("branch_fields.html")
+  embed_templates("main_settings.html")
 
   attr(:data, :map, required: true)
   attr(:context, :map, required: true)

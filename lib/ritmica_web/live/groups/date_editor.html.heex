@@ -60,7 +60,7 @@
           />
           <.field
             name="capacity"
-            label={gettext("Вместимость")}
+            label={gettext("Вместимость")} unit={gettext("мест")}
             type="number"
             min="1"
             max="2147483647"
@@ -86,7 +86,7 @@
           <.field
             :if={@draft["mode"] == "weekly"}
             name="interval"
-            label={gettext("Интервал, недель")}
+            label={gettext("Интервал")} unit={gettext("нед.")}
             type="number"
             min="1"
             max="52"
@@ -95,7 +95,7 @@
           />
           <.field
             :if={@draft["mode"] == "weekly"}
-            name="count"
+            name="count" unit={gettext("шт.")}
             label={gettext("Количество занятий")}
             type="number"
             min="1"

@@ -219,7 +219,7 @@ defmodule RitmicaWeb.VisitFinance do
             <form data-admin-editor data-editor-key={@key} id="visit-finance-certificate" class="finance-form" phx-submit="apply-certificate" phx-target={@myself}>
               <.field name="values[card]" label={gettext("Сертификат, доступный остаток")} type="select" value={@draft["card"]}
                 options={Enum.map(item.cards, &{"№#{&1.id}, #{booking_price(&1.available_minor, currency)}", &1.id})} required />
-              <.field name="values[credit]" label={gettext("Сумма зачёта, %{currency}", currency: currency)} inputmode="decimal" value={@draft["credit"]} required />
+              <.field name="values[credit]" label={gettext("Сумма зачёта")} unit={RitmicaWeb.Values.currency_unit(currency)} inputmode="decimal" value={@draft["credit"]} required />
               <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Применяем…")}>{gettext("Подтвердить зачёт")}</SaladUI.Button.button>
             </form>
           </RitmicaWeb.Disclosure.section>

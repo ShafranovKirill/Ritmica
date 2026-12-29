@@ -93,6 +93,22 @@ try {
           assert.equal(color, theme === "dark" ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)",
             [label, reducedMotion, id].join(" "));
       }
+      const units = page.locator("#unit-fixture .work-unit");
+      assert.deepEqual(await units.allTextContents(), ["₽", "мин", "шт."]);
+      assert.deepEqual(await page.locator("#unit-fixture").evaluate(form => Object.fromEntries(new FormData(form))),
+        {amount:"1250,50", duration:"15", capacity:"0"});
+      for (const unit of await units.all()) {
+        assert.ok(await unit.evaluate(el => {
+          const field = el.previousElementSibling;
+          const a = field.getBoundingClientRect(), b = el.getBoundingClientRect();
+          return Math.abs(a.right - b.left) < 1 && a.height === b.height &&
+            getComputedStyle(field).borderTopRightRadius === "0px" &&
+            getComputedStyle(el).borderTopRightRadius === "8px" &&
+            getComputedStyle(el).borderTopColor === getComputedStyle(field).borderTopColor;
+        }), label);
+        await unit.click();
+        assert.ok(await unit.evaluate(el => el.previousElementSibling === document.activeElement));
+      }
       assert.equal(result.switches.length,3);
       for (const item of result.switches) assert.deepEqual(item,result.switches[0]);
       assert.equal(result.switches[0][4],"none");

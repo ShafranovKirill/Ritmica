@@ -63,28 +63,10 @@
           row={if @mode == "move", do: move_space_row(@context, @form)}
           exclude_bookings={[@context.visit.id]}
         />
-        <SaladUI.Label.label :if={@mode == "repeat"} class="work-field">
-          <span>{gettext("Каждые, недель")}</span>
-          <RitmicaWeb.WorkplaceControls.input
-            type="number"
-            name="entry[every]"
-            min="1"
-            max="52"
-            value={@form["every"]}
-            required
-          />
-        </SaladUI.Label.label>
-        <SaladUI.Label.label :if={@mode == "repeat"} class="work-field">
-          <span>{gettext("Число повторений")}</span>
-          <RitmicaWeb.WorkplaceControls.input
-            type="number"
-            name="entry[count]"
-            min="1"
-            max="104"
-            value={@form["count"]}
-            required
-          />
-        </SaladUI.Label.label>
+        <RitmicaWeb.AdminFields.field :if={@mode == "repeat"} type="number" name="entry[every]"
+          label={gettext("Интервал")} unit={gettext("нед.")} min="1" max="52" value={@form["every"]} required />
+        <RitmicaWeb.AdminFields.field :if={@mode == "repeat"} type="number" name="entry[count]"
+          label={gettext("Число повторений")} unit={gettext("шт.")} min="1" max="104" value={@form["count"]} required />
       </div>
 
       <div :if={@mode == "move"} class="work-stack">

@@ -330,14 +330,12 @@ ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
 
 .studio-company-profile {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  max-width: 56rem;
   align-items: start;
   gap: 1rem;
 }
 .studio-company-profile > * { min-width: 0; }
 .studio-company-profile :is(p, a) { overflow-wrap: anywhere; }
-.studio-company-profile #editor-organization-new { max-width: 35rem; }
-.studio-company-profile #editor-organization-new .work-button { justify-self: end; }
 .studio-company-address h2 { font-size: 1.1rem; line-height: 1.35; }
 .studio-branch-directory { grid-column: 1 / -1; width: 100%; container-type: inline-size; }
 .studio-branch-list { list-style:none; margin:0; padding:0; }
@@ -478,19 +476,7 @@ ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
     grid-template-columns:repeat(3,minmax(0,1fr));
   }
 }
-.operator-profile-contacts > div {
-  display:grid;
-  grid-row:span 3;
-  grid-template-rows:subgrid;
-  row-gap:0;
-  min-width:0;
-}
-.operator-profile-contacts .work-field {
-  grid-row:span 2;
-  grid-template-rows:subgrid;
-  row-gap:.3rem;
-}
-.operator-profile-contacts .work-field-error { margin-top:.3rem; }
+
 
 
 .team-directory { overflow-x:auto; }

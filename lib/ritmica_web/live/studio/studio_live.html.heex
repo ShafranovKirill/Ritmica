@@ -90,14 +90,15 @@
           </p>
           <SaladUI.Card.card :if={@data.section == "languages"}
             id="booking-languages" class="work-card admin-card admin-stack">
-            <h2>{gettext("Языки онлайн-записи")}</h2>
-            <p>{gettext("Настройка действует во всех локациях компании.")}</p>
-            <p>{gettext("Русский включён всегда.")}</p>
-            <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
-              role="switch" aria-checked={to_string(!!@data.org.booking_english)} aria-label={gettext("Английский язык")}
-              phx-click="booking-language" value={to_string(!@data.org.booking_english)}>
-              {if @data.org.booking_english, do: gettext("Английский включён"), else: gettext("Английский выключен")}
-            </SaladUI.Button.button>
+            <RitmicaWeb.Settings.section title={gettext("Языки онлайн-записи")} description={gettext("Настройка действует во всех локациях компании.")}>
+              <RitmicaWeb.Settings.row id="booking-english" label={gettext("Английский язык")} description={gettext("Русский включён всегда.")}>
+                <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+                  role="switch" aria-checked={to_string(!!@data.org.booking_english)} aria-label={gettext("Английский язык")}
+                  phx-click="booking-language" value={to_string(!@data.org.booking_english)}>
+                  {if @data.org.booking_english, do: gettext("Английский включён"), else: gettext("Английский выключен")}
+                </SaladUI.Button.button>
+              </RitmicaWeb.Settings.row>
+            </RitmicaWeb.Settings.section>
           </SaladUI.Card.card>
           <RitmicaWeb.SettingsOverview.overview :if={@data.section == :settings_index}
             org={@data.org} branch={@data.workspace_branch} />

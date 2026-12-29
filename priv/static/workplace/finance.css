@@ -43,18 +43,10 @@
 }
 .loyalty-editor .admin-card { padding: 1rem; gap: .9rem; box-shadow: none; }
 .loyalty-editor .admin-card h3 { margin: 0; }
-.loyalty-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .9rem; }
-.loyalty-editor .loyalty-setting {
-  display: flex; align-items: center; justify-content: space-between;
-  width: 100%; gap: 1rem; margin: 0; font-size: .95rem; font-weight: 500;
-}
-.loyalty-editor .loyalty-setting + .loyalty-setting { border-top: 1px solid var(--border); padding-top: .85rem; }
-.loyalty-setting small { display: block; margin-top: .25rem; color: var(--muted); font-size: .86rem; line-height: 1.4; font-weight: 400; }
 .loyalty-editor .form-save-bar {
   position: sticky; bottom: 0; z-index: 2; padding: .8rem 1rem max(.8rem, env(safe-area-inset-bottom));
   margin: auto -1rem 0; border-top: 1px solid var(--border); background: var(--surface);
 }
 @media (max-width: 480px) {
-  .loyalty-fields { grid-template-columns: minmax(0,1fr); }
   .loyalty-editor .form-save-bar .work-button { width: 100%; }
 }

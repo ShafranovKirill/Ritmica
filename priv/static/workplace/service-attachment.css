@@ -96,13 +96,7 @@
 .space-settings:not(.cabinet-space-settings) :is(.space-field-group, .space-field-actions) { display:contents; }
 .cabinet-location-fields :is(.branch-settings-card, .section-tabs-content) { min-width:0; }
 .cabinet-location-fields .branch-contact-grid > div { min-width:0; }
-.cabinet-location-fields .branch-booking-links {
-  margin-top:1rem;
-  padding-top:1rem;
-  border-top:1px solid var(--border);
-}
-.cabinet-location-fields .branch-booking-links > .admin-stack { gap:.4rem; }
-.cabinet-location-fields .branch-booking-links .branch-contact-grid { margin-top:.4rem; }
+.location-address-settings { margin-top:1rem; }
 .cabinet-location-fields .work-section-nav > button {
   max-width:100%;
   white-space:normal;
@@ -168,7 +162,7 @@
 }
 .catalog-field-group:focus-visible { outline:2px solid var(--focus); }
 .catalog-booking-setting, .catalog-booking-impact { display:grid; justify-items:start; gap:.4rem; }
-.catalog-booking-setting > .service-toggle { width:auto; }
+.catalog-booking-setting > .service-toggle { width:100%; }
 .catalog-booking-impact {
   padding:.65rem .75rem;
   border-inline-start:2px solid var(--border);

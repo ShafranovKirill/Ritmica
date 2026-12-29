@@ -42,10 +42,9 @@
     <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
     <% total = (@service && @service.duration_minutes) || 60 %>
     <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
-      <h4>{gettext("Название и категория")}</h4>
-      <div class="service-field-grid service-identity">
-        <.field
-          name="name"
+      <RitmicaWeb.Settings.section title={gettext("Название и категория")} description={gettext("Как услуга отображается в каталоге.")}>
+        <RitmicaWeb.Settings.field
+          id={@id <> "-name"} name="name" description={gettext("По этому названию сотрудники находят услугу.")}
           label={gettext("Название")}
           value={@v["name"]}
           error={@errors["name"]}
@@ -53,9 +52,9 @@
           maxlength="160"
         />
         <% cat = @v["category_id"] || "" %>
-        <.field
+        <RitmicaWeb.Settings.field
           type="select"
-          name="category_id"
+          name="category_id" description={gettext("Объединяет похожие услуги в каталоге.")}
           id={@id <> "-category"}
           label={gettext("Категория")}
           value={cat}
@@ -65,41 +64,25 @@
           }
           error={@errors["category_id"]}
         />
-        <.field
+        <RitmicaWeb.Settings.field
           :if={cat == "new"}
-          name="category_name"
+          name="category_name" id={@id <> "-category-name"} description={gettext("Категория появится при сохранении услуги.")}
           label={gettext("Название категории")}
           value={@values["category_name"]}
           error={@errors["category_name"]}
         />
         <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id} values={@values} errors={@errors} record={nil} field="name" label={gettext("Название категории")} :if={cat == "new"} group="category_translations" />
-      </div>
+      </RitmicaWeb.Settings.section>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
-      <h4>{gettext("Формат")}</h4>
-      <div class="service-option-block">
-        <div class={["service-field-grid", @v["service_type"] != "group" && "service-single-field"]}>
-          <.field
-            name="service_type"
-            type="select"
-            id={@id <> "-type"}
-            label={gettext("Тип услуги")}
-            value={@v["service_type"]}
-            options={[{gettext("Индивидуальная"), "individual"}, {gettext("Групповая"), "group"}]}
-            error={@errors["service_type"]}
-          />
-          <.field
-            :if={@v["service_type"] == "group"}
-            name="capacity"
-            type="number"
-            min="1"
-            label={gettext("Количество мест")}
-            value={@v["capacity"]}
-            error={@errors["capacity"]}
-          />
-        </div>
-      </div>
-      <p :if={@v["service_type"] == "group"} class="work-hint">{gettext("Клиенты выбирают занятие с датой и временем из расписания.")}</p>
+      <RitmicaWeb.Settings.section title={gettext("Формат")} description={gettext("Как клиенты выбирают время визита.")}>
+        <RitmicaWeb.Settings.field id={@id <> "-type"} name="service_type" type="select" label={gettext("Тип услуги")}
+          description={gettext("Для группы клиент выбирает занятие из расписания, для индивидуальной услуги — свободное время.")}
+          value={@v["service_type"]} options={[{gettext("Индивидуальная"), "individual"}, {gettext("Групповая"), "group"}]} error={@errors["service_type"]} />
+        <RitmicaWeb.Settings.field :if={@v["service_type"] == "group"} id={@id <> "-capacity"} name="capacity" type="number" min="1"
+          label={gettext("Вместимость")} description={gettext("Сколько клиентов могут записаться на одно занятие.")}
+          unit={gettext("мест")} value={@v["capacity"]} error={@errors["capacity"]} />
+      </RitmicaWeb.Settings.section>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
       <h4>{gettext("Время")}</h4>
@@ -161,18 +144,15 @@
     </SaladUI.Card.card>
     <RitmicaWeb.Disclosure.section :if={@v["service_type"] != "group"} id={@id <> "-booking-policy"} open={!!@errors["booking_policy"]}>
       <:title>{gettext("Когда можно записаться")}</:title>
-      <p class="work-hint">{gettext("Длительность определяет, сколько времени займёт визит. Оставьте поля ниже пустыми, чтобы использовать правила локации.")}</p>
-      <div class="service-field-grid">
-        <div :for={{key, label, min, hint} <- [
-          {"booking_step_minutes", gettext("Шаг, мин"), 1, gettext("Интервал между предложенными началами визита.")},
-          {"booking_horizon_days", gettext("Горизонт, дни"), 0, gettext("На сколько дней вперёд открывается запись.")},
-          {"booking_notice_minutes", gettext("Минимальный срок, мин"), 0, gettext("Сколько времени должно оставаться до начала визита.")}
-        ]}>
-          <.field name={"booking_policy[#{key}]"} id={@id <> "-" <> key} label={label}
-            value={(@v["booking_policy"] || %{})[key]} type="number" min={min} hint_id={@id <> "-hint-" <> key} />
-          <small class="work-hint" id={@id <> "-hint-" <> key}>{hint}</small>
-        </div>
-      </div>
+      <RitmicaWeb.Settings.section title={gettext("Правила услуги")}
+        description={gettext("Оставьте поля пустыми, чтобы использовать правила локации.")}>
+        <RitmicaWeb.Settings.field :for={{key, label, min, unit, hint} <- [
+          {"booking_step_minutes", gettext("Шаг записи"), 1, gettext("мин"), gettext("Интервал между предложенными началами визита.")},
+          {"booking_horizon_days", gettext("Горизонт записи"), 0, gettext("дн."), gettext("На сколько дней вперёд открывается запись.")},
+          {"booking_notice_minutes", gettext("Минимальный срок"), 0, gettext("мин"), gettext("Сколько времени должно оставаться до начала визита.")}
+        ]} name={"booking_policy[#{key}]"} id={@id <> "-" <> key} label={label}
+          value={(@v["booking_policy"] || %{})[key]} type="number" min={min} unit={unit} description={hint} />
+      </RitmicaWeb.Settings.section>
       <p :if={@errors["booking_policy"]} role="alert">{gettext("Проверьте шаг, горизонт и минимальный срок.")}</p>
     </RitmicaWeb.Disclosure.section>
     <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
@@ -219,7 +199,7 @@
         <div class={["service-field-grid", !range && "service-single-field"]}>
           <.field
             name="price_min"
-            label={if range, do: gettext("От, ₽"), else: gettext("Базовая цена, ₽")}
+            label={if range, do: gettext("От"), else: gettext("Базовая цена")} unit="₽"
             inputmode="decimal"
             value={Map.get(@values, "price_min", amount(@v["price_min_minor"]))}
             error={@errors["price_min_minor"]}
@@ -227,7 +207,7 @@
           <.field
             :if={range}
             name="price_max"
-            label={gettext("До, ₽")}
+            label={gettext("До")} unit="₽"
             inputmode="decimal"
             value={Map.get(@values, "price_max", amount(@v["price_max_minor"]))}
             error={@errors["price_max_minor"]}
@@ -245,7 +225,7 @@
           :if={enabled?(@v["trial_enabled"])}
           name="trial_price"
           inputmode="decimal"
-          label={gettext("Цена пробного посещения, ₽")}
+          label={gettext("Цена пробного посещения")} unit="₽"
           value={Map.get(@values, "trial_price", amount(@v["trial_price_minor"]))}
           error={@errors["trial_price_minor"]}
         />
@@ -263,12 +243,8 @@
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-online"}>{gettext("Онлайн-запись")}</h3>
     <SaladUI.Card.card :if={:online_booking in @data.org.enabled_blocks} class="work-card catalog-field-group catalog-booking-setting">
       <h4>{gettext("Видимость для клиентов")}</h4>
-      <SaladUI.Label.label class="service-toggle">
-        <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
-          aria-describedby={@id <> "-booking-scope"} checked={enabled?(@v["booking_visible"])} />
-        {gettext("Показывать услугу в онлайн-записи")}
-      </SaladUI.Label.label>
-      <p class="work-hint" id={@id <> "-booking-scope"}>{gettext("Для всех назначенных локаций. Для записи также нужны публичное назначение исполнителя и свободное время.")}</p>
+      <RitmicaWeb.Settings.switch name="booking_visible" label={gettext("Показывать услугу в онлайн-записи")}
+            hint_id={@id <> "-booking-scope"} hint={gettext("Для всех назначенных локаций. Для записи также нужны публичное назначение исполнителя и свободное время.")} checked={enabled?(@v["booking_visible"])} />
       <% visible = enabled?(@v["booking_visible"]) %>
       <% existing = @service && !@copy %>
       <% changed = existing && @service.booking_visible != visible %>

@@ -321,25 +321,21 @@
                   </RitmicaWeb.Disclosure.section>
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
-                  <h3>{if pass?, do: gettext("Посещения, стоимость и срок"), else: gettext("Номинал и срок")}</h3>
-                  <div class="loyalty-fields">
-                    <div :if={pass?}>
-                      <.field name="values[visits]" label={gettext("Количество посещений")} type="number" value={@draft["visits"]} min="1" max="1000" required />
-                    </div>
-                    <div :if={pass?}>
-                      <.field name="values[price]" label={gettext("Цена онлайн-продажи")} inputmode="decimal" value={@draft["price"]} placeholder={gettext("Без онлайн-продажи")} />
-                    </div>
-                    <div :if={!pass?}>
-                      <.field name="values[nominal]" label={gettext("Номинал")} inputmode="decimal" value={@draft["nominal"]} required />
-                    </div>
-                    <div>
-                      <.field name="values[currency]" label={gettext("Код валюты")} value={@draft["currency"] || "RUB"} maxlength="3" pattern="[A-Z]{3}" required />
-                    </div>
-                    <div>
-                      <.field name="values[expiry]" type="date" label={gettext("Действует по")} value={@draft["expiry"]} />
-                    </div>
-                  </div>
-                  <p class="work-hint">{gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} {if pass?, do: gettext("Часовой пояс локации — %{zone}.", zone: current_branch.time_zone)}</p>
+                  <% unit = RitmicaWeb.Values.currency_unit(@draft["currency"] || "RUB") %>
+                  <RitmicaWeb.Settings.section title={if pass?, do: gettext("Посещения, стоимость и срок"), else: gettext("Номинал и срок")}
+                    description={gettext("Условия для новых продаж и выдач.")}>
+                    <RitmicaWeb.Settings.field :if={pass?} id="benefit-visits" name="values[visits]" label={gettext("Количество посещений")}
+                      description={gettext("Сколько раз клиент может воспользоваться абонементом.")} unit={gettext("шт.")} type="number" value={@draft["visits"]} min="1" max="1000" required />
+                    <RitmicaWeb.Settings.field :if={pass?} id="benefit-price" name="values[price]" label={gettext("Цена онлайн-продажи")} inputmode="decimal"
+                      description={gettext("Оставьте поле пустым, чтобы отключить онлайн-продажу.")} unit={unit} value={@draft["price"]} placeholder={gettext("Без онлайн-продажи")} />
+                    <RitmicaWeb.Settings.field :if={!pass?} id="benefit-nominal" name="values[nominal]" label={gettext("Номинал")} inputmode="decimal"
+                      description={gettext("Начальная сумма на сертификате.")} unit={unit} value={@draft["nominal"]} required />
+                    <RitmicaWeb.Settings.field id="benefit-currency" name="values[currency]" label={gettext("Код валюты")}
+                      description={gettext("Три латинские буквы, например RUB.")} value={@draft["currency"] || "RUB"} maxlength="3" pattern="[A-Z]{3}" required />
+                    <RitmicaWeb.Settings.field id="benefit-expiry" name="values[expiry]" type="date" label={gettext("Действует по")}
+                      description={gettext("Оставьте дату пустой, чтобы не ограничивать срок действия.")} value={@draft["expiry"]} />
+                  </RitmicaWeb.Settings.section>
+                  <p :if={pass?} class="work-hint">{gettext("Часовой пояс локации — %{zone}.", zone: current_branch.time_zone)}</p>
                 </SaladUI.Card.card>
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
                   <h3>{gettext("Правила использования")}</h3>

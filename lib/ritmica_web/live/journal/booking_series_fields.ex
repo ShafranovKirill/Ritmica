@@ -36,11 +36,11 @@ defmodule RitmicaWeb.BookingSeriesFields do
           ),
         selected: SeriesPlan.selected_weekdays(assigns.form, assigns.start_day),
         preview: preview(assigns.branch, assigns.form, enabled),
-        gap_label:
+        gap_unit:
           %{
-            "day" => gettext("Пропускать дней"),
-            "week" => gettext("Пропускать недель"),
-            "month" => gettext("Пропускать месяцев")
+            "day" => gettext("дн."),
+            "week" => gettext("нед."),
+            "month" => gettext("мес.")
           }[frequency],
         template_options: [
           {gettext("Новый шаблон"), "new"} | Enum.map(assigns.templates, &{&1.name, &1.id})
@@ -63,7 +63,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
       <div class="booking-clock">
         <AdminFields.field type="select" name="entry[series_frequency]" label={gettext("Повторение")} value={@frequency}
           options={[{gettext("Ежедневно"), "day"}, {gettext("Еженедельно"), "week"}, {gettext("Ежемесячно"), "month"}]} />
-        <AdminFields.field type="number" name="entry[series_gap]" label={@gap_label}
+        <AdminFields.field type="number" name="entry[series_gap]" label={gettext("Пропускать")} unit={@gap_unit}
           min="0" max="364" value={@form["series_gap"] || "0"} />
       </div>
       <div :if={@frequency == "week"} class="appointment-stack">
@@ -84,7 +84,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
         <AdminFields.field type="time" name="entry[series_time]" label={gettext("Время")} value={@form["series_time"] || @form["time"]} />
         <AdminFields.field type="select" name="entry[series_end]" label={gettext("Окончание")} value={@form["series_end"] || "count"}
           options={[{gettext("По числу повторов"), "count"}, {gettext("По дату включительно"), "date"}]} />
-        <AdminFields.field :if={@form["series_end"] != "date"} type="number" name="entry[series_count]" label={gettext("Количество повторов")}
+        <AdminFields.field :if={@form["series_end"] != "date"} type="number" name="entry[series_count]" unit={gettext("шт.")} label={gettext("Количество повторов")}
           min="1" max="103" value={@form["series_count"] || "1"} />
         <AdminFields.field :if={@form["series_end"] == "date"} type="date" name="entry[series_until]" label={gettext("Дата окончания")}
           min={@form["series_day"] || @form["day"]} value={@form["series_until"]} />

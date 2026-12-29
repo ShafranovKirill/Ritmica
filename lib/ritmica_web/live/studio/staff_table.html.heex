@@ -57,7 +57,7 @@
         <td :if={!@shared}>
           <.field
             name={prefix <> "[price]"}
-            label={gettext("Цена, %{currency}", currency: currency)}
+            label={gettext("Цена")} unit={currency}
             placeholder={@base_price}
             inputmode="decimal"
             aria-label={gettext("Цена, %{name}, %{currency}", name: r.person.name, currency: currency)}
@@ -73,7 +73,7 @@
         <td :if={!@shared}>
           <.field
             name={prefix <> "[duration_minutes]"}
-            label={gettext("Длительность, мин")}
+            label={gettext("Длительность")} unit={gettext("мин")}
             type="number"
             min="1"
             placeholder={@base_duration}

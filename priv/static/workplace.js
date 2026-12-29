@@ -1,5 +1,5 @@
 import {sectionTabs} from "./workplace/section-tabs.js";
-import {installEditors, reconcileEditors} from "./workplace/editors.js";
+import {installEditors, reconcileEditors, settingsAutosave} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
 import {showPoint} from "./public-booking/map.js";
 import {prepareMapPreview} from "./workplace/map-preview-form.js";
@@ -235,6 +235,7 @@ if (csrf) {
         }
       },
       SectionTabs: sectionTabs,
+      SettingsAutosave: settingsAutosave,
       SectionNavigation: {
         mounted() {
           this.form = this.el.closest("form");

@@ -365,19 +365,18 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       ] %>
       <AdminFields.section_nav sections={for {key, label, fields} <- sections, do: {@id <> "-" <> key, label, Enum.any?(fields, &@errors[&1])}} />
       <SaladUI.Card.card id={@id <> "-identity"} tabindex="-1" class="work-card admin-stack catalog-field-group">
-        <h3>{gettext("Основное")}</h3>
-        <.field name="name" label={gettext("Имя сотрудника")} value={@values["name"]} required maxlength="160" error={@errors["name"]} />
-        <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="name" label={gettext("Имя сотрудника")} />
-        <div class="staff-editor-fields">
-          <div class="admin-stack">
-            <.field name="position" label={gettext("Должность")} value={@values["position"]} maxlength="160" error={@errors["position"]} />
-            <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="position" label={gettext("Должность")} />
+        <RitmicaWeb.Settings.section title={gettext("Основное")} description={gettext("Данные для карточки сотрудника и онлайн-записи.")}>
+          <div :for={{key, label, hint} <- [
+            {"name", gettext("Имя сотрудника"), gettext("Отображается в команде и расписании.")},
+            {"position", gettext("Должность"), gettext("Кем сотрудник работает в компании.")},
+            {"specialization", gettext("Специализация"), gettext("Направления работы сотрудника.")}
+          ]} class="admin-stack">
+            <RitmicaWeb.Settings.field id={@id <> "-identity-" <> key} name={key} label={label} description={hint}
+              value={@values[key]} required={key == "name"} maxlength="160" error={@errors[key]} />
+            <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)}
+              values={@values} errors={@errors} record={@person} field={key} label={label} />
           </div>
-          <div class="admin-stack">
-            <.field name="specialization" label={gettext("Специализация")} value={@values["specialization"]} maxlength="160" error={@errors["specialization"]} />
-            <RitmicaWeb.BookingTranslation.field context={@context} prefix={@id <> "-" <> to_string(@person && @person.id)} values={@values} errors={@errors} record={@person} field="specialization" label={gettext("Специализация")} />
-          </div>
-        </div>
+        </RitmicaWeb.Settings.section>
       </SaladUI.Card.card>
       <SaladUI.Card.card id={@id <> "-work"} tabindex="-1" class="work-card admin-stack catalog-field-group">
         <h3>{gettext("Место работы")}</h3>
@@ -408,12 +407,8 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
       <SaladUI.Card.card id={@id <> "-public"} tabindex="-1" class="work-card admin-stack catalog-field-group">
         <h3>{gettext("Данные для клиентов")}</h3>
         <div :if={:online_booking in @data.org.enabled_blocks} class="catalog-booking-setting">
-          <SaladUI.Label.label class="service-toggle">
-            <RitmicaWeb.WorkplaceControls.checkbox name="booking_visible" role="switch" value="true"
-              aria-describedby={@id <> "-booking-scope"} checked={@values["booking_visible"] in [true, "true"]} />
-            {gettext("Показывать сотрудника в онлайн-записи")}
-          </SaladUI.Label.label>
-          <p class="work-hint" id={@id <> "-booking-scope"}>{gettext("Для всех назначенных локаций.")}</p>
+          <RitmicaWeb.Settings.switch name="booking_visible" label={gettext("Показывать сотрудника в онлайн-записи")}
+            hint_id={@id <> "-booking-scope"} hint={gettext("Для всех назначенных локаций.")} checked={@values["booking_visible"] in [true, "true"]} />
           <% visible = @values["booking_visible"] in [true, "true"] %>
           <% changed = @person && @person.booking_visible != visible %>
           <div :if={changed || !visible} class="catalog-booking-impact" role="status">

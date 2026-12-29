@@ -49,9 +49,12 @@
         save={&Ritmica.Promotions.save(@context.actor, &2.id, owner, item, &1, [])}>
         <% shared = Map.get(values, "shared", to_string(!!(item && !item.owner_branch_id))) == "true" %>
         <SaladUI.Card.card class="work-card admin-card admin-stack">
-          <h3>{gettext("Условия акции")}</h3>
-          <.field name="name" label={gettext("Название")} value={value(values,item,"name")} error={errors["name"]} />
-          <.field name="percent" type="number" label={gettext("Скидка, %")} min="1" max="100" value={value(values,item,"percent")} error={errors["percent"]} />
+          <RitmicaWeb.Settings.section title={gettext("Условия акции")} description={gettext("Название и размер скидки для клиентов.")}>
+            <RitmicaWeb.Settings.field id="promotion-name" name="name" label={gettext("Название")}
+              description={gettext("Помогает сотрудникам найти акцию в списке.")} value={value(values,item,"name")} error={errors["name"]} />
+            <RitmicaWeb.Settings.field id="promotion-percent" name="percent" type="number" label={gettext("Скидка")}
+              description={gettext("На сколько процентов уменьшается цена.")} unit="%" min="1" max="100" value={value(values,item,"percent")} error={errors["percent"]} />
+          </RitmicaWeb.Settings.section>
         </SaladUI.Card.card>
         <SaladUI.Card.card class="work-card admin-card admin-stack">
           <h3>{gettext("Доступность")}</h3>
