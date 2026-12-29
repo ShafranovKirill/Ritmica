@@ -67,9 +67,9 @@
 
 .form-save-bar { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:1rem; }
 .work-section-nav [aria-current="location"] { background:var(--hover); font-weight:700; }
-.service-editor[data-sections="true"] section:focus-visible { outline:2px solid var(--focus); }
+.service-editor[data-sections="true"] [role=region]:focus-visible { outline:2px solid var(--focus); }
 @media (min-width:900px) {
-  .studio-create-dialog:has(.service-editor[data-sections="true"]), .studio-create-dialog:has(.branch-profile-fields) { width:min(64rem, calc(100vw - 3rem)); }
+  .studio-create-dialog:has(.service-editor), .studio-create-dialog:has(.branch-profile-fields) { width:min(64rem, calc(100vw - 3rem)); }
   .service-editor[data-sections="true"] { display:grid; grid-template-columns:11rem minmax(0,1fr); align-items:start; }
   .service-editor[data-sections="true"] .work-section-nav { position:sticky; top:0; grid-column:1; grid-row:1/span 4; flex-direction:column; }
   .service-editor[data-sections="true"] > :not(.work-section-nav) { grid-column:2; }

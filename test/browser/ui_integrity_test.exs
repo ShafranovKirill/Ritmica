@@ -61,6 +61,10 @@ defmodule Ritmica.Browser.UIIntegrityTest do
       <WorkplaceControls.dialog id="staff-schedule-dialog" class="work-card journal-sale-dialog staff-schedule-dialog">
         График работы
       </WorkplaceControls.dialog>
+      <RitmicaWeb.SectionTabs.sections :for={id <- ["first", "second"]} id={id} label={id}>
+        <:panel id={id <> "-a"} label="A">A</:panel>
+        <:panel id={id <> "-b"} label="B">B</:panel>
+      </RitmicaWeb.SectionTabs.sections>
     </main>
     """
   end

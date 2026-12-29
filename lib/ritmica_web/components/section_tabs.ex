@@ -14,6 +14,7 @@ defmodule RitmicaWeb.SectionTabs do
   slot :panel, required: true do
     attr(:id, :string, required: true)
     attr(:label, :string, required: true)
+    attr(:tab_id, :string)
     attr(:error, :boolean)
   end
 
@@ -23,7 +24,7 @@ defmodule RitmicaWeb.SectionTabs do
     ~H"""
     <RitmicaWeb.AdminFields.section_nav sections={Enum.map(@panel, &{&1.id, &1.label, &1[:error]}) ++ @extra_links} />
     <div class="admin-stack">
-      <div :for={panel <- @panel} id={panel.id} tabindex="-1" class="admin-stack">
+      <div :for={panel <- @panel} id={panel.id} role="region" aria-label={panel.label} tabindex="-1" class="admin-stack">
         {render_slot(panel)}
       </div>
       {render_slot(@inner_block)}
@@ -41,7 +42,7 @@ defmodule RitmicaWeb.SectionTabs do
         <div class="section-tabs-list" role="tablist" aria-label={@label} aria-orientation="vertical">
           <SaladUI.Button.button :for={{panel, index} <- Enum.with_index(@panel)}
             type="button" variant="outline" class="work-button work-outline" role="tab"
-            id={panel.id <> "-tab"} aria-controls={panel.id}
+            id={panel[:tab_id] || panel.id <> "-tab"} aria-controls={panel.id}
             aria-selected={to_string(index == 0)} tabindex={if index == 0, do: "0", else: "-1"}>
             <span>{panel.label}<small :if={panel[:error]}>{gettext("Проверьте поля")}</small></span>
           </SaladUI.Button.button>
@@ -49,7 +50,7 @@ defmodule RitmicaWeb.SectionTabs do
       </div>
       <div class="section-tabs-content">
         <div :for={{panel, index} <- Enum.with_index(@panel)} id={panel.id} role="tabpanel"
-          aria-labelledby={panel.id <> "-tab"} tabindex="0" hidden={index != 0} class="admin-stack">
+          aria-labelledby={panel[:tab_id] || panel.id <> "-tab"} tabindex="0" hidden={index != 0} class="admin-stack">
           {render_slot(panel)}
         </div>
       </div>

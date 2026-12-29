@@ -16,7 +16,7 @@ try {
     const path = resolve(root, "." + pathname);
     if (path.startsWith(root + sep) && path.endsWith(".css"))
       return route.fulfill({path, contentType:"text/css"});
-    if (pathname === "/vendor/staff-description.js")
+    if (pathname === "/vendor/staff-description.js" || pathname === "/workplace/section-tabs.js")
       return route.fulfill({path, contentType:"text/javascript"});
     if (pathname === "/booking") return route.fulfill({contentType:"text/html", body:
       '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/workplace/filter-bar.css">' +
@@ -32,6 +32,15 @@ try {
   for (const width of [390,1440]) {
     await page.setViewportSize({width,height:900});
     await page.goto("http://fixture.test/");
+    await page.evaluate(async () => {
+      const {sectionTabs} = await import("/workplace/section-tabs.js");
+      for (const el of document.querySelectorAll(".section-tabs")) sectionTabs.mounted.call({el});
+    });
+    await page.locator("#first-a-tab").press("End");
+    await page.locator("#second-b").dispatchEvent("ritmica:reveal-error", {bubbles:true});
+    await page.locator("#second-a-tab").click();
+    assert.ok(await page.locator("#first-b").isVisible());
+    assert.ok(await page.locator("#second-a").isVisible());
     const mount = () => page.evaluate(async () => {
       const {StaffDescription} = await import("/vendor/staff-description.js");
       window.editor?.destroyed();

@@ -168,8 +168,9 @@ export function reconcileEditors(root) {
   root.querySelectorAll(selector).forEach(sync);
 }
 
-function focusLocationError(form) {
-  const error = form.querySelector('[aria-invalid="true"], [data-error-id], .ritmica-field-error');
+function focusSectionError(form) {
+  const error = form.querySelector('[aria-invalid="true"], [data-error-id], .ritmica-field-error')
+    || form.querySelector('.service-editor [role=alert]:not([hidden])');
   if (!error) return false;
 
   error.dispatchEvent(new Event("ritmica:reveal-error", {bubbles: true}));
@@ -240,7 +241,7 @@ export function installEditors() {
   window.addEventListener("phx:editor:invalid", ({detail:{id}}) => {
     requestAnimationFrame(() => {
       const form = document.getElementById(id);
-      if (form?.querySelector("[data-location-editor]") && focusLocationError(form)) return;
+      if (form?.querySelector("[data-location-editor], .service-editor") && focusSectionError(form)) return;
       const target = form?.querySelector('[aria-invalid="true"]') || form?.querySelector('[role="alert"]');
       if (!target) return;
       if (target.tabIndex < 0) target.tabIndex = -1;

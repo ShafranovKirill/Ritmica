@@ -1,20 +1,6 @@
 export const serviceEditor = {
   mounted() {
-    this.active = "main";
-    this.setTab = (name, focus = false) => {
-      if (this.el.dataset.sections === "true") return;
-      this.active = name;
-      for (const tab of this.el.querySelectorAll("[data-service-tab]")) {
-        const selected = tab.dataset.serviceTab === name;
-        tab.setAttribute("aria-selected", String(selected));
-        tab.tabIndex = selected ? 0 : -1;
-        if (selected && focus) tab.focus();
-      }
-      for (const panel of this.el.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== name;
-    };
     this.onClick = event => {
-      const tab = event.target.closest("[data-service-tab]");
-      if (tab) this.setTab(tab.dataset.serviceTab);
       const remove = event.target.closest("[data-remove-service-staff]");
       if (remove) {
         const key = remove.dataset.removeServiceStaff;
@@ -26,33 +12,9 @@ export const serviceEditor = {
         }
       }
     };
-    this.onKey = event => {
-      const tab = event.target.closest("[data-service-tab]");
-      if (!tab) return;
-      const tabs = [...this.el.querySelectorAll("[data-service-tab]")];
-      const index = tabs.indexOf(tab);
-      const next = {ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1}[event.key];
-      if (next !== undefined) {
-        event.preventDefault();
-        this.setTab(tabs[next].dataset.serviceTab, true);
-      }
-    };
     this.el.addEventListener("click", this.onClick);
-    this.el.addEventListener("keydown", this.onKey);
-    this.handleEvent("editor:invalid", ({id}) => {
-      if (this.el.closest("form").id !== id) return;
-      requestAnimationFrame(() => {
-        const error = this.el.querySelector('[role="alert"]:not([hidden]),[aria-invalid="true"]');
-        const panel = error?.closest("[data-panel]");
-        if (panel) {
-          this.setTab(panel.dataset.panel);
-          (panel.querySelector('[aria-invalid="true"]') || this.el.querySelector('[aria-selected="true"][role="tab"]'))?.focus();
-        }
-      });
-    });
   },
   updated() {
-    this.setTab(this.active);
     if (this.focusPicker) {
       this.focusPicker = false;
       this.el.querySelector('.service-team-picker [role="combobox"]')?.focus();
@@ -60,6 +22,5 @@ export const serviceEditor = {
   },
   destroyed() {
     this.el.removeEventListener("click", this.onClick);
-    this.el.removeEventListener("keydown", this.onKey);
   }
 };

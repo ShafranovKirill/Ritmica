@@ -519,9 +519,6 @@ ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
 .service-editor [hidden] { display:none !important; }
 .service-editor, .service-editor [role="tabpanel"] { gap:1.35rem; }
 .service-editor .work-field > span:first-child { line-height:1.25; }
-.service-tabs { flex-wrap:wrap; width:fit-content; }
-.service-tabs [role="tab"] { min-height:2.1rem; padding:.35rem .7rem; font-size:.875rem; background:transparent; color:var(--muted); box-shadow:none; }
-.service-tabs [aria-selected="true"] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px var(--shadow-popover); }
 .service-field-grid, .service-timing { display:grid; grid-template-columns:minmax(0,1fr); gap:1.35rem; }
 .service-duration { display:grid; gap:.3rem; }
 .service-duration > strong { font-size:.86rem; }
@@ -554,8 +551,6 @@ ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
 .service-team .work-hint { margin:0; }
 .service-team-table .service-team-action { width:2.5rem; text-align:right; }
 @media(max-width:600px) {
-  .service-tabs { width:100%; }
-  .service-tabs [role="tab"] { flex:1; padding:.3rem; white-space:normal; }
   .service-team-table, .service-team-table tbody { display:block; }
   .network-service-terms .service-online-label { display:inline; font-size:.78rem; }
   .service-team-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }

@@ -95,6 +95,40 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
   end
 
+  test "service sections preserve changes and reveal errors in Chrome" do
+    import Ritmica.SchedulingFixtures
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    for {layout, s} <- [
+          {"tabs", studio("service-tabs-browser")},
+          {"master", studio("service-master-browser", :master)},
+          {"stacked", provisioned_studio("service-stack-browser")}
+        ] do
+      if layout == "stacked" do
+        Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+        |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+        |> Repo.update!()
+      end
+
+      path = "/panel/companies/#{s.org.id}/network/services"
+      conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "service-#{layout}@example.test")
+      cookie = get(conn, path).resp_cookies["_ritmica_work"].value
+
+      {output, status} =
+        System.cmd("node", ["test/browser/service_sections.mjs"],
+          stderr_to_stdout: true,
+          env: [
+            {"COOKIE", cookie},
+            {"SERVICES", path},
+            {"SERVICE", to_string(s.service.id)},
+            {"LAYOUT", layout}
+          ]
+        )
+
+      assert status == 0, output
+    end
+  end
+
   test "location errors and space cancellation keep context in Chrome" do
     import Ritmica.SchedulingFixtures
     alias Ritmica.{Bookings, Organizations}

@@ -10,34 +10,10 @@
         else: %{"mode"=>"windows","window"=>"1","kind"=>"group","group_service"=>to_string(@service.id)}))}>
     {if RitmicaWeb.GroupNavigation.pro_schedule?(@data.org), do: gettext("Создать групповое расписание"), else: gettext("Перейти в окна")}
   </.link>
-  <% tabs = [
-    {"main", gettext("Основные")},
-    {"online", gettext("Онлайн-запись")},
-    {"extra", gettext("Расширенные настройки")}
-  ] %>
-  <RitmicaWeb.AdminFields.section_nav :if={@data.org[:managed_schedule]} sections={for {key,title} <- tabs, do: {@id <> "-" <> key, title, section_error?(key, @errors)}} />
-  <div :if={!@data.org[:managed_schedule]} class="work-tabs service-tabs" role="tablist" aria-label={gettext("Настройки услуги")}>
-    <SaladUI.Button.button
-      :for={{key, title} <- tabs}
-      id={@id <> "-tab-" <> key}
-      type="button"
-      role="tab"
-      class="work-button"
-      data-service-tab={key}
-      aria-controls={@id <> "-" <> key}
-      aria-selected={to_string(key == "main")}
-      tabindex={if key == "main", do: 0, else: -1}
-    >
-      {title}
-    </SaladUI.Button.button>
-  </div>
-  <section
-    id={@id <> "-main"}
-    class="admin-stack"
-    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
-    data-panel="main"
-    aria-labelledby={@id <> "-tab-main"}
-  >
+  <RitmicaWeb.SectionTabs.sections id={@id <> "-sections"} label={gettext("Настройки услуги")}
+    stacked={!!@data.org[:managed_schedule]}>
+    <:panel id={@id <> "-main"} tab_id={@id <> "-tab-main"} label={gettext("Основные")}
+      error={section_error?("main", @errors)}>
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-main"}>{gettext("Основные")}</h3>
     <% range = !shared && enabled?(Map.get(@values, "range_enabled", !!@v["price_max_minor"])) %>
     <% total = (@service && @service.duration_minutes) || 60 %>
@@ -231,15 +207,9 @@
         />
       </div>
     </SaladUI.Card.card>
-  </section>
-  <section
-    id={@id <> "-online"}
-    class="admin-stack"
-    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
-    data-panel="online"
-    aria-labelledby={@id <> "-tab-online"}
-    hidden={!@data.org[:managed_schedule]}
-  >
+    </:panel>
+    <:panel id={@id <> "-online"} tab_id={@id <> "-tab-online"} label={gettext("Онлайн-запись")}
+      error={section_error?("online", @errors)}>
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-online"}>{gettext("Онлайн-запись")}</h3>
     <SaladUI.Card.card :if={:online_booking in @data.org.enabled_blocks} class="work-card catalog-field-group catalog-booking-setting">
       <h4>{gettext("Видимость для клиентов")}</h4>
@@ -305,15 +275,9 @@
       <.toggle switch name="pass_required" label={gettext("Запись с абонементом")} checked={@v["pass_required"]} />
       <p class="work-hint">{gettext("Для записи нужен действующий абонемент на эту услугу.")}</p>
     </div>
-  </section>
-  <section
-    id={@id <> "-extra"}
-    class="admin-stack"
-    role={if @data.org[:managed_schedule], do: "region", else: "tabpanel"} tabindex="-1"
-    data-panel="extra"
-    aria-labelledby={@id <> "-tab-extra"}
-    hidden={!@data.org[:managed_schedule]}
-  >
+    </:panel>
+    <:panel id={@id <> "-extra"} tab_id={@id <> "-tab-extra"} label={gettext("Расширенные настройки")}
+      error={section_error?("extra", @errors)}>
     <h3 :if={@data.org[:managed_schedule]} id={@id <> "-tab-extra"}>{gettext("Расширенные настройки")}</h3>
     <.field
       name="receipt_name"
@@ -342,5 +306,6 @@
         {gettext("Одно посещение спишется с активного абонемента, если клиент не отменит визит заранее.")}
       </p>
     </div>
-  </section>
+    </:panel>
+  </RitmicaWeb.SectionTabs.sections>
 </div>
