@@ -33,11 +33,11 @@ defmodule RitmicaWeb.FinanceLive.Issue do
   def render(assigns) do
     ~H"""
     <div class="admin-stack">
-      <p :if={@error} class="work-alert" role="alert">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <% types = sale_types(@types, @section, @mode) %>
       <% selected_type = Enum.find(types, &(&1.id == id(@draft["type"]))) %>
-      <p :if={types == []} class="work-empty">{gettext("Создайте подходящий вид в разделе «Виды».")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={types == []}>{gettext("Создайте подходящий вид в разделе «Виды».")}</RitmicaWeb.WorkplaceControls.empty_state>
       <RitmicaWeb.FilterBar.form :if={types != []} id="finance-issue-search" phx-change="search" phx-target={@myself}>
         <.field type="search" name="q" label={gettext("Поиск клиента по имени")} value={@search} maxlength="160" phx-debounce="250" />
       </RitmicaWeb.FilterBar.form>

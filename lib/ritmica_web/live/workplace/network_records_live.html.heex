@@ -35,7 +35,7 @@
           </RitmicaWeb.FilterBar.panel>
           <RitmicaWeb.FilterBar.sort id="network-filter-sort" value={@filters["sort"]} options={sort_options(@kind)} />
         </RitmicaWeb.FilterBar.form>
-        <p :if={@error} class="work-alert" role="alert">{error_message(@error)}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{error_message(@error)}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.action_link :if={!@org} navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
         <section :if={@result} id="network-register-results" class="work-card admin-card admin-stack">
           <div class="report-heading">

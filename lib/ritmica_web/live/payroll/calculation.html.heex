@@ -1,5 +1,5 @@
 <div class="admin-stack">
-  <p :if={@data.content.performers == []} class="work-empty">{gettext("В локации пока нет сотрудников для расчёта.")}</p>
+  <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.performers == []}>{gettext("В локации пока нет сотрудников для расчёта.")}</RitmicaWeb.WorkplaceControls.empty_state>
   <form :if={@data.content.performers != []} id="payroll-calculation" phx-change="edit-payroll"
     phx-submit="calculate" class="payroll-workspace">
     <% draft = calculation_draft(@state, @data.filters) %>

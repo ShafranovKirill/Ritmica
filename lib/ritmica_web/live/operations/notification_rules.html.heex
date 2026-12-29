@@ -15,7 +15,7 @@
       </RitmicaWeb.WorkplaceControls.action_link>
     </header>
 
-    <p :if={@data.invalid_rule?} role="status" class="work-alert">{gettext("Настройка этого события недоступна.")}</p>
+    <RitmicaWeb.WorkplaceControls.alert :if={@data.invalid_rule?} kind="status">{gettext("Настройка этого события недоступна.")}</RitmicaWeb.WorkplaceControls.alert>
 
     <ul class="notification-summary" aria-label={gettext("Состояние событий")}>
       <li><span class="notification-dot" data-tone="success"></span>{gettext("Настроено · %{count}", count: configured)}</li>
@@ -98,7 +98,7 @@
           <form id={editor_id} phx-submit="save-rules" class="admin-stack" data-admin-editor
             data-editor-key={row.event} data-editor-leave="notify-rule-leave">
             <input type="hidden" name="event" value={row.event} />
-            <p :if={@rule_error && row.event != :reminder} role="alert" class="work-alert">{@rule_error}</p>
+            <RitmicaWeb.WorkplaceControls.alert :if={@rule_error && row.event != :reminder}>{@rule_error}</RitmicaWeb.WorkplaceControls.alert>
             <fieldset class="notification-channel-fields">
               <legend>{gettext("Разрешённые каналы")}</legend>
               <div :for={{channel, label} <- channels()} class="notification-line notification-channel-field">
@@ -144,14 +144,6 @@
       </div>
     </RitmicaWeb.WorkplaceControls.editor_dialog>
 
-    <RitmicaWeb.WorkplaceControls.dialog id="notify-rule-leave" class="work-card work-confirm"
-      aria-labelledby="notify-rule-leave-title">
-      <h2 id="notify-rule-leave-title">{gettext("Сохранить изменения правила?")}</h2>
-      <div class="work-confirm-actions">
-        <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>{gettext("Сохранить и выйти")}</RitmicaWeb.WorkplaceControls.button>
-        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-discard>{gettext("Выйти без сохранения")}</RitmicaWeb.WorkplaceControls.button>
-        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-stay>{gettext("Продолжить редактирование")}</RitmicaWeb.WorkplaceControls.button>
-      </div>
-    </RitmicaWeb.WorkplaceControls.dialog>
+    <RitmicaWeb.WorkplaceControls.leave_dialog id="notify-rule-leave" title_id="notify-rule-leave-title" title={gettext("Сохранить изменения правила?")} />
   <% end %>
 </section>

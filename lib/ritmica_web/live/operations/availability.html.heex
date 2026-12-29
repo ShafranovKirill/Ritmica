@@ -16,7 +16,7 @@
         <p>{entry.service} · {entry.performer || gettext("Любой исполнитель")}</p>
         <p class="work-hint">{gettext("Когда удобно")} · {@period}</p>
       </header>
-      <p :if={expired} class="work-card work-empty">{gettext("Срок ожидания истёк. Уточните у клиента, когда ему удобно прийти.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={expired} class="work-card">{gettext("Срок ожидания истёк. Уточните у клиента, когда ему удобно прийти.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <form :if={!expired} id="find-entry-slots" phx-change="find-entry-slots"
         phx-submit="find-entry-slots" phx-target={@myself} class={["wait-days", short_period && "wait-short-days"]}>
         <%= if short_period do %>
@@ -38,10 +38,10 @@
             phx-click="find-entry-slots" phx-value-day={Date.add(day, 1)} phx-target={@myself}>→</RitmicaWeb.WorkplaceControls.button>
         <% end %>
       </form>
-      <div :if={!expired && @searched? && @slots == []} class="work-card work-empty" role="status">
+      <RitmicaWeb.WorkplaceControls.empty_state announce :if={!expired && @searched? && @slots == []} class="work-card">
         {gettext("На этот день нет свободного времени.")}
         {if Date.compare(first, entry.to_date) != :eq, do: gettext("Выберите другую дату.")}
-      </div>
+      </RitmicaWeb.WorkplaceControls.empty_state>
       <form :if={@slots != []} id="invite-sms" phx-change="select-entry-slot" phx-submit="invite-sms"
         phx-target={@myself} class="admin-stack">
         <fieldset class="wait-times">
@@ -130,9 +130,9 @@
         />
         <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Найти окна")}</RitmicaWeb.WorkplaceControls.button>
       </RitmicaWeb.FilterBar.form>
-      <p :if={@searched? && @slots == []} class="work-card work-empty">
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@searched? && @slots == []} class="work-card">
         {gettext("На эту неделю свободных окон нет.")}
-      </p>
+      </RitmicaWeb.WorkplaceControls.empty_state>
       <form
         :if={@slots != []}
         id="window-selection"

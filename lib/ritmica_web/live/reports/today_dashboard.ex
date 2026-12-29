@@ -14,7 +14,7 @@ defmodule RitmicaWeb.TodayDashboard do
         <time :if={@data.content && length(Enum.uniq_by(@data.content.branches, & &1.day)) == 1}
           datetime={hd(@data.content.branches).day}>{Calendar.strftime(hd(@data.content.branches).day, "%d.%m.%Y")}</time>
       </div>
-      <p :if={@data.branches == []} class="work-empty">{gettext("Нет доступных локаций.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@data.branches == []}>{gettext("Нет доступных локаций.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <.live_component :if={@data.content && @data.branches != []} :let={layout}
         module={RitmicaWeb.DashboardLayoutEditor} id="today-layout" actor={@actor} org_id={@data.org.id}>
         <div class="today-sections">
@@ -66,7 +66,7 @@ defmodule RitmicaWeb.TodayDashboard do
     ~H"""
     <section class="today-card">
       <h2>{gettext("Визиты по статусам")}</h2>
-      <p :if={@total == 0} class="work-empty">{gettext("На сегодня записей нет.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@total == 0}>{gettext("На сегодня записей нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <div :if={@total > 0} class="today-status-track" aria-hidden="true">
         <span :for={{key, _, n} <- @rows} :if={n > 0} data-status={key} style={"flex-grow: #{n}"}></span>
       </div>

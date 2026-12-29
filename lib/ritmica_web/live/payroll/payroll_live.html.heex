@@ -15,7 +15,7 @@
     <Calculation.form :if={section == :payroll_calculation && @data.content} state={@calculation} data={@data} />
 
           <SaladUI.Card.card :if={section == :payroll_rules} class="work-card admin-card admin-stack">
-            <p :if={@data.rules == []} class="work-empty">{gettext("Правил пока нет.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.rules == []}>{gettext("Правил пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <div :if={@data.rules != []} class="report-table">
               <RitmicaWeb.FilterBar.form id="payroll-rule-rows-order" phx-change="order" phx-submit="order" compact>
                 <RitmicaWeb.FilterBar.sort id="payroll-rule-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По названию"),"name"},{gettext("По дате"),"date"}]} />
@@ -35,7 +35,7 @@
 
           <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
             <p class="work-hint">{gettext("Строка — сохранённая ревизия расчёта сотрудника за выбранный период. Если начисления нет, проверьте локацию, обе границы периода и фиксацию расчёта.")}</p>
-            <p :if={@data.content.statements == []} class="work-empty">{gettext("За этот расчётный период ревизий пока нет.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.statements == []}>{gettext("За этот расчётный период ревизий пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <div :if={@data.content.statements != []} class="report-table">
               <RitmicaWeb.FilterBar.form id="payroll-history-rows-order" phx-change="order" phx-submit="order" compact>
                 <RitmicaWeb.FilterBar.sort id="payroll-history-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По сотруднику"),"name"},{gettext("Сначала большие суммы"),"amount"}]} />
@@ -70,7 +70,7 @@
                 class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
-              <p :if={@error && rule_open} class="work-alert" role="alert">{@error}</p>
+              <RitmicaWeb.WorkplaceControls.alert :if={@error && rule_open}>{@error}</RitmicaWeb.WorkplaceControls.alert>
               <form :if={rule_open} id="payroll-rule-form" phx-submit="save-rule" class="admin-stack">
                 <.field name="name" label={gettext("Название")} value={@draft["name"]} error={@errors["name"]} maxlength="120" required />
                 <.field name="basis" label={gettext("База расчёта")} type="select" options={[{gettext("Ручная сумма"), "manual"}]} value="manual" />

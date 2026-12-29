@@ -213,7 +213,7 @@ defmodule RitmicaWeb.ReportsLive do
       <div class="report-heading">
         <h2>{gettext("Показатели сотрудников по локациям")}</h2>
       </div>
-      <p :if={@data.content.rows == []} class="work-empty">{gettext("Нет сотрудников по выбранным фильтрам.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.rows == []}>{gettext("Нет сотрудников по выбранным фильтрам.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <div :if={@data.content.rows != []} class="report-table" tabindex="0" role="region" aria-label={gettext("Показатели сотрудников по локациям")}>
         <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="staff-report-rows" rows={@data.content.rows}
           orders={[{"name", gettext("По имени"), &String.downcase(&1.name)}, {"visits", gettext("Больше визитов"), &(-total_visits(&1))}]}>

@@ -86,7 +86,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
           <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="discard" phx-target={@myself}>{gettext("Отбросить")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       <% else %>
-      <p :if={@error} id="campaign-error" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()} class="work-alert" role="alert">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error} id="campaign-error" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{@error}</RitmicaWeb.WorkplaceControls.alert>
       <%= if @segments == [] do %>
         <h3>{gettext("Кому отправить сообщение?")}</h3>
         <p class="work-hint">{gettext("Сохраните условия отбора клиентов. Сегмент появится здесь автоматически.")}</p>
@@ -118,8 +118,8 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
           <div><dt>{gettext("Нет согласия на маркетинг")}</dt><dd>{Map.get(@preview.counts, "consent", 0)}</dd></div>
           <div><dt>{gettext("Нет доступного адресата")}</dt><dd>{Map.get(@preview.counts, "destination", 0)}</dd></div>
         </dl>
-        <p :if={!@preview.enabled} class="work-alert" role="status">{message(@preview.channel_error)}</p>
-        <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={!@preview.enabled} kind="status">{message(@preview.channel_error)}</RitmicaWeb.WorkplaceControls.alert>
+        <RitmicaWeb.WorkplaceControls.alert :if={length(@preview.rows) > 1000} kind="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</RitmicaWeb.WorkplaceControls.alert>
         <p :if={eligible(@preview) == 0} role="status">{if @preview.rows == [], do: gettext("В сегменте нет клиентов."), else: gettext("Все получатели исключены.")}</p>
         <RitmicaWeb.WorkplaceControls.button :if={!@preview.enabled} type="button" variant="outline" phx-click="settings" phx-target={@myself}>{gettext("Настроить канал")}</RitmicaWeb.WorkplaceControls.button>
         <RitmicaWeb.WorkplaceControls.button :if={eligible(@preview) == 0 || length(@preview.rows) > 1000} type="button" variant="outline" phx-click="segment" phx-value-id={@preview.segment} phx-target={@myself}>{gettext("Изменить условия")}</RitmicaWeb.WorkplaceControls.button>

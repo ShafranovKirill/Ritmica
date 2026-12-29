@@ -61,17 +61,17 @@ defmodule RitmicaWeb.JournalSales do
             <h2 id="sale-heading">{title(@kind, @stage)}</h2>
             <SaladUI.Button.button type="button" class="ritmica-dialog-close" data-group-close phx-target={@myself} phx-click="close" aria-label={gettext("Закрыть")}></SaladUI.Button.button>
           </div>
-          <p :if={@kind == "goods"} class="work-empty">{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</p>
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@kind == "goods"}>{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</RitmicaWeb.WorkplaceControls.empty_state>
           <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям компании. Использование только в этой локации.")}</p>
           <RitmicaWeb.WorkplaceControls.button :if={@stage == :start && @kind != "goods"} variant="primary" phx-target={@myself} phx-click="prepare">{gettext("Создать")} {if @kind == "pass", do: gettext("абонемент"), else: gettext("сертификат")}</RitmicaWeb.WorkplaceControls.button>
-          <p :if={@stage == :form && @types == []} class="work-empty">{gettext("В компании пока нет подходящих видов для выдачи.")}</p>
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@stage == :form && @types == []}>{gettext("В компании пока нет подходящих видов для выдачи.")}</RitmicaWeb.WorkplaceControls.empty_state>
           <form :if={@stage == :form && @types != []} class="work-stack" phx-target={@myself} phx-change="search" phx-submit="issue">
             <RitmicaWeb.AdminFields.field type="search" name="query" label={gettext("Поиск клиента")}
               value={@query} phx-debounce="250" placeholder={gettext("Имя или фамилия")} />
             <RitmicaWeb.SelectField.select id="journal-sales-customer" name="customer" label={gettext("Клиент")} required><:option value="" label={gettext("Выберите клиента")} /><:option :for={person <- @people} value={person.id} selected={person.id == @selected_customer} label={person.name} /></RitmicaWeb.SelectField.select>
             <RitmicaWeb.SelectField.select id="journal-sales-type" name="type" label={gettext("Вид")} required><:option value="" label={gettext("Выберите вид")} /><:option :for={type <- @types} value={type.id} selected={type.id == @selected_type} label={"#{type.name}, #{type_summary(type)}"} /></RitmicaWeb.SelectField.select>
             <p class="work-subtitle">{gettext("Ручная выдача без приёма оплаты.")}</p>
-            <p :if={@error} role="alert" class="work-alert">{@error}</p>
+            <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
             <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Оформляем…")}>{gettext("Выдать клиенту")}</RitmicaWeb.WorkplaceControls.button>
           </form>
           <RitmicaWeb.WorkplaceControls.toast :if={@stage == :done} kind="success">{@result}</RitmicaWeb.WorkplaceControls.toast>

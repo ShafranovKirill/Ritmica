@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 1 | [Навигация внутри формы и страницы](../../docs/specs/ui-reuse-spec.md#stage-1) | Выполнен |
 | 2 | [Кнопки, поля и действия форм](../../docs/specs/ui-reuse-spec.md#stage-2) | Выполнен |
-| 3 | [Диалоги, сообщения и состояния](../../docs/specs/ui-reuse-spec.md#stage-3) | К запуску |
-| 4 | [Таблицы, каркас кабинета и завершение](../../docs/specs/ui-reuse-spec.md#stage-4) | Ожидает 3 |
+| 3 | [Диалоги, сообщения и состояния](../../docs/specs/ui-reuse-spec.md#stage-3) | Выполнен |
+| 4 | [Таблицы, каркас кабинета и завершение](../../docs/specs/ui-reuse-spec.md#stage-4) | К запуску |
 
 ## Результаты
 
@@ -50,3 +50,13 @@
 На отдельных экземплярах PostgreSQL 17 с ritmica_test проверены кабинет, вход, публичная запись, каталог, смены, финансы и журнал. В промежуточном прогоне на 55439 пересеклись тестовые транзакции, оставался занятый slug, а часть модулей загрузилась до перекомпиляции. Все затронутые наборы перепроверены изолированно. В профильном прогоне из 191 теста один выявил потерю aria-describedby при конфликте смен. Исправлено через external_error_id, [тест](../../test/catalog/studio_workplace_test.exs) дополнительно проверяет aria-invalid. Прошли прогоны на 68 и 76 тестов. Все 13 сценариев Chrome прошли с учётом повторного запуска четырёх тестов после тайм-аута фокуса услуги. Демо восстановлено.
 
 Полный прогон во время разработки дал 821 тест, 5 сбоев, отдельно исключены 13 браузерных. Все четыре сбоя интерфейса прошли вместе на итоговом коде. Вне этапа воспроизводится [проверка аудита](../../test/foundation/business_audit_test.exs#L5) для branch_map_previews. Тест и [миграция](../../priv/repo/migrations/20261224000300_booking_map_previews.exs) не менялись с 538505da. Полный набор после исправлений не повторялся. Формат, компиляция с warnings-as-errors, ссылки и git diff --check прошли. check_ui даёт 304 замечания в 65 файлах, новых 0. Далее этап 3.
+
+### 3. Диалоги, сообщения и состояния · 29.12.2026
+
+Ветка `codex/ui-reuse`, вход 6a89def9. [WorkplaceControls](../../lib/ritmica_web/components/workplace_controls.ex) и [правила применения](../../docs/rules/visual/forms.md) объединяют три повторяющихся фрагмента. Запросы журнала, доступ, маршруты и события сохранения не менялись.
+
+- `leave_dialog` обслуживает [правила уведомлений](../../lib/ritmica_web/live/operations/notification_rules.html.heex), [сегменты](../../lib/ritmica_web/live/growth/growth_live.html.heex) и [онлайн-запись](../../lib/ritmica_web/live/publication/location_booking_live.ex). Последняя задаёт общие для редакторов локации подписи и ID. Сохранены [обработчики](../../priv/static/workplace/editors.js). У [занятия](../../lib/ritmica_web/live/groups/session_card.html.heex) собственный расчёт последствий, у [интеграции](../../lib/ritmica_web/live/operator/operator_integration_fields.ex) два намерения отправки, у [модулей компании](../../lib/ritmica_web/live/operator/operator_live.html.heex) подтверждение отключения через событие.
+- `empty_state` заменил 41 литерал с work-empty в начале класса и 9 с work-card перед ним. В live/ осталось 0. [FilterBar.empty](../../lib/ritmica_web/components/filter_bar.ex) объявляет результат отдельно от ссылки сброса. [Журнал](../../lib/ritmica_web/live/journal/workplace_live.html.heex) сохраняет действие владельца и подсказку администратора. У [обзора дня](../../lib/ritmica_web/live/workplace/branch_day_cards.ex) остались компактные строки, у [доставок](../../lib/ritmica_web/live/operations/delivery_registry.html.heex) отдельная рамка с пояснением, у [смен](../../lib/ritmica_web/live/studio/work_schedule_live.ex) подписи ячеек.
+- `alert` объединяет предупреждения, статусы и ошибки. В финансах, маркетинге и редакторе уведомлений исключено повторное объявление ошибки на фоне формы. У [студии](../../lib/ritmica_web/live/studio/studio_live.html.heex) и интеграций оставлен toast со своими событиями отмены. [SharedItem](../../lib/ritmica_web/components/shared_item.ex) сохраняет состояния общих услуг, акций и видов, [Loading](../../lib/ritmica_web/components/loading.ex) отвечает за ожидание. Составные отказы с повтором, конфликты и ошибки конкретных полей остаются у экранов.
+
+Первый прогон 109 тестов выявил потерю p[role=status] при поиске контрагента и лишнее объявление в пустом листе ожидания. После исправления на ritmica_test (55439) прошли 229 тестов с --max-cases 1. В Chrome с RITMICA_BROWSER=1 прошли 4 сценария, включая [обе темы и ширины 390/1440](../../test/browser/ui_integrity.mjs), [правило и сегмент](../../test/browser/workplace.mjs), [онлайн-запись](../../test/browser/location_booking.mjs) и [форму локации](../../test/browser/studio_location_forms.mjs). Проверены ошибки, сохранение, отказ, Escape, возврат фокуса, повторное открытие и отмена. Демо восстановлено. Формат, компиляция с warnings-as-errors, ссылки и git diff --check прошли. check_ui даёт 304 замечания в 65 файлах, новых 0. Далее этап 4.

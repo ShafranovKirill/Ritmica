@@ -34,7 +34,7 @@
       </SaladUI.AlertDialog.alert_dialog_content>
     </SaladUI.AlertDialog.alert_dialog>
     <main class="work-main staff-profile-main">
-      <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
       <section :if={@profile} class="staff-profile">
         <header class="staff-profile-header">
           <RitmicaWeb.StaffAvatar.avatar name={@profile.name} photo={@profile.person && (@profile.person.thumbnail_data || @profile.person.photo_data)} size={:large} />

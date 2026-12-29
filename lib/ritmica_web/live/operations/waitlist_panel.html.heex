@@ -96,9 +96,9 @@
       journal_day={@journal && @journal["day"]}
       data={@data}
     />
-    <p :if={!@data.entry && @data.entries == []} class="work-card work-empty">
+    <RitmicaWeb.WorkplaceControls.empty_state :if={!@data.entry && @data.entries == []} class="work-card">
       {gettext("В листе ожидания пока нет запросов.")}
-    </p>
+    </RitmicaWeb.WorkplaceControls.empty_state>
     <SaladUI.Card.card :if={!@data.entry && @data.entries != []} class="work-card ops-table">
       <div id="waitlist-rows" class="table-collection">
         <RitmicaWeb.DataTable.table class="waitlist-table">

@@ -97,11 +97,23 @@ try {
             dialog.close();
             return [dialog.id, color];
           }));
-        assert.equal(backdrops.length, 5);
+        assert.equal(backdrops.length, 6);
         for (const [id, color] of backdrops)
           assert.equal(color, theme === "dark" ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)",
             [label, reducedMotion, id].join(" "));
       }
+      const empty = page.locator(".work-empty");
+      assert.equal(await empty.locator("[role=status]").innerText(), "Ничего не найдено");
+      assert.equal(await empty.locator("a[data-phx-link=patch]").getAttribute("href"), "/panel?branch=7");
+      assert.equal(await page.locator(".work-alert-error[role=alert]").count(), 1);
+      const leave = page.locator("#notify-rule-leave");
+      await leave.evaluate(el => el.showModal());
+      await page.keyboard.press("Tab");
+      assert.ok(await leave.locator("[data-discard]").evaluate(el =>
+        el.matches(":focus-visible") && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
+      assert.ok(await leave.evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.keyboard.press("Escape");
+      await leave.waitFor({state:"hidden"});
       const form = page.locator("#action-fixture");
       assert.deepEqual(await form.evaluate(f => Object.fromEntries(new FormData(f))),
         {"entry[time]":"09:30",mode:"one"});

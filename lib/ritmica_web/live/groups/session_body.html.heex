@@ -134,8 +134,8 @@
           <span>{client_action}</span>
         </RitmicaWeb.WorkplaceControls.button>
       </div>
-      <p :if={session.cancelled_at} class="work-alert">{gettext("Занятие отменено.")}</p>
-      <p :if={details.closing?} class="work-alert">{gettext("Идёт отмена занятия.")}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={session.cancelled_at} kind="status">{gettext("Занятие отменено.")}</RitmicaWeb.WorkplaceControls.alert>
+      <RitmicaWeb.WorkplaceControls.alert :if={details.closing?} kind="status">{gettext("Идёт отмена занятия.")}</RitmicaWeb.WorkplaceControls.alert>
       <p :if={finished} class="work-hint">
         {gettext("Занятие прошло")}
       </p>

@@ -88,7 +88,7 @@
               {if @data.published, do: gettext("Опубликовать изменения"), else: gettext("Опубликовать")}
             </RitmicaWeb.WorkplaceControls.button>
           </form>
-          <p :if={!@data.page || @data.page.revision != @site_review.revision} class="work-alert">{gettext("Черновик изменился. Откройте актуальный предпросмотр перед выпуском.")}</p>
+          <RitmicaWeb.WorkplaceControls.alert :if={!@data.page || @data.page.revision != @site_review.revision} kind="status">{gettext("Черновик изменился. Откройте актуальный предпросмотр перед выпуском.")}</RitmicaWeb.WorkplaceControls.alert>
         </div>
       </SaladUI.Card.card>
 

@@ -490,7 +490,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
         </div>
       </SaladUI.Card.card>
       </div>
-      <p :if={@errors[:form]} role="alert" class="work-alert work-alert-error">{@errors[:form]}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@errors[:form]} kind="error">{@errors[:form]}</RitmicaWeb.WorkplaceControls.alert>
       <AdminFields.save_bar label={gettext("Сохранить")}>
         <RitmicaWeb.WorkplaceControls.action_link patch={@close_path} replace data-group-close variant="outline">{gettext("Отменить")}</RitmicaWeb.WorkplaceControls.action_link>
       </AdminFields.save_bar>

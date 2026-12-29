@@ -116,7 +116,7 @@
         </SaladUI.Card.card>
         <SaladUI.Card.card :if={!compact} class="work-card admin-card admin-stack">
           <h2>{gettext("Топ-10 услуг по числу записей")}</h2>
-          <p :if={@data.content.services == []} class="work-empty">{gettext("За этот период записей нет.")}</p>
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.services == []}>{gettext("За этот период записей нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
           <div :if={@data.content.services != []} class="report-table">
             <RitmicaWeb.DataTable.table id="report-services">
               <SaladUI.Table.table_header><SaladUI.Table.table_row>
@@ -153,9 +153,9 @@
           <AnalyticsComponents.sources data={@data} params={@params} />
           <SaladUI.Card.card class="work-card admin-card admin-stack">
             <h2>{gettext("Платежи и возвраты")}</h2>
-            <p :if={map_size(report.revenue) == 0} class="work-empty">
+            <RitmicaWeb.WorkplaceControls.empty_state :if={map_size(report.revenue) == 0}>
               {gettext("Нет данных об оплатах за визиты выбранного периода.")}
-            </p>
+            </RitmicaWeb.WorkplaceControls.empty_state>
             <div :if={map_size(report.revenue) != 0} class="report-table">
               <RitmicaWeb.DataTable.table id="report-revenue">
                 <SaladUI.Table.table_header>

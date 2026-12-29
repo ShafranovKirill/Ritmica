@@ -50,9 +50,12 @@
       </RitmicaWeb.AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack">
-        <p :if={@data && @data[:catalog] && @data.branches == []} class="work-empty">{gettext("Сначала добавьте локацию.")}</p>
+        <RitmicaWeb.WorkplaceControls.empty_state :if={@data && @data[:catalog] && @data.branches == []}>{gettext("Сначала добавьте локацию.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-        <p :if={@load_error || @error} class="work-alert" role="alert">{@load_error || @error}</p>
+        <% benefit = @data && @data.section in [:passes, :certificates] && is_map(@data[:detail]) %>
+        <% type_dialog? = @data && @data.section == :types && (@params["edit"] || @params["new"] in ["pass","certificate"]) && @data.branches != [] %>
+        <% detail_dialog? = @data && @data.section not in [:types, :checkout] && !benefit && (@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != []) %>
+        <RitmicaWeb.WorkplaceControls.alert :if={@load_error || (@error && !type_dialog? && !detail_dialog?)}>{@load_error || @error}</RitmicaWeb.WorkplaceControls.alert>
         <div :if={!@data} class="admin-actions">
           <RitmicaWeb.WorkplaceControls.action_link navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
           <RitmicaWeb.WorkplaceControls.button type="button" phx-click="retry" variant="outline">{gettext("Повторить")}</RitmicaWeb.WorkplaceControls.button>
@@ -67,7 +70,7 @@
             </div>
             <p class="work-hint">{gettext("Здесь видны магазины для онлайн-оплаты всей компании. В настройках выберите услуги с предоплатой.")}</p>
             <.link :if={RitmicaWeb.StoreNavigation.available?(org)} class="work-inline-link" navigate={RitmicaWeb.StoreNavigation.path(org.id, branch.id)}>{gettext("Управление магазинами")}</.link>
-            <p :if={@data.stores == []} class="work-empty">{gettext("Магазины ещё не подключены.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.stores == []}>{gettext("Магазины ещё не подключены.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <div :for={store <- @data.stores} class="finance-line">
               <span><strong>{store.provider} №{store.account_ref}</strong><small>{if store.mode == :test, do: gettext("Тестовый"), else: gettext("Рабочий")}</small></span>
               <SaladUI.Badge.badge class="work-badge">{if store.active, do: gettext("Активен"), else: gettext("Отключён")}</SaladUI.Badge.badge>
@@ -77,7 +80,7 @@
           <SaladUI.Card.card :if={section == :prepayment} class="work-card admin-card admin-stack" aria-label={gettext("Предоплата услуг")} role="region">
             <p class="work-hint">{gettext("Предоплата и проценты возврата действуют во всех локациях, где доступна услуга.")}</p>
             <p :if={!Enum.any?(@data.stores, & &1.active)} class="work-hint">{gettext("Для включения нужен активный магазин.")}</p>
-            <p :if={@data.services == []} class="work-empty">{gettext("В каталоге пока нет услуг.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.services == []}>{gettext("В каталоге пока нет услуг.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <div :for={service <- @data.services} class="finance-line">
               <% policy = Enum.find(@data.policies, &(&1.service_id == service.id)) %>
               <strong>{service.name}</strong>
@@ -183,11 +186,13 @@
           <SaladUI.Card.card :if={section in [:payments, :cash, :receipts, :passes, :certificates] && !@data[:period_errors]}
             class={"work-card admin-stack finance-registry " <> if(@data.rows == [], do: "admin-card", else: "loyalty-directory")}
             aria-label={gettext("Реестр")} role="region">
-            <p :if={@data.rows == []} class="work-empty">
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.rows == []}>
               {if map_size(Map.drop(params_for(@params), return_keys())) == 0 && @data[:period_filters] in [nil, %{}], do: gettext("В реестре пока нет записей."), else: gettext("По выбранным параметрам записей нет.")}
-              <RitmicaWeb.WorkplaceControls.action_link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} variant="outline">{gettext("Очистить фильтры")}</RitmicaWeb.WorkplaceControls.action_link>
-              <RitmicaWeb.WorkplaceControls.action_link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} variant="outline">{gettext("Посмотреть за всё время")}</RitmicaWeb.WorkplaceControls.action_link>
-            </p>
+              <:action>
+                <RitmicaWeb.WorkplaceControls.action_link :if={section == :cash && map_size(params_for(@params)) > 0} patch={path(org.id, section, branch.id)} variant="outline">{gettext("Очистить фильтры")}</RitmicaWeb.WorkplaceControls.action_link>
+                <RitmicaWeb.WorkplaceControls.action_link :if={section == :cash && map_size(params_for(@params)) == 0} patch={path(org.id, section, branch.id, %{"all_dates" => "1"})} variant="outline">{gettext("Посмотреть за всё время")}</RitmicaWeb.WorkplaceControls.action_link>
+              </:action>
+            </RitmicaWeb.WorkplaceControls.empty_state>
             <RitmicaWeb.DataTable.table :if={@data.rows != []} class="finance-table loyalty-table">
                   <SaladUI.Table.table_header>
                     <SaladUI.Table.table_row :if={section in [:payments, :cash, :receipts]}>
@@ -239,7 +244,6 @@
               next={@data[:next] && %{"after" => @data.next}} />
           </SaladUI.Card.card>
 
-          <% benefit = section in [:passes, :certificates] && is_map(@data[:detail]) %>
           <%= if benefit do %>
             <% item = @data.detail %>
             <% product = item[:pass] || item.certificate %>
@@ -277,7 +281,7 @@
               </div>
             </RitmicaWeb.EntityDrawer.drawer>
           <% end %>
-          <RitmicaWeb.AdminFields.create_dialog :if={section == :types && (@params["edit"] || @params["new"] in ["pass","certificate"]) && @data.branches != []}
+          <RitmicaWeb.AdminFields.create_dialog :if={type_dialog?}
             id="finance-sheet" modal_class="loyalty-editor" size={:large}
             title={sheet_title(:types, Map.put(@params, "kind", @data[:local_kind] || @data[:catalog]))}
             trigger={sheet_focus(@params)} close_path={towards(@data, @params)}>
@@ -285,7 +289,7 @@
             <% pass? = current_kind == "pass" %>
             <% current_branch = branch || hd(@data.branches) %>
             <% selected = @data.selected %>
-            <p :if={@error && !@draft["revision"] && @params["edit"]} class="work-alert" role="alert">{@error}</p>
+            <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
             <%= if selected && !editable_type?(selected, org, current_branch.id) && branch_control?(selected, org) do %>
               <form id="finance-availability" phx-submit="type-visibility" class="admin-stack">
                 <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -355,12 +359,11 @@
                   <input type="hidden" name="values[confirmation]" value={@draft["review"].token} />
                   {if @draft["review"].shared, do: gettext("Условия станут общими для текущих и новых локаций. Других локаций сейчас — %{count}.",count: @draft["review"].count), else: gettext("Доступ останется только здесь. Других локаций — %{count}.",count: @draft["review"].count)}
                 </div>
-                <p :if={@error} class="work-alert" role="alert">{@error}</p>
                 <RitmicaWeb.AdminFields.save_bar label={if @draft["review"], do: gettext("Подтвердить изменение"), else: gettext("Сохранить")} />
               </form>
             <% end %>
           </RitmicaWeb.AdminFields.create_dialog>
-          <RitmicaWeb.WorkplaceControls.dialog :if={section not in [:types, :checkout] && !benefit && (@params["detail"] || @params["new"] || @params["edit"]) && !@data[:period_errors] && (!@data[:catalog] || @data.branches != [])}
+          <RitmicaWeb.WorkplaceControls.dialog :if={detail_dialog?}
             id="finance-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="finance-sheet-title" data-return-focus={sheet_focus(@params)}>
@@ -372,9 +375,9 @@
                 class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
-              <p :if={@error} class="work-alert" role="alert">{@error}</p>
+              <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-              <p :if={@data[:detail] == :missing} class="work-empty">{gettext("Запись недоступна в выбранной локации.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={@data[:detail] == :missing}>{gettext("Запись недоступна в выбранной локации.")}</RitmicaWeb.WorkplaceControls.empty_state>
 
               <form :if={section == :prepayment && Enum.any?(@data.services, &(&1.id == id(@params["detail"])))}
                 id="finance-policy" phx-submit="save-policy" class="finance-form">

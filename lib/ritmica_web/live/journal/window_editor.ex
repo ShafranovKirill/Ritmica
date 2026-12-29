@@ -738,7 +738,7 @@ defmodule RitmicaWeb.WindowEditor do
               value={@draft["space_id"]} spaces={@spaces} service_id={@service} />
           </SaladUI.Card.card>
         </div>
-        <p :if={@error} class="work-alert" role="alert">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <footer class="window-editor-actions">
           <RitmicaWeb.WorkplaceControls.button :if={@single_window} type="button" variant="outline"
             phx-click="remove" phx-target={@myself} data-confirm={gettext("Отменить это окно?")}>{gettext("Отменить окно")}</RitmicaWeb.WorkplaceControls.button>
@@ -752,7 +752,7 @@ defmodule RitmicaWeb.WindowEditor do
           </div>
           <span class="window-review-count">{gettext("Доступно окон: %{available} из %{total}", available: @available_count, total: length(@plan))}</span>
         </div>
-        <p :if={@error} class="work-alert" role="alert">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <SaladUI.Card.card class="window-review-card">
           <form id="window-date-spaces" phx-change="change-spaces" phx-target={@myself}>
           <ul aria-label={gettext("Интервалы")}>

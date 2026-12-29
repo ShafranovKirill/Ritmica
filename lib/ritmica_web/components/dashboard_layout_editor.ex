@@ -76,7 +76,7 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
               </div>
             </fieldset>
           </div>
-          <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
+          <RitmicaWeb.WorkplaceControls.alert :if={@error} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
           <footer class="dashboard-layout-footer">
             <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="reset" phx-target={@myself}>
               {gettext("По умолчанию")}

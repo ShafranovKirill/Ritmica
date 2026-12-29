@@ -107,7 +107,7 @@ defmodule RitmicaWeb.JournalResults do
           </SaladUI.Table.table_body>
         </RitmicaWeb.DataTable.table>
       </.collection>
-      <div :if={@entries == []} class="work-empty" role="status">
+      <RitmicaWeb.WorkplaceControls.empty_state announce :if={@entries == []}>
         <strong>
           {if !@filtered?,
             do:
@@ -117,7 +117,7 @@ defmodule RitmicaWeb.JournalResults do
               ),
             else: gettext("По выбранным фильтрам визитов нет")}
         </strong>
-      </div>
+      </RitmicaWeb.WorkplaceControls.empty_state>
     </SaladUI.Card.card>
     """
   end

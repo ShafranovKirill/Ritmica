@@ -379,7 +379,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     <div class="work-workspace">
       {render_slot(@header)}
       <main class="work-main admin-main admin-stack report-main">
-        <p :if={@error} class="work-alert" role="alert">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.action_link :if={!@data} navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
         {render_slot(@inner_block)}
       </main>
@@ -399,7 +399,7 @@ defmodule RitmicaWeb.ReportWorkspace do
     ~H"""
     <% network = network_report?(@section) %>
     <% available = if network, do: @data.branches != [], else: @branch != nil %>
-    <p :if={!available && @section != :payroll_rules} class="work-empty">{gettext("Нет доступных локаций.")}</p>
+    <RitmicaWeb.WorkplaceControls.empty_state :if={!available && @section != :payroll_rules}>{gettext("Нет доступных локаций.")}</RitmicaWeb.WorkplaceControls.empty_state>
     <FilterBar.form :if={available && @section != :payroll_rules} id="report-filters" compact phx-submit="filters">
       <% filters = if @section == :payroll_calculation, do: @data.filters, else: Map.merge(@data.filters, @draft) %>
       <% {choice, extra_options} = branch_choice(@data, Map.merge(@params, @draft)) %>

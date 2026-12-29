@@ -65,6 +65,9 @@ defmodule Ritmica.Browser.UIIntegrityTest do
         <:panel id={id <> "-a"} label="A">A</:panel>
         <:panel id={id <> "-b"} label="B">B</:panel>
       </RitmicaWeb.SectionTabs.sections>
+      <WorkplaceControls.leave_dialog id="notify-rule-leave" title_id="notify-rule-leave-title" title="Сохранить изменения правила?" />
+      <RitmicaWeb.FilterBar.empty reset="/panel?branch=7">Ничего не найдено</RitmicaWeb.FilterBar.empty>
+      <WorkplaceControls.alert kind="error">Ошибка сохранения</WorkplaceControls.alert>
       <form id="action-fixture">
         <AdminFields.field id="readonly-url" readonly label="Адрес" value="https://example.test/" />
         <span id="time-hint">Местное время</span>

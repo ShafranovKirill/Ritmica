@@ -53,7 +53,7 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
         <% costs = Enum.flat_map(@data.report.campaigns, &List.wrap(&1.spend_minor)) %>
         <div><dt>{gettext("Загруженные расходы")}</dt><dd>{if costs == [], do: gettext("Нет данных"), else: booking_price(Enum.sum(costs), @data.report.currency)}</dd></div>
       </dl>
-      <p :if={@data.conversions.rows == []} class="work-empty">{gettext("За выбранный период событий нет.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@data.conversions.rows == []}>{gettext("За выбранный период событий нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <div :if={@data.conversions.rows != []} class="growth-table">
         <RitmicaWeb.DataTable.table>
           <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Событие")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Дата")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Запись")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>

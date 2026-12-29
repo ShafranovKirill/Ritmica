@@ -161,8 +161,8 @@
             error={row.space_error} />
         </li>
       </ol>
-      <p :if={@choice_error} role="alert" class="work-alert">{@choice_error}</p>
-      <p :if={@error} role="alert" class="work-alert">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@choice_error}>{@choice_error}</RitmicaWeb.WorkplaceControls.alert>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
       <div class="work-visit-actions">
         <RitmicaWeb.WorkplaceControls.button
           :if={@mode in ["repeat", "correct"]}

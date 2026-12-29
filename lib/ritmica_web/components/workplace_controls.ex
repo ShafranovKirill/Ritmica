@@ -207,6 +207,52 @@ defmodule RitmicaWeb.WorkplaceControls do
     """
   end
 
+  attr(:class, :any, default: nil)
+  attr(:announce, :boolean, default: false)
+  slot(:action)
+  slot(:inner_block, required: true)
+
+  def empty_state(assigns) do
+    ~H"""
+    <div class={["work-empty", @class]}>
+      <p role={if @announce, do: "status"}>{render_slot(@inner_block)}</p>
+      {render_slot(@action)}
+    </div>
+    """
+  end
+
+  attr(:kind, :string, values: ~w(alert error status), default: "alert")
+  attr(:rest, :global)
+  slot(:inner_block, required: true)
+
+  def alert(assigns) do
+    ~H"""
+    <p class={["work-alert", @kind == "error" && "work-alert-error"]} role={if @kind == "status", do: "status", else: "alert"} {@rest}>{render_slot(@inner_block)}</p>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:title_id, :string, required: true)
+  attr(:title, :string, required: true)
+  attr(:transition, :boolean, default: false)
+
+  def leave_dialog(assigns) do
+    ~H"""
+    <.dialog id={@id} class="work-card work-confirm" aria-labelledby={@title_id}>
+      <h2 id={@title_id}>{@title}</h2>
+      <div class="work-confirm-actions">
+        <.button type="button" variant="primary" data-save>
+          {if @transition, do: gettext("Сохранить и перейти"), else: gettext("Сохранить и выйти")}
+        </.button>
+        <.button type="button" variant="outline" data-discard>
+          {if @transition, do: gettext("Перейти без сохранения"), else: gettext("Выйти без сохранения")}
+        </.button>
+        <.button type="button" variant="outline" data-stay>{gettext("Продолжить редактирование")}</.button>
+      </div>
+    </.dialog>
+    """
+  end
+
   # Keep the HTMLDialogElement expected by the modal focus and cancellation hooks.
   attr(:class, :any, default: nil)
   attr(:rest, :global, include: ~w(open))

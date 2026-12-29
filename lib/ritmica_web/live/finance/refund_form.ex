@@ -14,7 +14,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
   def render(assigns) do
     ~H"""
     <div>
-      <p :if={@error} class="work-alert" role="alert">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <form :if={@refundable > 0}
         id={"finance-refund-#{@booking}"} phx-submit="refund" phx-target={@myself} class="finance-form">

@@ -129,7 +129,7 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
   def render(assigns) do
     ~H"""
     <section id={@id} class="admin-stack admin-editor">
-      <p :if={@error} class="work-alert" role="alert">{@error}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
       <form id="operator-business-profile" phx-change="change" phx-submit="save" phx-target={@myself} class="work-card admin-card admin-stack" novalidate>
         <RitmicaWeb.Settings.section title={if @data.organization.mode == :master, do: gettext("Данные мастера"), else: gettext("Данные компании")}
           description={gettext("Название и рабочие контакты кабинета.")}>

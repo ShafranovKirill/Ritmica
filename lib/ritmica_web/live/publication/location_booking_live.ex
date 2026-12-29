@@ -776,32 +776,8 @@ defmodule RitmicaWeb.LocationBookingLive do
 
   def leave_dialog(assigns) do
     ~H"""
-    <RitmicaWeb.WorkplaceControls.dialog
-      id="location-leave"
-      class="work-card work-confirm"
-      aria-labelledby="leave-title"
-    >
-      <h2 id="leave-title">{gettext("Сохранить изменения перед переходом?")}</h2>
-      <div class="work-confirm-actions">
-        <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>
-          {gettext("Сохранить и перейти")}
-        </RitmicaWeb.WorkplaceControls.button>
-        <RitmicaWeb.WorkplaceControls.button
-          type="button"
-          variant="outline"
-          data-discard
-        >
-          {gettext("Перейти без сохранения")}
-        </RitmicaWeb.WorkplaceControls.button>
-        <RitmicaWeb.WorkplaceControls.button
-          type="button"
-          variant="outline"
-          data-stay
-        >
-          {gettext("Продолжить редактирование")}
-        </RitmicaWeb.WorkplaceControls.button>
-      </div>
-    </RitmicaWeb.WorkplaceControls.dialog>
+    <RitmicaWeb.WorkplaceControls.leave_dialog id="location-leave" title_id="leave-title"
+      title={gettext("Сохранить изменения перед переходом?")} transition />
     """
   end
 end

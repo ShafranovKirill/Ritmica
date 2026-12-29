@@ -95,7 +95,7 @@
           <p class="work-hint">{branch.name}</p>
         </header>
         <div class="notification-drawer-content">
-          <p :if={!row} role="status" class="work-alert">{gettext("Объект недоступен.")}</p>
+          <RitmicaWeb.WorkplaceControls.alert :if={!row} kind="status">{gettext("Объект недоступен.")}</RitmicaWeb.WorkplaceControls.alert>
           <%= if row do %>
             <% reason = delivery_reason(Map.get(row, :reason)) %>
             <% advice = delivery_next_step(row.status) %>

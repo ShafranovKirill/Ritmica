@@ -43,8 +43,13 @@
       </AdminFields.page_header>
 
       <main class="work-main admin-main admin-stack growth-main">
-        <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-        <p :if={@load_error || (@error && !(@data && @data.section == :segments))} class="work-alert" role="alert">{@load_error || @error}</p>
+        <% new_category? = @data && @data.section == :categories && @data.org.role == :owner && @params["new"] == "1" && !@data[:category] %>
+        <% discount_editor? = @data && @data.section == :loyalty && @data.org.role == :owner && (@params["new"] == "1" || @data.discount) %>
+        <% disconnecting? = @data && @data.section == :connections && @data.active && id(@params["disconnect"]) == @data.active.id %>
+        <% local_error? = disconnecting? || discount_editor? || new_category? ||
+          (@data && (@data.section == :segments || (@data.section == :categories && @data[:category]))) %>
+        <RitmicaWeb.WorkplaceControls.toast :if={@notice && !disconnecting?}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
+        <RitmicaWeb.WorkplaceControls.alert :if={@load_error || (@error && !local_error?)}>{@load_error || @error}</RitmicaWeb.WorkplaceControls.alert>
         <AdminFields.back_link
           :if={@data && @data.section in [:segments, :funnel] && @card_params["client"] && !@customer && @error}
           patch={CustomerOverlay.url(@data, @params, %{})} replace label={CustomerCard.source_label(@data.section)} />
@@ -85,7 +90,7 @@
               <p class="work-hint">{gettext("Включённые сегменты пересчитываются ежедневно в 03:30 МСК.")}</p>
             </header>
             <SaladUI.Card.card class={if segments?, do: "work-card crm-directory saved-segments", else: "work-card crm-directory"} aria-label={@data.title} role="region">
-              <p :if={entries == []} class="work-empty">{if segments?, do: gettext("Доступных сохранённых сегментов пока нет."), else: gettext("Категорий пока нет.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={entries == []}>{if segments?, do: gettext("Доступных сохранённых сегментов пока нет."), else: gettext("Категорий пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
               <RitmicaWeb.DataTable.table :if={entries != []} id="crm-directory">
                 <SaladUI.Table.table_header>
                   <SaladUI.Table.table_row>
@@ -158,7 +163,7 @@
                   <% end %>
                 </:actions>
                 <div class="admin-stack">
-                  <p :if={@error && !editing?} class="work-alert" role="alert">{@error}</p>
+                  <RitmicaWeb.WorkplaceControls.alert :if={@error && !editing?}>{@error}</RitmicaWeb.WorkplaceControls.alert>
                   <%= cond do %>
                     <% editing? -> %>
                       <.group_editor data={@data} draft={@draft} error={@error} errors={%{}} preview={nil} stages={@stages} />
@@ -210,7 +215,7 @@
                       </form>
                       <p :if={@data.search == ""} class="work-hint">{gettext("Введите имя клиента.")}</p>
                       <div :if={@data.search != ""} class="admin-stack">
-                        <p :if={@data.members.rows == []} class="work-empty">{if @data.search, do: gettext("Клиенты не найдены."), else: gettext("В категории пока нет клиентов.")}</p>
+                        <RitmicaWeb.WorkplaceControls.empty_state :if={@data.members.rows == []}>{if @data.search, do: gettext("Клиенты не найдены."), else: gettext("В категории пока нет клиентов.")}</RitmicaWeb.WorkplaceControls.empty_state>
                         <div :for={client <- @data.members.rows} class="growth-row growth-heading">
                           <.link class="work-inline-link" id={"client-open-#{client.id}"} aria-haspopup="dialog" patch={CustomerOverlay.path(@data, @params, client)}>{client.name}</.link>
                           <span class="work-hint">{label(options(@data.branches),client.branch_id)} · {client.category_name || gettext("Без категории")}</span>
@@ -312,7 +317,7 @@
               <.field name="name" type="search" label={gettext("Имя клиента")} placeholder={gettext("Поиск по имени клиента")} value={@params["name"]} maxlength="160" phx-debounce="300" />
               <RitmicaWeb.FilterBar.customer_sort id="bonus-sort" value={@params["sort"]} />
             </RitmicaWeb.FilterBar.form>
-            <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"] not in [nil, ""], do: towards(@data, Map.take(@params, ~w(sort)))}>{gettext("Клиенты не найдены.")}</RitmicaWeb.FilterBar.empty>
+            <RitmicaWeb.FilterBar.empty :if={@data.rows == []} reset={if @params["name"] not in [nil, ""], do: towards(@data, Map.take(@params, ~w(sort)))}>{if @params["name"] in [nil, ""], do: gettext("Список пока пуст."), else: gettext("Клиенты не найдены.")}</RitmicaWeb.FilterBar.empty>
             <SaladUI.Card.card :if={@data.rows != []} class="work-card loyalty-directory">
               <RitmicaWeb.DataTable.table class="loyalty-table" id="bonus-balances">
                 <SaladUI.Table.table_header>
@@ -437,7 +442,7 @@
           </section>
 
           <SaladUI.Card.card :if={section == :campaigns && !@data.result} class="work-card admin-card admin-stack">
-            <p :if={@data.campaigns.rows == []} class="work-empty">{gettext("Кампаний пока нет.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.campaigns.rows == []}>{gettext("Кампаний пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <div id="growth-campaign-list" class="table-collection">
               <div :for={campaign <- @data.campaigns.rows} class="growth-row growth-heading">
                 <div><strong class="growth-message">{label(options(@data.segments), campaign.segment_id)}</strong>
@@ -480,7 +485,7 @@
                 <RitmicaWeb.FilterBar.select id="campaign-result-reason" name="reason" label={gettext("Причина пропуска")} value={@params["reason"]}
                   options={[{gettext("Все причины"), ""} | Enum.map(CampaignRegistry.reasons(), &{skip_reason(&1), &1})]} />
               </RitmicaWeb.FilterBar.form>
-              <p :if={page.rows == []} class="work-empty">{gettext("Нет получателей по выбранным условиям.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={page.rows == []}>{gettext("Нет получателей по выбранным условиям.")}</RitmicaWeb.WorkplaceControls.empty_state>
               <div :if={page.rows != []} class="growth-table">
                 <RitmicaWeb.DataTable.table>
                   <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина пропуска")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
@@ -546,7 +551,7 @@
                   </RitmicaWeb.Settings.section>
                   <p id="connection-variable-help" class="work-hint" title={"RITMICA_YANDEX_#{org.id}_<имя>"}>{gettext("Укажите только имя переменной. Не вводите токен. Проверка полей не сохраняет изменения и не обращается к Яндексу.")}</p>
                   <p :if={@connection_errors == []} role="status" class="work-hint">{gettext("Формат полей верный. Доступ к Яндексу не проверялся.")}</p>
-                  <p :if={errors != []} role="alert" class="work-alert">{gettext("Исправьте отмеченные поля и повторите проверку. Настройки не изменились.")}</p>
+                  <RitmicaWeb.WorkplaceControls.alert :if={errors != []}>{gettext("Исправьте отмеченные поля и повторите проверку. Настройки не изменились.")}</RitmicaWeb.WorkplaceControls.alert>
                   <div class="admin-actions">
                     <RitmicaWeb.WorkplaceControls.save_button>{gettext("Сохранить подключение")}</RitmicaWeb.WorkplaceControls.save_button>
                     <RitmicaWeb.WorkplaceControls.button type="submit" name="intent" value="check" variant="outline">{if errors == [], do: gettext("Проверить поля"), else: gettext("Повторить проверку")}</RitmicaWeb.WorkplaceControls.button>
@@ -556,7 +561,7 @@
               </SaladUI.Card.card>
               <SaladUI.Card.card class="work-card admin-card admin-stack">
                 <h2>{gettext("Цели Метрики")}</h2>
-                <p :if={!(@data.active && @data.active.counter_id)} class="work-empty">{gettext("Добавьте счётчик Метрики.")}</p>
+                <RitmicaWeb.WorkplaceControls.empty_state :if={!(@data.active && @data.active.counter_id)}>{gettext("Добавьте счётчик Метрики.")}</RitmicaWeb.WorkplaceControls.empty_state>
                 <form :if={@data.active && @data.active.counter_id} id="growth-goals" phx-submit="goals" class="admin-stack">
                   <input type="hidden" name="connection" value={@data.active.id} />
                   <RitmicaWeb.Settings.field :for={{label, event} <- @goals} id={"goal-#{event}"} name={event} label={label} description={gettext("Идентификатор цели в Метрике.")} value={@data.active.goals[event]} maxlength="80" placeholder={gettext("Цель не задана")} />
@@ -566,7 +571,7 @@
             </div>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
               <h2>{gettext("История подключений")}</h2>
-              <p :if={@data.connections == []} class="work-empty">{gettext("Подключений пока нет.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={@data.connections == []}>{gettext("Подключений пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
               <div :for={connection <- @data.connections} class="growth-row growth-heading">
                 <span>№{connection.id} {connection.counter_id || gettext("Без счётчика")} {connection.direct_login || gettext("Без Директа")}</span>
                 <SaladUI.Badge.badge class="work-badge">{if connection.active, do: gettext("Активно"), else: gettext("Отключено")}</SaladUI.Badge.badge>
@@ -576,7 +581,7 @@
 
           <div :if={section in [:sources, :conversions]} class="admin-stack">
             <.link class="work-inline-link" navigate={path(org.id, :connections, branch && branch.id)}>{gettext("Рекламные подключения")}</.link>
-            <p :if={!@data.selected} class="work-empty">{gettext("Сначала настройте подключение.")}</p>
+            <RitmicaWeb.WorkplaceControls.empty_state :if={!@data.selected}>{gettext("Сначала настройте подключение.")}</RitmicaWeb.WorkplaceControls.empty_state>
             <RitmicaWeb.FilterBar.form :if={@data.selected} id="growth-report-filters" compact phx-submit="filters">
               <RitmicaWeb.FilterBar.select id="growth-report-filters-connection" name="connection" label={gettext("Подключение")} value={@data.selected.id}
                 options={Enum.map(@data.connections, &{gettext("№%{value1}, %{value2}", value1: &1.id, value2: if(&1.active, do: gettext("активно"), else: gettext("отключено"))), &1.id})} />
@@ -586,7 +591,7 @@
                 options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
               <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Показать")}</RitmicaWeb.WorkplaceControls.button>
             </RitmicaWeb.FilterBar.form>
-            <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
+            <RitmicaWeb.WorkplaceControls.alert :if={@data.report_error}>{@data.report_error}</RitmicaWeb.WorkplaceControls.alert>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <div class="growth-heading">
                 <h2>{gettext("Расходы Директа")}</h2>
@@ -594,7 +599,7 @@
                   variant="primary" phx-disable-with={gettext("Запрашиваем…")}>{gettext("Загрузить расходы")}</RitmicaWeb.WorkplaceControls.button>
               </div>
               <p :if={!(@data.selected.active && @data.selected.direct_login)} class="work-hint">{gettext("Для загрузки нужно активное подключение Директа.")}</p>
-              <p :if={@data.report.campaigns == []} class="work-empty">{gettext("За выбранный период данных нет.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={@data.report.campaigns == []}>{gettext("За выбранный период данных нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
               <div :if={@data.report.campaigns != []} class="growth-table">
                 <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="campaign-rows" rows={@data.report.campaigns}
                   orders={[{"bookings", gettext("Больше записей"), &(-&1.confirmed)}, {"spend", gettext("Сначала большие расходы"), &(-(&1.spend_minor || 0))}]}>
@@ -619,7 +624,7 @@
             </SaladUI.Card.card>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <h2>{gettext("Источники записи")}</h2>
-              <p :if={@data.report.sources == []} class="work-empty">{gettext("Источников за выбранный период нет.")}</p>
+              <RitmicaWeb.WorkplaceControls.empty_state :if={@data.report.sources == []}>{gettext("Источников за выбранный период нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
               <div :if={@data.report.sources != []} class="growth-table">
                 <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="source-rows" rows={@data.report.sources}
                   orders={[{"source", gettext("По источнику"), &(&1.tags["utm_source"] || "")}, {"bookings", gettext("Больше записей"), &(-&1.confirmed)}]}>
@@ -640,7 +645,7 @@
             <Conversions.results :if={section == :conversions && @data[:conversions]} data={@data} params={@params} goals={@goals} />
           </div>
 
-          <AdminFields.create_dialog :if={@params["new"] == "1" && org.role == :owner && section == :categories && !@data[:category]}
+          <AdminFields.create_dialog :if={new_category?}
             id="growth-editor" title={gettext("Создать категорию")}
             trigger="growth-open" close_path={towards(@data, Map.take(@params, ~w(page)))}>
             <.group_editor data={@data} draft={@draft} error={@error} errors={%{}} preview={nil} stages={@stages} />
@@ -660,17 +665,9 @@
               <.group_editor data={@data} draft={@draft} error={@error} errors={@segment_errors}
                 preview={@segment_preview} stages={@stages} />
             </AdminFields.create_dialog>
-            <RitmicaWeb.WorkplaceControls.dialog id="segment-editor-leave" class="work-card work-confirm"
-              aria-labelledby="segment-leave-title">
-              <h2 id="segment-leave-title">{gettext("Сохранить изменения сегмента?")}</h2>
-              <div class="work-confirm-actions">
-                <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>{gettext("Сохранить и выйти")}</RitmicaWeb.WorkplaceControls.button>
-                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-discard>{gettext("Выйти без сохранения")}</RitmicaWeb.WorkplaceControls.button>
-                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-stay>{gettext("Продолжить редактирование")}</RitmicaWeb.WorkplaceControls.button>
-              </div>
-            </RitmicaWeb.WorkplaceControls.dialog>
+            <RitmicaWeb.WorkplaceControls.leave_dialog id="segment-editor-leave" title_id="segment-leave-title" title={gettext("Сохранить изменения сегмента?")} />
           <% end %>
-          <%= if section == :loyalty && org.role == :owner && (@params["new"] == "1" || @data.discount) do %>
+          <%= if discount_editor? do %>
             <% {rule, customer} = @data.discount || {nil, nil} %>
             <AdminFields.create_dialog id="growth-sheet" size={:large} modal_class="loyalty-editor"
               title={if rule, do: gettext("Настройки скидки"), else: gettext("Персональная скидка")}
@@ -711,7 +708,7 @@
                     hint={gettext("Каждая следующая совместимая скидка уменьшает оставшуюся сумму. Например, две скидки по 10% вместе дают 19% до округления.")}
                     checked={Map.get(@draft,"combinable",to_string(rule && rule.combinable)) == "true"} />
                 </SaladUI.Card.card>
-                <p :if={@error} class="work-alert" role="alert">{@error}</p>
+                <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
                 <AdminFields.save_bar label={gettext("Сохранить")} />
               </form>
             </AdminFields.create_dialog>
@@ -723,7 +720,7 @@
               org={org.id} branch={branch && branch.id} key={@key} data={@data} segments={@data.segments}
               initial={@campaign_return} params={@params} />
           </RitmicaWeb.WorkplaceControls.editor_dialog>
-          <RitmicaWeb.WorkplaceControls.dialog :if={section == :connections && @data.active && id(@params["disconnect"]) == @data.active.id}
+          <RitmicaWeb.WorkplaceControls.dialog :if={disconnecting?}
             id="growth-sheet" class="work-sheet finance-sheet" phx-hook="GroupSheet"
             phx-mounted={Phoenix.LiveView.JS.ignore_attributes("open")}
             aria-labelledby="growth-sheet-title" data-return-focus={if section == :connections, do: "growth-disconnect-open", else: "growth-open"}>
@@ -735,7 +732,7 @@
               <.link data-group-close="true" patch={towards(@data, Map.take(@params, @criteria_keys ++ ~w(segment name sort page after)))} class="ritmica-dialog-close" aria-label={gettext("Закрыть")}></.link>
             </header>
             <div class="work-sheet-body admin-stack">
-              <p :if={@error} class="work-alert" role="alert">{@error}</p>
+              <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
               <div :if={section == :connections} class="admin-stack">
                 <p>{gettext("Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.")}</p>

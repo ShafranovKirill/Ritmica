@@ -159,7 +159,7 @@ defmodule RitmicaWeb.VisitFinance do
           <div :if={item.credit > 0}><dt>{gettext("Зачёт сертификата")}</dt><dd>{booking_price(item.credit, currency)}</dd></div>
           <div><dt>{gettext("К оплате")}</dt><dd>{booking_price(item.balance, currency)}</dd></div>
         </dl>
-        <p :if={@error} role="alert" class="work-alert">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={item.pass} class="finance-line">
           <.link :if={item.benefits} navigate={FinanceNavigation.path(@org, :passes, item.booking.branch_id, %{"detail" => item.pass.pass_id})} class="work-inline-link">

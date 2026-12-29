@@ -67,7 +67,7 @@
         <RitmicaWeb.WorkplaceControls.action_link :if={@data.filters["q"] != "" || @data.filters["organization"] != ""} patch="/admin/counterparties" variant="outline">{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.action_link>
       </RitmicaWeb.FilterBar.form>
       <SaladUI.Card.card class="work-card ops-table" aria-label={gettext("Контрагенты")} role="region">
-        <p :if={@data.parties == []} class="work-empty" role="status">{if @data.filters["q"] == "" && @data.filters["organization"] == "", do: gettext("Пока нет контрагентов."), else: gettext("По вашему запросу ничего не найдено.")}</p>
+        <RitmicaWeb.WorkplaceControls.empty_state announce :if={@data.parties == []}>{if @data.filters["q"] == "" && @data.filters["organization"] == "", do: gettext("Пока нет контрагентов."), else: gettext("По вашему запросу ничего не найдено.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <RitmicaWeb.DataTable.table :if={@data.parties != []} id="operator-counterparties">
           <SaladUI.Table.table_header>
             <SaladUI.Table.table_row>
@@ -184,11 +184,11 @@
           {gettext("Сбросить")}
         </RitmicaWeb.WorkplaceControls.action_link>
       </RitmicaWeb.FilterBar.form>
-      <p :if={@data.orgs == []} class="work-card work-empty" role="status">
+      <RitmicaWeb.WorkplaceControls.empty_state announce :if={@data.orgs == []} class="work-card">
         {if search_term(@params) == "",
           do: gettext("Пока нет подключённых компаний."),
           else: gettext("По вашему запросу ничего не найдено.")}
-      </p>
+      </RitmicaWeb.WorkplaceControls.empty_state>
 
       <SaladUI.Card.card :if={@data.orgs != []} class="work-card ops-table" role="region" aria-label={gettext("Компании")}>
         <RitmicaWeb.DataTable.table id="operator-organizations">
@@ -337,7 +337,7 @@
           aria-haspopup="dialog" variant="primary">{gettext("Добавить владельца")}</RitmicaWeb.WorkplaceControls.action_link>
       </div>
       <SaladUI.Card.card :if={active_section(@data.tab) == "owners"} class="work-card ops-table" role="region" aria-label={gettext("Владельцы компании")}>
-        <p :if={@data.settings.owners == []} class="work-empty">{gettext("Пока нет владельцев.")}</p>
+        <RitmicaWeb.WorkplaceControls.empty_state :if={@data.settings.owners == []}>{gettext("Пока нет владельцев.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <RitmicaWeb.DataTable.table :if={@data.settings.owners != []} id="operator-owners">
           <SaladUI.Table.table_header>
             <SaladUI.Table.table_row>
@@ -439,7 +439,7 @@
             aria-haspopup="dialog" variant="primary">{gettext("Добавить локацию")}</RitmicaWeb.WorkplaceControls.action_link>
         </div>
         <SaladUI.Card.card :if={!@data.branch} class="work-card ops-table" role="region" aria-label={gettext("Локации")}>
-          <p :if={@data.branches == []} class="work-empty">{gettext("Пока нет локаций.")}</p>
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@data.branches == []}>{gettext("Пока нет локаций.")}</RitmicaWeb.WorkplaceControls.empty_state>
           <RitmicaWeb.DataTable.table :if={@data.branches != []} id="operator-branches">
             <SaladUI.Table.table_header>
               <SaladUI.Table.table_row>

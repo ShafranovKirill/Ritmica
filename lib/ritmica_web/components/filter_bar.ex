@@ -35,10 +35,12 @@ defmodule RitmicaWeb.FilterBar do
 
   def empty(assigns) do
     ~H"""
-    <div class={["work-empty", @class]} role="status">
+    <RitmicaWeb.WorkplaceControls.empty_state announce class={@class}>
       <span>{render_slot(@inner_block)}</span>
-      <RitmicaWeb.WorkplaceControls.action_link :if={@reset} patch={@reset} variant="outline">{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.action_link>
-    </div>
+      <:action :if={@reset}>
+        <RitmicaWeb.WorkplaceControls.action_link patch={@reset} variant="outline">{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.action_link>
+      </:action>
+    </RitmicaWeb.WorkplaceControls.empty_state>
     """
   end
 

@@ -141,7 +141,7 @@
         </section>
       </div>
       <footer class="booking-footer appointment-footer">
-        <p :if={@error && !@error_field} role="alert" tabindex="-1" class="work-alert work-alert-error">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error && !@error_field} tabindex="-1" kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
         <div class="appointment-remove">
           <RitmicaWeb.WorkplaceControls.button :if={(@context.visit || @initial["reservation_id"]) && !@deleting} type="button"
             variant="outline" class="appointment-remove-trigger" phx-click="remove" phx-target={@myself}>{gettext("Удалить запись")}</RitmicaWeb.WorkplaceControls.button>

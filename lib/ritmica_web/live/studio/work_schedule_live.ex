@@ -584,7 +584,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
           </RitmicaWeb.AdminFields.page_header>
 
           <main class="work-main work-schedule-main">
-            <p :if={@error} class="work-alert work-alert-error" role="alert">{@error}</p>
+            <RitmicaWeb.WorkplaceControls.alert :if={@error} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
             <div :if={@data} class="schedule-content">
               <div id="schedule-controls" class={["schedule-controls", @data.pro? && "schedule-controls-pro", @data.pro? && "schedule-controls-plan"]} phx-hook="ScheduleControls">
                 <RitmicaWeb.FilterBar.form id="schedule-filters" phx-change="filter" phx-submit="filter" class="work-schedule-filter-form">

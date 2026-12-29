@@ -17,7 +17,7 @@
         </:action>
       </RitmicaWeb.AdminFields.page_header>
       <main class={["work-main", @setup_panel && "admin-main setup-main"]} id="work-main">
-      <p :if={message = Phoenix.Flash.get(@flash, :error)} role="alert" class="work-alert">{message}</p>
+      <RitmicaWeb.WorkplaceControls.alert :if={message = Phoenix.Flash.get(@flash, :error)}>{message}</RitmicaWeb.WorkplaceControls.alert>
       <RitmicaWeb.WorkplaceControls.toast :if={message = Phoenix.Flash.get(@flash, :info)} kind="success">
         {message}
       </RitmicaWeb.WorkplaceControls.toast>
@@ -40,9 +40,9 @@
             invitation={@invitation}
             authenticated={true}
           />
-          <p :if={!@invitation} class="work-empty work-card">
+          <RitmicaWeb.WorkplaceControls.empty_state :if={!@invitation} class="work-card">
             {gettext("У вас пока нет доступных компаний или локаций. Чтобы подключиться, откройте ссылку из рабочего приглашения.")}
-          </p>
+          </RitmicaWeb.WorkplaceControls.empty_state>
         </section>
 
         <RitmicaWeb.SetupPanel.panel :if={@setup_panel && !@error}
@@ -82,9 +82,9 @@
               {gettext("Проверить доступ")}
             </RitmicaWeb.WorkplaceControls.button>
           </SaladUI.Card.card>
-          <p :if={@branches != [] && @entries == []} class="work-card work-empty">
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@branches != [] && @entries == []} class="work-card">
             {gettext("Для вашей роли не открыт ни один рабочий раздел. Обратитесь к владельцу компании.")}
-          </p>
+          </RitmicaWeb.WorkplaceControls.empty_state>
           <ul :if={@entries != []} class="work-card work-choice-list">
             <li :for={{branch, path} <- @entries}>
               <.link navigate={path}>

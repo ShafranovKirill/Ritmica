@@ -1039,6 +1039,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     })
 
     assert has_element?(view, "#notify-reminder-hours[aria-invalid=true]")
+    refute has_element?(view, "main ritmica-toast")
 
     render_submit(element(view, "#notify-form-reminder"), %{"event" => "reminder"})
     assert has_element?(view, "#notify-reminder-hours[aria-invalid=true]")

@@ -28,9 +28,10 @@
     </RitmicaWeb.FilterBar.panel>
   </RitmicaWeb.FilterBar.form>
   <div :if={network || @data.branch} class="admin-stack">
+    <% filtered? = RitmicaWeb.FilterBar.count(@params, ~w(q category location)) > 0 %>
     <RitmicaWeb.FilterBar.empty :if={listed_services == []}
-      reset={if RitmicaWeb.FilterBar.count(@params, ~w(q category location)) > 0, do: StudioNavigation.dialog_path(@data, Map.drop(@params, ~w(q category location)))}>
-      {gettext("В этой выборке пока нет услуг.")}
+      reset={if filtered?, do: StudioNavigation.dialog_path(@data, Map.drop(@params, ~w(q category location)))}>
+      {if filtered?, do: gettext("В этой выборке пока нет услуг."), else: gettext("В каталоге пока нет услуг.")}
     </RitmicaWeb.FilterBar.empty>
     <section :if={listed_services != []} class="work-card admin-card studio-catalog-group">
       <% categories = Map.new(@data.categories, &{&1.id, &1}) %>

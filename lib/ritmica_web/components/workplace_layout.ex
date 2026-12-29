@@ -251,7 +251,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
             </RitmicaWeb.WorkplaceControls.button>
           </form>
         <% {:error, reason} -> %>
-          <p class="work-alert work-alert-error" role="alert">{invitation_error(reason)}</p>
+          <RitmicaWeb.WorkplaceControls.alert kind="error">{invitation_error(reason)}</RitmicaWeb.WorkplaceControls.alert>
           <form :if={@authenticated && reason == :wrong_account} method="post" action="/panel/sign-out" data-work-signout>
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сменить аккаунт")}</RitmicaWeb.WorkplaceControls.button>

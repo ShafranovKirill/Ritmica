@@ -48,7 +48,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <form :if={@confirming_shift_delete} id="staff-plan-delete-confirm" phx-submit="delete_shift" phx-target={@target} class="staff-dialog-form">
         <p>{gettext("%{person} · %{date}", person: @person.name, date: plan_date_label(@day))}</p>
         <p class="work-hint">{gettext("Этот день станет выходным.")}</p>
-        <p :if={is_binary(@error)} role="alert" class="work-alert work-alert-error">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={is_binary(@error)} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
         <footer class="staff-dialog-footer">
           <RitmicaWeb.WorkplaceControls.button id="staff-plan-delete-back" type="button" variant="outline"
             phx-mounted={Phoenix.LiveView.JS.focus()}
@@ -102,7 +102,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           </fieldset>
         </div>
 
-        <p :if={is_binary(@error)} role="alert" class="work-alert work-alert-error">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={is_binary(@error)} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
         <footer class="staff-dialog-footer">
           <RitmicaWeb.WorkplaceControls.button :if={@mode == :online} type="button" variant="outline" phx-click="reset" phx-target={@target}>{gettext("Сбросить изменения")}</RitmicaWeb.WorkplaceControls.button>
           <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="close" phx-target={@target}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
@@ -371,9 +371,9 @@ defmodule RitmicaWeb.StaffScheduleDialog do
             aria-label={if @field == "breaks", do: gettext("Убрать перерыв"), else: gettext("Убрать интервал")}
             phx-click="remove_interval" phx-value-field={@field} phx-value-index={index} phx-target={@target}></SaladUI.Button.button>
         </RitmicaWeb.AdminFields.interval>
-        <p :if={index == @conflict} id="staff-shift-conflict" role="alert" class="work-alert work-alert-error">
+        <RitmicaWeb.WorkplaceControls.alert :if={index == @conflict} id="staff-shift-conflict" kind="error">
           {gettext("Эта смена пересекается с одной из предыдущих.")}
-        </p>
+        </RitmicaWeb.WorkplaceControls.alert>
       </div>
       <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="add_interval" phx-value-field={@field} phx-target={@target}>
         {if @field == "breaks", do: gettext("+ Добавить перерыв"), else: gettext("+ Добавить интервал")}

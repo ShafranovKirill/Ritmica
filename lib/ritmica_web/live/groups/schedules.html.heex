@@ -49,9 +49,9 @@
       </form>
     </section>
   </div>
-  <SaladUI.Card.card :if={@data.schedules == []} class="work-card work-empty">
+  <RitmicaWeb.WorkplaceControls.empty_state :if={@data.schedules == []} class="work-card">
     {if map_size(@filters) > 0, do: gettext("Расписания по этому запросу не найдены."), else: gettext("На этот день занятий нет.")}
-  </SaladUI.Card.card>
+  </RitmicaWeb.WorkplaceControls.empty_state>
   <% personal? = @data.kind == :personal %>
   <% editable? = GroupNavigation.can_schedule?(@data.org, @data.kind) %>
   <SaladUI.Card.card :if={@data.schedules != []} id={if personal?, do: "personal-schedule-list"} class="work-card admin-card">

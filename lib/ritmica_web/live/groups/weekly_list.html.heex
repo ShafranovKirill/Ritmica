@@ -56,9 +56,9 @@
       "%d.%m.%Y"
     )}
   </p>
-  <SaladUI.Card.card :if={@data.rows == []} class="work-empty work-card">
+  <RitmicaWeb.WorkplaceControls.empty_state :if={@data.rows == []} class="work-card">
     {gettext("На эту неделю занятий нет.")}
-  </SaladUI.Card.card>
+  </RitmicaWeb.WorkplaceControls.empty_state>
   <SaladUI.Card.card :if={@data.rows != []} class="work-card admin-card">
     <div id="weekly-group-rows">
       <RitmicaWeb.FilterBar.form id="weekly-group-order" phx-change="weekly-order" phx-submit="weekly-order" compact>

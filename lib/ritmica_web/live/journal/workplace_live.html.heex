@@ -188,14 +188,16 @@
               </div>
             <% end %>
           </RitmicaWeb.AdminFields.create_dialog>
-          <div :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card work-empty">
-            <p>{gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}</p>
-            <RitmicaWeb.WorkplaceControls.action_link :if={@organization.role == :owner} variant="outline"
-              navigate={RitmicaWeb.StudioNavigation.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
-              {gettext("Добавить услугу")}
-            </RitmicaWeb.WorkplaceControls.action_link>
-            <p :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в локацию.")}</p>
-          </div>
+          <RitmicaWeb.WorkplaceControls.empty_state :if={@organization.role in [:owner, :admin] && @performers == []} class="work-card">
+            {gettext("Чтобы открыть запись, добавьте услугу и рабочие часы.")}
+            <:action>
+              <RitmicaWeb.WorkplaceControls.action_link :if={@organization.role == :owner} variant="outline"
+                navigate={RitmicaWeb.StudioNavigation.path(@organization.id, "services", @branch.id, %{"add_service" => "1"})}>
+                {gettext("Добавить услугу")}
+              </RitmicaWeb.WorkplaceControls.action_link>
+            </:action>
+            <span :if={@organization.role == :admin}>{gettext("Попросите владельца назначить сотрудника в локацию.")}</span>
+          </RitmicaWeb.WorkplaceControls.empty_state>
           <% schedule_kind = if @params["group_schedule"] == "personal", do: :personal, else: :group %>
           <% setup_editor_path = journal_path(@organization.id, @branch.id, Map.merge(params, Map.take(@params, ["via"]))) %>
           <div :if={@params["group_schedule"] in ["1", "personal"] && GroupNavigation.can_create_schedule?(@organization, schedule_kind)}

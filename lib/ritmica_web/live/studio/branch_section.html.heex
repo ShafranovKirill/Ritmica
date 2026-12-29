@@ -49,7 +49,7 @@
 <section :if={@mode != :network_profile} class={if @mode == :settings, do: "branch-settings-page", else: "admin-columns"}>
   <SaladUI.Card.card :if={@mode != :settings}
     class={"work-card admin-card admin-stack" <> if(@mode == :network_branches, do: " studio-branch-directory", else: "")}>
-    <p :if={@mode == :network_branches && @data.branches == []} class="work-empty">{gettext("Нет доступных локаций.")}</p>
+    <RitmicaWeb.WorkplaceControls.empty_state :if={@mode == :network_branches && @data.branches == []}>{gettext("Нет доступных локаций.")}</RitmicaWeb.WorkplaceControls.empty_state>
     <% journal = Ritmica.Permissions.available?(@data.org, :journal) %>
     <ul :if={@mode == :network_branches && @data.branches != []} class="studio-branch-list">
       <li :for={branch <- @data.branches} id={"branch-directory-row-#{branch.id}"}>

@@ -729,9 +729,9 @@
 
           <SaladUI.Card.card :if={section == "preview"} class="work-card admin-card admin-stack">
             <h2>{gettext("Предпросмотр сохранённого черновика")}</h2>
-            <p :if={!@data.page} class="work-card work-empty">
+            <RitmicaWeb.WorkplaceControls.empty_state :if={!@data.page} class="work-card">
               {gettext("Сохраните черновик, чтобы открыть предпросмотр.")}
-            </p>
+            </RitmicaWeb.WorkplaceControls.empty_state>
             <BookingAppearance.preview
               :if={@data.page}
               org={@data.org.id}

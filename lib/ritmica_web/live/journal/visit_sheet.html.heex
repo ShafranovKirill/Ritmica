@@ -101,7 +101,7 @@
         actor={@context.actor} work_token={@context.work_token} purpose={@context.purpose} org={@organization}
         zone={@visit.timezone} target={{:booking,@visit.id}} />
       <section :if={@tab == "history"} aria-label={gettext("История визита")}>
-        <p :if={@history == [] || @history.rows == []} class="work-empty work-card">{gettext("В истории пока нет событий.")}</p>
+        <RitmicaWeb.WorkplaceControls.empty_state :if={@history == [] || @history.rows == []} class="work-card">{gettext("В истории пока нет событий.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <div :if={@history != []} class="table-collection" id="visit-history-rows">
           <RitmicaWeb.History.events id="visit-event" rows={@history.rows} zone={@visit.timezone} title={&event_label(&1.kind)}>
             <:detail :let={event}>

@@ -96,7 +96,7 @@
         <ul :if={conditions != []} class="segment-condition-list">
           <li :for={condition <- conditions}>{condition}</li>
         </ul>
-        <p :if={@error} class="work-alert" role="alert">{@error}</p>
+        <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.button id="preview-segment" type="button" variant="outline"
           phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</RitmicaWeb.WorkplaceControls.button>
         <.segment_preview preview={@preview} stale={@preview && criteria(fields) != {:ok, @preview.criteria}} />

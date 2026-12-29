@@ -250,7 +250,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             do: gettext("По дням"),
             else: gettext("По неделям")}
       </p>
-      <p :if={@charts == []} class="work-empty">{gettext("Нет данных для графика за выбранный период.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@charts == []}>{gettext("Нет данных для графика за выбранный период.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <div :for={{label, chart} <- @charts} class="report-chart">
         <h3>{label}</h3>
         <svg
@@ -265,7 +265,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
             <title>{period(Enum.at(@points, index).first, Enum.at(@points, index).last)} · {label}</title>
           </circle>
         </svg>
-        <p :if={chart.points == []} class="work-empty">{gettext("Нет данных для графика за выбранный период.")}</p>
+        <RitmicaWeb.WorkplaceControls.empty_state :if={chart.points == []}>{gettext("Нет данных для графика за выбранный период.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <div :if={chart.points != []} class="work-hint report-chart-range">
           <span>{Calendar.strftime(hd(@points).first, "%d.%m")}</span>
           <span>{chart.min} – {chart.max}</span>
@@ -490,7 +490,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ~H"""
     <% detail = @data.content.detail %>
     <p :if={@filters.detail == :revenue} class="work-hint">{gettext("Оплаты за визиты, начавшиеся в выбранном периоде, за вычетом возвратов по ним.")}</p>
-    <p :if={detail.rows == []} class="work-empty">{gettext("Записей по выбранным фильтрам нет.")}</p>
+    <RitmicaWeb.WorkplaceControls.empty_state :if={detail.rows == []}>{gettext("Записей по выбранным фильтрам нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
     <div
       :if={detail.rows != []}
       class="report-table"
@@ -571,7 +571,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
         Reports.ratio(summary.visits, summary.seats)
       )}. {gettext("Занятий за период")} — {summary.completed}.
     </p>
-    <p :if={groups.detail.rows == []} class="work-empty">{gettext("Завершённых занятий за этот период нет.")}</p>
+    <RitmicaWeb.WorkplaceControls.empty_state :if={groups.detail.rows == []}>{gettext("Завершённых занятий за этот период нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
     <div
       :if={groups.detail.rows != []}
       class="report-table"
@@ -697,9 +697,9 @@ defmodule RitmicaWeb.AnalyticsComponents do
     ~H"""
     <% renewals = @data.content.renewals %>
     <p>{renewal_value(renewals.summary)} {renewal_counts(renewals.summary)}</p>
-    <p :if={renewals.detail.rows == []} class="work-empty">
+    <RitmicaWeb.WorkplaceControls.empty_state :if={renewals.detail.rows == []}>
       {gettext("Завершившихся абонементов за этот период нет.")}
-    </p>
+    </RitmicaWeb.WorkplaceControls.empty_state>
     <div
       :if={renewals.detail.rows != []}
       class="report-table"
