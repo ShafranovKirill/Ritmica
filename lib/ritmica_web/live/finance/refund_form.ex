@@ -22,7 +22,7 @@ defmodule RitmicaWeb.FinanceLive.RefundForm do
         <p class="work-hint">{gettext("Доступно")} {booking_price(@refundable, @currency)}</p>
         <.field label={gettext("Сумма")} unit={RitmicaWeb.Values.currency_unit(@currency)} name="values[amount]" inputmode="decimal" value={@draft["amount"]} required />
         <.field label={gettext("Основание")} name="values[reason]" type="textarea" value={@draft["reason"]} maxlength="1000" required />
-        <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Оформляем…")}>{gettext("Подтвердить возврат")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="outline" phx-disable-with={gettext("Оформляем…")}>{gettext("Подтвердить возврат")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </div>
     """

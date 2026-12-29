@@ -37,7 +37,7 @@ defmodule RitmicaWeb.FilterBar do
     ~H"""
     <div class={["work-empty", @class]} role="status">
       <span>{render_slot(@inner_block)}</span>
-      <.link :if={@reset} patch={@reset} class="work-button work-outline">{gettext("Сбросить")}</.link>
+      <RitmicaWeb.WorkplaceControls.action_link :if={@reset} patch={@reset} variant="outline">{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.action_link>
     </div>
     """
   end
@@ -50,27 +50,27 @@ defmodule RitmicaWeb.FilterBar do
 
   def panel(assigns) do
     ~H"""
-    <SaladUI.Button.button id={@id <> "-toggle"} type="button" variant="outline"
-      class="work-button work-outline filter-toggle" title={gettext("Фильтры")}
+    <RitmicaWeb.WorkplaceControls.button id={@id <> "-toggle"} type="button"
+      variant="outline" class="filter-toggle" title={gettext("Фильтры")}
       aria-label={gettext("Фильтры")} aria-controls={@id} aria-haspopup="dialog" {%{popovertarget: @id}}>
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
         <use href="#ritmica-icon-settings-2" />
       </svg>
       <span :if={@count > 0} class="filter-count">{@count}</span>
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     <section id={@id} popover="auto" role="dialog" aria-label={gettext("Фильтры")}
       class="work-card list-filter-panel" phx-hook="ListFilters">
       <header>
         <strong>{gettext("Фильтры")}</strong>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline table-action"
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" class="table-action"
           aria-label={gettext("Закрыть")} {%{popovertarget: @id, popovertargetaction: "hide"}}>
           <svg width="16" height="16" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><use href="#ritmica-icon-x" /></svg>
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </header>
       <div class="list-filter-fields">{render_slot(@inner_block)}</div>
       <footer :if={!@live || @reset}>
-        <.link :if={@reset} patch={@reset} class="work-button work-outline">{gettext("Сбросить")}</.link>
-        <SaladUI.Button.button :if={!@live} type="submit" variant="outline" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.action_link :if={@reset} patch={@reset} variant="outline">{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.action_link>
+        <RitmicaWeb.WorkplaceControls.button :if={!@live} type="submit" variant="primary">{gettext("Применить")}</RitmicaWeb.WorkplaceControls.button>
       </footer>
     </section>
     """
@@ -219,9 +219,9 @@ defmodule RitmicaWeb.FilterBar do
               value={@from} error={@errors[@from_name]} required={@required} />
             <.field name={@to_name} type="date" label={if @utc, do: gettext("По дату (UTC)"), else: gettext("По дату")}
               value={@to} error={@errors[@to_name]} required={@required} />
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline work-filter-period-done" data-period-done>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" class="work-filter-period-done" data-period-done>
               {gettext("Готово")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
         </div>
         <SaladUI.Button.button :if={!@required} type="button" variant="outline" class="work-filter-period-option"

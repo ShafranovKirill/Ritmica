@@ -61,18 +61,18 @@ defmodule RitmicaWeb.FinanceLive.Issue do
           type="select" value={@draft["renewed_from"]}
           options={[{gettext("Новая продажа"), ""} | Enum.map(@renewals, &renewal_option/1)]} />
         <p :if={@section == :passes && @mode == "sell"} class="work-hint">{gettext("Абонемент появится у клиента после подтверждения оплаты.")}</p>
-        <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>
+        <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Оформляем…")}>
           {cond do
             @mode != "sell" -> gettext("Выдать клиенту")
             @section == :certificates -> gettext("Принять оплату и выдать сертификат")
             true -> gettext("Создать ссылку на оплату")
           end}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
         </section>
       </form>
       <.checkout_link :if={@result} checkout={@result} />
-      <.link :if={@result} patch={path(@org, :payments, @branch, %{"detail" => @result.id, "op" => @key})}
-        class="work-button work-outline">{gettext("Открыть платёж и обновить состояние")}</.link>
+      <RitmicaWeb.WorkplaceControls.action_link :if={@result} patch={path(@org, :payments, @branch, %{"detail" => @result.id, "op" => @key})}
+        variant="outline">{gettext("Открыть платёж и обновить состояние")}</RitmicaWeb.WorkplaceControls.action_link>
     </div>
     """
   end

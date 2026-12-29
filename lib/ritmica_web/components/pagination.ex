@@ -85,10 +85,10 @@ defmodule RitmicaWeb.Pagination do
     ~H"""
     <.navigation :if={@previous || @next} id={@id}>
       <.pagination_item :if={@previous}>
-        <.link patch={@previous} class="work-button work-outline">{@previous_label}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link patch={@previous} variant="outline">{@previous_label}</RitmicaWeb.WorkplaceControls.action_link>
       </.pagination_item>
       <.pagination_item :if={@next}>
-        <.link patch={@next} class="work-button work-outline">{@next_label}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link patch={@next} variant="outline">{@next_label}</RitmicaWeb.WorkplaceControls.action_link>
       </.pagination_item>
     </.navigation>
     """
@@ -99,18 +99,14 @@ defmodule RitmicaWeb.Pagination do
 
     assigns =
       assign(assigns,
-        class:
-          if(number,
-            do: "work-button work-outline table-page-number",
-            else: "work-button work-outline"
-          ),
+        class: if(number, do: "table-page-number"),
         aria: if(number, do: gettext("Страница %{n}", n: assigns.n))
       )
 
     ~H"""
-    <.link :if={@path} id={@id} patch={@path.(@n)} class={@class} aria-label={@aria}>{@label}</.link>
-    <SaladUI.Button.button :if={@target} id={@id} type="button" variant="outline" class={@class}
-      aria-label={@aria} phx-click="page" phx-value-page={@n} phx-target={@target}>{@label}</SaladUI.Button.button>
+    <RitmicaWeb.WorkplaceControls.action_link variant="outline" :if={@path} id={@id} patch={@path.(@n)} class={@class} aria-label={@aria}>{@label}</RitmicaWeb.WorkplaceControls.action_link>
+    <RitmicaWeb.WorkplaceControls.button :if={@target} id={@id} type="button" variant="outline" class={@class}
+      aria-label={@aria} phx-click="page" phx-value-page={@n} phx-target={@target}>{@label}</RitmicaWeb.WorkplaceControls.button>
     """
   end
 

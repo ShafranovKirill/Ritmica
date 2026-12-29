@@ -56,10 +56,7 @@ defmodule RitmicaWeb.BookingSeriesFields do
       <fieldset class="appointment-stack appointment-series" hidden={!@enabled} disabled={!@enabled}>
       <AdminFields.field type="select" name="entry[series_template]" label={gettext("Шаблон")}
         value={@form["series_template"] || "new"} options={@template_options} />
-      <SaladUI.Label.label :if={@shared_settings?} class="work-field">
-        <span>{gettext("Название шаблона")}</span>
-        <RitmicaWeb.WorkplaceControls.input name="entry[series_name]" placeholder={gettext("Введите название шаблона")} maxlength="100" value={@form["series_name"]} />
-      </SaladUI.Label.label>
+      <RitmicaWeb.AdminFields.field :if={@shared_settings?} label={gettext("Название шаблона")} name="entry[series_name]" placeholder={gettext("Введите название шаблона")} maxlength="100" value={@form["series_name"]} />
       <div class="booking-clock">
         <AdminFields.field type="select" name="entry[series_frequency]" label={gettext("Повторение")} value={@frequency}
           options={[{gettext("Ежедневно"), "day"}, {gettext("Еженедельно"), "week"}, {gettext("Ежемесячно"), "month"}]} />
@@ -69,16 +66,16 @@ defmodule RitmicaWeb.BookingSeriesFields do
       <div :if={@frequency == "week"} class="appointment-stack">
         <div id="booking-series-weekday-label" class="work-hint">{gettext("Дни недели")}</div>
         <div class="appointment-weekdays" role="group" aria-labelledby="booking-series-weekday-label">
-          <SaladUI.Button.button :for={{label, day} <- @weekdays} type="button" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button :for={{label, day} <- @weekdays} type="button" variant="outline"
             phx-click="series-weekday" phx-target={@target} phx-value-day={day} aria-pressed={to_string(day in @selected)}>
             {label}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <input :for={day <- form_days(@form["series_weekdays"])} type="hidden" name="entry[series_weekdays][]" value={day} />
       </div>
-      <SaladUI.Button.button :if={@shared_settings?} type="button" class="work-button work-outline" phx-click="save-series-template" phx-target={@target}>
+      <RitmicaWeb.WorkplaceControls.button :if={@shared_settings?} type="button" variant="outline" phx-click="save-series-template" phx-target={@target}>
         {gettext("Сохранить шаблон")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <div class="booking-clock">
         <AdminFields.field type="date" name="entry[series_day]" label={gettext("Дата начала")} value={@form["series_day"] || @form["day"]} />
         <AdminFields.field type="time" name="entry[series_time]" label={gettext("Время")} value={@form["series_time"] || @form["time"]} />

@@ -26,9 +26,9 @@
         <SaladUI.Badge.badge class="work-badge" data-status={status}>{status_label(status)}</SaladUI.Badge.badge>
       </div>
     </div>
-    <.link :if={(editable?(@visit, @organization) || @session_edit_path)}
+    <RitmicaWeb.WorkplaceControls.action_link :if={(editable?(@visit, @organization) || @session_edit_path)}
       patch={@session_edit_path || panel_path(assigns, %{if(@drawer_base, do: "record_edit", else: "edit") => "1"})}
-      replace data-visit-exit class="work-button work-outline">{gettext("Редактировать")}</.link>
+      replace data-visit-exit variant="outline">{gettext("Редактировать")}</RitmicaWeb.WorkplaceControls.action_link>
     <.link
       class="ritmica-dialog-close"
       patch={unless @navigation.external?, do: @navigation.return_to}
@@ -48,12 +48,11 @@
     Enum.any?(@organization.enabled_blocks, &(&1 in [:payments, :passes_and_gift_cards])) %>
   <fieldset id={"visit-panels-#{@visit.id}-#{payment_panel}"} class="saved-visit-switcher" phx-update="ignore">
     <legend class="work-sr-only">{gettext("Раздел записи")}</legend>
-    <SaladUI.Label.label :for={
+    <RitmicaWeb.WorkplaceControls.radio :for={
       {key, label} <- [{"time", gettext("Детали")}, {"service", gettext("Услуга")}, {"client", gettext("Клиент")}] ++ if(payment_panel, do: [{"payment", gettext("Оплата")}], else: [])
-    }>
-      <RitmicaWeb.WorkplaceControls.input type="radio" name="visit-panel" value={key} checked={key == "service"} />
+    } name="visit-panel" value={key} checked={key == "service"}>
       <span>{label}</span>
-    </SaladUI.Label.label>
+    </RitmicaWeb.WorkplaceControls.radio>
   </fieldset>
   <div class="saved-visit-workspace">
     <section hidden={@tab != "details"} class="saved-visit-time saved-visit-section" aria-labelledby="saved-visit-details">
@@ -172,13 +171,13 @@
     </section>
   </div>
   <div :if={@navigation.external?} class="work-sheet-footer">
-    <.link
+    <RitmicaWeb.WorkplaceControls.action_link
       navigate={@navigation.return_to}
       replace
-      class="work-button work-outline"
+      variant="outline"
       data-close-visit
     >
       {@navigation.label}
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
   </div>
 </RitmicaWeb.WorkplaceControls.dialog>

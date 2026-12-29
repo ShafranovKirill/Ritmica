@@ -24,7 +24,7 @@
       <p :if={contacts?(org) && client.phone}>{RitmicaWeb.Values.phone(client.phone)}</p>
     </:summary>
     <:actions :if={manager?(org)}>
-      <.link id="customer-edit" patch={path.("edit")} class="work-button work-outline">{gettext("Данные клиента")}</.link>
+      <RitmicaWeb.WorkplaceControls.action_link id="customer-edit" patch={path.("edit")} variant="outline">{gettext("Данные клиента")}</RitmicaWeb.WorkplaceControls.action_link>
     </:actions>
     <div :if={current == "products"} class="admin-stack">
       <section :for={{kind,page} <- @data.benefits} class="work-card admin-card admin-stack">
@@ -69,7 +69,7 @@
           options={[{gettext("Без категории"), ""} | AdminFields.options(@data.loyalty.categories)]} />
         <.field name="stage" label={if @explain_classification, do: gettext("Этап карточки клиента"), else: gettext("Этап")}
           type="select" value={@draft["stage"] || client.stage} options={GrowthNavigation.stages()} />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-card admin-stack" id="customer-bonus-balance">
@@ -157,7 +157,7 @@
         options={[{gettext("Предоставлено"), "true"}, {gettext("Отозвано"), "false"}]}
         value={@draft["granted"]}
       />
-      <SaladUI.Button.button class="work-button work-primary">{gettext("Зафиксировать")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Зафиксировать")}</RitmicaWeb.WorkplaceControls.button>
     </form>
   </SaladUI.Card.card>
   </RitmicaWeb.EntityDrawer.drawer>

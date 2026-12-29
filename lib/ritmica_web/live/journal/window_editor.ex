@@ -716,9 +716,9 @@ defmodule RitmicaWeb.WindowEditor do
             <h3>{if @batch, do: gettext("Выбранные интервалы"), else: gettext("Дата и время")}</h3>
             <ul :if={@batch} class="window-editor-intervals"><li :for={item <- @selection}>{RitmicaWeb.JournalComponents.window_selection_label(item)} · {@performer_names[item.person]}</li></ul>
             <input :if={!@batch} type="hidden" name="w[date]" value={@draft["date"]}/>
-            <SaladUI.Button.button :if={!@batch} id="window-date-trigger" variant="outline" type="button" class="work-button work-outline" aria-haspopup="dialog" phx-click="open-date" phx-target={@myself}>
+            <RitmicaWeb.WorkplaceControls.button :if={!@batch} id="window-date-trigger" type="button" variant="outline" aria-haspopup="dialog" phx-click="open-date" phx-target={@myself}>
               <RitmicaWeb.JournalComponents.journal_icon name="calendar-days"/> {RitmicaWeb.JournalComponents.window_date_label(Date.from_iso8601!(@draft["date"]))}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
             <p :if={!@batch} class="work-hint">{if @hours, do: gettext("Часы локации: %{from}–%{to}", from: @hours["from"], to: @hours["to"]), else: gettext("Локация закрыта в этот день")}</p>
             <div :if={!@batch && (@hours || @editing)} class="window-editor-times">
               <AdminFields.field name="w[start]" type="text" maxlength="5" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" placeholder="09:30" label={gettext("Начало")} value={@draft["start"]} required/>
@@ -740,9 +740,9 @@ defmodule RitmicaWeb.WindowEditor do
         </div>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
         <footer class="window-editor-actions">
-          <SaladUI.Button.button :if={@single_window} type="button" variant="outline" class="work-button work-outline"
-            phx-click="remove" phx-target={@myself} data-confirm={gettext("Отменить это окно?")}>{gettext("Отменить окно")}</SaladUI.Button.button>
-          <SaladUI.Button.button id="window-preview-trigger" class="work-button work-primary">{gettext("Предпросмотр")}</SaladUI.Button.button></footer>
+          <RitmicaWeb.WorkplaceControls.button :if={@single_window} type="button" variant="outline"
+            phx-click="remove" phx-target={@myself} data-confirm={gettext("Отменить это окно?")}>{gettext("Отменить окно")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button id="window-preview-trigger" variant="primary">{gettext("Предпросмотр")}</RitmicaWeb.WorkplaceControls.button></footer>
       </form>
       <section :if={@plan} id="window-preview" data-dirty class="window-editor-review" tabindex="-1" aria-labelledby="window-editor-title" phx-mounted={Phoenix.LiveView.JS.focus()}>
         <div class="window-review-summary">
@@ -777,11 +777,11 @@ defmodule RitmicaWeb.WindowEditor do
           </form>
         </SaladUI.Card.card>
         <footer class="window-review-actions">
-          <SaladUI.Button.button variant="outline" type="button" class="work-button work-outline" phx-click="back-to-form" phx-target={@myself}>{gettext("Назад")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={@available_count > 0 && (!@group || @available_count == length(@plan))}
-            type="button" class="work-button work-primary" phx-click="apply" phx-target={@myself} phx-disable-with={gettext("Сохраняем…")}>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="back-to-form" phx-target={@myself}>{gettext("Назад")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@available_count > 0 && (!@group || @available_count == length(@plan))}
+            type="button" variant="primary" phx-click="apply" phx-target={@myself} phx-disable-with={gettext("Сохраняем…")}>
             {if @group, do: gettext("Применить"), else: gettext("Применить к доступным")} ({@available_count})
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </footer>
       </section>
       <RitmicaWeb.WorkplaceControls.dialog :if={@date_month} id="window-date-dialog" class="work-card work-confirm window-date-dialog" phx-hook="GroupSheet" aria-labelledby="window-date-title" data-return-focus="window-date-trigger">

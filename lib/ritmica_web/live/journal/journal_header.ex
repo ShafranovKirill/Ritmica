@@ -115,18 +115,18 @@ defmodule RitmicaWeb.JournalHeader do
 
   def new_booking(assigns) do
     ~H"""
-    <SaladUI.Button.button
+    <RitmicaWeb.WorkplaceControls.button
       :if={!@windows_mode && Ritmica.Permissions.available?(@organization, :book)}
       id="journal-new-booking"
       type="button"
       data-new-booking
-      class="work-button work-primary"
+      variant="primary"
       phx-click={
         Phoenix.LiveView.JS.patch(journal_path(@organization.id, @branch.id, Map.put(@query, "new", "1")))
       }
     >
       <.journal_icon name="plus" /> {gettext("Добавить запись")}
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     """
   end
 
@@ -203,17 +203,16 @@ defmodule RitmicaWeb.JournalHeader do
                 {gettext("Сотрудник"), "performer"}
               ] ++ if(@multiple_spaces, do: [{gettext("Пространство"), "space"}], else: [])}
             />
-            <SaladUI.Button.button
+            <RitmicaWeb.WorkplaceControls.button
               type="button"
-              variant="outline"
-              class="work-button work-outline journal-color-help"
+              variant="outline" class="journal-color-help"
               aria-label={gettext("Что означают цвета записей?")}
               aria-expanded="false"
               aria-controls="journal-color-legend"
               phx-click={Phoenix.LiveView.JS.toggle_attribute({"aria-expanded", "true", "false"})}
             >
               ?
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
             <ul
               id="journal-color-legend"
               phx-update="ignore"
@@ -294,24 +293,19 @@ defmodule RitmicaWeb.JournalHeader do
           <RitmicaWeb.WorkplaceControls.toast :if={@feed_notice}>
             {@feed_notice}
           </RitmicaWeb.WorkplaceControls.toast>
-          <SaladUI.Label.label :if={@feed_url} class="work-field">
-            <span>{gettext("Ссылка iCalendar")}</span>
-            <RitmicaWeb.WorkplaceControls.input id="calendar-feed-url" type="url" readonly value={@feed_url} />
-          </SaladUI.Label.label>
-          <SaladUI.Button.button
+          <RitmicaWeb.AdminFields.field :if={@feed_url} label={gettext("Ссылка iCalendar")} id="calendar-feed-url" type="url" readonly value={@feed_url} />
+          <RitmicaWeb.WorkplaceControls.button
             :if={@feed_url}
-            variant="outline"
             type="button"
-            class="work-button work-outline"
+            variant="outline"
             data-copy-calendar
           >
             {gettext("Скопировать ссылку")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button
             :if={!@feed_url}
-            variant="outline"
             type="button"
-            class="work-button work-outline"
+            variant="outline"
             phx-click="calendar-issue"
             phx-disable-with={gettext("Получаем…")}
             data-confirm={
@@ -320,18 +314,17 @@ defmodule RitmicaWeb.JournalHeader do
             }
           >
             {if @feed_active?, do: gettext("Заменить ссылку"), else: gettext("Получить ссылку")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button
             :if={@feed_active?}
-            variant="outline"
             type="button"
-            class="work-button work-outline"
+            variant="outline"
             phx-click="calendar-revoke"
             phx-disable-with={gettext("Отзываем…")}
             data-confirm={gettext("Отозвать ссылку? Подписанный календарь перестанет получать обновления.")}
           >
             {gettext("Отозвать ссылку")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </RitmicaWeb.Disclosure.section>
     </div>

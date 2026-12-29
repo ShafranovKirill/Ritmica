@@ -1,14 +1,14 @@
 <div id={@id} class="admin-stack" phx-hook={@journal && "AdminForms"}>
   <% %{org: org, branch: branch} = assigns %>
   <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
-  <SaladUI.Button.button :if={!@data} variant="outline" class="work-button work-outline" phx-click="retry" phx-target={@myself}>{gettext("Повторить")}</SaladUI.Button.button>
+  <RitmicaWeb.WorkplaceControls.button :if={!@data} variant="outline" phx-click="retry" phx-target={@myself}>{gettext("Повторить")}</RitmicaWeb.WorkplaceControls.button>
   <section :if={@data} class="admin-stack">
     <div :if={!@data.entry} class="waitlist-toolbar">
-      <.link id="add-wait-entry" class="work-button work-primary" aria-haspopup="dialog"
+      <RitmicaWeb.WorkplaceControls.action_link id="add-wait-entry" variant="primary" aria-haspopup="dialog"
         patch={panel_path(assigns, Map.put(@params, "entry", "new"))}>
         <RitmicaWeb.JournalComponents.journal_icon name="plus" />
         {gettext("Поставить в очередь")}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
       <form :if={@data.wait_page.more || @data.wait_page.page > 1 || length(@data.entries)>1} phx-change="wait-sort" phx-target={@myself}>
         <RitmicaWeb.FilterBar.sort id="waitlist-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По имени клиента"),"customer"},{gettext("По услуге"),"service"},{gettext("По дате"),"date"}]} />
       </form>
@@ -30,14 +30,14 @@
           <div :if={@selected_customer} class="work-stack">
             <strong>{@selected_customer.name}</strong>
             <small :if={@selected_customer.phone} class="work-hint">{@selected_customer.phone}</small>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</RitmicaWeb.WorkplaceControls.button>
           </div>
           <div :if={@new_customer} class="work-stack" id="wait-entry-new-client"
             phx-mounted={Phoenix.LiveView.JS.focus(to: "#wait-entry-client-first-name")}>
             <CustomerPicker.create_fields id="wait-entry-client" name="client" values={@new_customer} errors={@customer_errors} />
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</RitmicaWeb.WorkplaceControls.button>
           </div>
           <div :if={!@selected_customer && !@new_customer}>
             <CustomerPicker.search id="wait-customer-search" name="query" value={@query}
@@ -80,7 +80,7 @@
             required
           />
         </SaladUI.Card.card>
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Поставить в очередь")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Поставить в очередь")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </AdminFields.create_dialog>
     <.live_component
@@ -133,10 +133,10 @@
                 </span>
               </SaladUI.Table.table_cell>
               <SaladUI.Table.table_cell>
-                <.link class="work-button work-outline waitlist-pick"
+                <RitmicaWeb.WorkplaceControls.action_link variant="outline" class="waitlist-pick"
                   patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))}>
                   {gettext("Подобрать время")}
-                </.link>
+                </RitmicaWeb.WorkplaceControls.action_link>
               </SaladUI.Table.table_cell>
             </SaladUI.Table.table_row>
           </SaladUI.Table.table_body>

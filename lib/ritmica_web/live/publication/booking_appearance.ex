@@ -44,12 +44,12 @@ defmodule RitmicaWeb.BookingAppearance do
             <div :for={entry <- @uploads[kind].entries} class="admin-actions">
               <progress max="100" value={entry.progress} aria-label={gettext("Загрузка фотографии")} />
               <p :for={problem <- upload_errors(@uploads[kind], entry)} class="admin-error" role="alert">{error(problem)}</p>
-              <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="cancel-media" phx-value-kind={name} phx-value-ref={entry.ref}>{gettext("Отменить загрузку")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="cancel-media" phx-value-kind={name} phx-value-ref={entry.ref}>{gettext("Отменить загрузку")}</RitmicaWeb.WorkplaceControls.button>
             </div>
           </form>
           <div :if={settings} class="admin-actions">
-            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="crop-media" phx-value-kind={name} disabled={@processing || !is_nil(@crop)}>{gettext("Настроить кадр")}</SaladUI.Button.button>
-            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-media" phx-value-kind={name} disabled={@processing || !is_nil(@crop)}>{gettext("Удалить")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="crop-media" phx-value-kind={name} disabled={@processing || !is_nil(@crop)}>{gettext("Настроить кадр")}</RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="remove-media" phx-value-kind={name} disabled={@processing || !is_nil(@crop)}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
           </div>
         </div>
       </div>
@@ -76,9 +76,9 @@ defmodule RitmicaWeb.BookingAppearance do
           <RitmicaWeb.WorkplaceControls.input type="range" min="0" max="80" name="crop[shade]" value={@crop.settings["shade"]} />
         </SaladUI.Label.label>
         <div class="admin-actions">
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="reset-crop">{gettext("Сбросить кадр")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="cancel-crop">{gettext("Отмена")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Применить")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="reset-crop">{gettext("Сбросить кадр")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="cancel-crop">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       </form>
     </SaladUI.Card.card>
@@ -207,9 +207,9 @@ defmodule RitmicaWeb.BookingAppearance do
           />
         </div>
       </div>
-      <a :if={@controls} class="work-button work-outline" href={@source} target="_blank" rel="noopener">
+      <RitmicaWeb.WorkplaceControls.action_link :if={@controls} variant="outline" href={@source} target="_blank" rel="noopener">
         {gettext("Открыть предпросмотр в новой вкладке")}
-      </a>
+      </RitmicaWeb.WorkplaceControls.action_link>
     </section>
     """
   end

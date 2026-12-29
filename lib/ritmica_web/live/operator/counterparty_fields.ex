@@ -50,8 +50,8 @@ defmodule RitmicaWeb.CounterpartyFields do
         </RitmicaWeb.Disclosure.section>
       <% end %>
       <div class="admin-actions">
-        <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-        <.link :if={@cancel} patch={@cancel} class="work-button work-outline">{gettext("Отмена")}</.link>
+        <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.action_link :if={@cancel} patch={@cancel} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link>
       </div>
     </form>
     """

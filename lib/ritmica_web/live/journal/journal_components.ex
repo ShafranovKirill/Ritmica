@@ -116,7 +116,7 @@ defmodule RitmicaWeb.JournalComponents do
             {item.name}
           </SaladUI.Label.label>
         </div>
-        <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Применить")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </SaladUI.Menu.menu>
     """
@@ -231,10 +231,10 @@ defmodule RitmicaWeb.JournalComponents do
                 <span>{space.name}</span>
               </SaladUI.Label.label>
             </fieldset>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
               phx-click="apply-journal-filter" phx-value-field="spaces" phx-value-all="all" disabled={@selected_spaces == []}>
               {gettext("Сбросить")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </form>
         </RitmicaWeb.Disclosure.section>
         <form :if={@calendar && @calendar.spacesMode && length(@calendar.resources) > 1} phx-change="mobile-space" class="journal-mobile-space">

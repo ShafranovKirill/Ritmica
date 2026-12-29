@@ -31,9 +31,9 @@ defmodule RitmicaWeb.GroupsLive.SeriesSpaces do
       <p :if={@error} role="alert" class="admin-error">{@error}</p>
       <p :if={@reviewed} role="status">{gettext("Доступных занятий: %{count} из %{total}", count: Enum.count(@reviewed, &is_nil(&1.error)), total: length(@reviewed))}</p>
       <div class="admin-actions">
-        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Предпросмотр")}</SaladUI.Button.button>
-        <SaladUI.Button.button :if={@reviewed && Enum.all?(@reviewed, &is_nil(&1.error))}
-          type="button" phx-click="apply" phx-target={@myself} class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Предпросмотр")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button :if={@reviewed && Enum.all?(@reviewed, &is_nil(&1.error))}
+          type="button" phx-click="apply" phx-target={@myself} variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
       </div>
     </form>
     """

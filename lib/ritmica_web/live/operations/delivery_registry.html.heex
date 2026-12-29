@@ -7,9 +7,9 @@
         <h2 id="notification-history-title" tabindex="-1">{gettext("История доставки")}</h2>
         <p class="work-hint">{gettext("Сообщения клиентам · %{location}", location: branch.name)}</p>
       </div>
-      <.link :if={source_back} id="delivery-return-rule" patch={source_back} class="work-button work-outline">
+      <RitmicaWeb.WorkplaceControls.action_link :if={source_back} id="delivery-return-rule" patch={source_back} variant="outline">
         {gettext("К настройке события")}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
     </header>
     <RitmicaWeb.FilterBar.form id="delivery-filter" data-auto-period="true" compact phx-submit="filter">
       <RitmicaWeb.FilterBar.period id="delivery-period" from_name="from" to_name="to" from={@params["from"]} to={@params["to"]} utc />
@@ -116,23 +116,23 @@
               <p :if={advice} class="work-hint">{advice}</p>
             </SaladUI.Card.card>
             <div class="notification-drawer-links">
-              <.link :if={source} id="delivery-source-rule" patch={source} class="work-button work-outline">
+              <RitmicaWeb.WorkplaceControls.action_link :if={source} id="delivery-source-rule" patch={source} variant="outline">
                 {gettext("Настройка события")}
-              </.link>
+              </RitmicaWeb.WorkplaceControls.action_link>
               <.link :if={kind == "delivery" && Ritmica.Permissions.available?(org, :journal)}
                 navigate={"/panel/companies/#{org.id}/visits/#{row.booking_id}"} class="work-inline-link">
                 {gettext("К записи")}
               </.link>
-              <.link :if={kind == "wait" && !row.closed_at && OperationsNavigation.waitlist_available?(org)}
+              <RitmicaWeb.WorkplaceControls.action_link :if={kind == "wait" && !row.closed_at && OperationsNavigation.waitlist_available?(org)}
                 patch={OperationsNavigation.path(org.id, :waitlist, branch.id, %{"entry" => row.entry_id})}
-                class="work-button work-outline">
+                variant="outline">
                 {gettext("Открыть запрос")}
-              </.link>
+              </RitmicaWeb.WorkplaceControls.action_link>
             </div>
           <% end %>
         </div>
         <footer class="notification-drawer-actions">
-          <.link patch={close} replace class="work-button work-outline">{gettext("К доставкам")}</.link>
+          <RitmicaWeb.WorkplaceControls.action_link patch={close} replace variant="outline">{gettext("К доставкам")}</RitmicaWeb.WorkplaceControls.action_link>
         </footer>
       </div>
     </RitmicaWeb.WorkplaceControls.editor_dialog>

@@ -1255,7 +1255,11 @@ defmodule Ritmica.StudioWorkplaceTest do
         })
         |> render_submit()
 
-        assert has_element?(view, "[aria-describedby=staff-shift-conflict][value='11:00']")
+        assert has_element?(
+                 view,
+                 "[aria-invalid=true][aria-describedby=staff-shift-conflict][value='11:00']"
+               )
+
         assert has_element?(view, "#staff-shift-conflict", "пересекается")
 
         assert {:ok, [^original]} =

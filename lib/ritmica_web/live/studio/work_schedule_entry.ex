@@ -460,14 +460,14 @@ defmodule RitmicaWeb.WorkScheduleEntry do
             <div :if={@selected_customer} class="work-stack">
               <strong>{@selected_customer.name}</strong>
               <small :if={@selected_customer.phone} class="work-hint">{@selected_customer.phone}</small>
-              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-                phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+                phx-click="customer-reset" phx-target={@myself}>{gettext("Изменить клиента")}</RitmicaWeb.WorkplaceControls.button>
             </div>
             <div :if={@new_customer} class="work-stack" id="work-schedule-entry-new-customer"
               phx-mounted={Phoenix.LiveView.JS.focus(to: "#work-schedule-entry-client-first-name")}>
               <CustomerPicker.create_fields id="work-schedule-entry-client" name="entry[client]" values={@new_customer} errors={@customer_errors} />
-              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-                phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+                phx-click="customer-reset" phx-target={@myself}>{gettext("Вернуться к поиску")}</RitmicaWeb.WorkplaceControls.button>
             </div>
             <div :if={!@selected_customer && !@new_customer} id="work-schedule-entry-customer-search"
               phx-mounted={Phoenix.LiveView.JS.focus(to: "#work-schedule-entry-lookup")}>
@@ -492,7 +492,7 @@ defmodule RitmicaWeb.WorkScheduleEntry do
       </div>
       <p :if={@errors[:form]} role="alert" class="work-alert work-alert-error">{@errors[:form]}</p>
       <AdminFields.save_bar label={gettext("Сохранить")}>
-        <.link patch={@close_path} replace data-group-close class="work-button work-outline">{gettext("Отменить")}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link patch={@close_path} replace data-group-close variant="outline">{gettext("Отменить")}</RitmicaWeb.WorkplaceControls.action_link>
       </AdminFields.save_bar>
     </.form>
     </div>

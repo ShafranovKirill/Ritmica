@@ -446,9 +446,7 @@ defmodule RitmicaWeb.StudioLive.StaffEditor do
         </li></ul>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice} kind="error">{@notice}</RitmicaWeb.WorkplaceControls.toast>
-      <footer class="form-save-bar">
-        <SaladUI.Button.button type="submit" disabled={not is_nil(@upload_id)} class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")}</SaladUI.Button.button>
-      </footer>
+      <RitmicaWeb.AdminFields.save_bar disabled={not is_nil(@upload_id)} label={if @review, do: gettext("Подтвердить назначения"), else: gettext("Сохранить")} />
     </form>
     """
   end

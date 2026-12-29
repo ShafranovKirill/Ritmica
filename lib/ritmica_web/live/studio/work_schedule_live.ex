@@ -429,24 +429,24 @@ defmodule RitmicaWeb.WorkScheduleLive do
         <% starts_at = if @bookable? && kind == :free, do: available_start(interval, @cell.intervals, @data) %>
         <WorkScheduleActivities.block :if={kind == :booked} block={entry} label={label}
           data={@data} person={@person} day={@day} drawer_base={path(@data, @data.query)} />
-        <.link :if={starts_at} id={entry_trigger(@person, @day, starts_at)}
+        <RitmicaWeb.WorkplaceControls.action_link :if={starts_at} id={entry_trigger(@person, @day, starts_at)}
           patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day, starts_at)}
           navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day, starts_at)}
-          data-kind="free" class="work-button work-outline schedule-actual-interval schedule-free-booking"
+          data-kind="free" variant="outline" class="schedule-actual-interval schedule-free-booking"
           aria-label={gettext("Записать в свободное время · %{name}, %{day} · %{interval}", name: @person.name, day: @day, interval: label)}>
           <.free_interval label={label} />
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
         <span :if={kind != :booked && !starts_at} data-kind={kind} class="schedule-actual-interval"
           title={actual_label(kind)}>
           <.free_interval :if={kind == :free} label={label} />
           {if kind != :free, do: label}
         </span>
       <% end %>
-      <.link :if={@bookable?} id={entry_trigger(@person, @day, nil)}
+      <RitmicaWeb.WorkplaceControls.action_link :if={@bookable?} id={entry_trigger(@person, @day, nil)}
         patch={if @data.can_create_entry?, do: entry_path(@data, @person, @day)}
         navigate={if !@data.can_create_entry?, do: booking_path(@data, @person, @day)}
-        class="work-button work-outline schedule-day-booking"
-        aria-label={gettext("Новая запись · %{name}, %{day}", name: @person.name, day: @day)}>+ {gettext("Запись")}</.link>
+        variant="outline" class="schedule-day-booking"
+        aria-label={gettext("Новая запись · %{name}, %{day}", name: @person.name, day: @day)}>+ {gettext("Запись")}</RitmicaWeb.WorkplaceControls.action_link>
       <span :if={!@bookable? && @segments == []}
         class="schedule-plan-empty-label">—</span>
     </div>
@@ -594,12 +594,12 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     autocomplete="off" placeholder={search_label}
                     data-search-placeholder={search_label} data-search-short-placeholder={gettext("Поиск")}
                     data-phone-search={if @data.contact_search?, do: "true"} />
-                  <SaladUI.Button.button type="button" id="schedule-filter-toggle" variant="outline"
-                    class={["work-button work-outline schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
+                  <RitmicaWeb.WorkplaceControls.button type="button" id="schedule-filter-toggle"
+                    variant="outline" class={["schedule-filter-toggle", active_filters?(@data) && "has-filters"]}
                     aria-label={gettext("Фильтры")} aria-controls="schedule-filter-panel" {%{popovertarget: "schedule-filter-panel"}}>
                     <RitmicaWeb.JournalComponents.journal_icon name="settings-2" />
                     <span :if={@data.pro?}>{gettext("Фильтры")}</span>
-                  </SaladUI.Button.button>
+                  </RitmicaWeb.WorkplaceControls.button>
                   <div id="schedule-filter-panel" class="schedule-filter-panel" phx-mounted={Phoenix.LiveView.JS.ignore_attributes("popover")}>
                     <div class="schedule-filter-fields">
                       <div class="work-field">
@@ -610,12 +610,12 @@ defmodule RitmicaWeb.WorkScheduleLive do
                           <svg width="15" height="15" aria-hidden="true"><use href="#ritmica-icon-chevron-down" /></svg>
                         </SaladUI.Button.button>
                         <div id="schedule-staff-list" popover="auto" class="work-schedule-people" role="group" aria-label={gettext("Сотрудники")}>
-                          <.link :if={@data.pro? && @data.all_performers != []}
+                          <RitmicaWeb.WorkplaceControls.action_link :if={@data.pro? && @data.all_performers != []}
                             patch={path(@data, Map.delete(@data.query, "staff"))}
-                            class="work-button work-outline schedule-all-staff"
+                            variant="outline" class="schedule-all-staff"
                             aria-current={if @data.filters.staff == [], do: "true"}>
                             {gettext("Все сотрудники")}
-                          </.link>
+                          </RitmicaWeb.WorkplaceControls.action_link>
                           <SaladUI.Label.label :for={person <- @data.all_performers}>
                             <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id} checked={to_string(person.id) in @data.filters.staff} />
                             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}
@@ -628,15 +628,15 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       <% specializations = unique_values(@data.all_performers, :specialization) %>
                       <RitmicaWeb.FilterBar.select :if={!@data.pro? && (specializations != [] || @data.filters.specialization != "")} id="schedule-filter-specialization" name="specialization" label={gettext("Специализация")}
                         value={@data.filters.specialization} options={[{gettext("Все"), ""} | Enum.map(specializations, &{&1, &1})]} />
-                      <SaladUI.Button.button :if={@data.pro? && active_filters?(@data)} type="button" variant="outline"
-                        phx-click="reset_schedule_filters" class="work-button work-outline schedule-reset"
+                      <RitmicaWeb.WorkplaceControls.button :if={@data.pro? && active_filters?(@data)} type="button"
+                        phx-click="reset_schedule_filters" variant="outline" class="schedule-reset"
                         aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
                         <RitmicaWeb.JournalComponents.journal_icon name="x" />
-                      </SaladUI.Button.button>
-                      <.link :if={!@data.pro? && active_filters?(@data)} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
-                        class="work-button work-outline schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
+                      </RitmicaWeb.WorkplaceControls.button>
+                      <RitmicaWeb.WorkplaceControls.action_link :if={!@data.pro? && active_filters?(@data)} patch={path(@data, Map.take(@data.query, ~w(mode view date month)))}
+                        variant="outline" class="schedule-reset" aria-label={gettext("Сбросить")} data-tooltip={gettext("Сбросить")}>
                         <RitmicaWeb.JournalComponents.journal_icon name="x" />
-                      </.link>
+                      </RitmicaWeb.WorkplaceControls.action_link>
                     </div>
                     <.availability_switch :if={compact_plan?(@data)} data={@data} />
                     <.actual_filters :if={@data.mode == :actual} data={@data} />
@@ -647,8 +647,8 @@ defmodule RitmicaWeb.WorkScheduleLive do
                 <div id="schedule-period" class="work-schedule-toolbar">
                   <.period_switch data={@data} />
                   <nav class="journal-days" aria-label={gettext("Выбор периода")}>
-                    <.link :if={@data.today not in @data.days} patch={path(@data, selected_query(@data, @data.today))}
-                      class="work-button work-outline schedule-today">{gettext("Сегодня")}</.link>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={@data.today not in @data.days} patch={path(@data, selected_query(@data, @data.today))}
+                      variant="outline" class="schedule-today">{gettext("Сегодня")}</RitmicaWeb.WorkplaceControls.action_link>
                     <div class="schedule-date-picker">
                       <.link patch={period_path(@data, -1)} class="journal-control journal-icon-control"
                         aria-label={if(@data.view == "week", do: gettext("Предыдущая неделя"), else: gettext("Предыдущий месяц"))}>

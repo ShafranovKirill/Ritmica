@@ -145,11 +145,11 @@ defmodule RitmicaWeb.OperatorBusinessProfile do
         <.live_component :if={@profile.setup_owner_id && @data.organization.mode == :master} module={RitmicaWeb.TimeZoneField} id="operator-master-zone" value={@values["time_zone"]} error={@errors["time_zone"]} />
         <img :if={@profile.logo_url && @uploads.logo.entries == []} src={@profile.logo_url} alt={if @data.organization.mode == :master, do: gettext("Логотип мастера"), else: gettext("Логотип компании")} width="80" />
         <SaladUI.Label.label class="work-button work-outline gallery-upload">{gettext("Загрузить логотип до 5 МБ")}<.live_file_input upload={@uploads.logo} class="work-sr-only" /></SaladUI.Label.label>
-        <div :for={entry <- @uploads.logo.entries} class="admin-actions"><.live_img_preview :if={entry.valid?} entry={entry} width="80" /><p :if={!entry.valid?} role="alert">{gettext("Выберите PNG, JPEG или WebP до 5 МБ.")}</p><SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="cancel-logo" phx-target={@myself} phx-value-ref={entry.ref}>{gettext("Убрать файл")}</SaladUI.Button.button></div>
+        <div :for={entry <- @uploads.logo.entries} class="admin-actions"><.live_img_preview :if={entry.valid?} entry={entry} width="80" /><p :if={!entry.valid?} role="alert">{gettext("Выберите PNG, JPEG или WebP до 5 МБ.")}</p><RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="cancel-logo" phx-target={@myself} phx-value-ref={entry.ref}>{gettext("Убрать файл")}</RitmicaWeb.WorkplaceControls.button></div>
         <p :if={@errors["logo_url"]} role="alert">{@errors["logo_url"]}</p>
         <div class="admin-actions">
-          <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить профиль")}</SaladUI.Button.button>
-          <.link patch={@cancel} class="work-button work-outline">{gettext("Отмена")}</.link>
+          <RitmicaWeb.WorkplaceControls.save_button>{gettext("Сохранить профиль")}</RitmicaWeb.WorkplaceControls.save_button>
+          <RitmicaWeb.WorkplaceControls.action_link patch={@cancel} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link>
         </div>
       </form>
     </section>

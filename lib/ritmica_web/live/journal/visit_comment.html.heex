@@ -14,10 +14,10 @@
     id={"visit-comment-toast-#{@visit.id}"} kind="success">
     {@visit_notice}
     <:action :if={@undo_comment}>
-      <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="undo-comment"
+      <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="undo-comment"
         phx-target={@myself} phx-value-token={@undo_comment.token}>
         {gettext("Отменить")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </:action>
   </RitmicaWeb.WorkplaceControls.toast>
       <.form
@@ -70,14 +70,13 @@
           <p>
             {gettext("Актуальный комментарий:")} <span data-current-comment>{@visit.comment || gettext("Пусто")}</span>
           </p>
-          <SaladUI.Button.button
-            variant="outline"
+          <RitmicaWeb.WorkplaceControls.button
             type="button"
-            class="work-button work-outline"
+            variant="outline"
             data-rebase-comment
           >
             {gettext("Применить к актуальной версии")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <p class="work-hint" data-pending-save hidden role="status">
           {gettext("Проверяем результат сохранения…")}

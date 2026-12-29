@@ -158,8 +158,8 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
           value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />
         <.field name="performer_id" staff={@data.people} label={gettext("Исполнитель")} type="select" options={[{gettext("Без назначения"), ""} | options(@data.people)]} value={Map.get(@draft, "performer_id", @client && @client.performer_id)} error={@errors["performer_id"]} />
         <div class="admin-actions">
-          <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-          <.link patch={@cancel_path} class="work-button work-outline">{gettext("Отмена")}</.link>
+          <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.action_link patch={@cancel_path} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link>
         </div>
       </form>
     </div>

@@ -25,7 +25,7 @@ defmodule RitmicaWeb.BranchDayCards do
       <%= case @result do %>
         <% :error -> %>
           <p role="alert">{gettext("Не удалось загрузить данные.")}</p>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block={@widget}>{gettext("Повторить")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="retry-block" phx-value-block={@widget}>{gettext("Повторить")}</RitmicaWeb.WorkplaceControls.button>
         <% {:ok, rows} -> %>
           <.body kind={@widget} rows={rows} scope={@scope} />
       <% end %>

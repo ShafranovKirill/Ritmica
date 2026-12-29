@@ -21,21 +21,21 @@
         phx-submit="find-entry-slots" phx-target={@myself} class={["wait-days", short_period && "wait-short-days"]}>
         <%= if short_period do %>
           <input type="hidden" name="day" value={day} />
-          <SaladUI.Button.button :for={date <- Date.range(first, entry.to_date)}
-            type="button" variant="outline" class="work-button work-outline wait-day"
+          <RitmicaWeb.WorkplaceControls.button :for={date <- Date.range(first, entry.to_date)}
+            type="button" variant="outline" class="wait-day"
             aria-pressed={to_string(date == day)} aria-label={RitmicaWeb.JournalComponents.window_date_label(date)}
             phx-click="find-entry-slots" phx-value-day={date} phx-target={@myself}>
             {Elixir.Calendar.strftime(date, "%d.%m")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         <% else %>
-          <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
             aria-label={gettext("Предыдущий день")} disabled={!Date.after?(day, first)}
-            phx-click="find-entry-slots" phx-value-day={Date.add(day, -1)} phx-target={@myself}>←</SaladUI.Button.button>
+            phx-click="find-entry-slots" phx-value-day={Date.add(day, -1)} phx-target={@myself}>←</RitmicaWeb.WorkplaceControls.button>
           <.field type="date" name="day" label={gettext("День визита")} value={@draft["day"]}
             min={first} max={entry.to_date} required />
-          <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
             aria-label={gettext("Следующий день")} disabled={!Date.before?(day, entry.to_date)}
-            phx-click="find-entry-slots" phx-value-day={Date.add(day, 1)} phx-target={@myself}>→</SaladUI.Button.button>
+            phx-click="find-entry-slots" phx-value-day={Date.add(day, 1)} phx-target={@myself}>→</RitmicaWeb.WorkplaceControls.button>
         <% end %>
       </form>
       <div :if={!expired && @searched? && @slots == []} class="work-card work-empty" role="status">
@@ -49,12 +49,11 @@
           <div :for={{{person, _}, slots} <- by_performer(@slots)} class="wait-person">
             <strong>{person}</strong>
             <div class="wait-hours">
-              <SaladUI.Label.label :for={slot <- slots}>
-                <RitmicaWeb.WorkplaceControls.input name="slot" type="radio" value={slot_key(slot)}
-                  checked={slot_key(slot) in @selection} required />
+              <RitmicaWeb.WorkplaceControls.radio :for={slot <- slots} name="slot" value={slot_key(slot)}
+                  checked={slot_key(slot) in @selection} required>
                 <span class="work-sr-only">{slot.performer_name}</span>
                 {RitmicaWeb.Values.local(slot.starts_at, branch.time_zone, "%H:%M")}
-              </SaladUI.Label.label>
+              </RitmicaWeb.WorkplaceControls.radio>
             </div>
           </div>
         </fieldset>
@@ -63,9 +62,9 @@
             <strong>{gettext("SMS на номер %{phone}", phone: elem(@data.recipient, 1))}</strong>
             <p class="work-hint">{gettext("Клиент получит ссылку на запись. До подтверждения время остаётся свободным.")}</p>
           </div>
-          <SaladUI.Button.button class="work-button work-primary" disabled={@selection == []} phx-disable-with={gettext("Отправляем…")}>
+          <RitmicaWeb.WorkplaceControls.button variant="primary" disabled={@selection == []} phx-disable-with={gettext("Отправляем…")}>
             {gettext("Отправить приглашение по SMS")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <p :if={match?({:error, _}, @data.recipient)} class="work-hint">
           {gettext("Отправка SMS недоступна. Можно скопировать сообщение и отправить его клиенту вручную.")}
@@ -76,21 +75,21 @@
           <RitmicaWeb.WorkplaceControls.textarea id="wait-message-text" rows="3" readonly
             aria-label={gettext("Сообщение для клиента")} value={invitation_text(selected, entry, branch)} />
           <div class="admin-actions">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              data-copy-field="wait-message-text">{gettext("Скопировать сообщение")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              data-copy-field="wait-message-text">{gettext("Скопировать сообщение")}</RitmicaWeb.WorkplaceControls.button>
             <span class="work-hint" data-copy-feedback role="status"></span>
           </div>
         </div>
       <% end %>
       <div :if={@data.deliveries[entry.id]} class="wait-send">
         <p role="status">{gettext("Последнее SMS")} · {RitmicaWeb.OperationsLive.DeliveryRegistry.state(@data.deliveries[entry.id].status)}</p>
-        <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@waitlist_target}
-          class="work-button work-outline">{gettext("Проверить статус SMS")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button phx-click="retry" phx-target={@waitlist_target}
+          variant="outline">{gettext("Проверить статус SMS")}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <footer class="wait-remove">
-        <SaladUI.Button.button variant="outline" phx-click="close-entry" phx-target={@waitlist_target}
+        <RitmicaWeb.WorkplaceControls.button phx-click="close-entry" phx-target={@waitlist_target}
           data-confirm={gettext("Убрать из листа ожидания запрос клиента «%{name}» на эту услугу?", name: entry.customer)}
-          class="work-button work-outline">{gettext("Убрать из листа ожидания")}</SaladUI.Button.button>
+          variant="outline">{gettext("Убрать из листа ожидания")}</RitmicaWeb.WorkplaceControls.button>
       </footer>
     </section>
   <% else %>
@@ -129,7 +128,7 @@
           options={[{gettext("Любой"), ""} | options(@data.people)]}
           value={@draft["performer_id"]}
         />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Найти окна")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Найти окна")}</RitmicaWeb.WorkplaceControls.button>
       </RitmicaWeb.FilterBar.form>
       <p :if={@searched? && @slots == []} class="work-card work-empty">
         {gettext("На эту неделю свободных окон нет.")}
@@ -160,9 +159,9 @@
           options={choices(post_templates())}
           value={@template}
         />
-        <SaladUI.Button.button class="work-button work-primary" disabled={length(@selection) not in 1..20}>
+        <RitmicaWeb.WorkplaceControls.button variant="primary" disabled={length(@selection) not in 1..20}>
           {gettext("Сформировать")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </form>
       <SaladUI.Card.card :if={@post} class="work-card admin-card admin-stack">
         <h2>{gettext("Предпросмотр публикации")}</h2>
@@ -186,24 +185,24 @@
           aria-label={gettext("Ссылка на запись")}
         />
         <div class="admin-actions">
-          <a href={image_url(@post)} download={@post.filename} class="work-button work-primary">
+          <RitmicaWeb.WorkplaceControls.action_link href={{:data, image_data(@post)}} download={@post.filename} variant="primary">
             {gettext("Скачать картинку")}
-          </a>
-          <SaladUI.Button.button variant="outline"
+          </RitmicaWeb.WorkplaceControls.action_link>
+          <RitmicaWeb.WorkplaceControls.button
             type="button"
             data-copy-field="window-post-text"
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Скопировать текст")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button variant="outline"
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button
             :if={@post.booking_url}
             type="button"
             data-copy-field="window-post-url"
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Скопировать ссылку")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
       </SaladUI.Card.card>

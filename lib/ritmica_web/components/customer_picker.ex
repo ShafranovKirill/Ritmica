@@ -43,23 +43,23 @@ defmodule RitmicaWeb.CustomerPicker do
       popover="manual" hidden={!is_list(@matches)} data-results-ready={to_string(is_list(@matches))}
       data-input-id={@input_id} data-query={String.trim(@query || "")}
       role="group" aria-label={gettext("Результаты поиска клиентов")}>
-      <SaladUI.Button.button :if={is_list(@matches) && @can_create? && searchable?(@query)}
-        id={@id <> "-create"} type="button" variant="outline"
-        class="work-button work-outline customer-picker-create" phx-click={@create_event}
+      <RitmicaWeb.WorkplaceControls.button :if={is_list(@matches) && @can_create? && searchable?(@query)}
+        id={@id <> "-create"} type="button"
+        variant="outline" class="customer-picker-create" phx-click={@create_event}
         phx-target={@target} phx-value-query={@query}>
         <JournalComponents.journal_icon name="plus" />
         {gettext("Создать клиента")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <div class="customer-picker-options">
-        <SaladUI.Button.button :for={customer <- @matches || []}
+        <RitmicaWeb.WorkplaceControls.button :for={customer <- @matches || []}
           id={(@result_id_prefix || @id <> "-") <> to_string(customer.id)}
-          type="button" variant="outline" class="work-button work-outline customer-picker-result"
+          type="button" variant="outline" class="customer-picker-result"
           phx-click={@select_event} phx-target={@target} phx-value-id={customer.id}
           disabled={customer.id in @disabled_ids}>
           <span>{customer.name}</span>
           <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
           <small :if={Map.get(customer, :phone)} class="work-hint">{RitmicaWeb.Values.phone(customer.phone)}</small>
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
         <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
       </div>
     </div>

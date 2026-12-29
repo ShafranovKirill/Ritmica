@@ -54,13 +54,12 @@
           />
         </div>
         <div class="admin-actions">
-          <SaladUI.Button.button
+          <RitmicaWeb.WorkplaceControls.button
             variant="outline"
-            class="work-button work-outline"
             phx-disable-with={gettext("Проверяем…")}
           >
             {gettext("Проверить даты")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </form>
       <div :if={@replacement} id="group-replacement-preview" class="admin-stack">
@@ -71,22 +70,21 @@
           </li>
         </ul>
         <div class="admin-actions">
-          <SaladUI.Button.button
+          <RitmicaWeb.WorkplaceControls.button
             phx-click="replace-confirm"
             phx-target={@myself}
-            class="work-button work-primary"
+            variant="primary"
             phx-disable-with={gettext("Сохраняем…")}
           >
             {gettext("Подтвердить замену")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button
-            variant="outline"
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button
             phx-click="replace-dismiss"
             phx-target={@myself}
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Отмена")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </div>
     </SaladUI.Card.card>

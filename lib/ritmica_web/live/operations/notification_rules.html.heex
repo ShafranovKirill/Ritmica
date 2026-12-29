@@ -10,9 +10,9 @@
         <h2 id="notify-events-title" tabindex="-1">{gettext("События для клиентов")}</h2>
         <p class="work-hint">{gettext("Эти правила действуют во всей компании. Оповещения сотрудников здесь не настраиваются.")}</p>
       </div>
-      <.link id="notify-history" patch={path(org.id, branch.id, %{})} class="work-button work-outline">
+      <RitmicaWeb.WorkplaceControls.action_link id="notify-history" patch={path(org.id, branch.id, %{})} variant="outline">
         {gettext("История доставки")}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
     </header>
 
     <p :if={@data.invalid_rule?} role="status" class="work-alert">{gettext("Настройка этого события недоступна.")}</p>
@@ -84,13 +84,13 @@
 
         <div class="notification-drawer-content">
           <div class="notification-drawer-links">
-            <.link :if={@data.history_return["record"]} id="notify-return-delivery"
-              patch={rule_close(org.id, branch.id, @data.history_return)} class="work-button work-outline">
+            <RitmicaWeb.WorkplaceControls.action_link :if={@data.history_return["record"]} id="notify-return-delivery"
+              patch={rule_close(org.id, branch.id, @data.history_return)} variant="outline">
               {gettext("К попытке доставки")}
-            </.link>
-            <.link id="notify-rule-history" patch={rule_history(org.id, branch.id, row.event)} class="work-button work-outline">
+            </RitmicaWeb.WorkplaceControls.action_link>
+            <RitmicaWeb.WorkplaceControls.action_link id="notify-rule-history" patch={rule_history(org.id, branch.id, row.event)} variant="outline">
               {gettext("Доставки по событию")}
-            </.link>
+            </RitmicaWeb.WorkplaceControls.action_link>
           </div>
 
           <p :if={event_condition(row.event)} class="work-hint">{event_condition(row.event)}</p>
@@ -137,9 +137,9 @@
         </div>
 
         <footer class="notification-drawer-actions">
-          <SaladUI.Button.button type="submit" form={editor_id} class="work-button work-primary">
+          <RitmicaWeb.WorkplaceControls.button type="submit" form={editor_id} variant="primary">
             {gettext("Сохранить правило")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </footer>
       </div>
     </RitmicaWeb.WorkplaceControls.editor_dialog>
@@ -148,9 +148,9 @@
       aria-labelledby="notify-rule-leave-title">
       <h2 id="notify-rule-leave-title">{gettext("Сохранить изменения правила?")}</h2>
       <div class="work-confirm-actions">
-        <SaladUI.Button.button type="button" class="work-button work-primary" data-save>{gettext("Сохранить и выйти")}</SaladUI.Button.button>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-discard>{gettext("Выйти без сохранения")}</SaladUI.Button.button>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-stay>{gettext("Продолжить редактирование")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>{gettext("Сохранить и выйти")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-discard>{gettext("Выйти без сохранения")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-stay>{gettext("Продолжить редактирование")}</RitmicaWeb.WorkplaceControls.button>
       </div>
     </RitmicaWeb.WorkplaceControls.dialog>
   <% end %>

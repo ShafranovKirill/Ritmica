@@ -7,8 +7,8 @@
 | Этап | Карточка | Состояние |
 | --- | --- | --- |
 | 1 | [Навигация внутри формы и страницы](../../docs/specs/ui-reuse-spec.md#stage-1) | Выполнен |
-| 2 | [Кнопки, поля и действия форм](../../docs/specs/ui-reuse-spec.md#stage-2) | К запуску |
-| 3 | [Диалоги, сообщения и состояния](../../docs/specs/ui-reuse-spec.md#stage-3) | Ожидает 2 |
+| 2 | [Кнопки, поля и действия форм](../../docs/specs/ui-reuse-spec.md#stage-2) | Выполнен |
+| 3 | [Диалоги, сообщения и состояния](../../docs/specs/ui-reuse-spec.md#stage-3) | К запуску |
 | 4 | [Таблицы, каркас кабинета и завершение](../../docs/specs/ui-reuse-spec.md#stage-4) | Ожидает 3 |
 
 ## Результаты
@@ -31,3 +31,22 @@
 [Общие правила](../../docs/rules/visual/README.md) уточнены. [Обработчик ошибок](../../priv/static/workplace/editors.js) раскрывает секцию до фокуса. Проверены [создание, изменение и копирование услуги](../../test/browser/service_sections.mjs), [локация](../../test/browser/studio_location_forms.mjs), [независимость экземпляров](../../test/browser/ui_integrity.mjs), обновление LiveView, черновик, ошибка скрытого поля, клавиатура и фокус, обе темы, 390/1440 px.
 
 На ritmica_test (55439) прошли 50 тестов studio_workplace, service_spaces, editor_fields и 8 тестов operator_business_profile, ui_integrity и двух сценариев workplace с RITMICA_BROWSER=1. Фоновые соединения с 127.0.0.1 отклонялись проверкой origin, сценарии работали на localhost. Формат, компиляция с warnings-as-errors, git diff --check прошли, check_ui 305 замечаний в 66 файлах, новых 0. Далее этап 2.
+
+### 2. Кнопки, поля и действия форм · 29.12.2026
+
+Ветка `codex/ui-reuse`, вход b0f8debb. У [WorkplaceControls](../../lib/ritmica_web/components/workplace_controls.ex) одна карта вариантов для кнопки и ссылки. В lib/ritmica_web теперь 363 вызова button, 150 action_link с учётом [пагинации](../../lib/ritmica_web/components/pagination.ex), 21 save_button и три copy_field с полным именем модуля. При сравнении по файлам сохранились количества phx-target, phx-click, phx-submit, phx-change, patch, navigate, href и data-confirm. Для скачивания [картинки свободных окон](../../lib/ritmica_web/live/operations/availability.html.heex) схема data передана Phoenix явно.
+
+В live/ на 538505da из 349 открывающих тегов SaladUI.Button.button простой поиск до первого `>` с точным классом `work-button work-outline` давал 71 без variant. Разбор полных тегов с выражениями HEEx добавил три, ещё два имели дополнительные классы appointment-remove-trigger и publication-mobile-switch. Перенесены все 76. В live/ осталось 26 прямых вызовов, среди них нет work-outline без варианта. Алиасов Button не обнаружено.
+
+| Группа | Решение |
+| --- | --- |
+| [Вход](../../lib/ritmica_web/components/workplace_layout.ex), [журнал](../../lib/ritmica_web/live/journal/journal_editor.html.heex), [публикация](../../lib/ritmica_web/live/publication/publication_live.html.heex) | AdminFields.field хранит подпись, единицы и связи с подсказкой и ошибкой. Поля просмотра с id без name исключены из отправки. Отдельные кнопки копирования с редактором кода, собственной раскладкой или общей областью обратной связи сохраняют data-copy-field |
+| [Смены](../../lib/ritmica_web/components/staff_schedule_dialog.ex), [сотрудник](../../lib/ritmica_web/live/studio/staff_editor.ex), [настройки](../../lib/ritmica_web/components/settings.ex) | interval сохраняет необязательное время и конфликт конца смены. radio объединяет варианты с подписью до или после поля. save_bar учитывает загрузку. Автосохранение, подтверждения и проверка прав прежние |
+| [Журнал](../../lib/ritmica_web/live/journal/new_journal_entry.ex), [занятие](../../lib/ritmica_web/live/groups/session_body.html.heex), [график](../../lib/ritmica_web/live/studio/work_schedule_live.ex) | Сохранены закрепление, строки меню, ячейки времени, триггеры фильтров и сегментированные ссылки с is-current. У [оплаты](../../lib/ritmica_web/live/journal/visit_finance.ex) четыре триггера принадлежат Accordion |
+| [Боковая панель](../../lib/ritmica_web/components/branch_panel_ui.ex), [календарь](../../lib/ritmica_web/components/month_calendar.ex), [фото](../../lib/ritmica_web/components/photo_gallery.ex) | Звезда, меню, календарная сетка, ручки, закрытие и три подписи live_file_input сохраняют собственную семантику и фокус. Аналогично оставлены выбор периода, OTP, кадрирование и редакторы текста |
+
+Обновлены [кнопки](../../docs/rules/visual/buttons.md) и [формы](../../docs/rules/visual/forms.md). [Проверка разметки](../../test/workplace/visual_rules_test.exs) охватывает переходы, скачивание, обязательное имя иконки и блокировку. [Chrome](../../test/browser/ui_integrity.mjs) проверяет FormData, required, readonly, label, hint, error, клавиатуру, видимый фокус, отмену и отправку в обеих темах на 390 и 1440 px.
+
+На отдельных экземплярах PostgreSQL 17 с ritmica_test проверены кабинет, вход, публичная запись, каталог, смены, финансы и журнал. В промежуточном прогоне на 55439 пересеклись тестовые транзакции, оставался занятый slug, а часть модулей загрузилась до перекомпиляции. Все затронутые наборы перепроверены изолированно. В профильном прогоне из 191 теста один выявил потерю aria-describedby при конфликте смен. Исправлено через external_error_id, [тест](../../test/catalog/studio_workplace_test.exs) дополнительно проверяет aria-invalid. Прошли прогоны на 68 и 76 тестов. Все 13 сценариев Chrome прошли с учётом повторного запуска четырёх тестов после тайм-аута фокуса услуги. Демо восстановлено.
+
+Полный прогон во время разработки дал 821 тест, 5 сбоев, отдельно исключены 13 браузерных. Все четыре сбоя интерфейса прошли вместе на итоговом коде. Вне этапа воспроизводится [проверка аудита](../../test/foundation/business_audit_test.exs#L5) для branch_map_previews. Тест и [миграция](../../priv/repo/migrations/20261224000300_booking_map_previews.exs) не менялись с 538505da. Полный набор после исправлений не повторялся. Формат, компиляция с warnings-as-errors, ссылки и git diff --check прошли. check_ui даёт 304 замечания в 65 файлах, новых 0. Далее этап 3.

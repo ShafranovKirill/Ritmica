@@ -4,8 +4,8 @@
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
       <:action><RitmicaWeb.AdminFields.back_link navigate={back_path(assigns)} replace label={gettext("Назад")} /></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
-        <SaladUI.Button.button id="staff-more" type="button" class="work-button work-outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</SaladUI.Button.button>
-        <div popover id="staff-actions"><SaladUI.Button.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} class="work-button work-danger">{gettext("Уволить")}</SaladUI.Button.button></div>
+        <RitmicaWeb.WorkplaceControls.button id="staff-more" type="button" variant="outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</RitmicaWeb.WorkplaceControls.button>
+        <div popover id="staff-actions"><RitmicaWeb.WorkplaceControls.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} variant="danger">{gettext("Уволить")}</RitmicaWeb.WorkplaceControls.button></div>
       </:action>
       <:navigation>
         <RitmicaWeb.AdminFields.header_tabs id="staff-profile-tabs" class="staff-profile-tabs" label={gettext("Разделы сотрудника")}>
@@ -29,7 +29,7 @@
           <% nil -> %>
           <% reason -> %><p role="alert">{RitmicaWeb.StudioErrors.error_message(reason)}</p>
         <% end %>
-        <SaladUI.AlertDialog.alert_dialog_footer><.link id="cancel-dismiss" patch={path(assigns,@tab)} phx-mounted={Phoenix.LiveView.JS.focus()} class="work-button work-outline">{gettext("Отмена")}</.link><SaladUI.Button.button class="work-button work-danger" phx-click="dismiss-staff">{gettext("Уволить")}</SaladUI.Button.button></SaladUI.AlertDialog.alert_dialog_footer>
+        <SaladUI.AlertDialog.alert_dialog_footer><RitmicaWeb.WorkplaceControls.action_link id="cancel-dismiss" patch={path(assigns,@tab)} phx-mounted={Phoenix.LiveView.JS.focus()} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link><RitmicaWeb.WorkplaceControls.button variant="danger" phx-click="dismiss-staff">{gettext("Уволить")}</RitmicaWeb.WorkplaceControls.button></SaladUI.AlertDialog.alert_dialog_footer>
         </Phoenix.Component.focus_wrap>
       </SaladUI.AlertDialog.alert_dialog_content>
     </SaladUI.AlertDialog.alert_dialog>
@@ -50,7 +50,7 @@
         <SaladUI.Card.card :if={@tab == "info"} class="staff-profile-card work-card">
           <header class="staff-section-heading">
             <h2>{gettext("Информация")}</h2>
-            <.link :if={@org.role == :owner && !@profile.dismissed_at} id="staff-edit" patch={path(assigns, "info", %{"action" => "edit"})} class="work-button work-outline">{gettext("Изменить")}</.link>
+            <RitmicaWeb.WorkplaceControls.action_link :if={@org.role == :owner && !@profile.dismissed_at} id="staff-edit" patch={path(assigns, "info", %{"action" => "edit"})} variant="outline">{gettext("Изменить")}</RitmicaWeb.WorkplaceControls.action_link>
           </header>
           <dl class="staff-extra">
             <div><dt>{gettext("Имя сотрудника")}</dt><dd>{info_value(@profile.name)}</dd></div>

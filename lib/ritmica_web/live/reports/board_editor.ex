@@ -302,7 +302,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
       <p :if={@error} role="alert">{@error}</p>
       <form class="admin-actions" phx-submit="create" phx-target={@myself}>
         <AdminFields.field name="name" label={gettext("Название новой доски")} maxlength="100" required />
-        <SaladUI.Button.button class="work-button work-primary">{gettext("Создать доску")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Создать доску")}</RitmicaWeb.WorkplaceControls.button>
       </form>
       <form :if={@view} phx-change="choose" phx-target={@myself}>
         <AdminFields.field id={@id <> "-select"} name="board" type="select" label={gettext("Доска")} value={@board_id} options={AdminFields.options(@boards)} />
@@ -320,25 +320,25 @@ defmodule RitmicaWeb.ReportBoardEditor do
         </form>
         <form :if={@view.role != :viewer} phx-submit="save-preset" phx-target={@myself} class="admin-actions">
           <AdminFields.field name="name" id="board-preset-name" label={gettext("Название набора текущих фильтров")} required maxlength="100" />
-          <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Сохранить набор")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Сохранить набор")}</RitmicaWeb.WorkplaceControls.button>
         </form>
         <form :if={@view.role == :owner && @recipients != []} phx-submit="share" phx-target={@myself} class="admin-actions">
           <AdminFields.field name="account" type="select" label={gettext("Сотрудник")} options={@recipients} />
           <AdminFields.field name="role" type="select" label={gettext("Доступ к доске")} options={[{gettext("Просмотр"), "viewer"}, {gettext("Редактирование"), "editor"}, {gettext("Закрыть доступ"), "remove"}]} />
-          <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Сохранить доступ")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Сохранить доступ")}</RitmicaWeb.WorkplaceControls.button>
         </form>
       </RitmicaWeb.Disclosure.section>
       <form :if={@view && @view.role != :viewer} phx-change="search" phx-target={@myself}>
         <AdminFields.field name="q" label={gettext("Поиск по названию, вопросу или номеру отчёта")} type="search" value={@query} maxlength="160" phx-debounce="300" />
       </form>
       <div :if={@view && @view.role != :viewer} class="admin-actions">
-        <SaladUI.Button.button :for={row <- @view.board.cards} :if={row["hidden"]} type="button" class="work-button work-outline" variant="outline"
-          phx-click="hide" phx-target={@myself} phx-value-number={row["number"]}>{gettext("Вернуть")} · {CardSelection.card(row["number"]).name}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :for={row <- @view.board.cards} :if={row["hidden"]} type="button" variant="outline"
+          phx-click="hide" phx-target={@myself} phx-value-number={row["number"]}>{gettext("Вернуть")} · {CardSelection.card(row["number"]).name}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <form :if={@view && @view.role != :viewer} class="admin-actions" phx-submit="add" phx-target={@myself}>
         <AdminFields.field id={@id <> "-number"} name="number" type="select" label={gettext("Отчёт")}
           options={for {name, number} <- CardSelection.available(@query,@view.board.cards), do: {"#{number}. #{name}", number}} />
-        <SaladUI.Button.button class="work-button work-outline" variant="outline">{gettext("Добавить отчёт")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Добавить отчёт")}</RitmicaWeb.WorkplaceControls.button>
       </form>
       <div :if={@view} id={@id <> "-cards"} phx-hook="DashboardOrder" phx-target={@myself} data-kind="cards" class="order-list report-board-grid">
         <SaladUI.Card.card :for={{row, result} <- @cards} id={"report-placement-#{row["number"]}"} class="order-card work-card admin-card admin-stack"
@@ -387,10 +387,10 @@ defmodule RitmicaWeb.ReportBoardEditor do
                 <ol><li :for={r <- Enum.take(report.rows, 100)}>{Values.local(r.at, report.zones[r[:branch_id]] || "Etc/UTC", "%d.%m.%Y")} · {series_label(r.series)} · {metric(r)}</li></ol>
                 <p :if={length(report.rows) > 100}>{gettext("Первые 100 строк. Полная выборка доступна в Excel.")}</p>
               </RitmicaWeb.Disclosure.section>
-              <SaladUI.Button.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} variant="outline" type="button" class="work-button work-outline"
-                phx-click="export" phx-target={@myself} phx-value-number={card.number}>{gettext("Подготовить Excel")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button :if={report.state in [:available,:no_history,:small_sample,:immature_cohort,:no_paid_analogues]} type="button" variant="outline"
+                phx-click="export" phx-target={@myself} phx-value-number={card.number}>{gettext("Подготовить Excel")}</RitmicaWeb.WorkplaceControls.button>
               <% file = @exports[{@board_id, card.number, report.filters}] %>
-              <a :if={file} href={"/panel/companies/#{@org}/report-exports/#{file}"} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть файл Excel")}</a>
+              <RitmicaWeb.WorkplaceControls.action_link :if={file} href={"/panel/companies/#{@org}/report-exports/#{file}"} target="_blank" rel="noopener" variant="outline">{gettext("Открыть файл Excel")}</RitmicaWeb.WorkplaceControls.action_link>
               <p :for={goal <- report.goals}>{gettext("Цель")} · {series_label(goal.goal["series"])} · {goal.goal["target"]} {unit_label(goal.goal["unit"])} · {if Map.has_key?(goal, :progress), do: "#{round(goal.progress * 100)}%", else: gettext("Нет сопоставимого значения за период цели")}</p>
               <RitmicaWeb.Disclosure.section :if={@view.role != :viewer && report.totals != []} id={"report-goals-#{card.number}"}>
                 <:title>{gettext("Задать цель")}</:title>
@@ -400,7 +400,7 @@ defmodule RitmicaWeb.ReportBoardEditor do
                   <AdminFields.field name="period" id={"goal-period-#{card.number}"} type="select" label={gettext("Период")} options={[{gettext("Месяц"), "month"}, {gettext("Квартал"), "quarter"}, {gettext("Год"), "year"}]} />
                   <AdminFields.field name="start" id={"goal-start-#{card.number}"} type="date" label={gettext("Первый день периода")} value={Date.beginning_of_month(@first)} required />
                   <AdminFields.field name="target" id={"goal-target-#{card.number}"} type="number" min="0.000001" step="any" label={gettext("Целевое значение в единицах показателя")} required />
-                  <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Сохранить цель")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Сохранить цель")}</RitmicaWeb.WorkplaceControls.button>
                 </form>
               </RitmicaWeb.Disclosure.section>
             <% {:error, :calculation_failed} -> %><p role="alert">{gettext("Не удалось рассчитать отчёт. Повторите запрос.")}</p>
@@ -414,10 +414,10 @@ defmodule RitmicaWeb.ReportBoardEditor do
                 options={[{gettext("Фильтры страницы"), ""} | AdminFields.options(@branches)]} />
               <AdminFields.field id={"card-width-#{card.number}"} name="width" type="select" label={gettext("Ширина")} value={row["width"]}
                 options={[{"⅓", "1/3"}, {"½", "1/2"}, {"⅔", "2/3"}, {gettext("Полная"), "full"}]} />
-              <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
             </form>
-            <SaladUI.Button.button class="work-button work-outline" variant="outline" phx-click="hide" phx-target={@myself} phx-value-number={card.number}>{gettext("Скрыть карточку")}</SaladUI.Button.button>
-            <SaladUI.Button.button class="work-button work-outline" variant="outline" phx-click="remove" phx-target={@myself} phx-value-number={card.number}>{gettext("Убрать с доски")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button variant="outline" phx-click="hide" phx-target={@myself} phx-value-number={card.number}>{gettext("Скрыть карточку")}</RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button variant="outline" phx-click="remove" phx-target={@myself} phx-value-number={card.number}>{gettext("Убрать с доски")}</RitmicaWeb.WorkplaceControls.button>
           </RitmicaWeb.Disclosure.section>
         </SaladUI.Card.card>
       </div>

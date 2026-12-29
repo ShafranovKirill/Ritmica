@@ -207,12 +207,12 @@ defmodule RitmicaWeb.GroupsLive do
           <span :if={!row[:guest] && !row.session.cancelled_at} class="personal-schedule-available">{gettext("Свободно")}</span>
           <SaladUI.Badge.badge :if={row.session.cancelled_at} class="work-badge" data-status="cancelled">{gettext("Отменено")}</SaladUI.Badge.badge>
         </div>
-        <.link id={"group-session-#{row.session.id}"} class="work-button work-outline"
+        <RitmicaWeb.WorkplaceControls.action_link id={"group-session-#{row.session.id}"} variant="outline"
           patch={RitmicaWeb.DrawerPaths.path(
             drawer_base(@data, %{"schedule" => @dialog, "source" => @source.series.id, "show_dates" => "1"}),
             :personal, row.session.id)}>
           {gettext("Открыть занятие")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </li>
     </ul>
     """

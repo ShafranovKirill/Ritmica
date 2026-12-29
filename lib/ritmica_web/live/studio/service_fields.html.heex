@@ -3,13 +3,13 @@
   <RitmicaWeb.SharedItem.scope :if={@data.action == :settings && Ritmica.Permissions.available?(@data.org,:network_catalog)}
     checked={shared} existing={!!(!@copy && @service && @service.unified)} />
   <% target_branch = @data[:branch] || Enum.find_value(@data.staff, fn row -> if row.offer && @service && row.offer.service_id == @service.id, do: row.branch end) %>
-  <.link :if={!@copy && RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} class="work-button work-outline"
+  <RitmicaWeb.WorkplaceControls.action_link :if={!@copy && RitmicaWeb.JournalPaths.windows_enabled?() && @service && @service.service_type == "group" && target_branch} variant="outline"
     navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id,target_branch.id,
       if(RitmicaWeb.GroupNavigation.pro_schedule?(@data.org),
         do: %{"group_schedule" => "1", "group_service" => to_string(@service.id)},
         else: %{"mode"=>"windows","window"=>"1","kind"=>"group","group_service"=>to_string(@service.id)}))}>
     {if RitmicaWeb.GroupNavigation.pro_schedule?(@data.org), do: gettext("Создать групповое расписание"), else: gettext("Перейти в окна")}
-  </.link>
+  </RitmicaWeb.WorkplaceControls.action_link>
   <RitmicaWeb.SectionTabs.sections id={@id <> "-sections"} label={gettext("Настройки услуги")}
     stacked={!!@data.org[:managed_schedule]}>
     <:panel id={@id <> "-main"} tab_id={@id <> "-tab-main"} label={gettext("Основные")}

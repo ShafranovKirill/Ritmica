@@ -41,10 +41,10 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
     <section id={@id} class="dashboard-layout">
       <%= if @layout do %>
         <div class="dashboard-layout-toolbar">
-          <SaladUI.Button.button id={@id <> "-trigger"} type="button" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button id={@id <> "-trigger"} type="button" variant="outline"
             aria-haspopup="dialog" phx-click="edit" phx-target={@myself}>
             {title(@branch_id)}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         {render_slot(@inner_block, visible_layout(@layout, @branch_id, @available))}
         <WorkplaceControls.dialog :if={@draft} id={@id <> "-dialog"} phx-hook="GroupSheet"
@@ -67,26 +67,26 @@ defmodule RitmicaWeb.DashboardLayoutEditor do
                       phx-value-kind={kind} phx-value-item={item} />
                     {label(item)}
                   </SaladUI.Label.label>
-                  <SaladUI.Button.button :if={item in selected && kind == :widgets && is_nil(@branch_id)} type="button" variant="outline" class="work-button work-outline dashboard-layout-width"
+                  <RitmicaWeb.WorkplaceControls.button :if={item in selected && kind == :widgets && is_nil(@branch_id)} type="button" variant="outline" class="dashboard-layout-width"
                       phx-click="width" phx-target={@myself} phx-value-item={item}
                       aria-label={"#{gettext("Половина ширины")} · #{label(item)}"} aria-pressed={to_string(item in @draft.compact_widgets)}>
                       {if item in @draft.compact_widgets, do: gettext("Половина ширины"), else: gettext("Вся ширина")}
-                    </SaladUI.Button.button>
+                    </RitmicaWeb.WorkplaceControls.button>
                 </SaladUI.Card.card>
               </div>
             </fieldset>
           </div>
           <p :if={@error} role="alert" class="work-alert work-alert-error">{@error}</p>
           <footer class="dashboard-layout-footer">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="reset" phx-target={@myself}>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="reset" phx-target={@myself}>
               {gettext("По умолчанию")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="cancel" phx-target={@myself}>
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="cancel" phx-target={@myself}>
               {gettext("Отмена")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="save" phx-target={@myself}>
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" phx-click="save" phx-target={@myself}>
               {gettext("Сохранить")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </footer>
         </WorkplaceControls.dialog>
       <% end %>

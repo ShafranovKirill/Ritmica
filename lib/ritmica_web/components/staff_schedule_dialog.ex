@@ -27,13 +27,13 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <time :if={!@plan && @mode in [:edit, :add_day, :cancel, :online]} datetime={Date.to_iso8601(@day)}>{Calendar.strftime(@day, "%d.%m.%Y")}</time>
         </div>
         <div class="staff-dialog-actions">
-          <SaladUI.Button.button :if={@can_delete_shift && !@confirming_shift_delete} id="staff-plan-delete-shift" type="button" variant="outline"
-            class="work-button work-outline staff-plan-delete-shift" aria-label={gettext("Удалить смену")}
+          <RitmicaWeb.WorkplaceControls.button :if={@can_delete_shift && !@confirming_shift_delete} id="staff-plan-delete-shift" type="button"
+            variant="icon" class="staff-plan-delete-shift" aria-label={gettext("Удалить смену")}
             data-tooltip={gettext("Удалить смену")}
             phx-mounted={if @restore_delete_focus, do: Phoenix.LiveView.JS.focus()}
             phx-click="delete_shift_prompt" phx-target={@target}>
             <RitmicaWeb.JournalComponents.journal_icon name="trash-2" />
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
           <SaladUI.Button.button type="button" aria-label={gettext("Закрыть")} data-group-close class="ritmica-dialog-close"
             phx-click="close" phx-target={@target}></SaladUI.Button.button>
         </div>
@@ -50,10 +50,10 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         <p class="work-hint">{gettext("Этот день станет выходным.")}</p>
         <p :if={is_binary(@error)} role="alert" class="work-alert work-alert-error">{@error}</p>
         <footer class="staff-dialog-footer">
-          <SaladUI.Button.button id="staff-plan-delete-back" type="button" variant="outline" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button id="staff-plan-delete-back" type="button" variant="outline"
             phx-mounted={Phoenix.LiveView.JS.focus()}
-            phx-click="delete_shift_back" phx-target={@target}>{gettext("Отмена")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="submit" class="work-button work-danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить")}</SaladUI.Button.button>
+            phx-click="delete_shift_back" phx-target={@target}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
         </footer>
       </form>
 
@@ -85,17 +85,16 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         <div :if={@mode == :online} class="staff-dialog-fields">
           <div role="group" aria-label={gettext("Время для записи онлайн")}>
             <p>{gettext("Время для записи онлайн")}</p>
-            <div class="workdays-hours">
-              <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><RitmicaWeb.WorkplaceControls.input type="time" name="range[from]" value={@range["from"]} /></SaladUI.Label.label>
-              <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><RitmicaWeb.WorkplaceControls.input type="time" name="range[to]" value={@range["to"]} /></SaladUI.Label.label>
-            </div>
+            <RitmicaWeb.AdminFields.interval class="workdays-hours" type="time" required={false}
+              start_label={gettext("С")} end_label={gettext("До")} start_name="range[from]" end_name="range[to]"
+              start_value={@range["from"]} end_value={@range["to"]} />
           </div>
           <p :if={@slots == []} class="work-hint">{gettext("В этот день у сотрудника нет рабочих часов.")}</p>
           <fieldset :for={{key, label, minutes} <- slot_groups(@slots, @range)} class="staff-slot-group">
             <legend>{label} ({Enum.count(minutes, &MapSet.member?(@online, &1))} {gettext("из")} {length(minutes)})</legend>
-            <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="slot_group" phx-value-key={key} phx-target={@target}>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="slot_group" phx-value-key={key} phx-target={@target}>
               {if Enum.all?(minutes, &MapSet.member?(@online, &1)), do: gettext("Снять выбор"), else: gettext("Выбрать все")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
             <div class="staff-slot-grid">
               <SaladUI.Button.button :for={minute <- minutes} type="button" aria-pressed={to_string(MapSet.member?(@online, minute))}
                 phx-click="slot" phx-value-minute={minute} phx-target={@target}>{minute_label(minute)}</SaladUI.Button.button>
@@ -105,18 +104,17 @@ defmodule RitmicaWeb.StaffScheduleDialog do
 
         <p :if={is_binary(@error)} role="alert" class="work-alert work-alert-error">{@error}</p>
         <footer class="staff-dialog-footer">
-          <SaladUI.Button.button :if={@mode == :online} type="button" class="work-button work-outline" phx-click="reset" phx-target={@target}>{gettext("Сбросить изменения")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="close" phx-target={@target}>{gettext("Отмена")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="submit" class={["work-button", if(@mode == :cancel, do: "work-danger", else: "work-primary")]}
-            disabled={if @plan, do: @plan_people == [] or plan_save_disabled?(@plan, @preview), else: (@mode in [:add, :remove] && MapSet.size(@days) == 0) || (@mode == :online && @slots == [])}
-            phx-disable-with={gettext("Сохраняем…")}>
+          <RitmicaWeb.WorkplaceControls.button :if={@mode == :online} type="button" variant="outline" phx-click="reset" phx-target={@target}>{gettext("Сбросить изменения")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="close" phx-target={@target}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.save_button type="submit" variant={if @mode == :cancel, do: "danger", else: "primary"}
+            disabled={if @plan, do: @plan_people == [] or plan_save_disabled?(@plan, @preview), else: (@mode in [:add, :remove] && MapSet.size(@days) == 0) || (@mode == :online && @slots == [])}>
             {case {@plan, @mode} do
               {plan, _} when is_map(plan) -> gettext("Сохранить")
               {_, :cancel} -> gettext("Подтвердить отмену")
               {_, :edit} -> gettext("Изменить")
               _ -> gettext("Сохранить")
             end}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.save_button>
         </footer>
       </form>
     </RitmicaWeb.WorkplaceControls.dialog>
@@ -131,22 +129,22 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <h3 id="staff-plan-people-label">{gettext("Сотрудники")}</h3>
       <div class="staff-plan-chips">
         <div id="staff-plan-person-chips" class="staff-plan-chip-list">
-          <SaladUI.Button.button :for={person <- @people} id={"staff-plan-person-#{person.id}"} type="button" variant="outline"
-            class="work-button work-outline staff-plan-chip" phx-click="plan_person" phx-target={@target}
+          <RitmicaWeb.WorkplaceControls.button :for={person <- @people} id={"staff-plan-person-#{person.id}"} type="button"
+            variant="outline" class="staff-plan-chip" phx-click="plan_person" phx-target={@target}
             phx-value-id={person.id} aria-label={gettext("Убрать сотрудника %{name}", name: person.name)}>
             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />
             <span>{person.name}</span><span aria-hidden="true">×</span>
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
-        <SaladUI.Button.button id="staff-plan-add-person" type="button" variant="outline" class="work-button work-outline staff-plan-add"
+        <RitmicaWeb.WorkplaceControls.button id="staff-plan-add-person" type="button" variant="outline" class="staff-plan-add"
           aria-label={gettext("Добавить сотрудников")} aria-controls="staff-plan-available"
-          {%{popovertarget: "staff-plan-available"}}>{gettext("+ Добавить")}</SaladUI.Button.button>
+          {%{popovertarget: "staff-plan-available"}}>{gettext("+ Добавить")}</RitmicaWeb.WorkplaceControls.button>
         <div id="staff-plan-available" popover="auto" class="staff-plan-people-list" role="group" aria-label={gettext("Сотрудники локации")}>
-          <SaladUI.Button.button :for={person <- @available} id={"staff-plan-pick-#{person.id}"} type="button" variant="outline" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button :for={person <- @available} id={"staff-plan-pick-#{person.id}"} type="button" variant="outline"
             phx-click="plan_person" phx-target={@target} phx-value-id={person.id} aria-pressed={to_string(MapSet.member?(@selected, person.id))}>
             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={Map.get(person, :thumbnail_data)} />
             <span>{person.name}</span><span :if={MapSet.member?(@selected, person.id)} class="staff-plan-picked" aria-hidden="true">✓</span>
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </div>
     </div>
@@ -162,11 +160,11 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <strong>{gettext("Ручные окна на выбранные даты")}</strong>
       <ul><li :for={w <- @windows}>{Calendar.strftime(DateTime.shift_zone!(w.starts_at,@branch.time_zone),"%d.%m %H:%M")} – {Calendar.strftime(DateTime.shift_zone!(w.ends_at,@branch.time_zone),"%H:%M")} · {if w.kind == :closed, do: gettext("Закрыто"), else: gettext("Открыто")}<span :if={Map.get(w, :person_name)}> · {w.person_name}</span></li></ul>
       <% pro_schedule = Ritmica.WindowAccess.calculated?(@access) %>
-      <.link :if={@person && (pro_schedule || RitmicaWeb.JournalPaths.windows_enabled?())}
+      <RitmicaWeb.WorkplaceControls.action_link :if={@person && (pro_schedule || RitmicaWeb.JournalPaths.windows_enabled?())}
         navigate={RitmicaWeb.JournalPaths.schedule_exceptions(@access, @branch.id, @day, @person.id)}
-        class="work-button work-outline">
+        variant="outline">
         {if pro_schedule, do: gettext("Перейти в расписание"), else: gettext("Перейти в окна")}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
     </section>
     """
   end
@@ -196,15 +194,15 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         <h3 id="staff-plan-dates-label">{if @plan["pattern"] == "manual", do: gettext("Даты"), else: gettext("Начало шаблона")}</h3>
         <div :if={@plan["pattern"] == "manual"} class="staff-plan-chips">
           <div id="staff-plan-date-chips" class="staff-plan-chip-list">
-            <SaladUI.Button.button :for={date <- Enum.sort(@days, Date)} id={"staff-plan-date-#{date}"} type="button" variant="outline" class="work-button work-outline staff-plan-chip"
+            <RitmicaWeb.WorkplaceControls.button :for={date <- Enum.sort(@days, Date)} id={"staff-plan-date-#{date}"} type="button" variant="outline" class="staff-plan-chip"
               phx-click="plan_day" phx-target={@target} phx-value-date={date}
               data-date={Date.to_iso8601(date)}
               aria-label={gettext("Убрать дату %{date}", date: plan_date_label(date))}>
               <time datetime={Date.to_iso8601(date)}>{plan_date_label(date)}</time><span aria-hidden="true">×</span>
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
-          <SaladUI.Button.button id="staff-plan-add-dates" type="button" variant="outline" class="work-button work-outline staff-plan-add"
-            aria-controls="staff-plan-calendar" {%{popovertarget: "staff-plan-calendar"}}>{gettext("+ Добавить даты")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button id="staff-plan-add-dates" type="button" variant="outline" class="staff-plan-add"
+            aria-controls="staff-plan-calendar" {%{popovertarget: "staff-plan-calendar"}}>{gettext("+ Добавить даты")}</RitmicaWeb.WorkplaceControls.button>
           <div id="staff-plan-calendar" popover="auto" class="staff-plan-calendar" role="group" aria-label={gettext("Выберите даты")}>
             <div id="staff-plan-calendar-picker" phx-hook="PlanCalendar" phx-target={@target} phx-update="ignore"
               data-dates={calendar_dates(@days)} data-working={calendar_dates(@working)} data-working-only={to_string(@mode == :remove)}>
@@ -250,10 +248,9 @@ defmodule RitmicaWeb.StaffScheduleDialog do
       <fieldset :if={@mode not in [:remove, :cancel] && (@plan["pattern"] == "manual" || @preview.working?)} class="staff-plan-day-kind">
         <legend class="work-sr-only">{gettext("Тип дня")}</legend>
         <SaladUI.Card.card class={plan_card_class(@plan["pattern"] != "manual" || @plan["status"] == "working")}>
-          <SaladUI.Label.label :if={@plan["pattern"] == "manual"} class="staff-plan-day-label">
-            <RitmicaWeb.WorkplaceControls.input type="radio" name="plan[status]" value="working" checked={@plan["status"] == "working"} />
+          <RitmicaWeb.WorkplaceControls.radio :if={@plan["pattern"] == "manual"} class="staff-plan-day-label" name="plan[status]" value="working" checked={@plan["status"] == "working"}>
             {gettext("Рабочий день")}
-          </SaladUI.Label.label>
+          </RitmicaWeb.WorkplaceControls.radio>
           <div :if={if @plan["pattern"] == "manual", do: @plan["status"] == "working", else: @preview.working?} class="staff-dialog-fields">
             <.intervals title={gettext("Рабочее время")} field="shifts" rows={@shifts} target={@target} conflict={shift_conflict(@error)} />
             <.intervals title={gettext("Перерывы")} field="breaks" rows={@breaks} target={@target} conflict={nil} />
@@ -261,10 +258,9 @@ defmodule RitmicaWeb.StaffScheduleDialog do
         </SaladUI.Card.card>
 
         <SaladUI.Card.card :if={@plan["pattern"] == "manual"} class={plan_card_class(@plan["status"] == "closed")}>
-          <SaladUI.Label.label class="staff-plan-day-label">
-            <RitmicaWeb.WorkplaceControls.input type="radio" name="plan[status]" value="closed" checked={@plan["status"] == "closed"} />
+          <RitmicaWeb.WorkplaceControls.radio class="staff-plan-day-label" name="plan[status]" value="closed" checked={@plan["status"] == "closed"}>
             {gettext("Выходной")}
-          </SaladUI.Label.label>
+          </RitmicaWeb.WorkplaceControls.radio>
         </SaladUI.Card.card>
       </fieldset>
 
@@ -281,14 +277,14 @@ defmodule RitmicaWeb.StaffScheduleDialog do
           <ul class="staff-plan-chips staff-plan-template-dates">
             <li :for={{date, kind} <- @preview.dates} data-date={Date.to_iso8601(date)}
               data-selected={to_string(MapSet.member?(@preview.selected, date))}>
-              <SaladUI.Button.button type="button" class="work-button work-outline staff-plan-chip" variant="outline"
+              <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" class="staff-plan-chip"
                 aria-pressed={to_string(MapSet.member?(@preview.selected, date))}
                 phx-click="plan_day" phx-target={@target} phx-value-date={date}
                 aria-label={gettext("%{action} %{date}", date: RitmicaWeb.Values.date_label(date), action: plan_date_action(@preview.selected, date))}>
                 <time datetime={Date.to_iso8601(date)}>{plan_date_label(date)}</time>
                 <small :if={kind == :closed}>{gettext("Выходной")}</small>
                 <span aria-hidden="true">{if MapSet.member?(@preview.selected, date), do: "×", else: "+"}</span>
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.button>
             </li>
           </ul>
         </RitmicaWeb.Disclosure.section>
@@ -366,22 +362,22 @@ defmodule RitmicaWeb.StaffScheduleDialog do
     <fieldset>
       <legend>{@title}</legend>
       <div :for={{row, index} <- Enum.with_index(@rows)}>
-        <div class="workdays-hours">
-          <SaladUI.Label.label class="work-field"><span>{gettext("С")}</span><RitmicaWeb.WorkplaceControls.input type="time" name={"#{@field}[#{index}][from]"} value={row["from"]} required /></SaladUI.Label.label>
-          <SaladUI.Label.label class="work-field"><span>{gettext("До")}</span><RitmicaWeb.WorkplaceControls.input type="time" name={"#{@field}[#{index}][to]"} value={row["to"]} required
-            aria-invalid={if index == @conflict, do: "true"}
-            aria-describedby={if index == @conflict, do: "staff-shift-conflict"} /></SaladUI.Label.label>
+        <RitmicaWeb.AdminFields.interval class="workdays-hours" type="time"
+          start_label={gettext("С")} end_label={gettext("До")}
+          start_name={"#{@field}[#{index}][from]"} end_name={"#{@field}[#{index}][to]"}
+          start_value={row["from"]} end_value={row["to"]}
+          end_error_id={if index == @conflict, do: "staff-shift-conflict"}>
           <SaladUI.Button.button :if={@field == "breaks" || length(@rows) > 1} type="button" variant="outline" class="ritmica-dialog-close workdays-remove"
             aria-label={if @field == "breaks", do: gettext("Убрать перерыв"), else: gettext("Убрать интервал")}
             phx-click="remove_interval" phx-value-field={@field} phx-value-index={index} phx-target={@target}></SaladUI.Button.button>
-        </div>
+        </RitmicaWeb.AdminFields.interval>
         <p :if={index == @conflict} id="staff-shift-conflict" role="alert" class="work-alert work-alert-error">
           {gettext("Эта смена пересекается с одной из предыдущих.")}
         </p>
       </div>
-      <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="add_interval" phx-value-field={@field} phx-target={@target}>
+      <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="add_interval" phx-value-field={@field} phx-target={@target}>
         {if @field == "breaks", do: gettext("+ Добавить перерыв"), else: gettext("+ Добавить интервал")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </fieldset>
     """
   end

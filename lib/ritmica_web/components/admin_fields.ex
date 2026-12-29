@@ -103,7 +103,7 @@ defmodule RitmicaWeb.AdminFields do
     """
   end
 
-  attr(:name, :string, required: true)
+  attr(:name, :string, default: nil)
   attr(:label, :string, required: true)
   attr(:value, :any, default: nil)
   attr(:type, :string, default: "text")
@@ -111,13 +111,19 @@ defmodule RitmicaWeb.AdminFields do
   attr(:staff, :list, default: [])
   attr(:error, :string, default: nil)
   attr(:hint_id, :string, default: nil)
+  attr(:external_error_id, :string, default: nil)
   attr(:hide_label, :boolean, default: false)
   attr(:unit, :string, default: nil)
 
   attr(:rest, :global,
     include:
-      ~w(min max step maxlength autocomplete form inputmode pattern placeholder list required accept readonly)
+      ~w(min max step minlength maxlength rows autocomplete form inputmode pattern placeholder list required accept readonly)
   )
+
+  def field(%{name: nil, rest: %{readonly: true, id: id}} = assigns) when is_binary(id),
+    do: render_field(assigns)
+
+  def field(%{name: nil}), do: raise(ArgumentError, "editable fields require a name")
 
   def field(%{type: "tel"} = assigns) do
     international = Regex.match?(~r/\A\+[1-689][0-9]{7,14}\z/, assigns.value || "")
@@ -158,7 +164,10 @@ defmodule RitmicaWeb.AdminFields do
       assign(
         assigns,
         :described_by,
-        Enum.join(Enum.reject([assigns.hint_id, assigns.error_id], &is_nil/1), " ")
+        Enum.join(
+          Enum.reject([assigns.hint_id, assigns.error_id, assigns.external_error_id], &is_nil/1),
+          " "
+        )
       )
 
     ~H"""
@@ -166,11 +175,11 @@ defmodule RitmicaWeb.AdminFields do
       label={@label} hide_label={@hide_label} value={@value} options={@options} staff={@staff} required={!!@rest[:required]} error={@error} hint_id={@hint_id} />
     <SaladUI.Label.label :if={@type != "select"} class="work-field">
       <span class={@hide_label && "work-sr-only"}>{@label}</span>
-      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+      <SaladUI.Textarea.textarea :if={@type == "textarea"} name={@name} value={@value} aria-label={@error && @label} aria-invalid={(@error || @external_error_id) && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
       <.search_input :if={@type == "search"} name={@name} value={@value}
-        aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+        aria-invalid={(@error || @external_error_id) && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
       <.with_unit :if={@type not in ["textarea", "select", "search"]} unit={@unit}>
-        <RitmicaWeb.WorkplaceControls.input type={@type} name={@name} value={@value} aria-label={@error && !@unit && @label} aria-invalid={@error && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
+        <RitmicaWeb.WorkplaceControls.input type={@type} name={@name} value={@value} aria-label={@error && !@unit && @label} aria-invalid={(@error || @external_error_id) && "true"} aria-describedby={@described_by != "" && @described_by} {@rest} />
       </.with_unit>
     </SaladUI.Label.label>
     <RitmicaWeb.WorkplaceControls.field_error :if={@type != "select" && @error} id={@error_id}>{@error}</RitmicaWeb.WorkplaceControls.field_error>
@@ -213,16 +222,24 @@ defmodule RitmicaWeb.AdminFields do
   attr(:end_label, :string, required: true)
   attr(:type, :string, default: "date")
 
+  attr(:class, :string, default: "branch-contact-grid")
+  attr(:required, :boolean, default: true)
+  attr(:end_error_id, :string, default: nil)
+  slot(:inner_block)
+
   def interval(assigns) do
     ~H"""
-    <div class="branch-contact-grid">
-      <.field name={@start_name} type={@type} label={@start_label} value={@start_value} required />
-      <.field name={@end_name} type={@type} label={@end_label} value={@end_value} required />
+    <div class={@class}>
+      <.field name={@start_name} type={@type} label={@start_label} value={@start_value} required={@required} />
+      <.field name={@end_name} type={@type} label={@end_label} value={@end_value} required={@required}
+        external_error_id={@end_error_id} />
+      {render_slot(@inner_block)}
     </div>
     """
   end
 
   attr(:label, :string, required: true)
+  attr(:disabled, :boolean, default: false)
   attr(:danger, :boolean, default: false)
   slot(:inner_block)
 
@@ -230,8 +247,8 @@ defmodule RitmicaWeb.AdminFields do
     ~H"""
     <footer class="form-save-bar">
       {render_slot(@inner_block)}
-      <SaladUI.Button.button type="submit" variant={if @danger, do: "destructive", else: "default"}
-        class={["work-button", if(@danger, do: "work-danger", else: "work-primary")]} phx-disable-with={gettext("Сохраняем…")}>{@label}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.save_button type="submit" disabled={@disabled}
+        variant={if @danger, do: "danger", else: "primary"}>{@label}</RitmicaWeb.WorkplaceControls.save_button>
     </footer>
     """
   end
@@ -241,10 +258,10 @@ defmodule RitmicaWeb.AdminFields do
   def section_nav(assigns) do
     ~H"""
     <nav id={elem(hd(@sections), 0) <> "-navigation"} phx-hook="SectionNavigation" class="work-section-nav" aria-label={gettext("Разделы формы")}>
-      <SaladUI.Button.button :for={{id, label, error} <- @sections} type="button" variant="outline"
-        class="work-button work-outline" aria-controls={id} phx-click={Phoenix.LiveView.JS.focus(to: "#" <> id)}>
+      <RitmicaWeb.WorkplaceControls.button :for={{id, label, error} <- @sections} type="button"
+        variant="outline" aria-controls={id} phx-click={Phoenix.LiveView.JS.focus(to: "#" <> id)}>
         {label}<span :if={error}>{gettext(" · Проверьте поля")}</span>
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </nav>
     """
   end

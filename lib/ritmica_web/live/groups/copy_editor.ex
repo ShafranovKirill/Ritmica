@@ -30,8 +30,8 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         <AdminFields.field name="selection" type="select" id="group-copy-selection" label={gettext("Куда копировать")} value={@draft["selection"] || "range"} options={[{gettext("Диапазон и дни недели"), "range"}, {gettext("Отдельные даты"), "dates"}]} />
         <div :if={@draft["selection"] == "dates"} class="admin-stack">
           <AdminFields.field name="date" type="date" label={gettext("Добавить дату")} value={@draft["date"]} />
-          <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-click="add-date" phx-target={@myself}>{gettext("Добавить дату")}</SaladUI.Button.button>
-          <div class="admin-actions"><SaladUI.Button.button :for={date <- @dates} type="button" variant="outline" class="work-button work-outline" phx-click="remove-date" phx-target={@myself} phx-value-date={date}>{Calendar.strftime(date, "%d.%m.%Y")} · {gettext("Убрать")}</SaladUI.Button.button></div>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="add-date" phx-target={@myself}>{gettext("Добавить дату")}</RitmicaWeb.WorkplaceControls.button>
+          <div class="admin-actions"><RitmicaWeb.WorkplaceControls.button :for={date <- @dates} type="button" variant="outline" phx-click="remove-date" phx-target={@myself} phx-value-date={date}>{Calendar.strftime(date, "%d.%m.%Y")} · {gettext("Убрать")}</RitmicaWeb.WorkplaceControls.button></div>
         </div>
         <div :if={@draft["selection"] != "dates"} class="admin-stack">
         <AdminFields.interval start_name="first" end_name="last" start_label={gettext("С даты")} end_label={gettext("По дату")} start_value={@draft["first"]} end_value={@draft["last"]} />
@@ -53,7 +53,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
               error={if @plan, do: conflict_text(entry.conflict)} />
           </div>
         </RitmicaWeb.Disclosure.section>
-        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Проверить даты")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Проверить даты")}</RitmicaWeb.WorkplaceControls.button>
       </form>
       <p :if={@error} role="alert">{@error}</p>
       <div :if={@plan} class="admin-stack" aria-live="polite">
@@ -61,7 +61,7 @@ defmodule RitmicaWeb.GroupsLive.CopyEditor do
         <p>{gettext("Занятий к созданию: %{count}. Конфликтов: %{conflicts}.", count: @plan.creations, conflicts: length(@plan.conflicts))}</p>
         <p>{gettext("Затронутых клиентских записей: %{count}", count: length(@plan.affected_bookings))}</p>
         <ul :if={@plan.conflicts != []}><li :for={conflict <- @plan.conflicts}>{RitmicaWeb.GroupsLive.Workspace.local(conflict.item.session_start, @data.branch)} · {conflict_text(conflict.conflict)}</li></ul>
-        <SaladUI.Button.button :if={@plan.conflicts == []} class="work-button work-primary" phx-target={@myself} phx-click="confirm">{gettext("Создать копии")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :if={@plan.conflicts == []} variant="primary" phx-target={@myself} phx-click="confirm">{gettext("Создать копии")}</RitmicaWeb.WorkplaceControls.button>
       </div>
     </AdminFields.create_dialog>
     </div>

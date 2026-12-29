@@ -481,34 +481,33 @@ defmodule RitmicaWeb.LocationBookingLive do
                 class="work-inline-link work-back-link">{gettext("Вернуться к началу работы")}</.link>
             </:action>
             <:action :if={@live_action == :staff && @page && @org.role == :owner && @page.reason != :block_disabled}>
-              <.link id="configure-booking" class="work-button work-primary" navigate={PublicationNavigation.settings_path(@org.id, @branch.id, Map.take(@params, ["via"]))}>
+              <RitmicaWeb.WorkplaceControls.action_link id="configure-booking" variant="primary" navigate={PublicationNavigation.settings_path(@org.id, @branch.id, Map.take(@params, ["via"]))}>
                 {gettext("Настроить онлайн-запись")}
-              </.link>
+              </RitmicaWeb.WorkplaceControls.action_link>
             </:action>
             <:action :if={@page && @page.status == :editor}>
               <span :if={@values != @page.values} class="work-hint booking-unsaved" role="status">
                 {gettext("Есть несохранённые изменения")}
               </span>
-              <SaladUI.Button.button
+              <RitmicaWeb.WorkplaceControls.button
                 id="location-preview-trigger"
                 phx-hook="HeaderTabs"
                 type="button"
                 variant="outline"
-                class="work-button work-outline"
                 aria-haspopup="dialog"
                 phx-click="open-preview"
                 disabled={!@preview}
               >
                 {gettext("Предпросмотр")}
-              </SaladUI.Button.button>
-              <SaladUI.Button.button
+              </RitmicaWeb.WorkplaceControls.button>
+              <RitmicaWeb.WorkplaceControls.button
                 type="submit"
                 form="publication-settings"
-                class="work-button work-primary"
+                variant="primary"
                 disabled={!@page.new && @values == @page.values}
               >
                 {gettext("Сохранить")}
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.button>
             </:action>
             <:navigation :if={section_nav}>
               <BranchSettingsNavigation.tabs section={section_nav} />
@@ -605,8 +604,8 @@ defmodule RitmicaWeb.LocationBookingLive do
           <RitmicaWeb.WorkplaceControls.input id="publication-link" aria-label={gettext("Ссылка локации")} readonly value={@page.url} />
         </div>
         <div class="admin-actions">
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-copy-field="publication-link">{gettext("Скопировать")}</SaladUI.Button.button>
-          <a class="work-button work-outline" href={@page.url} target="_blank" rel="noopener">{gettext("Открыть")}</a>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-copy-field="publication-link">{gettext("Скопировать")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.action_link variant="outline" href={@page.url} target="_blank" rel="noopener">{gettext("Открыть")}</RitmicaWeb.WorkplaceControls.action_link>
         </div>
         <span data-copy-feedback role="status"></span>
       </div>
@@ -712,22 +711,20 @@ defmodule RitmicaWeb.LocationBookingLive do
         />
       </div>
       <div class="admin-actions">
-        <SaladUI.Button.button
-          type="button"
-          variant="outline" class="work-button work-outline"
+        <RitmicaWeb.WorkplaceControls.button
+          type="button" variant="outline"
           phx-click="page-colors"
           value={if @gradient, do: "remove", else: "add"}
         >
           {if @gradient, do: gettext("Убрать второй цвет"), else: gettext("Добавить второй цвет")}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button
-          type="button"
-          variant="outline" class="work-button work-outline"
+        </RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button
+          type="button" variant="outline"
           phx-click="page-colors"
           value="reset"
         >
           {gettext("Сбросить цвета")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </div>
     </SaladUI.Card.card>
     """
@@ -746,17 +743,16 @@ defmodule RitmicaWeb.LocationBookingLive do
       <header class="studio-create-dialog-header">
         <h2 id="location-preview-title">{gettext("Предпросмотр")}</h2>
         <div class="admin-actions">
-          <SaladUI.Button.button
+          <RitmicaWeb.WorkplaceControls.button
             :for={{device, title} <- [{"phone", gettext("Телефон")}, {"desktop", gettext("ПК")}]}
             type="button"
-            variant={if device == @device, do: "default", else: "outline"}
-            class={["work-button", if(device == @device, do: "work-primary", else: "work-outline")]}
+            variant={if device == @device, do: "primary", else: "outline"}
             phx-click="device"
             value={device}
             aria-pressed={to_string(device == @device)}
           >
             {title}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <SaladUI.Button.button type="button" class="ritmica-dialog-close" aria-label={gettext("Закрыть")}
           data-group-close phx-click="close-preview">
@@ -787,25 +783,23 @@ defmodule RitmicaWeb.LocationBookingLive do
     >
       <h2 id="leave-title">{gettext("Сохранить изменения перед переходом?")}</h2>
       <div class="work-confirm-actions">
-        <SaladUI.Button.button type="button" class="work-button work-primary" data-save>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>
           {gettext("Сохранить и перейти")}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button
+        </RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button
           type="button"
           variant="outline"
-          class="work-button work-outline"
           data-discard
         >
           {gettext("Перейти без сохранения")}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button
+        </RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button
           type="button"
           variant="outline"
-          class="work-button work-outline"
           data-stay
         >
           {gettext("Продолжить редактирование")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </div>
     </RitmicaWeb.WorkplaceControls.dialog>
     """

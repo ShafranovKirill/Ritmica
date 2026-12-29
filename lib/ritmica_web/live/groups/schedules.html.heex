@@ -11,25 +11,25 @@
       <RitmicaWeb.AdminFields.field type="search" id="group-search-input" name="search" label={search_label}
         placeholder={search_label} maxlength="100" value={@filters[:search] || @filters[:customer]} />
     </form>
-    <SaladUI.Button.button id="group-filter-trigger" type="button" variant="outline" class="work-button work-outline"
+    <RitmicaWeb.WorkplaceControls.button id="group-filter-trigger" type="button" variant="outline"
       aria-label={gettext("Фильтры")} title={gettext("Фильтры")} aria-controls="group-schedule-filters" {%{popovertarget: "group-schedule-filters"}}>
       <RitmicaWeb.JournalComponents.journal_icon name="settings-2" />
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     <RitmicaWeb.JournalComponents.date_navigation day={@data.day} today={@data.today} view="day"
       path={fn day -> GroupNavigation.schedule_path(@data, %{"day" => day}) end} />
-    <.link :if={GroupNavigation.can_create_schedule?(@data.org, @data.kind)}
+    <RitmicaWeb.WorkplaceControls.action_link :if={GroupNavigation.can_create_schedule?(@data.org, @data.kind)}
       patch={GroupNavigation.schedule_path(@data, %{"day" => @data.day, "schedule" => "1"})}
-      class="work-button work-primary schedule-create" id="group-create"
+      variant="primary" class="schedule-create" id="group-create"
       aria-label={if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}>
       <span class="schedule-create-icon" aria-hidden="true">
         <RitmicaWeb.JournalComponents.journal_icon name="plus" />
       </span>
       <span>{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</span>
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
     <div :if={map_size(active_filters) > 0} class="group-filter-summary">
       <span class="work-hint">{filter_summary(@data, active_filters)}</span>
-      <SaladUI.Button.button type="button" variant="outline"
-        class="work-button work-outline" phx-click={JS.push("schedule-filter") |> JS.focus(to: "#group-filter-trigger")}>{gettext("Сбросить")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.button type="button"
+        variant="outline" phx-click={JS.push("schedule-filter") |> JS.focus(to: "#group-filter-trigger")}>{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.button>
     </div>
     <section id="group-schedule-filters" popover="auto" role="dialog" aria-label={gettext("Фильтры расписаний")}
       class="work-card group-filter-panel">
@@ -40,11 +40,11 @@
         <RitmicaWeb.FilterBar.select :if={length(@data.spaces) > 1} id="group-filter-space" name="space_id" label={gettext("Пространство")}
           options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} value={@filters[:space_id]} />
         <div class="admin-actions">
-          <SaladUI.Button.button :if={map_size(active_filters) > 0} type="button" variant="outline" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button :if={map_size(active_filters) > 0} type="button" variant="outline"
             phx-click={JS.push("schedule-filter") |> JS.focus(to: "#group-filter-trigger")} {%{popovertarget: "group-schedule-filters", popovertargetaction: "hide"}}>
             {gettext("Сбросить")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Применить")}</SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Применить")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       </form>
     </section>

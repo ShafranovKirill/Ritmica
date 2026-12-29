@@ -102,6 +102,27 @@ try {
           assert.equal(color, theme === "dark" ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)",
             [label, reducedMotion, id].join(" "));
       }
+      const form = page.locator("#action-fixture");
+      assert.deepEqual(await form.evaluate(f => Object.fromEntries(new FormData(f))),
+        {"entry[time]":"09:30",mode:"one"});
+      assert.ok(await form.getByLabel("Адрес").evaluate(e => e.readOnly && !e.name));
+      assert.ok(await form.getByLabel("Начало").evaluate(e =>
+        e.required && e.labels.length === 1 && e.getAttribute("aria-invalid") === "true" &&
+        e.getAttribute("aria-describedby") === "time-hint action-time-error" &&
+        document.querySelectorAll("#action-time-error").length === 1));
+      await form.evaluate(f => {
+        f.dataset.submits = "0";
+        f.onsubmit = e => { e.preventDefault(); f.dataset.submits++; };
+      });
+      await form.locator("#cancel-action").press("Enter");
+      await page.keyboard.press("Tab");
+      assert.ok(await form.getByRole("button",{name:"Добавить"}).evaluate(e =>
+        e.matches(":focus-visible") && parseFloat(getComputedStyle(e).outlineWidth) >= 2));
+      assert.equal(await form.getAttribute("data-submits"), "0");
+      const save = form.locator(".work-danger");
+      assert.ok(await save.getAttribute("phx-disable-with"));
+      await save.press("Enter");
+      assert.equal(await form.getAttribute("data-submits"), "1");
       const units = page.locator("#unit-fixture .work-unit");
       assert.deepEqual(await units.allTextContents(), ["₽", "мин", "шт."]);
       assert.deepEqual(await page.locator("#unit-fixture").evaluate(form => Object.fromEntries(new FormData(form))),

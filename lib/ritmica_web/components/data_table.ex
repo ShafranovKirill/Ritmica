@@ -26,13 +26,13 @@ defmodule RitmicaWeb.DataTable do
 
   def action(assigns) do
     ~H"""
-    <.link patch={@patch} navigate={@navigate} title={@label} class="work-button work-outline table-action" {@rest}>
+    <RitmicaWeb.WorkplaceControls.action_link patch={@patch} navigate={@navigate} title={@label} variant="outline" class="table-action" {@rest}>
       <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"
         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <use href={"#ritmica-icon-" <> @icon} />
       </svg>
       <span class="work-sr-only">{@label}</span>
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
     """
   end
 end

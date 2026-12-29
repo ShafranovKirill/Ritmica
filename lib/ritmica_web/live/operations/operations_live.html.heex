@@ -16,9 +16,9 @@
           <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
         </:compact_actions>
         <:action :if={@data.section == :clients && !@data[:client] && !@data[:exchange_kind] && manager?(@data.org)}>
-          <.link id="add-client-trigger" aria-haspopup="dialog" patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} class="work-button work-primary">
+          <RitmicaWeb.WorkplaceControls.action_link id="add-client-trigger" aria-haspopup="dialog" patch={path(@data.org.id, :clients, @data.branch.id, Map.put(@client_filters, "new", "1"))} variant="primary">
             {gettext("Добавить клиента")}
-          </.link>
+          </RitmicaWeb.WorkplaceControls.action_link>
         </:action>
         <:action :if={@data[:journal_return]}>
           <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в расписание")} />
@@ -34,8 +34,8 @@
   <main class="work-main admin-main admin-stack">
     <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
     <div :if={!@data} class="admin-actions">
-      <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
-      <SaladUI.Button.button variant="outline" type="button" phx-click="retry" class="work-button work-outline">{gettext("Повторить")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.action_link navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
+      <RitmicaWeb.WorkplaceControls.button type="button" phx-click="retry" variant="outline">{gettext("Повторить")}</RitmicaWeb.WorkplaceControls.button>
     </div>
     <div :if={@data} class="admin-stack">
       <% %{org: org, branch: branch, section: section} = @data %>
@@ -63,22 +63,22 @@
             <RitmicaWeb.FilterBar.customer_sort id="branch-customer-order" value={@client_filters["sort"]} />
           </RitmicaWeb.FilterBar.form>
           <div class="admin-actions">
-            <.link
+            <RitmicaWeb.WorkplaceControls.action_link
               :for={{target, label} <- RitmicaWeb.GrowthNavigation.crm_sections(org)}
               :if={target in [:segments, :funnel]}
               id={"clients-#{target}"}
               navigate={RitmicaWeb.GrowthNavigation.path(org.id, target, branch.id, crm_origin(@client_filters))}
-              class="work-button work-outline"
+              variant="outline"
             >
               {label}
-            </.link>
-            <.link
+            </RitmicaWeb.WorkplaceControls.action_link>
+            <RitmicaWeb.WorkplaceControls.action_link
               :if={@data.exchange?}
               patch={path(org.id, :clients, branch.id, %{"exchange" => "1"})}
-              class="work-button work-outline"
+              variant="outline"
             >
               {gettext("Обмен с Excel")}
-            </.link>
+            </RitmicaWeb.WorkplaceControls.action_link>
           </div>
         </div>
         <RitmicaWeb.AdminFields.create_dialog :if={!@data[:client] && @params["new"] == "1" && manager?(org)}

@@ -2,16 +2,16 @@
   <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
 
   <div :if={@kind == :visit && !@mode} class="work-visit-actions">
-    <SaladUI.Button.button variant="outline"
+    <RitmicaWeb.WorkplaceControls.button
       :for={mode <- actions(@context)}
       type="button"
-      class="work-button work-outline"
+      variant="outline"
       phx-click="action"
       phx-target={@myself}
       phx-value-mode={mode}
     >
       {action_label(mode)}
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     <p
       :if={
         @context.visit.can_edit_comment &&
@@ -34,19 +34,8 @@
     >
       <input type="hidden" name="key" value={@key} />
       <div :if={@mode in ["move", "repeat"]} class="journal-fields">
-        <SaladUI.Label.label class="work-field">
-          <span>{if @mode == "repeat", do: gettext("Дата первого повторения"), else: gettext("Дата")}</span>
-          <RitmicaWeb.WorkplaceControls.input type="date" name="entry[day]" value={@form["day"]} required />
-        </SaladUI.Label.label>
-        <SaladUI.Label.label class="work-field">
-          <span>{gettext("Начало")}</span>
-          <RitmicaWeb.WorkplaceControls.input
-            type="time"
-            name="entry[time]"
-            value={@form["time"]}
-            required
-          />
-        </SaladUI.Label.label>
+        <RitmicaWeb.AdminFields.field label={if @mode == "repeat", do: gettext("Дата первого повторения"), else: gettext("Дата")} type="date" name="entry[day]" value={@form["day"]} required />
+        <RitmicaWeb.AdminFields.field label={gettext("Начало")} type="time" name="entry[time]" value={@form["time"]} required />
         <RitmicaWeb.SelectField.select :if={@mode != "repeat"} id="journal-editor-entry-performer" name="entry[performer]" staff={people(@context)} label={gettext("Исполнитель")} required>
             <:option value="" label={gettext("Выберите исполнителя")} />
             <:option :for={person <- people(@context)}
@@ -106,26 +95,22 @@
 
       <fieldset :if={@mode == "attendance"} class="work-stack journal-fieldset">
         <legend>{gettext("Статус посещения")}</legend>
-        <SaladUI.Label.label :for={
+        <RitmicaWeb.WorkplaceControls.radio :for={
           {value, label} <- [
             {"waiting", gettext("Ожидание")},
             {"acknowledged", gettext("Подтвердил")},
             {"arrived", gettext("Пришёл")}
           ]
-        }>
-          <RitmicaWeb.WorkplaceControls.input
-            type="radio"
-            name="entry[attendance]"
-            value={value}
-            checked={@form["attendance"] == value}
-            disabled={
-              value == "arrived" && @context.day &&
-                DateTime.to_date(@context.visit.starts_at) !=
-                  DateTime.to_date(DateTime.now!(@context.branch.time_zone))
-            }
-          />
+        } name="entry[attendance]"
+          value={value}
+          checked={@form["attendance"] == value}
+          disabled={
+            value == "arrived" && @context.day &&
+              DateTime.to_date(@context.visit.starts_at) !=
+                DateTime.to_date(DateTime.now!(@context.branch.time_zone))
+          }>
           {label}
-        </SaladUI.Label.label>
+        </RitmicaWeb.WorkplaceControls.radio>
       </fieldset>
       <p :if={@mode == "complete"}>{gettext("Подтвердите, что клиент пришёл и услуга оказана.")}</p>
       <input :if={@mode == "complete"} type="hidden" name="entry[confirm]" value="complete" />
@@ -148,10 +133,7 @@
       <p :if={@mode == "no-show"} class="work-hint">
         {gettext("Слот освободится. Для предоплаты и абонемента применяются условия записи.")}
       </p>
-      <SaladUI.Label.label :if={@mode in ["cancel", "no-show", "correct"]} class="work-field">
-        <span>{gettext("Основание")}</span>
-        <RitmicaWeb.WorkplaceControls.textarea name="entry[reason]" rows="2" maxlength="255" required value={@form["reason"]} />
-      </SaladUI.Label.label>
+      <RitmicaWeb.AdminFields.field :if={@mode in ["cancel", "no-show", "correct"]} label={gettext("Основание")} type="textarea" name="entry[reason]" rows="2" maxlength="255" required value={@form["reason"]} />
       <p :if={@mode == "correct"} class="work-hint">
         {gettext("Новый результат:")} {if correction_target(@context.visit) == :no_show,
           do: gettext("Не пришёл"),
@@ -182,36 +164,34 @@
       <p :if={@choice_error} role="alert" class="work-alert">{@choice_error}</p>
       <p :if={@error} role="alert" class="work-alert">{@error}</p>
       <div class="work-visit-actions">
-        <SaladUI.Button.button variant="outline"
+        <RitmicaWeb.WorkplaceControls.button
           :if={@mode in ["repeat", "correct"]}
           type="button"
-          class="work-button work-outline"
+          variant="outline"
           phx-click="preview"
           phx-target={@myself}
           phx-disable-with={gettext("Проверяем…")}
         >
           {if @mode == "repeat", do: gettext("Проверить даты"), else: gettext("Предварительный расчёт")}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button
-          class="work-button work-primary"
+        </RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.save_button
           type="submit"
-          phx-disable-with={gettext("Сохраняем…")}
           disabled={
             (@mode == "correct" && !@preview) ||
               (@mode == "repeat" && (!@preview || @preview.selection != repeat_selection(@form) || Enum.any?(@preview.rows, &(!&1.free? || &1.space_error))))
           }
         >
           {submit_label(@mode)}
-        </SaladUI.Button.button>
-        <SaladUI.Button.button variant="outline"
+        </RitmicaWeb.WorkplaceControls.save_button>
+        <RitmicaWeb.WorkplaceControls.button
           :if={@kind == :visit}
           type="button"
-          class="work-button work-outline"
+          variant="outline"
           data-editor-exit phx-click="dismiss"
           phx-target={@myself}
         >
           {gettext("Назад к действиям")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </div>
     </form>
 

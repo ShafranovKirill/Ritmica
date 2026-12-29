@@ -2,9 +2,9 @@
   <:header>
     <AdminFields.page_header :if={@data} title={@data.title}>
       <:action :if={@data.section == :payroll_rules}>
-        <.link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} class="work-button work-primary">
+        <RitmicaWeb.WorkplaceControls.action_link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} variant="primary">
           {gettext("Добавить правило")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </:action>
     </AdminFields.page_header>
   </:header>
@@ -80,7 +80,7 @@
                   <.field name="ends_on" label={gettext("Действует по")} type="date" value={@draft["ends_on"]} error={@errors["ends_on"]} />
                 </div>
                 <.field name="description" label={gettext("Описание")} type="textarea" value={@draft["description"]} error={@errors["description"]} maxlength="1000" />
-                <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить правило")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.save_button>{gettext("Сохранить правило")}</RitmicaWeb.WorkplaceControls.save_button>
               </form>
               <div :if={revision} class="admin-stack">
                 <p>{performer_name(@data.content, revision.performer_id)} {RitmicaWeb.Values.date_range(revision.starts_on, revision.ends_on)}</p>

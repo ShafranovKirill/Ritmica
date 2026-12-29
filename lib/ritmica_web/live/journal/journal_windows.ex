@@ -98,32 +98,31 @@ defmodule RitmicaWeb.JournalWindows do
           <RitmicaWeb.AdminFields.field type="date" name="date" value={@day} label={gettext("Дата")} required />
           <RitmicaWeb.AdminFields.field type="time" name="start" value={opens} label={gettext("Начало")} required />
           <RitmicaWeb.AdminFields.field type="time" name="end" value={closes} label={gettext("Конец")} required />
-          <SaladUI.Button.button variant="outline" class="work-button work-outline">
+          <RitmicaWeb.WorkplaceControls.button variant="outline">
             {gettext("Добавить или снять интервал")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </form>
       </RitmicaWeb.Disclosure.section>
       <div class="window-chips">
-        <SaladUI.Button.button
+        <RitmicaWeb.WorkplaceControls.button
           :for={{item, index} <- Enum.with_index(@window_selection)}
           variant="outline"
-          class="work-button work-outline"
           phx-click="window-drop"
           aria-label={gettext("Снять выбор, %{time}", time: window_selection_label(item))}
           phx-value-index={index}
         >
           {window_selection_label(item)} · {Enum.find_value(@performers, fn p -> p.id == item.person && p.name end)}
           <span aria-hidden="true">×</span>
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </div>
-      <SaladUI.Button.button
+      <RitmicaWeb.WorkplaceControls.button
         disabled={@window_selection == []}
-        class="work-button work-primary"
+        variant="primary"
         id="window-batch-trigger"
         phx-click="window-batch"
       >
         {gettext("Добавить")} ({length(@window_selection)})
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </SaladUI.Card.card>
     """
   end
@@ -199,9 +198,9 @@ defmodule RitmicaWeb.JournalWindows do
               value={"#{@day}T10:00"}
               required
             />
-            <SaladUI.Button.button class="work-button work-outline" variant="outline">
+            <RitmicaWeb.WorkplaceControls.button variant="outline">
               {gettext("Проверить время")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
             <p :if={@window_reason} role="status">{@window_reason}</p>
           </form>
         </details>
@@ -226,7 +225,7 @@ defmodule RitmicaWeb.JournalWindows do
                   end
                 end),
               else: gettext("Все услуги")}
-            <SaladUI.Button.button
+            <RitmicaWeb.WorkplaceControls.button
               :for={
                 {scope, label} <- [
                   {"one", if(@window_selecting, do: gettext("Выбрать"), else: gettext("Это окно"))},
@@ -234,24 +233,22 @@ defmodule RitmicaWeb.JournalWindows do
                 ]
               }
               :if={Ritmica.WindowAccess.can_edit?(@organization)}
-              class="work-button work-outline"
               variant="outline"
               phx-click="window-existing"
               phx-value-id={w.id}
               phx-value-scope={scope}
             >
               {label}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button
               :if={Ritmica.WindowAccess.can_edit?(@organization)}
-              class="work-button work-outline"
               variant="outline"
               phx-click="window-remove"
               phx-value-id={w.id}
               data-confirm={gettext("Снять это правило?")}
             >
               {gettext("Снять правило")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </li>
         </ul>
       </div>
@@ -278,17 +275,17 @@ defmodule RitmicaWeb.JournalWindows do
       }
       class="window-create"
     >
-      <SaladUI.Button.button
+      <RitmicaWeb.WorkplaceControls.button
         id="window-open"
         type="button"
-        class="work-button work-primary"
+        variant="primary"
         aria-controls="window-create-menu"
         {%{popovertarget: "window-create-menu"}}
       >
         {if Ritmica.WindowAccess.calculated?(@organization),
           do: gettext("Действия с планом"),
           else: gettext("Добавить окно")} <.journal_icon name="chevron-down" />
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <SaladUI.Menu.menu
         id="window-create-menu"
         class="journal-action-menu"

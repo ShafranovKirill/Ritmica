@@ -151,7 +151,7 @@ defmodule RitmicaWeb.VisitFinance do
         <% item = @data %>
         <% currency = item.booking.currency %>
         <div class="finance-heading"><h3>{gettext("Оплата")}</h3>
-          <SaladUI.Button.button variant="outline" :if={item.entries != []} type="button" class="work-button work-outline" phx-click="refresh" phx-target={@myself}>{gettext("Обновить")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={item.entries != []} type="button" variant="outline" phx-click="refresh" phx-target={@myself}>{gettext("Обновить")}</RitmicaWeb.WorkplaceControls.button>
         </div>
         <dl class="finance-summary">
           <div><dt>{gettext("Стоимость")}</dt><dd>{booking_price(item.booking.price_minor, currency)}</dd></div>
@@ -181,9 +181,9 @@ defmodule RitmicaWeb.VisitFinance do
             <p :if={entry.decision && entry.decision.status == :review} class="work-hint">
               {gettext("Ожидает решения. Предложено вернуть")} {booking_price(entry.decision.suggested_minor, currency)}
             </p>
-            <.link :if={item.refunds && entry.refundable_minor > 0}
+            <RitmicaWeb.WorkplaceControls.action_link :if={item.refunds && entry.refundable_minor > 0}
               navigate={FinanceNavigation.path(@org, :payments, item.booking.branch_id, %{"detail" => entry.payment.id, "op" => @key})}
-              data-visit-exit class="work-button work-outline">{gettext("Оформить возврат")}</.link>
+              data-visit-exit variant="outline">{gettext("Оформить возврат")}</RitmicaWeb.WorkplaceControls.action_link>
           </div>
         </RitmicaWeb.TableCollection.collection>
         <div :if={open_to_charge?(item)} class="finance-actions">
@@ -191,7 +191,7 @@ defmodule RitmicaWeb.VisitFinance do
             <:title>{gettext("Оплата на месте")}</:title>
             <form data-admin-editor data-editor-key={@key} id="visit-finance-cash" class="finance-form" phx-submit="cash" phx-target={@myself}>
               <p class="work-hint">{gettext("Принять")} {booking_price(item.balance, currency)}</p>
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Подтвердить приём")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.save_button>{gettext("Подтвердить приём")}</RitmicaWeb.WorkplaceControls.save_button>
             </form>
           </RitmicaWeb.Disclosure.section>
           <RitmicaWeb.Disclosure.section :if={item.stores != []} trigger_class="work-button work-outline">
@@ -201,7 +201,7 @@ defmodule RitmicaWeb.VisitFinance do
               <p :for={store <- item.stores} class="work-hint">
                 {gettext("Магазин компании")}: {store.provider} №{store.account_ref}
               </p>
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Создаём…")}>{gettext("Создать ссылку")}</RitmicaWeb.WorkplaceControls.button>
             </form>
           </RitmicaWeb.Disclosure.section>
         </div>
@@ -211,7 +211,7 @@ defmodule RitmicaWeb.VisitFinance do
             <form data-admin-editor data-editor-key={@key} id="visit-finance-pass" class="finance-form" phx-submit="apply-pass" phx-target={@myself}>
               <.field name="values[pass]" label={gettext("Абонемент, остаток после резерва")} type="select" value={@draft["pass"]}
                 options={Enum.map(item.passes, &{gettext("№%{value1}, %{value2} из %{value3}", value1: &1.id, value2: &1.available - 1, value3: &1.total), &1.id})} required />
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Резервируем…")}>{gettext("Подтвердить резерв")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Резервируем…")}>{gettext("Подтвердить резерв")}</RitmicaWeb.WorkplaceControls.button>
             </form>
           </RitmicaWeb.Disclosure.section>
           <RitmicaWeb.Disclosure.section :if={item.cards != []} trigger_class="work-button work-outline">
@@ -220,7 +220,7 @@ defmodule RitmicaWeb.VisitFinance do
               <.field name="values[card]" label={gettext("Сертификат, доступный остаток")} type="select" value={@draft["card"]}
                 options={Enum.map(item.cards, &{"№#{&1.id}, #{booking_price(&1.available_minor, currency)}", &1.id})} required />
               <.field name="values[credit]" label={gettext("Сумма зачёта")} unit={RitmicaWeb.Values.currency_unit(currency)} inputmode="decimal" value={@draft["credit"]} required />
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Применяем…")}>{gettext("Подтвердить зачёт")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Применяем…")}>{gettext("Подтвердить зачёт")}</RitmicaWeb.WorkplaceControls.button>
             </form>
           </RitmicaWeb.Disclosure.section>
         </div>

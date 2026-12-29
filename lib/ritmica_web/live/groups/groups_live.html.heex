@@ -34,14 +34,13 @@
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
-          <SaladUI.Button.button
-            variant="outline"
+          <RitmicaWeb.WorkplaceControls.action_link navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
+          <RitmicaWeb.WorkplaceControls.button
             phx-click="retry"
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Повторить")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
 
         <RitmicaWeb.AdminFields.create_dialog
@@ -91,8 +90,8 @@
               <input type="hidden" name="revision" value={@data.schedule_source.revision} />
               <p>{gettext("Будущие занятия и перерывы этой серии будут удалены. Время снова станет доступно по графику работы.")}</p>
               <div class="admin-actions">
-                <.link patch={schedule_path(@data, %{"day" => @data.day})} class="work-button work-outline">{gettext("Отмена")}</.link>
-                <SaladUI.Button.button class="work-button work-danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить расписание")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.action_link patch={schedule_path(@data, %{"day" => @data.day})} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link>
+                <RitmicaWeb.WorkplaceControls.button variant="danger" phx-disable-with={gettext("Удаляем…")}>{gettext("Удалить расписание")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </form>
           </div>
@@ -170,7 +169,7 @@
                 <p>{@data.branch.name}</p>
               </:summary>
               <:actions>
-                <.link navigate={RitmicaWeb.TableLinks.link(@data.org, @data.branch.id, :performer, person.id)} class="work-button work-outline">{gettext("Открыть профиль")}</.link>
+                <RitmicaWeb.WorkplaceControls.action_link navigate={RitmicaWeb.TableLinks.link(@data.org, @data.branch.id, :performer, person.id)} variant="outline">{gettext("Открыть профиль")}</RitmicaWeb.WorkplaceControls.action_link>
               </:actions>
               <section :if={@staff_card.week} class="work-card admin-card admin-stack">
                 <h3>{gettext("График работы")}</h3>
@@ -249,9 +248,9 @@
               </:summary>
               <:actions :if={actions != []}>
                 <nav class="schedule-drawer-actions" aria-label={gettext("Действия с расписанием")}>
-                  <.link :for={{key, label} <- actions} id={"group-series-tab-#{key}"}
+                  <RitmicaWeb.WorkplaceControls.action_link :for={{key, label} <- actions} id={"group-series-tab-#{key}"}
                     patch={series_section_path(@data, series.id, @params, key)}
-                    class={["work-button", if(key == "settings", do: "work-primary", else: "work-outline")]} aria-current={if section == key, do: "page"}>{label}</.link>
+                    variant={if key == "settings", do: "primary", else: "outline"} aria-current={if section == key, do: "page"}>{label}</RitmicaWeb.WorkplaceControls.action_link>
                 </nav>
               </:actions>
               <:tab :for={{key, label} <- tabs} key={key} count={if key == "dates" && @data.kind == :group, do: length(details.dates)}
@@ -272,8 +271,8 @@
                       :if={!RitmicaWeb.JournalPaths.windows_enabled?() || pro_schedule?(@data.org)}
                       module={RitmicaWeb.GroupsLive.DateEditor} id={"group-date-editor-#{series.id}-#{@revision}"}
                       revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />
-                    <.link :if={RitmicaWeb.JournalPaths.windows_enabled?() && !pro_schedule?(@data.org)}
-                      navigate={windows_path(editor)} class="work-button work-outline">{gettext("Добавить даты в окнах")}</.link>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={RitmicaWeb.JournalPaths.windows_enabled?() && !pro_schedule?(@data.org)}
+                      navigate={windows_path(editor)} variant="outline">{gettext("Добавить даты в окнах")}</RitmicaWeb.WorkplaceControls.action_link>
                   <% "replace" -> %>
                     <.live_component module={TrainerReplacement} id={"group-replacement-#{series.id}-#{@revision}"}
                       revision={@revision} data={editor} params={@params} actor={@actor} work_token={@work_token} />

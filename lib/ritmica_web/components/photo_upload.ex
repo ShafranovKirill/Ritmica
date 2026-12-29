@@ -45,19 +45,19 @@ defmodule RitmicaWeb.PhotoUpload do
         <div class="work-field staff-photo-field">
           <span>{gettext("Фото сотрудника")}</span>
           <div class="staff-photo-actions">
-            <SaladUI.Button.button id={@id <> "-select"} type="button" variant="outline" class="work-button work-outline" data-photo-select>
+            <RitmicaWeb.WorkplaceControls.button id={@id <> "-select"} type="button" variant="outline" data-photo-select>
               {gettext("Выбрать фото")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
             <input type="file" accept={Enum.join(@spec.formats, ",")} data-photo-file hidden />
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-photo-recrop disabled={!@status.active} hidden={!@status.active}>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-photo-recrop disabled={!@status.active} hidden={!@status.active}>
               {gettext("Изменить кадр")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-photo-discard hidden>
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-photo-discard hidden>
               {gettext("Отменить фото")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-photo-retry hidden>
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-photo-retry hidden>
               {gettext("Повторить обработку")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
           <small>{gettext("PNG, JPG или WebP до %{limit} МБ", limit: div(@spec.max_bytes, 1_000_000))}</small>
           <p data-photo-status role="status" hidden></p>
@@ -99,9 +99,9 @@ defmodule RitmicaWeb.PhotoUpload do
           </small>
         </div>
         <div class="staff-photo-actions staff-photo-footer">
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-crop-close>{gettext("Отмена")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={@fit} type="button" variant="outline" class="work-button work-outline" data-crop-fit>{gettext("Вписать целиком")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-primary" data-crop-apply>{gettext("Применить")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-crop-close>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@fit} type="button" variant="outline" data-crop-fit>{gettext("Вписать целиком")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-crop-apply>{gettext("Применить")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       </RitmicaWeb.WorkplaceControls.dialog>
     """

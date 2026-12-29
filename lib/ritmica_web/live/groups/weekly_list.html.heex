@@ -1,7 +1,7 @@
 <div class="admin-stack">
   <div class="work-toolbar">
     <nav class="work-button-group" aria-label={gettext("Неделя")}>
-      <.link
+      <RitmicaWeb.WorkplaceControls.action_link
         :for={
           {title, label, day} <- [
             {gettext("Предыдущая неделя"), "←", Date.add(@data.day, -7)},
@@ -11,45 +11,44 @@
         }
         patch={GroupNavigation.schedule_path(@data, %{"day" => day})}
         aria-label={title}
-        class="work-button work-outline"
+        variant="outline"
       >
         {label}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
     </nav>
     <RitmicaWeb.Disclosure.section :if={Ritmica.WindowAccess.can_place_groups?(@data.org)} id="group-copy-days">
       <:title>{gettext("Скопировать расписание дня")}</:title>
       <nav class="admin-actions" aria-label={gettext("Исходный день")}>
-        <.link :for={day <- Date.range(@data.day, Date.add(@data.day, 6))} class="work-button work-outline"
+        <RitmicaWeb.WorkplaceControls.action_link :for={day <- Date.range(@data.day, Date.add(@data.day, 6))} variant="outline"
           id={"copy-day-#{day}"} patch={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day, "copy_day" => day})}>
           {Calendar.strftime(day, "%d.%m")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </nav>
     </RitmicaWeb.Disclosure.section>
     <RitmicaWeb.FilterBar.form :if={length(@data.spaces) > 1} id="weekly-space-filter" phx-submit="schedule-filter">
       <.field id="weekly-group-space" name="space_id" label={gettext("Пространство")} type="select"
         value={@data.filtered_space_id}
         options={[{gettext("Все пространства"), ""} | Enum.map(@data.spaces, &{&1.name, &1.id})]} />
-      <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Найти")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Найти")}</RitmicaWeb.WorkplaceControls.button>
     </RitmicaWeb.FilterBar.form>
     <RitmicaWeb.FilterBar.form id="groups-period" phx-submit="period">
       <RitmicaWeb.FilterBar.branch :if={length(@data.branches) > 1} branches={@data.branches} value={@data.branch.id} include_all={false} />
       <.field name="day" label={gettext("Неделя")} type="date" value={@data.day} required />
-      <SaladUI.Button.button
+      <RitmicaWeb.WorkplaceControls.button
         variant="outline"
-        class="work-button work-outline"
         phx-disable-with={gettext("Загрузка…")}
       >
         {gettext("Показать")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </RitmicaWeb.FilterBar.form>
-    <.link
+    <RitmicaWeb.WorkplaceControls.action_link
       navigate={if RitmicaWeb.JournalPaths.windows_enabled?(), do: GroupNavigation.windows_path(@data)}
       patch={unless RitmicaWeb.JournalPaths.windows_enabled?(), do: GroupNavigation.schedule_path(@data, %{"day" => @data.day, "create" => "1"})}
-      class="work-button work-primary"
+      variant="primary"
       id="group-create"
     >
       {gettext("Создать занятие")}
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
   </div>
   <p class="work-hint">
     {Elixir.Calendar.strftime(@data.day, "%d.%m.%Y")} – {Elixir.Calendar.strftime(

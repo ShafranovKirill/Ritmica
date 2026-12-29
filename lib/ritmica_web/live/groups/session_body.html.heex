@@ -28,16 +28,16 @@
         <dt>{if @data.kind == :personal, do: gettext("Персональное расписание"), else: gettext("Групповое занятие")}</dt>
         <dd>{details.series.name}</dd>
       </dl>
-      <.link :if={@data.kind == :group && manager?(@data.org)} class="work-button work-outline"
+      <RitmicaWeb.WorkplaceControls.action_link :if={@data.kind == :group && manager?(@data.org)} variant="outline"
         patch={GroupNavigation.series_path(@data, details.series.id)}>
         {gettext("Занятия серии")}
-      </.link>
+      </RitmicaWeb.WorkplaceControls.action_link>
       <form :if={manager?(@data.org) && !session.cancelled_at} id="session-public-booking-mode"
         class="admin-actions" phx-submit="public-booking-mode" phx-target={@myself}>
         <.field name="mode" label={gettext("Публичная запись")} type="select"
           value={to_string(session.public_booking_mode)}
           options={[{gettext("Онлайн"), "online"}, {gettext("По телефону"), "phone"}, {gettext("Скрыть занятие"), "hidden"}]} />
-        <SaladUI.Button.button type="submit" class="work-button work-outline">{gettext("Сохранить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="submit" variant="outline">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
       </form>
       <RitmicaWeb.Disclosure.section id="group-session-edit-schedule"
         :if={@data.kind == :group && (GroupNavigation.pro_schedule?(@data.org) || (RitmicaWeb.JournalPaths.windows_enabled?() && @params["mode"] == "windows")) &&
@@ -52,7 +52,7 @@
           <RitmicaWeb.SpaceField.field id={@id <> "-legacy-space"} name="space_id" value={@schedule_draft["space_id"] || session.space_id} spaces={@data.spaces} service_id={session.service_id} />
           <.field name="capacity" type="number" label={gettext("Вместимость")} unit={gettext("мест")} value={@schedule_draft["capacity"] || session.capacity} min={max(1,session.capacity-details.remaining)} required/>
           <p :if={@schedule_error} class="admin-error" role="alert">{@schedule_error}</p>
-          <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.save_button type="submit">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.save_button>
         </form>
       </RitmicaWeb.Disclosure.section>
     </aside>
@@ -74,7 +74,7 @@
         phx-submit="replace-trainer" phx-target={@myself}>
         <.field id={@id <> "-trainer"} name="trainer" type="select" label={gettext("Новый исполнитель")}
           options={[{gettext("Выберите исполнителя"), ""} | @trainer_options]} required />
-        <SaladUI.Button.button variant="outline" class="work-button work-outline">{gettext("Заменить исполнителя")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Заменить исполнителя")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </section>
     <section :if={@editing?} class="schedule-session-service schedule-editor-panel work-stack" aria-label={gettext("Услуга")}>
@@ -89,7 +89,7 @@
         <.field name="mode" label={gettext("Доступность записи")} type="select"
           value={to_string(session.public_booking_mode)}
           options={[{gettext("Онлайн"), "online"}, {gettext("По телефону"), "phone"}, {gettext("Скрыть занятие"), "hidden"}]} />
-        <SaladUI.Button.button type="submit" class="work-button work-outline">{gettext("Сохранить доступность")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="submit" variant="outline">{gettext("Сохранить доступность")}</RitmicaWeb.WorkplaceControls.button>
       </form>
 
     </section>
@@ -127,12 +127,12 @@
           </p>
         </div>
         <% client_action = if @booking_open?, do: gettext("Скрыть поиск"), else: gettext("Добавить клиента") %>
-        <SaladUI.Button.button :if={can_add_client?(@data) && !@new_client} id="schedule-add-client" type="button" title={client_action}
-          class="work-button work-primary" phx-click="toggle-participant-booking" phx-target={@myself}
+        <RitmicaWeb.WorkplaceControls.button :if={can_add_client?(@data) && !@new_client} id="schedule-add-client" type="button" title={client_action}
+          variant="primary" phx-click="toggle-participant-booking" phx-target={@myself}
           aria-expanded={to_string(@booking_open?)} aria-controls={if @booking_open?, do: "group-booking"}>
           <RitmicaWeb.JournalComponents.journal_icon name={if @booking_open?, do: "x", else: "plus"} />
           <span>{client_action}</span>
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </div>
       <p :if={session.cancelled_at} class="work-alert">{gettext("Занятие отменено.")}</p>
       <p :if={details.closing?} class="work-alert">{gettext("Идёт отмена занятия.")}</p>
@@ -165,12 +165,12 @@
             <RitmicaWeb.CustomerPicker.create_fields id="group-new-client" name="client" values={@new_client}
               errors={@new_client_errors} />
             <div class="schedule-session-action-buttons">
-              <SaladUI.Button.button type="button" variant="outline" phx-click="participant-new-back"
+              <RitmicaWeb.WorkplaceControls.button type="button" phx-click="participant-new-back"
                 phx-target={@myself} data-confirm={if @new_client != @new_client_initial, do: gettext("Вернуться к поиску без сохранения клиента?")}
-                class="work-button work-outline">{gettext("К поиску")}</SaladUI.Button.button>
-              <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Записываем…")}>
+                variant="outline">{gettext("К поиску")}</RitmicaWeb.WorkplaceControls.button>
+              <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Записываем…")}>
                 {gettext("Создать и записать")}
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.button>
             </div>
           </form>
           <form
@@ -185,16 +185,16 @@
               <strong>{@selected.name}</strong>
               <small :if={Map.get(@selected, :phone)} class="work-hint">{@selected.phone}</small>
             </div>
-            <SaladUI.Button.button type="button" variant="outline" phx-click="participant-edit-selection"
-              phx-target={@myself} class="work-button work-outline">
+            <RitmicaWeb.WorkplaceControls.button type="button" phx-click="participant-edit-selection"
+              phx-target={@myself} variant="outline">
               {gettext("Изменить")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button
-              class="work-button work-primary"
+            </RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button
+              variant="primary"
               phx-disable-with={gettext("Записываем…")}
             >
               {gettext("Записать")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </form>
       </div>
 
@@ -221,9 +221,9 @@
                 <span :if={payment} class="schedule-person-payment">{payment}</span>
               </div>
               <% menu_id = "participant-actions-#{row.booking.id}" %>
-              <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline schedule-person-more"
+              <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" class="schedule-person-more"
                 id={"participant-menu-#{row.booking.id}"} aria-label={gettext("Действия для %{name}", name: row.name)} aria-controls={menu_id}
-                {%{popovertarget: menu_id}}><span aria-hidden="true">⋯</span></SaladUI.Button.button>
+                {%{popovertarget: menu_id}}><span aria-hidden="true">⋯</span></RitmicaWeb.WorkplaceControls.button>
               <SaladUI.Menu.menu id={menu_id} popover="auto" class="journal-action-menu" role="group"
                 aria-label={gettext("Действия для %{name}", name: row.name)}>
                 <.link id={"schedule-participant-visit-#{row.booking.id}"}
@@ -268,8 +268,7 @@
                     options={for state <- [:waiting, :acknowledged, :arrived],
                       state != :arrived || @data.today == Calendar.local_date(session.starts_at, @data.branch),
                       do: {label(state), state}} />
-                  <SaladUI.Button.button variant="outline" class="work-button work-outline"
-                    phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.save_button variant="outline">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.save_button>
                 </form>
               </div>
             </div>
@@ -279,8 +278,7 @@
     </SaladUI.Card.card>
 
     <footer :if={@editing?} class="schedule-session-footer">
-      <SaladUI.Button.button id={@id <> "-schedule-apply"} type="submit" form={@id <> "-schedule-form"}
-        class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.save_button id={@id <> "-schedule-apply"} type="submit" form={@id <> "-schedule-form"}>{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.save_button>
     </footer>
 
     <%= if !@drawer_base do %>

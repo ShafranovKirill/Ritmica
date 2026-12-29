@@ -108,8 +108,8 @@ defmodule RitmicaWeb.JournalMove do
         </dl>
       <% end %>
       <footer>
-        <SaladUI.Button.button id="journal-move-cancel" autofocus class="work-button work-outline" type="button" phx-target={@myself} phx-click="cancel-move">{if @move[:error], do: gettext("Закрыть"), else: gettext("Отмена")}</SaladUI.Button.button>
-        <SaladUI.Button.button :if={!@move[:error]} class="work-button work-primary" type="button" phx-target={@myself} phx-click="confirm-move" phx-value-key={@move.key} phx-disable-with={gettext("Переносим…")}>{gettext("Перенести")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button id="journal-move-cancel" autofocus variant="outline" type="button" phx-target={@myself} phx-click="cancel-move">{if @move[:error], do: gettext("Закрыть"), else: gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button :if={!@move[:error]} variant="primary" type="button" phx-target={@myself} phx-click="confirm-move" phx-value-key={@move.key} phx-disable-with={gettext("Переносим…")}>{gettext("Перенести")}</RitmicaWeb.WorkplaceControls.button>
       </footer>
     </RitmicaWeb.WorkplaceControls.dialog></div>
     """

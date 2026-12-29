@@ -134,10 +134,10 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   def back(assigns) do
     ~H"""
-    <.link navigate={@section.overview_path} class="work-button work-outline settings-back"
+    <RitmicaWeb.WorkplaceControls.action_link navigate={@section.overview_path} variant="outline" class="settings-back"
       aria-label={gettext("Все настройки")} title={gettext("Все настройки")}>
       <RitmicaWeb.SidebarControls.icon name="arrow-left" />
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
     """
   end
 
@@ -146,9 +146,9 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   def settings_link(assigns) do
     ~H"""
-    <.link navigate={@to} class="work-button work-outline" aria-label={@label}>
+    <RitmicaWeb.WorkplaceControls.action_link navigate={@to} variant="outline" aria-label={@label}>
       {gettext("Настройки")}
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
     """
   end
 

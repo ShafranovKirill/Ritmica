@@ -63,7 +63,7 @@ defmodule RitmicaWeb.JournalSales do
           </div>
           <p :if={@kind == "goods"} class="work-empty">{gettext("Склад и каталог товаров в Ritmica пока недоступны.")}</p>
           <p :if={@stage == :start && @kind in ["certificate", "pass"]}>{gettext("Выдача клиенту по условиям компании. Использование только в этой локации.")}</p>
-          <SaladUI.Button.button :if={@stage == :start && @kind != "goods"} class="work-button work-primary" phx-target={@myself} phx-click="prepare">{gettext("Создать")} {if @kind == "pass", do: gettext("абонемент"), else: gettext("сертификат")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@stage == :start && @kind != "goods"} variant="primary" phx-target={@myself} phx-click="prepare">{gettext("Создать")} {if @kind == "pass", do: gettext("абонемент"), else: gettext("сертификат")}</RitmicaWeb.WorkplaceControls.button>
           <p :if={@stage == :form && @types == []} class="work-empty">{gettext("В компании пока нет подходящих видов для выдачи.")}</p>
           <form :if={@stage == :form && @types != []} class="work-stack" phx-target={@myself} phx-change="search" phx-submit="issue">
             <RitmicaWeb.AdminFields.field type="search" name="query" label={gettext("Поиск клиента")}
@@ -72,7 +72,7 @@ defmodule RitmicaWeb.JournalSales do
             <RitmicaWeb.SelectField.select id="journal-sales-type" name="type" label={gettext("Вид")} required><:option value="" label={gettext("Выберите вид")} /><:option :for={type <- @types} value={type.id} selected={type.id == @selected_type} label={"#{type.name}, #{type_summary(type)}"} /></RitmicaWeb.SelectField.select>
             <p class="work-subtitle">{gettext("Ручная выдача без приёма оплаты.")}</p>
             <p :if={@error} role="alert" class="work-alert">{@error}</p>
-            <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Оформляем…")}>{gettext("Выдать клиенту")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button variant="primary" phx-disable-with={gettext("Оформляем…")}>{gettext("Выдать клиенту")}</RitmicaWeb.WorkplaceControls.button>
           </form>
           <RitmicaWeb.WorkplaceControls.toast :if={@stage == :done} kind="success">{@result}</RitmicaWeb.WorkplaceControls.toast>
         </div>

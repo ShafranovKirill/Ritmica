@@ -44,7 +44,7 @@
       </:detail>
     </RitmicaWeb.History.events>
     <div class="admin-actions">
-      <.link :if={entry.subject_type && (entry.subject || entry.subject_key)} patch={object_path(@data,entry,@params)} class="work-button work-outline">{gettext("История объекта")}</.link>
+      <RitmicaWeb.WorkplaceControls.action_link :if={entry.subject_type && (entry.subject || entry.subject_key)} patch={object_path(@data,entry,@params)} variant="outline">{gettext("История объекта")}</RitmicaWeb.WorkplaceControls.action_link>
         <.link
           :if={entry.booking}
           navigate={"/panel/companies/#{org.id}/visits/#{entry.booking}"}
@@ -52,13 +52,13 @@
         >
           {gettext("К записи")}
         </.link>
-        <.link
+        <RitmicaWeb.WorkplaceControls.action_link
           :if={entry.customer}
           patch={OperationsNavigation.path(org.id, :clients, entry.branch, %{"client" => entry.customer, "standalone" => "1"})}
-          class="work-button work-outline"
+          variant="outline"
         >
           {gettext("Открыть клиента")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
     </div>
   <% end %>
 </SaladUI.Card.card>

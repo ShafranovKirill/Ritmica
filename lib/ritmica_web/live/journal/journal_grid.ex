@@ -66,7 +66,7 @@ defmodule RitmicaWeb.JournalGrid do
           <ul></ul>
         </div>
         <div class="booking-preview-statuses" role="group" aria-label={gettext("Изменить статус визита")} hidden>
-          <SaladUI.Button.button
+          <RitmicaWeb.WorkplaceControls.button
             :for={
               {status, name} <- [
                 {"waiting", gettext("Ожидание")},
@@ -77,18 +77,15 @@ defmodule RitmicaWeb.JournalGrid do
             }
             type="button"
             variant="outline"
-            class="work-button work-outline"
             data-status={status}
             hidden
           >
             {name}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <form class="booking-preview-reason" hidden>
-          <SaladUI.Label.label class="work-field">
-            {gettext("Причина неявки")}<RitmicaWeb.WorkplaceControls.input name="reason" required maxlength="255" />
-          </SaladUI.Label.label>
-          <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+          <RitmicaWeb.AdminFields.field label={gettext("Причина неявки")} name="reason" required maxlength="255" />
+          <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
         </form>
         <p class="booking-preview-message" role="status"></p>
       </section>
@@ -270,37 +267,34 @@ defmodule RitmicaWeb.JournalGrid do
               do: {time, time}
         }
       />
-      <SaladUI.Button.button
+      <RitmicaWeb.WorkplaceControls.button
         type="button"
         variant="outline"
-        class="work-button work-outline"
         data-slot-action="break"
       >
         {gettext("Перерыв")}
-      </SaladUI.Button.button>
-      <SaladUI.Button.button type="button" class="work-button work-primary" data-slot-action="booking">
+      </RitmicaWeb.WorkplaceControls.button>
+      <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-slot-action="booking">
         {gettext("Запись")}
-      </SaladUI.Button.button>
-      <SaladUI.Button.button
+      </RitmicaWeb.WorkplaceControls.button>
+      <RitmicaWeb.WorkplaceControls.button
         :if={!@personal_scope && GroupNavigation.can_schedule?(@organization)}
         id="journal-slot-new-group"
         type="button"
         variant="outline"
-        class="work-button work-outline"
         data-slot-action="group-schedule"
       >
         {gettext("Групповое занятие")}
-      </SaladUI.Button.button>
-      <SaladUI.Button.button
+      </RitmicaWeb.WorkplaceControls.button>
+      <RitmicaWeb.WorkplaceControls.button
         :if={GroupNavigation.can_create_schedule?(@organization, :personal)}
         id="journal-slot-new-personal"
         type="button"
         variant="outline"
-        class="work-button work-outline"
         data-slot-action="personal-schedule"
       >
         {gettext("Персональное занятие")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <SaladUI.Button.button
         type="button"
         variant="outline"

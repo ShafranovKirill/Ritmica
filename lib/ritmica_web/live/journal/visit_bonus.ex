@@ -55,7 +55,7 @@ defmodule RitmicaWeb.VisitBonus do
         <form :if={!@entry} id={"#{@id}-form"} phx-submit="award" phx-target={@myself} class="finance-filters">
           <.field name="points" label={gettext("Баллы")} type="number" min="1" max="1000000" required />
           <.field name="reason" label={gettext("Причина")} required maxlength="200" />
-          <SaladUI.Button.button class="work-button work-outline" phx-disable-with={gettext("Начисляем…")}>{gettext("Начислить бонусы")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button variant="outline" phx-disable-with={gettext("Начисляем…")}>{gettext("Начислить бонусы")}</RitmicaWeb.WorkplaceControls.button>
         </form>
       </SaladUI.Card.card>
     </section>

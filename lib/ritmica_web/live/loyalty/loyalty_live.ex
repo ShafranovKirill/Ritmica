@@ -21,7 +21,7 @@ defmodule RitmicaWeb.LoyaltyLive do
         <p>{@description}</p>
       </div>
       <div class="loyalty-actions">
-        <.link class="work-button loyalty-primary" navigate={@primary_path}>{@primary_label}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link variant="outline" class="loyalty-primary" navigate={@primary_path}>{@primary_label}</RitmicaWeb.WorkplaceControls.action_link>
         <.link :if={@secondary_path} class="loyalty-secondary" navigate={@secondary_path}>{@secondary_label}</.link>
       </div>
     </article>

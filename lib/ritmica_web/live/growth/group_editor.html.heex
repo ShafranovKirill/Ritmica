@@ -1,7 +1,7 @@
 <form :if={@data.section == :categories} id="growth-category" phx-submit="category" class="admin-stack">
   <.field name="name" label={gettext("Название")} value={@draft["name"] || (@data[:category] && @data.category.name)} required maxlength="100" error={@error} />
   <.field type="textarea" name="description" label={gettext("Описание")} value={@draft["description"] || (@data[:category] && @data.category.description)} maxlength="1000" />
-  <SaladUI.Button.button class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
+  <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
 </form>
 <form :if={@data.section == :segments} id="growth-segment" phx-submit="segment"
   phx-change="segment-draft" class="admin-stack segment-form" data-admin-editor
@@ -97,8 +97,8 @@
           <li :for={condition <- conditions}>{condition}</li>
         </ul>
         <p :if={@error} class="work-alert" role="alert">{@error}</p>
-        <SaladUI.Button.button id="preview-segment" type="button" variant="outline" class="work-button work-outline"
-          phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button id="preview-segment" type="button" variant="outline"
+          phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</RitmicaWeb.WorkplaceControls.button>
         <.segment_preview preview={@preview} stale={@preview && criteria(fields) != {:ok, @preview.criteria}} />
         <p class="work-hint">{gettext("Проверка показывает текущий состав. Она не сохраняет сегмент и не отправляет сообщения.")}</p>
         <input :if={fields["marketing_consent"]} type="hidden" name="marketing_consent" value="true" />

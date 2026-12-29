@@ -35,9 +35,9 @@
     close_path={StudioNavigation.dialog_path(@data, @params)}>
     <p>{gettext("Удаление категории нельзя отменить.")}</p>
     <div class="admin-actions">
-      <.link patch={StudioNavigation.dialog_path(@data, @params)} class="work-button work-outline">{gettext("Отмена")}</.link>
-      <SaladUI.Button.button type="button" class="work-button work-danger" variant="destructive"
-        phx-click="delete-category" phx-value-revision={Ritmica.Revision.of(deleting)}>{gettext("Удалить")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.action_link patch={StudioNavigation.dialog_path(@data, @params)} variant="outline">{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.action_link>
+      <RitmicaWeb.WorkplaceControls.button type="button" variant="danger"
+        phx-click="delete-category" phx-value-revision={Ritmica.Revision.of(deleting)}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
     </div>
   </RitmicaWeb.AdminFields.create_dialog>
   <% category = editable_item(@data.categories, @params["edit_category"], @data) %>

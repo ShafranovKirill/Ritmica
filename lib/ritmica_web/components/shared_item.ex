@@ -77,7 +77,7 @@ defmodule RitmicaWeb.SharedItem do
 
     ~H"""
     <span :if={!@item.branch_visible} class="work-hint">{gettext("Отключено здесь")}</span>
-    <SaladUI.Button.button variant="outline" class="work-button work-outline table-action" type="button" title={@label}
+    <RitmicaWeb.WorkplaceControls.button variant="outline" class="table-action" type="button" title={@label}
       id={"visibility-#{@kind}-#{@item.id}"} phx-click={@event} phx-value-id={@item.id}
       phx-value-visible={to_string(!@item.branch_visible)}>
       <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none"
@@ -87,7 +87,7 @@ defmodule RitmicaWeb.SharedItem do
         <path :if={@item.branch_visible} d="M3 3L21 21" />
       </svg>
       <span class="work-sr-only">{@label}</span>
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     """
   end
 end

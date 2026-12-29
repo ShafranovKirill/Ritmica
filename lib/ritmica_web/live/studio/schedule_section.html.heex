@@ -72,10 +72,10 @@
       </RitmicaWeb.Disclosure.section>
       <RitmicaWeb.Disclosure.section :if={@data.can_cancel && !@preview} id="shift-cancellation-actions" class="admin-detail">
         <:title>{gettext("Отмена смены")}</:title>
-        <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
           phx-click="preview-shift" phx-target={@myself} phx-disable-with={gettext("Проверяем…")}>
           {gettext("Посмотреть, какие записи будут отменены")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </RitmicaWeb.Disclosure.section>
     </SaladUI.Card.card>
     <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -105,13 +105,12 @@
             )
           }
         />
-        <SaladUI.Button.button
+        <RitmicaWeb.WorkplaceControls.button
           variant="outline"
-          class="work-button work-outline"
           phx-disable-with={gettext("Загружаем…")}
         >
           {gettext("Проверить время")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </form>
       <p :if={@availability == []}>{gettext("Свободных окон нет.")}</p>
       <ul :if={@availability && @availability != []} class="admin-slots">
@@ -152,23 +151,21 @@
       {gettext("После подтверждения день закроется для записи, затронутые визиты и занятия будут отменены.")}
     </p>
     <div class="admin-actions">
-      <SaladUI.Button.button
-        variant="outline"
+      <RitmicaWeb.WorkplaceControls.button
         phx-click="dismiss-preview"
         phx-target={@myself}
-        class="work-button work-outline"
+        variant="outline"
       >
         {gettext("Вернуться")}
-      </SaladUI.Button.button>
-      <SaladUI.Button.button
-        variant="outline"
+      </RitmicaWeb.WorkplaceControls.button>
+      <RitmicaWeb.WorkplaceControls.button
         phx-click="request-shift-code"
         phx-target={@myself}
-        class="work-button work-outline"
+        variant="outline"
         phx-disable-with={gettext("Отправляем…")}
       >
         {if @challenge, do: gettext("Запросить новый код"), else: gettext("Отправить код подтверждения")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </div>
     <form
       :if={@challenge}
@@ -183,13 +180,12 @@
           <span>{gettext("Код из письма")}</span>
           <RitmicaWeb.WorkplaceControls.otp name="code" />
         </SaladUI.Label.label>
-      <SaladUI.Button.button
-        variant="destructive"
-        class="work-button work-danger"
+      <RitmicaWeb.WorkplaceControls.button
+        variant="danger"
         phx-disable-with={gettext("Подтверждаем…")}
       >
         {gettext("Закрыть смену и отменить записи")}
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
     </form>
   </SaladUI.Card.card>
 
@@ -214,8 +210,8 @@
       {gettext("Запись №")}{payment["booking_id"]} {payment_label(payment["payment"])}
       <span :if={payment["refund"]}>{refund_text(payment)}</span>
     </p>
-    <SaladUI.Button.button variant="outline" class="work-button work-outline" phx-click="retry">
+    <RitmicaWeb.WorkplaceControls.button variant="outline" phx-click="retry">
       {gettext("Обновить ход операции")}
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
   </SaladUI.Card.card>
 </section>

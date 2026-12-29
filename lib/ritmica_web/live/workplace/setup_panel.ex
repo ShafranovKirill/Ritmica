@@ -45,10 +45,10 @@ defmodule RitmicaWeb.SetupPanel do
             options={Enum.map(@branches, &{&1.name, &1.id})} value={@branch && @branch.id} />
         </.form>
         <span :if={@branch && length(@branches) == 1 && @organization.mode == :pro} class="setup-location-name">{@branch.name}</span>
-        <.link :if={@branch && @organization.mode == :pro} id="setup-new-location"
-          navigate={SetupNavigation.target(@organization, @branch, :location, %{})} class="work-button work-outline">
+        <RitmicaWeb.WorkplaceControls.action_link :if={@branch && @organization.mode == :pro} id="setup-new-location"
+          navigate={SetupNavigation.target(@organization, @branch, :location, %{})} variant="outline">
           {gettext("Добавить локацию")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </div>
       <div class="setup-columns">
         <div class="setup-sequence">
@@ -56,7 +56,7 @@ defmodule RitmicaWeb.SetupPanel do
             <h2>{if @next_key == :journal, do: gettext("Можно работать"), else: gettext("Следующий шаг")}</h2>
             <p :if={@next_key == :assignment} class="work-hint">{gettext("Свяжите услугу и исполнителя в выбранной локации.")}</p>
             <p :if={@next_key == :time} class="work-hint">{gettext("Проверьте длительность услуги, рабочие интервалы и занятость.")}</p>
-            <.link id="setup-next" navigate={@next.path} class="work-button work-primary">{@next.label}</.link>
+            <RitmicaWeb.WorkplaceControls.action_link id="setup-next" navigate={@next.path} variant="primary">{@next.label}</RitmicaWeb.WorkplaceControls.action_link>
           </SaladUI.Card.card>
           {render_slot(@profile)}
           <SaladUI.Card.card class="work-card setup-steps" aria-labelledby="setup-steps-title">

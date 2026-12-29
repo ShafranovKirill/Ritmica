@@ -50,8 +50,8 @@ defmodule RitmicaWeb.ScheduleHistory do
           </dl>
         </:detail>
         <:continuation>
-          <SaladUI.Button.button :if={@next} variant="outline" class="work-button work-outline"
-        type="button" phx-click="more" phx-target={@myself}>{gettext("Показать ещё")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@next} variant="outline"
+        type="button" phx-click="more" phx-target={@myself}>{gettext("Показать ещё")}</RitmicaWeb.WorkplaceControls.button>
         </:continuation>
       </RitmicaWeb.History.events>
     </section>

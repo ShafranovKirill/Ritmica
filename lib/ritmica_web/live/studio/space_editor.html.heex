@@ -3,7 +3,7 @@
   <input :if={!@branch} type="hidden" name="creation_key" value={@creation_key} />
   <header class="space-header">
     <h3>{gettext("Пространства")}</h3>
-    <SaladUI.Button.button id="add-space" type="button" class="work-button work-outline" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</SaladUI.Button.button>
+    <RitmicaWeb.WorkplaceControls.button id="add-space" type="button" variant="outline" phx-click="add" phx-target={@myself}>{gettext("Добавить пространство")}</RitmicaWeb.WorkplaceControls.button>
   </header>
   <p :if={@cabinet && @branch} class="work-hint">
     {gettext("Выберите пространство, чтобы изменить его параметры. Кнопка «Сохранить» применит изменения только к этой локации.")}
@@ -29,12 +29,12 @@
           </span>
         </SaladUI.Button.button>
         <div :if={row["archived"] == "false"}>
-          <SaladUI.Button.button id={"space-menu-#{key}"} type="button" variant="outline" class="work-button work-outline team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button id={"space-menu-#{key}"} type="button" variant="outline" class="team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</RitmicaWeb.WorkplaceControls.button>
           <SaladUI.Menu.menu id={"actions-#{key}"} class="team-action-popover space-actions" popover="auto" phx-hook="TeamActionMenu">
-            <SaladUI.Button.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" class="work-button work-outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</RitmicaWeb.WorkplaceControls.button>
           </SaladUI.Menu.menu>
         </div>
-        <SaladUI.Button.button :if={row["archived"] == "true"} type="button" variant="outline" class="work-button work-outline space-restore" phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :if={row["archived"] == "true"} type="button" variant="outline" class="space-restore" phx-click="restore" phx-target={@myself} phx-value-key={key}>{gettext("Восстановить")}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <div class="admin-stack space-fields" hidden={@open != key} id={"fields-#{key}"}>
         <RitmicaWeb.WorkplaceControls.field_error :if={errors["archived"]}>{errors["archived"]}</RitmicaWeb.WorkplaceControls.field_error>
@@ -68,10 +68,10 @@
               <.field id={"closure-end-#{key}-#{i}"} type="datetime-local" name={prefix <> "[closures][#{i}][ends_at]"} value={c["ends_at"]} label={gettext("Окончание")} required/>
             </div>
             <.field id={"closure-reason-#{key}-#{i}"} name={prefix <> "[closures][#{i}][reason]"} value={c["reason"]} label={gettext("Причина")}/>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="remove" phx-value-key={key} phx-value-index={i} phx-target={@myself}>{gettext("Снять закрытие")}</RitmicaWeb.WorkplaceControls.button>
           </div>
-          <SaladUI.Button.button :if={@cabinet} type="button" variant="outline" class="work-button work-outline space-close-action"
-            phx-click="close" phx-value-key={key} phx-value-origin="editor" phx-target={@myself}>{gettext("Добавить временное закрытие")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@cabinet} type="button" variant="outline" class="space-close-action"
+            phx-click="close" phx-value-key={key} phx-value-origin="editor" phx-target={@myself}>{gettext("Добавить временное закрытие")}</RitmicaWeb.WorkplaceControls.button>
         </div>
         <RitmicaWeb.Disclosure.section id={"media-#{key}"} open={!!(errors["description"] || errors["photos"])}>
           <:title>{gettext("Описание и фото")}</:title>
@@ -79,13 +79,13 @@
           <RitmicaWeb.PhotoGallery.gallery id={gallery_id(@media_versions, key)} name={prefix <> "[photos]"} photos={row["photos"] || []} copy_from={row["copy_from"]} error={errors["photos"]}/>
         </RitmicaWeb.Disclosure.section>
         <div class="space-field-actions">
-          <SaladUI.Button.button :if={@cabinet} type="button" variant="outline" class="work-button work-outline" phx-click="cancel-edit" phx-value-key={key} phx-target={@myself}>
+          <RitmicaWeb.WorkplaceControls.button :if={@cabinet} type="button" variant="outline" phx-click="cancel-edit" phx-value-key={key} phx-target={@myself}>
             {gettext("Отменить правки пространства")}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="toggle" phx-value-key={key} phx-target={@myself}>{gettext("Свернуть")}</SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="toggle" phx-value-key={key} phx-target={@myself}>{gettext("Свернуть")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       </div>
     </article>
   </div>
-  <SaladUI.Button.button :if={Enum.any?(@rows,&(&1["archived"] == "true"))} type="button" variant="outline" class="work-button work-outline" phx-click="archive-list" phx-target={@myself}>{if @archive, do: gettext("Скрыть архив"), else: gettext("Показать архив")}</SaladUI.Button.button>
+  <RitmicaWeb.WorkplaceControls.button :if={Enum.any?(@rows,&(&1["archived"] == "true"))} type="button" variant="outline" phx-click="archive-list" phx-target={@myself}>{if @archive, do: gettext("Скрыть архив"), else: gettext("Показать архив")}</RitmicaWeb.WorkplaceControls.button>
 </section>

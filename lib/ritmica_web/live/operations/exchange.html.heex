@@ -26,9 +26,9 @@
             {upload_message(error)}
           </p>
         </div>
-        <SaladUI.Button.button class="work-button work-primary" disabled={@uploads.workbook.entries == []}>
+        <RitmicaWeb.WorkplaceControls.button variant="primary" disabled={@uploads.workbook.entries == []}>
           {gettext("Начать импорт")}
-        </SaladUI.Button.button>
+        </RitmicaWeb.WorkplaceControls.button>
       </form>
       <.import_result :if={@operation} operation={@operation} result={@result} target={@myself} />
     </SaladUI.Card.card>
@@ -36,15 +36,15 @@
       <h2>{gettext("Экспорт")}</h2>
       <p>{gettext("Локация «")}{@branch.name}». {export_description(@kind)}.</p>
       <div class="admin-actions">
-        <SaladUI.Button.button phx-click="export" phx-target={@myself} class="work-button work-primary">{gettext("Подготовить файл")}</SaladUI.Button.button>
-        <a
+        <RitmicaWeb.WorkplaceControls.button phx-click="export" phx-target={@myself} variant="primary">{gettext("Подготовить файл")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.action_link
           :if={@export}
           download
           href={"/panel/companies/#{@org_id}/exports/#{@export}"}
-          class="work-button work-outline"
+          variant="outline"
         >
           {gettext("Скачать .xlsx")}
-        </a>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </div>
     </SaladUI.Card.card>
   </section>

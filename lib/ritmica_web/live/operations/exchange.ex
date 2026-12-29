@@ -115,7 +115,7 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
           </RitmicaWeb.DataTable.table>
         </.live_component>
       </div>
-      <SaladUI.Button.button variant="outline" phx-click="retry" phx-target={@target} class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.button phx-click="retry" phx-target={@target} variant="outline">{gettext("Обновить состояние")}</RitmicaWeb.WorkplaceControls.button>
     </div>
     """
   end

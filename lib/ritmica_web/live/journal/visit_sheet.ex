@@ -78,11 +78,11 @@ defmodule RitmicaWeb.VisitSheet do
 
   defp comment_save(assigns) do
     ~H"""
-    <SaladUI.Button.button form={"visit-comment-#{@visit.id}"} class="work-button work-primary"
+    <RitmicaWeb.WorkplaceControls.button form={"visit-comment-#{@visit.id}"} variant="primary"
       type="submit" data-save-comment>
       <span class="work-save-label">{gettext("Сохранить комментарий")}</span>
       <span class="work-save-progress">{gettext("Сохранение…")}</span>
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     """
   end
 

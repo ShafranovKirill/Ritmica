@@ -107,29 +107,28 @@
         <div :if={@draft["mode"] == "dates"} class="admin-stack">
           <div :for={{date, index} <- Enum.with_index(@draft["dates"], 1)} class="admin-actions">
             <.field name="dates[]" label={gettext("Дата %{index}", index: index)} type="date" value={date} required />
-            <SaladUI.Button.button
+            <RitmicaWeb.WorkplaceControls.button
               :if={length(@draft["dates"]) > 1}
               type="button"
               phx-click="date-row"
               phx-target={@myself}
               phx-value-index={index}
-              class="work-button work-outline"
+              variant="outline"
               aria-label={gettext("Удалить дату %{index}", index: index)}
             >
               ×
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
-          <SaladUI.Button.button
+          <RitmicaWeb.WorkplaceControls.button
             :if={length(@draft["dates"]) < 104}
-            variant="outline"
             type="button"
             phx-click="date-row"
             phx-target={@myself}
             phx-value-index="add"
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Добавить дату")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <p :if={@date_error} id="group-date-error" class="admin-error" role="alert">
           {@date_error}
@@ -153,19 +152,17 @@
           </div>
         </RitmicaWeb.Disclosure.section>
         <div class="admin-actions">
-          <SaladUI.Button.button
-            class="work-button work-primary"
-            phx-disable-with={gettext("Сохраняем…")}
+          <RitmicaWeb.WorkplaceControls.save_button
           >
             {if @data.page == :create, do: gettext("Создать"), else: gettext("Добавить")}
-          </SaladUI.Button.button>
-          <.link
+          </RitmicaWeb.WorkplaceControls.save_button>
+          <RitmicaWeb.WorkplaceControls.action_link
             :if={@data.page == :create}
             patch={GroupNavigation.path(@data.org.id, @data.branch.id, %{"day" => @data.day})}
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Отмена")}
-          </.link>
+          </RitmicaWeb.WorkplaceControls.action_link>
         </div>
       </form>
     <% end %>

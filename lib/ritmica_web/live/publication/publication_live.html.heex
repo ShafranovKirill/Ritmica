@@ -35,12 +35,11 @@
         <div :if={@data} class="admin-stack">
           <% adjacent_preview = @data.editor && @data.page && section in ~w(page scenario layout fields login theme) %>
           <div :if={@data.editor && @data.published && section == "page"} class="admin-actions" data-copy-group>
-            <RitmicaWeb.WorkplaceControls.input id="published-page-url" readonly value={@data.published.url} aria-label={gettext("Адрес опубликованной страницы")} />
-            <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field="published-page-url">{gettext("Скопировать")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.copy_field id="published-page-url" value={@data.published.url} label={gettext("Адрес опубликованной страницы")} />
             <span data-copy-feedback role="status"></span>
           </div>
           <.link :if={@data.org.role == :owner} navigate={RitmicaWeb.StudioNavigation.availability_path(@data.org.id, @data.workspace_branch && @data.workspace_branch.id, %{"via" => "booking"})} class="work-inline-link">{gettext("Доступное время для онлайн-записи")}</.link>
-          <.link :if={@data.editor && @data.page} navigate={release_path(@data.org.id, @data.workspace_branch && @data.workspace_branch.id, @data.page.id)} class="work-button work-primary">{gettext("Публикация формы")}</.link>
+          <RitmicaWeb.WorkplaceControls.action_link :if={@data.editor && @data.page} navigate={release_path(@data.org.id, @data.workspace_branch && @data.workspace_branch.id, @data.page.id)} variant="primary">{gettext("Публикация формы")}</RitmicaWeb.WorkplaceControls.action_link>
           <SaladUI.Card.card :if={!@data.editor || @data.can_create || length(@data.forms) > 1} class="work-card admin-card admin-stack publication-form-picker" aria-label={gettext("Формы записи")} role="region">
             <RitmicaWeb.Disclosure.section :if={@data.forms != []} id={"publication-form-list-#{@data.form_id}"} class="admin-detail" phx-hook="PublicationForms" data-copy-group>
               <:title>
@@ -61,10 +60,10 @@
                   <div class="publication-form-meta">
                     <SaladUI.Badge.badge variant="secondary" :if={Map.get(form, :primary)} class="admin-tag">{gettext("Основная")}</SaladUI.Badge.badge>
                     <SaladUI.Badge.badge variant="secondary" class="admin-tag">{form_status(form, @data.releases[form.id])}</SaladUI.Badge.badge>
-                    <a :if={@data.releases[form.id]}
-                      href={@data.releases[form.id].url} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть")}</a>
-                    <SaladUI.Button.button :if={@data.releases[form.id]}
-                      type="button" class="work-button work-outline" data-copy-field={"publication-form-url-#{form.id}"}>{gettext("Копировать")}</SaladUI.Button.button>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={@data.releases[form.id]}
+                      href={@data.releases[form.id].url} target="_blank" rel="noopener" variant="outline">{gettext("Открыть")}</RitmicaWeb.WorkplaceControls.action_link>
+                    <RitmicaWeb.WorkplaceControls.button :if={@data.releases[form.id]}
+                      type="button" variant="outline" data-copy-field={"publication-form-url-#{form.id}"}>{gettext("Копировать")}</RitmicaWeb.WorkplaceControls.button>
                   </div>
                 </li>
               </ul>
@@ -76,16 +75,14 @@
               <form :if={!@creating} id="publication-choose-type" phx-submit="choose-form-type" class="admin-stack">
                 <fieldset class="publication-choices">
                   <legend>{gettext("Какую форму записи создать?")}</legend>
-                  <SaladUI.Label.label class="publication-choice">
-                    <span><strong>{gettext("Классическая форма")}</strong><small>{gettext("Выбрать специалиста или услугу → календарь")}</small></span>
-                    <RitmicaWeb.WorkplaceControls.input type="radio" name="form[type]" value="classic" required />
-                  </SaladUI.Label.label>
-                  <SaladUI.Label.label class="publication-choice">
-                    <span><strong>{gettext("Настраиваемая форма")}</strong><small>{gettext("Меню «Время / Услуга / Специалист» или свой порядок шагов")}</small></span>
-                    <RitmicaWeb.WorkplaceControls.input type="radio" name="form[type]" value="custom" required />
-                  </SaladUI.Label.label>
+                  <RitmicaWeb.WorkplaceControls.radio class="publication-choice" name="form[type]" value="classic" required>
+                    <:before><span><strong>{gettext("Классическая форма")}</strong><small>{gettext("Выбрать специалиста или услугу → календарь")}</small></span></:before>
+                  </RitmicaWeb.WorkplaceControls.radio>
+                  <RitmicaWeb.WorkplaceControls.radio class="publication-choice" name="form[type]" value="custom" required>
+                    <:before><span><strong>{gettext("Настраиваемая форма")}</strong><small>{gettext("Меню «Время / Услуга / Специалист» или свой порядок шагов")}</small></span></:before>
+                  </RitmicaWeb.WorkplaceControls.radio>
                 </fieldset>
-                <SaladUI.Button.button class="work-button work-primary">{gettext("Продолжить")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Продолжить")}</RitmicaWeb.WorkplaceControls.button>
               </form>
               <form :if={@creating} id="publication-create" phx-change="change-create-form" phx-submit="create-form" class="admin-stack">
                 <input type="hidden" name="form[type]" value={@creating} />
@@ -104,16 +101,16 @@
                 </fieldset>
                 <p :if={@creation_error} class="admin-error" role="alert">{@creation_error}</p>
                 <div class="admin-actions">
-                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="cancel-create-form">{gettext("Назад")}</SaladUI.Button.button>
-                  <SaladUI.Button.button class="work-button work-primary">{gettext("Создать черновик")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="cancel-create-form">{gettext("Назад")}</RitmicaWeb.WorkplaceControls.button>
+                  <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Создать черновик")}</RitmicaWeb.WorkplaceControls.button>
                 </div>
               </form>
             </RitmicaWeb.Disclosure.section>
           </SaladUI.Card.card>
           <div id={"publication-workbench-#{@data.form_id}-#{section}"} class={["publication-workbench", adjacent_preview && "publication-with-preview"]} phx-hook="PublicationWorkbench" data-branch={@data.workspace_branch && @data.workspace_branch.id}>
             <p hidden tabindex="-1" role="alert" data-discard-warning>{gettext("Перед переходом сохраните черновик или отмените изменения.")}</p>
-            <SaladUI.Button.button :if={adjacent_preview} type="button" class="work-button work-outline publication-mobile-switch"
-              data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">{gettext("Предпросмотр")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button :if={adjacent_preview} type="button" variant="outline" class="publication-mobile-switch"
+              data-preview-switch aria-controls="publication-live-preview" aria-expanded="false">{gettext("Предпросмотр")}</RitmicaWeb.WorkplaceControls.button>
             <div class="admin-stack publication-settings-pane" data-editor-pane>
           <SaladUI.Card.card :if={@live_action == :staff && @data.editor && section == "address"} class="work-card admin-card admin-stack">
             <h2>{gettext("Адрес и публикация")}</h2>
@@ -125,7 +122,7 @@
                 </div>
               </dl>
             </SaladUI.Card.card>
-            <a :if={@data.published} class="work-button work-outline" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</a>
+            <RitmicaWeb.WorkplaceControls.action_link :if={@data.published} variant="outline" href={@data.published.url} target="_blank" rel="noopener">{gettext("Открыть как клиент")}</RitmicaWeb.WorkplaceControls.action_link>
           </SaladUI.Card.card>
 
           <SaladUI.Card.card :if={section == "page"} class="work-card admin-card admin-stack">
@@ -151,10 +148,10 @@
               <p data-gallery-error role="alert"></p>
               <RitmicaWeb.Loading.skeleton :if={@media_task} type={:cards} visible_label label={gettext("Обработка фотографии…")} />
               <div class="admin-actions">
-                <SaladUI.Button.button type="button" class="work-button work-outline" data-cover-new disabled={!!@media_task}>{if cover, do: gettext("Заменить"), else: gettext("Загрузить обложку")}</SaladUI.Button.button>
-                <SaladUI.Button.button :if={cover} type="button" class="work-button work-outline" data-cover-original={"#{BookingAppearance.media_path(@live_action,@data)}/#{cover["id"]}/original"} disabled={!!@media_task}>{gettext("Изменить кадр")}</SaladUI.Button.button>
-                <SaladUI.Button.button :if={@values["media"]["background"]} type="button" class="work-button work-outline" phx-click="remove-media" phx-value-kind="background" disabled={!!@media_task}>{gettext("Убрать фотофон")}</SaladUI.Button.button>
-                <SaladUI.Button.button :if={cover} type="button" class="work-button work-outline" phx-click="remove-media" phx-value-kind="cover" disabled={!!@media_task}>{gettext("Убрать")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-cover-new disabled={!!@media_task}>{if cover, do: gettext("Заменить"), else: gettext("Загрузить обложку")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button :if={cover} type="button" variant="outline" data-cover-original={"#{BookingAppearance.media_path(@live_action,@data)}/#{cover["id"]}/original"} disabled={!!@media_task}>{gettext("Изменить кадр")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button :if={@values["media"]["background"]} type="button" variant="outline" phx-click="remove-media" phx-value-kind="background" disabled={!!@media_task}>{gettext("Убрать фотофон")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button :if={cover} type="button" variant="outline" phx-click="remove-media" phx-value-kind="cover" disabled={!!@media_task}>{gettext("Убрать")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </div>
           </SaladUI.Card.card>
@@ -194,9 +191,9 @@
                 <.field name={"settings[#{key}]"} label="HEX" value={@values[key]} placeholder={Publication.Branding.default_color(key)} error={errors[key]} />
               </div>
               <div class="admin-actions">
-                <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="page-colors" value={if @values["gradient_color"] == "",do: "add",else: "remove"}>{if @values["gradient_color"] == "",do: gettext("Добавить второй цвет"),else: gettext("Убрать второй цвет")}</SaladUI.Button.button>
-                <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="page-colors" value="reset">{gettext("Сбросить цвета")}</SaladUI.Button.button>
-                <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="reload">{gettext("Отменить изменения")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="page-colors" value={if @values["gradient_color"] == "",do: "add",else: "remove"}>{if @values["gradient_color"] == "",do: gettext("Добавить второй цвет"),else: gettext("Убрать второй цвет")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="page-colors" value="reset">{gettext("Сбросить цвета")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="reload">{gettext("Отменить изменения")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </SaladUI.Card.card>
             <SaladUI.Card.card
@@ -370,11 +367,11 @@
                         options={link_options(@data.scenario_catalog, :performer)} />
                       <.field name={prefix <> "[campaign]"} label={gettext("Метка кампании")} value={target["campaign"]} maxlength="80" />
                     </div>
-                    <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-booking-link"
-                      phx-value-index={index}>{gettext("Удалить ссылку")}</SaladUI.Button.button>
+                    <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="remove-booking-link"
+                      phx-value-index={index}>{gettext("Удалить ссылку")}</RitmicaWeb.WorkplaceControls.button>
                   </SaladUI.Card.card>
-                  <SaladUI.Button.button :if={length(individual["links"]) < 30} type="button" class="work-button work-outline"
-                    phx-click="add-booking-link">{gettext("Добавить целевую ссылку")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button :if={length(individual["links"]) < 30} type="button" variant="outline"
+                    phx-click="add-booking-link">{gettext("Добавить целевую ссылку")}</RitmicaWeb.WorkplaceControls.button>
                 </section>
                 <.link patch={editor_path(@live_action, @data, "preview")}>{gettext("Предпросмотр сохранённого черновика")}</.link>
               </div>
@@ -466,33 +463,33 @@
                     label={gettext("Обязательное согласие")}
                     checked={row["required"] == true}
                   />
-                  <SaladUI.Button.button
+                  <RitmicaWeb.WorkplaceControls.button
                     type="button"
-                    class="work-button work-outline"
+                    variant="outline"
                     phx-click="remove-consent"
                     phx-value-index={index}
                   >
                     {gettext("Убрать")}
-                  </SaladUI.Button.button>
+                  </RitmicaWeb.WorkplaceControls.button>
                 </div>
               </fieldset>
               <div class="admin-actions">
-                <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="add-consent">
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="add-consent">
                   {gettext("Добавить согласие")}
-                </SaladUI.Button.button>
-                <SaladUI.Button.button
+                </RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button
                   :if={!Enum.any?(@values["consents"], &(&1["purpose"] == "marketing"))}
                   type="button"
-                  class="work-button work-outline"
+                  variant="outline"
                   phx-click="add-consent"
                   phx-value-purpose="marketing"
                 >
                   {gettext("Добавить маркетинговое согласие")}
-                </SaladUI.Button.button>
-                <SaladUI.Button.button
+                </RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button
                   :if={!Enum.any?(@values["consents"], &(&1["purpose"] == "analytics"))}
-                  type="button" class="work-button work-outline" phx-click="add-consent" phx-value-purpose="analytics"
-                >{gettext("Добавить согласие на аналитику")}</SaladUI.Button.button>
+                  type="button" variant="outline" phx-click="add-consent" phx-value-purpose="analytics"
+                >{gettext("Добавить согласие на аналитику")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </SaladUI.Card.card>
 
@@ -574,7 +571,7 @@
                 <.field name={"settings[#{key}]"} label={label} value={@values[key]}
                   placeholder={PublicPage.color(@values["color"])} error={brand_errors[key]} />
                 <div :if={@values[key] not in [nil, ""]} class="admin-actions">
-                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="reset-color" phx-value-key={key} aria-label={gettext("Сбросить: %{label}", label: label)}>{gettext("Сбросить")}</RitmicaWeb.WorkplaceControls.button>
                 </div>
               </div>
               <RitmicaWeb.SelectField.select :if={@values["media"]["background"]} id="publication-live-settings-background_mode" name="settings[background_mode]" label={gettext("Фон страницы")}>
@@ -601,14 +598,14 @@
                   <span :for={error <- upload_errors(@uploads.logo, entry)} class="admin-error">
                     {upload_message(error)}
                   </span>
-                  <SaladUI.Button.button
+                  <RitmicaWeb.WorkplaceControls.button
                     type="button"
-                    class="work-button work-outline"
+                    variant="outline"
                     phx-click="cancel-logo"
                     phx-value-ref={entry.ref}
                   >
                     {gettext("Удалить файл")}
-                  </SaladUI.Button.button>
+                  </RitmicaWeb.WorkplaceControls.button>
                 </div>
                 <p :for={error <- upload_errors(@uploads.logo)} class="admin-error">
                   {upload_message(error)}
@@ -619,9 +616,9 @@
                     src={logo_source(@values, @live_action, @data)}
                     alt={gettext("Текущий логотип")}
                   />
-                  <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="remove-logo" disabled={!is_nil(@media_task)}>
+                  <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="remove-logo" disabled={!is_nil(@media_task)}>
                     {gettext("Убрать логотип")}
-                  </SaladUI.Button.button>
+                  </RitmicaWeb.WorkplaceControls.button>
                 </div>
               </div>
               <.toggle name="settings[analytics_enabled]" label={gettext("Измерять воронку после согласия клиента")} checked={@values["analytics_enabled"]} />
@@ -715,20 +712,18 @@
             </SaladUI.Card.card>
             <div class="publication-save">
               <span :if={@values != values(@data)} class="work-hint" role="status">{gettext("Изменения не сохранены")}</span>
-              <SaladUI.Button.button
+              <RitmicaWeb.WorkplaceControls.button
                 :if={@data.page && @revision != @data.page.revision}
                 type="button"
                 phx-click="reload"
-                class="work-button work-outline"
+                variant="outline"
               >
                 {gettext("Загрузить актуальную ревизию")}
-              </SaladUI.Button.button>
-              <SaladUI.Button.button
-                class="work-button work-primary"
-                phx-disable-with={gettext("Сохраняем…")}
+              </RitmicaWeb.WorkplaceControls.button>
+              <RitmicaWeb.WorkplaceControls.save_button
               >
                 {gettext("Сохранить черновик")}
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.save_button>
             </div>
           </form>
 
@@ -764,16 +759,14 @@
               class="admin-actions"
             >
               <input type="hidden" name="revision" value={@data.page.revision} />
-              <SaladUI.Button.button
-                class="work-button work-primary"
+              <RitmicaWeb.WorkplaceControls.save_button
                 disabled={
                   @data.page.ready_revision == @data.page.revision || @values != values(@data) ||
                     match?({:error, _}, @data.release_check)
                 }
-                phx-disable-with={gettext("Сохраняем…")}
               >
                 {gettext("Готово к публикации")}
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.save_button>
               <SaladUI.Badge.badge variant="secondary" :if={@data.page.ready_revision == @data.page.revision} class="admin-tag">
                 {if @data.published && @data.published.draft_revision == @data.page.revision,
                   do: gettext("Ревизия опубликована"),
@@ -787,31 +780,28 @@
             <p :if={!@data.published} class="work-hint">{gettext("Страница ещё не опубликована.")}</p>
             <div :if={@data.published} class="admin-stack" id="publication-links">
               <div class="admin-actions">
-                <a
+                <RitmicaWeb.WorkplaceControls.action_link
                   href={link(@data.published.url, @data.link_selection)}
-                  class="work-button work-primary"
+                  variant="primary"
                   target="_blank"
                   rel="noopener"
                 >
                   {gettext("Открыть страницу")}
-                </a>
-                <SaladUI.Button.button
+                </RitmicaWeb.WorkplaceControls.action_link>
+                <RitmicaWeb.WorkplaceControls.button
                   type="button"
-                  class="work-button work-outline"
+                  variant="outline"
                   data-copy-field="publication-link"
                 >
                   {gettext("Скопировать ссылку")}
-                </SaladUI.Button.button>
+                </RitmicaWeb.WorkplaceControls.button>
               </div>
-              <SaladUI.Label.label class="work-field">
-                <span>{gettext("Постоянная ссылка")}</span>
-                <RitmicaWeb.WorkplaceControls.input id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
-              </SaladUI.Label.label>
+              <RitmicaWeb.AdminFields.field label={gettext("Постоянная ссылка")} id="publication-link" readonly value={link(@data.published.url, @data.link_selection)} />
               <ul :if={@data.editor && IndividualSettings.active(@data.published.content)}>
                 <li :for={{key, target} <- Enum.sort(@data.published.content["individual"]["links"])}>
                   <a href={@data.published.url <> "/l/" <> key} target="_blank" rel="noopener">{key}</a>
                   <span>{if target["mode"] == "fixed", do: gettext(" Только этот вариант"), else: gettext(" Предвыбор")}</span>
-                  <SaladUI.Button.button type="button" class="work-button work-outline" data-copy-field={"target-booking-" <> key}>{gettext("Скопировать")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-copy-field={"target-booking-" <> key}>{gettext("Скопировать")}</RitmicaWeb.WorkplaceControls.button>
                   <RitmicaWeb.WorkplaceControls.input id={"target-booking-" <> key} aria-label={gettext("Ссылка ") <> key} readonly value={@data.published.url <> "/l/" <> key} />
                 </li>
               </ul>
@@ -862,19 +852,15 @@
                 </RitmicaWeb.Disclosure.section>
               </form>
               <% url = placement_link(@data.published.url, @selection, @placement) %>
-              <SaladUI.Label.label class="work-field">
-                <span>{gettext("Ссылка с предвыбором")}</span>
-                <RitmicaWeb.WorkplaceControls.input id="publication-preselected" readonly
-                  value={if @embed == "groups", do: placement_link(@data.published.url, Map.put(@selection, "embed", "groups"), @placement), else: url} />
-              </SaladUI.Label.label>
+              <RitmicaWeb.AdminFields.field label={gettext("Ссылка с предвыбором")} id="publication-preselected" readonly value={if @embed == "groups", do: placement_link(@data.published.url, Map.put(@selection, "embed", "groups"), @placement), else: url} />
               <div class="admin-actions">
-                <SaladUI.Button.button
+                <RitmicaWeb.WorkplaceControls.button
                   type="button"
-                  class="work-button work-outline"
+                  variant="outline"
                   data-copy-field="publication-preselected"
                 >
                   {gettext("Скопировать ссылку с предвыбором")}
-                </SaladUI.Button.button>
+                </RitmicaWeb.WorkplaceControls.button>
               </div>
               <p
                 :if={@embed != "button" && @data.published.content["origins"] == []}
@@ -886,17 +872,15 @@
                 {gettext("Перенесите атрибуты")} <code>data-ritmica-open</code> {gettext("и")} <code>aria-haspopup</code> {gettext("на кнопку сайта. Оставьте код диалога и прямую ссылку.")}
               </p>
               <p class="work-hint">{gettext("Для партнёрской площадки укажите её в качестве источника и передайте ссылку на выбранную опубликованную форму.")}</p>
-              <SaladUI.Label.label class="work-field">
-                <span>{gettext("Код для сайта")}</span><RitmicaWeb.WorkplaceControls.textarea id="publication-code" readonly rows="4" value={BookingEmbed.code(url, @embed, @placement, @data.published.content, @data.published.id)} />
-              </SaladUI.Label.label>
+              <RitmicaWeb.AdminFields.field label={gettext("Код для сайта")} type="textarea" id="publication-code" readonly rows="4" value={BookingEmbed.code(url, @embed, @placement, @data.published.content, @data.published.id)} />
               <div class="admin-actions">
-                <SaladUI.Button.button
+                <RitmicaWeb.WorkplaceControls.button
                   type="button"
-                  class="work-button work-outline"
+                  variant="outline"
                   data-copy-field="publication-code"
                 >
                   {gettext("Скопировать код")}
-                </SaladUI.Button.button>
+                </RitmicaWeb.WorkplaceControls.button>
               </div>
               <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
               <RitmicaWeb.Disclosure.section :if={@funnel} id="publication-funnel">
@@ -931,7 +915,7 @@
             </div>
             <aside :if={adjacent_preview} id="publication-live-preview" class="work-card admin-card admin-stack publication-preview-pane" aria-labelledby="publication-live-title">
               <div class="admin-actions">
-                <SaladUI.Button.button :for={{device,title} <- [{"phone",gettext("Телефон")},{"desktop",gettext("Компьютер")}]} type="button" class="work-button work-outline" phx-click="device" value={device} aria-pressed={to_string(device == @device)}>{title}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button :for={{device,title} <- [{"phone",gettext("Телефон")},{"desktop",gettext("Компьютер")}]} type="button" variant="outline" phx-click="device" value={device} aria-pressed={to_string(device == @device)}>{title}</RitmicaWeb.WorkplaceControls.button>
               </div>
               <h2 id="publication-live-title">{gettext("Живой предпросмотр")}</h2>
               <p :if={@values != values(@data)} class="work-hint">{gettext("Изменения не сохранены")}</p>

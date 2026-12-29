@@ -3,6 +3,100 @@ defmodule RitmicaWeb.WorkplaceControls do
   @moduledoc "Shared form controls for the administrative workplaces."
   use Phoenix.Component
 
+  @variants %{
+    "primary" => {"default", "work-primary"},
+    "outline" => {"outline", "work-outline"},
+    "danger" => {"destructive", "work-danger"},
+    "icon" => {"outline", "work-outline"}
+  }
+
+  attr(:variant, :string, required: true, values: Map.keys(@variants))
+  attr(:type, :string, default: nil)
+  attr(:size, :string, default: "default")
+  attr(:class, :any, default: nil)
+  attr(:rest, :global, include: ~w(disabled form name value))
+  slot(:inner_block, required: true)
+
+  def button(assigns) do
+    assigns = action_style(assigns)
+
+    ~H"""
+    <SaladUI.Button.button type={@type} size={if @variant == "icon", do: "icon", else: @size}
+      variant={@salad} class={["work-button", @classes]} {@rest}>{render_slot(@inner_block)}</SaladUI.Button.button>
+    """
+  end
+
+  attr(:variant, :string, default: "primary", values: ~w(primary outline danger))
+  attr(:type, :string, default: nil, values: ["submit", nil])
+  attr(:rest, :global, include: ~w(disabled form name value))
+  slot(:inner_block, required: true)
+
+  def save_button(assigns) do
+    ~H"""
+    <.button type={@type} variant={@variant} phx-disable-with={gettext("Сохраняем…")} {@rest}>
+      {render_slot(@inner_block)}
+    </.button>
+    """
+  end
+
+  attr(:variant, :string, required: true, values: Map.keys(@variants))
+  attr(:patch, :string, default: nil)
+  attr(:navigate, :string, default: nil)
+  attr(:href, :any, default: nil)
+  attr(:replace, :boolean, default: false)
+  attr(:class, :any, default: nil)
+  attr(:rest, :global, include: ~w(download target rel))
+  slot(:inner_block, required: true)
+
+  def action_link(assigns) do
+    assigns = action_style(assigns)
+
+    ~H"""
+    <.link patch={@patch} navigate={@navigate} href={@href} replace={@replace}
+      class={["work-button", @classes]} {@rest}>{render_slot(@inner_block)}</.link>
+    """
+  end
+
+  defp action_style(assigns) do
+    if assigns.variant == "icon" && !assigns.rest[:"aria-label"] &&
+         !assigns.rest[:"aria-labelledby"] do
+      raise ArgumentError, "icon actions need aria-label or aria-labelledby"
+    end
+
+    {salad, base} = Map.fetch!(@variants, assigns.variant)
+    assign(assigns, salad: salad, classes: [base, assigns.class])
+  end
+
+  attr(:id, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:value, :string, required: true)
+  attr(:type, :string, default: "text")
+  attr(:copy_label, :string, default: nil)
+
+  def copy_field(assigns) do
+    ~H"""
+    <.input id={@id} type={@type} readonly value={@value} aria-label={@label} />
+    <.button type="button" variant="outline" data-copy-field={@id}>{@copy_label || gettext("Скопировать")}</.button>
+    """
+  end
+
+  attr(:name, :string, required: true)
+  attr(:value, :any, required: true)
+  attr(:class, :string, default: nil)
+  attr(:rest, :global, include: ~w(checked disabled required))
+  slot(:before)
+  slot(:inner_block)
+
+  def radio(assigns) do
+    ~H"""
+    <SaladUI.Label.label class={@class}>
+      {render_slot(@before)}
+      <.input type="radio" name={@name} value={@value} {@rest} />
+      {render_slot(@inner_block)}
+    </SaladUI.Label.label>
+    """
+  end
+
   attr(:id, :string, default: nil)
   slot(:inner_block, required: true)
 

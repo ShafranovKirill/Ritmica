@@ -30,14 +30,14 @@ defmodule RitmicaWeb.BookingTranslation do
 
     ~H"""
     <div :if={@context[:booking_english]} class="admin-stack">
-      <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+      <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
         aria-label={gettext("Перевод на английский · %{field}",field: @label)} aria-controls={@id} aria-expanded={to_string(!!@error)}
         phx-click={JS.toggle_attribute({"aria-expanded","true","false"}) |> JS.toggle_attribute({"hidden","hidden"},to: "##{@id}")}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M2 5h13M8 2v3m4 0Q10 14 2 17M5 8q2 5 6 7m1 7 5-13 5 13m-8-5h6"/>
         </svg>
         EN
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <div id={@id} hidden={!@error}>
         <RitmicaWeb.RichDescription.editor :if={@rich} id={@id <> "-editor"} name={@name}
           label={@label <> " · EN"} value={@value} error={@error} />

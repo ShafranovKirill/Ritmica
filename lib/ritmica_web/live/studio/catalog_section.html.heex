@@ -105,8 +105,8 @@
           </p>
         </:summary>
         <:actions :if={editable?(item,@data)}>
-          <.link patch={StudioNavigation.dialog_path(@data,@params,"service",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Редактировать")}</.link>
-          <.link patch={copy_path(@data,@params,item)} class="work-button work-outline">{gettext("Копировать")}</.link>
+          <RitmicaWeb.WorkplaceControls.action_link patch={StudioNavigation.dialog_path(@data,@params,"service",item.id) <> "&from_card=1"} variant="outline">{gettext("Редактировать")}</RitmicaWeb.WorkplaceControls.action_link>
+          <RitmicaWeb.WorkplaceControls.action_link patch={copy_path(@data,@params,item)} variant="outline">{gettext("Копировать")}</RitmicaWeb.WorkplaceControls.action_link>
         </:actions>
         <% category = service(@data.categories, item.category_id) %>
         <% locations = service_locations(@data) %>
@@ -282,12 +282,12 @@
         />
       </.editor>
     </RitmicaWeb.Disclosure.section>
-    <.link
+    <RitmicaWeb.WorkplaceControls.action_link
       :if={@data.performers == []}
       navigate={NetworkWorkspace.path(@data.org.id, :team, @data.branch.id)}
-      class="work-button work-outline"
+      variant="outline"
     >
       {gettext("Назначить исполнителя в локацию")}
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
   </SaladUI.Card.card>
 </section>

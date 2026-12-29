@@ -80,11 +80,11 @@
           <.field id="group-cancel-reason" name="reason" type="textarea" label={gettext("Причина отмены")}
             required maxlength="400" />
           <div class="work-confirm-actions">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              phx-click="close-session-cancel" phx-target={@myself}>{gettext("Назад")}</SaladUI.Button.button>
-            <SaladUI.Button.button type="submit" class="work-button work-primary" phx-disable-with={gettext("Считаем…")}>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              phx-click="close-session-cancel" phx-target={@myself}>{gettext("Назад")}</RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary" phx-disable-with={gettext("Считаем…")}>
               {gettext("Рассчитать последствия")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
         </form>
       <% end %>

@@ -45,7 +45,7 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <div class="growth-heading">
         <h2>{gettext("События визитов")}</h2>
-        <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" phx-click="refresh" variant="outline">{gettext("Обновить")}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <dl :if={@data.report.campaigns != []} class="growth-metrics">
         <div><dt>{gettext("Записи кампаний")}</dt><dd>{Enum.sum_by(@data.report.campaigns, & &1.confirmed)}</dd></div>

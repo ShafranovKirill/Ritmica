@@ -407,7 +407,8 @@ defmodule RitmicaWeb.OperationsLive.Availability do
   defp time(value, zone),
     do: RitmicaWeb.Values.local(value, zone)
 
-  defp image_url(post), do: "data:#{post.media_type};base64," <> Base.encode64(post.image)
+  defp image_url(post), do: "data:" <> image_data(post)
+  defp image_data(post), do: "#{post.media_type};base64," <> Base.encode64(post.image)
 
   defp failure(socket, {:error, reason}, draft \\ nil),
     do: assign(socket, notice: message(reason), draft: draft || socket.assigns.draft)

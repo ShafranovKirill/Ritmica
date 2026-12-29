@@ -55,8 +55,8 @@
           <RitmicaWeb.AdminFields.back_link navigate={RitmicaWeb.PublicationNavigation.booking_return_path(@data.org.id, branch_id, @params)} label={gettext("Вернуться в онлайн-запись")} />
         </:action>
         <:action :for={{label, key} <- create_actions(@data)}>
-          <.link id={key <> "-trigger"} class="work-button work-primary"
-            aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</.link>
+          <RitmicaWeb.WorkplaceControls.action_link id={key <> "-trigger"} variant="primary"
+            aria-haspopup="dialog" patch={dialog_path(@data, @params, key)}>{label}</RitmicaWeb.WorkplaceControls.action_link>
         </:action>
         <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
@@ -69,17 +69,16 @@
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={@status} kind={if @undo_token, do: "success", else: "info"}>
           {@status}
-          <:action :if={@undo_token}><SaladUI.Button.button type="button" variant="outline" phx-click="undo-studio" phx-value-token={@undo_token} class="work-button work-outline">{gettext("Отменить")}</SaladUI.Button.button></:action>
+          <:action :if={@undo_token}><RitmicaWeb.WorkplaceControls.button type="button" phx-click="undo-studio" phx-value-token={@undo_token} variant="outline">{gettext("Отменить")}</RitmicaWeb.WorkplaceControls.button></:action>
         </RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
-          <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
-          <SaladUI.Button.button
-            variant="outline"
+          <RitmicaWeb.WorkplaceControls.action_link navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
+          <RitmicaWeb.WorkplaceControls.button
             phx-click="retry"
-            class="work-button work-outline"
+            variant="outline"
           >
             {gettext("Повторить")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <div :if={@data} class="admin-stack">
           <SaladUI.Card.card :if={@live_action in [:channel_site, :channel_app]} class="work-card admin-card">
@@ -92,11 +91,11 @@
             id="booking-languages" class="work-card admin-card admin-stack">
             <RitmicaWeb.Settings.section title={gettext("Языки онлайн-записи")} description={gettext("Настройка действует во всех локациях компании.")}>
               <RitmicaWeb.Settings.row id="booking-english" label={gettext("Английский язык")} description={gettext("Русский включён всегда.")}>
-                <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline"
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
                   role="switch" aria-checked={to_string(!!@data.org.booking_english)} aria-label={gettext("Английский язык")}
                   phx-click="booking-language" value={to_string(!@data.org.booking_english)}>
                   {if @data.org.booking_english, do: gettext("Английский включён"), else: gettext("Английский выключен")}
-                </SaladUI.Button.button>
+                </RitmicaWeb.WorkplaceControls.button>
               </RitmicaWeb.Settings.row>
             </RitmicaWeb.Settings.section>
           </SaladUI.Card.card>

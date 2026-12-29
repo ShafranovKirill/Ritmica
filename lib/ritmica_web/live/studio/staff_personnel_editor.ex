@@ -130,7 +130,7 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
     <section class="work-card staff-profile-card" id={@id}>
       <header class="staff-section-heading">
         <h2>{gettext("Доп. информация")}</h2>
-        <SaladUI.Button.button :if={!@editing && !@archived} type="button" class="work-button work-outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :if={!@editing && !@archived} type="button" variant="outline" phx-click="edit" phx-target={@myself}>{gettext("Изменить")}</RitmicaWeb.WorkplaceControls.button>
       </header>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <form id={@id <> "-form"} data-admin-editor :if={@editing} phx-submit="save" phx-target={@myself} autocomplete="off" class="admin-stack">
@@ -144,8 +144,8 @@ defmodule RitmicaWeb.StaffPersonnelEditor do
           </div>
         </fieldset>
         <div class="admin-actions">
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       </form>
       <div :if={!@editing} class="admin-stack">

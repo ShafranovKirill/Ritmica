@@ -24,15 +24,15 @@
           <AdminFields.back_link patch={towards(@data, Map.take(@params, ~w(page)))} label={gettext("К списку")} />
         </:action>
         <:action :if={@data.org.role == :owner && @data.section in [:categories, :segments, :loyalty, :campaigns]}>
-          <.link id="growth-open" patch={towards(@data, Map.merge(Map.take(@params, if(@data.section in [:categories, :segments], do: ~w(page), else: @criteria_keys ++ ~w(segment name sort page after))), %{"new" => "1", "op" => @key}))}
-            class="work-button work-primary">
+          <RitmicaWeb.WorkplaceControls.action_link id="growth-open" patch={towards(@data, Map.merge(Map.take(@params, if(@data.section in [:categories, :segments], do: ~w(page), else: @criteria_keys ++ ~w(segment name sort page after))), %{"new" => "1", "op" => @key}))}
+            variant="primary">
             {case @data.section do
               :categories -> gettext("Создать категорию")
               :segments -> gettext("Создать сегмент")
               :loyalty -> gettext("Добавить скидку")
               :campaigns -> gettext("Создать кампанию")
             end}
-          </.link>
+          </RitmicaWeb.WorkplaceControls.action_link>
         </:action>
         <:action :if={@data.section == :campaigns}>
           <RitmicaWeb.BranchSettingsNavigation.settings_link to={RitmicaWeb.StudioPaths.path(@data.org.id, "campaigns", @data.branch && @data.branch.id)} />
@@ -48,7 +48,7 @@
         <AdminFields.back_link
           :if={@data && @data.section in [:segments, :funnel] && @card_params["client"] && !@customer && @error}
           patch={CustomerOverlay.url(@data, @params, %{})} replace label={CustomerCard.source_label(@data.section)} />
-        <.link :if={!@data} navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link :if={!@data} navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
         <div :if={@data} class="admin-stack">
           <% %{section: section, org: org, branch: branch} = @data %>
 
@@ -73,10 +73,10 @@
                       aria-haspopup="dialog" class="table-entity-link">{example.name}</.link>
                   </h3>
                   <p class="work-hint">{example.description}</p>
-                  <.link :if={owner?} id={"crm-edit-#{example.id}"}
+                  <RitmicaWeb.WorkplaceControls.action_link :if={owner?} id={"crm-edit-#{example.id}"}
                     patch={towards(@data, %{"segment" => example.id, "new" => "edit"})}
                     aria-label={gettext("Использовать пример «%{name}»", name: example.name)}
-                    aria-haspopup="dialog" class="work-button work-outline">{gettext("Использовать пример")}</.link>
+                    aria-haspopup="dialog" variant="outline">{gettext("Использовать пример")}</RitmicaWeb.WorkplaceControls.action_link>
                 </SaladUI.Card.card>
               </div>
             </section>
@@ -137,24 +137,24 @@
                   <p :if={segments? && selected.calculated_at && !editing?}>{gettext("Последний расчёт")} · {RitmicaWeb.Values.local(selected.calculated_at, "Europe/Moscow")} МСК</p>
                 </:summary>
                 <:actions :if={!editing?}>
-                  <.link :if={owner?} id={if segments?, do: "edit-segment", else: "edit-category"} patch={towards(@data, Map.put(detail,"new","1"))}
-                    class="work-button work-outline">{if segments? && is_binary(selected.id), do: gettext("Использовать пример"), else: gettext("Изменить")}</.link>
+                  <RitmicaWeb.WorkplaceControls.action_link :if={owner?} id={if segments?, do: "edit-segment", else: "edit-category"} patch={towards(@data, Map.put(detail,"new","1"))}
+                    variant="outline">{if segments? && is_binary(selected.id), do: gettext("Использовать пример"), else: gettext("Изменить")}</RitmicaWeb.WorkplaceControls.action_link>
                   <%= if segments? do %>
-                    <.link :if={owner? && is_integer(selected.id)} class="work-button work-outline" id="segment-campaign"
-                      patch={path(org.id, :campaigns, branch && branch.id, Map.merge(Map.take(detail, ~w(name sort after page_ref)), %{"new" => "1", "segment" => selected.id, "from_segment" => selected.id, "op" => @key}))}>{gettext("Создать кампанию")}</.link>
-                    <SaladUI.Button.button :if={owner?} variant="outline" class="work-button work-outline" phx-click={if selected.enabled, do: "disable", else: "enable"}>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={owner? && is_integer(selected.id)} variant="outline" id="segment-campaign"
+                      patch={path(org.id, :campaigns, branch && branch.id, Map.merge(Map.take(detail, ~w(name sort after page_ref)), %{"new" => "1", "segment" => selected.id, "from_segment" => selected.id, "op" => @key}))}>{gettext("Создать кампанию")}</RitmicaWeb.WorkplaceControls.action_link>
+                    <RitmicaWeb.WorkplaceControls.button :if={owner?} variant="outline" phx-click={if selected.enabled, do: "disable", else: "enable"}>
                       {cond do
                         is_binary(selected.id) -> gettext("Сохранить и включить")
                         selected.enabled -> gettext("Выключить пересчёт")
                         true -> gettext("Включить пересчёт")
                       end}
-                    </SaladUI.Button.button>
-                    <SaladUI.Button.button :if={owner? && selected.enabled} size="sm" variant="outline" class="work-button work-outline" phx-click="refresh" phx-disable-with={gettext("Считаем…")}>{gettext("Пересчитать")}</SaladUI.Button.button>
+                    </RitmicaWeb.WorkplaceControls.button>
+                    <RitmicaWeb.WorkplaceControls.button :if={owner? && selected.enabled} size="sm" variant="outline" phx-click="refresh" phx-disable-with={gettext("Считаем…")}>{gettext("Пересчитать")}</RitmicaWeb.WorkplaceControls.button>
                   <% else %>
-                    <.link :if={!@data.search} patch={towards(@data,Map.put(base,"add","1"))} class="work-button work-primary">{gettext("Добавить клиента")}</.link>
-                    <.link :if={@data.search} patch={towards(@data,base)} class="work-button work-outline">{gettext("К составу категории")}</.link>
-                    <SaladUI.Button.button :if={owner?} variant="outline" class="work-button work-outline" phx-click="delete-category"
-                      data-confirm={gettext("Удалить категорию «%{name}»? Клиенты останутся в базе без категории.", name: selected.name)}>{gettext("Удалить")}</SaladUI.Button.button>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={!@data.search} patch={towards(@data,Map.put(base,"add","1"))} variant="primary">{gettext("Добавить клиента")}</RitmicaWeb.WorkplaceControls.action_link>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={@data.search} patch={towards(@data,base)} variant="outline">{gettext("К составу категории")}</RitmicaWeb.WorkplaceControls.action_link>
+                    <RitmicaWeb.WorkplaceControls.button :if={owner?} variant="outline" phx-click="delete-category"
+                      data-confirm={gettext("Удалить категорию «%{name}»? Клиенты останутся в базе без категории.", name: selected.name)}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
                   <% end %>
                 </:actions>
                 <div class="admin-stack">
@@ -173,8 +173,8 @@
                       <section :if={is_integer(segment.id)} class="entity-facts admin-stack">
                         <h3>{gettext("Разовая проверка состава")}</h3>
                         <p class="work-hint">{gettext("Проверка по текущим данным не меняет последний регулярный расчёт.")}</p>
-                        <SaladUI.Button.button id="preview-saved-segment" type="button" variant="outline" class="work-button work-outline"
-                          phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</SaladUI.Button.button>
+                        <RitmicaWeb.WorkplaceControls.button id="preview-saved-segment" type="button" variant="outline"
+                          phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</RitmicaWeb.WorkplaceControls.button>
                         <.segment_preview preview={@segment_preview}
                           stale={@segment_preview && @segment_preview.criteria != selected.criteria} />
                       </section>
@@ -214,11 +214,11 @@
                         <div :for={client <- @data.members.rows} class="growth-row growth-heading">
                           <.link class="work-inline-link" id={"client-open-#{client.id}"} aria-haspopup="dialog" patch={CustomerOverlay.path(@data, @params, client)}>{client.name}</.link>
                           <span class="work-hint">{label(options(@data.branches),client.branch_id)} · {client.category_name || gettext("Без категории")}</span>
-                          <SaladUI.Button.button :if={!@data.search || client.category_id != category.id} variant="outline" class="work-button work-outline"
+                          <RitmicaWeb.WorkplaceControls.button :if={!@data.search || client.category_id != category.id} variant="outline"
                             phx-click="membership" phx-value-id={client.id} phx-value-previous={client.category_id}
                             data-confirm={if @data.search && client.category_id, do: gettext("У клиента уже есть категория «%{old}». Заменить её на «%{new}»?", old: client.category_name, new: category.name)}>
                             {if @data.search, do: gettext("Добавить"), else: gettext("Убрать из категории")}
-                          </SaladUI.Button.button>
+                          </RitmicaWeb.WorkplaceControls.button>
                         </div>
                         <RitmicaWeb.Pagination.bounded id="member-pages" param="members_page" first={towards(@data,Map.take(@params,~w(category_id add name page)))} result={@data.members} />
                       </div>
@@ -373,23 +373,23 @@
                     <h2>{gettext("Маркетинговые каналы")}</h2>
                     <p class="work-hint">{gettext("Разрешения действуют во всей компании. В кампании участвуют только клиенты с действующим согласием на маркетинг и подходящим контактом.")}</p>
                   </div>
-                  <.link :if={@campaign_return} patch={CampaignComposer.return_path(@campaign_return)} class="work-button work-outline">{gettext("Вернуться к кампании")}</.link>
-                  <.link :if={!@campaign_return} navigate={path(org.id, :campaigns, branch && branch.id)}
-                    class="work-button work-outline">
+                  <RitmicaWeb.WorkplaceControls.action_link :if={@campaign_return} patch={CampaignComposer.return_path(@campaign_return)} variant="outline">{gettext("Вернуться к кампании")}</RitmicaWeb.WorkplaceControls.action_link>
+                  <RitmicaWeb.WorkplaceControls.action_link :if={!@campaign_return} navigate={path(org.id, :campaigns, branch && branch.id)}
+                    variant="outline">
                     {gettext("К кампаниям")}
-                  </.link>
+                  </RitmicaWeb.WorkplaceControls.action_link>
                 </header>
                 <ul class="notification-list">
                   <li :for={{label, raw} <- @channels} id={"campaign-channel-#{raw}"} class="campaign-channel-row">
                     <% channel = @data.campaign_channels[CampaignComposer.channel(raw)] %>
                     <div class="notification-heading">
                       <h3>{label}</h3>
-                      <SaladUI.Button.button type="button" class="work-button work-outline"
+                      <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
                         role="switch" aria-label={gettext("Разрешить %{channel} для маркетинга", channel: label)}
                         aria-checked={to_string(channel.allowed?)}
                         phx-click="channel" phx-value-channel={raw} phx-value-enabled={to_string(!channel.allowed?)}>
                         {if channel.allowed?, do: gettext("Отключить канал"), else: gettext("Разрешить канал")}
-                      </SaladUI.Button.button>
+                      </RitmicaWeb.WorkplaceControls.button>
                     </div>
                     <dl class="campaign-channel-facts">
                       <div>
@@ -463,9 +463,9 @@
                 <div :for={{state, count} <- Enum.sort(counts)}><dt>{status(state)}</dt><dd>{count}</dd></div>
               </dl>
               <div class="admin-actions">
-                <SaladUI.Button.button type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить")}</SaladUI.Button.button>
-                <SaladUI.Button.button :if={Enum.any?([:pending, :sending, :accepted], &Map.has_key?(counts, &1))}
-                  type="button" phx-click="resume" class="work-button work-outline">{gettext("Возобновить")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" phx-click="refresh" variant="outline">{gettext("Обновить")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button :if={Enum.any?([:pending, :sending, :accepted], &Map.has_key?(counts, &1))}
+                  type="button" phx-click="resume" variant="outline">{gettext("Возобновить")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </SaladUI.Card.card>
             <SaladUI.Card.card class="work-card admin-card admin-stack">
@@ -548,9 +548,9 @@
                   <p :if={@connection_errors == []} role="status" class="work-hint">{gettext("Формат полей верный. Доступ к Яндексу не проверялся.")}</p>
                   <p :if={errors != []} role="alert" class="work-alert">{gettext("Исправьте отмеченные поля и повторите проверку. Настройки не изменились.")}</p>
                   <div class="admin-actions">
-                    <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>{gettext("Сохранить подключение")}</SaladUI.Button.button>
-                    <SaladUI.Button.button type="submit" name="intent" value="check" variant="outline" class="work-button work-outline">{if errors == [], do: gettext("Проверить поля"), else: gettext("Повторить проверку")}</SaladUI.Button.button>
-                    <.link :if={@data.active} id="growth-disconnect-open" patch={towards(@data, %{"disconnect" => @data.active.id})} class="work-button work-outline">{gettext("Отключить")}</.link>
+                    <RitmicaWeb.WorkplaceControls.save_button>{gettext("Сохранить подключение")}</RitmicaWeb.WorkplaceControls.save_button>
+                    <RitmicaWeb.WorkplaceControls.button type="submit" name="intent" value="check" variant="outline">{if errors == [], do: gettext("Проверить поля"), else: gettext("Повторить проверку")}</RitmicaWeb.WorkplaceControls.button>
+                    <RitmicaWeb.WorkplaceControls.action_link :if={@data.active} id="growth-disconnect-open" patch={towards(@data, %{"disconnect" => @data.active.id})} variant="outline">{gettext("Отключить")}</RitmicaWeb.WorkplaceControls.action_link>
                   </div>
                 </form>
               </SaladUI.Card.card>
@@ -560,7 +560,7 @@
                 <form :if={@data.active && @data.active.counter_id} id="growth-goals" phx-submit="goals" class="admin-stack">
                   <input type="hidden" name="connection" value={@data.active.id} />
                   <RitmicaWeb.Settings.field :for={{label, event} <- @goals} id={"goal-#{event}"} name={event} label={label} description={gettext("Идентификатор цели в Метрике.")} value={@data.active.goals[event]} maxlength="80" placeholder={gettext("Цель не задана")} />
-                  <SaladUI.Button.button class="work-button work-outline">{gettext("Сохранить цели")}</SaladUI.Button.button>
+                  <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Сохранить цели")}</RitmicaWeb.WorkplaceControls.button>
                 </form>
               </SaladUI.Card.card>
             </div>
@@ -584,14 +584,14 @@
                 from={@data.from} to={@data.to} time_zone={@data.zone} required show_label />
               <RitmicaWeb.FilterBar.sort :if={section == :conversions} id="growth-conversions-order" value={@params["sort"]}
                 options={[{gettext("Сначала новые"), ""}, {gettext("Сначала ранние"), "oldest"}]} />
-              <SaladUI.Button.button class="work-button work-outline">{gettext("Показать")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button variant="outline">{gettext("Показать")}</RitmicaWeb.WorkplaceControls.button>
             </RitmicaWeb.FilterBar.form>
             <p :if={@data.report_error} class="work-alert" role="alert">{@data.report_error}</p>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <div class="growth-heading">
                 <h2>{gettext("Расходы Директа")}</h2>
-                <SaladUI.Button.button :if={@data.selected.active && @data.selected.direct_login} type="button" phx-click="import"
-                  class="work-button work-primary" phx-disable-with={gettext("Запрашиваем…")}>{gettext("Загрузить расходы")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button :if={@data.selected.active && @data.selected.direct_login} type="button" phx-click="import"
+                  variant="primary" phx-disable-with={gettext("Запрашиваем…")}>{gettext("Загрузить расходы")}</RitmicaWeb.WorkplaceControls.button>
               </div>
               <p :if={!(@data.selected.active && @data.selected.direct_login)} class="work-hint">{gettext("Для загрузки нужно активное подключение Директа.")}</p>
               <p :if={@data.report.campaigns == []} class="work-empty">{gettext("За выбранный период данных нет.")}</p>
@@ -615,7 +615,7 @@
                 <span>{gettext("Импорт №")}{job.id} {RitmicaWeb.Values.date_range(job.starts_on, job.ends_on)}</span>
                 <SaladUI.Badge.badge class="work-badge">{status(job.status)}</SaladUI.Badge.badge>
               </div>
-              <SaladUI.Button.button :if={@data.imports != []} type="button" phx-click="refresh" class="work-button work-outline">{gettext("Обновить состояние")}</SaladUI.Button.button>
+              <RitmicaWeb.WorkplaceControls.button :if={@data.imports != []} type="button" phx-click="refresh" variant="outline">{gettext("Обновить состояние")}</RitmicaWeb.WorkplaceControls.button>
             </SaladUI.Card.card>
             <SaladUI.Card.card :if={section == :sources && @data.report} class="work-card admin-card admin-stack">
               <h2>{gettext("Источники записи")}</h2>
@@ -664,9 +664,9 @@
               aria-labelledby="segment-leave-title">
               <h2 id="segment-leave-title">{gettext("Сохранить изменения сегмента?")}</h2>
               <div class="work-confirm-actions">
-                <SaladUI.Button.button type="button" class="work-button work-primary" data-save>{gettext("Сохранить и выйти")}</SaladUI.Button.button>
-                <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-discard>{gettext("Выйти без сохранения")}</SaladUI.Button.button>
-                <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" data-stay>{gettext("Продолжить редактирование")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" data-save>{gettext("Сохранить и выйти")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-discard>{gettext("Выйти без сохранения")}</RitmicaWeb.WorkplaceControls.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-stay>{gettext("Продолжить редактирование")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </RitmicaWeb.WorkplaceControls.dialog>
           <% end %>
@@ -688,9 +688,9 @@
                     <RitmicaWeb.CustomerPicker.search id="discount-customer-search" name="customer_search" data-editor-ignore label={gettext("Поиск по имени")} placeholder={gettext("Имя клиента")} value={@data.customer_search} maxlength="160" />
                     <.field name="customer" label={gettext("Клиент")} type="select" value={@draft["customer"]} options={[{gettext("Выберите клиента"), ""} | options(@data.rows)]} required />
                     <div :if={@data.customer_next || @data.customer_history != [0]} class="work-actions">
-                      <SaladUI.Button.button id="discount-back" type="button" class="work-button work-outline" variant="outline" phx-click="discount-page" phx-value-direction="back" disabled={@data.customer_history == [0]}>{gettext("Назад")}</SaladUI.Button.button>
+                      <RitmicaWeb.WorkplaceControls.button id="discount-back" type="button" variant="outline" phx-click="discount-page" phx-value-direction="back" disabled={@data.customer_history == [0]}>{gettext("Назад")}</RitmicaWeb.WorkplaceControls.button>
                       <span role="status">{gettext("Страница %{number}", number: length(@data.customer_history))}</span>
-                      <SaladUI.Button.button id="discount-next" type="button" class="work-button work-outline" variant="outline" phx-click="discount-page" phx-value-direction="next" disabled={is_nil(@data.customer_next)}>{gettext("Далее")}</SaladUI.Button.button>
+                      <RitmicaWeb.WorkplaceControls.button id="discount-next" type="button" variant="outline" phx-click="discount-page" phx-value-direction="next" disabled={is_nil(@data.customer_next)}>{gettext("Далее")}</RitmicaWeb.WorkplaceControls.button>
                     </div>
                     <RitmicaWeb.Disclosure.section id="discount-services" open={@error != nil}>
                       <:title>{if @draft["service"], do: label(options(@data.services), id(@draft["service"])), else: gettext("Выберите услугу")}</:title>
@@ -739,7 +739,7 @@
               <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
               <div :if={section == :connections} class="admin-stack">
                 <p>{gettext("Прекратится отправка новых целей и загрузка расходов. История останется доступной в отчётах.")}</p>
-                <SaladUI.Button.button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} class="work-button work-primary">{gettext("Подтвердить отключение")}</SaladUI.Button.button>
+                <RitmicaWeb.WorkplaceControls.button type="button" phx-click="disconnect" phx-value-connection={@data.active.id} variant="primary">{gettext("Подтвердить отключение")}</RitmicaWeb.WorkplaceControls.button>
               </div>
             </div>
           </RitmicaWeb.WorkplaceControls.dialog>

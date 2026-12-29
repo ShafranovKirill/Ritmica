@@ -710,7 +710,7 @@ defmodule RitmicaWeb.NewJournalEntry do
           <input type="hidden" name="entry[categories][]" value="" />
           <label :for={name <- @categories}><RitmicaWeb.WorkplaceControls.checkbox name="entry[categories][]" value={name} checked={name in List.wrap(@form["categories"])} /> {name}</label>
           <.field :if={@shared_settings?} label={gettext("Новая категория")} name="entry[category_name]" maxlength="80" value={@form["category_name"]} />
-          <SaladUI.Button.button :if={@shared_settings?} type="button" class="work-button work-outline" phx-click="add-category" phx-target={@target}>{gettext("Добавить категорию")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@shared_settings?} type="button" variant="outline" phx-click="add-category" phx-target={@target}>{gettext("Добавить категорию")}</RitmicaWeb.WorkplaceControls.button>
         </div>
         <div :if={@field == "color"} class="appointment-stack">
           <.field type="select" name="entry[color]" label={gettext("Цвет записи")} value={@form["color"]}

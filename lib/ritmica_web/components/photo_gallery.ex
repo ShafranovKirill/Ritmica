@@ -59,10 +59,10 @@ defmodule RitmicaWeb.PhotoGallery do
       <template><div class="order-card photo-gallery-row">
         <RitmicaWeb.OrderGrip.grip label={gettext("Переместить фотографию")} data-photo-grip />
         <SaladUI.Label.label :if={@name == "media"} class="service-toggle"><RitmicaWeb.WorkplaceControls.checkbox name="" data-directions-photo />{gettext("Только в разделе «Как пройти»")}</SaladUI.Label.label>
-        <SaladUI.Button.button :if={@square} type="button" variant="outline" class="work-button work-outline" data-reframe>{gettext("Изменить кадр")}</SaladUI.Button.button>
-        <SaladUI.Button.button :if={@share_to} type="button" class="work-button work-outline" data-share>{gettext("Добавить в прежнюю подборку локации")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :if={@square} type="button" variant="outline" data-reframe>{gettext("Изменить кадр")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button :if={@share_to} type="button" variant="outline" data-share>{gettext("Добавить в прежнюю подборку локации")}</RitmicaWeb.WorkplaceControls.button>
         <img alt={gettext("Фотография галереи")} />
-        <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" data-remove-photo>{gettext("Убрать")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-remove-photo>{gettext("Убрать")}</RitmicaWeb.WorkplaceControls.button>
       </div></template>
       <SaladUI.Label.label class="work-button work-outline gallery-upload">
         {gettext("Добавить фотографии")}

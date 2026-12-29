@@ -72,19 +72,19 @@ defmodule RitmicaWeb.WorkScheduleActivities do
       <span class="work-sr-only">{@label}</span>
       <.interval_times start={@start} finish={@finish} />
     </span>
-    <.link :if={@direct} id={@id <> "-trigger"} patch={@direct.link}
-      class="work-button work-outline schedule-actual-interval schedule-activity-trigger schedule-activity-direct"
+    <RitmicaWeb.WorkplaceControls.action_link :if={@direct} id={@id <> "-trigger"} patch={@direct.link}
+      variant="outline" class="schedule-actual-interval schedule-activity-trigger schedule-activity-direct"
       data-kind="booked" title={Enum.join([@direct.details.service | List.wrap(@direct.details.space.name)], " · ")}
       aria-label={gettext("%{service} · %{person}, %{day} · %{time}", service: @direct.details.service, person: @person.name, day: @day, time: @label)}>
       <.interval_times start={@start} finish={@finish} />
-    </.link>
+    </RitmicaWeb.WorkplaceControls.action_link>
     <div :if={@rows != [] && !@direct} class="schedule-activity" id={@id}>
-      <SaladUI.Button.button id={@id <> "-trigger"} type="button" variant="outline"
-        class="work-button work-outline schedule-actual-interval schedule-activity-trigger" data-kind="booked" data-activity-trigger
+      <RitmicaWeb.WorkplaceControls.button id={@id <> "-trigger"} type="button"
+        variant="outline" class="schedule-actual-interval schedule-activity-trigger" data-kind="booked" data-activity-trigger
         aria-haspopup="dialog" aria-controls={@id <> "-details"} aria-expanded="false"
         aria-label={gettext("Занятия · %{person}, %{day} · %{time}", person: @person.name, day: @day, time: @label)}>
         <.interval_times start={@start} finish={@finish} />
-      </SaladUI.Button.button>
+      </RitmicaWeb.WorkplaceControls.button>
       <section id={@id <> "-details"} popover="auto" class="schedule-activity-details" data-activity-details
         role="dialog" aria-labelledby={@id <> "-title"}>
         <div class="schedule-activity-body">
@@ -100,9 +100,9 @@ defmodule RitmicaWeb.WorkScheduleActivities do
                 </small>
                 <small><span :if={row.details.space.name}><RitmicaWeb.SpaceField.label space={row.details.space} /> · </span>{@data.branch.name}</small>
               </.link>
-              <.link :if={row.replacement} patch={row.replacement} class="work-button work-outline schedule-activity-replace">
+              <RitmicaWeb.WorkplaceControls.action_link :if={row.replacement} patch={row.replacement} variant="outline" class="schedule-activity-replace">
                 {gettext("Заменить исполнителя")}
-              </.link>
+              </RitmicaWeb.WorkplaceControls.action_link>
             </li>
           </ul>
         </div>

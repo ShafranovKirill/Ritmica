@@ -32,17 +32,17 @@ defmodule RitmicaWeb.AddressField do
       <AdminFields.field name={@name} label={if @map_enabled, do: gettext("Адрес для клиентов"), else: gettext("Адрес")}
         value={@value} maxlength="255" error={@error} data-client-address />
       <p :if={@map_enabled} class="work-hint">{gettext("Введите адрес так, как хотите показать его на странице записи.")}</p>
-      <SaladUI.Button.button :if={@configured && !@map_enabled} type="button" class="work-button work-outline" phx-click="suggest" phx-target={@myself}>{gettext("Найти адрес")}</SaladUI.Button.button>
+      <RitmicaWeb.WorkplaceControls.button :if={@configured && !@map_enabled} type="button" variant="outline" phx-click="suggest" phx-target={@myself}>{gettext("Найти адрес")}</RitmicaWeb.WorkplaceControls.button>
       <div :if={@configured && @map_enabled} id={@id <> "-map-search"} phx-update="ignore" class="admin-stack">
         <SaladUI.Label.label class="work-field">
           <span>{gettext("Найти точку на карте")}</span>
           <AdminFields.search_input data-map-query maxlength="255" placeholder={gettext("Улица и номер дома")} />
         </SaladUI.Label.label>
-        <SaladUI.Button.button type="button" class="work-button work-outline" data-map-search>{gettext("Найти адрес")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-map-search>{gettext("Найти адрес")}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
       <ul :if={@choices != []} data-query={@query}>
-        <li :for={address <- @choices}><SaladUI.Button.button type="button" class="work-button work-outline" data-address-choice={address}>{address}</SaladUI.Button.button></li>
+        <li :for={address <- @choices}><RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-address-choice={address}>{address}</RitmicaWeb.WorkplaceControls.button></li>
       </ul>
       <div :if={@map_enabled} id={@id <> "-point"} phx-update="ignore" class="admin-stack" data-point data-saved-preview={preview_key(assigns[:saved_preview_point])}>
         <input type="hidden" name="map_point[address]" value={@point["address"] || @value} />
@@ -52,7 +52,7 @@ defmodule RitmicaWeb.AddressField do
           <AdminFields.field name="map_point[lat]" label={gettext("Широта")} value={@point["lat"]} type="number" step="any" min="-85.051129" max="85.051129" />
           <AdminFields.field name="map_point[lon]" label={gettext("Долгота")} value={@point["lon"]} type="number" step="any" min="-180" max="180" />
         </div>
-        <SaladUI.Button.button type="button" class="work-button work-outline" data-preview-point>{gettext("Проверить на карте")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" data-preview-point>{gettext("Проверить на карте")}</RitmicaWeb.WorkplaceControls.button>
         <div data-map-preview></div>
         <p data-point-status role="status" class="work-hint"></p>
         <p data-map-preview-status role="status" class="work-hint"></p>

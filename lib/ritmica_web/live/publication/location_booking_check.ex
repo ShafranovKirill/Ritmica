@@ -123,16 +123,15 @@ defmodule RitmicaWeb.LocationBookingCheck do
 
   def trigger(assigns) do
     ~H"""
-    <SaladUI.Button.button
+    <RitmicaWeb.WorkplaceControls.button
       id="booking-check-trigger"
       type="button"
-      class="work-button work-outline"
       variant="outline"
       phx-click="open-booking-check"
       aria-haspopup="dialog"
     >
       {if @checked, do: gettext("Открыть проверку"), else: gettext("Проверить время")}
-    </SaladUI.Button.button>
+    </RitmicaWeb.WorkplaceControls.button>
     """
   end
 
@@ -248,9 +247,9 @@ defmodule RitmicaWeb.LocationBookingCheck do
             <h3>{title(@state)}</h3>
             <.explanation state={@state} check={@check} show_performer={@org.mode != :master} />
             <.repair_links :if={!@dirty && @state == :no_pair} org={@org} branch={@branch} check={@check} viewer={@viewer} />
-            <SaladUI.Button.button :if={@state == :failed} type="button" class="work-button work-outline" variant="outline" phx-click="open-booking-check">
+            <RitmicaWeb.WorkplaceControls.button :if={@state == :failed} type="button" variant="outline" phx-click="open-booking-check">
               {gettext("Повторить")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </SaladUI.Card.card>
           <form :if={@check.options != []} id="booking-check-form" class="booking-check-form" phx-change="booking-check-change" phx-submit="booking-check-submit">
             <input type="hidden" name="check_id" value={@check.id} />
@@ -260,9 +259,9 @@ defmodule RitmicaWeb.LocationBookingCheck do
               min={Date.to_iso8601(@today)}
               value={@check.selection.day} required error={@check.date_error} />
             <div class="admin-actions">
-              <SaladUI.Button.button type="submit" class="work-button work-primary" disabled={!is_nil(@check.task) || is_nil(pair(@check))}>
+              <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary" disabled={!is_nil(@check.task) || is_nil(pair(@check))}>
                 {gettext("Проверить время")}
-              </SaladUI.Button.button>
+              </RitmicaWeb.WorkplaceControls.button>
             </div>
           </form>
           <div :if={@check.options != []} id="booking-check-outcome" aria-live="polite" aria-busy={to_string(!is_nil(@check.task))}>
@@ -273,7 +272,7 @@ defmodule RitmicaWeb.LocationBookingCheck do
               <h3>{title(@state)}</h3>
               <.explanation state={@state} check={@check} show_performer={@org.mode != :master} />
               <div class="admin-actions">
-                <a :if={@state == :ready} href={@page.url} target="_blank" rel="noopener" class="work-button work-outline">{gettext("Открыть ссылку")}</a>
+                <RitmicaWeb.WorkplaceControls.action_link :if={@state == :ready} href={@page.url} target="_blank" rel="noopener" variant="outline">{gettext("Открыть ссылку")}</RitmicaWeb.WorkplaceControls.action_link>
                 <.link :if={!@dirty && @state == :unverified && payment_path(@org, @branch)} navigate={payment_path(@org, @branch)} class="work-inline-link">
                   {gettext("Настройки предоплаты")}
                 </.link>

@@ -34,10 +34,10 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
           {gettext("Последняя проверка")} · {checked_at(@states[provider])}
         </p>
         <p :if={provider == "regru"}>{dns_mode()}</p>
-        <.link id={"configure-" <> provider} patch={path(provider, "status")}
-          class="work-button work-outline" aria-label={gettext("Открыть %{provider}", provider: title)} aria-haspopup="dialog">
+        <RitmicaWeb.WorkplaceControls.action_link id={"configure-" <> provider} patch={path(provider, "status")}
+          variant="outline" aria-label={gettext("Открыть %{provider}", provider: title)} aria-haspopup="dialog">
           {gettext("Открыть")}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </SaladUI.Card.card>
     </section>
     <%= for {provider, title, _logo, description} <- @providers, @params["configure"] == provider do %>
@@ -53,8 +53,8 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
           kind={if @notice, do: @toast_kind, else: "success"}>
           {@notice || gettext("Сохранено.")}
           <:action :if={@undo}>
-            <SaladUI.Button.button type="button" variant="outline" phx-click="undo-integration"
-              phx-value-event={@undo.event} class="work-button work-outline">{gettext("Отменить сохранение")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" phx-click="undo-integration"
+              phx-value-event={@undo.event} variant="outline">{gettext("Отменить сохранение")}</RitmicaWeb.WorkplaceControls.button>
           </:action>
         </RitmicaWeb.WorkplaceControls.toast>
         <.connection_status :if={tab(@params) == "status"} provider={provider} description={description}
@@ -89,11 +89,11 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
         </div>
         <p :if={@state && !@state.checked_at} class="work-hint">{gettext("Проверьте подключение с сохранёнными учётными данными.")}</p>
         <p :if={!@state} class="work-hint">{gettext("Укажите учётные данные в настройках, чтобы проверить подключение.")}</p>
-        <SaladUI.Button.button :if={@state} type="button" phx-click="check-integration"
-          phx-value-provider={@provider} phx-disable-with={gettext("Проверяем…")} class="work-button work-primary">
+        <RitmicaWeb.WorkplaceControls.button :if={@state} type="button" phx-click="check-integration"
+          phx-value-provider={@provider} phx-disable-with={gettext("Проверяем…")} variant="primary">
           {gettext("Проверить подключение")}
-        </SaladUI.Button.button>
-        <.link :if={!@state} patch={path(@provider, "settings")} class="work-button work-primary">{gettext("Перейти в настройки")}</.link>
+        </RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.action_link :if={!@state} patch={path(@provider, "settings")} variant="primary">{gettext("Перейти в настройки")}</RitmicaWeb.WorkplaceControls.action_link>
       </SaladUI.Card.card>
       <SaladUI.Card.card :if={@provider == "regru"} class="work-card admin-card admin-stack">
         <h3>{gettext("Настройка DNS")}</h3>
@@ -119,11 +119,11 @@ defmodule RitmicaWeb.OperatorIntegrationFields do
         <.field :if={@provider == "regru"} name="password" label={gettext("Пароль API REG.RU")} type="password" required autocomplete="new-password" />
         <.field :if={@provider == "dadata"} name="token" label={gettext("API-ключ DaData")} type="password" required autocomplete="new-password" />
         <div class="work-confirm-actions">
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Сохранить")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="submit" name="intent" value="check" variant="outline"
-            class="work-button work-outline" phx-disable-with={gettext("Проверяем…")}>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" name="intent" value="check"
+            variant="outline" phx-disable-with={gettext("Проверяем…")}>
             {gettext("Проверить введённые данные")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </form>
       <p class="work-hint">{gettext("Проверка введённых данных не изменяет текущие настройки и состояние подключения.")}</p>

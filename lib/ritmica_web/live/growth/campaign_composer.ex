@@ -82,8 +82,8 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
         <h3 id="campaign-leave" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()}>{gettext("Отбросить изменения?")}</h3>
         <p>{gettext("Текст и выбранные условия не сохранятся. Кампания не запустится.")}</p>
         <div class="admin-actions">
-          <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="continue" phx-target={@myself}>{gettext("Продолжить")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="discard" phx-target={@myself}>{gettext("Отбросить")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" phx-click="continue" phx-target={@myself}>{gettext("Продолжить")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="discard" phx-target={@myself}>{gettext("Отбросить")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       <% else %>
       <p :if={@error} id="campaign-error" tabindex="-1" phx-mounted={Phoenix.LiveView.JS.focus()} class="work-alert" role="alert">{@error}</p>
@@ -91,12 +91,12 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
         <h3>{gettext("Кому отправить сообщение?")}</h3>
         <p class="work-hint">{gettext("Сохраните условия отбора клиентов. Сегмент появится здесь автоматически.")}</p>
         <div class="admin-actions">
-          <SaladUI.Button.button type="button" class="work-button work-primary" phx-click="templates" phx-target={@myself}>{gettext("Выбрать шаблон")}</SaladUI.Button.button>
-          <SaladUI.Button.button type="button" class="work-button work-outline" phx-click="segment" phx-target={@myself}>{gettext("Создать сегмент")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="primary" phx-click="templates" phx-target={@myself}>{gettext("Выбрать шаблон")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="segment" phx-target={@myself}>{gettext("Создать сегмент")}</RitmicaWeb.WorkplaceControls.button>
         </div>
         <div :if={@templates} class="admin-stack">
-          <SaladUI.Button.button :for={item <- SectionData.templates(@data.org)} type="button" class="work-button work-outline"
-            phx-click="segment" phx-value-id={item.id} phx-target={@myself}>{item.name}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :for={item <- SectionData.templates(@data.org)} type="button" variant="outline"
+            phx-click="segment" phx-value-id={item.id} phx-target={@myself}>{item.name}</RitmicaWeb.WorkplaceControls.button>
         </div>
       <% end %>
       <form :if={@segments != [] && !@preview} id="growth-campaign" phx-change="draft" phx-submit="preview" phx-target={@myself} class="admin-stack">
@@ -121,18 +121,18 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
         <p :if={!@preview.enabled} class="work-alert" role="status">{message(@preview.channel_error)}</p>
         <p :if={length(@preview.rows) > 1000} class="work-alert" role="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</p>
         <p :if={eligible(@preview) == 0} role="status">{if @preview.rows == [], do: gettext("В сегменте нет клиентов."), else: gettext("Все получатели исключены.")}</p>
-        <SaladUI.Button.button :if={!@preview.enabled} type="button" class="work-button work-outline" phx-click="settings" phx-target={@myself}>{gettext("Настроить канал")}</SaladUI.Button.button>
-        <SaladUI.Button.button :if={eligible(@preview) == 0 || length(@preview.rows) > 1000} type="button" class="work-button work-outline" phx-click="segment" phx-value-id={@preview.segment} phx-target={@myself}>{gettext("Изменить условия")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button :if={!@preview.enabled} type="button" variant="outline" phx-click="settings" phx-target={@myself}>{gettext("Настроить канал")}</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button :if={eligible(@preview) == 0 || length(@preview.rows) > 1000} type="button" variant="outline" phx-click="segment" phx-value-id={@preview.segment} phx-target={@myself}>{gettext("Изменить условия")}</RitmicaWeb.WorkplaceControls.button>
       </SaladUI.Card.card>
       <% end %>
       </div>
       <footer :if={!@leaving && @segments != []} class="notification-drawer-actions admin-actions">
-          <SaladUI.Button.button :if={!@preview} type="submit" form="growth-campaign" class="work-button work-primary">{gettext("Проверить аудиторию")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={@preview && launchable?(@preview)} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
-            class="work-button work-primary" phx-disable-with={gettext("Запускаем…")}>
+          <RitmicaWeb.WorkplaceControls.button :if={!@preview} type="submit" form="growth-campaign" variant="primary">{gettext("Проверить аудиторию")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@preview && launchable?(@preview)} type="button" id="growth-launch" phx-click="launch" phx-target={@myself}
+            variant="primary" phx-disable-with={gettext("Запускаем…")}>
             {gettext("Запустить для")} {Map.get(@preview.counts, nil, 0)}
-          </SaladUI.Button.button>
-          <SaladUI.Button.button type="button" :if={@preview} phx-click="edit-campaign" phx-target={@myself} class="work-button work-outline">{gettext("Изменить")}</SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button type="button" :if={@preview} phx-click="edit-campaign" phx-target={@myself} variant="outline">{gettext("Изменить")}</RitmicaWeb.WorkplaceControls.button>
       </footer>
     </div>
     """

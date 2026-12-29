@@ -144,9 +144,9 @@ defmodule RitmicaWeb.TodayDashboard do
     <section :if={@links != []} class="today-card">
       <h2>{gettext("Быстрые переходы")}</h2>
       <nav class="today-shortcuts" aria-label={gettext("Быстрые переходы")}>
-        <.link :for={{label, icon, path} <- @links} navigate={path} class="work-button work-outline">
+        <RitmicaWeb.WorkplaceControls.action_link :for={{label, icon, path} <- @links} navigate={path} variant="outline">
           <.icon name={icon} />{label}
-        </.link>
+        </RitmicaWeb.WorkplaceControls.action_link>
       </nav>
     </section>
     """

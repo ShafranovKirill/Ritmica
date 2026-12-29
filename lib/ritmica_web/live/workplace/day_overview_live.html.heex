@@ -37,10 +37,10 @@
             {if @scope == :offline, do: gettext("Не удалось загрузить локацию."), else: gettext("Обзор дня недоступен.")}
           </p>
           <div class="admin-actions">
-            <.link navigate="/panel" class="work-button work-outline">{gettext("В панель управления")}</.link>
-            <SaladUI.Button.button :if={@scope == :offline} type="button" class="work-button work-outline" phx-click="retry-block" phx-value-block="scope">
+            <RitmicaWeb.WorkplaceControls.action_link navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
+            <RitmicaWeb.WorkplaceControls.button :if={@scope == :offline} type="button" variant="outline" phx-click="retry-block" phx-value-block="scope">
               {gettext("Повторить")}
-            </SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.button>
           </div>
         <% end %>
       </main>

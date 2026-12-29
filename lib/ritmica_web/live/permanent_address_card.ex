@@ -88,8 +88,8 @@ defmodule RitmicaWeb.PermanentAddressCard do
           <RitmicaWeb.WorkplaceControls.input id={@id <> "-host"} aria-label={gettext("Постоянный поддомен")}
             readonly value={@summary.address.host} />
           <div class="admin-actions">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              data-copy-field={@id <> "-host"}>{gettext("Скопировать поддомен")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              data-copy-field={@id <> "-host"}>{gettext("Скопировать поддомен")}</RitmicaWeb.WorkplaceControls.button>
           </div>
           <span data-copy-feedback role="status"></span>
         </div>
@@ -122,17 +122,17 @@ defmodule RitmicaWeb.PermanentAddressCard do
           <RitmicaWeb.WorkplaceControls.input id={@id <> "-url"} aria-label={gettext("Ссылка для записи")}
             readonly value={@summary.link} />
           <div class="admin-actions">
-            <a href={@summary.link} class="work-button work-outline">{gettext("Открыть форму записи")}</a>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
-              data-copy-field={@id <> "-url"}>{gettext("Скопировать ссылку")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.action_link href={@summary.link} variant="outline">{gettext("Открыть форму записи")}</RitmicaWeb.WorkplaceControls.action_link>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
+              data-copy-field={@id <> "-url"}>{gettext("Скопировать ссылку")}</RitmicaWeb.WorkplaceControls.button>
           </div>
           <span data-copy-feedback role="status"></span>
         </div>
         <div :if={!@summary.local} class="admin-actions">
-          <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline"
+          <RitmicaWeb.WorkplaceControls.button type="button" variant="outline"
             phx-click="verify-address" phx-target={@myself}>
             {gettext("Проверить поддомен")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <p :if={@notice} role="status">{@notice}</p>
       </div>

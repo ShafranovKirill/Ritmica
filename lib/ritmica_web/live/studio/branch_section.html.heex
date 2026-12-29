@@ -71,10 +71,10 @@
           </.link>
         </div>
         <div class="admin-actions">
-          <.link :if={journal && RitmicaWeb.TableLinks.working?(@data, branch.id)}
-            navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} class="work-button work-outline">
+          <RitmicaWeb.WorkplaceControls.action_link :if={journal && RitmicaWeb.TableLinks.working?(@data, branch.id)}
+            navigate={RitmicaWeb.JournalPaths.journal_path(@data.org.id, branch.id, %{})} variant="outline">
             {gettext("В журнал")}
-          </.link>
+          </RitmicaWeb.WorkplaceControls.action_link>
           <RitmicaWeb.DataTable.action id={"edit-branch-#{branch.id}"} aria-haspopup="dialog" patch={RitmicaWeb.StudioNavigation.dialog_path(@data, @params, "edit_branch", branch.id)} icon="settings" label={gettext("Настройки локации")} />
         </div>
       </li>
@@ -88,7 +88,7 @@
         actor={@context.actor} token={@context.token} org={@data.org} zone={item.time_zone} target={{:branch,item.id}}
         tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
         <:actions>
-          <.link patch={RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} class="work-button work-outline">{gettext("Настройки локации")}</.link>
+          <RitmicaWeb.WorkplaceControls.action_link patch={RitmicaWeb.StudioNavigation.dialog_path(@data,@params,"edit_branch",item.id) <> "&from_card=1"} variant="outline">{gettext("Настройки локации")}</RitmicaWeb.WorkplaceControls.action_link>
         </:actions>
         <dl class="entity-facts">
           <div><dt>{gettext("Адрес")}</dt><dd>{Map.get(item,:address) || gettext("Не указан")}</dd></div>

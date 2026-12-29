@@ -195,12 +195,11 @@ defmodule RitmicaWeb.EntityNotes do
       <%= if @page do %>
         <div :if={!open? && (@page.write? || @page.rows == [])} class="note-start">
           <p :if={@page.rows == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
-          <SaladUI.Button.button :if={@page.write?} id={"#{@form_id}-add"} type="button"
-            variant="outline" class="work-button work-outline" phx-click="new" phx-target={@myself}
+          <RitmicaWeb.WorkplaceControls.button :if={@page.write?} id={"#{@form_id}-add"} type="button" variant="outline" phx-click="new" phx-target={@myself}
             phx-mounted={if @return_focus, do: Phoenix.LiveView.JS.focus()}>
             <RitmicaWeb.JournalComponents.journal_icon name="plus" />
             {gettext("Добавить заметку")}
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
         <form :if={@page.write? && open?} id={@form_id} phx-submit="save" phx-target={@myself} data-admin-editor data-editor-key={@key} class="work-stack">
           <input type="hidden" name="key" value={@key}/>
@@ -208,10 +207,10 @@ defmodule RitmicaWeb.EntityNotes do
             label={if @editing, do: gettext("Редактирование заметки"), else: gettext("Заметка")}
             value={@body} required maxlength="5000" phx-mounted={if @editing || @creating, do: Phoenix.LiveView.JS.focus()} />
           <div class="admin-actions">
-            <SaladUI.Button.button class="work-button work-primary" phx-disable-with={gettext("Сохраняем…")}>
+            <RitmicaWeb.WorkplaceControls.save_button>
               {if @editing || @creating, do: gettext("Сохранить"), else: gettext("Добавить заметку")}
-            </SaladUI.Button.button>
-            <SaladUI.Button.button :if={@editing || @creating} type="button" variant="outline" class="work-button work-outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</SaladUI.Button.button>
+            </RitmicaWeb.WorkplaceControls.save_button>
+            <RitmicaWeb.WorkplaceControls.button :if={@editing || @creating} type="button" variant="outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
           </div>
         </form>
         <p :if={!@on_demand && @page.rows == [] && !@cursor} class="work-hint">{gettext("Заметок пока нет.")}</p>
@@ -222,14 +221,14 @@ defmodule RitmicaWeb.EntityNotes do
           <p>{row.body}</p>
           <small :if={row.revision > 1}>{gettext("Изменено")}</small>
           <div :if={!@editing && !@creating && allowed?(assigns,row)} class="admin-actions">
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="edit" phx-value-id={row.id} phx-target={@myself}>{gettext("Изменить")}</SaladUI.Button.button>
-            <SaladUI.Button.button type="button" variant="outline" class="work-button work-outline" phx-click="delete" phx-value-id={row.id} phx-target={@myself} data-confirm={gettext("Удалить заметку?")}>{gettext("Удалить")}</SaladUI.Button.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="edit" phx-value-id={row.id} phx-target={@myself}>{gettext("Изменить")}</RitmicaWeb.WorkplaceControls.button>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="delete" phx-value-id={row.id} phx-target={@myself} data-confirm={gettext("Удалить заметку?")}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
           </div>
         </article>
         <div :if={@cursor || @page.more?} class="admin-actions">
-          <SaladUI.Button.button :if={@cursor} type="button" variant="outline" class="work-button work-outline" phx-click="latest" phx-target={@myself}>{gettext("К последним")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={length(@previous)>1} type="button" variant="outline" class="work-button work-outline" phx-click="newer" phx-target={@myself}>{gettext("Назад")}</SaladUI.Button.button>
-          <SaladUI.Button.button :if={@page.more?} type="button" variant="outline" class="work-button work-outline" phx-click="older" phx-target={@myself}>{gettext("Ранее")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@cursor} type="button" variant="outline" phx-click="latest" phx-target={@myself}>{gettext("К последним")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button :if={length(@previous)>1} type="button" variant="outline" phx-click="newer" phx-target={@myself}>{gettext("Назад")}</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button :if={@page.more?} type="button" variant="outline" phx-click="older" phx-target={@myself}>{gettext("Ранее")}</RitmicaWeb.WorkplaceControls.button>
         </div>
       <% end %>
     </section>

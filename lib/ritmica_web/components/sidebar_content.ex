@@ -132,7 +132,7 @@ defmodule RitmicaWeb.SidebarContent do
         </div>
         <form :if={@operator_visit} action="/admin/return" method="post" class="work-operator-return">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-          <SaladUI.Button.button type="submit" class="work-button work-primary">{gettext("Панель администратора платформы")}</SaladUI.Button.button>
+          <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Панель администратора платформы")}</RitmicaWeb.WorkplaceControls.button>
         </form>
       </div>
       <div class="work-sidebar-scroll">

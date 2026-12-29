@@ -51,11 +51,10 @@ defmodule RitmicaWeb.ServicePicker do
 
   defp option(assigns) do
     ~H"""
-    <SaladUI.Label.label class="booking-option">
-      <RitmicaWeb.WorkplaceControls.input type="radio" name={@name} value={@item.id} checked={to_string(@value) == to_string(@item.id)} />
+    <RitmicaWeb.WorkplaceControls.radio class="booking-option" name={@name} value={@item.id} checked={to_string(@value) == to_string(@item.id)}>
       <span><strong>{@item.name}</strong><small :if={@item[:duration]}>{@item.duration}</small></span>
       <span :if={@item[:price]} class="booking-price">{@item.price}</span>
-    </SaladUI.Label.label>
+    </RitmicaWeb.WorkplaceControls.radio>
     """
   end
 
@@ -84,7 +83,7 @@ defmodule RitmicaWeb.ServicePicker do
       <RitmicaWeb.AdminFields.field type="search" name={@prefix <> "[query]"} label={gettext("Поиск по услугам и категориям")} value={@row["query"]}/>
       <div class="admin-actions">
         <span>{gettext("Выбрано услуг: %{count}", count: length(@row["service_ids"]))}</span>
-        <SaladUI.Button.button type="button" class="work-button work-outline" variant="outline" phx-target={@target} phx-value-key={@key} phx-click="clear">{gettext("Очистить")}</SaladUI.Button.button>
+        <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-target={@target} phx-value-key={@key} phx-click="clear">{gettext("Очистить")}</RitmicaWeb.WorkplaceControls.button>
       </div>
       <input :for={id <- @hidden} type="hidden" name={@prefix <> "[service_ids][]"} value={id}/>
       <RitmicaWeb.Disclosure.section :for={{category,rows} <- @groups} id={"space-#{@key}-category-#{category.id}"} open class="appointment-service-group">

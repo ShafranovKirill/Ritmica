@@ -40,12 +40,12 @@ defmodule RitmicaWeb.SectionTabs do
       </svg>
       <div class="section-tabs-rail">
         <div class="section-tabs-list" role="tablist" aria-label={@label} aria-orientation="vertical">
-          <SaladUI.Button.button :for={{panel, index} <- Enum.with_index(@panel)}
-            type="button" variant="outline" class="work-button work-outline" role="tab"
+          <RitmicaWeb.WorkplaceControls.button :for={{panel, index} <- Enum.with_index(@panel)}
+            type="button" variant="outline" role="tab"
             id={panel[:tab_id] || panel.id <> "-tab"} aria-controls={panel.id}
             aria-selected={to_string(index == 0)} tabindex={if index == 0, do: "0", else: "-1"}>
             <span>{panel.label}<small :if={panel[:error]}>{gettext("Проверьте поля")}</small></span>
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
         </div>
       </div>
       <div class="section-tabs-content">

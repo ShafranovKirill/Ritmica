@@ -46,10 +46,10 @@
           <% end %>
         </td>
         <td class="team-action-cell">
-          <SaladUI.Button.button :if={row.kind != :invite} type="button" variant="outline" class="work-button work-outline team-more"
+          <RitmicaWeb.WorkplaceControls.button :if={row.kind != :invite} type="button" variant="outline" class="team-more"
             title={gettext("Действия для %{name}", name: row.name)} aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
             <span aria-hidden="true">⋯</span>
-          </SaladUI.Button.button>
+          </RitmicaWeb.WorkplaceControls.button>
           <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">
             <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>
             <.link :if={@data.org.role == :owner && !row.dismissed? && row.role != :owner}
@@ -82,8 +82,8 @@
       tab={@params["tab"]} path={fn tab -> info <> "&tab=" <> tab end}>
       <:summary><p>{item.position || item.role_label}</p></:summary>
       <:actions>
-        <.link id="staff-profile-link" navigate={profile_path(@data,item,@params)} class="work-button work-outline">{gettext("Открыть профиль")}</.link>
-        <.link :if={!item.dismissed? && @data.org.role == :owner} navigate={profile_path(@data,item,@params,%{"action" => "edit"})} class="work-button work-outline">{gettext("Редактировать")}</.link>
+        <RitmicaWeb.WorkplaceControls.action_link id="staff-profile-link" navigate={profile_path(@data,item,@params)} variant="outline">{gettext("Открыть профиль")}</RitmicaWeb.WorkplaceControls.action_link>
+        <RitmicaWeb.WorkplaceControls.action_link :if={!item.dismissed? && @data.org.role == :owner} navigate={profile_path(@data,item,@params,%{"action" => "edit"})} variant="outline">{gettext("Редактировать")}</RitmicaWeb.WorkplaceControls.action_link>
       </:actions>
       <dl class="entity-facts">
         <div><dt>{gettext("Роль в кабинете")}</dt><dd>{item.role_label}</dd></div>
