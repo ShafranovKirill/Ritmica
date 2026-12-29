@@ -48,7 +48,7 @@
         <td class="team-action-cell">
           <RitmicaWeb.WorkplaceControls.button :if={row.kind != :invite} type="button" variant="outline" class="team-more"
             title={gettext("Действия для %{name}", name: row.name)} aria-label={gettext("Действия для %{name}", name: row.name)} {%{"popovertarget" => "team-actions-#{row.kind}-#{row.id}"}}>
-            <span aria-hidden="true">⋯</span>
+            <RitmicaWeb.WorkplaceControls.more_icon />
           </RitmicaWeb.WorkplaceControls.button>
           <div :if={row.kind != :invite} popover id={"team-actions-#{row.kind}-#{row.id}"} class="team-action-popover" phx-hook="TeamActionMenu">
             <.link navigate={profile_path(@data, row, @params)}>{gettext("Открыть карточку")}</.link>

@@ -86,6 +86,8 @@ defmodule Ritmica.Browser.WorkplaceTest do
           env: [
             {"COOKIE", cookie},
             {"SCHEDULE_PATH", path},
+            {"WORK_SCHEDULE",
+             "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/work-schedule"},
             {"KIND", to_string(@kind)},
             {"SETTINGS", RitmicaWeb.StudioNavigation.path(s.org.id, :settings_index, s.branch.id)}
           ]
@@ -316,6 +318,8 @@ defmodule Ritmica.Browser.WorkplaceTest do
         stderr_to_stdout: true,
         env: [
           {"LOCATION", "/panel/companies/#{o}/locations/#{b}"},
+          {"TEAM", "/panel/companies/#{o}/network/team?branch=#{b}"},
+          {"DAY_CARDS", day_cards(s, trainer, session)},
           {"GROUP_PATH",
            "/journal?day=#{Date.add(s.day, -10)}&record=#{session.id}&record_kind=group"},
           {"OPERATOR_COOKIE", cookie},
@@ -333,5 +337,46 @@ defmodule Ritmica.Browser.WorkplaceTest do
       )
 
     assert status == 0, output
+  end
+
+  defp day_cards(s, trainer, session) do
+    import Phoenix.LiveViewTest, only: [render_component: 2]
+
+    {:ok, [org]} = Ritmica.Organizations.list_for_account(s.owner.id)
+
+    row = %{
+      id: session.id,
+      starts_at: session.starts_at,
+      customer_id: s.customer.id,
+      customer: "Анна Соколова",
+      service_id: s.service.id,
+      service: String.duplicate("Индивидуальное занятие ", 3),
+      performer_id: trainer.id,
+      performer: "Мария",
+      performer_name: "Мария",
+      room: nil,
+      course: "Пилатес",
+      trainer_id: trainer.id,
+      trainer: "Мария",
+      booked: 2,
+      capacity: 4
+    }
+
+    for rows <- [[row, %{row | id: row.id + 1}], []] do
+      blocks = %{
+        visits: {:ok, %{pending: rows, upcoming: rows}},
+        groups: {:ok, rows},
+        waitlist: {:ok, rows}
+      }
+
+      Enum.map_join(~w(visits groups waitlist), fn widget ->
+        render_component(&RitmicaWeb.BranchDayCards.card/1,
+          widget: widget,
+          blocks: blocks,
+          scope: %{s | org: org}
+        )
+      end)
+    end
+    |> Jason.encode!()
   end
 end

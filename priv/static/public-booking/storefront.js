@@ -1,5 +1,6 @@
+import {formatting} from "./format.js";
 import {catalogList} from "./catalog.js";
-import {node, action, icon} from "./dom.js";
+import {node, action, icon, template} from "./dom.js";
 import {photoCarousel, photoViewer} from "./store-gallery.js";
 import {confirmedPoint, locationMap, mapSnapshot} from "./store-location-map.js";
 
@@ -45,7 +46,7 @@ function locationCard(branch, yandex, t) {
   const directions = branch.directions?.trim() || branch.landmarks?.trim();
   const photos = locationPhotos(branch, "directions");
   const route = (directions || photos.length > 0) &&
-    document.getElementById("booking-contact-disclosure").content.firstElementChild.cloneNode(true);
+    template("booking-contact-disclosure");
   if (route) {
     route.querySelector("[data-contact-title]").textContent = t("Как пройти");
     const body = route.querySelector("[data-contact-methods]");
@@ -121,16 +122,16 @@ function plain(value) {
 }
 
 export function conditions({prices, min_minutes: min, max_minutes: max}, locale, t) {
+  const {serviceMoney} = formatting(locale);
   const amounts = prices.map(({kind, currency, price_minor}) => {
     if (kind === "unknown") return t("Цена по запросу");
     if (kind === "free") return t("Бесплатно");
-    return (kind === "from" ? t("от ") : "") + new Intl.NumberFormat(locale,
-      {style: "currency", currency, minimumFractionDigits: 0}).format(price_minor / 100);
+    return (kind === "from" ? t("от ") : "") + serviceMoney(price_minor, currency, {storefront: true});
   });
   return amounts.join(" / ") + " · " + (min === max ? min : min + "–" + max) + t(" мин");
 }
 
-export function storefront({data, config, master, phone, staffPhoto, open, viewWork, fetchPage, loading,
+export function storefront({data, config, master, phone, staffPhoto, open, viewWork, fetchPage,
   t, locale, state, save, book, choose, assets, signal}) {
   const {branch, catalog, performers, works} = data;
   const theme = config.content.theme;
@@ -275,7 +276,7 @@ export function storefront({data, config, master, phone, staffPhoto, open, viewW
   let elements, location;
   if (state.view === "catalog") {
     name = [services + " " + catalog.total, profile?.name].filter(Boolean).join(" · ");
-    elements = catalogList({catalog, state, save, t, serviceCard, fetchPage, loading});
+    elements = catalogList({catalog, state, save, t, serviceCard, fetchPage});
   } else if (state.view === "gallery") {
     name = [examples + " " + works.length, profile?.name].filter(Boolean).join(" · ");
     elements = [node("div", {class: "store-grid"}, workCards())];

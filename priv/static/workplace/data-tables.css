@@ -23,12 +23,13 @@
 .data-table-scroll .data-table :is(td, th), #network-register .network-register-table :is(td, th) {
   text-align: start;
   vertical-align: middle;
-  padding: .8rem .85rem;
   overflow-wrap: anywhere;
   white-space: normal;
   border-bottom: 1px solid var(--border);
 }
-.data-table-scroll .data-table thead th, #network-register thead th {
+.data-table-scroll .data-table :is(td, th), #network-register .network-register-table :is(td, th),
+.team-table :is(td, th) { padding: .8rem .85rem; }
+.data-table-scroll .data-table thead th, #network-register thead th, .team-table thead th {
   color: var(--muted);
   font-size: .85rem;
   font-weight: 600;

@@ -3,7 +3,7 @@
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
       <:action><RitmicaWeb.AdminFields.back_link navigate={back_path(assigns)} replace label={gettext("Назад")} /></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
-        <RitmicaWeb.WorkplaceControls.button id="staff-more" type="button" variant="outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}>⋯</RitmicaWeb.WorkplaceControls.button>
+        <RitmicaWeb.WorkplaceControls.button id="staff-more" type="button" variant="outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}><RitmicaWeb.WorkplaceControls.more_icon /></RitmicaWeb.WorkplaceControls.button>
         <div popover id="staff-actions"><RitmicaWeb.WorkplaceControls.button id="staff-dismiss" type="button" {%{"popovertarget" => "staff-actions", "popovertargetaction" => "hide"}} phx-click={Phoenix.LiveView.JS.patch(path(assigns,@tab,%{"action"=>"dismiss"}))} variant="danger">{gettext("Уволить")}</RitmicaWeb.WorkplaceControls.button></div>
       </:action>
       <:navigation>

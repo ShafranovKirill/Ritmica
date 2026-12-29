@@ -10,9 +10,9 @@ defmodule Ritmica.Browser.UIIntegrityTest do
     <main id="workplace">
       <AdminFields.field name="name" label="Название" />
       <AdminFields.field name="query" label="Поиск" type="search" />
-      <form id="unit-fixture">
+      <form id="unit-fixture" class="work-main admin-main admin-stack">
         <AdminFields.field name="amount" label="Цена" unit="₽" value="1250,50" inputmode="decimal" />
-        <AdminFields.field name="duration" label="Время" unit="мин" type="number" value="15" />
+        <AdminFields.field name="duration" label="Продолжительность индивидуального занятия с инструктором" unit="мин" type="number" value="15" />
         <AdminFields.field name="capacity" label="Количество" unit="шт." type="number" value="0" error="Укажите количество" />
       </form>
       <AdminFields.field name="notes" label="Описание" type="textarea" />

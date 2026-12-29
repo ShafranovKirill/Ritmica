@@ -1,5 +1,22 @@
 import {positionMenu} from "../workplace/select-menu.js";
 
+export function template(id) {
+  return document.getElementById(id).content.firstElementChild.cloneNode(true);
+}
+
+function skeleton(type, label) {
+  const block = template("booking-loading-" + type);
+  block.querySelector("[data-skeleton-label]").textContent = label;
+  return block;
+}
+
+export const loading = {
+  services: t => skeleton("list", t("Загружаем услуги…")),
+  schedule: t => skeleton("calendar", t("Загружаем расписание…")),
+  history: t => skeleton("list", t("Загружаем записи…")),
+  times: t => skeleton("list", t("Загружаем время…"))
+};
+
 // The public booking page renders the same SaladUI controls without a LiveView socket.
 export function bindSelect(field, onSelect) {
   const control = field.querySelector(".work-filter-select");

@@ -162,6 +162,20 @@ try {
     await button("Записаться · Pilates").waitFor();
   }
   await closePreview();
+  for (const width of [390, 768, 1280, 1440, 1920]) {
+    await page.setViewportSize({width, height: 900});
+    await openPreview();
+    await stage.locator(".store-gallery-open").press("Enter");
+    await stage.locator(".store-viewer[open] .store-viewer-close:focus-visible").waitFor();
+    await page.keyboard.press("Escape");
+    await stage.locator(".store-gallery-open:focus").waitFor();
+    await button("Записаться · Pilates").click();
+    if (process.argv[2] === "pro") await button("Анна").click();
+    await stage.locator(".visit-summary").getByText(/1\s?500\s*₽/).waitFor();
+    await frame.locator("[data-preview-reset]").click();
+    await button("Записаться · Pilates").waitFor();
+    await closePreview();
+  }
   await page.locator('button[form="publication-settings"]').click();
   await page.getByText("Настройки сохранены.", {exact:true}).first().waitFor();
   await openPreview();

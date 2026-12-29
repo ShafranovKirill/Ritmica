@@ -4,6 +4,7 @@
 
 | Задача | Первый документ | Что проверить дальше |
 | --- | --- | --- |
+| Доработать визуал без изменения UX | [ТЗ по UI](specs/ui-refinement-spec.md) | [Аудит](../development/reports/ui-refinement-audit.md) · [8 этапов](../development/ui-refinement/README.md) |
 | Обновить UX и UI рабочего кабинета | [ТЗ и 12 этапов](specs/cabinet-ux-spec.md#stages) | [Приёмка и снимки Ritmica](../development/reports/cabinet-ux/README.md) |
 | Запустить демо, подготовить окружение или выпустить сборку | [Запуск и эксплуатация](operations/runbook.md) | [CI, миграции и возврат](engineering/ci.md) |
 | Разобраться в продукте и подключить бизнес | [Требования и границы продукта](product/README.md) | [Подключение компании](product/client-onboarding.md) |

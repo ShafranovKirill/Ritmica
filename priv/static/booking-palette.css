@@ -28,6 +28,7 @@
   --booking-selection-ink: var(--booking-accent-ink);
   --booking-soft: color-mix(in srgb, var(--booking-accent) 9%, var(--booking-surface));
   --booking-viewer-ink: #fff;
+  --booking-viewer-backdrop: rgb(0 0 0 / 85%);
   --booking-scrim: rgb(0 0 0 / 48%);
 }
 

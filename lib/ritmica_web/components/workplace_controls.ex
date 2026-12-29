@@ -3,6 +3,14 @@ defmodule RitmicaWeb.WorkplaceControls do
   @moduledoc "Shared form controls for the administrative workplaces."
   use Phoenix.Component
 
+  def more_icon(assigns) do
+    ~H"""
+    <svg width="16" height="16" aria-hidden="true">
+      <use href="#ritmica-icon-ellipsis" />
+    </svg>
+    """
+  end
+
   @variants %{
     "primary" => {"default", "work-primary"},
     "outline" => {"outline", "work-outline"},

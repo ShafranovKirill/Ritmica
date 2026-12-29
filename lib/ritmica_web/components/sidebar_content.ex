@@ -198,7 +198,8 @@ defmodule RitmicaWeb.SidebarContent do
     <div id={if @schedule, do: "work-nav-schedule"} class={["work-nav-group", @active && "is-active"]}>
       <%= case @links do %>
         <% [{key, _name, target}] when key not in [:audit, :notifications, :publication, :bonuses, :loyalty, :branch_promotions, :passes, :certificates, :day_overview, :network_records, :network_report, :network_customers, :network_team, :network_roles] -> %>
-          <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]} class="work-nav-item" data-tooltip={@title} aria-label={@title}
+          <.link navigate={unless @registry_paths[key], do: target} patch={@registry_paths[key]}
+            class={["work-nav-item", key == :settings_index && "work-nav-settings"]} data-tooltip={@title} aria-label={@title}
             data-schedule-section={if @schedule, do: key} aria-current={if key == @current, do: "page"}>
             <RitmicaWeb.SidebarControls.icon name={@icon} /><span class="work-nav-label">{@title}</span>
           </.link>

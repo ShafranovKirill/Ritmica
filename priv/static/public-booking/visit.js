@@ -1,14 +1,14 @@
 import {storefront, conditions} from "./storefront.js";
 import {photoViewer} from "./store-gallery.js";
 import {photoLoading} from "./photo-loading.js";
-import {node, action, choice, icon} from "./dom.js";
+import {node, action, choice, icon, loading} from "./dom.js";
 import {formatting} from "./format.js";
 import {entity} from "./selection.js";
 
 const terms = row => ["price_minor", "price_ceiling_minor", "currency", "duration_minutes", "prepayment_required"]
   .map(key => row[key] ?? null).join("|");
 
-export function visitFlow({preview, api, staffPhoto, branch, offers, config, locale, t, show, loading, status, checkout, phone, stage, blocked, clear}) {
+export function visitFlow({preview, api, staffPhoto, branch, offers, config, locale, t, show, status, checkout, phone, stage, blocked, clear}) {
   const {today, addDays, dateLabel, clock, price} = formatting(locale);
   const zone = branch.time_zone;
   const first = today(zone);
@@ -116,7 +116,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
   }
 
   async function list(params) {
-    show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")), state.view && back);
+    show("loading", t("Онлайн-запись"), loading.services(t), state.view && back);
     const controller = request = new AbortController();
     const current = state;
     const read = async (offset, source = params) => {
@@ -193,7 +193,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
         }
       }
       const store = storefront({data, viewWork, config, master: master && people[0], phone, staffPhoto, assets, signal: controller.signal,
-        open, t, locale, state, save, loading, fetchPage: async offset => (await read(offset)).catalog,
+        open, t, locale, state, save, fetchPage: async offset => (await read(offset)).catalog,
         book: (item, staff) => open("book", item, staff), choose: id => push({view: "catalog", pinned: id})});
       // show() cancels the previous screen. Keep the controller for paging and photos.
       request = null;
@@ -243,7 +243,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
       state.view = "catalog";
     }
     if (params.get("view") !== "book") return list(params);
-    show("loading", t("Выберите дату и время"), loading("calendar", t("Загружаем расписание…")), back);
+    show("loading", t("Выберите дату и время"), loading.schedule(t), back);
     const controller = request = new AbortController();
     try {
       const result = localizedCatalog(await api("/catalog?" + params + "&lang=" + locale, null, null, controller.signal));
@@ -355,7 +355,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
     async function load(search = false, option = null) {
       stop();
       const controller = request = new AbortController();
-      output.replaceChildren(loading("calendar", t("Загружаем расписание…")));
+      output.replaceChildren(loading.schedule(t));
       const params = new URLSearchParams({view: option ? "time" : "starts", date: state.date,
         branch_id: branch.id, service_id: state.service, performer_id: option?.performer_id || state.filter});
       if (search) params.set("search", "next");

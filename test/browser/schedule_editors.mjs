@@ -1,3 +1,4 @@
+import { checkMenu } from "./action_menu.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -44,15 +45,46 @@ try {
       await checkLayout(size);
     }
   }
+  const view = process.env.KIND === "group" ? "week" : "month";
+  await page.goto(process.env.WORK_SCHEDULE + "?view=" + view);
+  const grid = page.locator(".phx-connected #schedule-grid");
+  await grid.locator(".work-schedule-person-total").first().waitFor();
+  assert.equal(await grid.locator(".work-schedule-week").count(), view === "week" ? 1 : 0);
+  for (const width of [390, 760, 761, 762, 763, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await grid.evaluate(wrapper => {
+      const heading = wrapper.querySelector(".work-schedule-total-heading");
+      const cell = wrapper.querySelector(".work-schedule-person-total");
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const person = (innerWidth <= 760 ? 7 : 11.5) * rem;
+      const total = (innerWidth <= 760 ? 3.75 : 5.25) * rem;
+      for (const left of [0, wrapper.scrollWidth]) {
+        wrapper.scrollLeft = left;
+        const start = wrapper.getBoundingClientRect().left + wrapper.clientLeft + person;
+        for (const element of [heading, cell]) {
+          const rect = element.getBoundingClientRect();
+          if (Math.abs(rect.left - start) > 1 || Math.abs(rect.width - total) > 1) {
+            throw Error(`${innerWidth}px ${element.className}: ${rect.left}/${rect.width}, expected ${start}/${total}`);
+          }
+        }
+      }
+    });
+  }
+
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 840 });
     await page.goto(process.env.SETTINGS);
     await page.locator(".phx-connected").first().waitFor();
+    if (width === 1440) {
+      await page.evaluate(theme => document.documentElement.dataset.theme = theme, process.env.KIND === "group" ? "dark" : "light");
+      await checkSettings(page);
+    }
     await page.locator(".studio-settings-card").getByRole("link", { name: "Пространства", exact: true }).press("Enter");
     await page.locator("#add-space").waitFor();
     assert.equal(await page.locator(".branch-profile-fields").count(), 0);
     assert.equal(await page.locator(".space-card:visible").count(), process.env.KIND === "group" ? 2 : 0);
     if (process.env.KIND === "group") {
+      await checkMenu(page.locator("[id^=space-menu-]").first(), /^actions-/);
       const rooms = page.locator(".space-row");
       const room = rooms.first();
       assert.match(await room.innerText(), /13\.02\.2035, 08:30 — 14\.02\.2035, 10:00/);
@@ -170,6 +202,14 @@ try {
       return [css.backgroundColor, css.boxShadow, css.borderTopWidth, css.color];
     });
     const plain = ["rgba(0, 0, 0, 0)", "none", "0px"];
+    const size = await star.boundingBox();
+    for (const [reducedMotion, duration] of [["reduce", "0s"], ["no-preference", "0.12s"]]) {
+      await page.emulateMedia({reducedMotion});
+      assert.equal(await star.evaluate(el => getComputedStyle(el).transitionDuration), duration);
+      assert.deepEqual(await star.boundingBox(), size);
+      assert.deepEqual((await starStyle()).slice(0, 3), plain);
+    }
+    await page.emulateMedia({reducedMotion: null});
     const idle = await starStyle();
     assert.deepEqual(idle.slice(0, 3), plain);
     await star.hover();
@@ -312,4 +352,34 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
+}
+
+async function checkSettings(page) {
+  const rail = page.locator("[data-journal-rail]:visible").first();
+  const link = page.locator('.work-sidebar-nav a[aria-label="Настройки"]');
+  async function checkIcon(size) {
+    const icon = link.locator("svg");
+    const box = await icon.boundingBox();
+    const item = await link.boundingBox();
+    assert(Math.abs(box.width - size) < 0.1 && Math.abs(box.height - size) < 0.1);
+    assert(Math.abs(box.y + box.height / 2 - item.y - item.height / 2) <= 1);
+  }
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({width, height: 900});
+    if (width === 390 || await page.locator(".journal-rail-compact").count()) await rail.click();
+    await page.locator(width === 390 ? ".work-shell.sidebar-expanded" : ".work-shell:not(.journal-rail-compact)").waitFor();
+    await link.scrollIntoViewIfNeeded();
+    await checkIcon(18.975);
+    if (width === 390) {
+      await page.keyboard.press("Escape");
+      continue;
+    }
+    await rail.click();
+    await page.locator(".work-shell.journal-rail-compact").waitFor();
+    await link.hover();
+    await link.locator(".work-nav-label:popover-open").filter({hasText: "Настройки"}).waitFor();
+    await checkIcon(17.25);
+    await rail.click();
+  }
+  await page.setViewportSize({width: 1440, height: 840});
 }

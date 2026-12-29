@@ -20,14 +20,27 @@
   #day-overview-screen .branch-day-heading { padding-inline-end:12rem; }
   #day-overview-screen .dashboard-layout-toolbar { margin-top:-3rem; align-items:start; justify-self:end; }
 }
+@media (max-width:760px) {
+  .branch-day-table tbody td:first-child { text-align:end; font-weight:650; }
+  .branch-day-table tbody td:nth-child(2) { font-weight:650; }
+}
 @media (max-width:640px) {
   .branch-day-card { padding:.85rem; }
   .branch-day-numbers { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
   .branch-day-numbers div { border:0; padding:0; }
   .branch-day-table thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
-  .branch-day-table,.branch-day-table tbody { display:block; }
-  .branch-day-table tr { display:grid; grid-template-columns:4rem minmax(0,1fr); gap:.3rem .6rem; padding:.7rem 0; border-top:1px solid var(--border); }
+  .branch-day-table,.branch-day-table caption,.branch-day-table tbody { display:block; }
+  .branch-day-table tbody tr {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:center;
+    gap:.4rem .55rem;
+    padding:.75rem 0;
+    border-top:1px solid var(--border);
+  }
   .branch-day-table td,.branch-day-table td:first-child { width:auto; padding:0; border:0; }
-  .branch-day-table td[data-label] { grid-column:2; font-size:.86rem; }
-  .branch-day-table td[data-label]::before { content:attr(data-label) " · "; color:var(--muted); }
+  .branch-day-table tbody td:first-child { grid-area:1 / 2; }
+  .branch-day-table tbody td:nth-child(2) { grid-area:1 / 1; }
+  .branch-day-table td[data-label] { font-size:.86rem; }
+  .branch-day-table td[data-label]::before { display:block; content:attr(data-label); font-size:.78rem; color:var(--muted); }
 }

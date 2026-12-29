@@ -29,7 +29,7 @@
           </span>
         </SaladUI.Button.button>
         <div :if={row["archived"] == "false"}>
-          <RitmicaWeb.WorkplaceControls.button id={"space-menu-#{key}"} type="button" variant="outline" class="team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}>⋯</RitmicaWeb.WorkplaceControls.button>
+          <RitmicaWeb.WorkplaceControls.button id={"space-menu-#{key}"} type="button" variant="outline" class="team-more" aria-label={gettext("Действия для %{name}", name: row["name"])} {%{"popovertarget" => "actions-#{key}"}}><RitmicaWeb.WorkplaceControls.more_icon /></RitmicaWeb.WorkplaceControls.button>
           <SaladUI.Menu.menu id={"actions-#{key}"} class="team-action-popover space-actions" popover="auto" phx-hook="TeamActionMenu">
             <RitmicaWeb.WorkplaceControls.button :for={{action,label} <- [{"edit",gettext("Редактировать")},{"duplicate",gettext("Дублировать")},{"close",gettext("Закрыть на время")},{"archive",gettext("Архивировать")}]} type="button" variant="outline" phx-click={action} phx-target={@myself} phx-value-key={key} {%{"popovertarget" => "actions-#{key}", "popovertargetaction" => "hide"}}>{label}</RitmicaWeb.WorkplaceControls.button>
           </SaladUI.Menu.menu>

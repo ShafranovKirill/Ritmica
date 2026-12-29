@@ -1,3 +1,4 @@
+import {assertBookingStyles} from "./booking_styles.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -170,6 +171,7 @@ try {
       }
       css.release();
       await page.locator(".phx-connected").first().waitFor();
+      await assertBookingStyles(page);
       if (showCalendar && width === 1440) {
         // The account menu enables quick navigation. A reload must reveal the
         // corresponding shortcut tiles in the first frame.

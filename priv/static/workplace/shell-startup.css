@@ -125,9 +125,8 @@ body:has(.journal-topline .schedule-intervals) .work-startup-journal-intervals,
 .work-startup-toggle,.work-startup-action,.work-startup-tabs i,.work-startup-journal-controls :is(i,b),.work-startup-journal-tools i {
   background:var(--startup-placeholder);
 }
-.work-startup-brand,.work-startup-context,.work-startup-row,.work-startup-calendar-header,
-.work-startup-calendar-days,.work-startup-shortcut,.work-startup-account,
-.work-startup-toggle,.work-startup-title,.work-startup-action,.work-startup-tabs,.work-startup-journal-controls,.work-startup-journal-tools {
+/* Animate groups, keeping the rail and its border stationary. */
+.work-startup-brand-shell,.work-startup-scroll,.work-startup-account,.work-startup-heading {
   animation:work-first-frame-pulse 1.8s ease-in-out infinite;
 }
 @keyframes work-first-frame-pulse { 50% { opacity:.5; } }

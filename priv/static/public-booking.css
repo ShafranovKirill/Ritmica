@@ -1,13 +1,9 @@
 @import "./booking-palette.css";
-@import "./workplace/loading.css";
-@import "./workplace/dialog-close.css";
-@import "./workplace/search.css";
-@import "./workplace/text-links.css";
 @media (scripting:none) { .booking-initial-loading { display:none; } }
 .booking-loading-overdue {
   visibility:hidden; max-height:0; overflow:hidden; animation:booking-loading-overdue 0s 8s forwards;
 }
-.booking-loading .work-skeleton-bar { animation-iteration-count:4; }
+.booking-loading { --work-pulse-count:4; }
 @keyframes booking-loading-overdue { to { visibility:visible; max-height:none; overflow:visible; } }
 :where(.booking-body, .booking-page-preview) {
   --booking-gutter: 24px;
@@ -1052,11 +1048,11 @@ article.store-card > .booking-muted { padding-block: 12px; text-align: center; }
   padding: clamp(12px, 3vw, 24px);
   overflow: hidden;
   background: transparent;
-  color: #fff;
+  color: var(--booking-viewer-ink);
   border: 0;
   border-radius: 0;
 }
-.store-viewer::backdrop { background: rgb(0 0 0 / 85%); }
+.store-viewer::backdrop { background: var(--booking-viewer-backdrop); }
 .store-viewer .store-frame {
   position: relative;
   display: grid;

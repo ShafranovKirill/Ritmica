@@ -39,11 +39,17 @@ defmodule RitmicaWeb.WorkplaceLayout do
     workplace/text-links.css
   )
 
-  @styles ~w(
-    workplace.css staff_profile.css work_schedule.css public-booking.css
-    workplace/focus-visibility.css vendor/event-calendar/event-calendar.min.css
-    workplace/toast.css
-  )
+  # Preserve cascade order. Only the panel waits for the additional page styles.
+  @styles [
+    {"workplace.css", :main},
+    {"staff_profile.css", :panel},
+    {"work_schedule.css", :panel},
+    {"public-booking.css", :panel},
+    {"workplace/focus-visibility.css", :optional},
+    {"vendor/event-calendar/event-calendar.min.css", :panel},
+    {"workplace/toast.css", :optional}
+  ]
+  @panel_styles Enum.count(@styles, fn {_, scope} -> scope == :panel end)
 
   def root(assigns) do
     assigns =
@@ -51,6 +57,7 @@ defmodule RitmicaWeb.WorkplaceLayout do
       |> assign(:icon_sprite, Phoenix.HTML.raw(@sprite_html))
       |> assign(:critical_assets, Phoenix.HTML.raw(@critical_assets))
       |> assign(:styles, @styles)
+      |> assign(:panel_styles, @panel_styles)
       |> assign(:shell_styles, @shell_styles)
 
     ~H"""
@@ -62,18 +69,18 @@ defmodule RitmicaWeb.WorkplaceLayout do
         <meta name="csrf-token" content={Plug.CSRFProtection.get_csrf_token()} />
         <meta :if={Ritmica.Gettext.locale() == "en"} name="workplace-messages" content={Jason.encode!(RitmicaWeb.BrowserTranslations.messages())} />
         <title>{gettext("Панель управления — Ritmica")}</title>
-        <meta name="workplace-shell-styles" content={length(@shell_styles)} />
+        <meta name="workplace-shell-styles" content={length(@shell_styles)} data-panel-styles={@panel_styles} />
         {@critical_assets}
         <script id="work-sidebar-module" type="module" async fetchpriority="high" src="/work-assets/workplace/sidebar.js"></script>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-graphite.svg" />
         <link :for={style <- @shell_styles} rel="stylesheet" media="print" fetchpriority="high"
           href={"/work-assets/" <> style} data-workplace-shell-style
           onload="ritmicaStyleSettled(this, true)" onerror="ritmicaStyleSettled(this, false)" />
-        <link :for={style <- @styles} rel="stylesheet" media="print" fetchpriority="low"
-          href={"/work-assets/" <> style} data-workplace-style
+        <link :for={{style, scope} <- @styles} rel="stylesheet" media="print" fetchpriority="low"
+          href={"/work-assets/" <> style} data-workplace-style={scope}
           onload="ritmicaStyleSettled(this, true)" onerror="ritmicaStyleSettled(this, false)" />
         <noscript>
-          <link :for={style <- @styles} rel="stylesheet" href={"/work-assets/" <> style} />
+          <link :for={{style, _} <- @styles} rel="stylesheet" href={"/work-assets/" <> style} />
         </noscript>
         <script defer src="/work-assets/workplace/focus-visibility.js"></script>
         <script defer src="/work-assets/phoenix.min.js"></script>

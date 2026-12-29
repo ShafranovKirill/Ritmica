@@ -1,4 +1,6 @@
 :root {
+  --menu-shadow: 0 6px 24px var(--shadow-popover);
+  --modal-shadow: 0 20px 90px var(--shadow-dialog);
   color-scheme: light;
   --background: #f7f7f8;
   --surface: #fff;
@@ -41,6 +43,9 @@
   --control-radius: var(--ritmica-border-radius);
   --control-radius-compact: var(--control-radius);
   --calendar-day-radius: .4rem;
+  --field-text-size: .86rem;
+  --field-label-weight: 650;
+  --settings-hint-size: .8125rem;
   --control-height: 2.55rem;
   --control-height-compact: 2.15rem;
   --control-height-login: 3rem;

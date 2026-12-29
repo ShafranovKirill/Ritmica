@@ -1,3 +1,4 @@
+import {assertBookingStyles} from "./booking_styles.mjs";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -46,6 +47,10 @@ try {
       assert.equal(await rail.isVisible(), false);
       assert(await page.locator(".work-startup-title").isVisible());
       assert(await page.locator(".work-startup-action").isVisible());
+      const startup = await page.locator(".work-startup-heading").boundingBox();
+      const pulses = await page.locator("#work-shell-startup").evaluate(el =>
+        el.getAnimations({subtree: true}).filter(a => a.animationName === "work-first-frame-pulse").length);
+      assert.equal(pulses, width === 390 ? 0 : 4);
       if (width === 390) {
         assert.equal(await page.locator(".work-startup-rail").isVisible(), false);
         assert.equal(await page.locator(".work-startup-toggle").evaluate(el => getComputedStyle(el).animationName), "none");
@@ -63,6 +68,10 @@ try {
         throw new Error(JSON.stringify(status), {cause: error});
       }
       assert.equal(await nav.getAttribute("aria-busy"), null);
+      const heading = await page.locator(".admin-page-heading").boundingBox();
+      for (const edge of ["x", "y", "width", "height"]) {
+        assert(Math.abs(startup[edge] - heading[edge]) <= 1, JSON.stringify({width, edge, startup, heading}));
+      }
       // The local SVG symbol has actual drawn geometry before the rest of the JS loads.
       const geometry = await rail.locator("svg use").evaluate(el => {
         const symbol = document.querySelector(el.getAttribute("href"));
@@ -81,6 +90,8 @@ try {
       workplace.release();
       calendar.release();
       await page.locator(".phx-connected").first().waitFor();
+      assert.equal(await page.evaluate(() => performance.getEntriesByName("ritmica-workplace-ready").length), 1);
+      await assertBookingStyles(page);
       assert(await shell.evaluate((el, state) => el.classList.contains(state), state));
       if (width === 390) {
         assert(await page.locator(".work-workspace").first().evaluate(el => el.inert));

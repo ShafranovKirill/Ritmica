@@ -1,7 +1,6 @@
-import {node, action, bindSelect} from "./dom.js";
+import {node, action, bindSelect, template, loading} from "./dom.js";
 
-export function catalogList({catalog, state, save, t, serviceCard, fetchPage, loading}) {
-  const template = id => document.getElementById(id).content.firstElementChild.cloneNode(true);
+export function catalogList({catalog, state, save, t, serviceCard, fetchPage}) {
   const search = template("booking-search");
   search.querySelector("[data-search-label]").textContent = t("Поиск по названию");
   const input = search.querySelector("input");
@@ -31,7 +30,7 @@ export function catalogList({catalog, state, save, t, serviceCard, fetchPage, lo
   async function load(offset) {
     const current = ++generation;
     count.textContent = "";
-    tail.replaceChildren(loading("list", t("Загружаем услуги…")));
+    tail.replaceChildren(loading.services(t));
     try {
       const page = await fetchPage(offset);
       if (current !== generation || !tail.isConnected) return;

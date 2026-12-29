@@ -39,7 +39,7 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
 #visit-sheet.saved-visit-dialog {
   width:min(80rem,calc(100vw - 3rem)); height:min(45rem,calc(100dvh - 3rem)); margin:auto;
   padding:0; border:1px solid var(--border); border-radius:1rem;
-  background:var(--background); box-shadow:0 20px 90px var(--shadow-dialog); overflow:hidden;
+  background:var(--background); box-shadow:var(--modal-shadow); overflow:hidden;
 }
 .saved-visit-dialog > .saved-visit-heading, .saved-visit-dialog > .work-sheet-footer {
   flex:none; background:var(--surface); align-items:center;

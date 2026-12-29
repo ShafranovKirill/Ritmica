@@ -143,6 +143,14 @@ defmodule RitmicaWeb.PublicPage do
     )
   end
 
+  # Panel previews already receive the shared controls through workplace.css.
+  defp booking_styles(assigns) do
+    ~H"""
+    <link :for={name <- ~w(loading dialog-close search text-links)} rel="stylesheet" href={"/work-assets/workplace/#{name}.css"} />
+    <link rel="stylesheet" href="/work-assets/public-booking.css" />
+    """
+  end
+
   def location_document(assigns) do
     ~H"""
     <!DOCTYPE html>
@@ -152,7 +160,7 @@ defmodule RitmicaWeb.PublicPage do
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{@options[:title] || copy(@locale, "Онлайн-запись", "Online booking")}</title>
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
-        <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <.booking_styles />
       </head>
       <body class="booking-body">
         <main class="booking-page">
@@ -249,7 +257,7 @@ defmodule RitmicaWeb.PublicPage do
         <link rel="icon" type="image/svg+xml" href="/work-assets/brand/ritmica-icon.svg" />
         <link rel="stylesheet" href="/work-assets/workplace/filter-bar.css" />
         <link rel="stylesheet" href="/work-assets/workplace/disclosure.css" />
-        <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <.booking_styles />
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <script :if={@locale == "en"} src="/work-assets/public-booking-en.js" defer></script>
         <script type="module" src="/work-assets/public-booking.js"></script>
@@ -300,7 +308,7 @@ defmodule RitmicaWeb.PublicPage do
             <RitmicaWeb.SelectField.select id="booking-seats" name="seats" label={copy(@locale, "Количество мест", "Number of seats")}
               value="1" options={[{"1", "1"}]} />
           </template>
-          <template :for={type <- [:list, :calendar, :table]} id={"booking-loading-#{type}"}>
+          <template :for={type <- [:list, :calendar]} id={"booking-loading-#{type}"}>
             <.booking_loading type={type} locale={@locale} />
           </template>
           <div id="public-booking" data-mode={@mode} data-api={@api} data-frame-origins={Jason.encode!(Map.get(@form, :frame_ancestors, []))} data-funnel-token={@funnel_token} data-first-step={@first} data-config={Jason.encode!(@browser_form)} data-preview={@preview && Jason.encode!(@preview)}>
@@ -396,7 +404,7 @@ defmodule RitmicaWeb.PublicPage do
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{copy(@locale, "Статус оплаты", "Payment status")} — Ritmica</title>
-        <link rel="stylesheet" href="/work-assets/public-booking.css" />
+        <.booking_styles />
         <RitmicaWeb.WorkplaceControls.focus_assets />
         <RitmicaWeb.WorkplaceControls.toast_assets />
       </head>

@@ -21,6 +21,7 @@ try {
     await open.press("Enter");
     const frame = page.frames().find(f => f.parentFrame());
     await frame.locator("[data-booking-mounted]").waitFor();
+    await checkServicePrices(frame, lang);
     const caption = frame.locator(".booking-footer > span");
     assert.equal(await caption.innerText(), lang === "ru" ? "В партнерстве с" : "In partnership with");
     const signature = frame.getByRole("link", {name: "Ritmica", exact: true});
@@ -87,4 +88,25 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function checkServicePrices(frame, lang) {
+  const values = await frame.evaluate(async locale => {
+    const {formatting} = await import("/work-assets/public-booking/format.js");
+    const {conditions} = await import("/work-assets/public-booking/storefront.js");
+    const {price, money} = formatting(locale);
+    const t = key => locale === "ru" ? key : window.ritmicaBookingEnglish[key];
+    const label = (kind, price_minor, currency = "RUB") => conditions({
+      prices: [{kind, currency, price_minor}], min_minutes: 30, max_minutes: 30
+    }, locale, t).split(" · ")[0];
+    const offer = (price_minor, price_ceiling_minor) => price({currency: "RUB", price_minor, price_ceiling_minor});
+    return [label("unknown"), label("free", 0), offer(0), label("from", 190000), offer(190000),
+      label("fixed", 190005), offer(190005), offer(190000, 190050), money(190000, "RUB"),
+      label("fixed", 190000, "USD"), price({price_minor: 190000, currency: "USD"})];
+  }, lang);
+  assert.deepEqual(values.map(value => value.replaceAll("\u00a0", " ")), lang === "ru"
+    ? ["Цена по запросу", "Бесплатно", "0 ₽", "от 1 900 ₽", "1 900 ₽", "1 900,05 ₽", "1 900,05 ₽",
+      "1 900 ₽–1 900,50 ₽", "1 900,00 ₽", "1 900 $", "1 900,00 $"]
+    : ["Price on request", "Free", "RUB 0", "from RUB 1,900", "RUB 1,900", "RUB 1,900.05", "RUB 1,900.05",
+      "RUB 1,900–RUB 1,900.50", "RUB 1,900.00", "$1,900", "$1,900.00"]);
 }

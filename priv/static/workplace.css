@@ -86,13 +86,13 @@ body.work-auth { display: block; padding: 0; min-height: 100vh; }
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(100cqw / 6 - 1px), var(--border) calc(100cqw / 6 - 1px) calc(100cqw / 6));
 }
 
-.ritmica-field-error { margin: 0; color: var(--error); font-size: .875rem; line-height: 1.4; }
+.ritmica-field-error { margin: 0; color: var(--error); font-size: var(--field-text-size); font-weight: 400; line-height: 1.4; }
 
 /* AlertDialog geometry shared with the server-rendered journal and staff confirmations. */
 .work-alert-popup, dialog#journal-move-confirm, #dismiss-staff-dialog .staff-confirm {
   box-sizing:border-box; width:min(32rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem);
   overflow:auto; padding:1.5rem; border:1px solid var(--border); border-radius:.75rem;
-  background:var(--surface); color:var(--ink); box-shadow:0 12px 40px var(--shadow-popover);
+  background:var(--surface); color:var(--ink); box-shadow:var(--modal-shadow);
 }
 .work-alert-popup {
   position:fixed; z-index:151; top:50%; left:50%; transform:translate(-50%,-50%);

@@ -20,6 +20,7 @@ try {
       return route.fulfill({path, contentType:"text/javascript"});
     if (pathname === "/booking") return route.fulfill({contentType:"text/html", body:
       '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/workplace/filter-bar.css">' +
+      ["loading", "dialog-close", "search", "text-links"].map(name => `<link rel="stylesheet" href="/workplace/${name}.css">`).join("") +
       '<link rel="stylesheet" href="/public-booking.css"><link rel="stylesheet" href="/booking-embed.css"><body class="booking-body"><main class="booking-page">' +
       '<label class="booking-field">Имя<input></label><div class="catalog-filters"></div>' +
       '<button class="booking-button">Записаться</button></main><div data-ritmica-booking data-ritmica-panel><button>Открыть</button></div>'});
@@ -29,7 +30,7 @@ try {
       '<link rel="stylesheet" href="/staff_profile.css"><link rel="stylesheet" href="/work_schedule.css"><link rel="stylesheet" href="/public-booking.css">' + process.env.UI_FIXTURE});
   });
   page.on("response", r => { if (!r.ok()) errors.push(r.url()); });
-  for (const width of [390,1440]) {
+  for (const width of [390,768,1280,1440,1920]) {
     await page.setViewportSize({width,height:900});
     await page.goto("http://fixture.test/");
     await page.evaluate(async () => {
@@ -75,7 +76,15 @@ try {
         const standard = ["[name=name]","[name=query]","textarea","#field-location [role=combobox]",
           "#link","#checkout-url-fixture",".finance-checkout button[data-copy-field]",".finance-checkout a","#photo button"];
         const compact = ["[name=filter]","#field-sort [role=combobox]",".work-filter-row-compact .work-button"];
+        const typography = selector => {
+          const s = css(selector);
+          return [s.fontSize, s.fontWeight];
+        };
         return {
+          labels: [".work-field:has([name=name]) > span:first-child", "#field-location-label",
+            ".work-field:has([name=duration]) > span:first-child"].map(typography),
+          errors: [".ritmica-field-error", "#field-missing-error"].map(typography),
+          shell: [css("#unit-fixture").maxWidth, css("#unit-fixture").rowGap, css(".work-primary").fontWeight],
           switches: [...document.querySelectorAll('[role=switch]')].map(e => {
             const s = getComputedStyle(e);
             return [s.width,s.height,s.border,s.borderRadius,s.appearance,getComputedStyle(e,"::after").width];
@@ -88,19 +97,41 @@ try {
         };
       }, theme);
       const label = theme + " " + width;
+      for (const field of result.labels) assert.deepEqual(field, ["12.9px", "650"], label);
+      for (const error of result.errors) assert.deepEqual(error, ["12.9px", "400"], label);
+      assert.deepEqual(result.shell, ["1650px", "17.25px", "580"], label);
+      const menus = await page.evaluate(() => {
+        const menu = document.createElement("div");
+        menu.popover = "manual";
+        document.body.append(menu);
+        menu.showPopover();
+        const shadows = ["work-account-menu", "work-filter-select-list", "journal-action-menu"].map(cls => {
+          menu.className = cls;
+          return getComputedStyle(menu).boxShadow;
+        });
+        menu.remove();
+        return shadows;
+      });
+      for (const shadow of menus)
+        assert.equal(shadow, `rgba(0, 0, 0, ${theme === "dark" ? 0.32 : 0.14}) 0px 6px 24px 0px`, label);
       for (const reducedMotion of ["no-preference", "reduce"]) {
         await page.emulateMedia({reducedMotion});
         const backdrops = await page.locator("#workplace > dialog").evaluateAll(dialogs =>
           dialogs.map(dialog => {
             dialog.showModal();
             const color = getComputedStyle(dialog, "::backdrop").backgroundColor;
+            const shadow = getComputedStyle(dialog).boxShadow;
+            const count = document.querySelectorAll("dialog:modal").length;
             dialog.close();
-            return [dialog.id, color];
+            return [dialog.id, color, shadow, count];
           }));
         assert.equal(backdrops.length, 6);
-        for (const [id, color] of backdrops)
+        for (const [id, color, shadow, count] of backdrops) {
+          assert.equal(count, 1, id);
+          assert.equal(shadow, `rgba(0, 0, 0, ${theme === "dark" ? 0.48 : 0.24}) 0px 20px 90px 0px`, id);
           assert.equal(color, theme === "dark" ? "rgba(0, 0, 0, 0.64)" : "rgba(0, 0, 0, 0.48)",
             [label, reducedMotion, id].join(" "));
+        }
       }
       const empty = page.locator(".work-empty");
       assert.equal(await empty.locator("[role=status]").innerText(), "Ничего не найдено");

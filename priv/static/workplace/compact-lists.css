@@ -223,16 +223,6 @@
   .today-table tbody td[data-label] { display: block; }
   .today-table tbody td[data-label]::before { display: block; font-size: .78rem; }
   .today-table tbody td:last-child { grid-area: 1 / 2; justify-self: end; padding: 0; }
-  .branch-day-table tbody tr {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    align-items: center;
-    gap: .4rem .55rem;
-    padding-block: .75rem;
-  }
-  .branch-day-table tbody td:first-child { grid-area: 1 / 2; text-align: end; font-weight: 650; }
-  .branch-day-table tbody td:nth-child(2) { grid-area: 1 / 1; font-weight: 650; }
-  .branch-day-table tbody td[data-label] { grid-column: auto; }
-  .branch-day-table tbody td[data-label]::before { display: block; content: attr(data-label); font-size: .78rem; }
 }
 @media (max-width: 760px) {
   .admin-page-heading:has(#finance-open-type, #finance-open-issue) .work-page-title { flex-basis: max-content; }

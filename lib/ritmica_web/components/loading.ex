@@ -48,36 +48,34 @@ defmodule RitmicaWeb.Loading do
               <span :for={_ <- 1..3} class="work-skeleton-bar"></span>
             </div>
           <% :table -> %>
-            <div :for={_ <- 1..5} class="work-skeleton-row">
-              <span :for={_ <- 1..3} class="work-skeleton-bar"></span>
-            </div>
+            <.rows class="work-skeleton-row" count={5} bars={3} />
           <% :cards -> %>
-            <div :for={_ <- 1..3} class="work-skeleton-card">
-              <span class="work-skeleton-bar"></span>
-              <span class="work-skeleton-bar"></span>
-            </div>
+            <.rows class="work-skeleton-card" count={3} />
           <% :form -> %>
-            <div :for={_ <- 1..3} class="work-skeleton-field">
-              <span class="work-skeleton-bar"></span>
-              <span class="work-skeleton-bar"></span>
-            </div>
+            <.rows class="work-skeleton-field" count={3} />
           <% :dashboard -> %>
             <div class="work-skeleton-metrics">
-              <div :for={_ <- 1..3} class="work-skeleton-card">
-                <span class="work-skeleton-bar"></span>
-                <span class="work-skeleton-bar"></span>
-              </div>
+              <.rows class="work-skeleton-card" count={3} />
             </div>
             <div class="work-skeleton-chart">
               <span :for={_ <- 1..6} class="work-skeleton-bar"></span>
             </div>
           <% :list -> %>
-            <div :for={_ <- 1..4} class="work-skeleton-list-row">
-              <span class="work-skeleton-bar"></span>
-              <span class="work-skeleton-bar"></span>
-            </div>
+            <.rows class="work-skeleton-list-row" count={4} />
         <% end %>
       </div>
+    </div>
+    """
+  end
+
+  attr(:class, :string, required: true)
+  attr(:count, :integer, required: true)
+  attr(:bars, :integer, default: 2)
+
+  defp rows(assigns) do
+    ~H"""
+    <div :for={_ <- 1..@count} class={@class}>
+      <span :for={_ <- 1..@bars} class="work-skeleton-bar"></span>
     </div>
     """
   end

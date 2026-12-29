@@ -2,7 +2,7 @@ import {visitFlow} from "./public-booking/visit.js";
 import {installPhoneFields, phoneValue, preparePhone} from "./workplace/phone-field.js";
 import {formatting} from "./public-booking/format.js";
 import {initialSelection, matchingOffers, compactOffers, entity, unique} from "./public-booking/selection.js";
-import {bindSelect, node, action, icon, choice, checkbox} from "./public-booking/dom.js";
+import {bindSelect, node, action, icon, choice, checkbox, template, loading} from "./public-booking/dom.js";
 import {createApi} from "./public-booking/api.js";
 import {connectParent} from "./public-booking/parent.js";
 import {photoViewer} from "./public-booking/store-gallery.js";
@@ -105,7 +105,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
   const providers = {sms: "SMS", call: t("Звонок"), vk: "VK ID", telegram: "Telegram Login", email: t("Почта")};
   const lookup = (key, id) => entity(offers, key).find(item => item.id === id);
   const setStatus = message => { notice.textContent = message; };
-  const {today, clock, dateLabel, addDays, money, ceiling, price} = formatting(locale);
+  const {today, clock, dateLabel, addDays, money, serviceMoney, ceiling, price} = formatting(locale);
 
   let {branch, service, performer, groupMode, modeChosen} = initialSelection({
     lookup, preset, scenario, booking, groupKind, groups, mode: root.dataset.mode
@@ -284,12 +284,6 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     })[error.error] || t("Не удалось выполнить действие. Повторите попытку.");
   }
 
-  function loading(type, label) {
-    const skeleton = document.getElementById("booking-loading-" + type).content.firstElementChild.cloneNode(true);
-    skeleton.querySelector("[data-skeleton-label]").textContent = label;
-    return skeleton;
-  }
-
   async function pending(button, work) {
     if (button.disabled) return;
     button.disabled = true;
@@ -434,7 +428,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       const related = matching({ignoreService: true}).filter(offer => offer.service.id === row.id);
       const from = related.reduce((low, offer) => offer.price_minor < low.price_minor ? offer : low);
       const prefix = related.every(offer => offer.price_minor === from.price_minor) ? "" : t("от ");
-      const shown = row.price_max_minor != null && !performer ? money(row.price_min_minor, "RUB") + "–" + money(row.price_max_minor, "RUB") : prefix + price(from);
+      const shown = row.price_max_minor != null && !performer ? serviceMoney(row.price_min_minor, "RUB") + "–" + serviceMoney(row.price_max_minor, "RUB") : prefix + price(from);
       return classicRow(row, "service", groupMode ? shown : row.duration_minutes + t(" мин, ") + shown, "service", () => {
         service = row;
         selected = [];
@@ -523,7 +517,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       node("p", {}, [t("Расписание сейчас недоступно.")]), groupBack);
     const query = new URLSearchParams({view: "groups", branch_id: branch.id});
     if (date) query.set("date", date);
-    const outlet = renderGroupWeek(loading("calendar", t("Загружаем расписание…")), focusKey);
+    const outlet = renderGroupWeek(loading.schedule(t), focusKey);
     calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
@@ -643,7 +637,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
         "aria-pressed": picked ? "true" : "false"});
     let seats;
     if (picked && row.remaining > 0 && conditional.max_seats > 1) {
-      seats = document.getElementById("booking-seat-picker").content.firstElementChild.cloneNode(true);
+      seats = template("booking-seat-picker");
       const id = "booking-seats-" + row.session_id;
       const control = seats.querySelector(".work-filter-select");
       const trigger = seats.querySelector("[role=combobox]");
@@ -1097,14 +1091,14 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       const range = currency === "RUB" && definition?.price_max_minor != null;
       const low = range ? definition.price_min_minor : Math.min(...values);
       const high = range ? definition.price_max_minor : Math.max(...rows.filter(row => row.currency === currency).map(row => ceiling(row) ?? row.price_minor));
-      return low === high ? money(low, currency) : money(low, currency) + "–" + money(high, currency);
+      return low === high ? serviceMoney(low, currency) : serviceMoney(low, currency) + "–" + serviceMoney(high, currency);
     });
     return (min === max ? min : min + "–" + max) + t(" мин, ") + prices.join(" / ");
   }
 
   function classicList(rows, label, render, grouping = null, alwaysSearch = false) {
     const list = node("div");
-    const filter = document.getElementById("booking-search").content.firstElementChild.cloneNode(true);
+    const filter = template("booking-search");
     filter.querySelector("[data-search-label]").textContent = label;
     const query = filter.querySelector("input");
     const more = action(t("Показать ещё"), () => appendPage(true), {class: "booking-button booking-more"});
@@ -1304,7 +1298,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     };
     if (isWeek && calendarData?.context === context) updateNavigation({...calendarData.data, date}, focusKey);
     outlet.setAttribute("aria-busy", "true");
-    outlet.replaceChildren(loading("calendar", t("Загружаем расписание…")));
+    outlet.replaceChildren(loading.schedule(t));
     calendarRequest?.abort();
     const request = new AbortController();
     calendarRequest = request;
@@ -1513,7 +1507,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     if (quoted) return classicWeek();
     if (!date) date = today(branch.time_zone);
     show("availability", groupMode ? t("Расписание занятий") : t("Выберите время"), [datePicker(),
-      loading("calendar", t("Загружаем расписание…"))], selectService);
+      loading.schedule(t)], selectService);
     const request = rendered;
     try {
       const data = await api("/availability?" + searchParams(date));
@@ -1665,7 +1659,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     setStatus("");
     if (!token) return historyLogin();
 
-    show("history", t("Мои записи"), loading("list", t("Загружаем записи…")), historyBack);
+    show("history", t("Мои записи"), loading.history(t), historyBack);
     const request = rendered;
     try {
       const visits = await api("/bookings");
@@ -1768,7 +1762,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     const field = node("input", {type: "date", value: day, min: today(visit.time_zone)});
     field.addEventListener("change", () => { if (field.value && field.checkValidity()) rescheduleVisit(visit, field.value); });
     const dates = node("label", {class: "booking-field"}, [t("Новая дата"), field]);
-    const options = node("div", {class: "booking-stack"}, [loading("list", t("Загружаем время…"))]);
+    const options = node("div", {class: "booking-stack"}, [loading.times(t)]);
     show("history-edit", t("Перенести запись"), [
       node("p", {}, [serviceName(lookup("service", visit.service_id), visit.service_name), " ", visit.branch_name]), dates, options
     ], history);
@@ -2318,7 +2312,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
 
   async function start() {
     if (quoted) {
-      show("loading", t("Онлайн-запись"), loading("list", t("Загружаем услуги…")));
+      show("loading", t("Онлайн-запись"), loading.services(t));
       try {
         offers = compactOffers(await api("/catalog?lang=" + locale + "&format=compact"));
         branch = lookup("branch", preset.branch_id);
@@ -2356,7 +2350,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
         page.style.setProperty("--booking-button-ink", button_ink);
       }
 
-      visit = visitFlow({preview, api, staffPhoto, branch, config, locale, t, show, loading, stage, status: setStatus,
+      visit = visitFlow({preview, api, staffPhoto, branch, config, locale, t, show, stage, status: setStatus,
         blocked: () => stage.inert || currentStep === "payment",
         clear() {
           selected = [];

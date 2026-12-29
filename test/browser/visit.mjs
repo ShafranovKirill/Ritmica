@@ -1,3 +1,4 @@
+import {assertBookingStyles} from "./booking_styles.mjs";
 import assert from "node:assert/strict";
 import {setTimeout as pause} from "node:timers/promises";
 import {chromium} from "playwright-core";
@@ -76,6 +77,38 @@ async function checkMapCredits(dialog, selector, sources) {
 }
 try {
   if (mode === "pro") {
+    for (const width of [390, 768, 1280, 1440, 1920]) {
+      const sample = await browser.newPage({viewport: {width, height: 844}});
+      sample.setDefaultTimeout(5000);
+      await sample.goto(url + "&lang=ru");
+      await assertBookingStyles(sample);
+      const gallery = sample.locator(".store-gallery-open");
+      await gallery.waitFor();
+      if (width === 768) await sample.locator(".booking-body").evaluate(body => {
+        body.classList.add("booking-dark");
+        body.style.setProperty("--booking-accent", "#315564");
+      });
+      await gallery.press("Enter");
+      const photo = sample.locator(".store-viewer[open]");
+      await photo.waitFor();
+      const close = photo.locator(".store-viewer-close:focus-visible");
+      await close.waitFor();
+      assert.deepEqual(await close.evaluate(el => {
+        const dialog = el.closest("dialog");
+        return [getComputedStyle(dialog).color, getComputedStyle(dialog, "::backdrop").backgroundColor,
+          getComputedStyle(el).color, getComputedStyle(el).outlineColor, getComputedStyle(el).outlineWidth];
+      }), ["rgb(255, 255, 255)", "rgba(0, 0, 0, 0.85)", "rgb(255, 255, 255)", "rgb(255, 255, 255)", "2px"]);
+      const arrow = photo.locator(".store-gallery-arrow:visible").first();
+      assert.deepEqual(await arrow.evaluate(el => [
+        getComputedStyle(el).color, getComputedStyle(el, "::before").backgroundColor
+      ]), width === 768 ? ["rgb(245, 246, 248)", "rgb(34, 40, 48)"] : ["rgb(24, 32, 42)", "rgb(255, 255, 255)"]);
+      await sample.keyboard.press("Escape");
+      await sample.locator(".store-gallery-open:focus").waitFor();
+      await sample.getByRole("button", {name: "Записаться · Pilates"}).click();
+      await sample.getByRole("button", {name: "Анна", exact: true}).click();
+      await sample.locator(".visit-summary").getByText(/1\s?500\s*₽/).waitFor();
+      await sample.close();
+    }
     await page.goto(url + "&lang=ru");
     await button("Записаться · Pilates").click();
     const days = stage.locator("[data-date]");
@@ -256,9 +289,17 @@ try {
       const sent = page.waitForRequest(endpoint);
       await days.nth(1).click();
       await sent;
+      const skeleton = stage.locator(".work-skeleton-calendar");
+      await skeleton.locator(".work-skeleton-shapes").waitFor();
+      assert.equal(await skeleton.getAttribute("role"), "status");
+      assert.equal(await skeleton.locator("[data-skeleton-label]").innerText(), "Загружаем расписание…");
+      assert.equal(await skeleton.evaluate(el => el.getAnimations({subtree: true})
+        .filter(animation => animation.animationName === "work-skeleton-pulse").length), 1);
       await page.route(endpoint, route => route.abort(), {times: 1});
       await days.nth(2).click();
       release();
+      await button("Повторить").waitFor();
+      assert.equal(await skeleton.count(), 0);
       await button("Повторить").click();
       await button("Найти ближайшее время").waitFor();
       assert.equal(await days.nth(2).getAttribute("aria-pressed"), "true");
@@ -309,15 +350,28 @@ try {
       await stage.locator("input[type=checkbox]:required:focus").waitFor();
       assert.equal(await stage.locator("input[type=checkbox]:checked").count(), 0);
       await stage.locator("input[type=checkbox]:required").check();
-      let key;
+      let key, releaseBooking;
+      const held = new Promise(resolve => { releaseBooking = resolve; });
       await page.route("**/bookings", async route => {
         key = route.request().headers()["idempotency-key"];
+        await held;
         const response = await route.fetch();
         assert(response.ok());
         await route.abort();
       }, {times: 1});
-      await button("Записаться").click();
+      const submit = button("Записаться");
+      await submit.click();
+      try {
+        await page.waitForFunction(() => {
+          const pending = document.querySelector("button.work-action-pending[aria-busy=true]:disabled");
+          return pending && getComputedStyle(pending, "::after").visibility === "visible";
+        });
+        assert(await submit.isDisabled());
+      } finally {
+        releaseBooking();
+      }
       await button("Повторить проверку записи").waitFor();
+      assert.equal(await stage.locator(".work-action-pending").count(), 0);
       const retry = page.waitForRequest("**/bookings");
       await button("Повторить проверку записи").click();
       assert.equal((await retry).headers()["idempotency-key"], key);
@@ -467,6 +521,7 @@ async function checkLocationGallery() {
   assert.deepEqual(photoRequests.filter(url => photoRequest(url, 1920)).map(url => url.href), [firstAsset, lastAsset]);
   assert.equal(await viewerLast.getByRole("button", {name: "Вперёд", exact: true}).count(), 0);
   await checkGalleryArrow(backInViewer);
+  assert.equal(await backInViewer.evaluate(el => getComputedStyle(el, "::before").outlineColor), "rgb(255, 255, 255)");
   await page.keyboard.press("ArrowRight");
   await viewerLast.waitFor();
   await page.keyboard.press("Escape");

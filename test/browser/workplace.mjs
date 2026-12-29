@@ -1,3 +1,4 @@
+import { checkMenu } from "./action_menu.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
@@ -157,6 +158,7 @@ try {
     assert.equal(before.textShadow, "none");
     assert.equal(before.textDecorationLine, "none");
     const menu = row.locator(".schedule-person-more");
+    await checkMenu(menu, /^participant-actions-/);
     for (const [label, status] of [["Не пришёл", "absent"], ["Пришёл", "arrived"]]) {
       await menu.focus();
       await page.keyboard.press("Enter");
@@ -448,7 +450,132 @@ try {
     await table.getByText("Выключен").waitFor();
     assert.equal(await table.locator("[role=switch]").count(), 0);
   }
+  await page.goto(process.env.TEAM);
+  await page.locator(".phx-connected #team-table").waitFor();
+  const row = page.locator("#team-table tbody tr").first();
+  await row.locator("th[scope=row] .team-open > span:last-child").evaluate(name => {
+    name.textContent = "Александра Константинопольская ".repeat(4);
+  });
+  for (const width of [390, 760, 761, 762, 763, 768, 900, 901, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await row.evaluate(tr => {
+      const table = tr.closest("table");
+      const heading = getComputedStyle(table.querySelector("thead th"));
+      const button = tr.querySelector(".team-more").getBoundingClientRect();
+      return {
+        heading: [heading.fontSize, heading.fontWeight],
+        padding: [...tr.cells].map(cell => getComputedStyle(cell).padding),
+        fits: table.offsetWidth <= table.parentElement.clientWidth &&
+          button.right <= tr.getBoundingClientRect().right + 1 &&
+          tr.querySelector(".team-open").getBoundingClientRect().right <= button.left
+      };
+    });
+    assert(dimensions.fits, String(width));
+    if (width > 900) {
+      assert.deepEqual(dimensions.heading, ["12.75px", "600"]);
+      assert(dimensions.padding.every(value => value === "12px 12.75px"));
+    }
+    const more = row.locator(".team-more");
+    if ([390, 1440].includes(width)) await checkMenu(more, /^team-actions-/);
+    await more.press("Enter");
+    await row.locator(".team-action-popover:popover-open").waitFor();
+    await page.keyboard.press("Escape");
+    assert(await more.evaluate(el => el.matches(":focus-visible")));
+  }
+  const trainer = page.locator("#team-table tbody tr").filter({hasText: "Trainer"}).first();
+  await trainer.locator(".team-more").click();
+  await trainer.getByText("Открыть карточку").click();
+  await page.locator(".phx-connected #staff-more").waitFor();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await checkMenu(page.locator("#staff-more"), /^staff-actions$/, /^Действия$/);
+  }
+  await checkDayCards(page);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
+}
+
+async function checkDayCards(day) {
+  await day.goto(process.env.LOCATION + "/day-overview");
+  const grid = day.locator(".branch-day-grid");
+  await day.locator(".phx-connected .branch-day-grid").waitFor();
+  const [filled, empty] = JSON.parse(process.env.DAY_CARDS);
+  await day.setViewportSize({width: 390, height: 900});
+  await grid.evaluate((el, markup) => {
+    el.innerHTML = markup;
+    el.querySelector("caption").style.cssText = "box-sizing:border-box;width:12px;height:416px";
+  }, filled);
+  assert.ok(await day.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await assert.rejects(grid.locator(".branch-day-table").evaluateAll(checkDayTables),
+    /Invalid caption at 390: 12×416/);
+
+  // Render the actual component with fixed rows independent of the current time.
+  for (const html of [filled, empty]) {
+    await grid.evaluate((el, markup) => { el.innerHTML = markup; }, html);
+    for (const width of [390, 640, 641, 760, 761, 768, 1280, 1440, 1920]) {
+      await day.setViewportSize({width, height: 900});
+      for (const theme of ["light", "dark"]) {
+        await day.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+        if (html === empty) {
+          assert.equal(await grid.locator(".branch-day-empty:visible").count(), 3);
+          assert.equal(await grid.locator("table").count(), 0);
+          continue;
+        }
+        const tables = grid.locator(".branch-day-table");
+        assert.equal(await tables.count(), 4);
+        assert.equal(await grid.locator("caption").count(), 2);
+        await tables.evaluateAll(checkDayTables);
+      }
+    }
+  }
+}
+
+function checkDayTables(elements) {
+  for (const table of elements) {
+    const body = table.tBodies[0];
+    const caption = table.caption;
+    if (caption) {
+      const range = document.createRange();
+      range.selectNodeContents(caption);
+      if (Math.abs(caption.offsetWidth - body.offsetWidth) > 1 ||
+          caption.offsetHeight > 56 || range.getClientRects().length !== 1 ||
+          caption.getBoundingClientRect().bottom > body.rows[0].getBoundingClientRect().top + 1) {
+        throw Error(`Invalid caption at ${innerWidth}: ${caption.offsetWidth}×${caption.offsetHeight}`);
+      }
+    }
+    const mobile = innerWidth <= 640;
+    const header = getComputedStyle(table.tHead);
+    const clipped = header.position === "absolute" && header.clipPath === "inset(50%)" &&
+      header.overflow === "hidden";
+    if (clipped !== mobile) throw Error(`Unexpected day header at ${innerWidth}`);
+    const rows = mobile ? body.rows : table.rows;
+    for (const row of rows) {
+      const boxes = [];
+      const bounds = row.getBoundingClientRect();
+      for (const cell of row.cells) {
+        const box = cell.getBoundingClientRect();
+        if (box.width <= 0 || box.left < bounds.left - 1 || box.right > bounds.right + 1 ||
+            cell.scrollWidth > cell.clientWidth + 1 ||
+            boxes.some(other => Math.min(box.right, other.right) - Math.max(box.left, other.left) > 1 &&
+              Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > 1)) {
+          throw Error(`Invalid day cell at ${innerWidth}: ${row.rowIndex}/${cell.cellIndex}`);
+        }
+        boxes.push(box);
+      }
+      const [time, name] = row.cells;
+      if (getComputedStyle(row).display !== (mobile ? "grid" : "table-row") ||
+          (mobile && (time.offsetWidth !== name.offsetWidth || time.offsetLeft <= name.offsetLeft)) ||
+          (!mobile && time.offsetWidth !== 7 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
+          row.scrollWidth > row.clientWidth + 1) {
+        throw Error(`Invalid row in ${table.closest("section").id} at ${innerWidth}`);
+      }
+      for (const cell of row.querySelectorAll("[data-label]")) {
+        const content = getComputedStyle(cell, "::before").content;
+        if (content !== (mobile ? JSON.stringify(cell.dataset.label) : "none")) {
+          throw Error(`Unexpected label ${content} at ${innerWidth}`);
+        }
+      }
+    }
+  }
 }

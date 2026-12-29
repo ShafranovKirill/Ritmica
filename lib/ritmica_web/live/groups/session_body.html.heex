@@ -223,7 +223,7 @@
               <% menu_id = "participant-actions-#{row.booking.id}" %>
               <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" class="schedule-person-more"
                 id={"participant-menu-#{row.booking.id}"} aria-label={gettext("Действия для %{name}", name: row.name)} aria-controls={menu_id}
-                {%{popovertarget: menu_id}}><span aria-hidden="true">⋯</span></RitmicaWeb.WorkplaceControls.button>
+                {%{popovertarget: menu_id}}><RitmicaWeb.WorkplaceControls.more_icon /></RitmicaWeb.WorkplaceControls.button>
               <SaladUI.Menu.menu id={menu_id} popover="auto" class="journal-action-menu" role="group"
                 aria-label={gettext("Действия для %{name}", name: row.name)}>
                 <.link id={"schedule-participant-visit-#{row.booking.id}"}

@@ -13,7 +13,8 @@
   let pageStylesReady = false;
   let sidebarFinished = false;
   let shellRevealed = false;
-  const sidebarTimer = setTimeout(finishSidebarLoading, 8000);
+  const fallbackDelay = 8000;
+  const sidebarTimer = setTimeout(finishSidebarLoading, fallbackDelay);
   window.ritmicaWorkplaceReady = new Promise(resolve => { resolveStartup = resolve; });
 
   function revealPage() {
@@ -35,16 +36,13 @@
 
   // Fetch the shell styles immediately, independently of the page's full CSS
   // cascade. Non-matching media lets the inline first frame paint in parallel.
-  const expectedShellStyles = Number(document.querySelector('meta[name="workplace-shell-styles"]').content);
-  const criticalPageStyles = new Set(["/work-assets/workplace.css"]);
-  if (!location.pathname.match(/^\/admin(?:\/|$)/)) {
-    for (const style of ["staff_profile.css", "work_schedule.css", "public-booking.css", "vendor/event-calendar/event-calendar.min.css"]) {
-      criticalPageStyles.add("/work-assets/" + style);
-    }
-  }
+  const styles = document.querySelector('meta[name="workplace-shell-styles"]');
+  const expectedShellStyles = Number(styles.content);
+  const panel = !/^\/admin(?:\/|$)/.test(location.pathname);
+  const expectedPageStyles = 1 + (panel ? Number(styles.dataset.panelStyles) : 0);
+  let mainLoaded = false;
   const shellPending = {settled: new Set(), loaded: new Set()};
   const pagePending = {settled: new Set(), loaded: new Set()};
-  const settledCriticalPageStyles = new Set();
   const styleTimer = setTimeout(() => {
     finishShellStyles();
     finishPageStyles();
@@ -53,20 +51,16 @@
   function finishShellStyles() {
     if (shellStylesReady) return;
     shellStylesReady = true;
-    if (!pageStylesReady || !mainStylesLoaded()) {
+    if (!pageStylesReady || !mainLoaded) {
       for (const link of shellPending.loaded) link.media = "all";
     }
     if (pageStylesReady) clearTimeout(styleTimer);
     revealShell();
   }
 
-  function mainStylesLoaded() {
-    return [...pagePending.loaded].some(link => link.getAttribute("href") === "/work-assets/workplace.css");
-  }
-
   function applyPageStyles() {
     for (const link of pagePending.loaded) link.media = "all";
-    if (mainStylesLoaded()) {
+    if (mainLoaded) {
       // The main CSS imports these same files in their canonical cascade.
       for (const link of shellPending.loaded) link.media = "print";
       root.classList.remove("work-styles-degraded");
@@ -83,8 +77,8 @@
     applyPageStyles();
     performance.mark("ritmica-workplace-styles-ready");
     // A fully loaded main stylesheet also covers the early subset.
-    if (mainStylesLoaded() || shellPending.settled.size === expectedShellStyles) finishShellStyles();
-    revealPage();
+    if (shellRevealed) revealPage();
+    else if (mainLoaded || shellPending.settled.size === expectedShellStyles) finishShellStyles();
   }
 
   function settleStyle(target, loaded) {
@@ -92,14 +86,17 @@
     if (target.hasAttribute("data-workplace-shell-style")) {
       shellPending.settled.add(target);
       if (loaded) shellPending.loaded.add(target);
-      if (shellStylesReady && loaded && (!pageStylesReady || !mainStylesLoaded())) target.media = "all";
+      if (shellStylesReady && loaded && (!pageStylesReady || !mainLoaded)) target.media = "all";
       if (shellPending.settled.size === expectedShellStyles) finishShellStyles();
     } else if (target.hasAttribute("data-workplace-style")) {
-      pagePending.settled.add(target);
+      const scope = target.dataset.workplaceStyle;
+      if (scope === "main") mainLoaded = loaded;
+      if (scope === "main" || (panel && scope === "panel")) pagePending.settled.add(target);
       if (loaded) pagePending.loaded.add(target);
-      if (criticalPageStyles.has(target.getAttribute("href"))) settledCriticalPageStyles.add(target);
-      if (pageStylesReady) applyPageStyles();
-      if (settledCriticalPageStyles.size === criticalPageStyles.size) finishPageStyles();
+      if (pageStylesReady) {
+        if (scope === "main") applyPageStyles();
+        else if (loaded) target.media = "all";
+      } else if (pagePending.settled.size === expectedPageStyles) finishPageStyles();
     }
   }
 
@@ -116,11 +113,11 @@
       });
       this.observer.observe(region, {attributes: true, attributeFilter: ["class"]});
       window.ritmicaWorkplaceReady.then(() => {
-        if (!region.isConnected || !region.matches(selector)) return;
+        if (this.region !== region || !region.isConnected || !region.matches(selector)) return;
         this.timer = setTimeout(() => {
           if (region.isConnected && region.matches(selector)) region.classList.add("work-client-failed");
           this.stop();
-        }, 8000);
+        }, fallbackDelay);
       });
     }
 
@@ -130,6 +127,7 @@
       clearTimeout(this.timer);
       this.observer?.disconnect();
       this.region?.removeAttribute("aria-busy");
+      this.region = null;
     }
   }
 

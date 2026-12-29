@@ -45,10 +45,10 @@
     }
   }
 }
-:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item:has(> .work-nav-icon > use[href="#ritmica-icon-settings"]) {
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item.work-nav-settings {
   width:auto; margin-inline:4px; gap:.5rem;
 }
-:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item > .work-nav-icon:has(> use[href="#ritmica-icon-settings"]) {
+:is(.work-shell:not(.journal-rail-compact), .work-shell.sidebar-expanded) .work-sidebar-nav > .work-nav-group > .work-nav-item.work-nav-settings > .work-nav-icon {
   color:inherit; transform:scale(1.1);
 }
 .work-shell:not(.journal-rail-compact) .work-sidebar-brand,
@@ -74,7 +74,7 @@
   position:fixed; inset:auto; margin:0; padding:.3rem; width:max-content;
   position-area:right center; position-try-fallbacks:flip-inline,flip-block;
   max-width:calc(100vw - 1rem); border:1px solid var(--border); border-radius:var(--control-radius);
-  color:var(--ink); background:var(--surface); box-shadow:0 6px 24px var(--shadow-popover);
+  color:var(--ink); background:var(--surface); box-shadow:var(--menu-shadow);
 }
 .sidebar-person > .sidebar-person-actions { margin-inline:8px; }
 .sidebar-person-actions :is(a,button) {
@@ -183,7 +183,7 @@ dialog.staff-plan-dialog { --staff-plan-radius:var(--control-radius-compact); wi
 .staff-plan-dialog :is(.staff-plan-people-list,.staff-plan-calendar)[popover] {
   width:min(18rem,calc(100vw - 1rem)); max-height: min(22rem,65dvh); padding:.4rem;
   border:1px solid var(--border); border-radius:var(--staff-plan-radius); background:var(--surface);
-  color:var(--ink); box-shadow:0 .45rem 1.25rem var(--shadow-popover);
+  color:var(--ink); box-shadow:var(--menu-shadow);
 }
 .staff-plan-dialog :is(.staff-plan-people-list,.staff-plan-calendar):popover-open {
   display:grid; gap:.2rem;
@@ -242,7 +242,7 @@ dialog.staff-plan-dialog { --staff-plan-radius:var(--control-radius-compact); wi
   margin: 0; padding: .35rem; width: min(19rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 1rem); overflow: auto; border: 1px solid var(--border);
   border-radius: var(--radius); background: var(--surface); color: var(--ink);
-  box-shadow: 0 6px 24px var(--shadow-popover);
+  box-shadow: var(--menu-shadow);
 }
 .work-account-heading { display:flex; align-items:center; gap:.55rem; padding:.55rem .6rem .65rem; margin-bottom:.2rem; border-bottom:1px solid var(--border); }
 .work-account-heading > div:last-child { display:grid; min-width:0; overflow-wrap:anywhere; }

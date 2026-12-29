@@ -11,9 +11,14 @@ export function formatting(locale) {
   const money = (minor, currency) => new Intl.NumberFormat(locale, {
     style: "currency", currency, maximumFractionDigits: 2
   }).format(minor / 100);
+  const serviceMoney = (minor, currency, {storefront = false} = {}) => {
+    if (currency !== "RUB" && !storefront) return money(minor, currency);
+    const minimumFractionDigits = currency === "RUB" && minor % 100 !== 0 ? 2 : 0;
+    return new Intl.NumberFormat(locale, {style: "currency", currency, minimumFractionDigits}).format(minor / 100);
+  };
   const ceiling = offer => offer.price_ceiling_minor ?? (offer.inherits_price ? offer.service?.price_max_minor : null);
   const price = offer => ceiling(offer) > offer.price_minor
-    ? money(offer.price_minor, offer.currency) + "–" + money(ceiling(offer), offer.currency)
-    : money(offer.price_minor, offer.currency);
-  return {today, clock, dateLabel, addDays, money, ceiling, price};
+    ? serviceMoney(offer.price_minor, offer.currency) + "–" + serviceMoney(ceiling(offer), offer.currency)
+    : serviceMoney(offer.price_minor, offer.currency);
+  return {today, clock, dateLabel, addDays, money, serviceMoney, ceiling, price};
 }

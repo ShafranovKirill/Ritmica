@@ -1,4 +1,5 @@
 /* Shared placeholders use the enclosing workplace or booking palette. */
+:root { --work-loading-delay:200ms; }
 .work-skeleton {
   --skeleton-line:color-mix(in srgb,var(--booking-border,var(--border)) 70%,transparent);
   --skeleton-corner:6px;
@@ -8,16 +9,18 @@
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
 .work-skeleton-label:not(.work-skeleton-sr-only) {
-  display:block; margin-bottom:.65rem; visibility:hidden; animation:work-skeleton-reveal 0s .2s forwards;
+  display:block; margin-bottom:.65rem; visibility:hidden; animation:work-skeleton-reveal 0s var(--work-loading-delay) forwards;
 }
 .work-skeleton-shapes {
   display:grid; gap:.75rem; min-width:0;
-  visibility:hidden; animation:work-skeleton-reveal 0s .2s forwards;
+  visibility:hidden;
+  animation:work-skeleton-reveal 0s var(--work-loading-delay) forwards,
+    work-skeleton-pulse 1.8s var(--work-loading-delay) ease-in-out var(--work-pulse-count,infinite);
 }
 @keyframes work-skeleton-reveal { to { visibility:visible; } }
 .work-skeleton-bar {
   display:block; min-width:0; height:.85rem; background:var(--skeleton-line);
-  border-radius:var(--skeleton-corner); animation:work-skeleton-pulse 1.8s .2s ease-in-out infinite;
+  border-radius:var(--skeleton-corner);
 }
 @keyframes work-skeleton-pulse { 50% { opacity:.5; } }
 
@@ -80,17 +83,17 @@
 
 button:is(.phx-submit-loading,.work-action-pending) {
   --action-loading-color:var(--booking-text,var(--ink));
-  position:relative; animation:work-loading-action-text 0s .2s forwards;
+  position:relative; animation:work-loading-action-text 0s var(--work-loading-delay) forwards;
 }
 button.work-primary { --action-loading-color:var(--on-primary); }
 button.work-danger { --action-loading-color:var(--on-danger); }
 button.booking-primary { --action-loading-color:var(--booking-button-ink); }
-button:is(.phx-submit-loading,.work-action-pending) > * { animation:work-loading-action-hide 0s .2s forwards; }
+button:is(.phx-submit-loading,.work-action-pending) > * { animation:work-loading-action-hide 0s var(--work-loading-delay) forwards; }
 button:is(.phx-submit-loading,.work-action-pending)::after {
   content:""; position:absolute; inset:0; margin:auto; width:1em; height:1em;
   color:var(--action-loading-color); border:2px solid currentColor; border-inline-end-color:transparent;
   border-radius:50%; visibility:hidden;
-  animation:work-skeleton-reveal 0s .2s forwards,work-loading-action-spin .8s .2s linear infinite;
+  animation:work-skeleton-reveal 0s var(--work-loading-delay) forwards,work-loading-action-spin .8s var(--work-loading-delay) linear infinite;
 }
 @keyframes work-loading-action-text { to { color:transparent; } }
 @keyframes work-loading-action-hide { to { opacity:0; } }
@@ -102,6 +105,7 @@ button:is(.phx-submit-loading,.work-action-pending)::after {
   .work-skeleton-calendar-head { gap:.5rem; padding:.8rem; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .work-skeleton-bar,.work-navigation-loading::after { animation:none; }
-  button:is(.phx-submit-loading,.work-action-pending)::after { animation:work-skeleton-reveal 0s .2s forwards; }
+  .work-navigation-loading::after { animation:none; }
+  .work-skeleton-shapes,
+  button:is(.phx-submit-loading,.work-action-pending)::after { animation:work-skeleton-reveal 0s var(--work-loading-delay) forwards; }
 }

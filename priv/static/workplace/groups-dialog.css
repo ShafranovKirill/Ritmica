@@ -1,7 +1,7 @@
 #group-sheet.group-session-modal {
   position:fixed; inset:0; margin:auto; width:min(80rem,calc(100vw - 3rem));
   height:min(47rem,calc(100dvh - 4rem)); border-radius:1rem;
-  background:var(--background); box-shadow:0 1.5rem 5rem var(--shadow-dialog);
+  background:var(--background); box-shadow:var(--modal-shadow);
 }
 #group-sheet.group-session-modal > .work-sheet-body {
   padding:0; display:flex; flex-direction:column; gap:0;
@@ -148,9 +148,9 @@
 .series-week-label,
 .series-editor-columns .work-field > :is(label, span:first-child),
 .series-options .group-schedule-extension {
-  font-size: .86rem;
+  font-size: var(--field-text-size);
   line-height: 1.3;
-  font-weight: 650;
+  font-weight: var(--field-label-weight);
 }
 .series-editor-columns h3 {
   margin: 0;

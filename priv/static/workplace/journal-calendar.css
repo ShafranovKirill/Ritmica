@@ -35,7 +35,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
 .journal-slot-menu {
   position:fixed; inset:auto; margin:0; width:min(15rem,calc(100vw - 1rem)); padding:.65rem;
   border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface);
-  color:var(--ink); box-shadow:0 6px 24px var(--shadow-popover); font-size:.87rem;
+  color:var(--ink); box-shadow:var(--menu-shadow); font-size:.87rem;
 }
 .journal-slot-menu:popover-open { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:.65rem; }
 .journal-slot-menu strong { min-width:0; overflow-wrap:anywhere; font-weight:600; }
@@ -78,7 +78,7 @@ body:has(dialog:modal) .journal-calendar .ec-pointer { display:none; }
   position:fixed; inset:auto; margin:0; width:min(19rem,calc(100vw - 8px)); max-height:calc(100dvh - 8px);
   overflow:auto; overscroll-behavior:contain; padding:.75rem; border:1px solid var(--border);
   border-radius:var(--radius); background:var(--surface); color:var(--ink);
-  box-shadow:0 6px 24px var(--shadow-popover); font-size:.82rem; line-height:1.35; overflow-wrap:anywhere;
+  box-shadow:var(--menu-shadow); font-size:.82rem; line-height:1.35; overflow-wrap:anywhere;
 }
 .booking-preview:popover-open { display:grid; gap:.55rem; }
 .booking-preview [hidden], .booking-preview-message:empty { display:none; }
