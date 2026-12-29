@@ -39,6 +39,7 @@ defmodule RitmicaWeb.Endpoint do
       "booking-embed.js",
       "booking-embed.css",
       "booking-palette.css",
+      "control-borders.css",
       "public-booking-en.js",
       "brand",
       "vendor"

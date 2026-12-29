@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 import {resolve, sep} from "node:path";
 
+const borderColor = dark => dark ? "rgb(64, 64, 71)" : "rgb(222, 222, 227)";
 const browser = await chromium.launch({channel: "chrome"});
 try {
   const page = await browser.newPage();
@@ -108,7 +109,8 @@ try {
           assert.deepEqual(item.slice(0,6), group[0].slice(0,6), label + JSON.stringify(group));
           if (item[6]) assert.ok(Math.abs(item[6] - group[0][6]) < 1, label + JSON.stringify(group));
         }
-      assert.deepEqual(result.fields[0].slice(0,3),["12px","1px","solid"],label);
+      for (const group of [result.fields,result.filters,result.dense])
+        assert.deepEqual(group[0].slice(0,4),["8px","1px","solid",borderColor(theme === "dark")],label);
       assert.equal(result.primary[0],result.fields[0][0]);
       assert.equal(result.primary[4],result.fields[0][4]);
       assert.notEqual(result.error,result.fields[0][3]);
@@ -158,7 +160,7 @@ try {
           return [s.borderRadius, s.borderStyle, s.borderWidth, s.minHeight, s.borderColor];
         });
       },dark);
-      assert.deepEqual(input.slice(0,4),["12px","solid","1px","44px"]);
+      assert.deepEqual(input,["8px","solid","1px","44px",borderColor(dark)]);
       assert.deepEqual(input,dropdown);
       assert.deepEqual(input,button);
       assert.deepEqual(input,embed);

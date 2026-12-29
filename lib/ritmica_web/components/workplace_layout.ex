@@ -13,15 +13,18 @@ defmodule RitmicaWeb.WorkplaceLayout do
                )
                |> String.replace("<symbol id=\"", "<symbol id=\"ritmica-icon-")
 
+  @borders_css_path Path.expand("../../../priv/static/control-borders.css", __DIR__)
   @theme_css_path Path.expand("../../../priv/static/workplace/theme.css", __DIR__)
   @startup_css_path Path.expand("../../../priv/static/workplace/shell-startup.css", __DIR__)
   @theme_js_path Path.expand("../../../priv/static/vendor/theme.js", __DIR__)
   @bootstrap_js_path Path.expand("../../../priv/static/workplace/loading-bootstrap.js", __DIR__)
+  @external_resource @borders_css_path
   @external_resource @theme_css_path
   @external_resource @startup_css_path
   @external_resource @theme_js_path
   @external_resource @bootstrap_js_path
   @critical_assets "<style>" <>
+                     File.read!(@borders_css_path) <>
                      File.read!(@theme_css_path) <>
                      File.read!(@startup_css_path) <>
                      "</style><script>" <>

@@ -1,0 +1,7 @@
+/* Shared by the workplace, standalone booking pages and embedded forms. */
+:root {
+  --ritmica-border-width: 1px;
+  --ritmica-border-radius: 8px;
+  --ritmica-border-light: #dedee3;
+  --ritmica-border-dark: #404047;
+}

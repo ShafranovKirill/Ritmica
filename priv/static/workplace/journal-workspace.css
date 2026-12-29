@@ -99,7 +99,7 @@ html.work-client-loading #work-journal[data-journal-scroll] > .journal-calendar:
 .journal-preference-footer { padding-top:6px; border-top:1px solid var(--border); }
 .journal-preference-footer svg { width:16px; height:16px; flex:none; color:var(--muted); }
 .journal-preference-statuses { display:grid; gap:2px; min-width:0; margin:0; padding:2px 0 0; border:0; }
-.journal-status-trigger { padding:7px 9px; border:var(--control-border-width) solid var(--field-border); border-radius:var(--radius); }
+.journal-status-trigger { padding:7px 9px; border:var(--control-border-width) solid var(--field-border); border-radius:var(--control-radius); }
 .journal-status-trigger:hover { background:var(--hover); color:var(--ink); }
 .journal-status-selection { color:var(--muted); font-weight:400; }
 .journal-preference-statuses label {
@@ -318,7 +318,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
   line-height:1.3;
 }
 .journal-topline .schedule-segments {align-items:stretch; height:var(--schedule-control-size); box-sizing:border-box}
-.schedule-segments {display:inline-flex; padding:3px; gap:0; border:1px solid var(--border); border-radius:var(--control-radius-compact); background:var(--hover)}
+.schedule-segments {display:inline-flex; padding:3px; gap:0; border:var(--control-border-width) solid var(--field-border); border-radius:var(--control-radius-compact); background:var(--hover)}
 .journal-topline .journal-icon-control, .journal-topline #branch-panel-star {display:inline-grid;place-items:center;height:var(--schedule-control-size);min-height:var(--schedule-control-size);width:var(--schedule-control-size);padding:0}
 .journal-topline #branch-panel-header, .journal-topline #branch-panel-header > span {align-items:center;align-self:center;line-height:0}
 .journal-topline #branch-panel-header > span {display:inline-flex}

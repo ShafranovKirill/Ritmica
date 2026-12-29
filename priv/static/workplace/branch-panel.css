@@ -15,7 +15,7 @@
 }
 .branch-panel-empty { padding:.4rem .55rem; color:var(--muted); font-size:.85rem; }
 .branch-panel-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-bottom:4px; }
-.branch-panel-shortcut { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-height:64px; min-width:0; padding:4px 2px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--ink); text-align:center; font-size:.8rem; line-height:1.25; }
+.branch-panel-shortcut { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; min-height:64px; min-width:0; padding:4px 2px; border:var(--control-border-width) solid var(--field-border); border-radius:var(--control-radius); background:var(--surface); color:var(--ink); text-align:center; font-size:.8rem; line-height:1.25; }
 .branch-panel-shortcut[aria-current] { font-weight:660; letter-spacing:-.04em; font-size:.78rem; }
 .branch-panel-shortcut:hover { background:var(--hover); }
 .branch-panel-shortcut span { display:block; overflow-wrap:anywhere; }

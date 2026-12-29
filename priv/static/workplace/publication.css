@@ -1,5 +1,5 @@
 .publication-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
-.publication-choice { display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem; padding: .85rem; border: 1px solid var(--border); border-radius: var(--control-radius); cursor: pointer; }
+.publication-choice { display: flex; align-items: flex-start; justify-content: space-between; gap: .65rem; padding: .85rem; border: var(--control-border-width) solid var(--field-border); border-radius: var(--control-radius); cursor: pointer; }
 .publication-choice:has(input:checked) { background: var(--hover); border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 .publication-choice small { display: block; margin-top: .3rem; color: var(--muted); }
 .publication-choice input { flex: none; accent-color: var(--primary); }

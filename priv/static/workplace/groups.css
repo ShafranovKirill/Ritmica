@@ -448,16 +448,16 @@
 .schedule-session-action-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
 .schedule-session-action-buttons > .work-button { display:inline-flex; gap:.32rem; }
 .schedule-session-actions h2 { margin:0; font-size:1rem; }
-.schedule-session-action-list { display:grid; border:1px solid var(--border); border-radius:var(--radius); }
+.schedule-session-action-list { display:grid; border:var(--control-border-width) solid var(--field-border); border-radius:var(--control-radius); }
 .schedule-session-action-list > .work-button {
   display:flex; text-align:left; justify-content:flex-start; align-items:center;
   min-width:0; min-height:var(--control-height); width:100%; padding:.45rem .65rem; gap:.55rem;
   font-weight:500; border:0; border-radius:0; box-shadow:none;
 }
 .schedule-session-action-list > .work-button + .work-button { border-top:1px solid var(--border); }
-.schedule-session-action-list > .work-button:first-child { border-radius:var(--radius) var(--radius) 0 0; }
-.schedule-session-action-list > .work-button:last-child { border-radius:0 0 var(--radius) var(--radius); }
-.schedule-session-action-list > .work-button:only-child { border-radius:var(--radius); }
+.schedule-session-action-list > .work-button:first-child { border-radius:var(--control-radius) var(--control-radius) 0 0; }
+.schedule-session-action-list > .work-button:last-child { border-radius:0 0 var(--control-radius) var(--control-radius); }
+.schedule-session-action-list > .work-button:only-child { border-radius:var(--control-radius); }
 .schedule-session-action-list > .work-button:is(:hover,[aria-expanded=true]) { background:var(--hover); }
 .schedule-session-action-list > .work-button:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 .studio-create-dialog.session-cancel-dialog { width:min(32rem,calc(100vw - 2rem)); overflow-wrap:anywhere; }

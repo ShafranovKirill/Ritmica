@@ -50,8 +50,8 @@ th:has(> .work-sr-only) { position: relative; }
 .work-button-group { display: flex; flex-shrink: 0; }
 .work-button-group > :not(:first-child) { margin-left: -1px; }
 .work-button-group > :not(:first-child):not(:last-child) { border-radius: 0; }
-.work-button-group > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
-.work-button-group > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.work-button-group > :first-child { border-radius: var(--control-radius) 0 0 var(--control-radius); }
+.work-button-group > :last-child { border-radius: 0 var(--control-radius) var(--control-radius) 0; }
 .work-button-group > :focus-visible { z-index: 1; }
 .work-field { display: grid; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; gap: .3rem; min-width: 0; align-content: start; }
 .work-field > label, .work-field > span:first-child { font-size: .86rem; font-weight: 650; }

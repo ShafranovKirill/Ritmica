@@ -8,7 +8,7 @@
 .journal-calendar-controls { justify-content: space-between; }
 .journal-performer-tools details { padding: .65rem .85rem; max-width: 32rem; }
 .journal-performer-tools details .work-stack { padding-top: .65rem; }
-.journal-filter { position: relative; min-height: 2.5rem; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: .5rem; }
+.journal-filter { position: relative; min-height: 2.5rem; padding: .55rem .75rem; border: var(--control-border-width) solid var(--field-border); border-radius: var(--control-radius); }
 .journal-calendar { overflow: hidden; min-width: 0; }
 /* Keep the server-rendered list available without scripts or after a calendar failure. */
 .journal-calendar.work-client-region:not(.work-client-ready) { display:none; }

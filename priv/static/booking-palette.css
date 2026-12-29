@@ -1,8 +1,10 @@
+@import "./control-borders.css";
+
 :where([data-ritmica-booking], .booking-body, .booking-page-preview, .ritmica-placement-preview, [data-ritmica-panel]) {
-  --booking-control-radius: 12px;
+  --booking-control-radius: var(--ritmica-border-radius);
   --booking-control-height: 44px;
   --booking-control-padding: 8px 12px;
-  --booking-control-width: 1px;
+  --booking-control-width: var(--ritmica-border-width);
   --booking-background: #f5f6f8;
   --booking-surface: #fff;
   --booking-field: #f5f6f8;
@@ -12,7 +14,7 @@
   --booking-signature: #707070;
   --booking-signature-hover: var(--booking-default);
   --booking-border: #d7dce3;
-  --booking-control-border: #818d9c;
+  --booking-control-border: var(--ritmica-border-light);
   --booking-default: #48010c;
   --booking-focus: var(--booking-default);
   --booking-error: #a12036;
@@ -40,7 +42,7 @@
   --booking-muted: #c4ccd6;
   --booking-signature: #c4ccd6;
   --booking-border: #454f5e;
-  --booking-control-border: #8290a1;
+  --booking-control-border: var(--ritmica-border-dark);
   --booking-focus: #a8c8ff;
   --booking-error: #ffb1b1;
   --booking-success: #9adead;
