@@ -175,7 +175,7 @@ try {
   await page.locator("#booking-related").getByRole("link", {name:"Адрес и карта", exact:true}).press("Enter");
   await page.locator('[id^="branch-location-"]:focus').waitFor();
   assert.match(new URL(page.url()).hash, /^#branch-location-\d+$/);
-  assert.equal(await page.locator('[aria-controls^="branch-location-"][aria-current="location"]').count(), 1);
+  assert.equal(await page.locator('[aria-controls^="branch-location-"][aria-selected="true"]').count(), 1);
   await page.getByRole("link", {name:"Вернуться в онлайн-запись"}).press("Enter");
   await page.locator(".phx-connected #publication-settings").waitFor();
   const profile = page.locator("#booking-related").getByRole("link", {name:"Профиль компании"});

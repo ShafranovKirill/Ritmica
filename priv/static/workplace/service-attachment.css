@@ -49,7 +49,7 @@
 .work-section-nav { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-start; }
 .branch-profile-fields [tabindex="-1"]:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 @media (min-width: 900px) {
-  .branch-profile-fields { display:grid; grid-template-columns:minmax(8rem, 11rem) minmax(0, 1fr); align-items:start; }
+  .branch-profile-fields.admin-stack { display:grid; grid-template-columns:minmax(8rem, 11rem) minmax(0, 1fr); align-items:start; }
   .branch-profile-fields .work-section-nav { position:sticky; top:1rem; flex-direction:column; }
 }
 
@@ -94,7 +94,7 @@
 .space-settings .staff-editor-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
 .space-settings .work-field, .space-settings .staff-rich-editor { min-width:0; }
 .space-settings:not(.cabinet-space-settings) :is(.space-field-group, .space-field-actions) { display:contents; }
-.cabinet-location-fields :is(.branch-settings-card, .branch-profile-content) { min-width:0; }
+.cabinet-location-fields :is(.branch-settings-card, .section-tabs-content) { min-width:0; }
 .cabinet-location-fields .branch-contact-grid > div { min-width:0; }
 .cabinet-location-fields .branch-booking-links {
   margin-top:1rem;
@@ -133,7 +133,7 @@
 .cabinet-space-settings h4, .branch-hours-group h4 { margin:0; font-size:.875rem; line-height:1.4; }
 .branch-hours-group h4 { padding-bottom:.5rem; }
 .branch-hours-group + .branch-hours-group { margin-top:1rem; }
-.cabinet-location-fields :is(.branch-profile-content, .space-details),
+.cabinet-location-fields :is(.section-tabs-content, .space-details),
 :is(#branch-create-dialog, [id^="detail-branch-"]):has([data-location-editor]) .studio-create-dialog-header h2 {
   overflow-wrap:anywhere;
 }

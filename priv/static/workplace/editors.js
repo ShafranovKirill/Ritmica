@@ -172,7 +172,7 @@ function focusLocationError(form) {
   const error = form.querySelector('[aria-invalid="true"], [data-error-id], .ritmica-field-error');
   if (!error) return false;
 
-  error.dispatchEvent(new Event("ritmica:reveal-location-error", {bubbles: true}));
+  error.dispatchEvent(new Event("ritmica:reveal-error", {bubbles: true}));
   let panel = error.closest(".work-disclosure-content");
   while (panel) {
     const item = panel.closest(".work-disclosure-item");

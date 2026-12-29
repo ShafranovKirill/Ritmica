@@ -178,6 +178,8 @@ defmodule Ritmica.StudioWorkplaceTest do
     end
 
     original = slug.()
+    assert has_element?(view, "#branch-main-#{s.branch.id} input[name=path][value='#{original}']")
+    refute has_element?(view, "#{form_id} details input[name=path]")
 
     view |> form(form_id, %{name: "Renamed", path: "invalid slug!"}) |> render_submit()
     assert has_element?(view, "#{form_id} [name=path][aria-invalid=true]")
@@ -190,6 +192,25 @@ defmodule Ritmica.StudioWorkplaceTest do
     view |> element("[phx-click=undo-studio]") |> render_click()
     assert name.() == s.branch.name
     assert slug.() == original
+  end
+
+  test "published slug stays visible in the main panel and is excluded from edits" do
+    s = studio("fixed-branch-slug")
+    public!(s)
+    performer(s)
+    {:ok, _} = Ritmica.Publication.save_draft(s.owner.id, s.org.id, %{})
+    {:ok, _} = publish_site(s.operator, s.owner, s.org)
+    conn = staff_conn(s.owner, "fixed-slug@example.test")
+
+    {:ok, view, _} =
+      live(conn, "/panel/companies/#{s.org.id}/settings/locations?branch=#{s.branch.id}")
+
+    slug = Ritmica.SiteAddresses.branch_path(s.org.id, s.branch.id)
+    field = "#branch-main-#{s.branch.id} #branch-slug-#{s.branch.id}"
+    assert has_element?(view, "#{field} input[readonly][value='#{slug}']:not([name])")
+    assert is_nil(Ritmica.SiteAddresses.branch_url(s.org.id, s.branch.id))
+    refute has_element?(view, "#{field} a")
+    refute has_element?(view, "#editor-branch-#{s.branch.id} input[name=path]")
   end
 
   test "new branch can be undone from the success toast" do

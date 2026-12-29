@@ -119,19 +119,7 @@
         save={&save_profile(@context.actor, &2.id, branch, public_path.path, &1)}
         validate={&validate_profile(branch, &1)}
       >
-        <.branch_fields context={@context} branch={branch} values={values} errors={errors} company_mode={@data.org.mode} default_zone={nil} portfolio_people={if @data.org.mode == :pro, do: @data[:portfolio_people] || [], else: []} />
-        <RitmicaWeb.Disclosure.section id={"branch-slug-#{branch.id}"} class="work-card branch-settings-card" open={!!errors["path"]}>
-          <:title><strong>{gettext("Слаг локации")}</strong><span class="work-hint">/{public_path.path}</span></:title>
-          <div :if={is_nil(public_path.first_published_at)} class="admin-stack">
-            <.field name="path" label={gettext("Слаг")} value={Map.get(values, "path", public_path.path)}
-              error={errors["path"]} maxlength="63" required />
-            <p class="work-hint">{gettext("Слаг — часть публичной ссылки после /. После первой публикации он станет постоянным.")}</p>
-          </div>
-          <div :if={public_path.first_published_at} class="admin-stack">
-            <a :if={public_path.url} href={public_path.url} target="_blank" rel="noopener noreferrer">{gettext("Открыть публичную ссылку")}</a>
-            <p class="work-hint">{gettext("Слаг закреплён при первой публикации.")}</p>
-          </div>
-        </RitmicaWeb.Disclosure.section>
+        <.branch_fields public_path={public_path} tabs={@mode == :settings} context={@context} branch={branch} values={values} errors={errors} company_mode={@data.org.mode} default_zone={nil} portfolio_people={if @data.org.mode == :pro, do: @data[:portfolio_people] || [], else: []} />
       </.editor>
     <% end %>
   </.profile_container>

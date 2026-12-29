@@ -66,7 +66,7 @@ defmodule RitmicaWeb.PhotoGallery do
       </div></template>
       <SaladUI.Label.label class="work-button work-outline gallery-upload">
         {gettext("Добавить фотографии")}
-        <input type="file" class="work-sr-only" multiple accept="image/png,image/jpeg,image/webp" />
+        <input type="file" data-tab-focus class="work-sr-only" multiple accept="image/png,image/jpeg,image/webp" />
       </SaladUI.Label.label>
       <p :if={@name == "media"} class="work-hint">{gettext("Фотографии на странице записи идут в этом порядке. Кадр 1:1, рекомендуем от 1920 × 1920 пикселей. Отмеченные фотографии видны в разделе «Как пройти».")}</p>
       <p :if={@square} class="work-hint">{gettext("До 12 фото PNG, JPEG или WebP, до 10 МБ каждое. Alt + ↑ или ↓ меняет порядок.")}</p>

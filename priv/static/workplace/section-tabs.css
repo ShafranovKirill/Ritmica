@@ -1,0 +1,84 @@
+.section-tabs {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:12rem minmax(0,1fr);
+  min-width:0;
+}
+.section-tabs-outline {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:-1;
+  pointer-events:none;
+  fill:var(--surface);
+  stroke:var(--border);
+  stroke-width:var(--control-border-width);
+}
+.section-tabs-rail {
+  min-width:0;
+  padding-block:calc(2 * var(--radius));
+}
+.section-tabs-list {
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:calc(var(--page-header-height, 0px) + 1rem);
+}
+.section-tabs-list > [role=tab] {
+  width:100%;
+  min-width:0;
+  min-height:2.75rem;
+  padding:.625rem 1.25rem;
+  justify-content:flex-start;
+  text-align:start;
+  line-height:1.35;
+  font-size:.933rem;
+  font-weight:500;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  border:0;
+  border-radius:var(--control-radius);
+  box-shadow:none;
+  background:transparent;
+  transition:none;
+  color:var(--muted);
+  cursor:pointer;
+}
+.section-tabs-list > [role=tab]:hover { color:var(--ink); background:transparent; }
+.section-tabs-list > [role=tab][aria-selected=true] { color:var(--ink); font-weight:650; }
+.section-tabs-list small { display:block; font-size:.75rem; color:var(--error); }
+.section-tabs-list > [role=tab]:focus-visible,
+.section-tabs-content > [role=tabpanel]:focus-visible {
+  outline:2px solid var(--focus);
+  outline-offset:-3px;
+}
+.section-tabs-content > [role=tabpanel] { gap:0; }
+.section-tabs-content > [role=tabpanel] > .work-card {
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.section-tabs-content > [role=tabpanel] > .work-card + .work-card {
+  border-block-start:1px solid var(--border);
+}
+@media (max-width:899px) {
+  .section-tabs { grid-template-columns:minmax(0,1fr); }
+  .section-tabs-rail { padding:0; }
+  .section-tabs-list {
+    position:relative;
+    top:auto;
+    flex-direction:row;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .section-tabs-list > [role=tab] {
+    flex:1 0 5.25rem;
+    justify-content:center;
+    padding:.5rem .25rem;
+    font-size:.85rem;
+    text-align:center;
+  }
+}

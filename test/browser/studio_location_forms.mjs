@@ -14,13 +14,58 @@ try {
   await page.goto(process.env.LOCATION_SETTINGS);
   await page.locator(".phx-connected").first().waitFor();
   const edit = page.locator("#editor-branch-" + branch);
-  await edit.getByRole("button", { name: "Адрес и время" }).click();
+  const list = edit.getByRole("tablist");
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    const vertical = width === 1440;
+    await edit.locator(`[role=tablist][aria-orientation="${vertical ? "vertical" : "horizontal"}"]`).waitFor();
+    const main = list.getByRole("tab", {name: "Основное"});
+    const slug = edit.locator("#branch-main-" + branch + " input[name=path]");
+    assert.ok(await slug.isVisible());
+    assert.equal(await edit.locator("details input[name=path]").count(), 0);
+    assert.equal(await list.locator("svg").count(), 0);
+    for (const tab of await list.getByRole("tab").all()) {
+      await tab.click();
+      await page.mouse.move(0,0);
+      if (vertical) {
+        await page.setViewportSize({width, height: 480});
+        await edit.evaluate(el => el.scrollIntoView({block: "start"}));
+        await page.mouse.wheel(0, 130);
+        await page.waitForFunction(el => el.getBoundingClientRect().top < 0, await edit.elementHandle());
+      }
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await tab.evaluate(el => {
+        const root = el.closest(".section-tabs");
+        const path = root.querySelector(".section-tabs-outline path");
+        const inverse = path.getScreenCTM().inverse();
+        const inside = item => {
+          const rect = item.getBoundingClientRect();
+          return path.isPointInFill(new DOMPoint(rect.x + rect.width / 2, rect.y + rect.height / 2).matrixTransform(inverse));
+        };
+        return getComputedStyle(path).strokeWidth === "1px" &&
+          inside(root.querySelector(".section-tabs-content")) &&
+          [...el.parentElement.children].every(item => inside(item) === (el === item));
+      }), "one outline encloses the panel and only the active tab");
+    }
+    await page.setViewportSize({width, height: 900});
+    await main.click();
+    await main.focus();
+    await main.press(vertical ? "ArrowDown" : "ArrowRight");
+    await list.locator('[aria-selected=true][aria-controls^=branch-location-]:focus').waitFor();
+    assert.equal(await edit.getByRole("tabpanel").count(), 1);
+    assert.ok(await edit.getByRole("tabpanel", {name: "Адрес и время"}).isVisible());
+    assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.keyboard.press("Home");
+    assert.equal(await main.getAttribute("aria-selected"), "true");
+    assert.ok(await main.evaluate(el => el.matches(":focus-visible") && parseFloat(getComputedStyle(el).outlineWidth) >= 2));
+  }
+  await edit.getByRole("tab", { name: "Адрес и время" }).click();
   await edit.locator("#branch-hours-" + branch + " summary").click();
   const closingTime = edit.locator("#branch-hours-rows-" + branch + "-1-to");
   const previous = await closingTime.inputValue();
   await closingTime.fill("08:00");
   await closingTime.evaluate(el => el.blur());
-  await edit.getByRole("button", { name: "Основное" }).press("Enter");
+  await edit.getByRole("tab", { name: "Основное" }).press("Enter");
   await edit.getByRole("button", { name: "Сохранить", exact: true }).press("Enter");
   await edit.locator("#branch-hours-rows-" + branch + "-1-to[aria-invalid=true]:focus").waitFor();
   await closingTime.fill(previous);

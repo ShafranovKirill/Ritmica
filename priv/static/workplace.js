@@ -1,3 +1,4 @@
+import {sectionTabs} from "./workplace/section-tabs.js";
 import {installEditors, reconcileEditors} from "./workplace/editors.js";
 import {installEntityFocus} from "./workplace/entity-focus.js";
 import {showPoint} from "./public-booking/map.js";
@@ -233,13 +234,13 @@ if (csrf) {
           requestAnimationFrame(() => document.getElementById("staff-more")?.focus({preventScroll: true}));
         }
       },
+      SectionTabs: sectionTabs,
       SectionNavigation: {
         mounted() {
           this.form = this.el.closest("form");
           const buttonFor = target => [...this.el.querySelectorAll("[aria-controls]")].find(button => {
             const id = button.getAttribute("aria-controls");
-            return button.contains(target) || document.getElementById(id)?.contains(target) ||
-              (id.startsWith("branch-location-") && target.closest("[data-location-hours]"));
+            return button.contains(target) || document.getElementById(id)?.contains(target);
           });
           this.mark = event => {
             const selected = buttonFor(event.target);
@@ -249,56 +250,17 @@ if (csrf) {
               else button.removeAttribute("aria-current");
             }
           };
-          const profile = this.el.closest(".branch-profile-fields");
-          if (profile && !profile.closest("dialog")) {
-            this.selectPanel = () => {
-              const controls = [...this.el.querySelectorAll("[aria-controls]")];
-              for (const button of controls) {
-                const id = button.getAttribute("aria-controls");
-                document.getElementById(id).hidden = id !== this.active;
-              }
-              profile.querySelector('[id^="branch-hours-"]').hidden = !this.active.startsWith("branch-location-");
-            };
-            this.choose = event => {
-              const button = event.target.closest("[aria-controls]");
-              if (!button) return;
-              this.active = button.getAttribute("aria-controls");
-              this.selectPanel();
-            };
-            this.el.addEventListener("click", this.choose, true);
-          }
-          const buttons = [...this.el.querySelectorAll("[aria-controls]")];
-          this.active = buttons[0]?.getAttribute("aria-controls");
-          const target = document.getElementById(location.hash.slice(1));
-          const fromHash = this.selectPanel && target && buttons.find(button =>
-            document.getElementById(button.getAttribute("aria-controls"))?.contains(target));
-          if (fromHash) {
-            this.active = fromHash.getAttribute("aria-controls");
-            const focusTarget = target.id.startsWith("works-") ? target.querySelector("input[type=file]") : target;
-            requestAnimationFrame(() => {
-              if (!target.isConnected) return;
-              target.scrollIntoView({block: "center"});
-              focusTarget?.focus({preventScroll: true});
-            });
-          }
-          this.selectPanel?.();
+          this.active = this.el.querySelector("[aria-controls]")?.getAttribute("aria-controls");
           this.mark({target: this.el});
           this.form.addEventListener("focusin", this.mark);
-          if (profile?.hasAttribute("data-location-editor")) {
-            this.reveal = event => {
-              this.mark(event);
-              this.selectPanel?.();
-            };
-            this.form.addEventListener("ritmica:reveal-location-error", this.reveal);
-          }
+          this.form.addEventListener("ritmica:reveal-error", this.mark);
         },
         updated() {
           this.mark({target: document.activeElement});
-          this.selectPanel?.();
         },
         destroyed() {
           this.form.removeEventListener("focusin", this.mark);
-          this.form.removeEventListener("ritmica:reveal-location-error", this.reveal);
+          this.form.removeEventListener("ritmica:reveal-error", this.mark);
         }
       },
       PhotoGallery: photoGallery,
