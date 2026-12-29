@@ -1,14 +1,12 @@
 <% selected_staff = @filters[:performer_ids] || List.wrap(@filters[:performer_id]) %>
 <% active_performers = Enum.filter(@performers, & &1.active) %>
 <div id="workplace" phx-hook="Workplace">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar journal_organizations={@organizations} journal_operator={assigns[:journal_operator]} journal_preferences={assigns[:journal_preferences]} actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
+  <RitmicaWeb.WorkplaceSidebar.shell journal_organizations={@organizations} journal_operator={assigns[:journal_operator]} journal_preferences={assigns[:journal_preferences]} actor={@actor} work_token={@work_token} performers={active_performers} selected_staff={selected_staff} organization={@organization} branch={@branch} branches={@branches}
       journal_context={if @branch && @day && !@error, do: Map.take(journal_params(assigns), ~w(day view mode return_view grouping)), else: %{}}
       calendar_path={if @branch && @day && !@error, do: journal_path(@organization.id, @branch.id, journal_params(assigns))}
       calendar_patch={@live_action == :journal && !@error}
       day={@day} week_start={if @view == "week" && @day, do: period_start("week", @day)}
-      section={unless @error, do: if(@params["scope"] == "personal", do: :personal_schedule, else: if(@live_action == :visit, do: :journal, else: @live_action))} />
-    <div class="work-workspace">
+      section={unless @error, do: if(@params["scope"] == "personal", do: :personal_schedule, else: if(@live_action == :visit, do: :journal, else: @live_action))}>
       <main class="work-main" id="work-main">
         <.live_component :if={@branch && @day && !@error && @organization.role in [:owner, :admin]}
           module={RitmicaWeb.SidebarStaff} id={"sidebar-staff-#{@organization.id}-#{@branch.id}"}
@@ -258,8 +256,7 @@
             organization_id={@organization.id} branch_id={@branch.id} time_zone={@branch.time_zone} params={params} />
         </section>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 
   <.live_component :if={@branch && !@error && !@visit && !@new_booking && @organization.role in [:owner, :admin] && Ritmica.Permissions.available?(@organization, :reschedule) && @view in ["day", "week"]}
     module={RitmicaWeb.JournalMove} id="journal-move-editor" actor={@actor} organization={@organization} branch={@branch}

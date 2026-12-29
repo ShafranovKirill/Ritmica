@@ -1,16 +1,14 @@
 <div id="day-overview-screen" class="admin-screen">
   <% scope = if is_map(@scope), do: @scope %>
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={scope && scope.org}
       branch={scope && scope.branch}
       branches={if scope, do: scope.branches, else: []}
       day={scope && scope.day}
-      section={:day_overview}
-    />
-    <div class="work-workspace">
+      section={:day_overview}>
+    <:header>
       <RitmicaWeb.AdminFields.page_header
         title={gettext("Обзор дня")}
       >
@@ -18,7 +16,7 @@
           <time datetime={scope.day}>{Elixir.Calendar.strftime(scope.day, "%d.%m.%Y")}</time>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
-
+    </:header>
       <main class="work-main admin-main admin-stack">
         <%= if scope do %>
           <div class="branch-day-heading">
@@ -44,6 +42,5 @@
           </div>
         <% end %>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

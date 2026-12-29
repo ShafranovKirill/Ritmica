@@ -1,7 +1,6 @@
 <div id="workplace" phx-hook="Workplace">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} organization={@organization} branch={nil} branches={@branches} section={@live_action} />
-    <div class="work-workspace">
+  <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} organization={@organization} branch={nil} branches={@branches} section={@live_action}>
+    <:header>
       <RitmicaWeb.AdminFields.page_header title={cond do
         @setup_panel -> gettext("Начало работы")
         @live_action == :branches -> gettext("Локации")
@@ -16,6 +15,7 @@
           <RitmicaWeb.WorkplaceControls.action_link variant="outline" navigate={RitmicaWeb.SetupNavigation.path(@organization.id)}>{gettext("Начало работы")}</RitmicaWeb.WorkplaceControls.action_link>
         </:action>
       </RitmicaWeb.AdminFields.page_header>
+    </:header>
       <main class={["work-main", @setup_panel && "admin-main setup-main"]} id="work-main">
       <RitmicaWeb.WorkplaceControls.alert :if={message = Phoenix.Flash.get(@flash, :error)}>{message}</RitmicaWeb.WorkplaceControls.alert>
       <RitmicaWeb.WorkplaceControls.toast :if={message = Phoenix.Flash.get(@flash, :info)} kind="success">
@@ -94,6 +94,6 @@
           </ul>
         </section>
 
-    </main></div>
-  </div>
+    </main>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

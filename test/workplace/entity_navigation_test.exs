@@ -2,6 +2,41 @@ defmodule RitmicaWeb.EntityNavigationTest do
   use ExUnit.Case, async: true
   alias RitmicaWeb.{EntityTrail, TableLinks}
 
+  test "saving and closing a visit keep repeated filters and the parent position" do
+    alias RitmicaWeb.DrawerPaths
+    base = "/panel/companies/7/locations/3/groups?staff=1&staff=2&day=2026-12-29"
+
+    params = %{
+      "parent_kind" => "group",
+      "parent_session" => "8",
+      "parent_focus" => "list",
+      "people_page" => "3",
+      "people_sort" => "name",
+      "record_focus" => "row",
+      "visit_action" => "move"
+    }
+
+    saved = DrawerPaths.after_save(base, 42, params)
+    assert String.starts_with?(saved, base <> "&")
+    refute saved =~ "visit_action"
+    query = URI.decode_query(URI.parse(saved).query)
+    assert %{"record" => "42", "record_kind" => "visit", "record_focus" => "row"} = query
+    back = DrawerPaths.after_save(base, nil, query)
+    assert back == DrawerPaths.visit_return(base, params)
+    assert String.starts_with?(back, base <> "&")
+
+    assert %{
+             "record" => "8",
+             "record_kind" => "group",
+             "record_focus" => "list",
+             "people_page" => "3",
+             "people_sort" => "name"
+           } = URI.decode_query(URI.parse(back).query)
+
+    assert DrawerPaths.after_save(base, nil, %{}) == base
+    assert DrawerPaths.visit_return(base, %{params | "parent_kind" => "unknown"}) == base
+  end
+
   test "navigation proofs survive the endpoint transition and cannot cross purposes" do
     alias RitmicaWeb.{Endpoint, NavigationProof}
 

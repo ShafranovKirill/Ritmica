@@ -118,16 +118,11 @@
           <h2>{gettext("Топ-10 услуг по числу записей")}</h2>
           <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.services == []}>{gettext("За этот период записей нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
           <div :if={@data.content.services != []} class="report-table">
-            <RitmicaWeb.DataTable.table id="report-services">
-              <SaladUI.Table.table_header><SaladUI.Table.table_row>
-                <SaladUI.Table.table_head :for={label <- [gettext("Услуга"), gettext("Записи"), gettext("Завершённые"), gettext("Отмены")]}>{label}</SaladUI.Table.table_head>
-              </SaladUI.Table.table_row></SaladUI.Table.table_header>
-              <SaladUI.Table.table_body><SaladUI.Table.table_row :for={row <- @data.content.services}>
-                <SaladUI.Table.table_head>{row.name}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_cell data-label={gettext("Записи")}>{row.visits}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Завершённые")}>{row.completed}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Отмены")}>{row.cancelled}</SaladUI.Table.table_cell>
-              </SaladUI.Table.table_row></SaladUI.Table.table_body>
+            <RitmicaWeb.DataTable.table id="report-services" rows={@data.content.services}>
+              <:col :let={row} label={gettext("Услуга")} row_header>{row.name}</:col>
+              <:col :let={row} label={gettext("Записи")}>{row.visits}</:col>
+              <:col :let={row} label={gettext("Завершённые")}>{row.completed}</:col>
+              <:col :let={row} label={gettext("Отмены")}>{row.cancelled}</:col>
             </RitmicaWeb.DataTable.table>
           </div>
         </SaladUI.Card.card>
@@ -157,23 +152,11 @@
               {gettext("Нет данных об оплатах за визиты выбранного периода.")}
             </RitmicaWeb.WorkplaceControls.empty_state>
             <div :if={map_size(report.revenue) != 0} class="report-table">
-              <RitmicaWeb.DataTable.table id="report-revenue">
-                <SaladUI.Table.table_header>
-                  <SaladUI.Table.table_row>
-                    <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Получено")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Возвращено")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head class="finance-number" {%{scope: "col"}}>{gettext("Итого")}</SaladUI.Table.table_head>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={{currency, funds} <- Enum.sort(report.revenue)}>
-                    <SaladUI.Table.table_head {%{scope: "row"}}>{currency}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Получено")}>{money(funds.charged_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Возвращено")}>{money(funds.refunded_minor, currency)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell class="finance-number" data-label={gettext("Итого")}>{money(funds.net_minor, currency)}</SaladUI.Table.table_cell>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
+              <RitmicaWeb.DataTable.table id="report-revenue" rows={Enum.sort(report.revenue)}>
+                <:col :let={{currency, _funds}} label={gettext("Валюта")} row_header>{currency}</:col>
+                <:col :let={{currency, funds}} label={gettext("Получено")} class="finance-number">{money(funds.charged_minor, currency)}</:col>
+                <:col :let={{currency, funds}} label={gettext("Возвращено")} class="finance-number">{money(funds.refunded_minor, currency)}</:col>
+                <:col :let={{currency, funds}} label={gettext("Итого")} class="finance-number">{money(funds.net_minor, currency)}</:col>
               </RitmicaWeb.DataTable.table>
             </div>
           </SaladUI.Card.card>

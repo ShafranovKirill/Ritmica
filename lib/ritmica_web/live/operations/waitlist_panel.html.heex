@@ -101,45 +101,32 @@
     </RitmicaWeb.WorkplaceControls.empty_state>
     <SaladUI.Card.card :if={!@data.entry && @data.entries != []} class="work-card ops-table">
       <div id="waitlist-rows" class="table-collection">
-        <RitmicaWeb.DataTable.table class="waitlist-table">
-          <SaladUI.Table.table_header>
-            <SaladUI.Table.table_row>
-              <SaladUI.Table.table_head>{gettext("Клиент")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Услуга")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Период")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head></SaladUI.Table.table_head>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={entry <- @data.entries}>
-              <SaladUI.Table.table_cell data-label={gettext("Клиент")}>
-                <.link
-                  navigate={OperationsNavigation.path(org.id, :clients, branch.id, %{"client" => entry.customer_id, "standalone" => "1"})}
-                  class="work-inline-link waitlist-client"
-                >
-                  {entry.customer}
-                </.link>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Услуга")}><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} />
-                <div class="waitlist-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой исполнитель")} /></div>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Период")}>{period(entry.from_date, entry.to_date)}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Состояние")}>
-                <span class="waitlist-status">
-                  {if delivery = @data.deliveries[entry.id],
-                    do: gettext("SMS · %{status}", status: state(delivery.status)),
-                    else: gettext("Ждёт записи")}
-                </span>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell>
-                <RitmicaWeb.WorkplaceControls.action_link variant="outline" class="waitlist-pick"
-                  patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))}>
-                  {gettext("Подобрать время")}
-                </RitmicaWeb.WorkplaceControls.action_link>
-              </SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
+        <RitmicaWeb.DataTable.table class="waitlist-table" rows={@data.entries}>
+          <:col :let={entry} label={gettext("Клиент")}>
+            <.link
+              navigate={OperationsNavigation.path(org.id, :clients, branch.id, %{"client" => entry.customer_id, "standalone" => "1"})}
+              class="work-inline-link waitlist-client"
+            >
+              {entry.customer}
+            </.link>
+          </:col>
+          <:col :let={entry} label={gettext("Услуга")}><RitmicaWeb.TableLinks.entity kind={:service} org={org} branch={branch.id} id={entry.service_id} label={entry.service} />
+            <div class="waitlist-performer"><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={entry.performer_id} label={entry.performer || gettext("Любой исполнитель")} /></div>
+          </:col>
+          <:col :let={entry} label={gettext("Период")}>{period(entry.from_date, entry.to_date)}</:col>
+          <:col :let={entry} label={gettext("Состояние")}>
+            <span class="waitlist-status">
+              {if delivery = @data.deliveries[entry.id],
+                do: gettext("SMS · %{status}", status: state(delivery.status)),
+                else: gettext("Ждёт записи")}
+            </span>
+          </:col>
+          <:col :let={entry} label={gettext("Действия")} label_visibility={:sr_only}>
+            <RitmicaWeb.WorkplaceControls.action_link variant="outline" class="waitlist-pick"
+              patch={panel_path(assigns, Map.put(@params, "entry", to_string(entry.id)))}>
+              {gettext("Подобрать время")}
+            </RitmicaWeb.WorkplaceControls.action_link>
+          </:col>
         </RitmicaWeb.DataTable.table>
         <RitmicaWeb.Pagination.pages id="waitlist-rows-pages" page={@data.wait_page.page} pages={if @data.wait_page.more,do: @data.wait_page.page+1,else: @data.wait_page.page}
           path={fn n -> panel_path(assigns, Map.put(@params,"page",to_string(n))) end} />

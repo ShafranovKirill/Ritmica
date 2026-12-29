@@ -1,20 +1,19 @@
 <div id="network-register" class="admin-screen">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={@org}
       branch={@branch}
       branches={if @org, do: @org.working_branches, else: []}
       section={section(@kind)}
-      network={true}
-    />
-    <div class="work-workspace">
+      network={true}>
+    <:header>
       <AdminFields.page_header title={if @org, do: title(@kind) <> " · " <> @org.name, else: title(@kind)}>
         <:action :if={@org && @kind == :customer_history}>
           <RitmicaWeb.WorkplaceControls.action_link navigate={customers_path(assigns)} variant="outline">{gettext("К клиентам компании")}</RitmicaWeb.WorkplaceControls.action_link>
         </:action>
       </AdminFields.page_header>
+    </:header>
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.FilterBar.form :if={@org} id="network-register-filters" data-auto-period="true" phx-submit="filter" compact>
           <AdminFields.field :if={@kind == :customers} type="search" name="customer_name" label={gettext("Имя клиента")}
@@ -80,6 +79,5 @@
             pages={@result.pages} path={fn n -> result_path(assigns, n) end} />
         </section>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

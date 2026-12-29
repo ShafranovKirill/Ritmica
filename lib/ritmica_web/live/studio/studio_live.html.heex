@@ -4,8 +4,7 @@
         (@live_action == :network_payments && @params["via"] in ["booking", "settings"]) ||
         (@live_action == :settings && @data && @data.section == "languages") %>
   <RitmicaWeb.LocationBookingLive.leave_dialog :if={booking_settings} />
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -18,10 +17,8 @@
         true -> @data && @data.section
       end}
       network={network || @live_action == :online_availability}
-      day={@data && @data[:day]}
-    />
-    <div class="work-workspace">
-      <% current = cond do
+      day={@data && @data[:day]}>
+    <% current = cond do
         !@data -> nil
         @live_action == :settings -> @data.section
         booking_settings && @live_action == :network_payments -> :online_availability
@@ -65,7 +62,6 @@
           <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={@data.section} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={@status} kind={if @undo_token, do: "success", else: "info"}>
           {@status}
@@ -149,6 +145,5 @@
           />
         </div>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

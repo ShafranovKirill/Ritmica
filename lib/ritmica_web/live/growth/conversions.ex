@@ -55,16 +55,12 @@ defmodule RitmicaWeb.GrowthLive.Conversions do
       </dl>
       <RitmicaWeb.WorkplaceControls.empty_state :if={@data.conversions.rows == []}>{gettext("За выбранный период событий нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
       <div :if={@data.conversions.rows != []} class="growth-table">
-        <RitmicaWeb.DataTable.table>
-          <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Событие")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Дата")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Состояние")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Запись")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={row <- @data.conversions.rows}>
-              <SaladUI.Table.table_cell data-label={gettext("Событие")}>{label(@goals, row.kind)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Дата")}>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Источник")}>{row.tags["utm_source"] || row.campaign_id || "—"}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Состояние")}><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Запись")}><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
+        <RitmicaWeb.DataTable.table rows={@data.conversions.rows}>
+          <:col :let={row} label={gettext("Событие")}>{label(@goals, row.kind)}</:col>
+          <:col :let={row} label={gettext("Дата")}>{row.date |> DateTime.shift_zone!(@data.zone) |> Calendar.strftime("%d.%m.%Y %H:%M")}</:col>
+          <:col :let={row} label={gettext("Источник")}>{row.tags["utm_source"] || row.campaign_id || "—"}</:col>
+          <:col :let={row} label={gettext("Состояние")}><SaladUI.Badge.badge class="work-badge">{status(row.status)}</SaladUI.Badge.badge></:col>
+          <:col :let={row} label={gettext("Запись")}><.link navigate={conversion_visit(@data, row.booking_id, @params)} class="work-inline-link">{gettext("Визит №")}{row.booking_id}</.link></:col>
         </RitmicaWeb.DataTable.table>
       </div>
       <.live_component module={RitmicaWeb.Pagination} id="conversion-pages" trail={@data.trail} empty={@data.conversions.rows == []}

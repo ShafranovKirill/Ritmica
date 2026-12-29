@@ -53,6 +53,12 @@ function scan(file, source) {
       fn(match, line);
     }
   };
+  if (file.startsWith("lib/ritmica_web/live/")) {
+    matches(/\bclass\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/g, ([attr], n) => {
+      for (const [, name] of attr.matchAll(/["'\s](work-shell|work-workspace|work-empty)(?=["'\s])/g))
+        add("forbidden", n, name);
+    });
+  }
   matches(/\bSaladUI\.Input\b/g, (_, n) => add("forbidden", n, "SaladUI.Input"));
   matches(/\b(?:variant|data-style)\s*[:=]\s*\{?\s*["']ghost["']|\bghost\s*:\s*["']/g,
     (_, n) => add("forbidden", n, "ghost"));
@@ -111,6 +117,11 @@ if (process.argv.includes("--test")) {
   assert.equal(scan("x.jsx", '<div style={{borderRadius: "8px"}} />')[0].rule, "inline-radius");
   assert.equal(scan("x.css", ".checkout {border:2px solid #fff}")[0].rule, "custom-border");
   assert.equal(scan("x.js", 'node("button", {})')[0].rule, "created");
+  const view = "lib/ritmica_web/live/example.ex";
+  assert.deepEqual(scan(view, '<WorkplaceSidebar.shell><WorkplaceControls.empty_state /></WorkplaceSidebar.shell>'), []);
+  assert.deepEqual(scan(view, '<div class="admin-screen work-shell"><div class={["work-workspace"]}><div class="work-card work-empty">')
+    .map(x => x.detail), ["work-shell", "work-workspace", "work-empty"]);
+  assert.deepEqual(scan(view, '<div class="work-shell-startup">'), []);
   console.log("UI rule tests passed");
   process.exit(0);
 }

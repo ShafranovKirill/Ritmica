@@ -1,15 +1,12 @@
 <div id="publication-editor" class="admin-screen" phx-hook="AdminForms" data-unsaved={if @data && @data.editor && @data.page && @values != values(@data), do: "true"}>
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
       branch={@data && @data.workspace_branch}
       branches={if @data, do: @data.branches, else: []}
-      network={true} section={:publication}
-    />
-    <div class="work-workspace">
-      <% section = @data && tab(@data, @tab, @live_action) %>
+      network={true} section={:publication}>
+    <% section = @data && tab(@data, @tab, @live_action) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: Enum.join([gettext("Страница записи"), @data.page.name, if(@data.branch && (@data.page.content["branch_ids"] == [@data.branch.id] || length(@data.branches) == 1), do: @data.branch.name, else: gettext("Общая форма"))], " · "), else: gettext("Онлайн-запись")}>
         <:action>
           <SaladUI.Badge.badge variant="secondary" :if={@data.page} class="admin-tag">{gettext("Черновик")} {@data.page.revision}</SaladUI.Badge.badge>
@@ -29,7 +26,6 @@
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={@data} class="admin-stack">
@@ -386,43 +382,32 @@
                 {gettext("Имя и телефон нужны для создания записи. Email для писем подтверждается отдельно.")}
               </p>
               <div class="publication-table">
-                <RitmicaWeb.DataTable.table>
-                  <SaladUI.Table.table_header>
-                    <SaladUI.Table.table_row>
-                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Поле")}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Показывать")}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Обязательно")}</SaladUI.Table.table_head>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_header>
-                  <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={{key, title} <- @fields}>
-                      <SaladUI.Table.table_head {%{scope: "row"}}>{title}</SaladUI.Table.table_head>
-                      <SaladUI.Table.table_cell data-label={gettext("Показывать")}>
-                        <.toggle
-                          name={"settings[fields][#{key}][visible]"}
-                          label={gettext("Показывать: %{title}", title: title)}
-                          silent
-                          checked={
-                            key in ~w(name phone) ||
-                              get_in(@values, ["fields", key, "visible"]) == true
-                          }
-                          locked={key in ~w(name phone)}
-                        />
-                      </SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell data-label={gettext("Обязательно")}>
-                        <.toggle
-                          name={"settings[fields][#{key}][required]"}
-                          label={gettext("Обязательно: %{title}", title: title)}
-                          silent
-                          checked={
-                            key in ~w(name phone) ||
-                              get_in(@values, ["fields", key, "required"]) == true
-                          }
-                          locked={key in ~w(name phone)}
-                        />
-                      </SaladUI.Table.table_cell>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_body>
+                <RitmicaWeb.DataTable.table rows={@fields}>
+                  <:col :let={{_key, title}} label={gettext("Поле")} row_header>{title}</:col>
+                  <:col :let={{key, title}} label={gettext("Показывать")}>
+                    <.toggle
+                      name={"settings[fields][#{key}][visible]"}
+                      label={gettext("Показывать: %{title}", title: title)}
+                      silent
+                      checked={
+                        key in ~w(name phone) ||
+                          get_in(@values, ["fields", key, "visible"]) == true
+                      }
+                      locked={key in ~w(name phone)}
+                    />
+                  </:col>
+                  <:col :let={{key, title}} label={gettext("Обязательно")}>
+                    <.toggle
+                      name={"settings[fields][#{key}][required]"}
+                      label={gettext("Обязательно: %{title}", title: title)}
+                      silent
+                      checked={
+                        key in ~w(name phone) ||
+                          get_in(@values, ["fields", key, "required"]) == true
+                      }
+                      locked={key in ~w(name phone)}
+                    />
+                  </:col>
                 </RitmicaWeb.DataTable.table>
               </div>
               <h2>{gettext("Согласия")}</h2>
@@ -887,14 +872,12 @@
                 <:title>{gettext("Воронка записи за 30 дней")}</:title>
                 <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>
                 <RitmicaWeb.TableCollection.collection :let={page_rows} id="funnel-rows" rows={Enum.sort_by(@funnel, &{&1.version, &1.source, &1.link, &1.step})} orders={[]}>
-                  <RitmicaWeb.DataTable.table :if={@funnel != []} class="admin-table">
-                    <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Версия")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Источник")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Целевая ссылка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Шаг")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Количество")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                    <SaladUI.Table.table_body>
-                      <SaladUI.Table.table_row :for={row <- page_rows}>
-                        <SaladUI.Table.table_cell data-label={gettext("Версия")}>{row.version}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Источник")}>{row.source}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Целевая ссылка")}>{if row.link == "", do: "—", else: row.link}</SaladUI.Table.table_cell>
-                        <SaladUI.Table.table_cell data-label={gettext("Шаг")}>{funnel_step(row.step)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Количество")}>{row.count}</SaladUI.Table.table_cell>
-                      </SaladUI.Table.table_row>
-                    </SaladUI.Table.table_body>
+                  <RitmicaWeb.DataTable.table :if={@funnel != []} class="admin-table" rows={page_rows}>
+                    <:col :let={row} label={gettext("Версия")}>{row.version}</:col>
+                    <:col :let={row} label={gettext("Источник")}>{row.source}</:col>
+                    <:col :let={row} label={gettext("Целевая ссылка")}>{if row.link == "", do: "—", else: row.link}</:col>
+                    <:col :let={row} label={gettext("Шаг")}>{funnel_step(row.step)}</:col>
+                    <:col :let={row} label={gettext("Количество")}>{row.count}</:col>
                   </RitmicaWeb.DataTable.table>
                 </RitmicaWeb.TableCollection.collection>
               </RitmicaWeb.Disclosure.section>
@@ -937,6 +920,5 @@
           </div>
         </div>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

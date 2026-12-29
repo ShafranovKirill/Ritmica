@@ -5,6 +5,43 @@ defmodule Ritmica.VisualRulesTest do
   use Phoenix.Component
   alias RitmicaWeb.WorkplaceControls
 
+  defp columns(assigns) do
+    ~H"""
+    <RitmicaWeb.DataTable.table rows={@rows} loading={@loading} row_id={fn row -> "entry-#{row.id}" end}>
+      <:col :let={row} label="Название" row_header>{row.name}</:col>
+      <:col :let={row} label="Сумма" align="end"><strong>{row.amount}</strong></:col>
+      <:empty>Нет результатов</:empty>
+    </RitmicaWeb.DataTable.table>
+    """
+  end
+
+  test "columns share labels, keep row identity and separate loading from empty results" do
+    render = fn rows, loading ->
+      columns(%{rows: rows, loading: loading})
+      |> Phoenix.HTML.Safe.to_iodata()
+      |> IO.iodata_to_binary()
+    end
+
+    ready = render.([%{id: 7, name: "Чай", amount: 25}], false)
+    refute ready =~ "Нет результатов"
+    doc = LazyHTML.from_document(ready)
+
+    for {selector, value} <- [
+          {"thead th[scope=col][data-align=end]", "Сумма"},
+          {"#entry-7 th[scope=row]", "Чай"},
+          {"#entry-7 td[data-label=Сумма][data-align=end] strong", "25"}
+        ] do
+      assert doc |> LazyHTML.query(selector) |> LazyHTML.text() |> String.trim() == value
+    end
+
+    empty = render.([], false)
+    assert empty =~ ~s(colspan="2")
+    assert empty =~ "Нет результатов"
+    loading = render.([], true)
+    assert loading =~ ~s(aria-busy="true")
+    refute loading =~ "Нет результатов"
+  end
+
   defp actions(assigns) do
     ~H"""
     <WorkplaceControls.action_link variant="outline" patch="/panel?a=1" replace>Назад</WorkplaceControls.action_link>

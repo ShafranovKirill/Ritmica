@@ -1,11 +1,10 @@
 <div class="admin-screen" id="operator-screen" phx-hook="AdminForms">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} operator branch={nil} branches={[]} section={cond do
+  <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} operator branch={nil} branches={[]} section={cond do
       @live_action in [:counterparty,:counterparties] -> :counterparties
       @live_action == :integrations -> :integrations
       true -> :organizations
-    end} />
-    <div class="work-workspace">
+    end}>
+    <:header>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={case @live_action do
         action when action in [:counterparty, :counterparties] -> gettext("Контрагенты")
         :integrations -> gettext("Интеграции")
@@ -45,8 +44,8 @@
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
-  <main class="work-main admin-main">
+    </:header>
+      <main class="work-main admin-main">
     <RitmicaWeb.WorkplaceControls.toast :if={@notice && !(@data && (@live_action == :counterparty || (@live_action == :counterparties && @params["new"] == "1"))) && !(@live_action == :integrations && @params["configure"] in ["regru", "dadata"])}>
       {@notice}
       <:action :if={@branch_undo}>
@@ -68,33 +67,22 @@
       </RitmicaWeb.FilterBar.form>
       <SaladUI.Card.card class="work-card ops-table" aria-label={gettext("Контрагенты")} role="region">
         <RitmicaWeb.WorkplaceControls.empty_state announce :if={@data.parties == []}>{if @data.filters["q"] == "" && @data.filters["organization"] == "", do: gettext("Пока нет контрагентов."), else: gettext("По вашему запросу ничего не найдено.")}</RitmicaWeb.WorkplaceControls.empty_state>
-        <RitmicaWeb.DataTable.table :if={@data.parties != []} id="operator-counterparties">
-          <SaladUI.Table.table_header>
-            <SaladUI.Table.table_row>
-              <SaladUI.Table.table_head>{gettext("Контрагент")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Компании")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head class="counterparty-actions">{gettext("Действия")}</SaladUI.Table.table_head>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={party <- @data.parties} id={"counterparty-#{party.id}"}>
-              <SaladUI.Table.table_cell data-label={gettext("Контрагент")}>
-                <.link id={"open-counterparty-#{party.id}"} patch={counterparty_path(party.id, Map.delete(@params,"from"))}
-                  aria-haspopup="dialog" class="table-entity-link">{party.name}</.link>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Компании")}>
-                {if party.organizations == [], do: gettext("Не назначены"), else: Enum.map_join(party.organizations, ", ", & &1.name)}
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Действия")} class="counterparty-actions">
-                <div class="admin-actions">
-                  <RitmicaWeb.DataTable.action id={"view-counterparty-#{party.id}"} icon="eye" label={gettext("Открыть карточку «%{name}»", name: party.name)}
-                    patch={counterparty_path(party.id,@params,%{"from"=>"view"})} aria-haspopup="dialog" />
-                  <RitmicaWeb.DataTable.action id={"edit-counterparty-#{party.id}"} icon="pencil" label={gettext("Изменить «%{name}»", name: party.name)}
-                    patch={counterparty_path(party.id,@params,%{"edit"=>"1","from"=>"edit"})} aria-haspopup="dialog" />
-                </div>
-              </SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
+        <RitmicaWeb.DataTable.table :if={@data.parties != []} id="operator-counterparties" rows={@data.parties} row_id={fn party -> "counterparty-#{party.id}" end}>
+          <:col :let={party} label={gettext("Контрагент")}>
+            <.link id={"open-counterparty-#{party.id}"} patch={counterparty_path(party.id, Map.delete(@params,"from"))}
+              aria-haspopup="dialog" class="table-entity-link">{party.name}</.link>
+          </:col>
+          <:col :let={party} label={gettext("Компании")}>
+            {if party.organizations == [], do: gettext("Не назначены"), else: Enum.map_join(party.organizations, ", ", & &1.name)}
+          </:col>
+          <:col :let={party} label={gettext("Действия")} class="counterparty-actions">
+            <div class="admin-actions">
+              <RitmicaWeb.DataTable.action id={"view-counterparty-#{party.id}"} icon="eye" label={gettext("Открыть карточку «%{name}»", name: party.name)}
+                patch={counterparty_path(party.id,@params,%{"from"=>"view"})} aria-haspopup="dialog" />
+              <RitmicaWeb.DataTable.action id={"edit-counterparty-#{party.id}"} icon="pencil" label={gettext("Изменить «%{name}»", name: party.name)}
+                patch={counterparty_path(party.id,@params,%{"edit"=>"1","from"=>"edit"})} aria-haspopup="dialog" />
+            </div>
+          </:col>
         </RitmicaWeb.DataTable.table>
         <RitmicaWeb.Pagination.bounded id="operator-parties-pages" result={@data.page} first={counterparties_path(Map.delete(@params,"page"))} />
       </SaladUI.Card.card>
@@ -191,37 +179,25 @@
       </RitmicaWeb.WorkplaceControls.empty_state>
 
       <SaladUI.Card.card :if={@data.orgs != []} class="work-card ops-table" role="region" aria-label={gettext("Компании")}>
-        <RitmicaWeb.DataTable.table id="operator-organizations">
-          <SaladUI.Table.table_header>
-            <SaladUI.Table.table_row>
-              <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head class="organization-actions">
-                <span class="work-sr-only">{gettext("Управление")}</span>
-              </SaladUI.Table.table_head>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={org <- @data.orgs} id={"org-#{org.id}"}>
-              <SaladUI.Table.table_cell data-label={gettext("Название")}>
-                <div class="category-summary">
-                  <.link navigate={with_query("/admin/companies/#{org.id}", registry_context(@params))} class="table-entity-link">{org.name}</.link>
-                  <span class="work-hint operator-organization-mode">{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
-                </div>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell class="organization-actions">
-                <div class="admin-actions">
-                  <form action={"/admin/companies/#{org.id}/enter"} method="post">
-                    <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
-                    <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Войти")}</RitmicaWeb.WorkplaceControls.button>
-                  </form>
-                  <RitmicaWeb.DataTable.action id={"settings-organization-#{org.id}"} icon="settings"
-                    navigate={with_query("/admin/companies/#{org.id}", registry_context(@params))}
-                    label={gettext("Настройки компании «%{name}»", name: org.name)}
-                    aria-label={gettext("Настройки компании «%{name}»", name: org.name)} />
-                </div>
-              </SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
+        <RitmicaWeb.DataTable.table id="operator-organizations" rows={@data.orgs} row_id={fn org -> "org-#{org.id}" end}>
+          <:col :let={org} label={gettext("Название")}>
+            <div class="category-summary">
+              <.link navigate={with_query("/admin/companies/#{org.id}", registry_context(@params))} class="table-entity-link">{org.name}</.link>
+              <span class="work-hint operator-organization-mode">{RitmicaWeb.OperatorBusinessProfile.mode_label(org.mode)}</span>
+            </div>
+          </:col>
+          <:col :let={org} label={gettext("Управление")} label_visibility={:sr_only} class="organization-actions">
+            <div class="admin-actions">
+              <form action={"/admin/companies/#{org.id}/enter"} method="post">
+                <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+                <RitmicaWeb.WorkplaceControls.button type="submit" variant="primary">{gettext("Войти")}</RitmicaWeb.WorkplaceControls.button>
+              </form>
+              <RitmicaWeb.DataTable.action id={"settings-organization-#{org.id}"} icon="settings"
+                navigate={with_query("/admin/companies/#{org.id}", registry_context(@params))}
+                label={gettext("Настройки компании «%{name}»", name: org.name)}
+                aria-label={gettext("Настройки компании «%{name}»", name: org.name)} />
+            </div>
+          </:col>
         </RitmicaWeb.DataTable.table>
         <RitmicaWeb.Pagination.bounded id="operator-orgs-pages" result={@data.page} first={with_query("/admin",Map.take(@params,~w(q)))} />
       </SaladUI.Card.card>
@@ -338,25 +314,14 @@
       </div>
       <SaladUI.Card.card :if={active_section(@data.tab) == "owners"} class="work-card ops-table" role="region" aria-label={gettext("Владельцы компании")}>
         <RitmicaWeb.WorkplaceControls.empty_state :if={@data.settings.owners == []}>{gettext("Пока нет владельцев.")}</RitmicaWeb.WorkplaceControls.empty_state>
-        <RitmicaWeb.DataTable.table :if={@data.settings.owners != []} id="operator-owners">
-          <SaladUI.Table.table_header>
-            <SaladUI.Table.table_row>
-              <SaladUI.Table.table_head>{gettext("Владелец")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Почта для входа")}</SaladUI.Table.table_head>
-              <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_header>
-          <SaladUI.Table.table_body>
-            <SaladUI.Table.table_row :for={owner <- @data.settings.owners}>
-              <SaladUI.Table.table_cell data-label={gettext("Владелец")}>
-                <.link navigate={"/admin/counterparties/#{owner.id}"} class="table-entity-link">{owner.name}</.link>
-              </SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Почта для входа")}>{owner.email || "—"}</SaladUI.Table.table_cell>
-              <SaladUI.Table.table_cell data-label={gettext("Действия")}>
-                <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="revoke-party" phx-value-counterparty={owner.id} aria-label={gettext("Удалить владельца %{name}", name: owner.name)}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
-              </SaladUI.Table.table_cell>
-            </SaladUI.Table.table_row>
-          </SaladUI.Table.table_body>
+        <RitmicaWeb.DataTable.table :if={@data.settings.owners != []} id="operator-owners" rows={@data.settings.owners}>
+          <:col :let={owner} label={gettext("Владелец")}>
+            <.link navigate={"/admin/counterparties/#{owner.id}"} class="table-entity-link">{owner.name}</.link>
+          </:col>
+          <:col :let={owner} label={gettext("Почта для входа")}>{owner.email || "—"}</:col>
+          <:col :let={owner} label={gettext("Действия")}>
+            <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="revoke-party" phx-value-counterparty={owner.id} aria-label={gettext("Удалить владельца %{name}", name: owner.name)}>{gettext("Удалить")}</RitmicaWeb.WorkplaceControls.button>
+          </:col>
         </RitmicaWeb.DataTable.table>
       </SaladUI.Card.card>
       <AdminFields.create_dialog :if={@data.tab == "add_owner"} id="owner-dialog" title={gettext("Добавить владельца")} trigger="add-owner" close_path={organization_tab(@data.organization.id,"owners",@params)}>
@@ -440,25 +405,14 @@
         </div>
         <SaladUI.Card.card :if={!@data.branch} class="work-card ops-table" role="region" aria-label={gettext("Локации")}>
           <RitmicaWeb.WorkplaceControls.empty_state :if={@data.branches == []}>{gettext("Пока нет локаций.")}</RitmicaWeb.WorkplaceControls.empty_state>
-          <RitmicaWeb.DataTable.table :if={@data.branches != []} id="operator-branches">
-            <SaladUI.Table.table_header>
-              <SaladUI.Table.table_row>
-                <SaladUI.Table.table_head>{gettext("Локация")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Адрес")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Действия")}</SaladUI.Table.table_head>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_header>
-            <SaladUI.Table.table_body>
-              <SaladUI.Table.table_row :for={branch <- @data.branches}>
-                <SaladUI.Table.table_cell data-label={gettext("Локация")}>
-                  <.link patch={branch_path(@data.organization.id, branch.id, @params)} class="table-entity-link">{branch.name}</.link>
-                </SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Адрес")}>{branch.address || "—"}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Действия")}>
-                  <RitmicaWeb.WorkplaceControls.action_link patch={branch_path(@data.organization.id, branch.id, @params)} variant="outline">{gettext("Открыть")}</RitmicaWeb.WorkplaceControls.action_link>
-                </SaladUI.Table.table_cell>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_body>
+          <RitmicaWeb.DataTable.table :if={@data.branches != []} id="operator-branches" rows={@data.branches}>
+            <:col :let={branch} label={gettext("Локация")}>
+              <.link patch={branch_path(@data.organization.id, branch.id, @params)} class="table-entity-link">{branch.name}</.link>
+            </:col>
+            <:col :let={branch} label={gettext("Адрес")}>{branch.address || "—"}</:col>
+            <:col :let={branch} label={gettext("Действия")}>
+              <RitmicaWeb.WorkplaceControls.action_link patch={branch_path(@data.organization.id, branch.id, @params)} variant="outline">{gettext("Открыть")}</RitmicaWeb.WorkplaceControls.action_link>
+            </:col>
           </RitmicaWeb.DataTable.table>
           <RitmicaWeb.Pagination.bounded id="operator-branches-pages" result={@data.page} first={organization_tab(@data.organization.id, "branches", @params)} />
         </SaladUI.Card.card>
@@ -569,6 +523,5 @@
       </SaladUI.Card.card>
     </section>
   </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

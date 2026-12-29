@@ -28,3 +28,25 @@
 ## Текстовые ссылки
 
 Для названий сущностей используйте `TableLinks.entity` или `table-entity-link`, для текстовых действий в кабинете — `work-inline-link`. [Общие стили ссылок](../../../priv/static/workplace/text-links.css) подключены в кабинетах и публичной записи. При наведении и клавиатурном фокусе справа от текста за 120 мс появляется стрелка ↗. Сохраняйте цвет и толщину текста, переносы строк и обводку фокуса. Не добавляйте тень и подчёркивание. К ссылкам возврата добавляйте класс `work-back-link`. У них оставляйте только стрелку влево, без ↗ при наведении и фокусе. Для расширения области нажатия на всю строку используйте `::before`, поскольку `::after` занят стрелкой.
+
+## Каталог компонентов кабинета
+
+| Задача | Пример и граница применения |
+| --- | --- |
+| Каркас | [WorkplaceSidebar.shell](../../../lib/ritmica_web/components/workplace_sidebar.ex) принимает контекст бокового меню и слоты `<:header>`, содержимое и `<:dialogs>`. [Журнал](../../../lib/ritmica_web/live/journal/workplace_live.html.heex) сам размещает календарь и панели. Корневой хук, права и вычисление section остаются у экрана. |
+| Разделы формы | [SectionTabs.sections](../../../lib/ritmica_web/components/section_tabs.ex) с `<:panel id="details" label={gettext("Данные")}>`. Для видимых одновременно блоков используйте stacked, для смены URL оставьте ссылки шапки или DetailPanel. |
+| Действия и состояния | [WorkplaceControls](../../../lib/ritmica_web/components/workplace_controls.ex) задаёт вариант кнопки и ссылки через `variant="outline"`. Для выхода с черновиком используйте leave_dialog, для отсутствия данных empty_state, для поиска FilterBar.empty. Звезда, ручка и расчёт последствий отмены занятия сохраняют своё поведение. |
+| Поля | [AdminFields](../../../lib/ritmica_web/components/admin_fields.ex) объединяет подпись, единицы и ошибки в field, границы периода в interval, отправку в save_bar. Для одиночного выбора задайте `type="select"`. Редактор текста сохраняет свой хук. |
+| Таблицы | [DataTable.table](../../../lib/ritmica_web/components/data_table.ex) получает готовые строки. Передавайте строки текущей страницы из TableCollection, сортировку и параметры возврата сохраняйте у списка. Для нескольких типов строк, итогов и объединённых ячеек используйте прежний слот с разметкой SaladUI.Table. |
+
+В [финансах](../../../lib/ritmica_web/live/finance/finance_live.html.heex) условие видимости колонки одновременно управляет заголовком и ячейкой. Обычная таблица с загрузкой и пустым результатом выглядит так.
+
+```heex
+<RitmicaWeb.DataTable.table rows={@rows} loading={@loading} row_id={fn row -> "entry-#{row.id}" end}>
+  <:col :let={row} label={gettext("Название")} row_header>{row.name}</:col>
+  <:col :let={row} label={gettext("Сумма")} align="end">{row.amount}</:col>
+  <:empty><RitmicaWeb.WorkplaceControls.empty_state>{gettext("Список пока пуст.")}</RitmicaWeb.WorkplaceControls.empty_state></:empty>
+</RitmicaWeb.DataTable.table>
+```
+
+В колонку можно вложить ссылку или DataTable.action. По умолчанию label служит и мобильной подписью. Для компактных действий задайте `label_visibility={:header}`, для заголовка только для скринридера — `label_visibility={:sr_only}`. Сохраните доступное имя каждого действия.

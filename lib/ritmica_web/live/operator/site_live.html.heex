@@ -1,7 +1,6 @@
 <div class="admin-screen" id="site-screen" phx-hook="AdminForms">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.organization} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} network={true} section={:publication} />
-    <div class="work-workspace">
+  <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} work_token={@work_token} organization={@data && @data.organization} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} network={true} section={:publication}>
+    <:header>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
         <:action>
           <RitmicaWeb.AdminFields.back_link navigate={PublicationNavigation.path(@data.org, @data.branch && @data.branch.id, %{form: @data.page && @data.page.id})} label={gettext("Вернуться к оформлению")} />
@@ -18,8 +17,8 @@
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
-  <main class="work-main admin-main">
+    </:header>
+      <main class="work-main admin-main">
     <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
     <p :if={!@data}>
       <RitmicaWeb.WorkplaceControls.button phx-click="retry" variant="outline">{gettext("Повторить")}</RitmicaWeb.WorkplaceControls.button>
@@ -123,6 +122,5 @@
       </SaladUI.Card.card>
     </section>
   </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

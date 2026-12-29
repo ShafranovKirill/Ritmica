@@ -65,16 +65,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
       when not is_nil(data) do
     base = path(data, data.query)
 
-    to =
-      if id,
-        do:
-          RitmicaWeb.DrawerPaths.path(
-            base,
-            :visit,
-            id,
-            RitmicaWeb.DrawerPaths.visit_context(params)
-          ),
-        else: RitmicaWeb.DrawerPaths.visit_return(base, params)
+    to = RitmicaWeb.DrawerPaths.after_save(base, id, params)
 
     {:noreply, push_patch(socket, to: to, replace: true)}
   end
@@ -565,12 +556,11 @@ defmodule RitmicaWeb.WorkScheduleLive do
   def render(assigns) do
     ~H"""
     <div class="admin-screen work-schedule-screen">
-      <div class="work-shell">
-        <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token}
+      <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} work_token={@work_token}
           organization={@data && @data.org} branch={@data && @data.branch}
           branches={if @data, do: @data.branches, else: []}
-          section={:work_schedule} day={@data && @data.month} />
-        <div class="work-workspace">
+          section={:work_schedule} day={@data && @data.month}>
+        <:header>
           <RitmicaWeb.AdminFields.page_header title={gettext("График работы")}>
             <:action :if={@data && @data.journal_return}>
               <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в журнал")} />
@@ -582,7 +572,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
               </AdminFields.header_tabs>
             </:navigation>
           </RitmicaWeb.AdminFields.page_header>
-
+        </:header>
           <main class="work-main work-schedule-main">
             <RitmicaWeb.WorkplaceControls.alert :if={@error} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
             <div :if={@data} class="schedule-content">
@@ -743,8 +733,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
               </div>
             </div>
           </main>
-        </div>
-      </div>
+      </RitmicaWeb.WorkplaceSidebar.shell>
     </div>
     """
   end

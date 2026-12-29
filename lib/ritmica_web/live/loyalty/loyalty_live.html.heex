@@ -1,8 +1,8 @@
-<div class="admin-screen work-shell">
-  <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token}
-    organization={@org} branch={@branch} branches={@branches} section={:loyalty_index} />
-  <div class="work-workspace">
+<RitmicaWeb.WorkplaceSidebar.shell class="admin-screen" actor={@actor} work_token={@work_token}
+    organization={@org} branch={@branch} branches={@branches} section={:loyalty_index}>
+  <:header>
     <RitmicaWeb.AdminFields.page_header title={gettext("Лояльность")} />
+  </:header>
     <main class="work-main loyalty-main">
       <% clients = OperationsNavigation.path(@org.id, :clients, @branch.id) %>
       <% discounts? = Keyword.has_key?(GrowthNavigation.crm_sections(@org), :loyalty) %>
@@ -30,5 +30,4 @@
           secondary_path={FinanceNavigation.path(@org.id, :types, @branch.id, %{"kind" => "pass"})} />
       <% end %>
     </main>
-  </div>
-</div>
+</RitmicaWeb.WorkplaceSidebar.shell>

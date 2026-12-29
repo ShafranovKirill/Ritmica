@@ -457,21 +457,15 @@ defmodule RitmicaWeb.LocationBookingLive do
   def render(assigns) do
     ~H"""
     <div class="admin-screen" id="location-booking" phx-hook="AdminForms">
-      <div
-        id="location-navigation"
-        class="work-shell"
-        data-unsaved={if @page && @values != @page[:values], do: "true"}
-      >
-        <RitmicaWeb.WorkplaceSidebar.sidebar
+      <RitmicaWeb.WorkplaceSidebar.shell id="location-navigation"
+          data-unsaved={if @page && @values != @page[:values], do: "true"}
           actor={@actor}
           work_token={@work_token}
           organization={@org}
           branches={@branches}
           branch={@branch}
-          section={if @live_action == :staff, do: :publication, else: :booking_settings}
-        />
-        <div class="work-workspace">
-          <% section_nav = @org && (@live_action != :staff && @org.role == :owner) && BranchSettingsNavigation.active(@org, @branch && @branch.id, :booking_settings) %>
+          section={if @live_action == :staff, do: :publication, else: :booking_settings}>
+        <% section_nav = @org && (@live_action != :staff && @org.role == :owner) && BranchSettingsNavigation.active(@org, @branch && @branch.id, :booking_settings) %>
           <AdminFields.page_header heading_id="publication-title" title={if section_nav, do: section_nav.title, else: gettext("Онлайн-запись")}>
             <:compact_actions :if={section_nav}>
               <BranchSettingsNavigation.back section={section_nav} />
@@ -566,14 +560,15 @@ defmodule RitmicaWeb.LocationBookingLive do
             <.related_settings :if={@page && @page.status == :editor && @org.role == :owner}
               org={@org} page={@page} branch={@branch} />
           </main>
-        </div>
+        <:dialogs>
         <LocationBookingCheck.drawer :if={@page && @check && @check.open}
           check={@check} page={@page} org={@org} branch={@branch} viewer={@live_action == :staff}
           dirty={@page.status == :editor && @values != @page.values} />
         <.preview_dialog :if={@page && @preview_open && @preview}
           org={@org} branch={@branch} device={@device} errors={@errors} preview={@preview} />
         <.leave_dialog :if={@live_action != :staff} />
-      </div>
+        </:dialogs>
+      </RitmicaWeb.WorkplaceSidebar.shell>
     </div>
     """
   end

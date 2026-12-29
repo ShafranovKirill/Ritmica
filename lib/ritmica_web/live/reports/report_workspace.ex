@@ -365,8 +365,7 @@ defmodule RitmicaWeb.ReportWorkspace do
   def shell(assigns) do
     ~H"""
     <div id="reports-screen" class="admin-screen" phx-hook="AdminForms">
-    <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+    <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -374,17 +373,16 @@ defmodule RitmicaWeb.ReportWorkspace do
       branches={if @data, do: @data[:working_branches] || @data.branches, else: []}
       section={if @data, do: @data.section, else: :organizations}
       network={@data && (network_report?(@data.section) || @data.section == :payroll_rules)}
-      report_params={@params}
-    />
-    <div class="work-workspace">
-      {render_slot(@header)}
-      <main class="work-main admin-main admin-stack report-main">
+      report_params={@params}>
+      <:header>
+        {render_slot(@header)}
+      </:header>
+        <main class="work-main admin-main admin-stack report-main">
         <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.action_link :if={!@data} navigate="/panel" variant="outline">{gettext("В панель управления")}</RitmicaWeb.WorkplaceControls.action_link>
         {render_slot(@inner_block)}
       </main>
-    </div>
-    </div>
+    </RitmicaWeb.WorkplaceSidebar.shell>
     </div>
     """
   end

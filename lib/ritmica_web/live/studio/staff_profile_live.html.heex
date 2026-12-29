@@ -1,6 +1,5 @@
-<div class="admin-screen work-shell staff-profile-shell" id="staff-profile-screen">
-  <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network} />
-  <div class="work-workspace">
+<RitmicaWeb.WorkplaceSidebar.shell class="admin-screen staff-profile-shell" id="staff-profile-screen" actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network}>
+  <:header>
     <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
       <:action><RitmicaWeb.AdminFields.back_link navigate={back_path(assigns)} replace label={gettext("Назад")} /></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
@@ -33,6 +32,7 @@
         </Phoenix.Component.focus_wrap>
       </SaladUI.AlertDialog.alert_dialog_content>
     </SaladUI.AlertDialog.alert_dialog>
+  </:header>
     <main class="work-main staff-profile-main">
       <RitmicaWeb.WorkplaceControls.alert :if={@error} kind="error">{@error}</RitmicaWeb.WorkplaceControls.alert>
       <section :if={@profile} class="staff-profile">
@@ -101,5 +101,4 @@
         </SaladUI.Card.card>
       </section>
     </main>
-  </div>
-</div>
+</RitmicaWeb.WorkplaceSidebar.shell>

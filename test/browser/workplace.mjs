@@ -313,7 +313,20 @@ try {
   for (const width of [1440, 840, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const row = page.locator("#crm-directory tbody tr").first();
-    assert.equal(await row.evaluate(el => getComputedStyle(el).display), width === 1440 ? "table-row" : "grid");
+    const headings = await page.locator("#crm-directory thead th").allTextContents();
+    assert.ok(headings.length > 1);
+    assert.deepEqual(await row.locator("td").evaluateAll(cells => cells.map(cell => cell.dataset.label)),
+      headings.map(text => text.trim()));
+    assert.equal(await page.locator(".work-shell > .work-workspace #crm-directory").count(), 1);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), theme + " " + width);
+      assert.equal(await row.evaluate(el => getComputedStyle(el).display), width === 1440 ? "table-row" : "grid");
+      const action = page.locator("#crm-edit-inactive");
+      await action.focus();
+      assert.ok(await action.evaluate(el => el.matches(":focus-visible") &&
+        (parseFloat(getComputedStyle(el).outlineWidth) > 0 || getComputedStyle(el).boxShadow !== "none")));
+    }
     if (width < 1440) {
       const panel = page.locator(".work-card.crm-directory");
       assert.equal(await panel.evaluate(el => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");

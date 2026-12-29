@@ -1,8 +1,6 @@
 <div id="operations-screen" class="admin-screen" phx-hook="AdminForms">
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={if @data && @data.section in [:windows, :waitlist], do: :journal, else: @data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)} />
-    <div class="work-workspace">
-      <% section_nav = @data && (@data.section in [:audit, :notification_rules]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
+  <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} work_token={@work_token} organization={@data && @data.org} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} exchange={@data && @data[:exchange_kind] == :customers} section={if @data && @data.section in [:windows, :waitlist], do: :journal, else: @data && @data.section} panel_section={if @data && @data[:exchange_kind] == :customers, do: :customer_exchange, else: @data && @data.section} registry_paths={registry_paths(@data, @registry_history)}>
+    <% section_nav = @data && (@data.section in [:audit, :notification_rules]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
       <RitmicaWeb.AdminFields.page_header :if={@data}
         title={cond do
           section_nav -> section_nav.title
@@ -30,8 +28,7 @@
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
-  <main class="work-main admin-main admin-stack">
+      <main class="work-main admin-main admin-stack">
     <% rule_error = if @data && @data[:rule_editor] && @draft["event"], do: @notice %>
     <RitmicaWeb.WorkplaceControls.toast :if={@notice && !rule_error}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
     <div :if={!@data} class="admin-actions">
@@ -93,31 +90,19 @@
           {if @client_filters["q"] in [nil, ""], do: gettext("Список пока пуст."), else: gettext("Клиенты не найдены.")}
         </RitmicaWeb.FilterBar.empty>
         <SaladUI.Card.card :if={@data.page.rows != []} class="work-card ops-table ops-clients">
-          <RitmicaWeb.DataTable.table>
-            <SaladUI.Table.table_header>
-              <SaladUI.Table.table_row>
-                <SaladUI.Table.table_head>{gettext("Имя")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Локация")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head>{gettext("Исполнитель")}</SaladUI.Table.table_head>
-                <SaladUI.Table.table_head :if={contacts?(org)}>{gettext("Телефон")}</SaladUI.Table.table_head>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_header>
-            <SaladUI.Table.table_body>
-              <SaladUI.Table.table_row :for={client <- @data.page.rows} id={"client-#{client.id}"}>
-                <SaladUI.Table.table_cell data-label={gettext("Имя")}>
-                  <.link
-                    patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
-                    id={"client-open-#{client.id}"} class="ops-client-link"
-                  >
-                    <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
-                    {client.name}
-                  </.link>
-                </SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} /></SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell :if={contacts?(org)} data-label={gettext("Телефон")}>{client.phone || "—"}</SaladUI.Table.table_cell>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_body>
+          <RitmicaWeb.DataTable.table rows={@data.page.rows} row_id={fn client -> "client-#{client.id}" end}>
+            <:col :let={client} label={gettext("Имя")}>
+              <.link
+                patch={path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id))}
+                id={"client-open-#{client.id}"} class="ops-client-link"
+              >
+                <SaladUI.Avatar.avatar class="ops-avatar" aria-hidden="true">{initials(client.name)}</SaladUI.Avatar.avatar>
+                {client.name}
+              </.link>
+            </:col>
+            <:col :let={_client} label={gettext("Локация")}><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></:col>
+            <:col :let={client} label={gettext("Исполнитель")}><RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} /></:col>
+            <:col :let={client} label={gettext("Телефон")} :if={contacts?(org)}>{client.phone || "—"}</:col>
           </RitmicaWeb.DataTable.table>
         </SaladUI.Card.card>
         <.live_component module={RitmicaWeb.Pagination} id="customer-pages" trail={@data.trail} empty={@data.page.rows == [] && !@params["client"]}
@@ -186,6 +171,5 @@
       />
     </div>
   </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

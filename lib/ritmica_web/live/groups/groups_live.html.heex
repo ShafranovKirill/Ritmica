@@ -4,8 +4,7 @@
   <% source_id = @params["source"] %>
   <% action_prefix = if @data && @data.kind == :personal, do: "personal", else: "group" %>
   <% compact_edit? = @data && @data.kind == :personal && @params["schedule"] == "edit" && schedule_source && choose_date?(schedule_source) %>
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -15,9 +14,8 @@
       calendar_patch={@data && @data.page == :list}
       day={@data && @data.day}
       week_start={if @data && @data.page == :list && !pro_schedule?(@data.org), do: @data.day}
-      section={if @data && @data.kind == :personal, do: :personal_schedule, else: :groups}
-    />
-    <div class="work-workspace">
+      section={if @data && @data.kind == :personal, do: :personal_schedule, else: :groups}>
+    <:header>
       <RitmicaWeb.AdminFields.page_header
         :if={@data && @data.page == :list} heading_id="group-title"
         title={cond do
@@ -30,7 +28,7 @@
           <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={:groups} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
+    </:header>
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.toast :if={!@data && @notice} id="groups-notice">{@notice}</RitmicaWeb.WorkplaceControls.toast>
         <div :if={!@data} class="admin-actions">
@@ -299,6 +297,5 @@
             purpose={assigns[:purpose]} trigger={"schedule-visit-#{@params["record"]}"} />
         <% end %>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

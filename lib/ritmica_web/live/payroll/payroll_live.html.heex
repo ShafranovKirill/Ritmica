@@ -20,41 +20,36 @@
               <RitmicaWeb.FilterBar.form id="payroll-rule-rows-order" phx-change="order" phx-submit="order" compact>
                 <RitmicaWeb.FilterBar.sort id="payroll-rule-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По названию"),"name"},{gettext("По дате"),"date"}]} />
               </RitmicaWeb.FilterBar.form>
-              <RitmicaWeb.DataTable.table id="payroll-rules">
-                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Правило")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("База")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует с")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Действует по")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Описание")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                  <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={rule <- @data.rules}>
-                      <SaladUI.Table.table_head {%{scope: "row"}}>{rule.name}</SaladUI.Table.table_head><SaladUI.Table.table_cell data-label={gettext("База")}>{gettext("Ручная сумма")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Действует с")}>{RitmicaWeb.Values.date_label(rule.starts_on)}</SaladUI.Table.table_cell>
-                      <SaladUI.Table.table_cell data-label={gettext("Действует по")}>{RitmicaWeb.Values.date_label(rule.ends_on) || gettext("Бессрочно")}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Описание")}>{rule.description || "—"}</SaladUI.Table.table_cell>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_body>
-                </RitmicaWeb.DataTable.table>
-              <RitmicaWeb.Pagination.bounded id="payroll-rule-rows-pages" result={@data.page} first={target(@data, Map.merge(%{}, Map.take(@params,~w(sort))))} />
-            </div>
-          </SaladUI.Card.card>
+              <RitmicaWeb.DataTable.table id="payroll-rules" rows={@data.rules}>
+                <:col :let={rule} label={gettext("Правило")} row_header>{rule.name}</:col>
+                <:col :let={_rule} label={gettext("База")}>{gettext("Ручная сумма")}</:col>
+                <:col :let={rule} label={gettext("Действует с")}>{RitmicaWeb.Values.date_label(rule.starts_on)}</:col>
+                <:col :let={rule} label={gettext("Действует по")}>{RitmicaWeb.Values.date_label(rule.ends_on) || gettext("Бессрочно")}</:col>
+                <:col :let={rule} label={gettext("Описание")}>{rule.description || "—"}</:col>
+        </RitmicaWeb.DataTable.table>
+        <RitmicaWeb.Pagination.bounded id="payroll-rule-rows-pages" result={@data.page} first={target(@data, Map.merge(%{}, Map.take(@params,~w(sort))))} />
+      </div>
+    </SaladUI.Card.card>
 
-          <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
-            <p class="work-hint">{gettext("Строка — сохранённая ревизия расчёта сотрудника за выбранный период. Если начисления нет, проверьте локацию, обе границы периода и фиксацию расчёта.")}</p>
-            <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.statements == []}>{gettext("За этот расчётный период ревизий пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
-            <div :if={@data.content.statements != []} class="report-table">
-              <RitmicaWeb.FilterBar.form id="payroll-history-rows-order" phx-change="order" phx-submit="order" compact>
-                <RitmicaWeb.FilterBar.sort id="payroll-history-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По сотруднику"),"name"},{gettext("Сначала большие суммы"),"amount"}]} />
-              </RitmicaWeb.FilterBar.form>
-              <RitmicaWeb.DataTable.table id="payroll-history">
-                  <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Сотрудник")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Ревизия")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Итог")}</SaladUI.Table.table_head><SaladUI.Table.table_head {%{scope: "col"}}>{gettext("Валюта")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-                  <SaladUI.Table.table_body>
-                    <SaladUI.Table.table_row :for={row <- @data.content.statements} id={"payroll-revision-#{row.id}"}>
-                      <SaladUI.Table.table_head {%{scope: "row"}}>
-                        <RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={branch.id} id={row.performer_id} label={performer_name(@data.content, row.performer_id)} />
-                      </SaladUI.Table.table_head>
-                      <SaladUI.Table.table_cell data-label={gettext("Ревизия")}>
-                        <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(Map.merge(period_link(@data),Map.take(@params,~w(page sort))), "revision", row.id))} class="work-inline-link">
-                          {row.revision}
-                        </.link>
-                      </SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Итог")}>{money(row.total_minor, row.currency)}</SaladUI.Table.table_cell><SaladUI.Table.table_cell data-label={gettext("Валюта")}>{row.currency}</SaladUI.Table.table_cell>
-                    </SaladUI.Table.table_row>
-                  </SaladUI.Table.table_body>
-                </RitmicaWeb.DataTable.table>
+    <SaladUI.Card.card :if={section == :payroll_history && @data.content} class="work-card admin-card admin-stack">
+      <p class="work-hint">{gettext("Строка — сохранённая ревизия расчёта сотрудника за выбранный период. Если начисления нет, проверьте локацию, обе границы периода и фиксацию расчёта.")}</p>
+      <RitmicaWeb.WorkplaceControls.empty_state :if={@data.content.statements == []}>{gettext("За этот расчётный период ревизий пока нет.")}</RitmicaWeb.WorkplaceControls.empty_state>
+      <div :if={@data.content.statements != []} class="report-table">
+        <RitmicaWeb.FilterBar.form id="payroll-history-rows-order" phx-change="order" phx-submit="order" compact>
+          <RitmicaWeb.FilterBar.sort id="payroll-history-rows-sort" value={@params["sort"]} options={[{gettext("По умолчанию"),""},{gettext("По сотруднику"),"name"},{gettext("Сначала большие суммы"),"amount"}]} />
+        </RitmicaWeb.FilterBar.form>
+        <RitmicaWeb.DataTable.table id="payroll-history" rows={@data.content.statements} row_id={fn row -> "payroll-revision-#{row.id}" end}>
+          <:col :let={row} label={gettext("Сотрудник")} row_header>
+                  <RitmicaWeb.TableLinks.entity kind={:staff} org={@data.org} branch={branch.id} id={row.performer_id} label={performer_name(@data.content, row.performer_id)} />
+                </:col>
+          <:col :let={row} label={gettext("Ревизия")}>
+                  <.link id={"payroll-open-#{row.id}"} patch={target(@data, Map.put(Map.merge(period_link(@data),Map.take(@params,~w(page sort))), "revision", row.id))} class="work-inline-link">
+                    {row.revision}
+                  </.link>
+                </:col>
+          <:col :let={row} label={gettext("Итог")}>{money(row.total_minor, row.currency)}</:col>
+          <:col :let={row} label={gettext("Валюта")}>{row.currency}</:col>
+              </RitmicaWeb.DataTable.table>
               <RitmicaWeb.Pagination.bounded id="payroll-history-rows-pages" result={@data.content.page} first={target(@data, Map.merge(period_link(@data), Map.take(@params,~w(sort))))} />
             </div>
           </SaladUI.Card.card>

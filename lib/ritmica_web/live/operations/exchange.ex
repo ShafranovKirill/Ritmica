@@ -103,15 +103,10 @@ defmodule RitmicaWeb.OperationsLive.Exchange do
         <p>{gettext("Успешно:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "id") end)}, {gettext("с ошибками:")} {Enum.count(rows, fn {_, result} -> Map.has_key?(result, "error") end)}</p>
         <.live_component :let={page_rows} module={RitmicaWeb.TableCollection} id="import-row-list" rows={rows}
           orders={[{"row", gettext("По номеру строки"), fn {number, _} -> String.to_integer(number) end}, {"errors", gettext("Сначала ошибки"), fn {number, result} -> {is_nil(result["error"]), String.to_integer(number)} end}]}>
-          <RitmicaWeb.DataTable.table :if={rows != []}>
-            <SaladUI.Table.table_header><SaladUI.Table.table_row><SaladUI.Table.table_head>{gettext("Строка")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Результат")}</SaladUI.Table.table_head><SaladUI.Table.table_head>{gettext("Причина")}</SaladUI.Table.table_head></SaladUI.Table.table_row></SaladUI.Table.table_header>
-            <SaladUI.Table.table_body>
-              <SaladUI.Table.table_row :for={{number, result} <- page_rows}>
-                <SaladUI.Table.table_cell data-label={gettext("Строка")}>{number}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Результат")}>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</SaladUI.Table.table_cell>
-                <SaladUI.Table.table_cell data-label={gettext("Причина")}>{import_error(result["error"])}</SaladUI.Table.table_cell>
-              </SaladUI.Table.table_row>
-            </SaladUI.Table.table_body>
+          <RitmicaWeb.DataTable.table :if={rows != []} rows={page_rows}>
+            <:col :let={{number, _result}} label={gettext("Строка")}>{number}</:col>
+            <:col :let={{_number, result}} label={gettext("Результат")}>{if result["id"], do: gettext("Создано №%{id}", id: result["id"]), else: gettext("Ошибка")}</:col>
+            <:col :let={{_number, result}} label={gettext("Причина")}>{import_error(result["error"])}</:col>
           </RitmicaWeb.DataTable.table>
         </.live_component>
       </div>

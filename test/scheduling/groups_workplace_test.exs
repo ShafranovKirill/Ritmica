@@ -266,6 +266,11 @@ defmodule Ritmica.GroupsWorkplaceTest do
 
     outsider = studio("stage05-other")
     outsider_conn = staff_conn(outsider.owner, "other-stage05@example.test")
+    assert {:ok, direct, _} = live(conn, visit_path)
+    assert has_element?(direct, "#visit-sheet")
+    assert {:ok, denied_visit, _} = live(outsider_conn, visit_path)
+    refute has_element?(denied_visit, "#visit-sheet")
+    refute render(denied_visit) =~ s.customer.name
     assert {:ok, denied_panel, _} = live(outsider_conn, client_path)
     refute has_element?(denied_panel, "#customer-card")
     assert {:ok, _, denied} = live(outsider_conn, card_path)

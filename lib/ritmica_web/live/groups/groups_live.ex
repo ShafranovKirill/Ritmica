@@ -493,16 +493,7 @@ defmodule RitmicaWeb.GroupsLive do
       when not is_nil(data) do
     base = drawer_base(data, params)
 
-    to =
-      if id,
-        do:
-          RitmicaWeb.DrawerPaths.path(
-            base,
-            :visit,
-            id,
-            RitmicaWeb.DrawerPaths.visit_context(params)
-          ),
-        else: RitmicaWeb.DrawerPaths.visit_return(base, params)
+    to = RitmicaWeb.DrawerPaths.after_save(base, id, params)
 
     {:noreply, push_patch(socket, to: to, replace: true)}
   end

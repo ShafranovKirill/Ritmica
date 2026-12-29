@@ -16,6 +16,12 @@ defmodule RitmicaWeb.DrawerPaths do
     URI.to_string(%{uri | query: query})
   end
 
+  def after_save(base, id, params) do
+    if id,
+      do: path(base, :visit, id, visit_context(params)),
+      else: visit_return(base, params)
+  end
+
   def visit_context(params),
     do:
       Map.take(

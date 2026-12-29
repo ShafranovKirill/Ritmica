@@ -5,8 +5,7 @@
     %{local_kind: "certificate"} -> :certificate_types
     _ -> nil
   end %>
-  <div class="work-shell">
-    <RitmicaWeb.WorkplaceSidebar.sidebar
+  <RitmicaWeb.WorkplaceSidebar.shell
       actor={@actor}
       work_token={@work_token}
       operator={false}
@@ -21,10 +20,8 @@
         settings -> settings
         @data -> @data.section
         true -> :organizations
-      end}
-    />
-    <div class="work-workspace">
-      <% section_nav = @data && (settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, settings) %>
+      end}>
+    <% section_nav = @data && (settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, settings) %>
       <RitmicaWeb.AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
         <:compact_actions :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
@@ -48,7 +45,6 @@
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
-
       <main class="work-main admin-main admin-stack">
         <RitmicaWeb.WorkplaceControls.empty_state :if={@data && @data[:catalog] && @data.branches == []}>{gettext("Сначала добавьте локацию.")}</RitmicaWeb.WorkplaceControls.empty_state>
         <RitmicaWeb.WorkplaceControls.toast :if={@notice}>{@notice}</RitmicaWeb.WorkplaceControls.toast>
@@ -149,35 +145,21 @@
               {if @params["name"] not in [nil, ""], do: gettext("По этому названию ничего не найдено."), else: gettext("Список пока пуст.")}
             </RitmicaWeb.FilterBar.empty>
             <SaladUI.Card.card :if={@data.rows != []} class="work-card loyalty-directory">
-              <RitmicaWeb.DataTable.table id="benefit-types" class="loyalty-table">
-                <SaladUI.Table.table_header>
-                  <SaladUI.Table.table_row>
-                    <SaladUI.Table.table_head>{gettext("Название")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head :if={!product}>{gettext("Тип")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head :if={product != "certificate"}>{gettext("Посещения")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head>{amount}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head>{gettext("В этой локации")}</SaladUI.Table.table_head>
-                    <SaladUI.Table.table_head class="loyalty-actions-col">{gettext("Действия")}</SaladUI.Table.table_head>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_header>
-                <SaladUI.Table.table_body>
-                  <SaladUI.Table.table_row :for={row <- @data.rows} id={"finance-entry-#{row.id}"}>
-                    <SaladUI.Table.table_cell data-label={gettext("Название")}>
-                      {row.name} <RitmicaWeb.SharedItem.badge :if={!row.owner_branch_id} masculine />
-                    </SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell :if={!product} data-label={gettext("Тип")}>{kind(row.kind)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell :if={product != "certificate"} data-label={gettext("Посещения")}>{row.terms["visits"] || "—"}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={amount}>{benefit_amount(row)}</SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell data-label={gettext("В этой локации")}>
-                      <RitmicaWeb.SharedItem.loyalty_status item={row} kind="type" />
-                    </SaladUI.Table.table_cell>
-                    <SaladUI.Table.table_cell class="loyalty-actions-col">
-                      <RitmicaWeb.DataTable.action :if={editable_type?(row, org, branch && branch.id) || branch_control?(row, org)}
-                        id={"finance-edit-type-#{row.id}"} patch={towards(@data, @params, %{"edit" => row.id, "kind" => to_string(row.kind)})}
-                        icon="pencil" label={gettext("Изменить")} />
-                    </SaladUI.Table.table_cell>
-                  </SaladUI.Table.table_row>
-                </SaladUI.Table.table_body>
+              <RitmicaWeb.DataTable.table id="benefit-types" class="loyalty-table" rows={@data.rows} row_id={fn row -> "finance-entry-#{row.id}" end}>
+                <:col :let={row} label={gettext("Название")}>
+                  {row.name} <RitmicaWeb.SharedItem.badge :if={!row.owner_branch_id} masculine />
+                </:col>
+                <:col :let={row} label={gettext("Тип")} :if={!product}>{kind(row.kind)}</:col>
+                <:col :let={row} label={gettext("Посещения")} :if={product != "certificate"}>{row.terms["visits"] || "—"}</:col>
+                <:col :let={row} label={amount}>{benefit_amount(row)}</:col>
+                <:col :let={row} label={gettext("В этой локации")}>
+                  <RitmicaWeb.SharedItem.loyalty_status item={row} kind="type" />
+                </:col>
+                <:col :let={row} label={gettext("Действия")} class="loyalty-actions-col" label_visibility={:header}>
+                  <RitmicaWeb.DataTable.action :if={editable_type?(row, org, branch && branch.id) || branch_control?(row, org)}
+                    id={"finance-edit-type-#{row.id}"} patch={towards(@data, @params, %{"edit" => row.id, "kind" => to_string(row.kind)})}
+                    icon="pencil" label={gettext("Изменить")} />
+                </:col>
               </RitmicaWeb.DataTable.table>
               <RitmicaWeb.Pagination.bounded id="finance-type-rows-pages" first={towards(@data, Map.delete(@params, "page"))} result={@data} />
             </SaladUI.Card.card>
@@ -502,6 +484,5 @@
           </RitmicaWeb.WorkplaceControls.dialog>
         </div>
       </main>
-    </div>
-  </div>
+  </RitmicaWeb.WorkplaceSidebar.shell>
 </div>

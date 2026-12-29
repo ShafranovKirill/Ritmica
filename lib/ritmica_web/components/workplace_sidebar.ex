@@ -26,7 +26,50 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   attr(:registry_paths, :map, default: %{})
   attr(:report_params, :map, default: %{})
 
-  def sidebar(assigns) do
+  attr(:class, :string, default: nil)
+  attr(:rest, :global)
+  slot(:header)
+  slot(:inner_block, required: true)
+  slot(:dialogs)
+
+  def shell(assigns) do
+    ~H"""
+    <div class={["work-shell", @class]} {@rest}>
+      <%!-- Explicit assigns keep content-only updates from reloading the navigation. --%>
+      <.sidebar
+        actor={@actor}
+        work_token={@work_token}
+        performers={@performers}
+        selected_staff={@selected_staff}
+        organization={@organization}
+        journal_operator={@journal_operator}
+        journal_organizations={@journal_organizations}
+        journal_preferences={@journal_preferences}
+        branch={@branch}
+        branches={@branches}
+        section={@section}
+        panel_section={@panel_section}
+        journal_context={@journal_context}
+        calendar_path={@calendar_path}
+        calendar_patch={@calendar_patch}
+        week_start={@week_start}
+        day={@day}
+        exchange={@exchange}
+        network={@network}
+        operator={@operator}
+        registry_paths={@registry_paths}
+        report_params={@report_params}
+      />
+      <div class="work-workspace">
+        {render_slot(@header)}
+        {render_slot(@inner_block)}
+      </div>
+      {render_slot(@dialogs)}
+    </div>
+    """
+  end
+
+  defp sidebar(assigns) do
     assigns = workspace_context(assigns)
 
     ~H"""
