@@ -168,6 +168,21 @@ body:has(.journal-topline .schedule-intervals) .work-startup-journal-intervals,
   body:has(.journal-topline) .work-startup-action { width:min(8rem,35vw); }
   .work-startup-journal-controls b { width:min(5rem,18vw); }
 }
+body:has(.journal-topline) .work-startup-heading {
+  container: journal-startup / inline-size;
+  row-gap:4px;
+  padding-bottom:12px;
+}
+body:has(.journal-topline .header-tabs) .work-startup-heading { padding-bottom:6px; }
+@media (min-width:761px) {
+  html:not(.work-startup-compact) body:has(.work-sidebar-nav):has(.journal-topline .page-routes) .work-startup-heading { padding-bottom:12px; }
+}
+@container journal-startup (max-width: 656px) {
+  .work-startup-heading::before { content:""; order:1; flex:0 0 100%; }
+  .work-startup-journal-tools { margin-inline-start:auto; }
+  .work-startup-title,.work-startup-action { order:2; }
+  .work-startup-tabs { order:3; }
+}
 .work-startup-error { display:none; }
 html.work-styles-degraded:not(.work-shell-loading) #work-shell-startup { display:block; }
 html.work-styles-degraded:not(.work-shell-loading) .work-startup-frame,

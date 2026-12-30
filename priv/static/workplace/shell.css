@@ -263,6 +263,9 @@
 @media (min-width:761px) {
   .work-shell:not(.journal-rail-compact):has(.work-sidebar-nav) :is(.page-routes, #page-route-trigger) { display:none; }
   .work-shell:not(.journal-rail-compact):has(.work-sidebar-nav) .page-route-picker h1 > span { display:inline; }
+  .work-shell:not(.journal-rail-compact):has(.work-sidebar-nav) .journal-topline:has(.page-routes) {
+    padding-bottom:12px;
+  }
   .work-shell:not(.journal-rail-compact):has(.work-sidebar-nav) .admin-page-heading:has(.page-routes) {
     position:static; padding-bottom:6px; z-index:auto;
   }
@@ -657,6 +660,8 @@ ritmica-rail-toggle:has(.header-compact-actions) { gap:min(.5rem, 8px); }
   max-width: 26rem;
 }
 #operator-screen .operator-organization-picker .work-filter-select-trigger {
+  height: var(--header-action-height);
+  padding-block: 0;
   min-height: var(--header-action-height);
   color: var(--header-ink);
   font-size: var(--header-title-size);

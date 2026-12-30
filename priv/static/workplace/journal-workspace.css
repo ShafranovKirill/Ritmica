@@ -1,6 +1,6 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
-#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 62px - var(--journal-inset)); }
+#work-journal { container: journal list-panel / inline-size; --journal-inset:12px; --journal-calendar-height:calc(100dvh - 62px - var(--journal-inset)); }
 #work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])),
 html.work-client-loading #work-journal[data-journal-scroll]:has(> .journal-calendar:not(.work-client-failed)) {
   display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--workspace-inset);
@@ -293,11 +293,17 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 
 .journal-topline {
   flex-wrap:wrap;
-  --schedule-control-size:var(--control-height-compact);
+  --schedule-control-size:var(--header-action-height);
   --schedule-control-font:var(--header-font-size);
   --schedule-control-padding:9px;
 }
-.journal-topline ritmica-rail-toggle { --header-action-height:var(--schedule-control-size); }
+.journal-topline:not(:has(.header-tabs)) { padding-bottom:12px; }
+.journal-topline ritmica-rail-toggle { margin-inline-end:11px; }
+.journal-topline::before {content:var(--journal-break,none); order:1; flex:0 0 100%; height:0}
+.journal-topline .journal-days {order:var(--journal-row,0)}
+.journal-topline .journal-topline-end {display:var(--journal-end,flex)}
+.journal-topline .journal-header-icons {margin-inline-start:var(--journal-align,0)}
+.journal-topline :is(.window-create,#journal-new-booking) {order:var(--journal-row,0); margin-inline-start:var(--journal-align,0)}
 .journal-topline :is(.journal-days > .journal-control, .journal-date > .journal-control,
   .journal-staff > .journal-control, .journal-window-filters .journal-service-trigger, .journal-window-filters .work-filter-select-trigger,
   .schedule-intervals > summary,
@@ -339,19 +345,50 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .window-selection p {margin:0;color:var(--muted)}
 .window-chips {display:flex;flex-wrap:wrap;gap:4px;max-height:9rem;overflow:auto}
 .window-chips:empty {display:none}
-@media (max-width:660px) {
-  .journal-topline {--schedule-control-padding:7px}
+/* The open rail can take 240px out of the journal even on a laptop. */
+@container journal (max-width: 1000px) {
   .journal-topline .journal-staff-picker .journal-staff > .journal-control {width:var(--schedule-control-size); padding:0}
-  .journal-topline :is(.journal-days,.journal-staff) {order:2}
-  .journal-topline .journal-days { --schedule-control-padding: 4px; }
-  .journal-topline .journal-topline-end {display:contents}
-  .journal-topline .journal-header-icons {margin-inline-start:auto}
-  .journal-topline :is(.window-create,#journal-new-booking) {order:2; margin-inline-start:auto}
+  .journal-topline .journal-staff > .journal-control :is(.journal-staff-name, svg:last-child) {display:none}
+}
+@container journal (max-width: 840px) {
+  .journal-topline {--schedule-control-padding:7px}
+  .journal-topline .journal-date-full {display:none}
+  .journal-topline .journal-date-short {display:inline}
+  .journal-topline .journal-days {--schedule-control-padding:4px}
+}
+/* A personal schedule also has a visible title before the date. */
+@container journal (max-width: 1150px) {
+  .journal-topline:has(.journal-personal-title) {
+    --journal-break:"";
+    --journal-end:contents;
+    --journal-row:2;
+    --journal-align:auto;
+  }
+}
+@container journal (max-width: 680px) {
+  .journal-topline {
+    --journal-break:"";
+    --journal-end:contents;
+    --journal-row:2;
+    --journal-align:auto;
+    column-gap:5px; row-gap:4px;
+  }
   .journal-topline .journal-window-filters,.journal-topline .schedule-intervals {order:3}
-  .journal-topline .journal-window-filters {flex:1 1 auto}
-  .journal-topline:has(.journal-window-filters) .journal-days {margin-inline-start:0}
+  .journal-topline .journal-window-filters {flex:1 1 auto; justify-content:flex-end}
   .journal-window-filters .work-filter-select-trigger {max-width:9rem}
   .journal-topline .schedule-intervals .journal-pop-panel {position:absolute;top:100%;right:0;left:auto}
+}
+/* The active tab already names the personal schedule on phones. */
+@container journal (max-width: 500px) {
+  .journal-topline:has(.page-routes) .journal-personal-title {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+}
+@container journal (max-width: 355px) {
+  #journal-new-booking .journal-booking-label {position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; white-space:nowrap}
+  #journal-new-booking {width:var(--schedule-control-size); padding:0}
+}
+@media (max-width:660px) {
   .window-selection {max-height:42dvh}
 }
 
@@ -466,7 +503,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 
 #journal-waitlist-dialog { width:min(65rem,calc(100vw - 2rem)); }
 
-.journal-personal-title { font-size: .96rem; font-weight: 650; margin: 0 .45rem; }
+#workplace .journal-topline .journal-personal-title { font-size:var(--header-title-size); color:var(--header-ink); line-height:1.3; font-weight:500; margin:0 6px 0 0; }
 
 .journal-settings { --journal-preference-width:22rem }
 .journal-settings .journal-grouping { grid-auto-columns:1fr; white-space:normal }

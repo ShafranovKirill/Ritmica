@@ -434,4 +434,39 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
     |> Jason.encode!()
   end
+
+  test "journal header keeps its tools aligned across sidebar and schedule modes" do
+    import Ritmica.SchedulingFixtures
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+
+    for mode <- [:pro, :master] do
+      s = provisioned_studio("journal-header-#{mode}", mode)
+
+      Repo.get!(Ritmica.Organizations.OwnerSetup, s.org.id)
+      |> Ecto.Changeset.change(setup_owner_id: s.owner.id, setup_step: :complete)
+      |> Repo.update!()
+
+      if mode == :pro do
+        {:ok, _} =
+          Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+            :group_classes,
+            :online_booking
+          ])
+
+        shift(s, performer(s, "Александра Константинопольская"))
+      end
+
+      path = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/journal?day=#{s.day}"
+      staff = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "header-#{mode}@example.test")
+      cookie = get(staff, path).resp_cookies["_ritmica_work"].value
+
+      {output, status} =
+        System.cmd("node", ["test/browser/journal_header.mjs"],
+          stderr_to_stdout: true,
+          env: [{"COOKIE", cookie}, {"JOURNAL", path}, {"MODE", to_string(mode)}]
+        )
+
+      assert status == 0, output
+    end
+  end
 end

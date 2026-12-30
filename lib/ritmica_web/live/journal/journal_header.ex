@@ -123,7 +123,7 @@ defmodule RitmicaWeb.JournalHeader do
         Phoenix.LiveView.JS.patch(journal_path(@organization.id, @branch.id, Map.put(@query, "new", "1")))
       }
     >
-      <.journal_icon name="plus" /> {gettext("Добавить запись")}
+      <.journal_icon name="plus" /> <span class="journal-booking-label">{gettext("Добавить запись")}</span>
     </RitmicaWeb.WorkplaceControls.button>
     """
   end

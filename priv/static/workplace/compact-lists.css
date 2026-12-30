@@ -18,8 +18,7 @@
 
 /* Respond to the available panel width, including sheets and the open sidebar. */
 .admin-stack:has(> .work-card:is(.crm-directory, .loyalty-directory, .segment-table, .ops-table)),
-:is(.admin-stack, .report-details):has(> .admin-card > :is(.report-table, .growth-table, .publication-table, .ops-table)),
-#work-journal:has(> .work-journal-results) {
+:is(.admin-stack, .report-details):has(> .admin-card > :is(.report-table, .growth-table, .publication-table, .ops-table)) {
   container: list-panel / inline-size;
 }
 /* The panel includes the two 1px borders around the 760px table. */
