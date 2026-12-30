@@ -38,7 +38,7 @@ try {
       assert.ok(Math.abs(row.y + row.height - bottom) < 1, label + " divider");
       assert.ok(row.y >= date.y + date.height + 11, label + " tab spacing");
     } else {
-      assert.ok(bottom - date.y - date.height >= 12, label + " bottom inset");
+      assert.ok(Math.abs(bottom - date.y - date.height - 17) < 1, label + " bottom inset");
     }
   }
 

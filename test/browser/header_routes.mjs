@@ -13,7 +13,28 @@ try {
   const picker = page.locator("#page-route-trigger");
   const menu = page.locator("#page-route-menu");
   const tabs = page.locator("header .header-tabs:visible");
+  async function checkHeader() {
+    const geometry = await toggle.evaluate(button => {
+      const header = button.closest("header");
+      const style = getComputedStyle(header);
+      const bounds = header.getBoundingClientRect();
+      const center = bounds.top + (bounds.height - parseFloat(style.borderBottomWidth)) / 2;
+      const controls = [button, ...header.querySelectorAll(".work-page-title h1:not(.work-sr-only), .admin-actions .work-button")];
+      return {
+        padding: [style.paddingTop, style.paddingBottom],
+        contentHeight: bounds.height - parseFloat(style.borderBottomWidth) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+        offsets: controls.filter(el => el.getClientRects().length).map(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.top + rect.height / 2 - center;
+        })
+      };
+    });
+    assert.deepEqual(geometry.padding, ["16px", "16px"], page.url());
+    if (page.viewportSize().width === 1440 || geometry.contentHeight <= 44)
+      assert(geometry.offsets.every(offset => Math.abs(offset) < 1), page.url() + JSON.stringify(geometry));
+  }
   async function checkNav(count) {
+    if (!count) await checkHeader();
     assert.equal(await tabs.count(), count, page.url());
     const titles = page.locator("header :is(h1, #page-route-trigger, .operator-organization-picker .work-filter-select-trigger):visible");
     for (const title of await titles.all()) {
@@ -52,6 +73,7 @@ try {
     if (!wide) {
       await page.locator(".work-shell.sidebar-expanded").waitFor();
       assert.equal(await tabs.count(), 0);
+      await checkHeader();
       await page.locator("[data-sidebar-toggle]").click();
     }
     await checkNav(1);
@@ -110,7 +132,10 @@ try {
     await clients.click();
     await page.locator("header .page-routes [aria-current]", {hasText:"Клиенты"}).waitFor();
     await checkNav(1);
-    if (wide) await toggle.click();
+    if (wide) {
+      await toggle.click();
+      await checkNav(0);
+    }
   }
   // Check every multi-page group available to the fixture, using the sidebar as the reference.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -126,6 +151,7 @@ try {
     const expected = await links(active);
     assert(expected.length > 1, target);
     assert.equal(await page.locator(".page-routes:visible, #page-route-trigger:visible").count(), 0, target);
+    if (!await tabs.count()) await checkHeader();
     await toggle.click();
     await checkNav(1);
     assert.deepEqual(await links(page.locator("header :is(.page-routes, #page-route-menu) a")), expected, target);
