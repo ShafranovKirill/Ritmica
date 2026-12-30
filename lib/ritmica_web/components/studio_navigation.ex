@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.StudioNavigation do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   alias RitmicaWeb.NetworkWorkspace
   defdelegate path(org, section, branch), to: RitmicaWeb.StudioPaths
   defdelegate path(org, section, branch, params), to: RitmicaWeb.StudioPaths
@@ -22,10 +23,10 @@ defmodule RitmicaWeb.StudioNavigation do
 
   def localized_sections(),
     do: [
-      {"branches", gettext("Настройки локации")},
-      {"spaces", gettext("Пространства")},
-      {"categories", gettext("Категории")},
-      {"services", gettext("Услуги")},
+      {"branches", NavigationItems.label(:branches)},
+      {"spaces", NavigationItems.label(:spaces)},
+      {"categories", NavigationItems.label(:categories)},
+      {"services", NavigationItems.label(:services)},
       {"schedule", gettext("Смены и перерывы")}
     ]
 

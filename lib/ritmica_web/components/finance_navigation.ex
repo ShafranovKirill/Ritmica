@@ -1,15 +1,10 @@
 defmodule RitmicaWeb.FinanceNavigation do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   def manager?(org), do: org.role in [:owner, :admin]
 
-  defp localized_finance(),
-    do: [
-      payments: gettext("Финансовые операции"),
-      cash: gettext("Счета и кассы"),
-      receipts: gettext("Чеки"),
-      checkout: gettext("Приём оплаты")
-    ]
+  defp localized_finance(), do: NavigationItems.labels(~w(payments cash receipts checkout)a)
 
   defp localized_benefits(),
     do: [

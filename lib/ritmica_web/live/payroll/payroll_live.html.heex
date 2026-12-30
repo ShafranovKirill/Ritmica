@@ -1,6 +1,6 @@
 <.shell actor={@actor} work_token={@work_token} data={@data} params={@params} error={@load_error || @error || @calculation.error}>
-  <:header>
-    <AdminFields.page_header :if={@data} title={@data.title}>
+  <:header :let={routes}>
+    <AdminFields.page_header routes={routes} :if={@data} title={@data.title}>
       <:action :if={@data.section == :payroll_rules}>
         <RitmicaWeb.WorkplaceControls.action_link id="payroll-add-rule" patch={target(@data, %{"new" => "1"})} variant="primary">
           {gettext("Добавить правило")}

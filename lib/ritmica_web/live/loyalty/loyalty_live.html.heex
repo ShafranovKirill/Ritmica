@@ -1,7 +1,7 @@
 <RitmicaWeb.WorkplaceSidebar.shell class="admin-screen" actor={@actor} work_token={@work_token}
     organization={@org} branch={@branch} branches={@branches} section={:loyalty_index}>
-  <:header>
-    <RitmicaWeb.AdminFields.page_header title={gettext("Лояльность")} />
+  <:header :let={routes}>
+    <RitmicaWeb.AdminFields.page_header routes={routes} title={gettext("Лояльность")} />
   </:header>
     <main class="work-main loyalty-main">
       <% clients = OperationsNavigation.path(@org.id, :clients, @branch.id) %>

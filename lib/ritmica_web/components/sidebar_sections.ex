@@ -1,6 +1,6 @@
 defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   @moduledoc false
-  use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   alias RitmicaWeb.DayOverviewNavigation
   alias RitmicaWeb.FinanceNavigation
   alias RitmicaWeb.ServiceNavigation
@@ -13,25 +13,22 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   alias RitmicaWeb.StudioNavigation
 
   def nav_groups(%{operator: true}) do
-    [
-      {"building-2", gettext("Компании"), [{:organizations, gettext("Компании"), "/admin"}]},
-      {"book-user", gettext("Контрагенты"),
-       [{:counterparties, gettext("Контрагенты"), "/admin/counterparties"}]},
-      {"plug", gettext("Интеграции"),
-       [{:integrations, gettext("Интеграции"), "/admin/integrations"}]}
-    ]
+    for {key, path} <- [
+          organizations: "/admin",
+          counterparties: "/admin/counterparties",
+          integrations: "/admin/integrations"
+        ] do
+      NavigationItems.group(key, [{key, NavigationItems.label(key), path}])
+    end
   end
 
   def nav_groups(%{organization: nil}) do
-    [
-      {"layout-dashboard", gettext("Панель управления"),
-       [{:entry, gettext("Панель управления"), "/panel"}]}
-    ]
+    [NavigationItems.group(:entry, [{:entry, NavigationItems.label(:entry), "/panel"}])]
   end
 
   def nav_groups(%{organization: org, branch: branch} = assigns) do
     bid = branch && branch.id
-    journal_title = gettext("Расписание")
+    journal_title = NavigationItems.label(:schedule_group)
 
     operations =
       Enum.map(OperationsNavigation.sections(org), fn {key, name} ->
@@ -41,7 +38,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     settings =
       if RitmicaWeb.BranchSettingsNavigation.groups(org, nil) != [],
         do: [
-          {:settings_index, gettext("Настройки"),
+          {:settings_index, NavigationItems.label(:settings_index),
            StudioNavigation.path(org.id, :settings_index, bid)}
         ],
         else: []
@@ -55,7 +52,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       if crm == [] and notifications == [],
         do: clients,
         else:
-          Enum.map(clients, fn {key, _, target} -> {key, gettext("Клиентская база"), target} end)
+          Enum.map(clients, fn {key, _, target} ->
+            {key, NavigationItems.label(:client_list), target}
+          end)
 
     {analytics, _payroll} = ReportNavigation.navigation_sections(org)
     own_only = Ritmica.Permissions.own_only?(org)
@@ -71,7 +70,8 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     analytics_links =
       if branch && DayOverviewNavigation.available?(org),
         do: [
-          {:day_overview, gettext("Обзор дня"), DayOverviewNavigation.path(org.id, bid)}
+          {:day_overview, NavigationItems.label(:day_overview),
+           DayOverviewNavigation.path(org.id, bid)}
           | analytics_links
         ],
         else: analytics_links
@@ -81,7 +81,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     work_schedule =
       if branch && (org.role in [:owner, :admin] || own_only) do
         [
-          {:work_schedule, gettext("График работы"),
+          {:work_schedule, NavigationItems.label(:work_schedule),
            "/panel/companies/#{org.id}/locations/#{bid}/work-schedule"}
         ]
       else
@@ -92,13 +92,13 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       if pro_schedule do
         groups =
           if GroupNavigation.enabled?(org) && GroupNavigation.manager?(org),
-            do: [{:groups, gettext("Групповые занятия"), GroupNavigation.path(org.id, bid)}],
+            do: [{:groups, NavigationItems.label(:groups), GroupNavigation.path(org.id, bid)}],
             else: []
 
-        [{:journal, gettext("Журнал записей"), journal(org, branch)}] ++
+        [{:journal, NavigationItems.label(:journal), journal(org, branch)}] ++
           groups ++
           [
-            {:personal_schedule, gettext("Персональные занятия"),
+            {:personal_schedule, NavigationItems.label(:personal_schedule),
              RitmicaWeb.GroupNavigation.path(org.id, bid, %{}, :personal)}
           ] ++
           work_schedule
@@ -107,25 +107,27 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       end
 
     [
-      {"calendar-days", journal_title, schedule_links},
-      {"book-user", gettext("Клиенты"),
-       clients ++ growth_links(crm, org.id, bid) ++ notifications},
-      {"clipboard-list", gettext("Услуги"), catalog_links(org, branch, bid)},
-      {"clock", gettext("График работы"), if(pro_schedule, do: [], else: work_schedule)},
-      {"gift", gettext("Лояльность"), loyalty_links(org, bid)},
-      {"wallet", gettext("Финансы"),
-       finance_links(FinanceNavigation.finance_sections(org), org.id, bid)},
-      {"chart-no-axes-column-increasing",
-       if(own_only, do: gettext("Моя статистика"), else: gettext("Аналитика")), analytics_links},
-      {"megaphone", gettext("Продвижение"),
-       sales_channels(org, bid) ++
-         growth_links(
-           Keyword.take(GrowthNavigation.advertising_sections(org), [:sources, :conversions]),
-           org.id,
-           bid
-         )},
-      {"building-2", gettext("Компания"), summaries(org, bid)},
-      {"settings", gettext("Настройки"), settings}
+      NavigationItems.group(:schedule_group, schedule_links),
+      NavigationItems.group(:clients, clients ++ growth_links(crm, org.id, bid) ++ notifications),
+      NavigationItems.group(:services, catalog_links(org, branch, bid)),
+      NavigationItems.group(:work_schedule, if(pro_schedule, do: [], else: work_schedule)),
+      NavigationItems.group(:benefits, loyalty_links(org, bid)),
+      NavigationItems.group(
+        :finance,
+        finance_links(FinanceNavigation.finance_sections(org), org.id, bid)
+      ),
+      NavigationItems.group(if(own_only, do: :personal_stats, else: :analytics), analytics_links),
+      NavigationItems.group(
+        :promotion,
+        sales_channels(org, bid) ++
+          growth_links(
+            Keyword.take(GrowthNavigation.advertising_sections(org), [:sources, :conversions]),
+            org.id,
+            bid
+          )
+      ),
+      NavigationItems.group(:company, summaries(org, bid)),
+      NavigationItems.group(:settings_index, settings)
     ]
     |> Enum.map(fn {icon, title, links} ->
       visible =
@@ -177,15 +179,15 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       if StudioNavigation.allowed_section?(org, "promotions", :settings) &&
            Ritmica.Permissions.available?(org, :crm),
          do: [
-           {:branch_promotions, gettext("Акции"),
+           {:branch_promotions, NavigationItems.label(:branch_promotions),
             StudioNavigation.path(org.id, "promotions", bid)}
          ],
          else: []
 
     benefits =
       for {key, label} <- [
-            {:certificates, gettext("Сертификаты")},
-            {:passes, gettext("Абонементы")}
+            {:certificates, NavigationItems.label(:certificates)},
+            {:passes, NavigationItems.label(:passes)}
           ],
           Keyword.has_key?(FinanceNavigation.benefit_sections(org), key),
           do: {key, label, FinanceNavigation.path(org.id, key, bid)}
@@ -202,11 +204,11 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
 
   defp summaries(org, bid) do
     for {key, section, label, allowed} <- [
-          {:network_report, :overview, gettext("Сводная аналитика"),
+          {:network_report, :overview, NavigationItems.label(:network_report),
            NetworkWorkspace.reports?(org)},
-          {:network_customers, :customers, gettext("Клиенты"),
+          {:network_customers, :customers, NavigationItems.label(:network_customers),
            Ritmica.Permissions.available?(org, :network_customers)},
-          {:network_records, :records, gettext("Реестр записей"),
+          {:network_records, :records, NavigationItems.label(:network_records),
            Ritmica.Permissions.available?(org, :network_records)}
         ],
         allowed,
@@ -227,9 +229,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   def shared_catalog(org, bid) do
     if Ritmica.Permissions.available?(org, :network_catalog),
       do: [
-        {:network_services, gettext("Общие услуги"),
+        {:network_services, NavigationItems.label(:network_services),
          NetworkWorkspace.path(org.id, :services, bid)},
-        {:network_service_categories, gettext("Общие категории"),
+        {:network_service_categories, NavigationItems.label(:network_service_categories),
          NetworkWorkspace.path(org.id, "services/categories", bid)}
       ],
       else: []
@@ -239,9 +241,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     benefits =
       if NetworkWorkspace.loyalty?(org) do
         [
-          {:network_certificates, gettext("Общие сертификаты"),
+          {:network_certificates, NavigationItems.label(:network_certificates),
            FinanceNavigation.catalog_path(org.id, "certificate", bid)},
-          {:network_passes, gettext("Общие абонементы"),
+          {:network_passes, NavigationItems.label(:network_passes),
            FinanceNavigation.catalog_path(org.id, "pass", bid)}
         ]
       else
@@ -252,7 +254,7 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
       do:
         benefits ++
           [
-            {:network_promotions, gettext("Общие акции"),
+            {:network_promotions, NavigationItems.label(:network_promotions),
              NetworkWorkspace.path(org.id, "loyalty/promotions", bid)}
           ],
       else: benefits
@@ -261,7 +263,10 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
   defp sales_channels(org, branch) do
     booking =
       if PublicationNavigation.enabled?(org) || org.role == :owner do
-        [{:publication, gettext("Онлайн-запись"), PublicationNavigation.path(org.id, branch)}]
+        [
+          {:publication, NavigationItems.label(:publication),
+           PublicationNavigation.path(org.id, branch)}
+        ]
       else
         []
       end
@@ -269,9 +274,9 @@ defmodule RitmicaWeb.WorkplaceSidebar.SidebarSections do
     if org.role == :owner do
       booking ++
         [
-          {:channel_site, gettext("Сайт"),
+          {:channel_site, NavigationItems.label(:channel_site),
            NetworkWorkspace.path(org.id, "channels/site", branch)},
-          {:channel_app, gettext("Приложение"),
+          {:channel_app, NavigationItems.label(:channel_app),
            NetworkWorkspace.path(org.id, "channels/app", branch)}
         ]
     else

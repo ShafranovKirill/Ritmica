@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.OperationsNavigation do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   alias RitmicaWeb.JournalPaths
 
   @client_list_filters ~w(q sort cursor page_ref)
@@ -8,8 +9,8 @@ defmodule RitmicaWeb.OperationsNavigation do
 
   defp localized_sections(),
     do: [
-      {:clients, gettext("Клиенты")},
-      {:notifications, gettext("Уведомления")},
+      {:clients, NavigationItems.label(:clients)},
+      {:notifications, NavigationItems.label(:notifications)},
       {:audit, gettext("История операций")}
     ]
 

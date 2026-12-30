@@ -97,6 +97,44 @@ defmodule Ritmica.Browser.WorkplaceTest do
     end
   end
 
+  test "header exposes sibling pages only when sidebar labels are unavailable" do
+    s = Ritmica.SchedulingFixtures.studio("header-routes")
+
+    {:ok, _} =
+      Ritmica.Organizations.set_blocks(s.operator.id, s.org.id, [
+        :reports_and_payroll,
+        :payments,
+        :group_classes,
+        :online_booking,
+        :passes_and_gift_cards
+      ])
+
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+    company = RitmicaWeb.NetworkWorkspace.path(s.org.id, :overview, s.branch.id)
+    categories = RitmicaWeb.StudioNavigation.path(s.org.id, "categories", s.branch.id)
+    conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "header-routes@example.test")
+
+    operator =
+      Ritmica.WorkplaceFixtures.work_conn(s.operator, "header-admin@example.test", "operator")
+
+    admin_cookie = get(operator, "/admin").resp_cookies["_ritmica_work"].value
+    cookie = get(conn, company).resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/header_routes.mjs"],
+        stderr_to_stdout: true,
+        env: [
+          {"COOKIE", cookie},
+          {"COMPANY", company},
+          {"CATEGORIES", categories},
+          {"ADMIN_COOKIE", admin_cookie},
+          {"ADMIN_COMPANY", "/admin/companies/#{s.org.id}"}
+        ]
+      )
+
+    assert status == 0, output
+  end
+
   test "customer dialogs stay over their own list in Chrome" do
     s = Ritmica.SchedulingFixtures.studio("customer-lists-browser")
     :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()

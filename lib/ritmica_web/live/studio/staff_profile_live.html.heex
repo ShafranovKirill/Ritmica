@@ -1,6 +1,6 @@
 <RitmicaWeb.WorkplaceSidebar.shell class="admin-screen staff-profile-shell" id="staff-profile-screen" actor={@actor} work_token={@work_token} organization={@org} branch={@branch} branches={@branches} performers={@performers} section={if @network, do: :network_team, else: :team} network={@network}>
-  <:header>
-    <RitmicaWeb.AdminFields.page_header :if={@profile} title={@profile.name}>
+  <:header :let={routes}>
+    <RitmicaWeb.AdminFields.page_header routes={routes} :if={@profile} title={@profile.name}>
       <:action><RitmicaWeb.AdminFields.back_link navigate={back_path(assigns)} replace label={gettext("Назад")} /></:action>
       <:action :if={@org.role == :owner && !@profile.dismissed_at && @profile.role != :owner}>
         <RitmicaWeb.WorkplaceControls.button id="staff-more" type="button" variant="outline" {%{"popovertarget" => "staff-actions"}} aria-label={gettext("Действия")}><RitmicaWeb.WorkplaceControls.more_icon /></RitmicaWeb.WorkplaceControls.button>
@@ -8,7 +8,7 @@
       </:action>
       <:navigation>
         <RitmicaWeb.AdminFields.header_tabs id="staff-profile-tabs" class="staff-profile-tabs" label={gettext("Разделы сотрудника")}>
-          <.link :for={{key, label} <- @tabs} patch={path(assigns, key)} aria-current={if @tab == key, do: "page"}>{label}</.link>
+          <:tab :for={{key, label} <- @tabs} key={key} label={label} patch={path(assigns, key)} current={@tab == key} />
         </RitmicaWeb.AdminFields.header_tabs>
       </:navigation>
     </RitmicaWeb.AdminFields.page_header>

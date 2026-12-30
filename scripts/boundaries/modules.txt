@@ -499,6 +499,7 @@ Web RitmicaWeb.ClientContactController - -
 Web RitmicaWeb.ClientLoginController - -
 Web RitmicaWeb.CounterpartyFields - -
 Web RitmicaWeb.CustomerPicker - -
+Web RitmicaWeb.CustomerTable - -
 Web RitmicaWeb.DashboardLayoutEditor - -
 Web RitmicaWeb.DataTable - -
 Web RitmicaWeb.DayOverviewLive - -
@@ -564,6 +565,7 @@ Web RitmicaWeb.Loading - -
 Web RitmicaWeb.LoyaltyLive - -
 Web RitmicaWeb.MailController - -
 Web RitmicaWeb.MonthCalendar - -
+Web RitmicaWeb.NavigationItems - -
 Web RitmicaWeb.NavigationProof - -
 Web RitmicaWeb.NetworkRecordsLive - -
 Web RitmicaWeb.NetworkWorkspace - -
@@ -598,6 +600,7 @@ Web RitmicaWeb.PublicFormRequest - -
 Web RitmicaWeb.PublicPage - -
 Web RitmicaWeb.LocationBookingCheck - -
 Web RitmicaWeb.LocationBookingLive - -
+Web RitmicaWeb.LocationLinks - -
 Web RitmicaWeb.PublicationLive - -
 Web RitmicaWeb.PublicationLive.AppearanceEditor - -
 Web RitmicaWeb.PublicationLive.BookingDraft - -
@@ -610,9 +613,11 @@ Web RitmicaWeb.RichDescription - -
 Web RitmicaWeb.Router - -
 Web RitmicaWeb.ScheduleDrawer - -
 Web RitmicaWeb.ScheduleHistory - -
+Web RitmicaWeb.SectionTabs - -
 Web RitmicaWeb.SelectField - -
 Web RitmicaWeb.ServiceNavigation - -
 Web RitmicaWeb.ServicePicker - -
+Web RitmicaWeb.Settings - -
 Web RitmicaWeb.SettingsOverview - -
 Web RitmicaWeb.SetupNavigation - -
 Web RitmicaWeb.SetupPanel - -

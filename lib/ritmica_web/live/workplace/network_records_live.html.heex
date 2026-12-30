@@ -7,8 +7,8 @@
       branches={if @org, do: @org.working_branches, else: []}
       section={section(@kind)}
       network={true}>
-    <:header>
-      <AdminFields.page_header title={if @org, do: title(@kind) <> " · " <> @org.name, else: title(@kind)}>
+    <:header :let={routes}>
+      <AdminFields.page_header routes={routes} title={if @org, do: title(@kind) <> " · " <> @org.name, else: title(@kind)}>
         <:action :if={@org && @kind == :customer_history}>
           <RitmicaWeb.WorkplaceControls.action_link navigate={customers_path(assigns)} variant="outline">{gettext("К клиентам компании")}</RitmicaWeb.WorkplaceControls.action_link>
         </:action>

@@ -1,6 +1,6 @@
 /* The calendar owns the available workspace. Its controls share one line. */
 .work-main:has(#work-journal) { max-width:none; padding:0; }
-#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 52px - var(--journal-inset)); }
+#work-journal { --journal-inset:12px; --journal-calendar-height:calc(100dvh - 62px - var(--journal-inset)); }
 #work-journal[data-journal-scroll]:has(> :is(.journal-calendar-ready, .work-journal-results[data-has-rows])),
 html.work-client-loading #work-journal[data-journal-scroll]:has(> .journal-calendar:not(.work-client-failed)) {
   display:flex; flex-direction:column; height:100dvh; padding-bottom:var(--workspace-inset);
@@ -17,7 +17,7 @@ html.work-client-loading #work-journal[data-journal-scroll] > .journal-calendar:
 #work-journal[data-journal-scroll] > .journal-own-availability {
   max-height:min(25dvh,12rem); overflow:auto; overscroll-behavior:contain;
 }
-.journal-topline, .work-workspace > .admin-page-heading { min-height:50px; padding:6px 12px; border-bottom:1px solid var(--border); }
+.journal-topline, .work-workspace > .admin-page-heading { min-height:50px; padding:16px 12px 6px; border-bottom:1px solid var(--border); }
 .journal-topline {
   margin-bottom:var(--journal-inset);
   display:flex; align-items:center; gap:5px;
@@ -184,9 +184,9 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-topline, .work-workspace > .admin-page-heading { padding-inline:6px; }
 }
 @media (max-width:660px) {
-  .journal-topline, .work-workspace > .admin-page-heading { min-height:45px; padding:5px 4px; }
+  .journal-topline, .work-workspace > .admin-page-heading { min-height:45px; padding:16px 4px 5px; }
   .journal-topline { flex-wrap:wrap; gap:4px 2px; }
-  #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 47px - var(--journal-inset)); }
+  #work-journal { --journal-inset:8px; --journal-calendar-height:calc(100dvh - 58px - var(--journal-inset)); }
   .journal-topline-end { flex-wrap:wrap; gap:2px; min-width:0; }
   .journal-control, .work-account-menu :is(.work-segments button, [data-work-signout] button) { padding:3px 5px; font-size:.74rem; }
   .journal-icon-control { width:27px; padding:0; }
@@ -197,7 +197,7 @@ button.journal-staff-heading:is(:hover,:focus-visible) { background:var(--hover)
   .journal-staff > .journal-control { width:27px; padding:0; }
   .journal-staff > .journal-control .journal-staff-name,.journal-staff > .journal-control svg:last-child { display:none; }
   .journal-profile > summary { min-width:28px; }
-  .journal-topline .journal-pop-panel { position:fixed; top:45px; left:auto; right:4px; max-width:calc(100vw - 12px); }
+  .journal-topline .journal-pop-panel { position:fixed; top:56px; left:auto; right:4px; max-width:calc(100vw - 12px); }
 }
 @supports (position-area:bottom span-right) {
   .journal-topline .journal-preferences-panel {
@@ -294,7 +294,7 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
 .journal-topline {
   flex-wrap:wrap;
   --schedule-control-size:var(--control-height-compact);
-  --schedule-control-font:.9rem;
+  --schedule-control-font:var(--header-font-size);
   --schedule-control-padding:9px;
 }
 .journal-topline ritmica-rail-toggle { --header-action-height:var(--schedule-control-size); }

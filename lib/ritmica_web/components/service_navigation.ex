@@ -1,8 +1,5 @@
 defmodule RitmicaWeb.ServiceNavigation do
-  use Phoenix.Component
-  use Gettext, backend: Ritmica.Gettext
-
-  alias RitmicaWeb.{GroupNavigation, StudioNavigation}
+  alias RitmicaWeb.{GroupNavigation, NavigationItems, StudioNavigation}
 
   def links(_, nil), do: []
 
@@ -16,22 +13,9 @@ defmodule RitmicaWeb.ServiceNavigation do
     if GroupNavigation.enabled?(org) && GroupNavigation.manager?(org) &&
          !GroupNavigation.pro_schedule?(org) do
       catalog ++
-        [{:groups, gettext("Групповые занятия"), GroupNavigation.path(org.id, branch.id)}]
+        [{:groups, NavigationItems.label(:groups), GroupNavigation.path(org.id, branch.id)}]
     else
       catalog
     end
-  end
-
-  attr(:org, :map, required: true)
-  attr(:branch, :map, required: true)
-  attr(:current, :any, required: true)
-
-  def tabs(assigns) do
-    ~H"""
-    <RitmicaWeb.AdminFields.header_tabs id="branch-service-tabs" label={gettext("Услуги")}>
-      <.link :for={{key, label, target} <- links(@org, @branch)} navigate={target}
-        aria-current={if key == @current, do: "page"}>{label}</.link>
-    </RitmicaWeb.AdminFields.header_tabs>
-    """
   end
 end

@@ -4,7 +4,7 @@
         (@live_action == :network_payments && @params["via"] in ["booking", "settings"]) ||
         (@live_action == :settings && @data && @data.section == "languages") %>
   <RitmicaWeb.LocationBookingLive.leave_dialog :if={booking_settings} />
-  <RitmicaWeb.WorkplaceSidebar.shell
+  <RitmicaWeb.WorkplaceSidebar.shell :let={routes}
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -29,7 +29,7 @@
       <% branch_id = @data && @data.workspace_branch && @data.workspace_branch.id %>
       <% return_to_booking = @params["via"] == "booking" && branch_id && !booking_settings && RitmicaWeb.PublicationNavigation.enabled?(@data.org) %>
       <% section_nav = @data && (settings || booking_settings) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, branch_id, current) %>
-      <RitmicaWeb.AdminFields.page_header :if={@data}
+      <RitmicaWeb.AdminFields.page_header routes={routes} :if={@data}
         title={case @live_action do
           _ when is_map(section_nav) -> section_nav.title
           :network_promotions -> gettext("Акции")
@@ -57,9 +57,6 @@
         </:action>
         <:navigation :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.tabs section={section_nav} />
-        </:navigation>
-        <:navigation :if={!booking_settings && !network && @data.branch && @data.section in ["services", "categories"]}>
-          <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={@data.section} />
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>
       <main class="work-main admin-main admin-stack">

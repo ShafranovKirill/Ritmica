@@ -4,8 +4,8 @@
       @live_action == :integrations -> :integrations
       true -> :organizations
     end}>
-    <:header>
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={case @live_action do
+    <:header :let={routes}>
+      <RitmicaWeb.AdminFields.page_header routes={routes} :if={@data} title={case @live_action do
         action when action in [:counterparty, :counterparties] -> gettext("Контрагенты")
         :integrations -> gettext("Интеграции")
         :draft -> @data.draft.data["name"] || gettext("Подключить компанию")
@@ -37,10 +37,11 @@
         </:action>
         <:navigation :if={@live_action == :organization}>
           <RitmicaWeb.AdminFields.header_tabs id="operator-company-tabs" label={gettext("Карточка компании")}>
-            <.link :for={{tab, label} <- [{"profile", gettext("Основные данные")}, {"owners", gettext("Владельцы")}, {"branches", gettext("Локации")}, {"blocks", gettext("Модули")}, {"site", gettext("Сайт и запись")}]}
+            <:tab :for={tab <- ~w(profile owners branches blocks site)}
               :if={tab != "branches" || @data.organization.mode != :master}
+              key={if tab == "branches", do: :network_branches, else: tab}
               patch={organization_tab(@data.organization.id, tab, @params)}
-              aria-current={if tab == active_section(@data.tab), do: "page"}>{label}</.link>
+              current={tab == active_section(@data.tab)} />
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>

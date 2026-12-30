@@ -204,6 +204,7 @@ if (csrf) {
           const menu = this.el;
           const trigger = menu.parentElement.querySelector("[popovertarget]");
           const place = () => {
+            if (!trigger.getClientRects().length) return menu.hidePopover();
             const box = trigger.getBoundingClientRect();
             const gap = 4;
             const below = window.innerHeight - box.bottom;
@@ -218,6 +219,7 @@ if (csrf) {
             this.stopTracking?.();
             if (!menu.matches(":popover-open")) return;
             place();
+            menu.querySelector("a[aria-current=page]")?.focus({preventScroll: true});
             const tracking = new AbortController();
             this.stopTracking = () => tracking.abort();
             window.addEventListener("resize", place, {signal: tracking.signal});

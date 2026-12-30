@@ -6,16 +6,17 @@
   params={@params}
   error={@load_error || @error}
 >
-  <:header>
-    <AdminFields.page_header :if={@data} title={if network_report?(@data.section), do: @data.title <> " · " <> @data.org.name, else: @data.title}>
+  <:header :let={routes}>
+    <AdminFields.page_header routes={routes} :if={@data} title={if network_report?(@data.section), do: @data.title <> " · " <> @data.org.name, else: @data.title}>
       <:action :if={detail}>
         <AdminFields.back_link patch={AnalyticsComponents.link(@data, @params, %{"detail" => nil})} label={gettext("Вернуться к показателям")} />
       </:action>
       <:navigation :if={network_report?(@data.section)}>
         <AdminFields.header_tabs id="analytics-tabs" label={gettext("Сводная аналитика")}>
-          <.link :for={{key,label} <- [network_report: gettext("Сводка"),network_analytics: gettext("Аналитика компании"),staff_analytics: gettext("Сотрудники")]}
-            navigate={path(@data.org.id,key,@data.branch && @data.branch.id,navigation_params(@data.section,key,@params))}
-            aria-current={if key == @data.section, do: "page"}>{label}</.link>
+          <:tab :for={key <- [:network_report, :network_analytics, :staff_analytics]}
+            key={if key == :network_report, do: :summary, else: key}
+            navigate={path(@data.org.id, key, @data.branch && @data.branch.id, navigation_params(@data.section, key, @params))}
+            current={key == @data.section} />
         </AdminFields.header_tabs>
       </:navigation>
     </AdminFields.page_header>

@@ -8,8 +8,8 @@
       branches={if scope, do: scope.branches, else: []}
       day={scope && scope.day}
       section={:day_overview}>
-    <:header>
-      <RitmicaWeb.AdminFields.page_header
+    <:header :let={routes}>
+      <RitmicaWeb.AdminFields.page_header routes={routes}
         title={gettext("Обзор дня")}
       >
         <:action :if={scope}>

@@ -3,6 +3,32 @@ defmodule RitmicaWeb.WorkplaceSidebar do
 
   alias Ritmica.Organizations
 
+  alias RitmicaWeb.WorkplaceSidebar.{ActiveSection, SidebarSections}
+
+  defp page_routes(assigns) do
+    current = ActiveSection.current_section(assigns)
+
+    Enum.find_value(SidebarSections.nav_groups(assigns), fn {_, title, links} ->
+      with [_, _ | _] <- links,
+           {_, label, _} <- List.keyfind(links, current, 0) do
+        %{
+          id:
+            if(List.keymember?(links, "services", 0),
+              do: "branch-service-tabs",
+              else: "page-routes"
+            ),
+          title: title,
+          label: label,
+          current: current,
+          links: links,
+          patches: assigns.registry_paths
+        }
+      else
+        _ -> nil
+      end
+    end)
+  end
+
   attr(:actor, :integer, required: true)
   attr(:work_token, :any, default: nil)
   attr(:performers, :any, default: nil)
@@ -33,6 +59,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
   slot(:dialogs)
 
   def shell(assigns) do
+    assigns = assign(assigns, :routes, page_routes(assigns))
+
     ~H"""
     <div class={["work-shell", @class]} {@rest}>
       <%!-- Explicit assigns keep content-only updates from reloading the navigation. --%>
@@ -61,8 +89,8 @@ defmodule RitmicaWeb.WorkplaceSidebar do
         report_params={@report_params}
       />
       <div class="work-workspace">
-        {render_slot(@header)}
-        {render_slot(@inner_block)}
+        {render_slot(@header, @routes)}
+        {render_slot(@inner_block, @routes)}
       </div>
       {render_slot(@dialogs)}
     </div>

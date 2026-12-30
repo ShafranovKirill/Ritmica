@@ -1,6 +1,20 @@
 defmodule RitmicaWeb.PresentationTest do
   use ExUnit.Case, async: true
-  alias RitmicaWeb.Values
+  alias RitmicaWeb.{NavigationItems, Values}
+
+  test "navigation items have localized labels and a stable icon" do
+    for key <- NavigationItems.keys() do
+      label = NavigationItems.label(key)
+      assert String.trim(label) != ""
+      assert NavigationItems.icon(key) != ""
+
+      Gettext.with_locale(Ritmica.Gettext, "en", fn ->
+        translated = NavigationItems.label(key)
+        assert String.trim(translated) != ""
+        refute translated =~ ~r/\p{Cyrillic}/u, "Missing English navigation label for #{key}"
+      end)
+    end
+  end
 
   test "minor units survive form boundaries without floating point" do
     for n <- [0, 1, 10, 100, 999_999_999_999], sep <- [".", ","] do

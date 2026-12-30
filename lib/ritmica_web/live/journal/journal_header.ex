@@ -6,6 +6,7 @@ defmodule RitmicaWeb.JournalHeader do
   import RitmicaWeb.JournalPaths, only: [journal_path: 3]
   alias RitmicaWeb.OperationsNavigation
 
+  attr(:routes, :map, required: true)
   slot(:actions, required: true)
   slot(:tools, required: true)
   slot(:navigation)
@@ -24,6 +25,7 @@ defmodule RitmicaWeb.JournalHeader do
         </div>
       </div>
       {render_slot(@navigation)}
+      <RitmicaWeb.AdminFields.route_tabs :if={@routes} routes={@routes} />
     </header>
     """
   end
@@ -43,10 +45,10 @@ defmodule RitmicaWeb.JournalHeader do
       id="journal-modes" class="journal-modes"
       label={gettext("Режим расписания")}
     >
-      <.link
+      <:tab
         class="journal-mode"
-        aria-current={if !@windows_mode, do: "page"}
-        data-confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
+        key={:records} current={!@windows_mode}
+        confirm={if @window_selection != [], do: gettext("Отбросить выбранные окна и перейти к записям?")}
         patch={
           journal_path(
             @organization.id,
@@ -56,12 +58,10 @@ defmodule RitmicaWeb.JournalHeader do
             |> Map.drop(~w(mode return_view window_form))
           )
         }
-      >
-        {gettext("Записи")}
-      </.link>
-      <.link
+      />
+      <:tab
         class="journal-mode"
-        aria-current={if @windows_mode, do: "page"}
+        key={:windows} current={@windows_mode}
         patch={
           journal_path(
             @organization.id,
@@ -69,9 +69,7 @@ defmodule RitmicaWeb.JournalHeader do
             Map.merge(@query, %{"mode" => "windows", "return_view" => @query["return_view"] || @view})
           )
         }
-      >
-        {gettext("Окна")}
-      </.link>
+      />
     </RitmicaWeb.AdminFields.header_tabs>
     """
   end

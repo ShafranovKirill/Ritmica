@@ -15,8 +15,8 @@
       day={@data && @data.day}
       week_start={if @data && @data.page == :list && !pro_schedule?(@data.org), do: @data.day}
       section={if @data && @data.kind == :personal, do: :personal_schedule, else: :groups}>
-    <:header>
-      <RitmicaWeb.AdminFields.page_header
+    <:header :let={routes}>
+      <RitmicaWeb.AdminFields.page_header routes={routes}
         :if={@data && @data.page == :list} heading_id="group-title"
         title={cond do
           @data.kind == :personal -> gettext("Серии персональных занятий")
@@ -24,9 +24,6 @@
           true -> gettext("Групповые занятия")
         end}
       >
-        <:navigation :if={!pro_schedule?(@data.org)}>
-          <RitmicaWeb.ServiceNavigation.tabs org={@data.org} branch={@data.branch} current={:groups} />
-        </:navigation>
       </RitmicaWeb.AdminFields.page_header>
     </:header>
       <main class="work-main admin-main admin-stack">
@@ -109,10 +106,9 @@
           >
             <:navigation :if={@data.page == :create}>
               <RitmicaWeb.AdminFields.header_tabs id="group-create-tabs" label={gettext("Занятия")}>
-                <.link navigate={journal_path(@data, @params)}>{gettext("Расписание")}</.link>
-                <.link :if={manager?(@data.org)} patch={schedule_path(@data, %{"day" => @data.day})} data-group-close="true">
-                  {if @data.kind == :personal, do: gettext("Персональные занятия"), else: gettext("Групповые занятия")}
-                </.link>
+                <:tab key={:schedule} navigate={journal_path(@data, @params)} />
+                <:tab :if={manager?(@data.org)} key={if @data.kind == :personal, do: :personal_schedule, else: :groups}
+                  patch={schedule_path(@data, %{"day" => @data.day})} group_close />
               </RitmicaWeb.AdminFields.header_tabs>
             </:navigation>
             <:action :if={@data.page == :session}>

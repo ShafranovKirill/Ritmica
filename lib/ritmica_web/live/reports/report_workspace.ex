@@ -374,8 +374,8 @@ defmodule RitmicaWeb.ReportWorkspace do
       section={if @data, do: @data.section, else: :organizations}
       network={@data && (network_report?(@data.section) || @data.section == :payroll_rules)}
       report_params={@params}>
-      <:header>
-        {render_slot(@header)}
+      <:header :let={routes}>
+        {render_slot(@header, routes)}
       </:header>
         <main class="work-main admin-main admin-stack report-main">
         <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>

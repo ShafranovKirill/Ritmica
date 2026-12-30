@@ -1,22 +1,16 @@
 defmodule RitmicaWeb.GrowthNavigation do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
 
   def localized_crm(),
-    do: [
-      categories: gettext("Категории"),
-      segments: gettext("Сегменты"),
-      funnel: gettext("Воронка"),
-      loyalty: gettext("Персональные скидки"),
-      bonuses: gettext("Бонусы клиентов"),
-      campaigns: gettext("Кампании")
-    ]
+    do: NavigationItems.labels(~w(categories segments funnel loyalty bonuses campaigns)a)
 
   defp localized_advertising(),
     do: [
       connections: gettext("Подключения"),
-      sources: gettext("Источники и расходы"),
-      conversions: gettext("Конверсии")
+      sources: NavigationItems.label(:sources),
+      conversions: NavigationItems.label(:conversions)
     ]
 
   def read_crm_sections(%{role: role, enabled_blocks: blocks} = org)

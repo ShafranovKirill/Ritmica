@@ -8576,3 +8576,30 @@ msgstr "Open profile for %{name}"
 
 msgid "Изменить «%{name}»"
 msgstr "Edit %{name}"
+
+msgid "Мастер"
+msgstr "Master"
+
+msgid "План"
+msgstr "Plan"
+
+msgid "Факт"
+msgstr "Actual"
+
+msgid "Акции"
+msgstr "Promotions"
+
+msgid "Реестр записей"
+msgstr "Appointment register"
+
+msgid "Настройки мастера"
+msgstr "Master settings"
+
+msgid "Пространства"
+msgstr "Spaces"
+
+msgid "Страница записи"
+msgstr "Booking page"
+
+msgid "Продвижение"
+msgstr "Marketing"

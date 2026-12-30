@@ -1,7 +1,7 @@
 <div id="workplace" phx-hook="Workplace">
   <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} organization={@organization} branch={nil} branches={@branches} section={@live_action}>
-    <:header>
-      <RitmicaWeb.AdminFields.page_header title={cond do
+    <:header :let={routes}>
+      <RitmicaWeb.AdminFields.page_header routes={routes} title={cond do
         @setup_panel -> gettext("Начало работы")
         @live_action == :branches -> gettext("Локации")
         true -> gettext("Панель управления")

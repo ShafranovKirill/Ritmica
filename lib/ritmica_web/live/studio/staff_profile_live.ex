@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.StaffProfileLive do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   use Phoenix.LiveView, log: false
 
   alias Ritmica.{Catalog, Organizations, Permissions, StaffDirectoryProfile}
@@ -224,14 +225,15 @@ defmodule RitmicaWeb.StaffProfileLive do
 
   defp tabs(profile, org) do
     for {key, label, enabled} <- [
-          {"info", gettext("Информация"), true},
-          {"notes", gettext("Заметки"),
+          {"info", NavigationItems.label(:info), true},
+          {"notes", NavigationItems.label(:notes),
            profile.person && org.role == :owner && Permissions.available?(org, :notes)},
-          {"personnel", gettext("Доп. информация"), org.role == :owner},
-          {"visits", gettext("Записи"), profile.person && Permissions.available?(org, :journal)},
-          {"services", gettext("Услуги"),
+          {"personnel", NavigationItems.label(:personnel), org.role == :owner},
+          {"visits", NavigationItems.label(:visits),
+           profile.person && Permissions.available?(org, :journal)},
+          {"services", NavigationItems.label(:services),
            profile.person && Permissions.available?(org, :catalog)},
-          {"schedule", gettext("Расписание"),
+          {"schedule", NavigationItems.label(:schedule),
            profile.person && !profile.dismissed_at && profile.branches != [] &&
              Permissions.available?(org, :schedule)}
         ],

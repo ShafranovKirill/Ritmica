@@ -1,5 +1,5 @@
 <div id="growth-screen" class="admin-screen" phx-hook="AdminForms">
-  <RitmicaWeb.WorkplaceSidebar.shell
+  <RitmicaWeb.WorkplaceSidebar.shell :let={routes}
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -10,7 +10,7 @@
       section={if @data, do: @data.section, else: :organizations}>
     <% section_nav = @data && (@data.section in [:connections, :campaign_channels]) && RitmicaWeb.BranchSettingsNavigation.active(@data.org, @data.branch && @data.branch.id, @data.section) %>
       <% clients_return = @data && RitmicaWeb.OperationsNavigation.crm_return(@data.org, @data.branch, @data[:client_list_origin]) %>
-      <AdminFields.page_header :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
+      <AdminFields.page_header routes={routes} :if={@data} title={if section_nav, do: section_nav.title, else: @data.title}>
         <:compact_actions :if={section_nav}>
           <RitmicaWeb.BranchSettingsNavigation.back section={section_nav} />
         </:compact_actions>

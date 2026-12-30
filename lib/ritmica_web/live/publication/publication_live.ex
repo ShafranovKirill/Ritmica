@@ -5,6 +5,7 @@ defmodule RitmicaWeb.PublicationLive do
   @moduledoc false
   import RitmicaWeb.PublicationNavigation
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   use Phoenix.LiveView, log: false
 
   import RitmicaWeb.AdminFields, only: [field: 1, id: 1]
@@ -29,16 +30,7 @@ defmodule RitmicaWeb.PublicationLive do
     ]
 
   defp localized_tabs(),
-    do: [
-      {"page", gettext("Страница записи")},
-      {"scenario", gettext("Сценарий")},
-      {"fields", gettext("Поля и согласия")},
-      {"login", gettext("Способы входа")},
-      {"theme", gettext("Оформление")},
-      {"layout", gettext("Макет сайта")},
-      {"links", gettext("Ссылки и встраивание")},
-      {"preview", gettext("Предпросмотр")}
-    ]
+    do: NavigationItems.labels(~w(page scenario fields login theme layout links preview))
 
   @impl true
   def mount(_, _, socket) do
@@ -697,12 +689,12 @@ defmodule RitmicaWeb.PublicationLive do
 
   defp editor_tabs(%{editor: true, can_create: false}) do
     Enum.reject(localized_tabs(), &(elem(&1, 0) in ~w(scenario layout theme))) ++
-      [{"address", gettext("Адрес и публикация")}]
+      [{"address", NavigationItems.label(:address)}]
   end
 
   defp editor_tabs(_) do
     localized_tabs() ++
-      [{"address", gettext("Адрес и публикация")}]
+      [{"address", NavigationItems.label(:address)}]
   end
 
   defp tab(data, requested, role) do

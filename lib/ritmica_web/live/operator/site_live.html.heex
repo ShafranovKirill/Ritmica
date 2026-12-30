@@ -1,19 +1,16 @@
 <div class="admin-screen" id="site-screen" phx-hook="AdminForms">
   <RitmicaWeb.WorkplaceSidebar.shell actor={@actor} work_token={@work_token} organization={@data && @data.organization} branch={@data && @data.branch} branches={if @data, do: @data.branches, else: []} network={true} section={:publication}>
-    <:header>
-      <RitmicaWeb.AdminFields.page_header :if={@data} title={gettext("Публикация формы")}>
+    <:header :let={routes}>
+      <RitmicaWeb.AdminFields.page_header routes={routes} :if={@data} title={gettext("Публикация формы")}>
         <:action>
           <RitmicaWeb.AdminFields.back_link navigate={PublicationNavigation.path(@data.org, @data.branch && @data.branch.id, %{form: @data.page && @data.page.id})} label={gettext("Вернуться к оформлению")} />
         </:action>
         <:navigation :if={@data.forms != []}>
           <RitmicaWeb.AdminFields.header_tabs id="publication-form-tabs" label={gettext("Формы записи")}>
-            <.link
-              :for={form <- @data.forms}
+            <:tab :for={form <- @data.forms} key={:page}
+              label={if form.primary, do: form.name <> gettext(" Основная"), else: form.name}
               patch={PublicationNavigation.release_path(@data.org, @data.branch && @data.branch.id, form.id)}
-              aria-current={if @data.page && @data.page.id == form.id, do: "page"}
-            >
-              {form.name} <span :if={form.primary}>{gettext(" Основная")}</span>
-            </.link>
+              current={@data.page && @data.page.id == form.id} />
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>

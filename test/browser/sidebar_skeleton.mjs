@@ -128,7 +128,10 @@ try {
       const skeletonCalendar = page.locator(".work-startup-calendar");
       await page.locator(".work-startup-heading").waitFor();
       await assertHeaderHeights(page);
-      assert.equal(await page.locator(".work-startup-tabs").isVisible(), await page.locator(".journal-modes").count() > 0);
+      const internal = await page.locator(".journal-modes").count() > 0;
+      const siblings = await page.locator(".journal-topline .page-routes").count() > 0;
+      const hasTabs = internal || (siblings && (compact || width <= 760));
+      assert.equal(await page.locator(".work-startup-tabs").isVisible(), hasTabs);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       const showCalendar = width > 760 && !compact;
       assert.equal(await skeletonCalendar.isVisible(), showCalendar);
@@ -157,6 +160,7 @@ try {
       const skeletonRow = (await visibleBoxes(page.locator(".work-startup-row")))[0];
       sidebar.release();
       await page.locator(".journal-topline").waitFor();
+      assert.equal(await page.locator(".journal-topline .header-tabs:visible").count(), Number(hasTabs));
       assert.equal(await realCalendar.isVisible(), showCalendar);
       if (showCalendar) {
         assertAligned(await realCalendar.boundingBox(), calendarBox, 6);
@@ -178,11 +182,13 @@ try {
         await page.locator(".work-account-trigger").click();
         await page.locator("#work-account-menu [phx-click='panel-toggle'][phx-value-enabled='true']").click();
         await page.locator(".branch-quick-panel").waitFor();
+        assert.equal(await page.locator(".journal-topline .header-tabs:visible").count(), Number(internal || siblings));
         css = hold();
         sidebar = hold();
         await page.reload({waitUntil: "commit"});
         await page.locator(".branch-panel-grid").waitFor({state: "attached"});
         await page.locator(".work-startup-shortcuts").waitFor();
+        assert.equal(await page.locator(".work-startup-tabs").isVisible(), internal || siblings);
         const shortcuts = await visibleBoxes(page.locator(".work-startup-shortcut"));
         assert.equal(shortcuts.length, await page.locator(".branch-panel-shortcut").count());
         sidebar.release();

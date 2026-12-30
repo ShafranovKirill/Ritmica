@@ -560,15 +560,14 @@ defmodule RitmicaWeb.WorkScheduleLive do
           organization={@data && @data.org} branch={@data && @data.branch}
           branches={if @data, do: @data.branches, else: []}
           section={:work_schedule} day={@data && @data.month}>
-        <:header>
-          <RitmicaWeb.AdminFields.page_header title={gettext("График работы")}>
+        <:header :let={routes}>
+          <RitmicaWeb.AdminFields.page_header routes={routes} title={gettext("График работы")}>
             <:action :if={@data && @data.journal_return}>
               <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в журнал")} />
             </:action>
             <:navigation :if={@data && @data.pro?}>
               <AdminFields.header_tabs id="schedule-mode" class="schedule-mode" label={gettext("План и факт")}>
-                <.link patch={mode_path(@data, :plan)} aria-current={if @data.mode == :plan, do: "page"}>{gettext("План")}</.link>
-                <.link patch={mode_path(@data, :actual)} aria-current={if @data.mode == :actual, do: "page"}>{gettext("Факт")}</.link>
+                <:tab :for={mode <- [:plan, :actual]} key={mode} patch={mode_path(@data, mode)} current={@data.mode == mode} />
               </AdminFields.header_tabs>
             </:navigation>
           </RitmicaWeb.AdminFields.page_header>

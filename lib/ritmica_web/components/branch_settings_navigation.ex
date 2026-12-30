@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.BranchSettingsNavigation do
   use Phoenix.Component
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
 
   alias RitmicaWeb.{
     AdminFields,
@@ -32,7 +33,9 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
 
   defp sections(org, bid) do
     settings =
-      if org.mode == :master, do: gettext("Настройки мастера"), else: gettext("Настройки локации")
+      if org.mode == :master,
+        do: NavigationItems.label(:master_settings),
+        else: NavigationItems.label(:branches)
 
     network = fn section -> NetworkWorkspace.path(org.id, section, bid) end
     owner = org.role == :owner
@@ -40,8 +43,7 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
     benefits = FinanceNavigation.benefit_sections(org) != []
 
     [
-      {if(org.mode == :master, do: gettext("Мастер"), else: gettext("Моя локация")), settings,
-       "building-2",
+      {if(org.mode == :master, do: :master, else: :my_location), settings,
        [
          {"branches", settings,
           StudioNavigation.path(
@@ -52,79 +54,79 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
           ),
           (org.mode != :master || owner) &&
             StudioNavigation.allowed_section?(org, "branches", :settings)},
-         {"spaces", gettext("Пространства"), StudioNavigation.path(org.id, "spaces", bid),
+         {"spaces", NavigationItems.label(:spaces), StudioNavigation.path(org.id, "spaces", bid),
           StudioNavigation.allowed_section?(org, "spaces", :settings)}
        ]},
-      {gettext("Компания"), gettext("Настройки компании"), "building-2",
+      {:company, gettext("Настройки компании"),
        [
-         {:network_profile, gettext("Профиль компании"), network.("settings/profile"),
+         {:network_profile, NavigationItems.label(:network_profile), network.("settings/profile"),
           StudioNavigation.allowed_section?(org, "profile", :network_profile)},
-         {:network_branches, gettext("Локации"), network.(:branches),
+         {:network_branches, NavigationItems.label(:network_branches), network.(:branches),
           org.mode != :master &&
             StudioNavigation.allowed_section?(org, "branches", :network_branches)}
        ]},
-      {gettext("Команда"), gettext("Настройки команды"), "users-round",
+      {:team, gettext("Настройки команды"),
        [
-         {:network_team, gettext("Сотрудники"), network.(:team), owner},
-         {:network_roles, gettext("Роли и права доступа"), network.("team/roles"),
+         {:network_team, NavigationItems.label(:network_team), network.(:team), owner},
+         {:network_roles, NavigationItems.label(:network_roles), network.("team/roles"),
           StudioNavigation.allowed_section?(org, "team/roles", :network_roles)}
        ]},
-      {gettext("Онлайн-запись"), gettext("Настройки онлайн-записи"), "calendar-days",
-       booking_settings(org, bid)},
-      {gettext("Уведомления"), gettext("Настройки уведомлений"), "megaphone",
+      {:publication, gettext("Настройки онлайн-записи"), booking_settings(org, bid)},
+      {:notifications, gettext("Настройки уведомлений"),
        [
-         {:notification_rules, gettext("Каналы и события"),
+         {:notification_rules, NavigationItems.label(:notification_rules),
           StudioNavigation.path(org.id, "notifications", bid),
           Keyword.has_key?(OperationsNavigation.sections(org), :notifications)},
-         {:campaign_channels, gettext("Маркетинговые рассылки"),
+         {:campaign_channels, NavigationItems.label(:campaign_channels),
           StudioNavigation.path(org.id, "campaigns", bid),
           Keyword.has_key?(GrowthNavigation.crm_sections(org), :campaigns)}
        ]},
-      {gettext("Лояльность"), gettext("Настройки лояльности"), "gift",
+      {:benefits, gettext("Настройки лояльности"),
        [
-         {:pass_types, gettext("Виды абонементов"),
+         {:pass_types, NavigationItems.label(:pass_types),
           FinanceNavigation.path(org.id, :types, bid, %{"kind" => "pass"}), benefits},
-         {:certificate_types, gettext("Виды сертификатов"),
+         {:certificate_types, NavigationItems.label(:certificate_types),
           FinanceNavigation.path(org.id, :types, bid, %{"kind" => "certificate"}), benefits}
        ]},
-      {gettext("Финансы"), gettext("Настройки финансов"), "wallet",
+      {:finance, gettext("Настройки финансов"),
        [
-         {:stores, gettext("Касса и платежи"), StoreNavigation.path(org.id, bid),
+         {:stores, NavigationItems.label(:stores), StoreNavigation.path(org.id, bid),
           StoreNavigation.available?(org)},
-         {:prepayment, gettext("Предоплата услуг"),
+         {:prepayment, NavigationItems.label(:prepayment),
           StudioNavigation.path(org.id, "prepayment", bid),
           Keyword.has_key?(FinanceNavigation.finance_sections(org), :checkout)},
-         {:network_payments, gettext("Правила возвратов"), payments,
+         {:network_payments, NavigationItems.label(:network_payments), payments,
           owner && :payments in org.enabled_blocks}
        ]},
-      {gettext("Интеграции"), gettext("Настройки интеграций"), "plug",
+      {:integrations, gettext("Настройки интеграций"),
        [
-         {:connections, gettext("Рекламные подключения"),
+         {:connections, NavigationItems.label(:connections),
           GrowthNavigation.path(org.id, :connections, bid),
           Keyword.has_key?(GrowthNavigation.advertising_sections(org), :connections)}
        ]},
-      {gettext("Служебное"), gettext("Служебные настройки"), "clipboard-list",
+      {:administration, gettext("Служебные настройки"),
        [
-         {:audit, gettext("История изменений"), OperationsNavigation.path(org.id, :audit, bid),
+         {:audit, NavigationItems.label(:audit), OperationsNavigation.path(org.id, :audit, bid),
           Keyword.has_key?(OperationsNavigation.sections(org), :audit)}
        ]}
     ]
-    |> Enum.flat_map(fn {name, title, icon, entries} ->
+    |> Enum.flat_map(fn {group, title, entries} ->
       case for({key, label, url, true} <- entries, do: {key, label, url}) do
         [] -> []
-        links -> [{name, title, icon, links}]
+        links -> [{NavigationItems.label(group), title, NavigationItems.icon(group), links}]
       end
     end)
   end
 
   defp booking_settings(org, bid) do
     [
-      {:booking_settings, gettext("Страница"), PublicationNavigation.settings_path(org.id, bid),
+      {:booking_settings, NavigationItems.label(:booking_settings),
+       PublicationNavigation.settings_path(org.id, bid),
        org.role == :owner && PublicationNavigation.enabled?(org)},
-      {:online_availability, gettext("Правила записи и отмены"),
+      {:online_availability, NavigationItems.label(:online_availability),
        StudioNavigation.availability_path(org.id, bid, %{"via" => "settings"}),
        org.role == :owner},
-      {"languages", gettext("Языки"),
+      {"languages", NavigationItems.label(:languages),
        StudioNavigation.path(org.id, "languages", bid, %{"via" => "settings"}),
        StudioNavigation.allowed_section?(org, "languages", :settings)}
     ]
@@ -157,9 +159,8 @@ defmodule RitmicaWeb.BranchSettingsNavigation do
   def tabs(assigns) do
     ~H"""
     <AdminFields.header_tabs id="branch-settings-tabs" label={@section.title}>
-      <.link :for={{key, label, path} <- @section.links} navigate={path} aria-current={if key == @section.current, do: "page"}>
-        {label}
-      </.link>
+      <:tab :for={{key, label, path} <- @section.links} key={key} label={label}
+        navigate={path} current={key == @section.current} />
     </AdminFields.header_tabs>
     """
   end

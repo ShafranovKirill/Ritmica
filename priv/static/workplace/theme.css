@@ -5,6 +5,7 @@
   --background: #f7f7f8;
   --surface: #fff;
   --ink: #232329;
+  --header-ink: color-mix(in srgb, var(--ink) 50%, var(--muted));
   --muted: #65656e;
   --border: var(--ritmica-border-light);
   --field-border: var(--border);

@@ -13057,3 +13057,81 @@ msgstr ""
 
 msgid "Изменить «%{name}»"
 msgstr ""
+
+msgid "Мастер"
+msgstr ""
+
+msgid "Общие сертификаты"
+msgstr ""
+
+msgid "Общие абонементы"
+msgstr ""
+
+msgid "Общие акции"
+msgstr ""
+
+msgid "План"
+msgstr ""
+
+msgid "Факт"
+msgstr ""
+
+msgid "Акции"
+msgstr ""
+
+msgid "Сводная аналитика"
+msgstr ""
+
+msgid "Реестр записей"
+msgstr ""
+
+msgid "Общие услуги"
+msgstr ""
+
+msgid "Общие категории"
+msgstr ""
+
+msgid "Сводка"
+msgstr ""
+
+msgid "Настройки мастера"
+msgstr ""
+
+msgid "Пространства"
+msgstr ""
+
+msgid "Страница"
+msgstr ""
+
+msgid "Правила записи и отмены"
+msgstr ""
+
+msgid "Каналы и события"
+msgstr ""
+
+msgid "Маркетинговые рассылки"
+msgstr ""
+
+msgid "Касса и платежи"
+msgstr ""
+
+msgid "Правила возвратов"
+msgstr ""
+
+msgid "Рекламные подключения"
+msgstr ""
+
+msgid "Страница записи"
+msgstr ""
+
+msgid "Модули"
+msgstr ""
+
+msgid "Интеграции"
+msgstr ""
+
+msgid "Панель управления"
+msgstr ""
+
+msgid "Продвижение"
+msgstr ""

@@ -1,6 +1,7 @@
 defmodule RitmicaWeb.ReportNavigation do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
+  alias RitmicaWeb.NavigationItems
   alias Ritmica.Permissions
   alias RitmicaWeb.NetworkWorkspace
   @period_keys ~w(starts_on ends_on)
@@ -8,7 +9,7 @@ defmodule RitmicaWeb.ReportNavigation do
   @network_reports [:network_report, :network_analytics, :staff_analytics]
   defp localized_sections(),
     do: [
-      branch_report: gettext("Отчёт по локации"),
+      branch_report: NavigationItems.label(:branch_report),
       network_report: gettext("Сводка компании"),
       payroll_calculation: gettext("Рассчитать вознаграждение"),
       payroll_rules: gettext("Правила расчёта"),
@@ -22,7 +23,7 @@ defmodule RitmicaWeb.ReportNavigation do
 
       Permissions.own_only?(org) ->
         if Permissions.available?(org, :personal_stats),
-          do: [personal_stats: gettext("Моя статистика")],
+          do: [personal_stats: NavigationItems.label(:personal_stats)],
           else: []
 
       role == :owner ->

@@ -457,7 +457,7 @@ defmodule RitmicaWeb.LocationBookingLive do
   def render(assigns) do
     ~H"""
     <div class="admin-screen" id="location-booking" phx-hook="AdminForms">
-      <RitmicaWeb.WorkplaceSidebar.shell id="location-navigation"
+      <RitmicaWeb.WorkplaceSidebar.shell :let={routes} id="location-navigation"
           data-unsaved={if @page && @values != @page[:values], do: "true"}
           actor={@actor}
           work_token={@work_token}
@@ -466,7 +466,7 @@ defmodule RitmicaWeb.LocationBookingLive do
           branch={@branch}
           section={if @live_action == :staff, do: :publication, else: :booking_settings}>
         <% section_nav = @org && (@live_action != :staff && @org.role == :owner) && BranchSettingsNavigation.active(@org, @branch && @branch.id, :booking_settings) %>
-          <AdminFields.page_header heading_id="publication-title" title={if section_nav, do: section_nav.title, else: gettext("Онлайн-запись")}>
+          <AdminFields.page_header routes={routes} heading_id="publication-title" title={if section_nav, do: section_nav.title, else: gettext("Онлайн-запись")}>
             <:compact_actions :if={section_nav}>
               <BranchSettingsNavigation.back section={section_nav} />
             </:compact_actions>

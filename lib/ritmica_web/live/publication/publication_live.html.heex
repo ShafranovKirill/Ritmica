@@ -1,5 +1,5 @@
 <div id="publication-editor" class="admin-screen" phx-hook="AdminForms" data-unsaved={if @data && @data.editor && @data.page && @values != values(@data), do: "true"}>
-  <RitmicaWeb.WorkplaceSidebar.shell
+  <RitmicaWeb.WorkplaceSidebar.shell :let={routes}
       actor={@actor}
       work_token={@work_token}
       organization={@data && @data.org}
@@ -7,7 +7,7 @@
       branches={if @data, do: @data.branches, else: []}
       network={true} section={:publication}>
     <% section = @data && tab(@data, @tab, @live_action) %>
-      <RitmicaWeb.AdminFields.page_header :if={@data} heading_id="publication-title" title={if @data.page, do: Enum.join([gettext("Страница записи"), @data.page.name, if(@data.branch && (@data.page.content["branch_ids"] == [@data.branch.id] || length(@data.branches) == 1), do: @data.branch.name, else: gettext("Общая форма"))], " · "), else: gettext("Онлайн-запись")}>
+      <RitmicaWeb.AdminFields.page_header routes={routes} :if={@data} heading_id="publication-title" title={if @data.page, do: Enum.join([gettext("Страница записи"), @data.page.name, if(@data.branch && (@data.page.content["branch_ids"] == [@data.branch.id] || length(@data.branches) == 1), do: @data.branch.name, else: gettext("Общая форма"))], " · "), else: gettext("Онлайн-запись")}>
         <:action>
           <SaladUI.Badge.badge variant="secondary" :if={@data.page} class="admin-tag">{gettext("Черновик")} {@data.page.revision}</SaladUI.Badge.badge>
           <SaladUI.Badge.badge variant="secondary" :if={@data.published} class="admin-tag">
@@ -16,13 +16,8 @@
         </:action>
         <:navigation :if={@data.editor && @data.page}>
           <RitmicaWeb.AdminFields.header_tabs id="publication-section-tabs" class="publication-section-tabs" label={gettext("Настройки онлайн-записи")}>
-            <.link
-              :for={{key, title} <- editor_tabs(@data)}
-              patch={editor_path(@live_action, @data, key)}
-              aria-current={if key == section, do: "page"}
-            >
-              {title}
-            </.link>
+            <:tab :for={{key, title} <- editor_tabs(@data)} key={key} label={title}
+              patch={editor_path(@live_action, @data, key)} current={key == section} />
           </RitmicaWeb.AdminFields.header_tabs>
         </:navigation>
       </RitmicaWeb.AdminFields.page_header>

@@ -2,6 +2,7 @@ defmodule RitmicaWeb.AdminFields do
   @moduledoc false
   use Gettext, backend: Ritmica.Gettext
   use Phoenix.Component
+  alias RitmicaWeb.NavigationItems
 
   def undo_message(:forbidden), do: gettext("Нет доступа для отмены действия.")
 
@@ -14,6 +15,7 @@ defmodule RitmicaWeb.AdminFields do
   def undo_message(_), do: gettext("Данные изменились. Отмена действия недоступна.")
 
   attr(:title, :string, required: true)
+  attr(:routes, :map, default: nil)
   attr(:sidebar, :boolean, default: true)
   attr(:heading_id, :string, default: nil)
   slot(:compact_actions)
@@ -30,13 +32,59 @@ defmodule RitmicaWeb.AdminFields do
             {render_slot(@compact_actions)}
           </span>
         </RitmicaWeb.SidebarControls.rail_toggle>
-        <h1 id={@heading_id} class={@title_content != [] && "work-sr-only"}>{@title}</h1>
+        <%= if @routes && @navigation != [] do %>
+          <.route_menu routes={@routes} heading_id={@heading_id} title={@title} />
+        <% else %>
+          <h1 id={@heading_id} class={@title_content != [] && "work-sr-only"}>{@title}</h1>
+        <% end %>
         {render_slot(@title_content)}
         <span id="branch-panel-header"></span>
       </div>
       <div :if={@action != []} class="admin-actions">{render_slot(@action)}</div>
       {render_slot(@navigation)}
+      <.route_tabs :if={@routes && @navigation == []} routes={@routes} />
     </header>
+    """
+  end
+
+  attr(:routes, :map, required: true)
+
+  def route_tabs(assigns) do
+    ~H"""
+    <.header_tabs id={@routes.id} class="page-routes" label={@routes.title}>
+      <:tab :for={{key, label, target} <- @routes.links} key={key} label={label}
+        navigate={unless @routes.patches[key], do: target} patch={@routes.patches[key]}
+        current={key == @routes.current} />
+    </.header_tabs>
+    """
+  end
+
+  defp route_menu(assigns) do
+    ~H"""
+    <div class="page-route-picker">
+      <h1 id={@heading_id}>
+        <span>{@title}</span>
+        <SaladUI.Button.button variant="link" class="work-button" type="button" id="page-route-trigger"
+          title={@title} aria-controls="page-route-menu" {%{popovertarget: "page-route-menu"}}>
+          {@routes.label}
+          <RitmicaWeb.SidebarControls.icon name="chevron-down" />
+        </SaladUI.Button.button>
+      </h1>
+      <SaladUI.Menu.menu id="page-route-menu" popover="auto" role="navigation" aria-label={@routes.title}
+        class="team-action-popover" phx-hook="TeamActionMenu">
+        <.route_links routes={@routes} />
+      </SaladUI.Menu.menu>
+    </div>
+    """
+  end
+
+  defp route_links(assigns) do
+    ~H"""
+    <.link :for={{key, label, target} <- @routes.links}
+      navigate={unless @routes.patches[key], do: target} patch={@routes.patches[key]}
+      aria-current={if key == @routes.current, do: "page"}>
+      <RitmicaWeb.SidebarControls.icon name={NavigationItems.icon(key)} />{label}
+    </.link>
     """
   end
 
@@ -58,12 +106,27 @@ defmodule RitmicaWeb.AdminFields do
   attr(:id, :string, required: true)
   attr(:label, :string, required: true)
   attr(:class, :string, default: nil)
-  slot(:inner_block, required: true)
+
+  slot :tab, required: true do
+    attr(:key, :any, required: true)
+    attr(:label, :string)
+    attr(:current, :boolean)
+    attr(:navigate, :string)
+    attr(:patch, :string)
+    attr(:class, :string)
+    attr(:confirm, :string)
+    attr(:group_close, :boolean)
+  end
 
   def header_tabs(assigns) do
     ~H"""
     <nav id={@id} class={["admin-tabs", "header-tabs", @class]} aria-label={@label} phx-hook="HeaderTabs">
-      {render_slot(@inner_block)}
+      <.link :for={item <- @tab} navigate={item[:navigate]} patch={item[:patch]}
+        class={item[:class]} aria-current={if item[:current], do: "page"}
+        data-confirm={item[:confirm]} data-group-close={if item[:group_close], do: "true"}>
+        <RitmicaWeb.SidebarControls.icon name={NavigationItems.icon(item.key)} />
+        {item[:label] || NavigationItems.label(item.key)}
+      </.link>
     </nav>
     """
   end
