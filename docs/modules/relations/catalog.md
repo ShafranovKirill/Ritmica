@@ -87,6 +87,7 @@ Scope `network` · Policy `manage` · Lifecycle `active` · Sources `direct`
 
 Scope `network` · Policy `manage` · Lifecycle `active` · Sources `direct`
 
+- `exists` for `performer_locations` via `read/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `grouped` for `performer_locations` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `catalog.service_assignments` (v1)
@@ -103,6 +104,7 @@ Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `di
 
 Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
 
+- `exists` for `service_locations` via `read/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `grouped` for `service_locations` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `catalog.service_performers` (v1)

@@ -3,7 +3,7 @@ defmodule Ritmica.StaffDirectoryProfile do
 
   import Ecto.Query
   alias Ritmica.{Access, Permissions, Repo}
-  alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
+  alias Ritmica.Catalog.{AssignmentRead, Offering, Performer, Service}
   alias Ritmica.Catalog.StaffSources.{Account, Invitation, Membership}
 
   def get(actor, org, scope, target) do
@@ -151,7 +151,7 @@ defmodule Ritmica.StaffDirectoryProfile do
             on: s.id == o.service_id,
             join: b in subquery(Ritmica.Organizations.Directory.branch_directory()),
             on: b.id == o.branch_id,
-            where: ^Assignments.available(:offering),
+            where: ^AssignmentRead.available(:offering),
             where:
               o.organization_id == ^org and o.branch_id in ^ids and o.performer_id == ^person_id,
             order_by: [s.name, b.name, o.id],

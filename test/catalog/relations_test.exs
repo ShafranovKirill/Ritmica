@@ -233,6 +233,15 @@ defmodule Ritmica.Catalog.RelationsTest do
     {:ok, :admin} = Ritmica.Identity.update_role(s.operator.id, o, :admin, flags, :any)
     ctx = put_in(ctx.cursor_scope.actor, editor.id)
 
+    for mode <- [[], [:services], [:a], []] do
+      Ritmica.RelationRead.during(mode, nil, fn ->
+        assert {:ok, %{^id => _}} = Catalog.assignments(editor.id, o, :service)
+        assert {:error, _} = Catalog.performer_assignments(editor.id, o)
+        assert {:error, _} = Catalog.branch_service_definitions(editor.id, o, b)
+        assert {:error, _} = Catalog.branch_performers(editor.id, o, b)
+      end)
+    end
+
     assert {:ok, %{items: cards}} =
              CatalogRead.page(ctx, q(:service_placements, :network), {:service, id})
 
@@ -249,6 +258,25 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_performers), {:location, b})
     assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_offerings), {:location, b})
     assert {:error, :forbidden} = Rooms.page(ctx, rooms(:location_spaces), {:location, b})
+  end
+
+  test "command projections cannot be opened with a panel context", %{ctx: ctx, b: b, s: s} do
+    category = {:category, s.service.category_id}
+
+    for {key, source} <- [
+          {:service_locations, {:service, s.service.id}},
+          {:performer_locations, {:performer, 1}},
+          {:category_locations, category},
+          {:category_assignments, category}
+        ] do
+      assert {:error, :forbidden} =
+               Sets.load(CatalogRead, ctx, {:catalog, key}, :grouped, [source])
+
+      assert {:error, _} = CatalogRead.exists?(ctx, q(key, :network), source, {:location, b})
+    end
+
+    assert {:error, :forbidden} =
+             CatalogRead.count(ctx, q(:category_services, :network), category)
   end
 
   test "dismissed staff require the explicit filter", %{a: a, o: o, b: b, p: p, ctx: ctx} do

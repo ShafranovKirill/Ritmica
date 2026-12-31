@@ -70,6 +70,42 @@ defmodule Ritmica.Catalog.AssignmentTransitionTest do
     if mode == [:a], do: assert_received({:catalog, :performer_locations})
   end
 
+  test "independent replacements preserve SQL, locks and audit effects" do
+    results =
+      for {groups, slug} <- [{[], "command-old"}, {[:a], "command-new"}] do
+        s = provisioned_studio(slug)
+        a = s.owner.id
+        o = s.org.id
+        p = performer(s).id
+
+        RelationRead.during(groups, nil, fn ->
+          for {kind, id} <- [service: s.service.id, performer: p] do
+            preview = fn -> Catalog.preview_assignments(a, o, kind, id, [], :any) end
+            {{:ok, review}, _, before} = Ritmica.QueryProbe.capture(preview, self())
+
+            replace = fn ->
+              Catalog.replace_assignments(a, o, kind, id, [], :any, review.token)
+            end
+
+            {{:ok, _}, _, after_sql} = Ritmica.QueryProbe.capture(replace, self())
+            {:ok, events} = Audit.list_for_organization(a, o)
+            effects = Enum.filter(events, &(&1.action == "#{kind}.branch_withdrawn"))
+            assert [%{actor_id: ^a, subject_id: ^id}] = effects
+            assert Enum.any?(after_sql, &String.contains?(&1.sql, "FOR NO KEY UPDATE"))
+            {kind, review.rows, signature(before), signature(after_sql)}
+          end
+        end)
+      end
+
+    assert [_] = Enum.uniq(results)
+  end
+
+  defp signature(queries) do
+    for q <- queries do
+      {List.first(String.split(q.sql)), String.contains?(q.sql, "FOR NO KEY UPDATE"), q.rows}
+    end
+  end
+
   test "schedule membership keeps the same result and query count after withdrawal" do
     s = provisioned_studio("assignment-schedule")
     a = s.owner.id
@@ -113,6 +149,8 @@ defmodule Ritmica.Catalog.AssignmentTransitionTest do
     p = performer(s)
     local = account()
     grant(s.owner, s.org, local, :admin, [s.branch])
+    flags = %{"edit_branch" => true, "network_catalog" => false, "shared_entities" => false}
+    {:ok, :admin} = Identity.update_role(s.operator.id, o, :admin, flags, :any)
     second = add_branch(s)
     assert s.service.id == other.service.id
 
@@ -120,6 +158,8 @@ defmodule Ritmica.Catalog.AssignmentTransitionTest do
       RelationRead.during(mode, nil, fn ->
         assert {:ok, [row]} = Catalog.branch_performers(local.id, o, b)
         assert row.id == p.id
+        assert {:ok, [_]} = Catalog.branch_service_definitions(local.id, o, b)
+        assert {:error, _} = Catalog.branch_service_definitions(local.id, o, second.id)
         assert {:error, _} = Catalog.branch_performers(local.id, o, second.id)
         assert {:error, _} = Catalog.branch_performers(local.id, other.org.id, other.branch.id)
 
