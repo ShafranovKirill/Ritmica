@@ -6,6 +6,12 @@ defmodule Ritmica.Catalog.Assignments do
   alias Ritmica.Catalog.{Offering, Performer, Service}
 
   def list(actor, org, kind) do
+    with {:ok, rows} <- pairs(actor, org, kind), do: {:ok, group(rows)}
+  end
+
+  def group(rows), do: Enum.group_by(rows, &elem(&1, 0), &elem(&1, 1))
+
+  def pairs(actor, org, kind) do
     Access.run(actor, org, permission(kind), fn _ ->
       {table, key, _} = scope(kind)
 
@@ -17,7 +23,7 @@ defmodule Ritmica.Catalog.Assignments do
           )
         )
 
-      {:ok, Enum.group_by(rows, &elem(&1, 0), &elem(&1, 1))}
+      {:ok, rows}
     end)
   end
 

@@ -1368,22 +1368,22 @@ defmodule Ritmica.Catalog do
     as: :preview
 
   def assignments(actor, org, kind) do
-    with {:ok, groups} = result <- Assignments.list(actor, org, kind) do
-      if RelationRead.enabled?(:a) do
+    if RelationRead.enabled?(:a) do
+      with {:ok, rows} <- Assignments.pairs(actor, org, kind) do
         {key, type} =
           case kind do
             :service -> {:service_assignments, :service_assignment}
             :performer -> {:performer_assignments, :performer_assignment}
           end
 
-        refs = for {id, branches} <- groups, b <- branches, do: {type, {id, b}}
+        refs = for pair <- rows, do: {type, pair}
 
         with :ok <-
                RelationRead.grouped(RelationDirectory, {:catalog, key}, {:company, org}, refs),
-             do: result
-      else
-        result
+             do: {:ok, Assignments.group(rows)}
       end
+    else
+      Assignments.list(actor, org, kind)
     end
   end
 

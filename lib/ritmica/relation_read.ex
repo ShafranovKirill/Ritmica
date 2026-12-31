@@ -55,8 +55,9 @@ defmodule Ritmica.RelationRead do
   # Compare every projected item, including order and optional fields. Check
   # global uniqueness across page boundaries. Empty reads still run a page.
   def pages(dir, query, source, items, origin \\ %{kind: :direct}) do
-    if length(Enum.uniq_by(items, & &1.target)) == length(items) do
-      chunks = if items == [], do: [[]], else: Enum.chunk_every(items, 100)
+    # Relix already checks uniqueness within each answer.
+    if length(items) <= 100 or length(Enum.uniq_by(items, & &1.target)) == length(items) do
+      chunks = if length(items) <= 100, do: [items], else: Stream.chunk_every(items, 100)
 
       Enum.reduce_while(chunks, :ok, fn rows, _ ->
         page = %{items: rows, next: nil, origin: origin}
@@ -84,8 +85,8 @@ defmodule Ritmica.RelationRead do
   end
 
   def grouped(dir, key, source, refs) do
-    if length(Enum.uniq(refs)) == length(refs) do
-      chunks = if refs == [], do: [[]], else: Enum.chunk_every(refs, 2000)
+    if length(refs) <= 2000 or length(Enum.uniq(refs)) == length(refs) do
+      chunks = if length(refs) <= 2000, do: [refs], else: Stream.chunk_every(refs, 2000)
 
       Enum.reduce_while(chunks, :ok, fn part, _ ->
         groups = %{source => part}

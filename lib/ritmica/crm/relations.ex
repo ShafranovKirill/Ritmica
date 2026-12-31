@@ -131,7 +131,10 @@ defmodule Ritmica.CRM.Relations do
         operation: op,
         filters: %{name: name}
       })
-      when is_integer(actor) and is_map_key(@orders, key) and is_binary(name) do
+      when is_integer(actor) and is_map_key(@orders, key) and is_binary(name) and
+             ((tuple_size(op) == 4 and elem(op, 0) == :page) or
+                (tuple_size(op) == 2 and elem(op, 0) == :count)) and
+             elem(elem(op, 1), 0) == :segment and tuple_size(elem(op, 1)) == 2 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       {:segment, id} = elem(op, 1)
       # The writer holds FOR UPDATE while replacing the entire membership.

@@ -1,4 +1,4 @@
-name: Relations baseline
+name: Relations paired profiles
 on:
   push:
     branches: [codex/relix-adoption]
@@ -77,6 +77,8 @@ jobs:
             done
             python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
           done
+          python3 -B "$dir/pairs.py" pairs > pairs/README.md
+          tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

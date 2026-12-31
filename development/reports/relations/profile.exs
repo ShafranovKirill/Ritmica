@@ -11,39 +11,78 @@ defmodule RelationsProfile do
 
   @groups [:a, :s, :p, :c]
 
-  defp observe_relation(%{key: key, action: action, version: version, result: result}) do
-    Process.put(:operations, [{key, version, action, result} | Process.get(:operations, [])])
+  def observe_relation(event) do
+    Process.put(:operations, [event | Process.get(:operations, [])])
+  end
+
+  @routes %{
+    "A1" => [:service_assignments],
+    "A2" => [:location_services],
+    "A3" => [:performer_assignments],
+    "A4" => [:location_performers],
+    "S1" => [:network_spaces, :network_explicit_services],
+    "S2" => [:location_spaces, :explicit_services],
+    "S3" => [:location_spaces, :explicit_services],
+    "P1" => [:service_placements, :service_performers],
+    "P2" => [:local_placements],
+    "P3" => [:location_offerings],
+    "C1" => [:company_segments],
+    "C2" => [:segment_customers],
+    "C3" => [:segment_customers],
+    "C4" => [:segment_customers_by_name]
+  }
+
+  defp expected("W1"), do: @routes["A1"] ++ @routes["S1"]
+  defp expected("W2"), do: expected("W1") ++ @routes["P1"]
+  defp expected("W3"), do: expected("W1")
+  defp expected("W4"), do: @routes["S2"] ++ @routes["A4"] ++ @routes["P3"]
+  defp expected("W5"), do: expected("W4") ++ @routes["P2"]
+  defp expected(key), do: Map.fetch!(@routes, key)
+
+  defp group(name)
+       when name in [
+              :service_assignments,
+              :performer_assignments,
+              :location_services,
+              :location_performers
+            ], do: :a
+
+  defp group(name)
+       when name in [
+              :network_spaces,
+              :network_explicit_services,
+              :location_spaces,
+              :explicit_services
+            ], do: :s
+
+  defp group(name)
+       when name in [:company_segments, :segment_customers, :segment_customers_by_name], do: :c
+
+  defp group(_), do: :p
+
+  defp assert_route!(key, groups, events) do
+    required = for name <- expected(key), group(name) in groups, do: name
+    seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
+
+    unless MapSet.new(seen) == MapSet.new(required) and length(seen) == length(events),
+      do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(seen)}")
   end
 
   defp compare!(cases) do
-    variants = for mask <- 0..15 do
-      for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
-    end
+    variants =
+      for mask <- 0..15 do
+        for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
+      end
+
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
+
       for groups <- variants ++ [[]] do
         Process.delete(:operations)
         result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
         unless result === original, do: raise("different #{key} for #{inspect(groups)}")
         ops = Process.delete(:operations) || []
-        seen = for {{owner, name}, 1, _, :ok} <- ops, uniq: true do
-          case owner do
-            :crm -> :c
-            :spaces -> :s
-            :catalog when name in [:service_assignments,:performer_assignments,:location_services,:location_performers] -> :a
-            :catalog -> :p
-          end
-        end
-        expected = case key do
-          "A" <> _ -> [:a]
-          "P" <> _ -> [:p]
-          "C" <> _ -> [:c]
-          "S" <> _ -> [:s]
-          "W1" -> [:a,:s]
-          "W3" -> [:a,:s]
-          _ -> [:a,:s,:p]
-        end
-        unless MapSet.new(seen) == MapSet.intersection(MapSet.new(groups), MapSet.new(expected)), do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(ops)}")
+        assert_route!(key, groups, ops)
       end
     end
   end
@@ -70,6 +109,7 @@ defmodule RelationsProfile do
           rows =
             for i <- 1..runs, {key, fun, check} <- rotate(cases, i) do
               Process.put(:metrics, {0, 0, 0, 0, 0})
+
               if System.get_env("RELATIONS_PLANS") && key in ~w(A2 W3 W5) do
                 Process.put(:statements, [])
               end
@@ -77,8 +117,27 @@ defmodule RelationsProfile do
               Process.delete(:operations)
               {us, {:ok, value}} = :timer.tc(fun)
               observed = Process.delete(:operations) || []
-              if (observed != []) != Ritmica.RelationRead.enabled?(:a), do: raise("wrong implementation #{key}")
+              assert_route!(key, Enum.filter(@groups, &Ritmica.RelationRead.enabled?/1), observed)
+
+              if i > @warm do
+                for event <- observed do
+                  {owner, name} = event.key
+                  label = Enum.join([owner, name, event.version, event.action, event.result], ".")
+
+                  Process.put(
+                    :durations,
+                    Map.update(
+                      Process.get(:durations, %{}),
+                      label,
+                      [event.duration_us],
+                      &[event.duration_us | &1]
+                    )
+                  )
+                end
+              end
+
               {queries, count, db, wait, decode} = Process.delete(:metrics)
+
               if statements = Process.delete(:statements) do
                 save_plans(key, n, Enum.reverse(statements))
               end
@@ -102,6 +161,13 @@ defmodule RelationsProfile do
         IO.puts("OK")
       else
         [path] = System.argv()
+
+        timings =
+          for {label, times} <- Process.get(:durations, %{}), into: %{} do
+            {label, %{calls: length(times), total_us: Enum.sum(times), max_us: Enum.max(times)}}
+          end
+
+        File.write!(path <> ".operations", Jason.encode!(timings), [:exclusive])
 
         payload = %{
           postgres: pg,
@@ -275,10 +341,10 @@ defmodule RelationsProfile do
   end
 end
 
-groups = case System.get_env("RELATIONS_VARIANT", "old") do
-  "new" -> [:a,:s,:p,:c]
-  "old" -> []
-end
-Ritmica.RelationRead.during(groups, fn e ->
-  Process.put(:operations, [{e.key, e.version, e.action, e.result} | Process.get(:operations, [])])
-end, &RelationsProfile.run/0)
+groups =
+  case System.get_env("RELATIONS_VARIANT", "old") do
+    "new" -> [:a, :s, :p, :c]
+    "old" -> []
+  end
+
+Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)

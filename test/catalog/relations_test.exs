@@ -212,6 +212,12 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert {:error, :invalid_input} = Rooms.batch(ctx, network, List.duplicate(hd(refs), 101))
     assert {:error, :unsupported_operation} = Rooms.count(ctx, network, hd(refs))
     assert {:error, :forbidden} = Spaces.Relations.read(%{}, %{})
+
+    assert {:error, :forbidden} =
+             Spaces.Relations.read(ctx, %{
+               key: {:spaces, :network_spaces},
+               operation: {:count, hd(refs)}
+             })
   end
 
   test "network access cannot reveal staff or grant the reverse operation", %{

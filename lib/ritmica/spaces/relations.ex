@@ -73,6 +73,8 @@ defmodule Ritmica.Spaces.Relations do
         operation: op
       })
       when is_integer(a) and
+             ((tuple_size(op) == 4 and elem(op, 0) == :page) or
+                (tuple_size(op) == 3 and elem(op, 0) == :batch)) and
              key in [
                :network_spaces,
                :network_explicit_services,

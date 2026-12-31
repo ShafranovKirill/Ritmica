@@ -119,6 +119,13 @@ defmodule Ritmica.CRM.RelationsTest do
     assert {:error, :not_found} = Directory.count(ctx, q(:segment_customers), {:segment, id})
     assert {:ok, %{rows: []}} = CRM.segment_members(a, o, id, 20, 0)
     assert {:error, :forbidden} = CRM.Relations.read(%{}, %{})
+
+    assert {:error, :forbidden} =
+             CRM.Relations.read(ctx, %{
+               key: {:crm, :segment_customers},
+               operation: {:grouped, [ref]},
+               filters: %{name: ""}
+             })
   end
 
   test "a live cursor cannot cross a calculation and a reverted refresh preserves the snapshot",
