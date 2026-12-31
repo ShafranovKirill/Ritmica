@@ -11,6 +11,20 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
 
   @endpoint RitmicaWeb.Endpoint
 
+  test "rollback retains assignments and restores both accepted groups" do
+    assert Ritmica.RelationRead.enabled?(:s)
+
+    Ritmica.RelationRead.during([:a], nil, fn ->
+      assert Ritmica.RelationRead.enabled?(:a)
+      refute Ritmica.RelationRead.enabled?(:s)
+    end)
+
+    assert Ritmica.RelationRead.enabled?(:a)
+    assert Ritmica.RelationRead.enabled?(:s)
+    refute Ritmica.RelationRead.enabled?(:p)
+    refute Ritmica.RelationRead.enabled?(:c)
+  end
+
   for mode <- [[:a], [:s], [:a, :s]] do
     @mode mode
     test "last service, all, archive and editor errors in #{inspect(mode)}" do
