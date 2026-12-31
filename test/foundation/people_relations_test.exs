@@ -142,9 +142,11 @@ defmodule Ritmica.PeopleEffectsTest do
             sql = Process.delete(:statements)
             assert Enum.any?(sql, &String.contains?(&1, "FOR NO KEY UPDATE"))
             {:ok, events} = Ritmica.Audit.list_for_organization(owner, org)
-            assert length(events) == length(initial) + 3
+            changes = Enum.drop(events, length(initial))
+            actions = ~w(invitation.issued invitation.accepted membership.revoked)
+            assert for(event <- changes, event.action in actions, do: event.action) == actions
             statements = Enum.map(sql, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
-            {statements, Enum.map(events, & &1.action)}
+            {statements, Enum.map(changes, &{&1.action, &1.operation})}
           end)
         after
           :ok = Sandbox.checkin(Repo)

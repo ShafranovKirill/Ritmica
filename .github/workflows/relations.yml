@@ -66,7 +66,7 @@ jobs:
         run: |
           mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
       - name: Alternate six independent pairs
-        if: ${{ !contains(github.event.head_commit.message, '[directories]') }}
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[directories]') }}
         run: |
           for target in people combined catalog; do
             export RELATIONS_SUITE=people-v1
