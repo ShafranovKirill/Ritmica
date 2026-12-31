@@ -6,7 +6,8 @@ defmodule Ritmica.RelationRead do
   alias Relix.Relations.{Observer, Sets}
 
   if Mix.env() == :test do
-    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, [])
+    @test_groups [:a]
+    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, @test_groups)
 
     def during(groups, handler, fun) do
       old = Process.put({__MODULE__, :groups}, groups)
@@ -15,7 +16,7 @@ defmodule Ritmica.RelationRead do
       try do
         fun.()
       after
-        Process.put({__MODULE__, :groups}, old || [])
+        Process.put({__MODULE__, :groups}, old || @test_groups)
         Process.put({__MODULE__, :observer}, observer)
       end
     end
@@ -71,6 +72,17 @@ defmodule Ritmica.RelationRead do
       end)
     else
       {:error, :invalid_reply}
+    end
+  end
+
+  def exists(dir, query, source, target, active) do
+    value = %{value: active, origin: %{kind: :direct}}
+    op = {:exists, source, target}
+
+    case dispatch(dir, query.key, op, value, &dir.exists?(&1, query, source, target)) do
+      {:ok, ^value} -> :ok
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_reply}
     end
   end
 

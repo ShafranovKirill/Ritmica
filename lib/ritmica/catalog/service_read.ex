@@ -2,7 +2,7 @@ defmodule Ritmica.Catalog.ServiceRead do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.{Access, OrganizationStorage, Repo, Spaces}
-  alias Ritmica.Catalog.{AssignmentRead, Offering, ScheduleStaff, Service}
+  alias Ritmica.Catalog.{AssignmentRead, Offering, Service}
 
   defdelegate service_space_options(actor, org, scope), to: Spaces, as: :editor_options
 
@@ -46,7 +46,7 @@ defmodule Ritmica.Catalog.ServiceRead do
   end
 
   defp staff(member, branch, include_dismissed) do
-    from(p in ScheduleStaff.performers(member),
+    from(p in AssignmentRead.performers(member),
       where: is_nil(p.dismissed_at) or ^include_dismissed,
       join: a in "performer_branches",
       on: a.performer_id == p.id and a.organization_id == p.organization_id,
@@ -136,7 +136,7 @@ defmodule Ritmica.Catalog.ServiceRead do
 
   def restrict_offerings(query, %Access{role: :performer} = member) do
     from(offer in query,
-      join: p in subquery(ScheduleStaff.performers(member)),
+      join: p in subquery(AssignmentRead.performers(member)),
       on: p.id == offer.performer_id and p.organization_id == offer.organization_id
     )
   end
@@ -174,7 +174,7 @@ defmodule Ritmica.Catalog.ServiceRead do
         from(b in Access.branches(staff_member), where: ^readable?, select: %{id: b.id})
 
       assigned =
-        from(p in Ritmica.Catalog.ScheduleStaff.performers(staff_member),
+        from(p in AssignmentRead.performers(staff_member),
           join: pa in "performer_branches",
           on:
             pa.performer_id == p.id and pa.organization_id == p.organization_id and

@@ -70,6 +70,41 @@ defmodule Ritmica.Catalog.AssignmentTransitionTest do
     if mode == [:a], do: assert_received({:catalog, :performer_locations})
   end
 
+  test "schedule membership keeps the same result and query count after withdrawal" do
+    s = provisioned_studio("assignment-schedule")
+    a = s.owner.id
+    o = s.org.id
+    p = performer(s).id
+
+    for expected <- [true, false] do
+      unless expected do
+        {:ok, review} = Catalog.preview_assignments(a, o, :performer, p, [], :any)
+        {:ok, _} = Catalog.replace_assignments(a, o, :performer, p, [], :any, review.token)
+      end
+
+      counts =
+        for groups <- [[], [:a], []] do
+          read = fn ->
+            Ritmica.Access.run(a, o, :manage, fn _ ->
+              {:ok, Ritmica.Scheduling.Scope.assigned?(s.branch, p)}
+            end)
+          end
+
+          observer = fn event -> send(self(), {event.key, event.action}) end
+
+          {{:ok, ^expected}, _, sql} =
+            RelationRead.during(groups, observer, fn ->
+              Ritmica.QueryProbe.capture(read, self())
+            end)
+
+          if groups == [:a], do: assert_received({{:catalog, :performer_locations}, :exists})
+          length(sql)
+        end
+
+      assert [_] = Enum.uniq(counts)
+    end
+  end
+
   test "local access cannot read maps, cross companies, count or survive revocation" do
     s = provisioned_studio("assignment-private")
     other = provisioned_studio("assignment-foreign")

@@ -147,10 +147,11 @@ defmodule Ritmica.Catalog.Assignments do
       opts = [prefix: Ritmica.OrganizationStorage.prefix(context)]
 
       with {:ok, branch} <- lock_branch(member, branch_id, opts),
-           {:ok, performer} <- record(org, :performer, performer_id, true, opts) do
+           {:ok, performer} <- record(org, :performer, performer_id, true, opts),
+           {:ok, active} <- membership(org, :performer, performer.id, branch.id, opts) do
         row = %{organization_id: org, branch_id: branch.id, performer_id: performer.id}
 
-        if assigned?(org, :performer, performer.id, branch.id, opts) do
+        if active do
           {:ok, row}
         else
           with :ok <- write(actor, org, :performer, performer.id, branch.id, true, opts),
@@ -171,21 +172,41 @@ defmodule Ritmica.Catalog.Assignments do
         opts
       )
 
-  defdelegate assigned?(org, kind, id, branch, opts \\ []), to: Ritmica.Catalog.AssignmentRead
+  def assigned?(org, kind, id, branch, opts \\ []) do
+    membership(org, kind, id, branch, opts) == {:ok, true}
+  end
+
+  defp membership(org, kind, id, branch, opts) do
+    active = Ritmica.Catalog.AssignmentRead.assigned?(org, kind, id, branch, opts)
+    with :ok <- verify_active(kind, id, branch, active), do: {:ok, active}
+  end
+
+  defp verify_active(kind, id, branch, active) do
+    if enabled?(kind) do
+      key = if kind == :service, do: :service_locations, else: :performer_locations
+      q = %{key: {:catalog, key}, scope: :network}
+      RelationRead.exists(RelationDirectory, q, {kind, id}, {:location, branch}, active)
+    else
+      :ok
+    end
+  end
 
   # Keep the existing programmatic offering upsert usable for imports and seeds.
   # An explicit withdrawal always wins. The workplace editor requires prior assignment.
   def assign_legacy_service(actor, org, service_id, branch_id, opts \\ []) do
     with {:ok, service} <- record(org, :service, service_id, true, opts),
          :ok <- local_assignment(service, branch_id),
-         :ok <- category_targets(service, [branch_id]) do
-      case Repo.one(
+         :ok <- category_targets(service, [branch_id]),
+         active <-
+           Repo.one(
              from(a in rows("service_branches", :service_id, org, service_id),
                where: a.branch_id == ^branch_id,
                select: a.active
              ),
              opts
-           ) do
+           ),
+         :ok <- verify_active(:service, service_id, branch_id, active == true) do
+      case active do
         true ->
           :ok
 

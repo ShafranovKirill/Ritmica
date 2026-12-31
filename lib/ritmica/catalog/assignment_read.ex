@@ -38,6 +38,17 @@ defmodule Ritmica.Catalog.AssignmentRead do
     )
   end
 
+  def performers(%Access{} = member) do
+    query = from(p in Performer, where: p.organization_id == ^member.organization_id)
+
+    if Ritmica.Permissions.own_only?(member),
+      do:
+        from(p in query,
+          where: p.account_id == ^member.account_id and is_nil(p.dismissed_at) and not p.archived
+        ),
+      else: query
+  end
+
   def available(binding) do
     performer =
       from(a in "performer_branches",

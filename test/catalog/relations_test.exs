@@ -382,17 +382,20 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert {:ok, _} = expected = read.()
     assert ^expected = Ritmica.RelationRead.during([:a], fn _ -> raise "offline" end, read)
 
-    Ritmica.RelationRead.during([:a], fn event -> send(self(), {:completed, event}) end, fn ->
+    observer = fn event -> send(self(), {:completed, event}) end
+
+    Ritmica.RelationRead.during([:services], observer, fn ->
       assert ^expected = read.()
 
       assert_received {:completed,
                        %{key: {:catalog, :location_services}, result: :ok, items: 1} = event}
 
       assert Enum.sort(Map.keys(event)) == ~w(action duration_us inputs items key result version)a
-      refute Task.await(Task.async(fn -> Ritmica.RelationRead.enabled?(:a) end))
+      refute Ritmica.RelationRead.enabled?(:a)
+      assert Task.await(Task.async(fn -> Ritmica.RelationRead.enabled?(:a) end))
     end)
 
-    refute Ritmica.RelationRead.enabled?(:a)
+    assert Ritmica.RelationRead.enabled?(:a)
 
     for mod <- [Catalog.Relations, Spaces.Relations, Ritmica.CRM.Relations] do
       assert {:error, :forbidden} =

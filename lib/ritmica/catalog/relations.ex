@@ -123,6 +123,11 @@ defmodule Ritmica.Catalog.Relations do
       budget: 1
     }
 
+    operations =
+      if key in [:service_locations, :performer_locations],
+        do: %{grouped: profile, exists: profile},
+        else: %{action => profile}
+
     name = if projection in [:service, :performer], do: [{:name, :asc, :last}], else: []
 
     %{
@@ -141,7 +146,7 @@ defmodule Ritmica.Catalog.Relations do
       traversal: :live,
       filters: if(key == :location_performers, do: [:include_dismissed], else: []),
       definition: "lib/ritmica/catalog/relations.ex",
-      operations: %{action => profile}
+      operations: operations
     }
   end
 

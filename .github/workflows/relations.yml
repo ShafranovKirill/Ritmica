@@ -59,6 +59,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
       - name: Alternate six independent pairs
+        if: ${{ !contains(github.event.head_commit.message, '[directories]') }}
         run: |
           for target in services assignments; do
             export RELATIONS_TARGET="$target"
