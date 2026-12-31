@@ -189,6 +189,10 @@ defmodule Ritmica.Catalog.RelationsTest do
       assert length(groups[{:service, future.id}].items) == if(l == b, do: 1, else: 0)
       [r] = local.options[l]
       {:ok, explicit} = Rooms.page(location, rooms(:explicit_services), {:space, r.id})
+
+      assert {:ok, ^explicit} =
+               Rooms.page(location, rooms(:network_explicit_services, :network), {:space, r.id})
+
       assert Enum.map(explicit.items, & &1.target) == Enum.map(r.service_ids, &{:service, &1})
     end
 
@@ -238,5 +242,66 @@ defmodule Ritmica.Catalog.RelationsTest do
 
     assert {:ok, %{items: [%{target: {:performer, ^p}}]}} =
              CatalogRead.page(ctx, query, {:location, b})
+  end
+
+  @tag timeout: 120_000
+  test "one authorization per batch at 1, 10 and 100 and no truncation of network pairs", %{
+    a: a,
+    o: o,
+    b: b,
+    id: id,
+    second: other,
+    ctx: ctx
+  } do
+    ids = [
+      id
+      | for i <- 2..100 do
+          {:ok, service} =
+            Catalog.create_service(a, o, %{name: "Услуга #{i}", duration_minutes: 30})
+
+          {:ok, _} = Catalog.replace_assignments(a, o, :service, service.id, [b], :any, nil)
+          service.id
+        end
+    ]
+
+    counts =
+      for n <- [1, 10, 100] do
+        refs = Enum.map(Enum.take(ids, n), &{:service, &1})
+
+        {{:ok, groups}, _, sql} =
+          Ritmica.QueryProbe.capture(
+            fn ->
+              Rooms.batch(ctx, rooms(:compatible_spaces), refs)
+            end,
+            self()
+          )
+
+        assert map_size(groups) == n
+        for ref <- refs, do: assert(%{items: [%{origin: %{kind: :rule}}]} = groups[ref])
+        length(sql)
+      end
+
+    assert [count] = Enum.uniq(counts)
+    assert count <= 11
+
+    {:ok, pairs} =
+      Sets.load(CatalogRead, ctx, {:catalog, :service_assignments}, :grouped, [{:company, o}])
+
+    expected = [
+      {:service_assignment, {id, other}} | Enum.map(ids, &{:service_assignment, {&1, b}})
+    ]
+
+    assert pairs[{:company, o}] == Enum.sort(expected)
+    {:ok, legacy} = Catalog.branch_service_definitions(a, o, b)
+    {:ok, first} = CatalogRead.page(ctx, q(:location_services), {:location, b}, limit: 30)
+    assert is_binary(first.next)
+
+    {:ok, last} =
+      CatalogRead.page(ctx, q(:location_services), {:location, b}, limit: 100, after: first.next)
+
+    assert is_nil(last.next)
+
+    assert Enum.map(first.items ++ last.items, & &1.target) ==
+             Enum.map(legacy, &{:service, &1.id})
   end
 end

@@ -14334,6 +14334,11 @@
           "name": "description",
           "nullable": true,
           "type": "text"
+        },
+        {
+          "name": "snapshot_revision",
+          "nullable": true,
+          "type": "uuid"
         }
       ],
       "constraints": [
@@ -14404,6 +14409,10 @@
         {
           "def": "CREATE TRIGGER capture_business_change AFTER INSERT OR DELETE OR UPDATE ON org_1.customer_segments FOR EACH ROW EXECUTE FUNCTION org_1.ritmica_capture_change('customer_segment', 'id')",
           "name": "capture_business_change"
+        },
+        {
+          "def": "CREATE TRIGGER revise_segment BEFORE INSERT OR UPDATE OF calculated_at ON org_1.customer_segments FOR EACH ROW EXECUTE FUNCTION platform.revise_segment()",
+          "name": "revise_segment"
         }
       ],
       "type": "BASE TABLE"
@@ -24030,6 +24039,10 @@
           "name": "ensure_campaign_scenarios"
         },
         {
+          "def": "CREATE TRIGGER ensure_segment_revisions AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 23)) EXECUTE FUNCTION platform.ensure_segment_revisions()",
+          "name": "ensure_segment_revisions"
+        },
+        {
           "def": "CREATE CONSTRAINT TRIGGER require_permanent_address AFTER INSERT OR UPDATE OF source ON platform.organization_routes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.require_permanent_address()",
           "name": "require_permanent_address"
         },
@@ -30751,6 +30764,11 @@
           "name": "description",
           "nullable": true,
           "type": "text"
+        },
+        {
+          "name": "snapshot_revision",
+          "nullable": true,
+          "type": "uuid"
         }
       ],
       "constraints": [
@@ -30811,6 +30829,10 @@
         {
           "def": "CREATE TRIGGER capture_business_change AFTER INSERT OR DELETE OR UPDATE ON public.customer_segments FOR EACH ROW EXECUTE FUNCTION ritmica_capture_change('customer_segment', 'id')",
           "name": "capture_business_change"
+        },
+        {
+          "def": "CREATE TRIGGER revise_segment BEFORE INSERT OR UPDATE OF calculated_at ON public.customer_segments FOR EACH ROW EXECUTE FUNCTION platform.revise_segment()",
+          "name": "revise_segment"
         }
       ],
       "type": "BASE TABLE"

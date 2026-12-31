@@ -29,6 +29,7 @@ defmodule Ritmica.Spaces.Relations do
       questions: [
         question(:network_spaces, :location, :space, :network_catalog),
         question(:location_spaces, :location, :space, :edit_branch),
+        question(:network_explicit_services, :space, :service, :network_catalog),
         question(:explicit_services, :space, :service, :edit_branch),
         question(:compatible_spaces, :service, :space, :edit_branch)
       ]
@@ -70,8 +71,17 @@ defmodule Ritmica.Spaces.Relations do
         operation: op
       })
       when is_integer(a) and
-             key in [:network_spaces, :location_spaces, :explicit_services, :compatible_spaces] do
-    permission = if key == :network_spaces, do: :network_catalog, else: :edit_branch
+             key in [
+               :network_spaces,
+               :network_explicit_services,
+               :location_spaces,
+               :explicit_services,
+               :compatible_spaces
+             ] do
+    permission =
+      if key in [:network_spaces, :network_explicit_services],
+        do: :network_catalog,
+        else: :edit_branch
 
     Access.run(a, o, permission, fn member ->
       {refs, n, pos} =
@@ -97,8 +107,12 @@ defmodule Ritmica.Spaces.Relations do
             )
           )
 
-        links = Directory.links(o, branches)
-        available = Directory.available_services(o, branches)
+        {links, available} =
+          if key in [:network_spaces, :location_spaces] do
+            {%{}, %{}}
+          else
+            {Directory.links(o, branches), Directory.available_services(o, branches)}
+          end
 
         with {:ok, groups} <- groups(key, rooms, links, available, branches, refs) do
           pages = Map.new(refs, fn ref -> {ref, page(Map.get(groups, ref, []), key, n, pos)} end)
@@ -112,12 +126,13 @@ defmodule Ritmica.Spaces.Relations do
 
   def read(_, _), do: {:error, :forbidden}
 
-  defp groups(:explicit_services, rooms, links, available, [branch], refs) do
+  defp groups(key, rooms, links, available, [branch], refs)
+       when key in [:explicit_services, :network_explicit_services] do
     visible = MapSet.new(Map.get(available, branch, []))
 
     groups =
       Map.new(rooms, fn room ->
-        ids = Map.get(links, room.id, []) |> Enum.uniq()
+        ids = if room.service_mode == :all, do: [], else: Enum.uniq(Map.get(links, room.id, []))
 
         rows =
           for id <- ids,
@@ -134,14 +149,21 @@ defmodule Ritmica.Spaces.Relations do
     visible = MapSet.new(Map.get(available, branch, []))
 
     if Enum.all?(refs, fn {:service, id} -> MapSet.member?(visible, id) end) do
+      explicit = Map.new(links, fn {room, ids} -> {room, MapSet.new(ids)} end)
+
       {:ok,
        Map.new(refs, fn {:service, id} = ref ->
          rows =
            Stream.flat_map(rooms, fn room ->
              cond do
-               room.service_mode == :all -> [room_item(room, :rule)]
-               id in Map.get(links, room.id, []) -> [room_item(room, :direct)]
-               true -> []
+               room.service_mode == :all ->
+                 [room_item(room, :rule)]
+
+               MapSet.member?(Map.get(explicit, room.id, MapSet.new()), id) ->
+                 [room_item(room, :direct)]
+
+               true ->
+                 []
              end
            end)
 

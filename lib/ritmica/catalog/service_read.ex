@@ -18,39 +18,101 @@ defmodule Ritmica.Catalog.ServiceRead do
   end
 
   def branch_service_definitions(actor, org, branch_id) do
-    Access.run(actor, org, :branch_settings, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
-        {:ok,
-         Repo.all(
-           from(s in Service,
-             join: a in "service_branches",
-             on: a.service_id == s.id and a.organization_id == s.organization_id,
-             where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
-             order_by: [s.name, s.id],
-             select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
-           )
-           |> with_details()
-         )}
-      end
+    with_assignments(actor, org, branch_id, :branch_settings, fn member, branch ->
+      query =
+        from([s, a] in services(member, branch),
+          select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
+        )
+
+      {:ok, Repo.all(with_details(query))}
     end)
   end
 
   def branch_performers(actor, org, branch_id, opts \\ []) do
-    Access.run(actor, org, :catalog, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
-        {:ok,
-         Repo.all(
-           from(p in ScheduleStaff.performers(member),
-             where: is_nil(p.dismissed_at) or ^(opts[:include_dismissed] == true),
-             join: a in "performer_branches",
-             on: a.performer_id == p.id and a.organization_id == p.organization_id,
-             where: a.branch_id == ^branch.id and a.active == true,
-             select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)},
-             order_by: p.name
-           )
-         )}
-      end
+    with_assignments(actor, org, branch_id, :catalog, fn member, branch ->
+      query =
+        from(p in staff(member, branch, opts[:include_dismissed] == true),
+          select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)}
+        )
+
+      {:ok, Repo.all(query)}
     end)
+  end
+
+  defp with_assignments(actor, org, id, policy, fun) do
+    Access.run(actor, org, policy, fn member ->
+      with {:ok, branch} <- Access.branch(member, id), do: fun.(member, branch)
+    end)
+  end
+
+  defp services(member, branch) do
+    from(s in Service,
+      join: a in "service_branches",
+      on: a.service_id == s.id and a.organization_id == s.organization_id,
+      where:
+        s.organization_id == ^member.organization_id and a.branch_id == ^branch.id and
+          a.active == true,
+      order_by: [s.name, s.id]
+    )
+  end
+
+  defp staff(member, branch, include_dismissed) do
+    from(p in ScheduleStaff.performers(member),
+      where: is_nil(p.dismissed_at) or ^include_dismissed,
+      join: a in "performer_branches",
+      on: a.performer_id == p.id and a.organization_id == p.organization_id,
+      where: a.branch_id == ^branch.id and a.active == true,
+      order_by: p.name
+    )
+  end
+
+  def relation_rows(actor, org, id, :location_services, _, n, pos) do
+    with_assignments(actor, org, id, :branch_settings, fn member, branch ->
+      query =
+        from([s, a] in services(member, branch),
+          select: %{id: s.id, name: s.name, branch_visible: a.visible}
+        )
+
+      named_page(query, n, pos)
+    end)
+  end
+
+  def relation_rows(actor, org, id, :location_performers, %{include_dismissed: flag}, n, pos)
+      when is_boolean(flag) do
+    with_assignments(actor, org, id, :catalog, fn member, branch ->
+      query =
+        from(p in staff(member, branch, flag), order_by: p.id, select: %{id: p.id, name: p.name})
+
+      named_page(query, n, pos)
+    end)
+  end
+
+  def relation_rows(actor, org, id, :location_offerings, _, n, pos) do
+    with_branch_offerings(actor, org, id, fn query, opts ->
+      after_id = if pos, do: hd(pos.values), else: 0
+
+      page =
+        from(o in query,
+          where: o.id > ^after_id,
+          limit: ^(n + 1),
+          select: map(o, [:id, :performer_id, :service_id, :price_minor, :currency])
+        )
+
+      {:ok, Repo.all(page, opts)}
+    end)
+  end
+
+  defp named_page(query, n, pos) do
+    query =
+      case pos do
+        nil ->
+          query
+
+        %{values: [name, id]} ->
+          where(query, [s], s.name > ^name or (s.name == ^name and s.id > ^id))
+      end
+
+    {:ok, Repo.all(limit(query, ^(n + 1)))}
   end
 
   def list_offerings(actor, organization_id, branch_id) do

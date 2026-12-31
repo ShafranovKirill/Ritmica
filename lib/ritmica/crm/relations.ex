@@ -93,7 +93,7 @@ defmodule Ritmica.CRM.Relations do
         operation: {:page, {:company, org}, n, pos}
       })
       when is_integer(actor) do
-    with {:ok, dir} <- Segments.segment_directory(actor, org) do
+    with {:ok, dir} <- Segments.segment_directory(actor, org, :consistent) do
       rows =
         dir.segments
         |> Enum.sort_by(&[&1.name, &1.id])

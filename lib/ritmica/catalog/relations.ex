@@ -156,10 +156,8 @@ defmodule Ritmica.Catalog.Relations do
         filters: filters
       })
       when is_integer(actor) do
-    with {:ok, rows} <- rows(key, actor, org, source, filters, scope) do
-      rows = Enum.sort_by(rows, &elem(&1, 0))
-      visible = Enum.drop_while(rows, fn {values, _} -> pos != nil and values <= pos.values end)
-      {head, tail} = Enum.split(Enum.take(visible, n + 1), n)
+    with {:ok, rows} <- page_rows(key, actor, org, source, filters, scope, n, pos) do
+      {head, tail} = Enum.split(rows, n)
       next = if tail != [], do: elem(List.last(head), 0)
       {:ok, %{origin: %{kind: :direct}, items: Enum.map(head, &elem(&1, 1)), next: next}}
     end
@@ -167,26 +165,33 @@ defmodule Ritmica.Catalog.Relations do
 
   def read(_, _), do: {:error, :forbidden}
 
-  defp rows(:location_services, a, o, {:location, b}, _, _) do
-    with {:ok, services} <- ServiceRead.branch_service_definitions(a, o, b) do
-      {:ok, for(s <- services, do: item(:service, s, [:name, :branch_visible]))}
+  defp page_rows(key, a, o, {:location, b}, filters, _, n, pos)
+       when key in [:location_services, :location_performers, :location_offerings] do
+    with {:ok, rows} <- ServiceRead.relation_rows(a, o, b, key, filters, n, pos) do
+      {type, keys} =
+        case key do
+          :location_services ->
+            {:service, [:name, :branch_visible]}
+
+          :location_performers ->
+            {:performer, [:name]}
+
+          :location_offerings ->
+            {:offering, [:performer_id, :service_id, :price_minor, :currency]}
+        end
+
+      {:ok, Enum.map(rows, &item(type, &1, keys))}
     end
   end
 
-  defp rows(:location_performers, a, o, {:location, b}, %{include_dismissed: flag}, _)
-       when is_boolean(flag) do
-    with {:ok, people} <- ServiceRead.branch_performers(a, o, b, include_dismissed: flag) do
-      {:ok, for(p <- people, do: item(:performer, p, [:name]))}
-    end
-  end
+  defp page_rows(key, a, o, source, filters, scope, n, pos) do
+    with {:ok, rows} <- rows(key, a, o, source, filters, scope) do
+      visible =
+        rows
+        |> Enum.sort_by(&elem(&1, 0))
+        |> Enum.drop_while(fn {values, _} -> pos != nil and values <= pos.values end)
 
-  defp rows(:location_offerings, a, o, {:location, b}, _, _) do
-    with {:ok, offers} <- ServiceRead.list_offerings(a, o, b) do
-      {:ok,
-       for(
-         x <- offers,
-         do: item(:offering, x, [:performer_id, :service_id, :price_minor, :currency])
-       )}
+      {:ok, Enum.take(visible, n + 1)}
     end
   end
 

@@ -120,4 +120,28 @@ defmodule Ritmica.CRM.RelationsTest do
     assert {:ok, %{rows: []}} = CRM.segment_members(a, o, id, 20, 0)
     assert {:error, :forbidden} = CRM.Relations.read(%{}, %{})
   end
+
+  test "a live cursor cannot cross a calculation and a reverted refresh preserves the snapshot",
+       %{a: a, o: o, live: live, ctx: ctx} do
+    query = q(:segment_customers)
+    ref = {:segment, live}
+    {:ok, first} = Directory.page(ctx, query, ref, limit: 1)
+    assert first.origin == %{kind: :rule}
+    {:ok, calculated} = CRM.update_segment(a, o, live, :refresh)
+    assert {:error, :invalid_cursor} = Directory.page(ctx, query, ref, after: first.next)
+    {:ok, old} = Directory.page(ctx, query, ref)
+    assert old.origin.revision == calculated.snapshot_revision
+
+    assert {:error, :revert} =
+             Repo.transact(fn ->
+               {:ok, changed} = CRM.update_segment(a, o, live, :refresh)
+               refute changed.snapshot_revision == calculated.snapshot_revision
+               {:error, :revert}
+             end)
+
+    assert {:ok, ^old} = Directory.page(ctx, query, ref)
+    {:ok, rule} = CRM.save_segment(a, o, "Live", %{"stage" => "new"})
+    assert is_nil(rule.snapshot_revision)
+    assert {:ok, %{origin: %{kind: :rule}}} = Directory.count(ctx, query, ref)
+  end
 end
