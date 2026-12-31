@@ -14,3 +14,20 @@
 ## Границы и возврат
 
 [Перечень 19 владельцев](stage-01.md) сохраняется. Переключено 0 предметных операций. Данные, права, расписание, чтения Master и Pro, команды, эффекты и старые курсоры CRM не изменялись. Для возврата собрать приложение и lock из 1f889981. Миграций нет. До реализации независимой ревизии и заполнения старых снимков нужно согласовать изменение хранения CRM. Следующий шаг — [поставщики A, S, P, C](../../../docs/specs/relations-spec.md#stage-3).
+
+## Результаты Actions
+
+[Первый запуск bf86edcc](https://github.com/ShafranovKirill/Ritmica/actions/runs/53015814256/job/164156610625) выявил ошибку фикстуры. Удаление последнего вопроса оставляло недопустимый пустой JSON-реестр. Теперь сравниваются два корректных манифеста, в которых исчез один из двух ключей. Добавленный вопрос вызывается через скомпилированный публичным макросом реестр.
+
+[Проверенный код fbba5e44](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948). Следующие проверки завершились с кодом 0.
+
+| Проверка | Результат |
+| --- | --- |
+| [dev и demo](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157904453), [prod](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157904650), [release](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157904269) | Оба прохода установки, сверка ревизии, компиляция, отсутствие тестовых модулей, сборка двух образов и проверка release |
+| [test](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157904479) | Установка и компиляция, 7 тестов без ошибок, оба реестра, Markdown и JSON побайтно совпали, проверка с базой прошла |
+| [Формат и компиляция](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157903968), [документация, границы и xref](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164157904438) | 861 модуль, 11 920 связей, 0 исключений, 0 циклов |
+| [Catalog](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164158062031) | 122 теста без ошибок. RELATIONS_SMOKE=1, 19 сценариев при 1, 10 и 100, данные и бюджеты SQL прошли. Сравнение времени для этого этапа не проводилось. [Исходные серии](stage-01-old/README.md) |
+
+Общий CI не прошёл. В [Growth](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164158062023) повторились таймауты соединения 15 с в GrowthWorkplaceTest на строках 313 и 76, оба воспроизводились [до установки пакета](https://github.com/ShafranovKirill/Ritmica/actions/runs/53012819780/job/164146770934).
+
+В [Foundation](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164158062049) единственная ошибка из 108 тестов — branch_map_previews в BusinessAuditTest. В [Browser](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948/job/164158061993) единственная ошибка из 17 — шапка Pro на ширине 360 px, workplace_test.exs:481. Обе зафиксированы [на этапе 1](stage-01.md). Эти проверки не отключались. Остальные группы успешны.

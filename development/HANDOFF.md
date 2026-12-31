@@ -1,3 +1,7 @@
+## Relix · этап 2 · 31.12.2026
+
+[Отчёт](reports/relations/stage-02.md) · [PR 15](https://github.com/ShafranovKirill/Ritmica/pull/15) · [Actions fbba5e44](https://github.com/ShafranovKirill/Ritmica/actions/runs/53016143948). На codex/relix-adoption закреплён Relix v0.1.0, добавлены RelationCursor и два тестовых реестра. Прошли чистые сборки трёх сред, demo и release, 7 контрактных тестов, сверка генерации без БД, формат, границы, 0 циклов и 57 сочетаний SQL. Общий CI красный, исходные сбои отдельно в отчёте. Предметные входы остались прежними. Следующий [этап 3](../docs/specs/relations-spec.md#stage-3) — поставщики A/S/P/C. До изменения хранения CRM согласовать поле ревизии и заполнение старых снимков. Тесты и профили только в Actions.
+
 ## Relix · этап 1 · 31.12.2026
 
 В [PR 15](https://github.com/ShafranovKirill/Ritmica/pull/15) на codex/relix-adoption собраны [направления 19 владельцев](reports/relations/stage-01.md) и [stage-01-old](reports/relations/stage-01-old/README.md) на d460d890. На 663396a2 прошли [три серии и контроль SQL](https://github.com/ShafranovKirill/Ritmica/actions/runs/53013472696), catalog 122, growth 83. Отдельные падения общего CI описаны в отчёте. Предметный код не менялся. Следующий шаг после проверки формата и границ — [установка и проверка контрактов](../docs/specs/relations-spec.md#stage-2). Для CRM до реализации согласовать отдельную ревизию состава. Тесты и профили только в GitHub Actions.
