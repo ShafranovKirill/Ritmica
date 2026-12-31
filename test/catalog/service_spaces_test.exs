@@ -11,18 +11,19 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
 
   @endpoint RitmicaWeb.Endpoint
 
-  test "rollback retains assignments and restores both accepted groups" do
-    assert Ritmica.RelationRead.enabled?(:s)
+  test "each catalog group can roll back independently" do
+    for disabled <- [:p, :a, :s] do
+      enabled = [:a, :s, :p] -- [disabled]
 
-    Ritmica.RelationRead.during([:a], nil, fn ->
-      assert Ritmica.RelationRead.enabled?(:a)
-      refute Ritmica.RelationRead.enabled?(:s)
-    end)
+      Ritmica.RelationRead.during(enabled, nil, fn ->
+        refute Ritmica.RelationRead.enabled?(disabled)
+        assert Enum.all?(enabled, &Ritmica.RelationRead.enabled?/1)
+        refute Ritmica.RelationRead.enabled?(:c)
+      end)
 
-    assert Ritmica.RelationRead.enabled?(:a)
-    assert Ritmica.RelationRead.enabled?(:s)
-    refute Ritmica.RelationRead.enabled?(:p)
-    refute Ritmica.RelationRead.enabled?(:c)
+      assert Enum.all?([:a, :s, :p], &Ritmica.RelationRead.enabled?/1)
+      refute Ritmica.RelationRead.enabled?(:c)
+    end
   end
 
   for mode <- [[:a], [:s], [:a, :s]] do
