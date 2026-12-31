@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/relations.yml'
       - 'development/reports/relations/profile.exs'
+      - 'development/reports/relations/batch.sql'
 permissions:
   contents: read
 env:
@@ -30,6 +31,19 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare visible top 20 plus continuation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          mkdir -p batch
+          for n in 1 10 100; do
+            psql -X -h localhost -U postgres -v ON_ERROR_STOP=1 -v n="$n" \
+              -f development/reports/relations/batch.sql > "batch/$n.txt"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: batch
+          path: batch/
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           version-file: .tool-versions
