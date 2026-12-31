@@ -36,6 +36,7 @@ defmodule Ritmica.CRM.Segment do
     field(:criteria, :map)
     field(:enabled, :boolean, default: true)
     field(:calculated_at, :utc_datetime_usec)
+    field(:snapshot_revision, Ecto.UUID, read_after_writes: true)
   end
 
   def changeset(record, attrs) do

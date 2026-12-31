@@ -40,24 +40,26 @@ defmodule Ritmica.CRM.RelationsTest do
     assert {:error, :forbidden} = Directory.page(ctx, q(:company_segments), {:company, o + 1})
   end
 
-  test "live membership matches legacy orders, filtered totals and full continuation", %{
-    a: a,
-    o: o,
-    live: id,
-    ctx: ctx
-  } do
-    ref = {:segment, id}
-
-    for {key, order} <- [
+  test "live and calculated memberships match legacy orders, filtered totals and full continuation",
+       %{
+         a: a,
+         o: o,
+         live: live,
+         saved: saved,
+         ctx: ctx
+       } do
+    for {id, kind} <- [{live, :rule}, {saved, :snapshot}],
+        {key, order} <- [
           segment_customers: :id,
           segment_customers_by_name: :name,
           segment_customers_newest: :newest
         ],
         {term, n} <- [{"", 3}, {"Client", 2}, {"Иван", 1}, {"нет", 0}] do
+      ref = {:segment, id}
       query = Map.put(q(key), :filters, %{name: term})
       {:ok, old} = CRM.segment_members(a, o, id, 20, 0, order, term)
       assert old.total == 3 and old.matched == n
-      assert {:ok, %{value: ^n, origin: %{kind: :rule}}} = Directory.count(ctx, query, ref)
+      assert {:ok, %{value: ^n, origin: %{kind: ^kind}}} = Directory.count(ctx, query, ref)
       {:ok, page} = Directory.page(ctx, query, ref, limit: 1)
 
       rest =
@@ -75,6 +77,7 @@ defmodule Ritmica.CRM.RelationsTest do
                Enum.map(old.rows, &%{target: {:customer, &1.id}, fields: %{name: &1.name}})
     end
 
+    ref = {:segment, live}
     assert {:error, :unsupported_operation} = Directory.batch(ctx, q(:segment_customers), [ref])
 
     assert {:error, _} =
@@ -85,14 +88,32 @@ defmodule Ritmica.CRM.RelationsTest do
              )
   end
 
-  test "calculated membership without an independent revision fails closed", %{
+  test "replacement invalidates continuation even when the timestamp is unchanged", %{
     a: a,
     o: o,
     saved: id,
     ctx: ctx
   } do
     {:ok, before} = CRM.segment_members(a, o, id, 20, 0)
-    assert {:error, :unavailable} = Directory.page(ctx, q(:segment_customers), {:segment, id})
+    query = q(:segment_customers)
+    ref = {:segment, id}
+    {:ok, first} = Directory.page(ctx, query, ref, limit: 1)
+    assert %{kind: :snapshot, revision: revision, calculated_at: time} = first.origin
+    assert {:ok, ^revision} = Ecto.UUID.cast(revision)
+    assert {:ok, %{origin: origin}} = Directory.count(ctx, query, ref)
+    assert origin == first.origin
+    {:ok, refreshed} = CRM.update_segment(a, o, id, :refresh)
+    refute refreshed.snapshot_revision == revision
+
+    Repo.query!("UPDATE org_#{o}.customer_segments SET calculated_at=$1 WHERE id=$2", [
+      DateTime.to_naive(time),
+      id
+    ])
+
+    {:ok, second} = Directory.page(ctx, query, ref)
+    assert second.origin.calculated_at == time
+    refute second.origin.revision in [revision, refreshed.snapshot_revision]
+    assert {:error, :invalid_cursor} = Directory.page(ctx, query, ref, after: first.next)
     assert {:ok, ^before} = CRM.segment_members(a, o, id, 20, 0)
     {:ok, _} = CRM.update_segment(a, o, id, :disable)
     assert {:error, :not_found} = Directory.count(ctx, q(:segment_customers), {:segment, id})

@@ -33,10 +33,10 @@ defmodule Ritmica.CRM.Relations do
           lifecycle: :enabled,
           cardinality: :many_to_many,
           identity: :target,
-          sources: [:rule],
+          sources: [:rule, :snapshot],
           projection: :customer,
           ordering: order,
-          traversal: :live,
+          traversal: :versioned,
           filters: [:name],
           definition: "lib/ritmica/crm/relations.ex",
           operations: %{page: profile, count: profile}
@@ -157,6 +157,12 @@ defmodule Ritmica.CRM.Relations do
   def read(_, _), do: {:error, :forbidden}
 
   defp origin(%{calculated_at: nil}), do: {:ok, %{kind: :rule}}
+
+  defp origin(%{calculated_at: %DateTime{} = time, snapshot_revision: revision})
+       when is_binary(revision) do
+    {:ok, %{kind: :snapshot, calculated_at: time, revision: revision}}
+  end
+
   defp origin(_), do: {:error, :unavailable}
 
   defp filter_name(query, ""), do: {:ok, query}

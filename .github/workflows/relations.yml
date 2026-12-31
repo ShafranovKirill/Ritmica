@@ -6,6 +6,7 @@ on:
       - '.github/workflows/relations.yml'
       - 'development/reports/relations/profile.exs'
       - 'development/reports/relations/batch.sql'
+      - 'priv/repo/migrations/20261231000200_segment_revisions.exs'
 permissions:
   contents: read
 env:
@@ -51,6 +52,12 @@ jobs:
       - uses: ./.github/actions/test-deps
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Regenerate schema on disposable database
+        run: scripts/db_schema.sh && scripts/db_schema.sh --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: segment-schema
+          path: docs/engineering/database/schema.json
       - name: Capture independent series and query plans
         run: |
           mkdir stage-01-old

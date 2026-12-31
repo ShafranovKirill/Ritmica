@@ -115,7 +115,11 @@ defmodule Ritmica.CRM.Segments do
         )
 
       Repo.insert_all("segment_members", rows)
-      Repo.update(change(segment, enabled: true, calculated_at: DateTime.utc_now()))
+
+      segment
+      |> change(enabled: true)
+      |> force_change(:calculated_at, DateTime.utc_now())
+      |> Repo.update()
     end
   end
 
