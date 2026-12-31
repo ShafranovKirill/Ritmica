@@ -921,7 +921,10 @@ defmodule Ritmica.Catalog do
   end
 
   defp location_cards({:ok, cards} = result, group, b, key, type, fields, filters) do
-    if RelationRead.enabled?(group) do
+    enabled =
+      if group == :a, do: RelationRead.assignments?(type), else: RelationRead.enabled?(group)
+
+    if enabled do
       q = %{key: {:catalog, key}, scope: :location, filters: filters}
       items = for card <- cards, do: %{target: {type, card.id}, fields: Map.take(card, fields)}
       with :ok <- RelationRead.pages(RelationDirectory, q, {:location, b}, items), do: result
@@ -1368,7 +1371,7 @@ defmodule Ritmica.Catalog do
     as: :preview
 
   def assignments(actor, org, kind) do
-    if RelationRead.enabled?(:a) do
+    if RelationRead.assignments?(kind) do
       with {:ok, rows} <- Assignments.pairs(actor, org, kind) do
         {key, type} =
           case kind do

@@ -61,7 +61,12 @@ defmodule RelationsProfile do
   defp group(_), do: :p
 
   defp assert_route!(key, groups, events) do
-    required = for name <- expected(key), group(name) in groups, do: name
+    required =
+      for name <- expected(key),
+          group(name) in groups or
+            (:services in groups and name in [:service_assignments, :location_services]),
+          do: name
+
     seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
 
     unless MapSet.new(seen) == MapSet.new(required) and length(seen) == length(events),
@@ -77,7 +82,7 @@ defmodule RelationsProfile do
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
 
-      for groups <- variants ++ [[]] do
+      for groups <- [[:services]] ++ variants ++ [[]] do
         Process.delete(:operations)
         result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
         unless result === original, do: raise("different #{key} for #{inspect(groups)}")
@@ -117,7 +122,8 @@ defmodule RelationsProfile do
               Process.delete(:operations)
               {us, {:ok, value}} = :timer.tc(fun)
               observed = Process.delete(:operations) || []
-              assert_route!(key, Enum.filter(@groups, &Ritmica.RelationRead.enabled?/1), observed)
+              active = Enum.filter([:services | @groups], &Ritmica.RelationRead.enabled?/1)
+              assert_route!(key, active, observed)
 
               if i > @warm do
                 for event <- observed do
@@ -343,8 +349,16 @@ end
 
 groups =
   case System.get_env("RELATIONS_VARIANT", "old") do
-    "new" -> [:a, :s, :p, :c]
-    "old" -> []
+    "new" ->
+      case System.get_env("RELATIONS_TARGET") do
+        "services" -> [:services]
+        "assignments" -> [:a]
+        nil -> [:a, :s, :p, :c]
+      end
+
+
+    "old" ->
+      []
   end
 
 Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)

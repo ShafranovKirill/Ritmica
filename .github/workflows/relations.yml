@@ -60,6 +60,8 @@ jobs:
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
       - name: Alternate six independent pairs
         run: |
+          for target in services assignments; do
+          export RELATIONS_TARGET="$target"
           mkdir -p pairs/{first,reverse,old,new}
           git rev-parse HEAD > pairs/sha
           dir=development/reports/relations
@@ -79,8 +81,13 @@ jobs:
           done
           python3 -B "$dir/pairs.py" pairs > pairs/README.md
           tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
+          mv pairs "$target"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: pairs
-          path: pairs/
+          path: |
+            services/
+            assignments/
+            pairs/
