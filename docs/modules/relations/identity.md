@@ -4,9 +4,11 @@
 flowchart LR
   node_account["account"] -->|"identity.account_customer"| node_customer["customer"]
   node_account["account"] -->|"identity.active_member"| node_company["company"]
+  node_company["company"] -->|"identity.affected_accounts"| node_account["account"]
   node_company["company"] -->|"identity.company_memberships"| node_membership["membership"]
   node_invitation["invitation"] -->|"identity.invite_grants"| node_location["location"]
   node_membership["membership"] -->|"identity.member_grants"| node_location["location"]
+  node_account["account"] -->|"identity.owned_companies"| node_company["company"]
   node_company["company"] -->|"identity.requested_locations"| node_location["location"]
   node_company["company"] -->|"identity.team_invitations"| node_invitation["invitation"]
   node_company["company"] -->|"identity.team_members"| node_membership["membership"]
@@ -27,6 +29,14 @@ Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
 
 - `exists` for `active_member` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
+
+## `identity.affected_accounts` (v1)
+
+`company` → `account` · `many_to_many` · [Definition](../../../lib/ritmica/identity/relations.ex)
+
+Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
+
+- `grouped` for `affected_accounts` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `identity.company_memberships` (v1)
 
@@ -51,6 +61,14 @@ Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
 
 - `grouped` for `member_grants` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
+
+## `identity.owned_companies` (v1)
+
+`account` → `company` · `many_to_many` · [Definition](../../../lib/ritmica/identity/relations.ex)
+
+Scope `company` · Policy `identity` · Lifecycle `current` · Sources `direct`
+
+- `grouped` for `owned_companies` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `identity.requested_locations` (v1)
 

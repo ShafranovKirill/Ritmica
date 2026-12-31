@@ -84,23 +84,50 @@ defmodule Ritmica.PeopleRelationsTest do
     end)
   end
 
-  test "each invitation lifecycle starts at the same savepoint and preserves SQL, locks and audit" do
-    s = provisioned_studio("people-effects")
-    user = account()
-    owner = s.owner.id
-    org = s.org.id
-    b = s.branch.id
+  test "owner projections are one use and cannot be requested by supplying an actor" do
+    for provider <- [
+          Ritmica.Access.Relations,
+          Identity.Relations,
+          Ritmica.Setup.Relations,
+          Organizations.Relations,
+          Customers.Relations
+        ] do
+      assert {:error, :forbidden} = provider.read(%{actor: 1}, %{})
+
+      assert {:error, :forbidden} =
+               provider.read(%{projection: make_ref()}, %{key: :unknown, operation: :unknown})
+    end
+  end
+end
+
+defmodule Ritmica.PeopleEffectsTest do
+  use ExUnit.Case, async: false
+  import Ritmica.SchedulingFixtures
+  import Ritmica.TestFixtures
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Ritmica.{Identity, Organizations, RelationRead, Repo}
+  @previous [:a, :s, :p, :c]
+  @combined @previous ++ [:d]
+
+  test "each invitation lifecycle uses an independent sandbox and preserves SQL, locks and audit" do
     handler = make_ref()
     :ok = :telemetry.attach(handler, [:ritmica, :repo, :query], &__MODULE__.observe/4, self())
     on_exit(fn -> :telemetry.detach(handler) end)
-    {:ok, initial} = Ritmica.Audit.list_for_organization(owner, org)
 
     profiles =
       for groups <- [@previous, [:d], @combined, @previous] do
-        Repo.query!("SAVEPOINT people")
-        Process.put(:statements, [])
+        :ok = Sandbox.checkout(Repo)
 
         try do
+          s = provisioned_studio("people-effects")
+          user = account()
+          owner = s.owner.id
+          org = s.org.id
+          b = s.branch.id
+
+          {:ok, initial} = Ritmica.Audit.list_for_organization(owner, org)
+          Process.put(:statements, [])
+
           RelationRead.during(groups, nil, fn ->
             assert {:ok, invite} = Identity.invite(owner, org, user.id, :admin, [b, b])
             assert {:ok, _} = Identity.accept_invitation(user.id, invite.token)
@@ -116,16 +143,15 @@ defmodule Ritmica.PeopleRelationsTest do
             assert Enum.any?(sql, &String.contains?(&1, "FOR NO KEY UPDATE"))
             {:ok, events} = Ritmica.Audit.list_for_organization(owner, org)
             assert length(events) == length(initial) + 3
-            {sql, Enum.map(events, & &1.action)}
+            statements = Enum.map(sql, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
+            {statements, Enum.map(events, & &1.action)}
           end)
         after
-          Repo.query!("ROLLBACK TO SAVEPOINT people")
-          Repo.query!("RELEASE SAVEPOINT people")
+          :ok = Sandbox.checkin(Repo)
         end
       end
 
     assert length(Enum.uniq(profiles)) == 1
-    assert {:ok, ^initial} = Ritmica.Audit.list_for_organization(owner, org)
   end
 
   def observe(_, _, %{query: query}, pid) when pid == self() do
@@ -133,19 +159,4 @@ defmodule Ritmica.PeopleRelationsTest do
   end
 
   def observe(_, _, _, _), do: :ok
-
-  test "owner projections are one use and cannot be requested by supplying an actor" do
-    for provider <- [
-          Ritmica.Access.Relations,
-          Identity.Relations,
-          Ritmica.Setup.Relations,
-          Organizations.Relations,
-          Customers.Relations
-        ] do
-      assert {:error, :forbidden} = provider.read(%{actor: 1}, %{})
-
-      assert {:error, :forbidden} =
-               provider.read(%{projection: make_ref()}, %{key: :unknown, operation: :unknown})
-    end
-  end
 end

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/relations.yml'
       - 'development/reports/relations/profile.exs'
       - 'lib/ritmica/*/relations.ex'
+      - 'test/foundation/people_relations_test.exs'
       - 'development/reports/relations/batch.sql'
       - 'priv/repo/migrations/20261231000200_segment_revisions.exs'
 permissions:

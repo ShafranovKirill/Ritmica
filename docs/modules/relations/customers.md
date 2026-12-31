@@ -2,14 +2,24 @@
 
 ```mermaid
 flowchart LR
+  node_category["category"] -->|"customers.category_customers"| node_customer["customer"]
   node_location["location"] -->|"customers.contact_candidates"| node_customer["customer"]
   node_customer["customer"] -->|"customers.customer_category"| node_category["category"]
   node_customer["customer"] -->|"customers.customer_consents"| node_consent["consent"]
   node_location["location"] -->|"customers.local_card"| node_customer["customer"]
+  node_account["account"] -->|"customers.own_card"| node_customer["customer"]
   node_customer["customer"] -->|"customers.person_match"| node_customer["customer"]
   node_account["account"] -->|"customers.phone_matches"| node_customer["customer"]
   node_account["account"] -->|"customers.visible_customers"| node_customer["customer"]
 ```
+
+## `customers.category_customers` (v1)
+
+`category` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/customers/relations.ex)
+
+Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
+
+- `page` for `category_customers` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `customers.contact_candidates` (v1)
 
@@ -42,6 +52,14 @@ Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
 
 - `page` for `local_card` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
+
+## `customers.own_card` (v1)
+
+`account` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/customers/relations.ex)
+
+Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
+
+- `page` for `own_card` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `customers.person_match` (v1)
 
