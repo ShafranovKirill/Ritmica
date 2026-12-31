@@ -55,6 +55,7 @@ defmodule RelationsProfile do
         end
 
       if smoke do
+        check_sql!(samples)
         IO.puts("OK")
       else
         [path] = System.argv()
@@ -102,6 +103,23 @@ defmodule RelationsProfile do
 
   def observe(_, _, _, _), do: :ok
   defp us(times, key), do: System.convert_time_unit(Map.get(times, key, 0), :native, :microsecond)
+
+  defp check_sql!(samples) do
+    keys = ~w(A1 A2 A3 A4 S1 S2 S3 P1 P2 P3 W1 W2 W3 W4 W5 C1 C2 C3 C4)
+    budgets = [8, 9, 8, 9, 11, 11, 11, 9, 8, 9, 36, 46, 66, 48, 57, 12, 12, 12, 12]
+
+    for {key, budget} <- Enum.zip(keys, budgets) do
+      counts =
+        for size <- [1, 10, 100] do
+          [[_, count | _]] = Map.fetch!(samples[size], key)
+          count
+        end
+
+      unless counts == Enum.sort(counts, :desc) and hd(counts) <= budget do
+        raise "#{key} SQL growth: #{inspect(counts)}, budget #{budget}"
+      end
+    end
+  end
 
   defp save_plans(key, n, statements) do
     plans =

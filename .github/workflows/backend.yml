@@ -141,6 +141,9 @@ jobs:
         run: |
           google-chrome --version
           npm ci --prefix test/browser --ignore-scripts --no-audit --no-fund
+      - name: Check relation SQL budgets including authorization
+        if: matrix.group == 'catalog'
+        run: RELATIONS_SMOKE=1 mix run development/reports/relations/profile.exs
       - name: Run assigned tests
         env:
           TEST_GROUP: ${{ matrix.group }}
