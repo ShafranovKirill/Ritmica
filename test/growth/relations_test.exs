@@ -14,7 +14,7 @@ defmodule Ritmica.CRM.RelationsTest do
     {:ok, live} = CRM.save_segment(a, o, "Live", %{"stage" => "new"})
     {:ok, saved} = CRM.create_segment(a, o, "Saved", "", %{"stage" => "new"}, true)
     ctx = %{cursor_scope: %{actor: a, company: o, channel: :panel, permissions: :owner}}
-    %{a: a, o: o, live: live.id, saved: saved.id, ctx: ctx}
+    %{studio: s, a: a, o: o, live: live.id, saved: saved.id, ctx: ctx}
   end
 
   defp q(key), do: %{key: {:crm, key}, scope: :company}
@@ -62,12 +62,17 @@ defmodule Ritmica.CRM.RelationsTest do
       assert {:ok, %{value: ^n, origin: %{kind: ^kind}}} = Directory.count(ctx, query, ref)
       {:ok, page} = Directory.page(ctx, query, ref, limit: 1)
 
+      assert page.origin.kind == kind
+      assert length(page.items) == min(n, 1)
+
       rest =
         if page.next do
           assert {:error, :invalid_cursor} =
                    Directory.page(ctx, put_in(query.filters.name, "other"), ref, after: page.next)
 
           {:ok, tail} = Directory.page(ctx, query, ref, after: page.next)
+          assert tail.origin == page.origin
+          assert {:ok, ^tail} = Directory.page(ctx, query, ref, after: page.next)
           tail.items
         else
           []
@@ -158,7 +163,9 @@ defmodule Ritmica.CRM.RelationsTest do
     live: live,
     saved: saved
   } do
-    for id <- [live, saved], sort <- [:id, :name, :newest], term <- [nil, "Client", "нет"] do
+    for id <- [live, saved],
+        sort <- [:id, :name, :newest],
+        term <- [nil, "Client", "нет", {"Client", "new"}, {"Client", "lost"}] do
       read = fn groups, cursor ->
         Ritmica.RelationRead.during(groups, fn event -> send(self(), {:relix, event}) end, fn ->
           CRM.segment_members(a, o, id, 1, cursor, sort, term)
@@ -167,6 +174,11 @@ defmodule Ritmica.CRM.RelationsTest do
 
       assert {:ok, first} = read.([], 0)
       assert {:ok, ^first} = read.([:c], 0)
+
+      if is_tuple(term) do
+        assert first.total == 3
+        assert first.matched == if(elem(term, 1) == "new", do: 2, else: 0)
+      end
 
       if first.next do
         assert {:ok, tail} = read.([:c], first.next)
@@ -189,5 +201,126 @@ defmodule Ritmica.CRM.RelationsTest do
       assert {:error, _} = failure = call.()
       assert ^failure = Ritmica.RelationRead.during([:c], nil, call)
     end
+  end
+
+  test "changing a category affects live membership immediately and snapshots only on refresh",
+       %{a: a, o: o, studio: s, ctx: ctx} do
+    {:ok, category} = CRM.save_category(a, o, "Morning")
+    {:ok, segment} = CRM.save_segment(a, o, "Dynamic", %{"category_id" => category.id})
+    ref = {:segment, segment.id}
+    query = q(:segment_customers)
+    id = s.customer.id
+
+    check = fn expected, origin ->
+      assert {:ok, %{items: items, origin: ^origin}} = Directory.page(ctx, query, ref)
+      assert Enum.map(items, & &1.target) == expected
+      assert {:ok, %{origin: ^origin, value: count}} = Directory.count(ctx, query, ref)
+      assert count == length(expected)
+
+      for groups <- [[:a, :s, :p], [:c], [:a, :s, :p, :c], [:a, :s, :p], [:a, :s, :p, :c]] do
+        Ritmica.RelationRead.during(groups, nil, fn ->
+          assert {:ok, rows} = CRM.segment_members(a, o, segment.id)
+          assert Enum.map(rows, &{:customer, &1.id}) == expected
+          assert {:ok, dir} = CRM.segment_directory(a, o)
+          assert dir.counts[segment.id] == if(origin.kind == :snapshot && count > 0, do: count)
+        end)
+      end
+    end
+
+    check.([], %{kind: :rule})
+    {:ok, _} = CRM.assign_category(a, o, id, nil, category.id)
+    check.([{:customer, id}], %{kind: :rule})
+    {:ok, first} = CRM.update_segment(a, o, segment.id, :refresh)
+    origin = snapshot(first)
+    {:ok, _} = CRM.assign_category(a, o, id, category.id, nil)
+    check.([{:customer, id}], origin)
+    {:ok, second} = CRM.update_segment(a, o, segment.id, :refresh)
+    refute first.snapshot_revision == second.snapshot_revision
+    check.([], snapshot(second))
+  end
+
+  defp snapshot(segment) do
+    %{kind: :snapshot, calculated_at: segment.calculated_at, revision: segment.snapshot_revision}
+  end
+
+  test "current branch and purchase permissions restrict stored members and counts",
+       %{studio: s, a: a, o: o, saved: saved, ctx: ctx} do
+    other = add_branch(s)
+    {:ok, _} = Customers.create(a, o, other.id, %{name: "Outside", phone: "+79980000003"})
+    {:ok, _} = CRM.update_segment(a, o, saved, :refresh)
+
+    {:ok, _} =
+      Organizations.set_blocks(s.operator.id, o, [:crm, :payments, :passes_and_gift_cards])
+
+    criteria = %{"turnover" => %{"currency" => "RUB", "min_minor" => 0, "max_minor" => 100}}
+    {:ok, restricted} = CRM.create_segment(a, o, "Restricted", "", criteria, true)
+    desk = account("Reader")
+    grant(s.owner, s.org, desk, :admin, [s.branch])
+
+    {:ok, :admin} =
+      Ritmica.Identity.update_role(
+        s.operator.id,
+        o,
+        :admin,
+        %{"crm" => true, "finance" => false},
+        :any
+      )
+
+    reader = %{ctx | cursor_scope: %{ctx.cursor_scope | actor: desk.id, permissions: :admin}}
+    query = q(:segment_customers)
+    assert {:ok, %{value: 4}} = Directory.count(ctx, query, {:segment, saved})
+    assert {:ok, %{value: 3}} = Directory.count(reader, query, {:segment, saved})
+    assert {:error, :forbidden} = Directory.page(reader, query, {:segment, restricted.id})
+
+    Ritmica.RelationRead.during([:c], nil, fn ->
+      assert {:ok, dir} = CRM.segment_directory(desk.id, o)
+      assert dir.counts == %{saved => 3}
+      refute Enum.any?(dir.segments, &(&1.id == restricted.id))
+      assert {:error, :forbidden} = CRM.segment_members(desk.id, o, restricted.id)
+
+      assert {:ok, %{total: 3, matched: 0}} =
+               CRM.segment_members(desk.id, o, saved, 5, 0, :id, "Outside")
+    end)
+  end
+
+  test "membership cannot be changed by pair commands", %{saved: saved, studio: s} do
+    for key <- [:segment_customers, :segment_customers_by_name, :segment_customers_newest],
+        action <- [{:attach, :preserve}, :detach] do
+      {:ok, question} = Relix.Relations.lookup(Directory, {:crm, key})
+
+      command = %{
+        key: question.key,
+        from: {:segment, saved},
+        to: {:customer, s.customer.id},
+        action: action
+      }
+
+      assert {:error, :unsupported_operation} = Relix.Relations.Direct.prepare(question, command)
+    end
+  end
+
+  test "full member lists validate more than one page without extra queries",
+       %{a: a, o: o, live: live, studio: s} do
+    Repo.query!(
+      """
+      INSERT INTO org_#{o}.customers (organization_id, branch_id, name, stage, inserted_at, updated_at)
+      SELECT $1, $2, 'Client', 'new', now(), now() FROM generate_series(1, 98)
+      """,
+      [o, s.branch.id]
+    )
+
+    read = fn groups ->
+      Ritmica.RelationRead.during(groups, fn e -> send(self(), e.action) end, fn ->
+        Ritmica.QueryProbe.capture(fn -> CRM.segment_members(a, o, live) end, self())
+      end)
+    end
+
+    {{:ok, rows}, _, before} = read.([])
+    assert length(rows) == 101
+    {{:ok, ^rows}, _, current} = read.([:c])
+    assert length(current) == length(before)
+    assert_received :page
+    assert_received :page
+    assert_received :count
   end
 end
