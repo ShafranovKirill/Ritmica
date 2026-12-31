@@ -931,8 +931,19 @@ defmodule Ritmica.StudioWorkplaceTest do
     assert has_element?(view, "#service-info", s.branch.name)
     assert has_element?(view, "#service-info", "Нет доступа к назначениям исполнителей.")
     refute has_element?(view, "#service-info", trainer.name)
+    refute has_element?(view, "#service-info .service-location-assignment li")
+    refute has_element?(view, "#service-info", "Нет исполнителей для онлайн-записи.")
     refute has_element?(view, "#service-info", "В онлайн-записи участвует один исполнитель.")
     refute has_element?(view, "#service-info .service-location-assignment > strong a")
+  end
+
+  test "a readable performer outside working locations has a label without a link" do
+    org = %{id: 1, role: :admin, working_branches: [%{id: 2}]}
+    attrs = %{kind: :performer, org: org, branch: 3, id: 4, label: "Trainer"}
+    html = render_component(&RitmicaWeb.TableLinks.entity/1, attrs)
+    assert html =~ "Trainer"
+    refute html =~ "href="
+    assert render_component(&RitmicaWeb.TableLinks.entity/1, %{attrs | branch: 2}) =~ "/staff/4"
   end
 
   test "turning off a service in online booking keeps its photo, terms and schedule" do

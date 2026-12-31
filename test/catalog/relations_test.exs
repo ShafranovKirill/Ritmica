@@ -223,9 +223,9 @@ defmodule Ritmica.Catalog.RelationsTest do
              })
   end
 
-  test "hidden placements and empty locations", %{s: s, a: a, o: o, b: b, id: id} do
+  test "hidden placements and empty locations", %{s: s, a: a, o: o, b: b, id: id, second: c} do
     other = add_branch(s, "Empty")
-    {:ok, _} = Catalog.replace_assignments(a, o, :service, id, [b, other.id], :any, nil)
+    {:ok, _} = Catalog.replace_assignments(a, o, :service, id, [b, c, other.id], :any, nil)
     {:ok, _} = Organizations.update_branch(a, o, other.id, %{booking_visible: false})
     {:ok, _} = Catalog.set_branch_visibility(a, o, b, :service, id, false)
     {:ok, _} = Catalog.set_branch_visibility(a, o, b, :category, s.service.category_id, false)
@@ -386,6 +386,20 @@ defmodule Ritmica.Catalog.RelationsTest do
       assert Enum.count(old) == 101
       assert {:ok, ^old} = Ritmica.RelationRead.during([:a], nil, read)
     end
+
+    read = fn -> Catalog.list_offerings(a, o, b) end
+    {:ok, offerings} = Ritmica.RelationRead.during([:a, :s], nil, read)
+    assert length(offerings) == 101
+    assert {:ok, ^offerings} = Ritmica.RelationRead.during([:a, :s, :p], nil, read)
+    query = q(:location_offerings)
+    {:ok, first} = CatalogRead.page(ctx, query, {:location, b}, limit: 100)
+    assert is_binary(first.next)
+
+    assert {:ok, %{items: [last], next: nil}} =
+             CatalogRead.page(ctx, query, {:location, b}, limit: 100, after: first.next)
+
+    assert Enum.map(first.items ++ [last], & &1.target) ==
+             Enum.map(offerings, &{:offering, &1.id})
 
     {:ok, legacy} = Catalog.branch_service_definitions(a, o, b)
     {:ok, first} = CatalogRead.page(ctx, q(:location_services), {:location, b}, limit: 30)

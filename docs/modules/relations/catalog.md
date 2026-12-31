@@ -6,6 +6,7 @@ flowchart LR
   node_category["category"] -->|"catalog.category_locations"| node_location["location"]
   node_category["category"] -->|"catalog.category_services"| node_service["service"]
   node_service["service"] -->|"catalog.local_placements"| node_location["location"]
+  node_service["service"] -->|"catalog.local_service_performers"| node_performer["performer"]
   node_location["location"] -->|"catalog.location_offerings"| node_offering["offering"]
   node_location["location"] -->|"catalog.location_performers"| node_performer["performer"]
   node_location["location"] -->|"catalog.location_services"| node_service["service"]
@@ -48,6 +49,14 @@ Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `di
 Scope `location` · Policy `catalog` · Lifecycle `active` · Sources `direct`
 
 - `page` for `local_placements` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+
+## `catalog.local_service_performers` (v1)
+
+`service` → `performer` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `location` · Policy `catalog` · Lifecycle `active` · Sources `direct`
+
+- `page` for `local_service_performers` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `catalog.location_offerings` (v1)
 

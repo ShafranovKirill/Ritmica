@@ -10,6 +10,7 @@ flowchart LR
   node_category["category"] -->|"catalog.category_locations"| node_location["location"]
   node_category["category"] -->|"catalog.category_services"| node_service["service"]
   node_service["service"] -->|"catalog.local_placements"| node_location["location"]
+  node_service["service"] -->|"catalog.local_service_performers"| node_performer["performer"]
   node_location["location"] -->|"catalog.location_offerings"| node_offering["offering"]
   node_location["location"] -->|"catalog.location_performers"| node_performer["performer"]
   node_location["location"] -->|"catalog.location_services"| node_service["service"]
