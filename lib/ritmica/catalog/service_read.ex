@@ -1,8 +1,96 @@
 defmodule Ritmica.Catalog.ServiceRead do
   @moduledoc false
   import Ecto.Query
-  alias Ritmica.{Access, Repo}
-  alias Ritmica.Catalog.{Offering, Service}
+  alias Ritmica.{Access, OrganizationStorage, Repo, Spaces}
+  alias Ritmica.Catalog.{Assignments, Offering, ScheduleStaff, Service}
+
+  def service_space_options(actor, org, scope) do
+    permission = if scope == :network, do: :network_catalog, else: :edit_branch
+
+    Access.run(actor, org, permission, fn member ->
+      query = Access.branches(member)
+      query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
+      branches = Repo.all(select(query, [b], {b.id, b.name}))
+      options = Spaces.service_options(org, Enum.map(branches, &elem(&1, 0)))
+
+      {:ok, %{branches: branches, options: options}}
+    end)
+  end
+
+  def branch_service_definitions(actor, org, branch_id) do
+    Access.run(actor, org, :branch_settings, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id) do
+        {:ok,
+         Repo.all(
+           from(s in Service,
+             join: a in "service_branches",
+             on: a.service_id == s.id and a.organization_id == s.organization_id,
+             where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
+             order_by: [s.name, s.id],
+             select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
+           )
+           |> with_details()
+         )}
+      end
+    end)
+  end
+
+  def branch_performers(actor, org, branch_id, opts \\ []) do
+    Access.run(actor, org, :catalog, fn member ->
+      with {:ok, branch} <- Access.branch(member, branch_id) do
+        {:ok,
+         Repo.all(
+           from(p in ScheduleStaff.performers(member),
+             where: is_nil(p.dismissed_at) or ^(opts[:include_dismissed] == true),
+             join: a in "performer_branches",
+             on: a.performer_id == p.id and a.organization_id == p.organization_id,
+             where: a.branch_id == ^branch.id and a.active == true,
+             select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)},
+             order_by: p.name
+           )
+         )}
+      end
+    end)
+  end
+
+  def list_offerings(actor, organization_id, branch_id) do
+    with_branch_offerings(actor, organization_id, branch_id, fn query, opts ->
+      {:ok, Repo.all(query, opts)}
+    end)
+  end
+
+  def with_branch_offerings(actor, organization_id, branch_id, callback) do
+    Ritmica.Access.for_account(actor, organization_id, :catalog, fn context, membership ->
+      opts = [prefix: OrganizationStorage.prefix(context)]
+
+      with {:ok, branch} <- Access.branch(membership, branch_id, opts) do
+        callback.(branch_offerings(membership, branch), opts)
+      end
+    end)
+  end
+
+  def branch_offerings(membership, branch) do
+    organization_id = membership.organization_id
+
+    query =
+      from(o in Offering,
+        as: :offering,
+        where: ^Assignments.available(:offering),
+        where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
+        order_by: o.id
+      )
+
+    restrict_offerings(query, membership)
+  end
+
+  def restrict_offerings(query, %Access{role: :performer} = member) do
+    from(offer in query,
+      join: p in subquery(ScheduleStaff.performers(member)),
+      on: p.id == offer.performer_id and p.organization_id == offer.organization_id
+    )
+  end
+
+  def restrict_offerings(query, _), do: query
 
   # Service and category visibility can pause a configured assignment.
   def placements(actor, org, service_id, scope) do

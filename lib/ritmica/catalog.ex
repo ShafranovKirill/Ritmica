@@ -3,7 +3,7 @@ defmodule Ritmica.Catalog do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, OrganizationStorage, Repo, Spaces}
+  alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
   alias Ritmica.Catalog.{ServiceRead, Shared}
   alias Ritmica.Organizations.Directory
@@ -257,18 +257,7 @@ defmodule Ritmica.Catalog do
 
   defp save_branch_service_spaces(_, item, _, _), do: {:ok, item}
 
-  def service_space_options(actor, org, scope) do
-    permission = if scope == :network, do: :network_catalog, else: :edit_branch
-
-    Access.run(actor, org, permission, fn member ->
-      query = Access.branches(member)
-      query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
-      branches = Repo.all(select(query, [b], {b.id, b.name}))
-      options = Spaces.service_options(org, Enum.map(branches, &elem(&1, 0)))
-
-      {:ok, %{branches: branches, options: options}}
-    end)
-  end
+  defdelegate service_space_options(actor, org, scope), to: ServiceRead
 
   defp branch_item(schema, org, branch, nil),
     do: {:ok, struct(schema, organization_id: org, owner_branch_id: branch)}
@@ -685,41 +674,8 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def branch_service_definitions(actor, org, branch_id) do
-    Access.run(actor, org, :branch_settings, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
-        {:ok,
-         Repo.all(
-           from(s in Service,
-             join: a in "service_branches",
-             on: a.service_id == s.id and a.organization_id == s.organization_id,
-             where: s.organization_id == ^org and a.branch_id == ^branch.id and a.active == true,
-             order_by: [s.name, s.id],
-             select_merge: %{photo_data: s.photo_data, branch_visible: a.visible}
-           )
-           |> ServiceRead.with_details()
-         )}
-      end
-    end)
-  end
-
-  def branch_performers(actor, org, branch_id, opts \\ []) do
-    Access.run(actor, org, :catalog, fn member ->
-      with {:ok, branch} <- Access.branch(member, branch_id) do
-        {:ok,
-         Repo.all(
-           from(p in visible_performers(member),
-             where: is_nil(p.dismissed_at) or ^(opts[:include_dismissed] == true),
-             join: a in "performer_branches",
-             on: a.performer_id == p.id and a.organization_id == p.organization_id,
-             where: a.branch_id == ^branch.id and a.active == true,
-             select_merge: %{schedule_color: fragment("to_jsonb(?) ->> 'schedule_color'", p)},
-             order_by: p.name
-           )
-         )}
-      end
-    end)
-  end
+  defdelegate branch_service_definitions(actor, org, branch_id), to: ServiceRead
+  defdelegate branch_performers(actor, org, branch_id, opts \\ []), to: ServiceRead
 
   def create_service(actor, organization_id, attrs) do
     save(actor, organization_id, :service, fn opts ->
@@ -926,7 +882,7 @@ defmodule Ritmica.Catalog do
   end
 
   def branch_services(actor, org, branch_id, service_opts \\ []) do
-    with_branch_offerings(actor, org, branch_id, fn query, opts ->
+    ServiceRead.with_branch_offerings(actor, org, branch_id, fn query, opts ->
       ids = from(o in query, select: o.service_id)
 
       services =
@@ -942,25 +898,11 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def list_offerings(actor, organization_id, branch_id) do
-    with_branch_offerings(actor, organization_id, branch_id, fn query, opts ->
-      {:ok, Repo.all(query, opts)}
-    end)
-  end
-
-  defp with_branch_offerings(actor, organization_id, branch_id, callback) do
-    Ritmica.Access.for_account(actor, organization_id, :catalog, fn context, membership ->
-      opts = [prefix: OrganizationStorage.prefix(context)]
-
-      with {:ok, branch} <- Access.branch(membership, branch_id, opts) do
-        callback.(branch_offerings(membership, branch), opts)
-      end
-    end)
-  end
+  defdelegate list_offerings(actor, organization_id, branch_id), to: ServiceRead
 
   @doc false
   def journal_catalog(%Access{} = member, branch) do
-    ids = from(o in branch_offerings(member, branch), select: o.service_id)
+    ids = from(o in ServiceRead.branch_offerings(member, branch), select: o.service_id)
 
     # A matching active performer and category also prove the three Pro setup checks.
     staff =
@@ -992,20 +934,6 @@ defmodule Ritmica.Catalog do
       )
 
     {Enum.map(rows, &elem(&1, 0)), Enum.any?(rows, &elem(&1, 1))}
-  end
-
-  defp branch_offerings(membership, branch) do
-    organization_id = membership.organization_id
-
-    query =
-      from(o in Offering,
-        as: :offering,
-        where: ^Assignments.available(:offering),
-        where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
-        order_by: o.id
-      )
-
-    restrict_offerings(query, membership)
   end
 
   def booking_card(org, [%{branch: branch} | _] = offers) do
@@ -1297,7 +1225,7 @@ defmodule Ritmica.Catalog do
             o.branch_id in subquery(branch_ids)
       )
 
-    if Repo.exists?(restrict_offerings(offerings, member)),
+    if Repo.exists?(ServiceRead.restrict_offerings(offerings, member)),
       do: find(Service, member.organization_id, service_id),
       else: {:error, :not_found}
   end
@@ -1318,15 +1246,6 @@ defmodule Ritmica.Catalog do
   end
 
   def note_target(_, _, _), do: {:error, :not_found}
-
-  defp restrict_offerings(query, %Access{role: :performer} = member) do
-    from(offer in query,
-      join: p in subquery(visible_performers(member)),
-      on: p.id == offer.performer_id and p.organization_id == offer.organization_id
-    )
-  end
-
-  defp restrict_offerings(query, _), do: query
 
   defp save(actor, organization_id, type, insert_or_update) do
     permission = if type in [:category, :service], do: :network_catalog, else: :manage

@@ -1,0 +1,46 @@
+CREATE TABLE
+INSERT 0 53003
+ANALYZE
+CREATE VIEW
+CREATE VIEW
+DO
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Subquery Scan on r  (cost=0.43..3288.58 rows=22579 width=16) (actual time=1.163..3.635 rows=1806 loops=1)
+   Buffers: local hit=543
+   ->  WindowAgg  (cost=0.43..3062.79 rows=22579 width=24) (actual time=1.163..3.543 rows=1806 loops=1)
+         Run Condition: (row_number() OVER (?) <= 21)
+         Buffers: local hit=543
+         ->  Index Scan using edges_pkey on edges  (cost=0.29..2667.66 rows=22579 width=16) (actual time=1.161..2.665 rows=22805 loops=1)
+               Index Cond: ((source >= 1) AND (source <= 100))
+               Filter: visible
+               Rows Removed by Filter: 30198
+               Buffers: local hit=543
+ Planning:
+   Buffers: local hit=6
+ Planning Time: 0.098 ms
+ Execution Time: 3.694 ms
+(14 rows)
+
+                                                                QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=5175.72..5180.97 rows=2100 width=12) (actual time=1.729..1.776 rows=1806 loops=1)
+   Sort Key: s.s, edges.target
+   Sort Method: quicksort  Memory: 105kB
+   Buffers: shared hit=3, local hit=618
+   ->  Nested Loop  (cost=0.29..5059.84 rows=2100 width=12) (actual time=1.169..1.552 rows=1806 loops=1)
+         Buffers: local hit=618
+         ->  Function Scan on generate_series s  (cost=0.00..1.00 rows=100 width=4) (actual time=0.004..0.007 rows=100 loops=1)
+         ->  Limit  (cost=0.29..50.38 rows=21 width=8) (actual time=0.013..0.014 rows=18 loops=100)
+               Buffers: local hit=618
+               ->  Index Scan using edges_pkey on edges  (cost=0.29..556.03 rows=233 width=8) (actual time=0.012..0.013 rows=18 loops=100)
+                     Index Cond: (source = s.s)
+                     Filter: visible
+                     Rows Removed by Filter: 302
+                     Buffers: local hit=618
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.084 ms
+ Execution Time: 1.849 ms
+(18 rows)
+

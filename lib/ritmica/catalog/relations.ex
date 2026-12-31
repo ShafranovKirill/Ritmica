@@ -1,0 +1,242 @@
+defmodule Ritmica.Catalog.AssignmentKey do
+  @moduledoc false
+  @behaviour Relix.Relations.Codec
+  @impl true
+  def normalize({id, location} = pair)
+      when id in 1..9_223_372_036_854_775_807 and location in 1..9_223_372_036_854_775_807,
+      do: {:ok, pair}
+
+  def normalize(_), do: :error
+end
+
+defmodule Ritmica.Catalog.Relations do
+  @moduledoc false
+  @behaviour Relix.Relations.Provider
+  alias Ritmica.Catalog.{AssignmentKey, Assignments, ServiceRead}
+
+  @impl true
+  def definitions do
+    limits = %{
+      page_default: 30,
+      page_max: 100,
+      sources_max: 100,
+      group_default: 20,
+      group_max: 20,
+      items_max: 2000,
+      string_bytes: 4096,
+      token_bytes: 8192
+    }
+
+    %{
+      types: %{
+        company: :bigint,
+        service: :bigint,
+        performer: :bigint,
+        location: :bigint,
+        offering: :bigint,
+        service_assignment: AssignmentKey,
+        performer_assignment: AssignmentKey
+      },
+      scopes: [:network, :location],
+      policies: [:network_catalog, :manage, :catalog, :branch_settings],
+      lifecycles: [:active, :staff],
+      projections: %{
+        service: %{name: :string, branch_visible: :boolean},
+        performer: %{name: :string},
+        placement: %{
+          staff_readable: :boolean,
+          location_visible: :boolean,
+          service_visible: :boolean,
+          category_visible: :boolean
+        },
+        offering: %{
+          performer_id: :integer,
+          service_id: :integer,
+          price_minor: :integer,
+          currency: :string
+        }
+      },
+      filters: %{include_dismissed: %{type: :boolean, default: false}},
+      limits: %{screen: limits, network: %{limits | sources_max: 1, items_max: 1_000_000}},
+      questions: [
+        question(
+          :service_assignments,
+          :company,
+          :service_assignment,
+          :network,
+          :network_catalog,
+          nil
+        ),
+        question(:performer_assignments, :company, :performer_assignment, :network, :manage, nil),
+        question(:location_services, :location, :service, :location, :branch_settings, :service),
+        question(:location_performers, :location, :performer, :location, :catalog, :performer),
+        question(
+          :service_placements,
+          :service,
+          :location,
+          :network,
+          :network_catalog,
+          :placement
+        ),
+        question(:local_placements, :service, :location, :location, :catalog, :placement),
+        question(
+          :service_performers,
+          :service,
+          :performer,
+          :network,
+          :network_catalog,
+          :performer
+        ),
+        question(:location_offerings, :location, :offering, :location, :catalog, :offering)
+      ]
+    }
+  end
+
+  defp question(key, from, to, scope, policy, projection) do
+    lifecycle = if key == :location_performers, do: :staff, else: :active
+    action = if projection, do: :page, else: :grouped
+
+    profile = %{
+      consumer: key,
+      limits: if(projection, do: :screen, else: :network),
+      archive: lifecycle,
+      denial_test: "test/catalog/relations_test.exs",
+      budget: 1
+    }
+
+    name = if projection in [:service, :performer], do: [{:name, :asc, :last}], else: []
+
+    %{
+      key: key,
+      version: 1,
+      from: from,
+      to: to,
+      scope: scope,
+      policy: policy,
+      lifecycle: lifecycle,
+      cardinality: :many_to_many,
+      identity: :target,
+      sources: [:direct],
+      projection: projection,
+      ordering: name ++ [{:target_id, :asc, :last}],
+      traversal: :live,
+      filters: if(key == :location_performers, do: [:include_dismissed], else: []),
+      definition: "lib/ritmica/catalog/relations.ex",
+      operations: %{action => profile}
+    }
+  end
+
+  @impl true
+  def load_set(%{cursor_scope: %{actor: actor, company: org, channel: :panel}}, %{
+        key: {:catalog, key},
+        operation: {:grouped, [{:company, org} = source]},
+        items_max: max
+      })
+      when key in [:service_assignments, :performer_assignments] and is_integer(actor) do
+    {kind, type} =
+      if key == :service_assignments,
+        do: {:service, :service_assignment},
+        else: {:performer, :performer_assignment}
+
+    with {:ok, groups} <- Assignments.list(actor, org, kind) do
+      pairs = for {id, locations} <- groups, location <- locations, do: {type, {id, location}}
+
+      if length(pairs) <= max,
+        do: {:ok, %{source => Enum.sort(pairs)}},
+        else: {:error, :unavailable}
+    end
+  end
+
+  def load_set(_, _), do: {:error, :forbidden}
+
+  @impl true
+  def read(%{cursor_scope: %{actor: actor, company: org, channel: :panel} = scope}, %{
+        key: {:catalog, key},
+        operation: {:page, source, n, pos},
+        filters: filters
+      })
+      when is_integer(actor) do
+    with {:ok, rows} <- rows(key, actor, org, source, filters, scope) do
+      rows = Enum.sort_by(rows, &elem(&1, 0))
+      visible = Enum.drop_while(rows, fn {values, _} -> pos != nil and values <= pos.values end)
+      {head, tail} = Enum.split(Enum.take(visible, n + 1), n)
+      next = if tail != [], do: elem(List.last(head), 0)
+      {:ok, %{origin: %{kind: :direct}, items: Enum.map(head, &elem(&1, 1)), next: next}}
+    end
+  end
+
+  def read(_, _), do: {:error, :forbidden}
+
+  defp rows(:location_services, a, o, {:location, b}, _, _) do
+    with {:ok, services} <- ServiceRead.branch_service_definitions(a, o, b) do
+      {:ok, for(s <- services, do: item(:service, s, [:name, :branch_visible]))}
+    end
+  end
+
+  defp rows(:location_performers, a, o, {:location, b}, %{include_dismissed: flag}, _)
+       when is_boolean(flag) do
+    with {:ok, people} <- ServiceRead.branch_performers(a, o, b, include_dismissed: flag) do
+      {:ok, for(p <- people, do: item(:performer, p, [:name]))}
+    end
+  end
+
+  defp rows(:location_offerings, a, o, {:location, b}, _, _) do
+    with {:ok, offers} <- ServiceRead.list_offerings(a, o, b) do
+      {:ok,
+       for(
+         x <- offers,
+         do: item(:offering, x, [:performer_id, :service_id, :price_minor, :currency])
+       )}
+    end
+  end
+
+  defp rows(key, a, o, {:service, id}, _, scope)
+       when key in [:service_placements, :local_placements, :service_performers] do
+    location = if key == :local_placements, do: Map.get(scope, :location), else: :network
+
+    with true <- (location == :network and key != :local_placements) or is_integer(location),
+         {:ok, places} <- ServiceRead.placements(a, o, id, location) do
+      cond do
+        map_size(places) == 0 ->
+          {:error, :not_found}
+
+        key == :service_performers ->
+          people = places |> Enum.flat_map(fn {_, v} -> v.people end) |> Enum.uniq_by(& &1.id)
+
+          if Enum.any?(places, fn {_, v} -> v.staff_readable end),
+            do: {:ok, Enum.map(people, &item(:performer, &1, [:name]))},
+            else: {:error, :not_found}
+
+        true ->
+          {:ok,
+           for(
+             {b, v} <- places,
+             do:
+               item(:location, Map.put(v, :id, b), [
+                 :staff_readable,
+                 :location_visible,
+                 :service_visible,
+                 :category_visible
+               ])
+           )}
+      end
+    else
+      false -> {:error, :not_found}
+      error -> error
+    end
+  end
+
+  defp rows(_, _, _, _, _, _), do: {:error, :forbidden}
+
+  defp item(type, row, keys) do
+    values = if :name in keys, do: [row.name, row.id], else: [row.id]
+    {values, %{target: {type, row.id}, fields: Map.take(row, keys)}}
+  end
+end
+
+defmodule Ritmica.Catalog.RelationDirectory do
+  @moduledoc false
+  use Relix.Relations.Registry,
+    providers: [catalog: Ritmica.Catalog.Relations],
+    cursor: Ritmica.RelationCursor
+end
