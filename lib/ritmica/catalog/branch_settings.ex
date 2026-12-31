@@ -99,6 +99,39 @@ defmodule Ritmica.Catalog.BranchSettings do
     end
   end
 
+  # Only called after locking the category in its owner transaction. Include
+  # services hidden from the editor. No IDs are returned to the caller.
+  def category_used?(org, id, opts) do
+    query = from(s in Service, where: s.organization_id == ^org and s.category_id == ^id)
+
+    if Assignments.enabled?(:service) do
+      n = Repo.aggregate(query, :count, :id, opts)
+      question = %{key: {:catalog, :category_services}, scope: :network}
+
+      result =
+        Ritmica.RelationRead.count(
+          Ritmica.Catalog.RelationDirectory,
+          question,
+          {:category, id},
+          n,
+          %{kind: :direct}
+        )
+
+      result != :ok or n > 0
+    else
+      Repo.exists?(query, opts)
+    end
+  end
+
+  defp verify_category(key, id, refs) do
+    Ritmica.RelationRead.grouped(
+      Ritmica.Catalog.RelationDirectory,
+      {:catalog, key},
+      {:category, id},
+      refs
+    )
+  end
+
   def category_assignments_fit(_, _, []), do: :ok
 
   def category_assignments_fit(org, category, ids) do
@@ -111,6 +144,15 @@ defmodule Ritmica.Catalog.BranchSettings do
             a.branch_id not in ^ids
       )
 
-    if Repo.exists?(outside), do: {:error, :invalid_selection}, else: :ok
+    if Assignments.enabled?(:service) do
+      pairs = Repo.all(from([s, a] in outside, select: {s.id, a.branch_id}))
+      refs = for pair <- Enum.sort(pairs), do: {:service_assignment, pair}
+
+      with :ok <- verify_category(:category_assignments, category, refs) do
+        if pairs == [], do: :ok, else: {:error, :invalid_selection}
+      end
+    else
+      if Repo.exists?(outside), do: {:error, :invalid_selection}, else: :ok
+    end
   end
 end

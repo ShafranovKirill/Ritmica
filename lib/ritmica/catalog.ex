@@ -135,10 +135,7 @@ defmodule Ritmica.Catalog do
     Repo.one!(from(c in Category, where: c.id == ^id, select: c.id, lock: "FOR UPDATE"), opts)
 
     cond do
-      Repo.exists?(
-        from(s in Service, where: s.category_id == ^id and s.organization_id == ^org),
-        opts
-      ) ->
+      BranchSettings.category_used?(org, id, opts) ->
         {:error, :category_in_use}
 
       Repo.exists?(query, opts) ->
@@ -309,11 +306,7 @@ defmodule Ritmica.Catalog do
   end
 
   defp category_scope(%{data: %Category{id: id}} = changeset, org, _, opts) when is_integer(id) do
-    if changed?(changeset, :format) and
-         Repo.exists?(
-           from(s in Service, where: s.organization_id == ^org and s.category_id == ^id),
-           opts
-         ) do
+    if changed?(changeset, :format) and BranchSettings.category_used?(org, id, opts) do
       {:error, add_error(changeset, :format, "cannot change while services use this category")}
     else
       :ok
@@ -921,8 +914,7 @@ defmodule Ritmica.Catalog do
   end
 
   defp location_cards({:ok, cards} = result, group, b, key, type, fields, filters) do
-    enabled =
-      if group == :a, do: RelationRead.assignments?(type), else: RelationRead.enabled?(group)
+    enabled = if group == :a, do: Assignments.enabled?(type), else: RelationRead.enabled?(group)
 
     if enabled do
       q = %{key: {:catalog, key}, scope: :location, filters: filters}
@@ -1371,7 +1363,7 @@ defmodule Ritmica.Catalog do
     as: :preview
 
   def assignments(actor, org, kind) do
-    if RelationRead.assignments?(kind) do
+    if Assignments.enabled?(kind) do
       with {:ok, rows} <- Assignments.pairs(actor, org, kind) do
         {key, type} =
           case kind do

@@ -30,6 +30,7 @@ defmodule Ritmica.Catalog.Relations do
     %{
       types: %{
         company: :bigint,
+        category: :bigint,
         service: :bigint,
         performer: :bigint,
         location: :bigint,
@@ -59,6 +60,18 @@ defmodule Ritmica.Catalog.Relations do
       filters: %{include_dismissed: %{type: :boolean, default: false}},
       limits: %{screen: limits, network: %{limits | sources_max: 1, items_max: 1_000_000}},
       questions: [
+        question(:service_locations, :service, :location, :network, :network_catalog, nil),
+        question(:performer_locations, :performer, :location, :network, :manage, nil),
+        question(:category_locations, :category, :location, :network, :network_catalog, nil),
+        question(:category_services, :category, :service, :network, :network_catalog, nil),
+        question(
+          :category_assignments,
+          :category,
+          :service_assignment,
+          :network,
+          :network_catalog,
+          nil
+        ),
         question(
           :service_assignments,
           :company,
@@ -94,7 +107,13 @@ defmodule Ritmica.Catalog.Relations do
 
   defp question(key, from, to, scope, policy, projection) do
     lifecycle = if key == :location_performers, do: :staff, else: :active
-    action = if projection, do: :page, else: :grouped
+
+    action =
+      cond do
+        key == :category_services -> :count
+        projection -> :page
+        true -> :grouped
+      end
 
     profile = %{
       consumer: key,

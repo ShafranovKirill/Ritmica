@@ -5,9 +5,6 @@ defmodule Ritmica.RelationRead do
   """
   alias Relix.Relations.{Observer, Sets}
 
-  def assignments?(:service), do: enabled?(:a) or enabled?(:services)
-  def assignments?(:performer), do: enabled?(:a)
-
   if Mix.env() == :test do
     def enabled?(group), do: group in Process.get({__MODULE__, :groups}, [])
 

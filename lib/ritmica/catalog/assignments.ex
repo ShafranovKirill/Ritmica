@@ -2,8 +2,12 @@ defmodule Ritmica.Catalog.Assignments do
   @moduledoc false
   import Ecto.Query
 
-  alias Ritmica.{Access, Audit, Repo, Spaces}
-  alias Ritmica.Catalog.{Offering, Performer, Service}
+  alias Ritmica.{Access, Audit, RelationRead, Repo, Spaces}
+  alias Ritmica.Catalog.{Offering, Performer, RelationDirectory, Service}
+
+  def enabled?(:performer), do: RelationRead.enabled?(:a)
+  def enabled?(kind) when kind in [:service, :category],
+    do: RelationRead.enabled?(:a) or RelationRead.enabled?(:services)
 
   def list(actor, org, kind) do
     with {:ok, rows} <- pairs(actor, org, kind), do: {:ok, group(rows)}
@@ -231,15 +235,32 @@ defmodule Ritmica.Catalog.Assignments do
       %{unified: true} ->
         :ok
 
-      %{branch_ids: []} ->
-        :ok
-
       %{branch_ids: ids} ->
-        if Enum.all?(selected, &(&1 in ids)), do: :ok, else: {:error, :invalid_selection}
+        with :ok <- locations(:category, id, ids) do
+          if ids == [] or Enum.all?(selected, &(&1 in ids)),
+            do: :ok,
+            else: {:error, :invalid_selection}
+        end
     end
   end
 
   defp category_targets(_, _), do: :ok
+
+  defp locations(kind, id, ids) do
+    if enabled?(kind) do
+      key =
+        case kind do
+          :service -> :service_locations
+          :performer -> :performer_locations
+          :category -> :category_locations
+        end
+
+      refs = for branch <- Enum.sort(ids), do: {:location, branch}
+      RelationRead.grouped(RelationDirectory, {:catalog, key}, {kind, id}, refs)
+    else
+      :ok
+    end
+  end
 
   defp local_assignment(%{owner_branch_id: owner}, branch) when owner in [nil, branch], do: :ok
   defp local_assignment(_, _), do: {:error, :not_found}
@@ -310,17 +331,15 @@ defmodule Ritmica.Catalog.Assignments do
     with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
          {:ok, record} <- record(org, kind, id, lock?),
          true <- is_nil(Map.get(record, :owner_branch_id)) and !Map.get(record, :unified, false),
-         :ok <- Repo.check_revision(record, revision) do
-      existing =
-        Repo.all(
-          from(a in rows(table, key, org, id),
-            where: a.active == true,
-            select: a.branch_id
-          )
-        )
-        |> MapSet.new()
-
-      selected = MapSet.new(branches)
+         :ok <- Repo.check_revision(record, revision),
+         current <-
+           Repo.all(
+             from(a in rows(table, key, org, id), where: a.active == true, select: a.branch_id)
+           ),
+         :ok <- locations(kind, id, current),
+         selected <- MapSet.new(branches),
+         :ok <- locations(kind, id, selected) do
+      existing = MapSet.new(current)
       add = selected |> MapSet.difference(existing) |> Enum.sort()
 
       remove =
