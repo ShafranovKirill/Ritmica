@@ -1,35 +1,15 @@
 defmodule Ritmica.Catalog.Assignments do
   @moduledoc false
   import Ecto.Query
+  import Ritmica.Catalog.AssignmentRead, only: [permission: 1, rows: 4, scope: 1]
 
   alias Ritmica.{Access, Audit, RelationRead, Repo, Spaces}
-  alias Ritmica.Catalog.{Offering, Performer, RelationDirectory, Service}
+  alias Ritmica.Catalog.{Offering, RelationDirectory, Service}
 
   def enabled?(:performer), do: RelationRead.enabled?(:a)
+
   def enabled?(kind) when kind in [:service, :category],
     do: RelationRead.enabled?(:a) or RelationRead.enabled?(:services)
-
-  def list(actor, org, kind) do
-    with {:ok, rows} <- pairs(actor, org, kind), do: {:ok, group(rows)}
-  end
-
-  def group(rows), do: Enum.group_by(rows, &elem(&1, 0), &elem(&1, 1))
-
-  def pairs(actor, org, kind) do
-    Access.run(actor, org, permission(kind), fn _ ->
-      {table, key, _} = scope(kind)
-
-      rows =
-        Repo.all(
-          from(a in table,
-            where: a.organization_id == ^org and a.active == true,
-            select: {field(a, ^key), a.branch_id}
-          )
-        )
-
-      {:ok, rows}
-    end)
-  end
 
   def preview(actor, org, kind, id, branches, revision) do
     Access.run(actor, org, permission(kind), fn member ->
@@ -162,9 +142,6 @@ defmodule Ritmica.Catalog.Assignments do
 
   defp confirm_service(plan, confirmation), do: confirm(plan, confirmation)
 
-  defp permission(:service), do: :network_catalog
-  defp permission(:performer), do: :manage
-
   def assign_performer(actor, org, branch_id, performer_id) do
     Ritmica.Access.for_account(actor, org, :manage, fn context, member ->
       opts = [prefix: Ritmica.OrganizationStorage.prefix(context)]
@@ -194,14 +171,7 @@ defmodule Ritmica.Catalog.Assignments do
         opts
       )
 
-  def assigned?(org, kind, id, branch, opts \\ []) do
-    {table, key, _} = scope(kind)
-
-    Repo.exists?(
-      where(rows(table, key, org, id), [a], a.branch_id == ^branch and a.active == true),
-      opts
-    )
-  end
+  defdelegate assigned?(org, kind, id, branch, opts \\ []), to: Ritmica.Catalog.AssignmentRead
 
   # Keep the existing programmatic offering upsert usable for imports and seeds.
   # An explicit withdrawal always wins. The workplace editor requires prior assignment.
@@ -264,33 +234,6 @@ defmodule Ritmica.Catalog.Assignments do
 
   defp local_assignment(%{owner_branch_id: owner}, branch) when owner in [nil, branch], do: :ok
   defp local_assignment(_, _), do: {:error, :not_found}
-
-  def available(binding) do
-    performer =
-      from(a in "performer_branches",
-        where:
-          a.organization_id == parent_as(^binding).organization_id and
-            a.branch_id == parent_as(^binding).branch_id and
-            a.performer_id == parent_as(^binding).performer_id and a.active == true,
-        select: 1
-      )
-
-    service =
-      from(a in "service_branches",
-        join: s in Service,
-        on: s.id == a.service_id,
-        left_join: pref in "branch_category_settings",
-        on: pref.branch_id == a.branch_id and pref.category_id == s.category_id,
-        where:
-          a.organization_id == parent_as(^binding).organization_id and
-            a.branch_id == parent_as(^binding).branch_id and
-            a.service_id == parent_as(^binding).service_id and a.active == true and
-            a.visible == true and coalesce(pref.visible, true),
-        select: 1
-      )
-
-    dynamic(exists(subquery(performer)) and exists(subquery(service)))
-  end
 
   defp lock_branches(member, kind, id, branches, extra \\ [])
 
@@ -375,10 +318,6 @@ defmodule Ritmica.Catalog.Assignments do
 
   defp record(_, _, _, _, _), do: {:error, :not_found}
 
-  defp rows(table, key, org, id) do
-    from(a in table, where: a.organization_id == ^org and field(a, ^key) == ^id)
-  end
-
   defp confirm(%{remove: []}, _), do: :ok
 
   defp confirm(plan, confirmation) do
@@ -437,9 +376,6 @@ defmodule Ritmica.Catalog.Assignments do
   defp touch(%{record: record}, _spaces_changed?) do
     record |> Ecto.Changeset.change(updated_at: DateTime.utc_now()) |> Repo.update()
   end
-
-  defp scope(:performer), do: {"performer_branches", :performer_id, Performer}
-  defp scope(:service), do: {"service_branches", :service_id, Service}
 
   def assign_new_service(actor, %Service{} = item, nil, branch),
     do: assign_legacy_service(actor, item.organization_id, item.id, branch)

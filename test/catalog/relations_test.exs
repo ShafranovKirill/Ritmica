@@ -267,15 +267,17 @@ defmodule Ritmica.Catalog.RelationsTest do
     b: b,
     id: id,
     second: other,
+    s: s,
     ctx: ctx
   } do
     ids = [
       id
-      | for i <- 2..100 do
+      | for i <- 2..101 do
           {:ok, service} =
             Catalog.create_service(a, o, %{name: "Услуга #{i}", duration_minutes: 30})
 
           {:ok, _} = Catalog.replace_assignments(a, o, :service, service.id, [b], :any, nil)
+          performer(%{s | service: service}, "Person #{i}")
           service.id
         end
     ]
@@ -308,6 +310,18 @@ defmodule Ritmica.Catalog.RelationsTest do
     ]
 
     assert pairs[{:company, o}] == Enum.sort(expected)
+
+    for read <- [
+          fn -> Catalog.branch_service_definitions(a, o, b) end,
+          fn -> Catalog.branch_performers(a, o, b) end,
+          fn -> Catalog.assignments(a, o, :service) end,
+          fn -> Catalog.performer_assignments(a, o) end
+        ] do
+      {:ok, old} = Ritmica.RelationRead.during([], nil, read)
+      assert Enum.count(old) == 101
+      assert {:ok, ^old} = Ritmica.RelationRead.during([:a], nil, read)
+    end
+
     {:ok, legacy} = Catalog.branch_service_definitions(a, o, b)
     {:ok, first} = CatalogRead.page(ctx, q(:location_services), {:location, b}, limit: 30)
     assert is_binary(first.next)

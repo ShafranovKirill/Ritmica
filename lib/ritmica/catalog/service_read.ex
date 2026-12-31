@@ -2,7 +2,7 @@ defmodule Ritmica.Catalog.ServiceRead do
   @moduledoc false
   import Ecto.Query
   alias Ritmica.{Access, OrganizationStorage, Repo, Spaces}
-  alias Ritmica.Catalog.{Assignments, Offering, ScheduleStaff, Service}
+  alias Ritmica.Catalog.{AssignmentRead, Offering, ScheduleStaff, Service}
 
   defdelegate service_space_options(actor, org, scope), to: Spaces, as: :editor_options
 
@@ -126,7 +126,7 @@ defmodule Ritmica.Catalog.ServiceRead do
     query =
       from(o in Offering,
         as: :offering,
-        where: ^Assignments.available(:offering),
+        where: ^AssignmentRead.available(:offering),
         where: o.organization_id == ^organization_id and o.branch_id == ^branch.id,
         order_by: o.id
       )

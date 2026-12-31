@@ -2,6 +2,7 @@ defmodule Ritmica.Catalog do
   @moduledoc "Business-wide services, branch assignments and performer-specific local prices."
   import Ecto.Changeset
   import Ecto.Query
+  alias Ritmica.Catalog.AssignmentRead
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
@@ -1088,7 +1089,7 @@ defmodule Ritmica.Catalog do
     active_offers =
       from(offer in Offering,
         as: :offering,
-        where: ^Assignments.available(:offering),
+        where: ^AssignmentRead.available(:offering),
         join: person in Performer,
         on: person.id == offer.performer_id and person.organization_id == offer.organization_id,
         join: item in Service,
@@ -1364,7 +1365,7 @@ defmodule Ritmica.Catalog do
 
   def assignments(actor, org, kind) do
     if Assignments.enabled?(kind) do
-      with {:ok, rows} <- Assignments.pairs(actor, org, kind) do
+      with {:ok, rows} <- AssignmentRead.pairs(actor, org, kind) do
         {key, type} =
           case kind do
             :service -> {:service_assignments, :service_assignment}
@@ -1375,10 +1376,10 @@ defmodule Ritmica.Catalog do
 
         with :ok <-
                RelationRead.grouped(RelationDirectory, {:catalog, key}, {:company, org}, refs),
-             do: {:ok, Assignments.group(rows)}
+             do: {:ok, AssignmentRead.group(rows)}
       end
     else
-      Assignments.list(actor, org, kind)
+      AssignmentRead.list(actor, org, kind)
     end
   end
 

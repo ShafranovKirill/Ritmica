@@ -3,7 +3,7 @@ defmodule Ritmica.Catalog.ScheduleOffers do
   import Ecto.Query
 
   alias Ritmica.Repo
-  alias Ritmica.Catalog.{Assignments, Offering, Performer, Service}
+  alias Ritmica.Catalog.{AssignmentRead, Offering, Performer, Service}
 
   def for_service(branch, service_id, performer, scope, lock? \\ false) do
     query = offers(branch, service_id, performer, scope)
@@ -38,7 +38,7 @@ defmodule Ritmica.Catalog.ScheduleOffers do
     query =
       from(o in Offering,
         as: :offering,
-        where: ^Assignments.available(:offering),
+        where: ^AssignmentRead.available(:offering),
         join: s in Service,
         on: s.id == o.service_id and s.organization_id == o.organization_id,
         join: p in Performer,

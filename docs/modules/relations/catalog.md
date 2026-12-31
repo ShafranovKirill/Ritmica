@@ -2,15 +2,44 @@
 
 ```mermaid
 flowchart LR
+  node_category["category"] -->|"catalog.category_assignments"| node_service_assignment["service_assignment"]
+  node_category["category"] -->|"catalog.category_locations"| node_location["location"]
+  node_category["category"] -->|"catalog.category_services"| node_service["service"]
   node_service["service"] -->|"catalog.local_placements"| node_location["location"]
   node_location["location"] -->|"catalog.location_offerings"| node_offering["offering"]
   node_location["location"] -->|"catalog.location_performers"| node_performer["performer"]
   node_location["location"] -->|"catalog.location_services"| node_service["service"]
   node_company["company"] -->|"catalog.performer_assignments"| node_performer_assignment["performer_assignment"]
+  node_performer["performer"] -->|"catalog.performer_locations"| node_location["location"]
   node_company["company"] -->|"catalog.service_assignments"| node_service_assignment["service_assignment"]
+  node_service["service"] -->|"catalog.service_locations"| node_location["location"]
   node_service["service"] -->|"catalog.service_performers"| node_performer["performer"]
   node_service["service"] -->|"catalog.service_placements"| node_location["location"]
 ```
+
+## `catalog.category_assignments` (v1)
+
+`category` → `service_assignment` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
+
+- `grouped` for `category_assignments` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+
+## `catalog.category_locations` (v1)
+
+`category` → `location` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
+
+- `grouped` for `category_locations` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+
+## `catalog.category_services` (v1)
+
+`category` → `service` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
+
+- `count` for `category_services` via `read/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `catalog.local_placements` (v1)
 
@@ -52,6 +81,14 @@ Scope `network` · Policy `manage` · Lifecycle `active` · Sources `direct`
 
 - `grouped` for `performer_assignments` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
+## `catalog.performer_locations` (v1)
+
+`performer` → `location` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `network` · Policy `manage` · Lifecycle `active` · Sources `direct`
+
+- `grouped` for `performer_locations` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+
 ## `catalog.service_assignments` (v1)
 
 `company` → `service_assignment` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
@@ -59,6 +96,14 @@ Scope `network` · Policy `manage` · Lifecycle `active` · Sources `direct`
 Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
 
 - `grouped` for `service_assignments` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+
+## `catalog.service_locations` (v1)
+
+`service` → `location` · `many_to_many` · [Definition](../../../lib/ritmica/catalog/relations.ex)
+
+Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `direct`
+
+- `grouped` for `service_locations` via `load_set/2`, profile `network`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `catalog.service_performers` (v1)
 

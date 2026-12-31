@@ -12,7 +12,7 @@ end
 defmodule Ritmica.Catalog.Relations do
   @moduledoc false
   @behaviour Relix.Relations.Provider
-  alias Ritmica.Catalog.{AssignmentKey, Assignments, ServiceRead}
+  alias Ritmica.Catalog.{AssignmentKey, AssignmentRead, ServiceRead}
 
   @impl true
   def definitions do
@@ -159,7 +159,7 @@ defmodule Ritmica.Catalog.Relations do
         do: {:service, :service_assignment},
         else: {:performer, :performer_assignment}
 
-    with {:ok, groups} <- Assignments.list(actor, org, kind) do
+    with {:ok, groups} <- AssignmentRead.list(actor, org, kind) do
       pairs = for {id, locations} <- groups, location <- locations, do: {type, {id, location}}
 
       if length(pairs) <= max,

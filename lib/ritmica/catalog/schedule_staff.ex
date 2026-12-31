@@ -2,10 +2,10 @@ defmodule Ritmica.Catalog.ScheduleStaff do
   @moduledoc "Staff visibility and ordered row locks for scheduling."
   import Ecto.Query
   alias Ritmica.{Access, Repo}
-  alias Ritmica.Catalog.{Assignments, Performer}
+  alias Ritmica.Catalog.{AssignmentRead, Performer}
 
   def assigned?(branch, performer_id),
-    do: Assignments.assigned?(branch.organization_id, :performer, performer_id, branch.id)
+    do: AssignmentRead.assigned?(branch.organization_id, :performer, performer_id, branch.id)
 
   def performers(%Access{} = member) do
     query = from(p in Performer, where: p.organization_id == ^member.organization_id)
