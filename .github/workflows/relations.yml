@@ -58,6 +58,20 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Record people v1 before adoption
+        env:
+          RELATIONS_SUITE: people-v1
+          RELATIONS_VARIANT: new
+        run: |
+          mkdir people-v1
+          git rev-parse HEAD > people-v1/sha
+          for i in 1 2 3; do
+            mix run development/reports/relations/profile.exs "people-v1/old-$i.json"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: people-v1
+          path: people-v1/
       - name: Alternate six independent pairs
         if: ${{ !contains(github.event.head_commit.message, '[directories]') }}
         run: |

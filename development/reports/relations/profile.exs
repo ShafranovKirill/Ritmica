@@ -32,6 +32,7 @@ defmodule RelationsProfile do
     "C4" => [:segment_customers_by_name]
   }
 
+  defp expected("D" <> _), do: []
   defp expected("W1"), do: @routes["A1"] ++ @routes["S1"]
   defp expected("W2"), do: expected("W1") ++ @routes["P1"]
   defp expected("W3"), do: expected("W1")
@@ -324,6 +325,48 @@ defmodule RelationsProfile do
   end
 
   defp scenarios(n) do
+    if System.get_env("RELATIONS_SUITE") == "people-v1", do: people(n), else: catalog(n)
+  end
+
+  defp people(n) do
+    s = provisioned_studio("people-#{n}")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    op = s.operator.id
+    admin = TestFixtures.account()
+    TestFixtures.grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    for i <- 2..n//1 do
+      branch = TestFixtures.add_branch(s, "Office #{i}")
+      TestFixtures.grant(s.owner, s.org, TestFixtures.account(), :admin, [branch])
+
+      {:ok, _} =
+        Customers.create(a, o, b, %{
+          name: "Client #{i}",
+          phone: "+7998" <> String.pad_leading(to_string(i), 7, "0")
+        })
+    end
+
+    many = fn rows -> length(rows) == n end
+    one = fn rows -> length(rows) == 1 end
+
+    [
+      {"D1", fn -> Organizations.list_for_account(admin.id) end, one},
+      {"D2", fn -> Organizations.list_branches(a, o) end, many},
+      {"D3", fn -> Organizations.list_branches(admin.id, o) end, one},
+      {"D4", fn -> Ritmica.Identity.team_directory(a, o) end, fn v -> length(v.members) == n + 1 end},
+      {"D5", fn -> Ritmica.Identity.list_memberships(a, o) end, fn v -> length(v) == n + 1 end},
+      {"D6", fn -> Organizations.branches_for_operator(op, o) end, many},
+      {"D7", fn -> Organizations.get_for_operator(op, o) end, fn v -> v.id == o end},
+      {"D8", fn -> Customers.search(a, o, b, {:name, "Client"}, 100, 0) end,
+       fn v -> many.(v.rows) end},
+      {"D9", fn -> Customers.search(a, o, b, {:name, "absent"}, 100, 0) end,
+       fn v -> v.rows == [] end}
+    ]
+  end
+
+  defp catalog(n) do
     s = provisioned_studio("relations-#{n}")
     a = s.owner.id
     o = s.org.id
