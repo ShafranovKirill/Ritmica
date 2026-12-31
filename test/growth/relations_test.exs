@@ -1,5 +1,5 @@
 defmodule Ritmica.CRM.RelationsTest do
-  use Ritmica.DataCase, async: true
+  use Ritmica.DataCase, async: false
   import Ritmica.SchedulingFixtures
   alias Ritmica.{CRM, Customers, Organizations}
   alias Ritmica.CRM.RelationDirectory, as: Directory
