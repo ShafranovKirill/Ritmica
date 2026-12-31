@@ -117,7 +117,7 @@ defmodule RelationsProfile do
             for i <- 1..runs, {key, fun, check} <- rotate(cases, i) do
               Process.put(:metrics, {0, 0, 0, 0, 0})
 
-              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5) do
+              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4) do
                 Process.put(:statements, [])
               end
 
