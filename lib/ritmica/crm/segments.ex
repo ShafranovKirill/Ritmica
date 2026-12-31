@@ -5,6 +5,42 @@ defmodule Ritmica.CRM.Segments do
   alias Ritmica.{Access, CRM, Customers, Repo}
   alias Ritmica.CRM.Segment
 
+  def segment_directory(actor, org) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      segments = visible_segments(member, org)
+      ids = for s <- segments, s.enabled && s.calculated_at, do: s.id
+
+      counts =
+        if ids == [] do
+          %{}
+        else
+          from(c in Customers.scoped_customers(member),
+            join: m in "segment_members",
+            on: m.organization_id == c.organization_id and m.customer_id == c.id,
+            where: m.segment_id in ^ids,
+            group_by: m.segment_id,
+            select: {m.segment_id, count(c.id)}
+          )
+          |> Repo.all()
+          |> Map.new()
+        end
+
+      {:ok, %{segments: segments, counts: counts}}
+    end)
+  end
+
+  def visible_segments(member, org) do
+    restricted =
+      Enum.reject(
+        ~w(turnover pass_status),
+        &Ritmica.CRM.AudienceFilters.purchase_allowed?(member, &1)
+      )
+
+    from(s in Segment, where: s.organization_id == ^org, order_by: s.name)
+    |> Repo.all()
+    |> Enum.reject(fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)
+  end
+
   def create(actor, org, name, description, criteria, activate) do
     Access.run_in_block(actor, org, :manage, :crm, fn member ->
       with {:ok, saved} <-

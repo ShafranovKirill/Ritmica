@@ -43,4 +43,3 @@ DO
  Planning Time: 0.084 ms
  Execution Time: 1.849 ms
 (18 rows)
-

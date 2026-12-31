@@ -255,46 +255,12 @@ defmodule Ritmica.CRM do
   @doc "Segments whose purchase criteria the account is allowed to see."
   def available_segments(actor, org) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      {:ok, visible_segments(member, org)}
+      {:ok, Ritmica.CRM.Segments.visible_segments(member, org)}
     end)
   end
 
   @doc "Visible segments and accessible customer counts for calculated memberships."
-  def segment_directory(actor, org) do
-    Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      segments = visible_segments(member, org)
-      ids = for s <- segments, s.enabled && s.calculated_at, do: s.id
-
-      counts =
-        if ids == [] do
-          %{}
-        else
-          from(c in Customers.scoped_customers(member),
-            join: m in "segment_members",
-            on: m.organization_id == c.organization_id and m.customer_id == c.id,
-            where: m.segment_id in ^ids,
-            group_by: m.segment_id,
-            select: {m.segment_id, count(c.id)}
-          )
-          |> Repo.all()
-          |> Map.new()
-        end
-
-      {:ok, %{segments: segments, counts: counts}}
-    end)
-  end
-
-  defp visible_segments(member, org) do
-    restricted =
-      Enum.reject(
-        ~w(turnover pass_status),
-        &Ritmica.CRM.AudienceFilters.purchase_allowed?(member, &1)
-      )
-
-    from(s in Segment, where: s.organization_id == ^org, order_by: s.name)
-    |> Repo.all()
-    |> Enum.reject(fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)
-  end
+  defdelegate segment_directory(actor, org), to: Ritmica.CRM.Segments
 
   @doc "Evaluate the current segment conditions without changing membership or scheduling work."
   def preview_segment(actor, org, {:saved, segment_id})
