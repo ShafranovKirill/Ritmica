@@ -357,7 +357,10 @@ groups =
       end
 
     "old" ->
-      if System.get_env("RELATIONS_TARGET"), do: [:a], else: []
+      case System.get_env("RELATIONS_TARGET") do
+        target when target in ["spaces", "combined"] -> [:a]
+        nil -> []
+      end
   end
 
 Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)
