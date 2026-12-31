@@ -141,12 +141,24 @@ defmodule Ritmica.EmailContacts do
   end
 
   defp customer(%{account_id: account, organization_id: org}) when is_integer(account) do
-    Repo.one(
-      from(c in Customer,
-        where: c.organization_id == ^org and c.account_id == ^account,
-        lock: "FOR NO KEY UPDATE"
+    row =
+      Repo.one(
+        from(c in Customer,
+          where: c.organization_id == ^org and c.account_id == ^account,
+          lock: "FOR NO KEY UPDATE"
+        )
       )
-    )
+
+    :ok =
+      Ritmica.RelationRead.references(
+        Ritmica.Identity.RelationDirectory,
+        {:identity, :account_customer},
+        {:account, account},
+        :customer,
+        List.wrap(row)
+      )
+
+    row
   end
 
   defp customer(%{id: flow_id, organization_id: org}) do

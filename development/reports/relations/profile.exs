@@ -32,7 +32,19 @@ defmodule RelationsProfile do
     "C4" => [:segment_customers_by_name]
   }
 
-  defp expected("D" <> _), do: []
+  defp expected("D1"), do: [:account_companies]
+  defp expected(key) when key in ["D2", "D3"], do: [:account_company, :member_locations]
+
+  defp expected("D4"),
+    do: [:account_company, :team_members, :team_invitations, :member_grants, :invite_grants]
+
+  defp expected("D5"), do: [:account_company, :company_memberships]
+  defp expected("D6"), do: [:operator_locations]
+  defp expected("D7"), do: [:operator_company]
+
+  defp expected(key) when key in ["D8", "D9"],
+    do: [:account_company, :account_location, :visible_customers]
+
   defp expected("W1"), do: @routes["A1"] ++ @routes["S1"]
   defp expected("W2"), do: expected("W1") ++ @routes["P1"]
   defp expected("W3"), do: expected("W1")
@@ -46,7 +58,8 @@ defmodule RelationsProfile do
               :performer_assignments,
               :location_services,
               :location_performers
-            ], do: :a
+            ],
+       do: :a
 
   defp group(name)
        when name in [
@@ -54,14 +67,31 @@ defmodule RelationsProfile do
               :network_explicit_services,
               :location_spaces,
               :explicit_services
-            ], do: :s
+            ],
+       do: :s
 
   defp group(name)
        when name in [:company_segments, :segment_customers, :segment_customers_by_name], do: :c
 
   defp group(_), do: :p
 
+  defp assert_route!("D" <> _ = key, groups, events) do
+    required = if :d in groups, do: expected(key), else: []
+    seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
+
+    unless MapSet.new(seen) == MapSet.new(required) and length(seen) == length(events),
+      do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(seen)}")
+  end
+
   defp assert_route!(key, groups, events) do
+    {people, events} =
+      Enum.split_with(events, fn %{key: {owner, _}} ->
+        owner in [:access, :identity, :setup, :organizations, :customers]
+      end)
+
+    if people != [] and (:d not in groups or Enum.any?(people, &(&1.result != :ok))),
+      do: raise("unexpected access route #{key}")
+
     required =
       for name <- expected(key),
           group(name) in groups or
@@ -80,7 +110,17 @@ defmodule RelationsProfile do
         for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
       end
 
-    rollback = [[:a, :s, :p], @groups, [:a, :s], [:s, :p], [:a, :p], []]
+    rollback = [
+      [:d],
+      @groups ++ [:d],
+      @groups,
+      [:a, :s, :p],
+      @groups,
+      [:a, :s],
+      [:s, :p],
+      [:a, :p],
+      []
+    ]
 
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
@@ -143,14 +183,14 @@ defmodule RelationsProfile do
   defp measure({key, fun, check}, n, i) do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
-    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4) do
+    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8) do
       Process.put(:statements, [])
     end
 
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
-    active = Enum.filter([:services | @groups], &Ritmica.RelationRead.enabled?/1)
+    active = Enum.filter([:services, :d | @groups], &Ritmica.RelationRead.enabled?/1)
     assert_route!(key, active, observed)
 
     if i > @warm do
@@ -228,21 +268,25 @@ defmodule RelationsProfile do
         cases = scenarios(n)
 
         for i <- 1..(@warm + @reps), {pid, groups, _} <- workers do
-          Agent.update(pid, fn samples ->
-            Ritmica.RelationRead.during(groups, &__MODULE__.observe_relation/1, fn ->
-              Enum.reduce(rotate(cases, i), samples, fn entry, acc ->
-                {key, row} = measure(entry, n, i)
+          Agent.update(
+            pid,
+            fn samples ->
+              Ritmica.RelationRead.during(groups, &__MODULE__.observe_relation/1, fn ->
+                Enum.reduce(rotate(cases, i), samples, fn entry, acc ->
+                  {key, row} = measure(entry, n, i)
 
-                if i > @warm do
-                  Map.update(acc, n, %{key => [row]}, fn values ->
-                    Map.update(values, key, [row], &(&1 ++ [row]))
-                  end)
-                else
-                  acc
-                end
+                  if i > @warm do
+                    Map.update(acc, n, %{key => [row]}, fn values ->
+                      Map.update(values, key, [row], &(&1 ++ [row]))
+                    end)
+                  else
+                    acc
+                  end
+                end)
               end)
-            end)
-          end, :infinity)
+            end,
+            :infinity
+          )
         end
       end
 
@@ -260,9 +304,9 @@ defmodule RelationsProfile do
   end
 
   def groups("old", nil), do: []
-  def groups("old", target) when target in ["crm", "combined"], do: [:a, :s, :p]
-  def groups("new", "crm"), do: [:c]
-  def groups("new", target) when target in [nil, "combined"], do: @groups
+  def groups("old", target) when target in ["people", "combined", "catalog"], do: @groups
+  def groups("new", "people"), do: [:d]
+  def groups("new", target) when target in [nil, "combined", "catalog"], do: @groups ++ [:d]
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
@@ -293,7 +337,14 @@ defmodule RelationsProfile do
     keys = ~w(A1 A2 A3 A4 S1 S2 S3 P1 P2 P3 W1 W2 W3 W4 W5 C1 C2 C3 C4)
     budgets = [8, 9, 8, 9, 11, 11, 11, 9, 8, 9, 36, 46, 66, 48, 57, 12, 12, 12, 12]
 
-    for {key, budget} <- Enum.zip(keys, budgets) do
+    limits =
+      if System.get_env("RELATIONS_SUITE") == "people-v1" do
+        Enum.zip(~w(D1 D2 D3 D4 D5 D6 D7 D8 D9), [2, 9, 9, 11, 8, 7, 6, 9, 9])
+      else
+        Enum.zip(keys, budgets)
+      end
+
+    for {key, budget} <- limits do
       counts =
         for size <- [1, 10, 100] do
           [[_, count | _]] = Map.fetch!(samples[size], key)
@@ -355,7 +406,8 @@ defmodule RelationsProfile do
       {"D1", fn -> Organizations.list_for_account(admin.id) end, one},
       {"D2", fn -> Organizations.list_branches(a, o) end, many},
       {"D3", fn -> Organizations.list_branches(admin.id, o) end, one},
-      {"D4", fn -> Ritmica.Identity.team_directory(a, o) end, fn v -> length(v.members) == n + 1 end},
+      {"D4", fn -> Ritmica.Identity.team_directory(a, o) end,
+       fn v -> length(v.members) == n + 1 end},
       {"D5", fn -> Ritmica.Identity.list_memberships(a, o) end, fn v -> length(v) == n + 1 end},
       {"D6", fn -> Organizations.branches_for_operator(op, o) end, many},
       {"D7", fn -> Organizations.get_for_operator(op, o) end, fn v -> v.id == o end},
@@ -469,5 +521,10 @@ case System.argv() do
 
   _ ->
     groups = RelationsProfile.groups(System.get_env("RELATIONS_VARIANT", "old"), target)
-    Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)
+
+    Ritmica.RelationRead.during(
+      groups,
+      &RelationsProfile.observe_relation/1,
+      &RelationsProfile.run/0
+    )
 end

@@ -187,16 +187,18 @@ defmodule Ritmica.Customers do
             select: c.person_id
           )
 
-        {:ok,
-         Repo.all(
-           from(c in query,
-             where: c.person_id not in subquery(local),
-             order_by: c.id,
-             limit: 15,
-             select: %{id: c.id, name: c.name, phone: nil, contact_email: nil}
-           )
-         )
-         |> Enum.map(&Map.put(&1, :candidate, contact))}
+        rows =
+          Repo.all(
+            from(c in query,
+              where: c.person_id not in subquery(local),
+              order_by: c.id,
+              limit: 15,
+              select: %{id: c.id, name: c.name, phone: nil, contact_email: nil}
+            )
+          )
+
+        with :ok <- refs(:contact_candidates, {:location, branch}, :customer, rows),
+             do: {:ok, Enum.map(rows, &Map.put(&1, :candidate, contact))}
       end
     end)
   end
@@ -255,9 +257,16 @@ defmodule Ritmica.Customers do
   end
 
   @doc false
-  def local_link(%Customer{branch_id: branch} = customer, branch), do: {:ok, customer}
+  def local_link(customer, branch) do
+    with {:ok, local} <- ensure_local(customer, branch),
+         :ok <- refs(:local_card, {:location, branch}, :customer, [local]) do
+      {:ok, local}
+    end
+  end
 
-  def local_link(%Customer{organization_id: org, person_id: person}, branch) do
+  defp ensure_local(%Customer{branch_id: branch} = customer, branch), do: {:ok, customer}
+
+  defp ensure_local(%Customer{organization_id: org, person_id: person}, branch) do
     root = lock_contact(org, person)
 
     case Repo.get_by(Customer, organization_id: org, person_id: person, branch_id: branch) do
@@ -287,10 +296,39 @@ defmodule Ritmica.Customers do
     )
   end
 
-  def same_person?(_, id, id), do: true
+  def same_person?(org, id, other) do
+    same = id == other or Repo.exists?(from(c in person_ids(org, id), where: c.id == ^other))
 
-  def same_person?(org, id, other),
-    do: Repo.exists?(from(c in person_ids(org, id), where: c.id == ^other))
+    if Ritmica.RelationRead.enabled?(:d) and is_integer(id) and is_integer(other) do
+      q = %{key: {:customers, :person_match}, scope: :company}
+
+      :ok =
+        Ritmica.RelationRead.exists(
+          Ritmica.Customers.RelationDirectory,
+          q,
+          {:customer, id},
+          {:customer, other},
+          same
+        )
+    end
+
+    same
+  end
+
+  defp refs(key, source, type, rows) do
+    Ritmica.RelationRead.references(
+      Ritmica.Customers.RelationDirectory,
+      {:customers, key},
+      source,
+      type,
+      rows
+    )
+  end
+
+  def verify_category(customer) do
+    rows = if customer.category_id, do: [%{id: customer.category_id}], else: []
+    refs(:customer_category, {:customer, customer.id}, :category, rows)
+  end
 
   def search_phone(actor, organization_id, phone) do
     with_storage(actor, organization_id, :customers, fn opts, membership ->
@@ -306,7 +344,8 @@ defmodule Ritmica.Customers do
             opts
           )
 
-        {:ok, results}
+        with :ok <- refs(:phone_matches, {:account, actor}, :customer, results),
+             do: {:ok, results}
       end
     end)
   end
@@ -368,6 +407,8 @@ defmodule Ritmica.Customers do
       end
 
     {rows, rest} = ordered |> limit(^(limit + 1)) |> Repo.all(opts) |> Enum.split(limit)
+
+    :ok = refs(:visible_customers, {:account, member.account_id}, :customer, rows)
 
     %{
       rows: Enum.map(rows, &visible_customer(&1, member)),
@@ -585,7 +626,10 @@ defmodule Ritmica.Customers do
             order_by: [desc: c.id]
           )
 
-        {:ok, Ritmica.ListPage.read(query, page)}
+        result = Ritmica.ListPage.read(query, page)
+
+        with :ok <- refs(:customer_consents, {:customer, customer.id}, :consent, result.rows),
+             do: {:ok, result}
       end
     end)
   end
@@ -600,13 +644,16 @@ defmodule Ritmica.Customers do
   def list_consents(actor, organization_id, customer_id) do
     Access.run(actor, organization_id, :customers, fn membership ->
       with {:ok, customer} <- scoped_customer(membership, customer_id) do
-        {:ok,
-         Repo.all(
-           from(c in Consent,
-             where: c.organization_id == ^organization_id and c.customer_id == ^customer.id,
-             order_by: c.id
-           )
-         )}
+        rows =
+          Repo.all(
+            from(c in Consent,
+              where: c.organization_id == ^organization_id and c.customer_id == ^customer.id,
+              order_by: c.id
+            )
+          )
+
+        with :ok <- refs(:customer_consents, {:customer, customer.id}, :consent, rows),
+             do: {:ok, rows}
       end
     end)
   end
@@ -653,9 +700,16 @@ defmodule Ritmica.Customers do
   def scoped_customer(membership, id, opts \\ [])
 
   def scoped_customer(membership, id, opts) when is_integer(id),
-    do: membership |> scoped_customers() |> Repo.get(id, opts) |> Access.found()
+    do: visible_card(membership, Repo.get(scoped_customers(membership), id, opts))
 
   def scoped_customer(_, _, _), do: {:error, :not_found}
+
+  defp visible_card(member, row) do
+    with :ok <- refs(:visible_customers, {:account, member.account_id}, :customer, List.wrap(row)),
+         {:ok, customer} <- Access.found(row),
+         :ok <- verify_category(customer),
+         do: {:ok, customer}
+  end
 
   @doc false
   def scoped_customers(%Access{} = member) do

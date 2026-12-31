@@ -1,5 +1,6 @@
 """Summarise three independent Relations runs or compare two sets. Standard library only."""
 import argparse
+import os
 import json
 from pathlib import Path
 from statistics import median
@@ -14,6 +15,11 @@ CASES = {
     "C1": "Сегменты со счётчиками", "C2": "Состав по снимку",
     "C3": "До первого расчёта", "C4": "Поиск по снимку",
 }
+if os.environ.get("RELATIONS_SUITE") == "people-v1":
+    CASES = dict(zip((f"D{i}" for i in range(1, 10)), [
+        "Компании сотрудника", "Локации владельца", "Явные локации", "Команда",
+        "Членства", "Локации оператора", "Компания оператора", "Поиск клиентов", "Пустой поиск"
+    ]))
 SIZES = ["1", "10", "100"]
 COLUMNS = ["wall_us", "sql", "rows", "db_us", "queue_us", "decode_us"]
 

@@ -75,6 +75,16 @@ defmodule Ritmica.RelationRead do
     end
   end
 
+  # Keep the domain's order. Each page contains only the authorized references.
+  def references(dir, key, source, type, rows) do
+    if enabled?(:d) do
+      items = for row <- rows, do: %{target: {type, row.id}, fields: %{}}
+      pages(dir, %{key: key, scope: :company}, source, items)
+    else
+      :ok
+    end
+  end
+
   def exists(dir, query, source, target, active) do
     value = %{value: active, origin: %{kind: :direct}}
     op = {:exists, source, target}

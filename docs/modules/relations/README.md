@@ -1,11 +1,41 @@
 # Связи Ritmica
 
+- [access](access.md) · [JSON](access.json)
+- [identity](identity.md) · [JSON](identity.json)
+- [setup](setup.md) · [JSON](setup.json)
+- [organizations](organizations.md) · [JSON](organizations.json)
+- [customers](customers.md) · [JSON](customers.json)
 - [catalog](catalog.md) · [JSON](catalog.json)
 - [spaces](spaces.md) · [JSON](spaces.json)
 - [crm](crm.md) · [JSON](crm.json)
 
 ```mermaid
 flowchart LR
+  node_account["account"] -->|"access.account_company"| node_company["company"]
+  node_account["account"] -->|"access.account_location"| node_location["location"]
+  node_account["account"] -->|"access.allowed_locations"| node_location["location"]
+  node_account["account"] -->|"identity.account_customer"| node_customer["customer"]
+  node_account["account"] -->|"identity.active_member"| node_company["company"]
+  node_company["company"] -->|"identity.company_memberships"| node_membership["membership"]
+  node_invitation["invitation"] -->|"identity.invite_grants"| node_location["location"]
+  node_membership["membership"] -->|"identity.member_grants"| node_location["location"]
+  node_company["company"] -->|"identity.requested_locations"| node_location["location"]
+  node_company["company"] -->|"identity.team_invitations"| node_invitation["invitation"]
+  node_company["company"] -->|"identity.team_members"| node_membership["membership"]
+  node_account["account"] -->|"setup.account_companies"| node_company["company"]
+  node_company["company"] -->|"setup.active_owners"| node_account["account"]
+  node_company["company"] -->|"setup.created_location"| node_location["location"]
+  node_account["account"] -->|"setup.member_locations"| node_location["location"]
+  node_account["account"] -->|"setup.undo_location"| node_location["location"]
+  node_account["account"] -->|"organizations.operator_company"| node_company["company"]
+  node_company["company"] -->|"organizations.operator_locations"| node_location["location"]
+  node_location["location"] -->|"customers.contact_candidates"| node_customer["customer"]
+  node_customer["customer"] -->|"customers.customer_category"| node_category["category"]
+  node_customer["customer"] -->|"customers.customer_consents"| node_consent["consent"]
+  node_location["location"] -->|"customers.local_card"| node_customer["customer"]
+  node_customer["customer"] -->|"customers.person_match"| node_customer["customer"]
+  node_account["account"] -->|"customers.phone_matches"| node_customer["customer"]
+  node_account["account"] -->|"customers.visible_customers"| node_customer["customer"]
   node_category["category"] -->|"catalog.category_assignments"| node_service_assignment["service_assignment"]
   node_category["category"] -->|"catalog.category_locations"| node_location["location"]
   node_category["category"] -->|"catalog.category_services"| node_service["service"]

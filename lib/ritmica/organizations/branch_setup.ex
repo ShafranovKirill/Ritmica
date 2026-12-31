@@ -67,12 +67,29 @@ defmodule Ritmica.Organizations.BranchSetup do
              |> put_change(:spaces_creation_key, key)
              |> put_change(:spaces_creation_fingerprint, hash)
            ),
+         :ok <- verify_created(org, branch),
          :ok <- save_map_preview(branch, nil, map_preview(branch.map_point, attrs)),
          :ok <- Ritmica.Catalog.inherit_branch(branch),
          :ok <- Spaces.put_settings(actor, branch, space_drafts(attrs), new_branch: true),
          {:ok, _} <- SiteAddresses.ensure_branch_path(org, branch.id, branch.name),
          {:ok, _} <- Audit.record(actor, org, "branch.created", branch.id) do
       {:ok, branch}
+    end
+  end
+
+  defp verify_created(org, branch) do
+    if Ritmica.RelationRead.enabled?(:d) do
+      q = %{key: {:setup, :created_location}, scope: :company}
+
+      Ritmica.RelationRead.exists(
+        Ritmica.Setup.RelationDirectory,
+        q,
+        {:company, org},
+        {:location, branch.id},
+        branch.organization_id == org
+      )
+    else
+      :ok
     end
   end
 

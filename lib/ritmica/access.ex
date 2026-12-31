@@ -196,7 +196,11 @@ defmodule Ritmica.Access do
            Repo.one(query, prefix: "public") || visit_permissions(account_id, organization_id),
          true <- Ritmica.Permissions.allowed?(member, policies, action) do
       scoped = Ritmica.Permissions.for_action(member, policies, action)
-      authorize_profile(scoped, action, local_prefix)
+
+      with {:ok, _} = result <- authorize_profile(scoped, action, local_prefix),
+           :ok <- verify_access(scoped, :account_company, {:company, organization_id}) do
+        result
+      end
     else
       _ -> {:error, :forbidden}
     end
@@ -279,13 +283,29 @@ defmodule Ritmica.Access do
   def branch(membership, branch_id, opts \\ [])
 
   def branch(membership, branch_id, opts) when is_integer(branch_id) do
-    membership
-    |> branches()
-    |> Repo.get(branch_id, opts)
-    |> found()
+    with {:ok, branch} <- found(Repo.get(branches(membership), branch_id, opts)),
+         :ok <- verify_access(membership, :account_location, {:location, branch.id}) do
+      {:ok, branch}
+    end
   end
 
   def branch(_, _, _), do: {:error, :not_found}
+
+  defp verify_access(member, key, target) do
+    if Ritmica.RelationRead.enabled?(:d) do
+      q = %{key: {:access, key}, scope: :company}
+
+      Ritmica.RelationRead.exists(
+        Ritmica.Access.RelationDirectory,
+        q,
+        {:account, member.account_id},
+        target,
+        true
+      )
+    else
+      :ok
+    end
+  end
 
   def contacts?(membership), do: membership.role == :owner or membership.view_contacts
 

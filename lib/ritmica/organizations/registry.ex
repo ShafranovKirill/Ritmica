@@ -162,12 +162,29 @@ defmodule Ritmica.Organizations.Registry do
 
   def get_for_operator(actor, organization_id) when is_integer(organization_id) do
     Access.run_operator(actor, fn ->
-      Access.found(
-        Repo.get(
-          from(o in Organization, select_merge: %{booking_english: o.booking_english}),
-          organization_id
-        )
-      )
+      with {:ok, org} <-
+             Access.found(
+               Repo.get(
+                 from(o in Organization, select_merge: %{booking_english: o.booking_english}),
+                 organization_id
+               )
+             ) do
+        if Ritmica.RelationRead.enabled?(:d) do
+          q = %{key: {:organizations, :operator_company}, scope: :company}
+
+          with :ok <-
+                 Ritmica.RelationRead.exists(
+                   Ritmica.Organizations.RelationDirectory,
+                   q,
+                   {:account, actor},
+                   {:company, org.id},
+                   true
+                 ),
+               do: {:ok, org}
+        else
+          {:ok, org}
+        end
+      end
     end)
   end
 
@@ -180,6 +197,16 @@ defmodule Ritmica.Organizations.Registry do
       do: operator_branches(actor, organization_id, {page, selected})
 
   def branch_page(_, _, _, _), do: {:error, :invalid_filters}
+
+  defp verify_locations(org, rows) do
+    Ritmica.RelationRead.references(
+      Ritmica.Organizations.RelationDirectory,
+      {:organizations, :operator_locations},
+      {:company, org},
+      :location,
+      rows
+    )
+  end
 
   defp operator_branches(actor, organization_id, criteria) do
     Access.run_operator(actor, fn ->
@@ -207,12 +234,17 @@ defmodule Ritmica.Organizations.Registry do
 
         case criteria do
           nil ->
-            {:ok, Repo.all(query, opts)}
+            rows = Repo.all(query, opts)
+            with :ok <- verify_locations(organization_id, rows), do: {:ok, rows}
 
           {page, id} ->
             result = Ritmica.ListPage.read(query, page, opts)
             selected = if id, do: Repo.get(query, id, opts)
-            {:ok, Map.put(result, :selected, selected)}
+
+            with :ok <- verify_locations(organization_id, result.rows),
+                 :ok <- verify_locations(organization_id, List.wrap(selected)) do
+              {:ok, Map.put(result, :selected, selected)}
+            end
         end
       end)
     end)

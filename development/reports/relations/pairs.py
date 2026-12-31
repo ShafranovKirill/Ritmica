@@ -21,7 +21,7 @@ def main(root):
             block.append(runs)
         blocks.append(block)
 
-    print("# Парные серии A/S/P/W/C\n")
+    print("# Парные серии " + ("people-v1" if "D1" in CASES else "A/S/P/W/C") + "\n")
     print("Первый блок AB BA AB, второй BA AB BA. A — прежний путь, B — Relix. "
           "Время в мс. Показаны медианы по трём сериям и максимумы SQL и строк.\n")
     regressions = []

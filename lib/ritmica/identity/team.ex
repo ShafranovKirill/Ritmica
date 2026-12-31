@@ -47,15 +47,65 @@ defmodule Ritmica.Identity.Team do
         )
         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-      {:ok,
-       %{
-         members: members,
-         dismissed_members: dismissed,
-         grants: grants,
-         invitation_grants: invitation_grants,
-         invitations:
-           if(mode == :directory, do: directory_invites(org), else: invitation_rows(org))
-       }}
+      invites = if(mode == :directory, do: directory_invites(org), else: invitation_rows(org))
+
+      with :ok <- check_team(org, members ++ dismissed, invites, grants, invitation_grants) do
+        {:ok,
+         %{
+           members: members,
+           dismissed_members: dismissed,
+           grants: grants,
+           invitation_grants: invitation_grants,
+           invitations: invites
+         }}
+      end
+    end)
+  end
+
+  defp check_team(org, staff, invites, grants, invitation_grants) do
+    if Ritmica.RelationRead.enabled?(:d) do
+      dir = Ritmica.Identity.RelationDirectory
+      members = Enum.map(staff, &elem(&1, 0))
+
+      with :ok <-
+             Ritmica.RelationRead.references(
+               dir,
+               {:identity, :team_members},
+               {:company, org},
+               :membership,
+               members
+             ),
+           :ok <-
+             Ritmica.RelationRead.references(
+               dir,
+               {:identity, :team_invitations},
+               {:company, org},
+               :invitation,
+               invites
+             ),
+           :ok <- check_grants(:member_grants, :membership, members, grants) do
+        check_grants(:invite_grants, :invitation, invites, invitation_grants)
+      end
+    else
+      :ok
+    end
+  end
+
+  defp check_grants(key, type, rows, grants) do
+    sources = Map.keys(grants) ++ Enum.map(rows, & &1.id)
+
+    Enum.reduce_while(Enum.uniq(sources), :ok, fn id, _ ->
+      refs = for location <- Map.get(grants, id, []), do: {:location, location}
+
+      case Ritmica.RelationRead.grouped(
+             Ritmica.Identity.RelationDirectory,
+             {:identity, key},
+             {type, id},
+             refs
+           ) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
     end)
   end
 

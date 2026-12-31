@@ -144,6 +144,7 @@ defmodule Ritmica.CRM do
                  )
                )
              ),
+           :ok <- Customers.verify_category(customer),
            true <- customer.category_id == expected,
            {:ok, _} <- Repo.update(change(customer, category_id: category_id)),
            {:ok, _} <- Audit.record(actor, org, "customer.classified", customer.id) do

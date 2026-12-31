@@ -26,6 +26,23 @@ defmodule Ritmica.Organizations.OwnerLinks do
         )
       )
 
+    with :ok <- verify_owners(org, active), do: sync_active(profile, active)
+  end
+
+  defp verify_owners(org, active) do
+    if Ritmica.RelationRead.enabled?(:d) do
+      Ritmica.RelationRead.grouped(
+        Ritmica.Setup.RelationDirectory,
+        {:setup, :active_owners},
+        {:company, org},
+        Enum.map(active, &{:account, &1})
+      )
+    else
+      :ok
+    end
+  end
+
+  defp sync_active(profile, active) do
     changes =
       if profile.counterparty_id && profile.counterparty_id not in active,
         do: [counterparty_id: nil],

@@ -59,10 +59,20 @@ defmodule Ritmica.Identity do
 
   def list_memberships(actor, organization_id) do
     Access.run(actor, organization_id, :manage, fn _ ->
-      {:ok,
-       Repo.all(
-         from(m in Membership, where: m.organization_id == ^organization_id, order_by: m.id)
-       )}
+      rows =
+        Repo.all(
+          from(m in Membership, where: m.organization_id == ^organization_id, order_by: m.id)
+        )
+
+      with :ok <-
+             Ritmica.RelationRead.references(
+               Ritmica.Identity.RelationDirectory,
+               {:identity, :company_memberships},
+               {:company, organization_id},
+               :membership,
+               rows
+             ),
+           do: {:ok, rows}
     end)
   end
 
@@ -626,6 +636,7 @@ defmodule Ritmica.Identity do
              {:ok, _} <- Access.authorize(actor, organization_id, :manage),
              :ok <- allow_revocation(actor, account_id),
              {:ok, membership} <- Access.found(active_membership(organization_id, account_id)),
+             :ok <- verify_active(organization_id, account_id, true),
              {:ok, membership} <-
                membership |> change(revoked_at: DateTime.utc_now()) |> Repo.update(),
              {:ok, _} <- Audit.record(actor, organization_id, "membership.revoked", membership.id) do
@@ -740,14 +751,28 @@ defmodule Ritmica.Identity do
   defp validate_grants(organization_id, role, [_ | _] = branch_ids) when role != :owner do
     ids = Enum.uniq(branch_ids)
 
-    if Enum.all?(ids, &is_integer/1) and
-         Repo.aggregate(
-           from(b in Branch, where: b.organization_id == ^organization_id and b.id in ^ids),
-           :count
-         ) == length(ids) do
-      :ok
+    with true <- Enum.all?(ids, &is_integer/1),
+         count =
+           Repo.aggregate(
+             from(b in Branch, where: b.organization_id == ^organization_id and b.id in ^ids),
+             :count
+           ),
+         true <- count == length(ids) do
+      if Ritmica.RelationRead.enabled?(:d) do
+        q = %{key: {:identity, :requested_locations}, scope: :company}
+
+        Ritmica.RelationRead.count(
+          Ritmica.Identity.RelationDirectory,
+          q,
+          {:company, organization_id},
+          count,
+          %{kind: :direct}
+        )
+      else
+        :ok
+      end
     else
-      {:error, :invalid_branch_grants}
+      false -> {:error, :invalid_branch_grants}
     end
   end
 
@@ -764,7 +789,27 @@ defmodule Ritmica.Identity do
   end
 
   defp active_member_absent(organization_id, account_id) do
-    if active_membership(organization_id, account_id), do: {:error, :already_member}, else: :ok
+    active = not is_nil(active_membership(organization_id, account_id))
+
+    with :ok <- verify_active(organization_id, account_id, active) do
+      if active, do: {:error, :already_member}, else: :ok
+    end
+  end
+
+  defp verify_active(org, account, active) do
+    if Ritmica.RelationRead.enabled?(:d) do
+      q = %{key: {:identity, :active_member}, scope: :company}
+
+      Ritmica.RelationRead.exists(
+        Ritmica.Identity.RelationDirectory,
+        q,
+        {:account, account},
+        {:company, org},
+        active
+      )
+    else
+      :ok
+    end
   end
 
   defp issue_invitation(actor, organization, account_id, role, branch_ids, opts) do

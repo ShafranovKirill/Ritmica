@@ -40,6 +40,20 @@ defmodule Ritmica.Organizations do
     to: Ritmica.Organizations.Registry
 
   def list_for_account(actor) when is_integer(actor) do
+    with {:ok, rows} <- account_companies(actor),
+         :ok <-
+           Ritmica.RelationRead.references(
+             Ritmica.Setup.RelationDirectory,
+             {:setup, :account_companies},
+             {:account, actor},
+             :company,
+             rows
+           ) do
+      {:ok, rows}
+    end
+  end
+
+  defp account_companies(actor) do
     case Ritmica.Workplace.operator_visit(actor) do
       %{organization_id: id} ->
         org = Directory.booking_company!(id)
@@ -288,14 +302,27 @@ defmodule Ritmica.Organizations do
     read = fn context, membership ->
       opts = [prefix: OrganizationStorage.prefix(context)]
 
-      if action == :member do
-        {:ok, member_branches(membership, opts)}
-      else
-        query =
-          from(b in Directory.scoped_branches(membership), order_by: [desc: b.default, asc: b.id])
+      rows =
+        if action == :member do
+          member_branches(membership, opts)
+        else
+          query =
+            from(b in Directory.scoped_branches(membership),
+              order_by: [desc: b.default, asc: b.id]
+            )
 
-        {:ok, with_counts(query, organization_id, opts)}
-      end
+          with_counts(query, organization_id, opts)
+        end
+
+      with :ok <-
+             Ritmica.RelationRead.references(
+               Ritmica.Setup.RelationDirectory,
+               {:setup, :member_locations},
+               {:account, actor},
+               :location,
+               rows
+             ),
+           do: {:ok, rows}
     end
 
     if block,
