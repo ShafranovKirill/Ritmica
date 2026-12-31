@@ -82,9 +82,14 @@ defmodule Ritmica.RelationRead do
   end
 
   # Keep the domain's order. Each page contains only the authorized references.
-  def references(dir, key, source, type, rows) do
+  def references(dir, key, source, type, rows, fields \\ []) do
     if enabled?(:d) do
-      items = for row <- rows, do: %{target: {type, row.id}, fields: %{}}
+      items =
+        Enum.with_index(rows, fn row, index ->
+          projection = Map.put(Map.take(row, fields), :position, index)
+          %{target: {type, row.id}, fields: projection}
+        end)
+
       pages(dir, %{key: key, scope: :company}, source, items)
     else
       :ok

@@ -9,7 +9,7 @@ defmodule Ritmica.Organizations.Relations do
       scopes: [:company],
       policies: [:organizations],
       lifecycles: [:current],
-      projections: %{reference: %{}},
+      projections: %{reference: %{position: :integer}},
       filters: %{},
       limits: %{
         owner: %{
@@ -52,7 +52,11 @@ defmodule Ritmica.Organizations.Relations do
       identity: :target,
       sources: [:direct],
       projection: if(action == :page, do: :reference),
-      ordering: [{:target_id, :asc, :last}],
+      ordering:
+        if(action == :page,
+          do: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+          else: [{:target_id, :asc, :last}]
+        ),
       traversal: :live,
       definition: "lib/ritmica/organizations/relations.ex",
       operations: %{action => profile}

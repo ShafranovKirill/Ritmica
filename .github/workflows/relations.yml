@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/relations.yml'
       - 'development/reports/relations/profile.exs'
+      - 'lib/ritmica/*/relations.ex'
       - 'development/reports/relations/batch.sql'
       - 'priv/repo/migrations/20261231000200_segment_revisions.exs'
 permissions:

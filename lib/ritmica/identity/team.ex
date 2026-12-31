@@ -73,7 +73,8 @@ defmodule Ritmica.Identity.Team do
                {:identity, :team_members},
                {:company, org},
                :membership,
-               members
+               members,
+               [:all_branches]
              ),
            :ok <-
              Ritmica.RelationRead.references(
@@ -81,7 +82,8 @@ defmodule Ritmica.Identity.Team do
                {:identity, :team_invitations},
                {:company, org},
                :invitation,
-               invites
+               invites,
+               [:all_branches]
              ),
            :ok <- check_grants(:member_grants, :membership, members, grants) do
         check_grants(:invite_grants, :invitation, invites, invitation_grants)

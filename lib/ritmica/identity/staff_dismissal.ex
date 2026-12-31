@@ -11,7 +11,16 @@ defmodule Ritmica.Identity.StaffDismissal do
     result =
       Access.run_locked(actor, org, :manage, "FOR NO KEY UPDATE", fn _ ->
         with {:ok, {person, member}} <- target(org, target),
-             :ok <- allowed(actor, member) do
+             :ok <- allowed(actor, member),
+             :ok <-
+               Ritmica.RelationRead.references(
+                 Ritmica.Identity.RelationDirectory,
+                 {:identity, :team_members},
+                 {:company, org},
+                 :membership,
+                 List.wrap(member),
+                 [:all_branches]
+               ) do
           if already_dismissed?(person, member) do
             {:ok, nil}
           else

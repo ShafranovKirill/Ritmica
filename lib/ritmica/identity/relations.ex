@@ -16,7 +16,10 @@ defmodule Ritmica.Identity.Relations do
       scopes: [:company],
       policies: [:identity],
       lifecycles: [:current],
-      projections: %{reference: %{}},
+      projections: %{
+        reference: %{position: :integer},
+        grant: %{position: :integer, all_branches: :boolean}
+      },
       filters: %{},
       limits: %{
         owner: %{
@@ -31,6 +34,8 @@ defmodule Ritmica.Identity.Relations do
         }
       },
       questions: [
+        question(:owned_companies, :account, :company, :grouped),
+        question(:affected_accounts, :company, :account, :grouped),
         question(:company_memberships, :company, :membership, :page),
         question(:team_members, :company, :membership, :page),
         question(:team_invitations, :company, :invitation, :page),
@@ -63,8 +68,17 @@ defmodule Ritmica.Identity.Relations do
       cardinality: :many_to_many,
       identity: :target,
       sources: [:direct],
-      projection: if(action == :page, do: :reference),
-      ordering: [{:target_id, :asc, :last}],
+      projection:
+        cond do
+          action != :page -> nil
+          to in [:membership, :invitation] -> :grant
+          true -> :reference
+        end,
+      ordering:
+        if(action == :page,
+          do: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+          else: [{:target_id, :asc, :last}]
+        ),
       traversal: :live,
       definition: "lib/ritmica/identity/relations.ex",
       operations: %{action => profile}

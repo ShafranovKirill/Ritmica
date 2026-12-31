@@ -15,7 +15,7 @@ defmodule Ritmica.Customers.Relations do
       scopes: [:company],
       policies: [:customers],
       lifecycles: [:current],
-      projections: %{reference: %{}},
+      projections: %{reference: %{position: :integer}},
       filters: %{},
       limits: %{
         owner: %{
@@ -30,6 +30,7 @@ defmodule Ritmica.Customers.Relations do
         }
       },
       questions: [
+        question(:own_card, :account, :customer, :page),
         question(:visible_customers, :account, :customer, :page),
         question(:phone_matches, :account, :customer, :page),
         question(:contact_candidates, :location, :customer, :page),
@@ -63,7 +64,11 @@ defmodule Ritmica.Customers.Relations do
       identity: :target,
       sources: [:direct],
       projection: if(action == :page, do: :reference),
-      ordering: [{:target_id, :asc, :last}],
+      ordering:
+        if(action == :page,
+          do: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+          else: [{:target_id, :asc, :last}]
+        ),
       traversal: :live,
       definition: "lib/ritmica/customers/relations.ex",
       operations: %{action => profile}

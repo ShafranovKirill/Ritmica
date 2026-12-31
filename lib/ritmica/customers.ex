@@ -585,13 +585,15 @@ defmodule Ritmica.Customers do
   def get_own(actor, organization_id, customer_id)
       when is_integer(actor) and is_integer(organization_id) and is_integer(customer_id) do
     OrganizationStorage.run(organization_id, fn ->
-      Access.found(
+      row =
         Repo.get_by(Customer,
           id: customer_id,
           organization_id: organization_id,
           account_id: actor
         )
-      )
+
+      with :ok <- refs(:own_card, {:account, actor}, :customer, List.wrap(row)),
+           do: Access.found(row)
     end)
   end
 

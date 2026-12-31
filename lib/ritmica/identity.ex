@@ -70,7 +70,8 @@ defmodule Ritmica.Identity do
                {:identity, :company_memberships},
                {:company, organization_id},
                :membership,
-               rows
+               rows,
+               [:all_branches]
              ),
            do: {:ok, rows}
     end)
@@ -146,6 +147,32 @@ defmodule Ritmica.Identity do
 
   def resend_owner_invitation(_, _, _), do: {:error, :not_found}
 
+  # Both role editors notify exactly the accounts selected under the policy lock.
+  defp affected_accounts(org, role) do
+    query =
+      from(m in Membership,
+        where: m.organization_id == ^org and is_nil(m.revoked_at),
+        select: m.account_id
+      )
+
+    accounts = Repo.all(where(query, ^role))
+
+    if Ritmica.RelationRead.enabled?(:d) do
+      refs = Enum.map(accounts, &{:account, &1})
+
+      with :ok <-
+             Ritmica.RelationRead.grouped(
+               Ritmica.Identity.RelationDirectory,
+               {:identity, :affected_accounts},
+               {:company, org},
+               refs
+             ),
+           do: {:ok, accounts}
+    else
+      {:ok, accounts}
+    end
+  end
+
   def update_role(actor, org, role, policy, expected) do
     result =
       with_policy_admin(actor, org, fn ->
@@ -161,13 +188,7 @@ defmodule Ritmica.Identity do
                |> change(role_policies: Map.put(organization.role_policies, key, policy))
                |> Repo.update(),
              {:ok, _} <- Audit.record(actor, org, "role.permissions_updated", organization.id) do
-          {:ok,
-           Repo.all(
-             from(m in Membership,
-               where: m.organization_id == ^org and m.role == ^base_role and is_nil(m.revoked_at),
-               select: m.account_id
-             )
-           )}
+          affected_accounts(org, dynamic([m], m.role == ^base_role))
         else
           false -> {:error, :invalid_role}
           error -> error
@@ -228,14 +249,7 @@ defmodule Ritmica.Identity do
              action =
                if(source == :existing, do: "role.permissions_updated", else: "role.created"),
              {:ok, _} <- Audit.record(actor, org, action, org) do
-          {:ok,
-           Repo.all(
-             from(m in Membership,
-               where:
-                 m.organization_id == ^org and m.custom_role == ^key and is_nil(m.revoked_at),
-               select: m.account_id
-             )
-           )}
+          affected_accounts(org, dynamic([m], m.custom_role == ^key))
         else
           false -> {:error, :invalid_role}
           error -> error
