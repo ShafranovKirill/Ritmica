@@ -82,7 +82,7 @@ defmodule RelationsProfile do
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
 
-      for groups <- [[:services]] ++ variants ++ [[]] do
+      for groups <- [[:services]] ++ variants ++ [[:a, :s], [:a], []] do
         Process.delete(:operations)
         result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
         unless result === original, do: raise("different #{key} for #{inspect(groups)}")
@@ -351,14 +351,13 @@ groups =
   case System.get_env("RELATIONS_VARIANT", "old") do
     "new" ->
       case System.get_env("RELATIONS_TARGET") do
-        "services" -> [:services]
-        "assignments" -> [:a]
+        "spaces" -> [:s]
+        "combined" -> [:a, :s]
         nil -> [:a, :s, :p, :c]
       end
 
-
     "old" ->
-      []
+      if System.get_env("RELATIONS_TARGET"), do: [:a], else: []
   end
 
 Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)
