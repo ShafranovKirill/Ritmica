@@ -11,18 +11,18 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
 
   @endpoint RitmicaWeb.Endpoint
 
-  test "each catalog group can roll back independently" do
-    for disabled <- [:p, :a, :s] do
-      enabled = [:a, :s, :p] -- [disabled]
+  test "each accepted group can roll back independently" do
+    accepted = [:a, :s, :p, :c]
+
+    for disabled <- accepted do
+      enabled = accepted -- [disabled]
 
       Ritmica.RelationRead.during(enabled, nil, fn ->
         refute Ritmica.RelationRead.enabled?(disabled)
         assert Enum.all?(enabled, &Ritmica.RelationRead.enabled?/1)
-        refute Ritmica.RelationRead.enabled?(:c)
       end)
 
-      assert Enum.all?([:a, :s, :p], &Ritmica.RelationRead.enabled?/1)
-      refute Ritmica.RelationRead.enabled?(:c)
+      assert Enum.all?(accepted, &Ritmica.RelationRead.enabled?/1)
     end
   end
 
