@@ -147,8 +147,8 @@ defmodule RelationsProfile do
               {queries, count, db, wait, decode} = Process.delete(:metrics)
 
               if statements = Process.delete(:statements) do
-                save_plans(key, n, Enum.reverse(statements))
                 bytes = :erlang.external_size(value)
+                save_plans(key, n, Enum.reverse(statements), bytes)
                 IO.puts("#{key} N=#{n} SQL=#{queries} rows=#{count} bytes=#{bytes}")
               end
 
@@ -240,7 +240,7 @@ defmodule RelationsProfile do
     end
   end
 
-  defp save_plans(key, n, statements) do
+  defp save_plans(key, n, statements, bytes) do
     plans =
       for {sql, params} <- statements, String.starts_with?(sql, "SELECT") do
         result = Repo.query!("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " <> sql, params)
@@ -249,7 +249,8 @@ defmodule RelationsProfile do
 
     true = plans != []
     path = Path.join(System.fetch_env!("RELATIONS_PLANS"), "#{key}-#{n}.json")
-    File.write!(path, Jason.encode!(%{calls: length(statements), plans: plans}))
+    report = %{calls: length(statements), plans: plans, result_bytes: bytes}
+    File.write!(path, Jason.encode!(report))
   end
 
   defp rotate(cases, i) do
@@ -334,11 +335,12 @@ defmodule RelationsProfile do
       {"P2", fn -> Catalog.service_placements(a, o, sid, b) end,
        fn v -> map_size(v) == 1 and places.(v) end},
       {"P3", fn -> Catalog.list_offerings(a, o, b) end, many},
-      {"W1", fn -> CatalogRead.load_network(a, o, %{}, nil) end, network},
+      {"W1", fn -> CatalogRead.load_network(a, o, %{}, nil) end,
+       fn v -> network.(v) and v.staff == [] and v.pass_types == [] and is_nil(v.card) end},
       {"W2", fn -> CatalogRead.load_network(a, o, info, nil) end,
        fn v -> network.(v) and places.(v.card) end},
       {"W3", fn -> CatalogRead.load_network(a, o, editor, nil) end,
-       fn v -> network.(v) and v.staff != [] end},
+       fn v -> network.(v) and v.staff != [] and is_nil(v.card) end},
       {"W4", fn -> CatalogRead.load_branch(a, o, s.branch, %{}) end, local},
       {"W5", fn -> CatalogRead.load_branch(a, o, s.branch, info) end,
        fn v -> local.(v) and places.(v.card) end},
