@@ -10,7 +10,7 @@ defmodule Ritmica.MixProject do
       start_permanent: Mix.env() == :prod,
       test_paths: ["test"],
       test_pattern: "*_test.exs",
-      relations: relations(Mix.env()),
+      relations: directories() ++ relations(Mix.env()),
       deps: deps()
     ]
   end
@@ -24,6 +24,30 @@ defmodule Ritmica.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
+
+  defp directories do
+    for {name, owner, registry, provider} <- [
+          {:catalog, "Catalog", Ritmica.Catalog.RelationDirectory, Ritmica.Catalog.Relations},
+          {:spaces, "Organizations", Ritmica.Spaces.RelationDirectory, Ritmica.Spaces.Relations},
+          {:crm, "Growth", Ritmica.CRM.RelationDirectory, Ritmica.CRM.Relations}
+        ] do
+      {name,
+       [
+         registry: registry,
+         modules: fn ->
+           for line <- File.stream!("scripts/boundaries/modules.txt"),
+               [^owner, mod | _] <- [String.split(line)],
+               do: Module.concat([mod])
+         end,
+         allowed: fn mod, fun, arity ->
+           mod == provider and arity == 2 and
+             (fun == :read or (name == :catalog and fun == :load_set))
+         end,
+         markdown: "docs/modules/relations/#{name}.md",
+         manifest: "docs/modules/relations/#{name}.json"
+       ]}
+    end
+  end
 
   defp relations(:test) do
     for {name, registry, provider} <- [

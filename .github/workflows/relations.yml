@@ -50,26 +50,8 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - uses: ./.github/actions/test-deps
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
-      - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Regenerate schema on disposable database
-        run: scripts/db_schema.sh && scripts/db_schema.sh --check
+      - run: mix run --no-start scripts/relation_directories.exs --write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: segment-schema
-          path: docs/engineering/database/schema.json
-      - name: Capture independent series and query plans
-        run: |
-          mkdir stage-01-old
-          git rev-parse HEAD > stage-01-old/sha
-          dir=development/reports/relations
-          for i in 1 2 3; do
-            mix run "$dir/profile.exs" "stage-01-old/run-$i.json"
-          done
-          RELATIONS_SMOKE=1 RELATIONS_PLANS=stage-01-old mix run "$dir/profile.exs"
-          python3 -B "$dir/compare.py" stage-01-old/run
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: stage-01-old
-          path: stage-01-old/
+          name: directories
+          path: docs/modules/relations/
