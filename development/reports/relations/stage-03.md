@@ -42,3 +42,19 @@ LATERAL ограничивает индексное чтение внутри г
 
 - [Стенд e823811b](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020136215) прошёл. В Actions выполнены scripts/db_schema.sh и scripts/db_schema.sh --check, три серии по 57 строк, контроль SQL и планы. Проверенный [снимок](../../../docs/engineering/database/schema.json) содержит два новых поля и три триггера. В [общем CI](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020141677) до получения артефакта foundation обнаружила прежний снимок, catalog прошёл 127 тестов. В Growth при параллельном создании схем возникли взаимные блокировки, поэтому новые фикстуры обновлены для последовательного выполнения. Также воспроизвёлся прежний таймаут GrowthWorkplaceTest:313.
 - [Этап 2](stage-02.md) проверил тестовые манифесты. Сверка рабочих реестров и подключение измерителя в CI относятся к этапу 4. Исходные сбои [foundation и browser](https://github.com/ShafranovKirill/Ritmica/actions/runs/52987556176) и [таймауты Growth](https://github.com/ShafranovKirill/Ritmica/actions/runs/53012819780/job/164146770934) учитываются отдельно.
+
+### Итог этапа 3
+
+[Проверенный код bbc4748c](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895). Условия выхода этапа 3 выполнены. Чтения A/S/P/C сверены в тестах через Relix без переключения W. На этапе 4 подключить тестовые адаптеры и провести парные измерения до включения групп.
+
+| Команды в Actions | Результат |
+| --- | --- |
+| [mix format --check-formatted, компиляция с --warnings-as-errors и документация](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164173909953) | 0 |
+| [scripts/boundaries.exs, mix xref graph --format cycles --fail-above 0](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164173909777) | 0, циклов нет |
+| Холодные dev/test/prod, контракты Relix без БД, сверка тестовых манифестов, demo и release | 0 |
+| [RELATIONS_SMOKE=1 mix run development/reports/relations/profile.exs и catalog](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164174083490) | 0, все 57 бюджетов и 129 тестов, включая 7 новых. Подтверждены одна выборка пар, постоянное число SQL для совместимости при 1/10/100, скрытая причина, отказы и продолжение. |
+| [growth](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164174083355) | 87 из 89. Все 6 новых прошли, включая обновление двух схем, новую компанию, возврат, конкуренцию на независимых соединениях с pg_blocking_pids, три порядка и смену ревизии. Блокировки фикстур не повторились. Два прежних таймаута GrowthWorkplaceTest 313/76. |
+| [foundation](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164174083428) и [browser](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164174083425) | scripts/db_schema.sh --check прошёл. В каждой группе по одной прежней ошибке, соответственно BusinessAuditTest branch_map_previews и workplace_test.exs:481 pro 360 false false actions. |
+| Остальные группы, включая [scheduling](https://github.com/ShafranovKirill/Ritmica/actions/runs/53020929895/job/164174083469) | 0 |
+
+Общий CI красный из-за четырёх ранее зафиксированных сбоев. Локально выполнены только редактирование, форматирование и проверка diff. Тесты, замеры, генерация и проверка схемы выполнялись в GitHub Actions. Изменения Relix не потребовались.
