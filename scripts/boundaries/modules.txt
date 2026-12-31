@@ -868,3 +868,13 @@ Money Ritmica.Payments.CertificateCredit - -
 Visits Ritmica.ShiftCancellations.Closing - -
 Visits Ritmica.Scheduling.EditorOptions - -
 Visits Ritmica.Scheduling.BookingCreation - -
+Access Ritmica.Access.Relations - -
+Access Ritmica.Access.RelationDirectory - -
+Identity Ritmica.Identity.Relations - -
+Identity Ritmica.Identity.RelationDirectory - -
+Setup Ritmica.Setup.Relations - -
+Setup Ritmica.Setup.RelationDirectory - -
+Organizations Ritmica.Organizations.Relations - -
+Organizations Ritmica.Organizations.RelationDirectory - -
+Customers Ritmica.Customers.Relations - -
+Customers Ritmica.Customers.RelationDirectory - -

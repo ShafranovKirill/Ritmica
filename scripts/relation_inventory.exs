@@ -3,8 +3,17 @@ defmodule RelationInventory do
   def production!(config) do
     entries = Keyword.drop(config, [:sample, :links])
 
-    unless Enum.sort(Keyword.keys(entries)) == [:catalog, :crm, :spaces],
-      do: raise(ArgumentError, "missing or unexpected owner directory")
+    unless Enum.sort(Keyword.keys(entries)) == [
+             :access,
+             :catalog,
+             :crm,
+             :customers,
+             :identity,
+             :organizations,
+             :setup,
+             :spaces
+           ],
+           do: raise(ArgumentError, "missing or unexpected owner directory")
 
     entries
   end

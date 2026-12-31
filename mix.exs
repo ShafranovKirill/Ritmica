@@ -27,6 +27,13 @@ defmodule Ritmica.MixProject do
 
   defp directories do
     for {name, owner, registry, provider} <- [
+          {:access, "Access", Ritmica.Access.RelationDirectory, Ritmica.Access.Relations},
+          {:identity, "Identity", Ritmica.Identity.RelationDirectory, Ritmica.Identity.Relations},
+          {:setup, "Setup", Ritmica.Setup.RelationDirectory, Ritmica.Setup.Relations},
+          {:organizations, "Organizations", Ritmica.Organizations.RelationDirectory,
+           Ritmica.Organizations.Relations},
+          {:customers, "Customers", Ritmica.Customers.RelationDirectory,
+           Ritmica.Customers.Relations},
           {:catalog, "Catalog", Ritmica.Catalog.RelationDirectory, Ritmica.Catalog.Relations},
           {:spaces, "Organizations", Ritmica.Spaces.RelationDirectory, Ritmica.Spaces.Relations},
           {:crm, "Growth", Ritmica.CRM.RelationDirectory, Ritmica.CRM.Relations}
@@ -37,11 +44,15 @@ defmodule Ritmica.MixProject do
          modules: fn ->
            for line <- File.stream!("scripts/boundaries/modules.txt"),
                [^owner, mod | _] <- [String.split(line)],
-               do: Module.concat([mod])
+               module = Module.concat([mod]),
+               module not in [Ritmica.Spaces.Relations, Ritmica.Organizations.Relations] or
+                 module == provider,
+               do: module
          end,
          allowed: fn mod, fun, arity ->
            mod == provider and arity == 2 and
-             (fun == :read or (name == :catalog and fun == :load_set))
+             (fun == :read or
+                (name in [:catalog, :access, :identity, :setup] and fun == :load_set))
          end,
          markdown: "docs/modules/relations/#{name}.md",
          manifest: "docs/modules/relations/#{name}.json"

@@ -206,7 +206,7 @@ defmodule Ritmica.RelixTest do
   test "working inventories reject missing owners, directions and forbidden dispatch" do
     entries = Keyword.drop(Mix.Project.config()[:relations], [:sample, :links])
 
-    for owner <- [:catalog, :spaces, :crm] do
+    for owner <- Keyword.keys(entries) do
       assert_raise ArgumentError, ~r/missing or unexpected/, fn ->
         RelationInventory.production!(Keyword.delete(entries, owner))
       end
