@@ -9,7 +9,8 @@
 | Обновления кабинета, онбординга, боковых окон и форм | [UX и UI кабинета, 12 этапов](cabinet-ux-spec.md) |
 | Серверных операций, жизненного цикла записи, платежей | [Бэкенд](backend-spec.md) |
 | Границ приложения, производительности, общих компонентов | [Архитектура и единый интерфейс](architecture-spec.md) |
-| Поиска связей между сущностями | [Relations, ТЗ и 9 этапов](relations-spec.md) · [Очередь](../../development/relations/README.md) · [Исходная скорость](../../development/reports/relations/README.md) |
+| Связей сущностей во всей Ritmica | [Внедрение Relix](relations-spec.md) · [13 этапов](../../development/relations/README.md) · [Ограничения пакета](relations-spec.md#relix) · [Исходная скорость](../../development/reports/relations/README.md) |
+| Истории требований к библиотеке | [Первоначальный проект Relations](relations-library-spec.md) · [Контракты Relix v0.1.0](https://github.com/ShafranovKirill/relix/blob/v0.1.0/guides/contracts.md) |
 | Схем Ecto, валидации, поиска и числа запросов | [Elixir и Ecto в 3 этапа](elixir-ecto-spec.md#порядок-выполнения) |
 | Режимов мастера и компании, подключения, миграции | [Master и Pro](master-pro-spec.md) |
 | Общих сущностей и полномочий в нескольких локациях | [Единый кабинет](unified-workspace-spec.md) |

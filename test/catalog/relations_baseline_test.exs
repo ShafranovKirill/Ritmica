@@ -15,7 +15,10 @@ defmodule Ritmica.CatalogRelationsBaselineTest do
     {:ok, _} = Catalog.set_branch_visibility(a, o, b, :service, id, false)
     assert {:ok, %{^id => branches}} = Catalog.assignments(a, o, :service)
     assert Enum.sort(branches) == Enum.sort([b, other.id])
-    assert {:ok, [%{id: ^id, branch_visible: false}]} = Catalog.branch_service_definitions(a, o, b)
+
+    assert {:ok, [%{id: ^id, branch_visible: false}]} =
+             Catalog.branch_service_definitions(a, o, b)
+
     assert {:ok, people} = Catalog.branch_performers(a, o, b)
     assert Enum.map(people, & &1.id) == [person.id]
 

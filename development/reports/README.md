@@ -6,7 +6,7 @@
 
 ## Связи сущностей
 
-[Профиль Relations](relations/README.md) · [9 этапов](../relations/README.md) · [ТЗ](../../docs/specs/relations-spec.md)
+[Профиль до внедрения Relix](relations/README.md) · [13 этапов](../relations/README.md) · [ТЗ](../../docs/specs/relations-spec.md)
 
 ## Визуальная доработка Ritmica
 
