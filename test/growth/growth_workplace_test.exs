@@ -85,6 +85,8 @@ defmodule Ritmica.GrowthWorkplaceTest do
       [o, s.branch.id]
     )
 
+    Repo.query!("ANALYZE customers")
+
     params = %{"org" => to_string(o), "branch" => to_string(s.branch.id), "section" => "loyalty"}
     load = fn params -> SectionData.load(%{actor: a, params: params, live_action: :crm}) end
     {{:ok, closed}, _, qs} = Ritmica.QueryProbe.capture(fn -> load.(params) end, self())
@@ -349,6 +351,7 @@ defmodule Ritmica.GrowthWorkplaceTest do
           }
 
     {999, _} = Repo.insert_all(Customers.Customer, rows)
+    Repo.query!("ANALYZE customers")
     conn = staff_conn(s.owner, "limit@example.test")
 
     {:ok, view, _} =
