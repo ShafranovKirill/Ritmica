@@ -103,26 +103,13 @@ defmodule Ritmica.CRM.Relations do
 
       {head, tail} = Enum.split(Enum.take(rows, n + 1), n)
 
-      items =
-        for s <- head do
-          fields = Map.take(s, [:name, :enabled])
-
-          fields =
-            case Map.fetch(dir.counts, s.id) do
-              {:ok, count} -> Map.put(fields, :count, count)
-              :error -> fields
-            end
-
-          %{target: {:segment, s.id}, fields: fields}
-        end
-
       next =
         if tail != [] do
           last = List.last(head)
           [last.name, last.id]
         end
 
-      {:ok, %{origin: %{kind: :direct}, items: items, next: next}}
+      {:ok, %{origin: %{kind: :direct}, items: summaries(head, dir.counts), next: next}}
     end
   end
 
@@ -160,6 +147,20 @@ defmodule Ritmica.CRM.Relations do
   end
 
   def read(_, _), do: {:error, :forbidden}
+
+  def summaries(segments, counts) do
+    for segment <- segments do
+      fields = Map.take(segment, [:name, :enabled])
+
+      fields =
+        case Map.fetch(counts, segment.id) do
+          {:ok, count} -> Map.put(fields, :count, count)
+          :error -> fields
+        end
+
+      %{target: {:segment, segment.id}, fields: fields}
+    end
+  end
 
   def origin(%{calculated_at: nil}), do: {:ok, %{kind: :rule}}
 

@@ -262,20 +262,11 @@ defmodule Ritmica.CRM do
 
   @doc "Visible segments and accessible customer counts for calculated memberships."
   def segment_directory(actor, org) do
-    with {:ok, dir} = result <- Ritmica.CRM.Segments.segment_directory(actor, org) do
-      if RelationRead.enabled?(:c) do
-        items =
-          for s <- dir.segments do
-            fields = Map.take(s, [:name, :enabled])
+    mode = if RelationRead.enabled?(:c), do: :consistent, else: :legacy
 
-            fields =
-              if Map.has_key?(dir.counts, s.id),
-                do: Map.put(fields, :count, dir.counts[s.id]),
-                else: fields
-
-            %{target: {:segment, s.id}, fields: fields}
-          end
-
+    with {:ok, dir} = result <- Ritmica.CRM.Segments.segment_directory(actor, org, mode) do
+      if mode == :consistent do
+        items = Ritmica.CRM.Relations.summaries(dir.segments, dir.counts)
         q = %{key: {:crm, :company_segments}, scope: :company}
         with :ok <- RelationRead.pages(RelationDirectory, q, {:company, org}, items), do: result
       else

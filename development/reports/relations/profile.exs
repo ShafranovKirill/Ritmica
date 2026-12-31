@@ -79,7 +79,7 @@ defmodule RelationsProfile do
         for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
       end
 
-    rollback = [[:a, :s, :p], [:a, :s], [:s, :p], [:a, :p], []]
+    rollback = [[:a, :s, :p], @groups, [:a, :s], [:s, :p], [:a, :p], []]
 
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
@@ -357,14 +357,14 @@ groups =
   case System.get_env("RELATIONS_VARIANT", "old") do
     "new" ->
       case System.get_env("RELATIONS_TARGET") do
-        "placements" -> [:p]
-        "combined" -> [:a, :s, :p]
+        "crm" -> [:c]
+        "combined" -> [:a, :s, :p, :c]
         nil -> [:a, :s, :p, :c]
       end
 
     "old" ->
       case System.get_env("RELATIONS_TARGET") do
-        target when target in ["placements", "combined"] -> [:a, :s]
+        target when target in ["crm", "combined"] -> [:a, :s, :p]
         nil -> []
       end
   end
