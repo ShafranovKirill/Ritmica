@@ -144,4 +144,43 @@ defmodule Ritmica.CRM.RelationsTest do
     assert is_nil(rule.snapshot_revision)
     assert {:ok, %{origin: %{kind: :rule}}} = Directory.count(ctx, query, ref)
   end
+
+  test "old after_id works across both switches, including repeated names and empty tails", %{
+    a: a,
+    o: o,
+    live: live,
+    saved: saved
+  } do
+    for id <- [live, saved], sort <- [:id, :name, :newest], term <- [nil, "Client", "нет"] do
+      read = fn groups, cursor ->
+        Ritmica.RelationRead.during(groups, fn event -> send(self(), {:relix, event}) end, fn ->
+          CRM.segment_members(a, o, id, 1, cursor, sort, term)
+        end)
+      end
+
+      assert {:ok, first} = read.([], 0)
+      assert {:ok, ^first} = read.([:c], 0)
+
+      if first.next do
+        assert {:ok, tail} = read.([:c], first.next)
+        assert {:ok, ^tail} = read.([], first.next)
+      end
+    end
+
+    for key <- [:segment_customers, :segment_customers_by_name, :segment_customers_newest],
+        action <- [:page, :count] do
+      assert_received {:relix, %{key: {:crm, ^key}, action: ^action, version: 1, result: :ok}}
+    end
+
+    foreign = account().id
+
+    for call <- [
+          fn -> CRM.segment_members(foreign, o, saved, 20, 0) end,
+          fn -> CRM.segment_members(a, o, saved, 20, -1) end,
+          fn -> CRM.segment_members(a, o, saved, 20, 0, :name, String.duplicate("x", 161)) end
+        ] do
+      assert {:error, _} = failure = call.()
+      assert ^failure = Ritmica.RelationRead.during([:c], nil, call)
+    end
+  end
 end

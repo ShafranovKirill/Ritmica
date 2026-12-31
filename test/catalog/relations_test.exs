@@ -171,6 +171,8 @@ defmodule Ritmica.Catalog.RelationsTest do
       assert old.options[l] == local.options[l]
       assert {:ok, page} = Rooms.page(ctx, rooms(:location_spaces), ref)
       assert pages[ref] == page
+      assert {:ok, ^page} = Rooms.page(ctx, network, ref)
+      assert {:ok, %{^ref => ^page}} = Rooms.batch(ctx, rooms(:location_spaces), [ref])
 
       assert page.items ==
                Enum.map(local.options[l], fn r ->
@@ -186,12 +188,20 @@ defmodule Ritmica.Catalog.RelationsTest do
                groups[{:service, id}]
 
       assert reason == if(l == b, do: :rule, else: :direct)
+      assert {:ok, compatible} = Rooms.page(location, rooms(:compatible_spaces), {:service, id})
+      assert compatible == groups[{:service, id}]
       assert length(groups[{:service, future.id}].items) == if(l == b, do: 1, else: 0)
       [r] = local.options[l]
       {:ok, explicit} = Rooms.page(location, rooms(:explicit_services), {:space, r.id})
 
       assert {:ok, ^explicit} =
                Rooms.page(location, rooms(:network_explicit_services, :network), {:space, r.id})
+
+      space = {:space, r.id}
+
+      for query <- [rooms(:explicit_services), rooms(:network_explicit_services, :network)] do
+        assert {:ok, %{^space => ^explicit}} = Rooms.batch(location, query, [space])
+      end
 
       assert Enum.map(explicit.items, & &1.target) == Enum.map(r.service_ids, &{:service, &1})
     end
@@ -339,5 +349,97 @@ defmodule Ritmica.Catalog.RelationsTest do
                "SELECT count(*) FROM org_#{o}.branch_space_services WHERE space_id=$1 AND service_id=$2",
                [room.id, id]
              ).rows
+  end
+
+  test "adapter failures, scope isolation and untrusted handler calls", %{
+    a: a,
+    o: o,
+    b: b,
+    id: id,
+    ctx: ctx
+  } do
+    read = fn -> Catalog.branch_service_definitions(a, o, b) end
+    assert {:ok, _} = expected = read.()
+    assert ^expected = Ritmica.RelationRead.during([:a], fn _ -> raise "offline" end, read)
+
+    Ritmica.RelationRead.during([:a], fn event -> send(self(), {:completed, event}) end, fn ->
+      assert ^expected = read.()
+
+      assert_received {:completed,
+                       %{key: {:catalog, :location_services}, result: :ok, items: 1} = event}
+
+      assert Enum.sort(Map.keys(event)) == ~w(action duration_us inputs items key result version)a
+      refute Task.await(Task.async(fn -> Ritmica.RelationRead.enabled?(:a) end))
+    end)
+
+    refute Ritmica.RelationRead.enabled?(:a)
+
+    for mod <- [Catalog.Relations, Spaces.Relations, Ritmica.CRM.Relations] do
+      assert {:error, :forbidden} =
+               mod.read(%{projection: make_ref()}, %{
+                 key: {:catalog, :location_services},
+                 operation: {:page, {:location, b}, 100, nil}
+               })
+    end
+
+    assert {:error, :forbidden} = Catalog.Relations.load_set(%{projection: make_ref()}, %{})
+
+    assert {:error, :invalid_relation} =
+             CatalogRead.page(ctx, rooms(:location_spaces), {:location, b})
+
+    assert {:error, :unsupported_operation} =
+             Sets.load(CatalogRead, ctx, {:catalog, :service_placements}, :grouped, [
+               {:service, id}
+             ])
+
+    outsider = account().id
+
+    for fun <- [
+          fn -> Catalog.assignments(outsider, o, :service) end,
+          fn -> Catalog.service_space_options(outsider, o, :network) end,
+          fn -> Catalog.service_placements(outsider, o, id, :network) end,
+          fn -> Catalog.branch_performers(a, o, 9_223_372_036_854_775_807) end
+        ] do
+      assert {:error, _} = error = fun.()
+      assert ^error = Ritmica.RelationRead.during([:a, :s, :p], nil, fun)
+    end
+  end
+
+  test "in-memory chunks reject duplicate boundaries, bad fields and partial success" do
+    alias Ritmica.RelationRead
+    cards = for id <- 1..201, do: %{target: {:performer, id}, fields: %{name: "Имя"}}
+
+    run = fn rows ->
+      RelationRead.pages(CatalogRead, q(:location_performers), {:location, 1}, rows)
+    end
+
+    pairs = for id <- 1..2001, do: {:service_assignment, {id, 1}}
+
+    groups = fn refs ->
+      RelationRead.grouped(CatalogRead, {:catalog, :service_assignments}, {:company, 1}, refs)
+    end
+
+    RelationRead.during(
+      [:a],
+      fn event -> send(self(), {event.action, event.items, event.result}) end,
+      fn ->
+        assert :ok = run.(cards)
+        assert_received {:page, 100, :ok}
+        assert_received {:page, 100, :ok}
+        assert_received {:page, 1, :ok}
+        assert :ok = run.([])
+        assert_received {:page, 0, :ok}
+        assert {:error, :invalid_reply} = run.(cards ++ [hd(cards)])
+
+        assert {:error, :invalid_reply} =
+                 run.(List.update_at(cards, -1, &put_in(&1.fields.name, 123)))
+
+        assert_received {:page, 0, :invalid_reply}
+        assert :ok = groups.(pairs)
+        assert_received {:grouped, 2000, :ok}
+        assert_received {:grouped, 1, :ok}
+        assert {:error, :invalid_reply} = groups.(pairs ++ [hd(pairs)])
+      end
+    )
   end
 end

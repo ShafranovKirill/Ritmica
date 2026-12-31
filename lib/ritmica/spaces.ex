@@ -43,7 +43,21 @@ defmodule Ritmica.Spaces do
 
   defdelegate service_options(org, branches, service_id \\ nil), to: Assignments
   @doc false
-  def editor_options(org, branches, scope) do
+  def editor_options(actor, org, scope) do
+    permission = if scope == :network, do: :network_catalog, else: :edit_branch
+
+    Access.run(actor, org, permission, fn member ->
+      query = Access.branches(member)
+      query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
+      branches = Repo.all(select(query, [b], {b.id, b.name}))
+
+      with {:ok, options} <- project_options(org, Enum.map(branches, &elem(&1, 0)), scope) do
+        {:ok, %{branches: branches, options: options}}
+      end
+    end)
+  end
+
+  defp project_options(org, branches, scope) do
     options = service_options(org, branches)
 
     if Ritmica.RelationRead.enabled?(:s) do

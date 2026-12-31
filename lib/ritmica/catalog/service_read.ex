@@ -4,19 +4,7 @@ defmodule Ritmica.Catalog.ServiceRead do
   alias Ritmica.{Access, OrganizationStorage, Repo, Spaces}
   alias Ritmica.Catalog.{Assignments, Offering, ScheduleStaff, Service}
 
-  def service_space_options(actor, org, scope) do
-    permission = if scope == :network, do: :network_catalog, else: :edit_branch
-
-    Access.run(actor, org, permission, fn member ->
-      query = Access.branches(member)
-      query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
-      branches = Repo.all(select(query, [b], {b.id, b.name}))
-
-      with {:ok, options} <- Spaces.editor_options(org, Enum.map(branches, &elem(&1, 0)), scope) do
-        {:ok, %{branches: branches, options: options}}
-      end
-    end)
-  end
+  defdelegate service_space_options(actor, org, scope), to: Spaces, as: :editor_options
 
   def branch_service_definitions(actor, org, branch_id) do
     with_assignments(actor, org, branch_id, :branch_settings, fn member, branch ->

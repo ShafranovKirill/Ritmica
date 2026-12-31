@@ -73,6 +73,10 @@ jobs:
       - run: elixir scripts/boundaries/snapshot_test.exs
       - run: mix run --no-start --no-compile scripts/boundaries.exs
       - run: mix xref graph --format cycles --fail-above 0
+      - name: Verify all Relix directories without starting the application
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash scripts/check_relations.sh "$BASE"
 
   quality:
     name: Format and compile

@@ -330,12 +330,19 @@ defmodule Ritmica.CRM do
   end
 
   def segment_members(actor, org, segment_id) when segment_id in 1..9_223_372_036_854_775_807 do
-    with_segment(actor, org, segment_id, fn member, _, query ->
-      {:ok,
-       Lifecycle.decorate(
-         member,
-         Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))
-       )}
+    with_segment(actor, org, segment_id, fn member, segment, query ->
+      rows =
+        Lifecycle.decorate(
+          member,
+          Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))
+        )
+
+      if segment.enabled and RelationRead.enabled?(:c) do
+        page = %{rows: rows, total: length(rows), matched: length(rows)}
+        with :ok <- check_members(segment, page, :id, nil), do: {:ok, rows}
+      else
+        {:ok, rows}
+      end
     end)
   end
 
@@ -351,7 +358,7 @@ defmodule Ritmica.CRM do
     with_segment(actor, org, segment_id, fn member, segment, query ->
       with {:ok, page} = result <-
              segment_page(member, query, segment.criteria, limit, after_id, sort, name) do
-        if RelationRead.enabled?(:c) and segment.enabled do
+        if segment.enabled and RelationRead.enabled?(:c) do
           with :ok <- check_members(segment, page, sort, name), do: result
         else
           result

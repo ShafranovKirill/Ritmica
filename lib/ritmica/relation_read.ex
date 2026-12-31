@@ -20,7 +20,8 @@ defmodule Ritmica.RelationRead do
       end
     end
   else
-    def enabled?(_), do: false
+    @accepted_groups []
+    def enabled?(group), do: Enum.member?(@accepted_groups, group)
   end
 
   defp dispatch(dir, key, op, data, run) do

@@ -1,3 +1,5 @@
+Code.require_file("../../scripts/relation_inventory.exs", __DIR__)
+
 defmodule Ritmica.RelixTest do
   use ExUnit.Case, async: true
   import Relix.Relations.ContractTest
@@ -199,5 +201,33 @@ defmodule Ritmica.RelixTest do
              Manifest.compare(JSON.encode!(previous), base)
 
     assert_raise ArgumentError, fn -> Generator.list(Index, "missing") end
+  end
+
+  test "working inventories reject missing owners, directions and forbidden dispatch" do
+    entries = Keyword.drop(Mix.Project.config()[:relations], [:sample, :links])
+
+    for owner <- [:catalog, :spaces, :crm] do
+      assert_raise ArgumentError, ~r/missing or unexpected/, fn ->
+        RelationInventory.production!(Keyword.delete(entries, owner))
+      end
+
+      entry = Keyword.fetch!(entries, owner)
+      dir = entry[:registry]
+      inventory = entry[:modules].()
+
+      assert_raise ArgumentError, ~r/unregistered provider/, fn ->
+        Registry.check!(dir, [People | inventory], entry[:allowed])
+      end
+
+      assert_raise ArgumentError, ~r/export denied/, fn ->
+        Registry.check!(dir, inventory, fn _, _, _ -> false end)
+      end
+
+      manifest = Manifest.encode(dir)
+      decoded = JSON.decode!(manifest)
+      [key | _] = Map.keys(decoded["questions"])
+      removed = update_in(decoded["questions"], &Map.delete(&1, key))
+      assert %{errors: [_ | _]} = Manifest.compare(manifest, JSON.encode!(removed))
+    end
   end
 end
