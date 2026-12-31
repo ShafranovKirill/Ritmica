@@ -1,5 +1,5 @@
 defmodule Ritmica.Catalog.RelationsTest do
-  use Ritmica.DataCase, async: true
+  use Ritmica.DataCase, async: false
   import Ritmica.SchedulingFixtures
   alias Ritmica.{Catalog, Organizations, Spaces}
   alias Ritmica.Catalog.RelationDirectory, as: CatalogRead
@@ -43,8 +43,20 @@ defmodule Ritmica.Catalog.RelationsTest do
       {:ok, map} = legacy
       assert Enum.sort(map[source]) == Enum.sort([b, second])
 
-      assert {:ok, groups} =
-               Sets.load(CatalogRead, ctx, {:catalog, key}, :grouped, [{:company, o}])
+      {{:ok, groups}, _, sql} =
+        Ritmica.QueryProbe.capture(
+          fn ->
+            Sets.load(CatalogRead, ctx, {:catalog, key}, :grouped, [{:company, o}])
+          end,
+          self()
+        )
+
+      assert length(sql) <= 8
+
+      assert Enum.count(
+               sql,
+               &String.contains?(&1.sql, ["service_branches", "performer_branches"])
+             ) == 1
 
       assert groups[{:company, o}] == Enum.sort([{type, {source, b}}, {type, {source, second}}])
 
@@ -186,5 +198,45 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert {:error, :invalid_input} = Rooms.batch(ctx, network, List.duplicate(hd(refs), 101))
     assert {:error, :unsupported_operation} = Rooms.count(ctx, network, hd(refs))
     assert {:error, :forbidden} = Spaces.Relations.read(%{}, %{})
+  end
+
+  test "network access cannot reveal staff or grant the reverse operation", %{
+    s: s,
+    o: o,
+    b: b,
+    id: id,
+    ctx: ctx
+  } do
+    editor = account("Editor")
+    grant(s.owner, s.org, editor, :admin, [], all_branches: true)
+    flags = %{"network_catalog" => true, "catalog" => false, "edit_branch" => false}
+    {:ok, :admin} = Ritmica.Identity.update_role(s.operator.id, o, :admin, flags, :any)
+    ctx = put_in(ctx.cursor_scope.actor, editor.id)
+
+    assert {:ok, %{items: cards}} =
+             CatalogRead.page(ctx, q(:service_placements, :network), {:service, id})
+
+    assert length(cards) == 2
+
+    assert Enum.all?(
+             cards,
+             &(&1.fields.staff_readable == false and not Map.has_key?(&1.fields, :people))
+           )
+
+    assert {:error, :not_found} =
+             CatalogRead.page(ctx, q(:service_performers, :network), {:service, id})
+
+    assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_performers), {:location, b})
+    assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_offerings), {:location, b})
+    assert {:error, :forbidden} = Rooms.page(ctx, rooms(:location_spaces), {:location, b})
+  end
+
+  test "dismissed staff require the explicit filter", %{a: a, o: o, b: b, p: p, ctx: ctx} do
+    {:ok, _} = Ritmica.Identity.dismiss_staff(a, o, {:performer, p})
+    assert {:ok, %{items: []}} = CatalogRead.page(ctx, q(:location_performers), {:location, b})
+    query = Map.put(q(:location_performers), :filters, %{include_dismissed: true})
+
+    assert {:ok, %{items: [%{target: {:performer, ^p}}]}} =
+             CatalogRead.page(ctx, query, {:location, b})
   end
 end
