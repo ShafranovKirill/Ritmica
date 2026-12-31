@@ -9,7 +9,8 @@ defmodule Ritmica.CRM do
   require Ritmica.Search
   alias Ritmica.VisitFacts
 
-  alias Ritmica.CRM.Lifecycle
+  alias Ritmica.CRM.{Lifecycle, RelationDirectory}
+  alias Ritmica.RelationRead
 
   def statuses(actor, org, ids) when is_list(ids) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
@@ -260,14 +261,35 @@ defmodule Ritmica.CRM do
   end
 
   @doc "Visible segments and accessible customer counts for calculated memberships."
-  defdelegate segment_directory(actor, org), to: Ritmica.CRM.Segments
+  def segment_directory(actor, org) do
+    with {:ok, dir} = result <- Ritmica.CRM.Segments.segment_directory(actor, org) do
+      if RelationRead.enabled?(:c) do
+        items =
+          for s <- dir.segments do
+            fields = Map.take(s, [:name, :enabled])
+
+            fields =
+              if Map.has_key?(dir.counts, s.id),
+                do: Map.put(fields, :count, dir.counts[s.id]),
+                else: fields
+
+            %{target: {:segment, s.id}, fields: fields}
+          end
+
+        q = %{key: {:crm, :company_segments}, scope: :company}
+        with :ok <- RelationRead.pages(RelationDirectory, q, {:company, org}, items), do: result
+      else
+        result
+      end
+    end
+  end
 
   @doc "Evaluate the current segment conditions without changing membership or scheduling work."
   def preview_segment(actor, org, {:saved, segment_id})
       when segment_id in 1..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, saved} <-
-             Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)) do
+             Access.found(read_segment(org, segment_id)) do
         evaluate_segment(member, saved.criteria)
       end
     end)
@@ -327,11 +349,47 @@ defmodule Ritmica.CRM do
              limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, segment, query ->
-      segment_page(member, query, segment.criteria, limit, after_id, sort, name)
+      with {:ok, page} = result <-
+             segment_page(member, query, segment.criteria, limit, after_id, sort, name) do
+        if RelationRead.enabled?(:c) and segment.enabled do
+          with :ok <- check_members(segment, page, sort, name), do: result
+        else
+          result
+        end
+      end
     end)
   end
 
   def segment_members(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp check_members(segment, page, sort, filter) do
+    key =
+      case sort do
+        :id -> :segment_customers
+        :name -> :segment_customers_by_name
+        :newest -> :segment_customers_newest
+      end
+
+    name =
+      case filter do
+        {text, _} -> text
+        text -> text
+      end
+
+    source = {:segment, segment.id}
+    q = %{key: {:crm, key}, scope: :company, filters: %{name: name || ""}}
+    items = for c <- page.rows, do: %{target: {:customer, c.id}, fields: %{name: c.name}}
+
+    with {:ok, origin} <- Ritmica.CRM.Relations.origin(segment),
+         :ok <- RelationRead.pages(RelationDirectory, q, source, items, origin),
+         :ok <- RelationRead.count(RelationDirectory, q, source, page.matched, origin) do
+      if page.total == page.matched and name in [nil, ""] and not is_tuple(filter) do
+        :ok
+      else
+        RelationRead.count(RelationDirectory, %{q | filters: %{}}, source, page.total, origin)
+      end
+    end
+  end
 
   defp segment_page(member, query, criteria, limit, cursor, sort, {name, status}) do
     with {:ok, matches} <- audience(member, %{"lifecycle" => status}) do
@@ -375,10 +433,15 @@ defmodule Ritmica.CRM do
     end
   end
 
+  defp read_segment(org, id) do
+    query = if RelationRead.enabled?(:c), do: from(s in Segment, lock: "FOR SHARE"), else: Segment
+    Repo.get_by(query, organization_id: org, id: id)
+  end
+
   defp with_segment(actor, org, segment_id, fun) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, segment} <-
-             Access.found(Repo.get_by(Segment, organization_id: org, id: segment_id)),
+             Access.found(read_segment(org, segment_id)),
            {:ok, query} <- audience(member, segment.criteria) do
         fun.(member, segment, Ritmica.CRM.Segments.members(member, segment, query))
       end

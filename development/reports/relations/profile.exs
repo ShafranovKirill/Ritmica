@@ -9,6 +9,45 @@ defmodule RelationsProfile do
   @warm 5
   @reps 40
 
+  @groups [:a, :s, :p, :c]
+
+  defp observe_relation(%{key: key, action: action, version: version, result: result}) do
+    Process.put(:operations, [{key, version, action, result} | Process.get(:operations, [])])
+  end
+
+  defp compare!(cases) do
+    variants = for mask <- 0..15 do
+      for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
+    end
+    for {key, fun, _} <- cases do
+      original = Ritmica.RelationRead.during([], nil, fun)
+      for groups <- variants ++ [[]] do
+        Process.delete(:operations)
+        result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
+        unless result === original, do: raise("different #{key} for #{inspect(groups)}")
+        ops = Process.delete(:operations) || []
+        seen = for {{owner, name}, 1, _, :ok} <- ops, uniq: true do
+          case owner do
+            :crm -> :c
+            :spaces -> :s
+            :catalog when name in [:service_assignments,:performer_assignments,:location_services,:location_performers] -> :a
+            :catalog -> :p
+          end
+        end
+        expected = case key do
+          "A" <> _ -> [:a]
+          "P" <> _ -> [:p]
+          "C" <> _ -> [:c]
+          "S" <> _ -> [:s]
+          "W1" -> [:a,:s]
+          "W3" -> [:a,:s]
+          _ -> [:a,:s,:p]
+        end
+        unless MapSet.new(seen) == MapSet.intersection(MapSet.new(groups), MapSet.new(expected)), do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(ops)}")
+      end
+    end
+  end
+
   def run do
     true = Repo.config()[:pool] == Sandbox
     Sandbox.mode(Repo, :manual)
@@ -25,6 +64,7 @@ defmodule RelationsProfile do
         for n <- [1, 10, 100], into: %{} do
           IO.puts(:stderr, "Relations N=#{n}")
           cases = scenarios(n)
+          if System.get_env("RELATIONS_MATRIX") == "1", do: compare!(cases)
           runs = if smoke, do: 1, else: @warm + @reps
 
           rows =
@@ -34,7 +74,10 @@ defmodule RelationsProfile do
                 Process.put(:statements, [])
               end
 
+              Process.delete(:operations)
               {us, {:ok, value}} = :timer.tc(fun)
+              observed = Process.delete(:operations) || []
+              if (observed != []) != Ritmica.RelationRead.enabled?(:a), do: raise("wrong implementation #{key}")
               {queries, count, db, wait, decode} = Process.delete(:metrics)
               if statements = Process.delete(:statements) do
                 save_plans(key, n, Enum.reverse(statements))
@@ -232,4 +275,10 @@ defmodule RelationsProfile do
   end
 end
 
-RelationsProfile.run()
+groups = case System.get_env("RELATIONS_VARIANT", "old") do
+  "new" -> [:a,:s,:p,:c]
+  "old" -> []
+end
+Ritmica.RelationRead.during(groups, fn e ->
+  Process.put(:operations, [{e.key, e.version, e.action, e.result} | Process.get(:operations, [])])
+end, &RelationsProfile.run/0)

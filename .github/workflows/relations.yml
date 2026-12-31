@@ -13,7 +13,7 @@ env:
   VIX_COMPILATION_MODE: PRECOMPILED_NIF_AND_LIBVIPS
 jobs:
   baseline:
-    timeout-minutes: 25
+    timeout-minutes: 50
     runs-on: ubuntu-24.04
     env:
       MIX_ENV: test
@@ -55,3 +55,30 @@ jobs:
         with:
           name: directories
           path: docs/modules/relations/
+
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
+      - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Alternate six independent pairs
+        run: |
+          mkdir -p pairs/{first,reverse,old,new}
+          git rev-parse HEAD > pairs/sha
+          dir=development/reports/relations
+          for variant in old new; do
+            RELATIONS_VARIANT=$variant RELATIONS_SMOKE=1 RELATIONS_PLANS=pairs/$variant mix run "$dir/profile.exs"
+          done
+          for round in first reverse; do
+            for i in 1 2 3; do
+              order='old new'
+              case "$round-$i" in first-2|reverse-1|reverse-3) order='new old';; esac
+              for variant in $order; do
+                echo "$round $i $variant"
+                RELATIONS_VARIANT=$variant mix run "$dir/profile.exs" "pairs/$round/$variant-$i.json"
+              done
+            done
+            python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: pairs
+          path: pairs/

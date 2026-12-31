@@ -66,6 +66,8 @@ defmodule Ritmica.Spaces.Relations do
   end
 
   @impl true
+  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+
   def read(%{cursor_scope: %{actor: a, company: o, channel: :panel} = scope}, %{
         key: {:spaces, key},
         operation: op

@@ -42,6 +42,55 @@ defmodule Ritmica.Spaces do
     do: Settings.save(actor, branch, drafts, opts)
 
   defdelegate service_options(org, branches, service_id \\ nil), to: Assignments
+  @doc false
+  def editor_options(org, branches, scope) do
+    options = service_options(org, branches)
+
+    if Ritmica.RelationRead.enabled?(:s) do
+      {mode, rooms, links} =
+        if scope == :network,
+          do: {:network, :network_spaces, :network_explicit_services},
+          else: {:location, :location_spaces, :explicit_services}
+
+      room_q = %{key: {:spaces, rooms}, scope: mode}
+      link_q = %{key: {:spaces, links}, scope: mode}
+
+      Enum.reduce_while(branches, {:ok, options}, fn b, result ->
+        cards = Map.get(options, b, [])
+
+        items =
+          for c <- cards,
+              do: %{target: {:space, c.id}, fields: Map.take(c, [:name, :all_services])}
+
+        with :ok <-
+               Ritmica.RelationRead.pages(
+                 Ritmica.Spaces.RelationDirectory,
+                 room_q,
+                 {:location, b},
+                 items
+               ),
+             :ok <- check_links(cards, link_q) do
+          {:cont, result}
+        else
+          error -> {:halt, error}
+        end
+      end)
+    else
+      {:ok, options}
+    end
+  end
+
+  defp check_links(cards, q) do
+    Enum.reduce_while(cards, :ok, fn c, _ ->
+      items = for id <- c.service_ids, do: %{target: {:service, id}, fields: %{}}
+
+      case Ritmica.RelationRead.pages(Ritmica.Spaces.RelationDirectory, q, {:space, c.id}, items) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
   defdelegate assign_service(org, service_id, branches, selections, actor), to: Assignments
 
   defdelegate query(org, branches), to: Directory

@@ -11,9 +11,10 @@ defmodule Ritmica.Catalog.ServiceRead do
       query = Access.branches(member)
       query = if scope == :network, do: query, else: where(query, [b], b.id == ^scope)
       branches = Repo.all(select(query, [b], {b.id, b.name}))
-      options = Spaces.service_options(org, Enum.map(branches, &elem(&1, 0)))
 
-      {:ok, %{branches: branches, options: options}}
+      with {:ok, options} <- Spaces.editor_options(org, Enum.map(branches, &elem(&1, 0)), scope) do
+        {:ok, %{branches: branches, options: options}}
+      end
     end)
   end
 

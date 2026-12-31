@@ -1,5 +1,7 @@
 # Модули Ritmica
 
+[Справочники и граф связей Relix](relations/README.md)
+
 Ritmica — приложение Elixir/Phoenix. При изменении бизнес-правила начните с публичного контекста в `lib/ritmica/`. HTTP-маршруты и контроллеры находятся в [RitmicaWeb](../../lib/ritmica_web/router.ex).
 
 ## Сквозные операции расписания

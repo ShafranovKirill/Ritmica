@@ -5,7 +5,8 @@ defmodule Ritmica.Catalog do
 
   alias Ritmica.{Access, Audit, OrganizationStorage, Repo}
   alias Ritmica.Catalog.{Assignments, BranchSettings, Category, Offering, Performer, Service}
-  alias Ritmica.Catalog.{ServiceRead, Shared}
+  alias Ritmica.Catalog.{ServiceRead, Shared, RelationDirectory}
+  alias Ritmica.RelationRead
   alias Ritmica.Organizations.Directory
 
   def create_performer(actor, organization_id, attrs) do
@@ -528,7 +529,7 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  def performer_assignments(actor, org), do: Assignments.list(actor, org, :performer)
+  def performer_assignments(actor, org), do: assignments(actor, org, :performer)
 
   def gallery_original(actor, org, scope, service, id) do
     permission = if scope == :network, do: :network_catalog, else: :branch_settings
@@ -674,8 +675,17 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  defdelegate branch_service_definitions(actor, org, branch_id), to: ServiceRead
-  defdelegate branch_performers(actor, org, branch_id, opts \\ []), to: ServiceRead
+  def branch_service_definitions(actor, org, b) do
+    ServiceRead.branch_service_definitions(actor, org, b)
+    |> location_cards(:a, b, :location_services, :service, [:name, :branch_visible], %{})
+  end
+
+  def branch_performers(actor, org, b, opts \\ []) do
+    ServiceRead.branch_performers(actor, org, b, opts)
+    |> location_cards(:a, b, :location_performers, :performer, [:name], %{
+      include_dismissed: opts[:include_dismissed] == true
+    })
+  end
 
   def create_service(actor, organization_id, attrs) do
     save(actor, organization_id, :service, fn opts ->
@@ -898,7 +908,29 @@ defmodule Ritmica.Catalog do
     end)
   end
 
-  defdelegate list_offerings(actor, organization_id, branch_id), to: ServiceRead
+  def list_offerings(actor, org, b) do
+    ServiceRead.list_offerings(actor, org, b)
+    |> location_cards(
+      :p,
+      b,
+      :location_offerings,
+      :offering,
+      [:performer_id, :service_id, :price_minor, :currency],
+      %{}
+    )
+  end
+
+  defp location_cards({:ok, cards} = result, group, b, key, type, fields, filters) do
+    if RelationRead.enabled?(group) do
+      q = %{key: {:catalog, key}, scope: :location, filters: filters}
+      items = for card <- cards, do: %{target: {type, card.id}, fields: Map.take(card, fields)}
+      with :ok <- RelationRead.pages(RelationDirectory, q, {:location, b}, items), do: result
+    else
+      result
+    end
+  end
+
+  defp location_cards(error, _, _, _, _, _, _), do: error
 
   @doc false
   def journal_catalog(%Access{} = member, branch) do
@@ -1335,11 +1367,69 @@ defmodule Ritmica.Catalog do
     to: Assignments,
     as: :preview
 
-  defdelegate assignments(actor, org, kind), to: Ritmica.Catalog.Assignments, as: :list
+  def assignments(actor, org, kind) do
+    with {:ok, groups} = result <- Assignments.list(actor, org, kind) do
+      if RelationRead.enabled?(:a) do
+        {key, type} =
+          case kind do
+            :service -> {:service_assignments, :service_assignment}
+            :performer -> {:performer_assignments, :performer_assignment}
+          end
 
-  defdelegate service_placements(actor, org, service, scope),
-    to: ServiceRead,
-    as: :placements
+        refs = for {id, branches} <- groups, b <- branches, do: {type, {id, b}}
+
+        with :ok <-
+               RelationRead.grouped(RelationDirectory, {:catalog, key}, {:company, org}, refs),
+             do: result
+      else
+        result
+      end
+    end
+  end
+
+  def service_placements(actor, org, service, scope) do
+    with {:ok, places} = result <- ServiceRead.placements(actor, org, service, scope) do
+      if RelationRead.enabled?(:p) do
+        source = {:service, service}
+
+        q =
+          if scope == :network,
+            do: %{key: {:catalog, :service_placements}, scope: :network},
+            else: %{key: {:catalog, :local_placements}, scope: :location}
+
+        items =
+          for {id, place} <- places,
+              do: %{target: {:location, id}, fields: Map.drop(place, [:people])}
+
+        with :ok <- RelationRead.pages(RelationDirectory, q, source, items),
+             :ok <- check_people(source, places, scope),
+             do: result
+      else
+        result
+      end
+    end
+  end
+
+  defp check_people(source, places, scope) do
+    cond do
+      Enum.any?(places, fn {_, p} -> not p.staff_readable and p.people != [] end) ->
+        {:error, :forbidden}
+
+      scope == :network and Enum.any?(places, fn {_, p} -> p.staff_readable end) ->
+        people = places |> Enum.flat_map(fn {_, p} -> p.people end) |> Enum.uniq_by(& &1.id)
+        items = for p <- people, do: %{target: {:performer, p.id}, fields: %{name: p.name}}
+
+        RelationRead.pages(
+          RelationDirectory,
+          %{key: {:catalog, :service_performers}, scope: :network},
+          source,
+          items
+        )
+
+      true ->
+        :ok
+    end
+  end
 
   def customer_performer_ids(%Access{role: :performer} = member) do
     from(p in Ritmica.Catalog.ScheduleStaff.performers(member),

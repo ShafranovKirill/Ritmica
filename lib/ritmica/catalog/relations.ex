@@ -127,6 +127,8 @@ defmodule Ritmica.Catalog.Relations do
   end
 
   @impl true
+  def load_set(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+
   def load_set(%{cursor_scope: %{actor: actor, company: org, channel: :panel}}, %{
         key: {:catalog, key},
         operation: {:grouped, [{:company, org} = source]},
@@ -150,6 +152,8 @@ defmodule Ritmica.Catalog.Relations do
   def load_set(_, _), do: {:error, :forbidden}
 
   @impl true
+  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+
   def read(%{cursor_scope: %{actor: actor, company: org, channel: :panel} = scope}, %{
         key: {:catalog, key},
         operation: {:page, source, n, pos},

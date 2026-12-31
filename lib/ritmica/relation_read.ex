@@ -1,0 +1,111 @@
+defmodule Ritmica.RelationRead do
+  @moduledoc """
+  Validates projections of rows already authorized by the owner. The capability
+  is local to one synchronous dispatch. No continuation can reuse these rows.
+  """
+  alias Relix.Relations.{Observer, Sets}
+
+  if Mix.env() == :test do
+    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, [])
+
+    def during(groups, handler, fun) do
+      old = Process.put({__MODULE__, :groups}, groups)
+      observer = Process.put({__MODULE__, :observer}, handler)
+
+      try do
+        fun.()
+      after
+        Process.put({__MODULE__, :groups}, old || [])
+        Process.put({__MODULE__, :observer}, observer)
+      end
+    end
+  else
+    def enabled?(_), do: false
+  end
+
+  defp dispatch(dir, key, op, data, run) do
+    ref = make_ref()
+    Process.put({__MODULE__, ref}, {key, op, data})
+
+    try do
+      Observer.measure(dir, key, op, Process.get({__MODULE__, :observer}), fn ->
+        run.(%{projection: ref})
+      end)
+    after
+      Process.delete({__MODULE__, ref})
+    end
+  end
+
+  def take(ref, %{key: key, operation: op}) when is_reference(ref) do
+    expected =
+      case op do
+        {:page, source, 100, nil} -> {:page, source, [limit: 100]}
+        other -> other
+      end
+
+    case Process.delete({__MODULE__, ref}) do
+      {^key, ^expected, data} -> {:ok, data}
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  def take(_, _), do: {:error, :forbidden}
+
+  # Compare every projected item, including order and optional fields. Check
+  # global uniqueness across page boundaries. Empty reads still run a page.
+  def pages(dir, query, source, items, origin \\ %{kind: :direct}) do
+    if length(Enum.uniq_by(items, & &1.target)) == length(items) do
+      chunks = if items == [], do: [[]], else: Enum.chunk_every(items, 100)
+
+      Enum.reduce_while(chunks, :ok, fn rows, _ ->
+        page = %{items: rows, next: nil, origin: origin}
+
+        result =
+          dispatch(dir, query.key, {:page, source, [limit: 100]}, page, fn ctx ->
+            dir.page(ctx, query, source, limit: 100)
+          end)
+
+        verify(result, page)
+      end)
+    else
+      {:error, :invalid_reply}
+    end
+  end
+
+  def count(dir, query, source, n, origin) do
+    value = %{value: n, origin: origin}
+
+    case dispatch(dir, query.key, {:count, source}, value, &dir.count(&1, query, source)) do
+      {:ok, ^value} -> :ok
+      {:error, _} = error -> error
+      _ -> {:error, :invalid_reply}
+    end
+  end
+
+  def grouped(dir, key, source, refs) do
+    if length(Enum.uniq(refs)) == length(refs) do
+      chunks = if refs == [], do: [[]], else: Enum.chunk_every(refs, 2000)
+
+      Enum.reduce_while(chunks, :ok, fn part, _ ->
+        groups = %{source => part}
+
+        result =
+          dispatch(
+            dir,
+            key,
+            {:grouped, [source]},
+            groups,
+            &Sets.load(dir, &1, key, :grouped, [source])
+          )
+
+        verify(result, groups)
+      end)
+    else
+      {:error, :invalid_reply}
+    end
+  end
+
+  defp verify({:ok, same}, same), do: {:cont, :ok}
+  defp verify({:error, _} = error, _), do: {:halt, error}
+  defp verify(_, _), do: {:halt, {:error, :invalid_reply}}
+end

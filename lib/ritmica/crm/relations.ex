@@ -88,6 +88,8 @@ defmodule Ritmica.CRM.Relations do
   end
 
   @impl true
+  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+
   def read(%{cursor_scope: %{actor: actor, company: org, channel: :panel}}, %{
         key: {:crm, :company_segments},
         operation: {:page, {:company, org}, n, pos}
@@ -156,14 +158,14 @@ defmodule Ritmica.CRM.Relations do
 
   def read(_, _), do: {:error, :forbidden}
 
-  defp origin(%{calculated_at: nil}), do: {:ok, %{kind: :rule}}
+  def origin(%{calculated_at: nil}), do: {:ok, %{kind: :rule}}
 
-  defp origin(%{calculated_at: %DateTime{} = time, snapshot_revision: revision})
-       when is_binary(revision) do
+  def origin(%{calculated_at: %DateTime{} = time, snapshot_revision: revision})
+      when is_binary(revision) do
     {:ok, %{kind: :snapshot, calculated_at: time, revision: revision}}
   end
 
-  defp origin(_), do: {:error, :unavailable}
+  def origin(_), do: {:error, :unavailable}
 
   defp filter_name(query, ""), do: {:ok, query}
 
