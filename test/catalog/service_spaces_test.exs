@@ -11,6 +11,49 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
 
   @endpoint RitmicaWeb.Endpoint
 
+  for mode <- [[:a], [:s], [:a, :s]] do
+    @mode mode
+    test "last service, all, archive and editor errors in #{inspect(mode)}" do
+      s = provisioned_studio("space-transition")
+      b = s.branch.id
+      observe = fn event -> send(self(), event.key) end
+
+      Ritmica.RelationRead.during(@mode, observe, fn ->
+        service = assign(s, s.service)
+        [%{id: room}] = options(s)
+        assert {:ok, _} = select(s, service, [b], %{b => []})
+        assert [%{all_services: false, service_ids: []}] = options(s)
+
+        if :s in @mode do
+          assert_received {:spaces, :compatible_spaces}
+          assert_received {:spaces, :explicit_services}
+        else
+          refute_received {:spaces, _}
+        end
+
+        save = fn attrs ->
+          Organizations.update_branch(s.owner.id, s.org.id, b, %{
+            "spaces" => [Map.put(attrs, "id", room)]
+          })
+        end
+
+        assert {:ok, _} = select(s, service, [b], %{b => [room]})
+        assert {:ok, _} = save.(%{"service_mode" => "all"})
+        assert [%{all_services: true, service_ids: []}] = options(s)
+
+        assert {:error, {:space, 0, changeset}} =
+                 save.(%{"service_mode" => "selected", "service_ids" => []})
+
+        assert changeset.errors[:service_ids]
+        assert [%{all_services: true, service_ids: []}] = options(s)
+        assert {:ok, _} = save.(%{"archived" => true})
+        assert {:ok, %{options: rows}} = Catalog.service_space_options(s.owner.id, s.org.id, b)
+        refute Map.has_key?(rows, b)
+        assert {:error, {:invalid_field, :space_ids}} = select(s, service, [b], %{b => [room]})
+      end)
+    end
+  end
+
   test "excluding one service from all-services keeps the other current services" do
     s = provisioned_studio("service-spaces-shared")
     branch = s.branch.id

@@ -110,6 +110,18 @@ defmodule Ritmica.Spaces.Assignments do
     available = Directory.available_services(org, branches)
     links = Directory.links(org, branches)
 
+    with :ok <- check_compatibility(service, spaces, links, available) do
+      apply_selections(spaces, selections, links, available, service, actor)
+    end
+  end
+
+  defp check_compatibility(service, spaces, links, available) do
+    if Ritmica.RelationRead.enabled?(:s),
+      do: Ritmica.Spaces.Relations.check_compatibility(service, spaces, links, available),
+      else: :ok
+  end
+
+  defp apply_selections(spaces, selections, links, available, service, actor) do
     Enum.reduce_while(spaces, :ok, fn space, :ok ->
       selected? = MapSet.member?(Map.fetch!(selections, space.branch_id), space.id)
       current = Map.get(links, space.id, [])

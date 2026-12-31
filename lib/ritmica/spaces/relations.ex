@@ -182,6 +182,40 @@ defmodule Ritmica.Spaces.Relations do
     {:ok, Enum.group_by(rooms, &{:location, &1.branch_id}, &room_item(&1, nil))}
   end
 
+  # Validate the pre-change composition under the command's branch locks.
+  # Keep the original write order and use only the rows already in memory.
+  @doc false
+  def check_compatibility(service, spaces, links, available) do
+    query = %{key: {:spaces, :compatible_spaces}, scope: :location}
+    source = {:service, service}
+    rooms = Enum.group_by(spaces, & &1.branch_id)
+
+    Enum.reduce_while(available, :ok, fn {branch, ids}, _ ->
+      if service in ids do
+        ordered = Map.get(rooms, branch, []) |> Enum.sort_by(&{&1.position, &1.id})
+        local = Map.take(links, Enum.map(ordered, & &1.id))
+
+        with {:ok, rows} <-
+               groups(:compatible_spaces, ordered, local, available, [branch], [source]),
+             items = Enum.map(Map.fetch!(rows, source), &elem(&1, 1)),
+             :ok <-
+               Ritmica.RelationRead.pages(
+                 Ritmica.Spaces.RelationDirectory,
+                 query,
+                 source,
+                 items,
+                 %{kind: :mixed}
+               ) do
+          {:cont, :ok}
+        else
+          error -> {:halt, error}
+        end
+      else
+        {:cont, :ok}
+      end
+    end)
+  end
+
   defp room_item(room, reason) do
     item = %{
       target: {:space, room.id},
