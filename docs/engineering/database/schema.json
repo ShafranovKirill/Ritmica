@@ -12074,6 +12074,16 @@
       "indexes": [
         {
           "columns": [
+            "organization_id",
+            "customer_id",
+            "updated_at"
+          ],
+          "def": "CREATE INDEX campaign_delivery_history ON org_1.campaign_recipients USING btree (organization_id, customer_id, updated_at) WHERE ((status)::text = 'delivered'::text)",
+          "name": "campaign_delivery_history",
+          "table": "org_1.campaign_recipients"
+        },
+        {
+          "columns": [
             "campaign_id",
             "customer_id"
           ],
@@ -12136,6 +12146,32 @@
           "name": "inserted_at",
           "nullable": false,
           "type": "timestamp without time zone"
+        },
+        {
+          "name": "scenario",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "rule_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "run_on",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "default": "false",
+          "name": "active",
+          "nullable": false,
+          "type": "boolean"
+        },
+        {
+          "name": "criteria",
+          "nullable": true,
+          "type": "jsonb"
         }
       ],
       "constraints": [
@@ -12202,6 +12238,15 @@
         }
       ],
       "indexes": [
+        {
+          "columns": [
+            "organization_id",
+            "scenario"
+          ],
+          "def": "CREATE UNIQUE INDEX campaigns_active_scenario ON org_1.campaigns USING btree (organization_id, scenario) WHERE active",
+          "name": "campaigns_active_scenario",
+          "table": "org_1.campaigns"
+        },
         {
           "columns": [
             "organization_id",
@@ -14443,6 +14488,11 @@
           "name": "person_id",
           "nullable": false,
           "type": "bigint"
+        },
+        {
+          "name": "birth_date",
+          "nullable": true,
+          "type": "date"
         }
       ],
       "constraints": [
@@ -23976,6 +24026,10 @@
           "name": "ensure_branch_map_previews_storage"
         },
         {
+          "def": "CREATE TRIGGER ensure_campaign_scenarios AFTER UPDATE OF schema_version, source ON platform.organization_routes FOR EACH ROW WHEN ((new.schema_version >= 1)) EXECUTE FUNCTION platform.ensure_campaign_scenarios()",
+          "name": "ensure_campaign_scenarios"
+        },
+        {
           "def": "CREATE CONSTRAINT TRIGGER require_permanent_address AFTER INSERT OR UPDATE OF source ON platform.organization_routes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.require_permanent_address()",
           "name": "require_permanent_address"
         },
@@ -28310,6 +28364,16 @@
       "indexes": [
         {
           "columns": [
+            "organization_id",
+            "customer_id",
+            "updated_at"
+          ],
+          "def": "CREATE INDEX campaign_delivery_history ON public.campaign_recipients USING btree (organization_id, customer_id, updated_at) WHERE ((status)::text = 'delivered'::text)",
+          "name": "campaign_delivery_history",
+          "table": "public.campaign_recipients"
+        },
+        {
+          "columns": [
             "campaign_id",
             "customer_id"
           ],
@@ -28372,6 +28436,32 @@
           "name": "inserted_at",
           "nullable": false,
           "type": "timestamp without time zone"
+        },
+        {
+          "name": "scenario",
+          "nullable": true,
+          "type": "text"
+        },
+        {
+          "name": "rule_id",
+          "nullable": true,
+          "type": "bigint"
+        },
+        {
+          "name": "run_on",
+          "nullable": true,
+          "type": "date"
+        },
+        {
+          "default": "false",
+          "name": "active",
+          "nullable": false,
+          "type": "boolean"
+        },
+        {
+          "name": "criteria",
+          "nullable": true,
+          "type": "jsonb"
         }
       ],
       "constraints": [
@@ -28428,6 +28518,15 @@
         }
       ],
       "indexes": [
+        {
+          "columns": [
+            "organization_id",
+            "scenario"
+          ],
+          "def": "CREATE UNIQUE INDEX campaigns_active_scenario ON public.campaigns USING btree (organization_id, scenario) WHERE active",
+          "name": "campaigns_active_scenario",
+          "table": "public.campaigns"
+        },
         {
           "columns": [
             "organization_id",
@@ -30796,6 +30895,11 @@
           "name": "person_id",
           "nullable": false,
           "type": "bigint"
+        },
+        {
+          "name": "birth_date",
+          "nullable": true,
+          "type": "date"
         }
       ],
       "constraints": [

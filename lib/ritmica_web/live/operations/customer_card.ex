@@ -100,15 +100,13 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   def source_label(:loyalty), do: gettext("К списку скидок")
   def source_label(:campaigns), do: gettext("К кампании")
 
-  def save("classify-customer", %{"stage" => stage, "category" => raw}, actor, org, client) do
+  def save("classify-customer", %{"category" => raw} = params, actor, org, client)
+      when not is_map_key(params, "stage") do
     category = id(raw)
 
-    if Enum.any?(GrowthNavigation.stages(), fn {_, key} -> key == stage end) and
-         (raw == "" or is_integer(category)) do
-      CRM.classify(actor, org, client, category, stage)
-    else
-      {:error, :invalid_input}
-    end
+    if raw == "" or is_integer(category),
+      do: CRM.set_category(actor, org, client, category),
+      else: {:error, :invalid_input}
   end
 
   def save("save-consent", params, actor, org, client) do
@@ -123,7 +121,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   def save(_, _, _, _, _), do: {:error, :invalid_input}
 
   def saved("classify-customer"),
-    do: {"customer-classification", gettext("Категория и этап сохранены.")}
+    do: {"customer-classification", gettext("Категория сохранена.")}
 
   def saved("save-consent"), do: {"customer-consent", gettext("Согласие записано.")}
 
@@ -199,6 +197,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
       {:ok,
        %{
          client: customer,
+         lifecycle: statuses(actor, org, [customer.id])[customer.id],
          category_name: client_category(actor, org, customer, loyalty),
          back: back_to_source(actor, org, params),
          standalone: params["standalone"] == "1",
@@ -211,6 +210,15 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
+    end
+  end
+
+  def statuses(actor, org, ids) do
+    with [_ | _] <- GrowthNavigation.crm_sections(org),
+         {:ok, values} <- CRM.statuses(actor, org.id, ids) do
+      values
+    else
+      _ -> %{}
     end
   end
 
@@ -303,16 +311,10 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
   defp consent_label("service_contact"), do: gettext("Сервисные сообщения")
   defp consent_label(purpose), do: purpose
 
-  defp booking_status(%{status: status, attendance: attendance, payment_hold: hold}) do
-    case {status, attendance, hold} do
-      {:confirmed, _, true} -> gettext("Ожидает оплаты")
-      {:confirmed, :arrived, _} -> gettext("Пришёл")
-      {:confirmed, :acknowledged, _} -> gettext("Подтвердил")
-      {:confirmed, _, _} -> gettext("Подтверждён")
-      {:cancelled, _, _} -> gettext("Отменён")
-      {:completed, _, _} -> gettext("Завершён")
-      {:no_show, _, _} -> gettext("Неявка")
-      _ -> to_string(status)
+  defp booking_status(visit) do
+    case Ritmica.Scheduling.display_status(visit) do
+      :waiting -> gettext("Подтверждён")
+      status -> RitmicaWeb.JournalComponents.status_label(status)
     end
   end
 

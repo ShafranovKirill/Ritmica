@@ -10,7 +10,7 @@ defmodule RitmicaWeb.GrowthLive do
   alias RitmicaWeb.AdminFields
   alias RitmicaWeb.OperationsLive.CustomerCard
   alias RitmicaWeb.GrowthLive.CustomerOverlay
-  import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1]
+  import RitmicaWeb.GrowthLive.Fields, only: [label: 2, message: 1, status: 1, skip_reason: 1]
 
   alias RitmicaWeb.GrowthLive.{
     Advertising,
@@ -24,6 +24,7 @@ defmodule RitmicaWeb.GrowthLive do
 
   embed_templates("group_editor.html")
   embed_templates("segment_preview.html")
+  embed_templates("segment_members.html")
 
   @impl true
   def mount(_, _, socket) do
@@ -107,6 +108,17 @@ defmodule RitmicaWeb.GrowthLive do
     end
   end
 
+  def handle_info({:campaign_closed, component, to}, socket) do
+    %{data: data, key: key, params: params} = socket.assigns
+
+    if data && data.section == :campaigns && params["new"] == "1" &&
+         CampaignComposer.identity(data, key, params) == component do
+      {:noreply, push_patch(socket, to: to, replace: true)}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_info({:empty_registry, %{"before" => before}, to}, socket) do
     if socket.assigns.card_params["before"] == to_string(before),
       do: {:noreply, push_patch(socket, to: to, replace: true)},
@@ -174,6 +186,21 @@ defmodule RitmicaWeb.GrowthLive do
       socket.assigns.params
       |> Map.take(~w(lookup page category_id add hit))
       |> Map.put("name", String.trim(name))
+      |> nonempty()
+
+    {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
+  end
+
+  def handle_event(
+        "filters",
+        params,
+        %{assigns: %{data: %{section: :segments, selected: %{}} = data}} = socket
+      ) do
+    query =
+      socket.assigns.params
+      |> Map.take(~w(segment current))
+      |> Map.merge(Map.take(text_values(params), ~w(name member_status sort)))
+      |> Map.update("name", "", &String.trim/1)
       |> nonempty()
 
     {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
@@ -307,17 +334,6 @@ defmodule RitmicaWeb.GrowthLive do
       assign(socket, customer: nil, error: RitmicaWeb.OperationMessages.message(:offline))
   end
 
-  defp command("filters", values, %{section: :segments, selected: %{id: id}} = data, socket) do
-    query =
-      nonempty(%{
-        "segment" => id,
-        "sort" => values["sort"],
-        "name" => String.trim(values["name"] || "")
-      })
-
-    push_patch(socket, to: towards(data, query), replace: true)
-  end
-
   defp command("enable", _, %{section: :segments, selected: %{id: key} = template} = data, socket)
        when is_binary(key) do
     save_rules(socket, data, template.name, template.description, template.criteria, true)
@@ -327,7 +343,7 @@ defmodule RitmicaWeb.GrowthLive do
     %{actor: actor, params: params, draft: draft} = socket.assigns
 
     if SegmentForm.editor?(data, params) do
-      case criteria(Map.merge(data.fields, draft)) do
+      case criteria(Map.merge(data.fields, draft), data.categories) do
         {:ok, rules} when map_size(rules) > 0 ->
           case CRM.preview_segment(actor, data.org.id, rules) do
             {:ok, result} ->
@@ -345,22 +361,7 @@ defmodule RitmicaWeb.GrowthLive do
           segment_failure(socket, validation)
       end
     else
-      case data.selected do
-        %{id: id} when is_integer(id) ->
-          case CRM.preview_segment(actor, data.org.id, {:saved, id}) do
-            {:ok, result} ->
-              assign(socket,
-                segment_preview: %{criteria: data.selected.criteria, result: result},
-                error: nil
-              )
-
-            {:error, reason} ->
-              socket |> assign(segment_preview: nil) |> fail(reason)
-          end
-
-        _ ->
-          socket
-      end
+      socket
     end
   end
 
@@ -369,8 +370,12 @@ defmodule RitmicaWeb.GrowthLive do
     operation = %{"enable" => :enable, "disable" => :disable, "refresh" => :refresh}[action]
 
     case CRM.update_segment(socket.assigns.actor, data.org.id, id, operation) do
-      {:ok, _} -> patch(socket, data, %{"segment" => id})
-      {:error, reason} -> fail(socket, reason)
+      {:ok, _} ->
+        query = Map.take(socket.assigns.params, ~w(segment name member_status sort))
+        patch(socket, data, if(action == "disable", do: %{"segment" => id}, else: query))
+
+      {:error, reason} ->
+        fail(socket, reason)
     end
   end
 
@@ -474,7 +479,7 @@ defmodule RitmicaWeb.GrowthLive do
     if SegmentForm.editor?(data, socket.assigns.params) do
       socket = assign(socket, draft: values)
 
-      case criteria(values) do
+      case criteria(Map.merge(Map.take(data.fields, ["stage"]), values), data.categories) do
         {:ok, rules} when map_size(rules) > 0 ->
           save_rules(socket, data, name, values["description"] || "", rules, false)
 
@@ -533,6 +538,29 @@ defmodule RitmicaWeb.GrowthLive do
             desired == "true"
           ),
           gettext("Настройки канала сохранены.")
+        )
+    end
+  end
+
+  defp command(
+         "toggle-rule",
+         %{"id" => raw, "enabled" => state},
+         %{section: :campaigns} = data,
+         socket
+       )
+       when state in ["true", "false"] do
+    case Enum.find(data.rules, &(&1.id == id(raw))) do
+      nil ->
+        fail(socket, :not_found)
+
+      rule ->
+        finish(
+          socket,
+          Campaigns.toggle(socket.assigns.actor, data.org.id, rule.id, state == "true"),
+          if(state == "true",
+            do: gettext("Сценарий включён."),
+            else: gettext("Сценарий выключен.")
+          )
         )
     end
   end
@@ -637,6 +665,15 @@ defmodule RitmicaWeb.GrowthLive do
   defp segment_failure(socket, result) do
     {field, message} =
       case result do
+        {:error, :missing_category} ->
+          {"category_id", gettext("Выберите доступную категорию или уберите условие.")}
+
+        {:error, :never_with_date} ->
+          {"visit_state",
+           gettext(
+             "У клиентов без посещений нет даты последнего визита. Уберите ограничения по дате и дням."
+           )}
+
         {:error, :invalid_period} ->
           {"last_visit_until", gettext("Конец периода должен быть не раньше начала.")}
 
@@ -702,9 +739,9 @@ defmodule RitmicaWeb.GrowthLive do
        gettext("Без записи")},
       {"booked", gettext("Записались"), gettext("Есть хотя бы одна запись без отмены."),
        "waiting", gettext("Без визита")},
-      {"visited", gettext("Пришли"), gettext("Отмечено хотя бы одно посещение."), "once",
+      {"visited", gettext("Посетили"), gettext("Засчитан хотя бы один визит."), "once",
        gettext("Один визит")},
-      {"repeat", gettext("Вернулись"), gettext("Отмечено два посещения или больше."), nil, nil}
+      {"repeat", gettext("Вернулись"), gettext("Засчитано два визита или больше."), nil, nil}
     ]
     |> Enum.map_reduce(nil, fn {key, title, basis, gap, label}, previous ->
       count = totals[key]
@@ -754,10 +791,4 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp category(categories, id),
     do: Enum.find_value(categories, gettext("Без категории"), &(&1.id == id && &1.name))
-
-  defp skip_reason("consent"), do: gettext("Нет согласия на маркетинг")
-  defp skip_reason("destination"), do: gettext("Нет доступного адресата")
-  defp skip_reason("provider"), do: gettext("Провайдер канала недоступен")
-  defp skip_reason("channel"), do: gettext("Канал отключён")
-  defp skip_reason(_), do: "—"
 end

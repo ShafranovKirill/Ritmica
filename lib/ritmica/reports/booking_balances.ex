@@ -5,12 +5,12 @@ defmodule Ritmica.Reports.BookingBalances do
   alias Ritmica.Scheduling.AttendanceFacts
 
   def read(cohort, number, now) do
-    rows = Ritmica.Payments.AllocationFacts.booking_balances(cohort)
+    rows = Ritmica.Payments.AllocationFacts.booking_balances(cohort, now)
 
     losses = if number == 15, do: cancellation_losses(cohort), else: %{}
 
     balances =
-      Enum.flat_map(rows, fn {id, at, finish, status, attendance, price, unit, cash, credit, pass,
+      Enum.flat_map(rows, fn {id, at, finish, status, attended, price, unit, cash, credit, pass,
                               pending} ->
         payable = if pass in [:reserved, :spent], do: 0, else: max(price - cash - credit, 0)
 
@@ -41,7 +41,7 @@ defmodule Ritmica.Reports.BookingBalances do
               | Map.get(losses, id, [])
             ]
 
-          number == 15 and (attendance == :arrived or status == :no_show) ->
+          number == 15 and (attended or status == :no_show) ->
             group = if status == :no_show, do: "no_show", else: "attended"
 
             details =

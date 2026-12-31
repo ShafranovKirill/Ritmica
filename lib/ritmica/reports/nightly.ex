@@ -13,7 +13,7 @@ defmodule Ritmica.Reports.Nightly do
 
   @table "report_nightly_facts"
   @batch 100
-  @snapshot_version 1
+  @snapshot_version 2
 
   # Cron and @reboot enqueue immediately. Include the day in Oban uniqueness
   # so a retry from yesterday cannot suppress today's dispatch.

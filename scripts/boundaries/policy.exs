@@ -61,7 +61,7 @@ defmodule BoundaryPolicy do
     do:
       op in ~w(cash_by_actor/4 cash_methods/4 certificate_balances/2 products/4 with_pass_usage/1)
 
-  defp revenue_reader?("Ritmica.Reports.BookingBalances", op), do: op == "booking_balances/1"
+  defp revenue_reader?("Ritmica.Reports.BookingBalances", op), do: op == "booking_balances/2"
   defp revenue_reader?("Ritmica.Reports.Finance", op), do: op == "journal_entries/3"
   defp revenue_reader?("Ritmica.Reports.Renewals", op), do: op == "renewal_sales/5"
 
@@ -478,7 +478,7 @@ defmodule BoundaryPolicy do
         false
 
       source in ~w(Growth Reports) and b == "Ritmica.VisitFacts" and
-          op not in ~w(ref counted/1 attended/1 scoped_bookings/1 campaign_visits/1) ->
+          op not in ~w(ref counted/1 attended/1 credited/2 scoped_bookings/1 campaign_visits/1) ->
         false
 
       source == "Growth" and target == "Catalog" ->

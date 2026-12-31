@@ -2336,9 +2336,6 @@ msgstr "Clients"
 msgid "Клиенты не найдены."
 msgstr "No customers found."
 
-msgid "Клиенты с подтверждённой явкой"
-msgstr "Customers with confirmed turnout"
-
 msgid "Ключевое слово"
 msgstr "Keyword"
 
@@ -2791,9 +2788,6 @@ msgstr "Not confirmed"
 
 msgid "Не помню пароль"
 msgstr "Forgot password?"
-
-msgid "Не пришёл"
-msgstr "No-show"
 
 msgid "Не связан"
 msgstr "Not connected"
@@ -3461,9 +3455,6 @@ msgstr "Cancelled"
 msgid "Отметить готовность"
 msgstr "Commemorate readiness"
 
-msgid "Отметить посещение"
-msgstr "Celebrate the visit"
-
 msgid "Отметка"
 msgstr "Mark"
 
@@ -3841,9 +3832,6 @@ msgstr "Details"
 
 msgid "Подтвердил"
 msgstr "Confirmed"
-
-msgid "Подтвердите, что клиент пришёл и услуга оказана."
-msgstr "Confirm that the customer has come and the service has been provided."
 
 msgid "Подтвердить"
 msgstr "Confirm"
@@ -4303,9 +4291,6 @@ msgstr "Reason for cancellation"
 
 msgid "Причина пропуска"
 msgstr "Reason for the omission"
-
-msgid "Пришёл"
-msgstr "Arrived"
 
 msgid "Приём оплаты"
 msgstr "Take payment"
@@ -5482,9 +5467,6 @@ msgstr "Appointment status"
 
 msgid "Статус и детали записи на "
 msgstr "Booking status and details for "
-
-msgid "Статус посещения"
-msgstr "Attendance status"
 
 msgid "Стоимость"
 msgstr "Cost"
@@ -7735,9 +7717,6 @@ msgstr "Full width"
 msgid "Переместить"
 msgstr "Drag to reorder"
 
-msgid "Без отметки о приходе"
-msgstr "Awaiting check-in"
-
 msgid "Ближайшие визиты"
 msgstr "Upcoming visits"
 
@@ -7756,23 +7735,14 @@ msgstr "Customer request"
 msgid "Индивидуальные визиты за сегодня"
 msgstr "Individual visits today"
 
-msgid "На сегодня нет предстоящих визитов и записей без отметки о приходе."
-msgstr "No upcoming visits or outstanding check-ins today."
-
 msgid "Настроить обзор"
 msgstr "Customize overview"
 
 msgid "Открыть визит %{name} в %{time}"
 msgstr "Open the visit for %{name} at %{time}"
 
-msgid "Пора отметить приход"
-msgstr "Awaiting check-in"
-
 msgid "Предстоят"
 msgstr "Upcoming"
-
-msgid "Пришли"
-msgstr "Checked in"
 
 msgid "Выберите хотя бы один блок."
 msgstr "Choose at least one section."
@@ -8609,3 +8579,387 @@ msgstr "Marketing"
 
 msgid "К результатам поиска"
 msgstr "Back to search results"
+
+msgid "Вернулись"
+msgstr "Returned"
+
+msgid "Визит засчитан"
+msgstr "Visit counted"
+
+msgid "Визиты засчитаны"
+msgstr "Visits counted"
+
+msgid "Все доступные локации"
+msgstr "All accessible locations"
+
+msgid "Выберите доступную категорию или уберите условие."
+msgstr "Select an available category or remove this condition."
+
+msgid "Для визита отмечена неявка."
+msgstr "The visit was marked as a no-show."
+
+msgid "Есть согласие на рассылку"
+msgstr "Marketing consent given"
+
+msgid "Засчитан хотя бы один визит."
+msgstr "At least one visit counted."
+
+msgid "Засчитано два визита или больше."
+msgstr "Two or more visits counted."
+
+msgid "Идут сейчас"
+msgstr "In progress"
+
+msgid "Изменить подтверждение"
+msgstr "Change confirmation"
+
+msgid "Использовать пример «%{name}»"
+msgstr "Use example “%{name}”"
+
+msgid "К сохранённому составу"
+msgstr "Back to saved members"
+
+msgid "Кампания проверит условия заново и учтёт согласие на рассылку."
+msgstr "The campaign will check the conditions again and verify marketing consent."
+
+msgid "Категория недоступна"
+msgstr "Category unavailable"
+
+msgid "Клиентов в сегменте"
+msgstr "Clients in segment"
+
+msgid "Клиенты с засчитанными визитами"
+msgstr "Clients with counted visits"
+
+msgid "На этой странице больше нет клиентов."
+msgstr "There are no more clients on this page."
+
+msgid "Найдено по имени"
+msgstr "Name matches"
+
+msgid "Начать с примера"
+msgstr "Start with an example"
+
+msgid "Не учитывать"
+msgstr "Ignore"
+
+msgid "Неявка отменена"
+msgstr "No-show reversed"
+
+msgid "Откройте пример, чтобы проверить состав, или настройте условия под свою задачу."
+msgstr "Open an example to check its members or adjust the conditions."
+
+msgid "Отменить неявку"
+msgstr "Undo no-show"
+
+msgid "Отметить неявку"
+msgstr "Mark as no-show"
+
+msgid "Пересчёт ежедневно в 03:30 МСК"
+msgstr "Updated daily at 03:30 Moscow time"
+
+msgid "По этому имени клиентов не найдено."
+msgstr "No clients found with this name."
+
+msgid "Подтвердите, что услуга оказана."
+msgstr "Confirm that the service was provided."
+
+msgid "Подходят по условиям"
+msgstr "Matching clients"
+
+msgid "Подходящих клиентов нет."
+msgstr "No matching clients."
+
+msgid "Посетили"
+msgstr "Visited"
+
+msgid "Посещения и будущие записи"
+msgstr "Visits and upcoming appointments"
+
+msgid "Посещения и записи"
+msgstr "Visits and appointments"
+
+msgid "После окончания визит засчитывается автоматически. Отмены и неявки не учитываются."
+msgstr "Visits count automatically after they end. Cancellations and no-shows are excluded."
+
+msgid "Последний расчёт"
+msgstr "Last update"
+
+msgid "Последний расчёт, МСК"
+msgstr "Last update, Moscow time"
+
+msgid "Проверено"
+msgstr "Checked"
+
+msgid "Проверить ещё раз"
+msgstr "Check again"
+
+msgid "Проверить состав"
+msgstr "Check members"
+
+msgid "Регулярный пересчёт выключен"
+msgstr "Scheduled updates are off"
+
+msgid "Сегмент отбирает клиентов по всем заданным условиям. Один клиент может входить в несколько сегментов."
+msgstr "A segment includes clients who meet every condition. A client can belong to multiple segments."
+
+msgid "Сегодня нет текущих и предстоящих визитов."
+msgstr "There are no current or upcoming visits today."
+
+msgid "Согласие на рассылку"
+msgstr "Marketing consent"
+
+msgid "У клиента может быть одна категория. Её назначают вручную. В сегмент клиент попадает по условиям."
+msgstr "A client can have one manually assigned category. Segment membership depends on matching the conditions."
+
+msgid "У клиента один засчитанный визит."
+msgstr "The client has one counted visit."
+
+msgid "У клиента пока нет засчитанных визитов."
+msgstr "No visits have been counted for the client yet."
+
+msgid "У клиентов без посещений нет даты последнего визита. Уберите ограничения по дате и дням."
+msgstr "Clients without visits have no last visit date. Remove the date and day limits."
+
+msgid "Этап карточки"
+msgstr "Profile stage"
+
+msgid "Строка в списке — клиент с засчитанным визитом за период. Вернувшиеся уже посещали выбранные локации до начала периода."
+msgstr "Each row represents a client with a visit during the period. Returning clients visited the selected locations before the period began."
+
+msgid "%{title} · визитов %{visits}, %{reason}"
+msgstr "%{title} · visits: %{visits}, %{reason}"
+
+msgid "Автоматические сообщения"
+msgstr "Automated messages"
+
+msgid "Архивный этап"
+msgstr "Legacy stage"
+
+msgid "Архивный этап · %{stage}"
+msgstr "Legacy stage · %{stage}"
+
+msgid "В дату рождения из карточки. Без даты сообщение не отправим. 29 февраля — только в високосный год."
+msgstr "On the birthday recorded in the client profile. A missing date skips delivery. February 29 applies only in leap years."
+
+msgid "Визитов после доставки"
+msgstr "Visits after delivery"
+
+msgid "Визиты после доставки"
+msgstr "Visits after delivery"
+
+msgid "Включить ежедневную отправку подходящим клиентам сегмента?"
+msgstr "Enable daily messages to eligible members of this segment?"
+
+msgid "Включён"
+msgstr "On"
+
+msgid "Возврат после 30 дней"
+msgstr "Re-engage after 30 days"
+
+msgid "Воронка локации"
+msgstr "Location funnel"
+
+msgid "Выберите сценарий и введите сообщение до 500 символов."
+msgstr "Choose a trigger and enter up to 500 characters."
+
+msgid "Выключен"
+msgstr "Off"
+
+msgid "Выключить"
+msgstr "Turn off"
+
+msgid "Выручка за вычетом возвратов"
+msgstr "Revenue after refunds"
+
+msgid "Дата рождения"
+msgstr "Date of birth"
+
+msgid "День рождения"
+msgstr "Birthday"
+
+msgid "Есть текущая или будущая запись"
+msgstr "Has a current or upcoming booking"
+
+msgid "За 3 дня до окончания абонемента"
+msgstr "3 days before a pass expires"
+
+msgid "За три календарных дня до окончания абонемента с доступными посещениями."
+msgstr "Three calendar days before a pass with visits left expires."
+
+msgid "Засчитано визитов"
+msgstr "Credited visits"
+
+msgid "Из них вернулись"
+msgstr "Returning clients"
+
+msgid "История отправок"
+msgstr "Send history"
+
+msgid "Как определяется статус"
+msgstr "How status works"
+
+msgid "Кампаний пока нет. В предпросмотре можно проверить получателей без отправки."
+msgstr "No campaigns yet. Preview recipients without sending anything."
+
+msgid "Канал готов. Учитываем только согласие на маркетинг."
+msgstr "Channel ready. Only clients with marketing consent are eligible."
+
+msgid "Канал не подключён. Доступен только предпросмотр."
+msgstr "Channel unavailable. Preview only."
+
+msgid "Канал отключён. Проверить аудиторию можно без отправки."
+msgstr "Channel off. You can still preview the audience."
+
+msgid "Категорию можно выбрать одну или оставить пустой. В сегменты клиент попадает по условиям и может состоять в нескольких."
+msgstr "Choose one category or leave it blank. A client can match several segments."
+
+msgid "Категория клиента"
+msgstr "Client category"
+
+msgid "Категория, статус и теги"
+msgstr "Category, status and tags"
+
+msgid "Клиентов с визитом"
+msgstr "Clients who visited"
+
+msgid "Когда отправлять"
+msgstr "When to send"
+
+msgid "На 31-й день после последнего визита, если нет текущей или будущей записи."
+msgstr "On day 31 after the last visit if there is no current or upcoming booking."
+
+msgid "На следующий день после первого засчитанного визита, если он пока единственный."
+msgstr "The day after the first credited visit, if it is still the only one."
+
+msgid "Нет будущей записи или визита сейчас"
+msgstr "No ongoing or upcoming booking"
+
+msgid "Нет прав на отправку"
+msgstr "Sending permission revoked"
+
+msgid "Отправка приостановлена. Включите пересчёт сегмента. Если условия изменились, создайте новый сценарий."
+msgstr "Sending paused. Enable segment refresh. If the criteria changed, create a new rule."
+
+msgid "Первичный"
+msgstr "First-time"
+
+msgid "Повторные адресаты"
+msgstr "Duplicate recipients"
+
+msgid "Повторный"
+msgstr "Repeat"
+
+msgid "Повторный адресат"
+msgstr "Duplicate recipient"
+
+msgid "Подходит"
+msgstr "Eligible"
+
+msgid "Показана выборка на сегодня. При запуске она будет пересчитана."
+msgstr "Today's audience. Eligibility is checked again when the campaign runs."
+
+msgid "Получатели и исключения"
+msgstr "Recipients and exclusions"
+
+msgid "После первого визита"
+msgstr "After the first visit"
+
+msgid "После фильтра"
+msgstr "Filtered"
+
+msgid "Последний визит завершён"
+msgstr "Last visit ended"
+
+msgid "Постоянный"
+msgstr "Regular"
+
+msgid "Потерянный"
+msgstr "Lost"
+
+msgid "Проверим состав по текущим условиям сегмента. Отправка только после подтверждения."
+msgstr "We will check the current segment criteria. Sending requires confirmation."
+
+msgid "Проверка ежедневно в 10:00 МСК. Сохраните сценарий и отдельно включите его в списке."
+msgstr "Checked daily at 10:00 Moscow time. Save the rule, then enable it separately in the list."
+
+msgid "Разовая рассылка"
+msgstr "One-time campaign"
+
+msgid "Решение"
+msgstr "Decision"
+
+msgid "Сегмент выключен или изменился. Включите его или создайте сценарий заново."
+msgstr "Segment paused or changed. Enable it or create a new rule."
+
+msgid "Сегмент сейчас"
+msgstr "Current segment"
+
+msgid "Сегодня нет клиентов для этого события."
+msgstr "No matching clients today."
+
+msgid "Сначала выключите другой сценарий этого типа."
+msgstr "Turn off the other rule of this type first."
+
+msgid "Снять условие"
+msgstr "Remove condition"
+
+msgid "Состав сохранён на дату расчёта. Статусы клиентов показаны на сегодня."
+msgstr "Membership reflects the last calculation. Statuses are current."
+
+msgid "Сохранить выключенным"
+msgstr "Save as inactive"
+
+msgid "Старое условие проверяет сохранённый этап. Если снять его, состав может расшириться."
+msgstr "This condition checks the saved legacy stage. Removing it may expand the audience."
+
+msgid "Статус клиента"
+msgstr "Client status"
+
+msgid "Статус клиента · %{value}"
+msgstr "Client status · %{value}"
+
+msgid "Ступени накапливаются по записям и визитам в этой локации. Полосы показывают долю от базы. Статус клиента учитывает все доступные локации."
+msgstr "Milestones count bookings and visits at this location. Bars show shares of the client base. Status covers all accessible locations."
+
+msgid "Сценарии проверяют сегмент каждый день в 10:00 МСК. Каждый тип можно включить один раз на компанию. Выберите время отправки при создании кампании."
+msgstr "Rules check segments daily at 10:00 Moscow time. Enable one rule of each type per company. Choose a trigger when creating a campaign."
+
+msgid "Сценарий включён."
+msgstr "Rule enabled."
+
+msgid "Сценарий выключен или день прошёл"
+msgstr "Rule off or day has passed"
+
+msgid "Сценарий выключен."
+msgstr "Rule disabled."
+
+msgid "Сценарий сохранён и выключен."
+msgstr "Rule saved and switched off."
+
+msgid "Считаем визиты во всех доступных локациях. Без визитов — новый, с текущей или будущей записью — записан. Один визит — первичный, 2–4 — повторный, от 5 — постоянный. Если нет записи и с конца визита прошло больше 30 суток — уснувший, больше 90 — потерянный. Новая запись возвращает статус по числу визитов."
+msgstr "Visits count across accessible locations. With no visits, clients are new or booked if a booking is ongoing or upcoming. One visit means first-time, 2–4 repeat, 5 or more regular. Without a booking, clients become dormant after more than 30 days and lost after more than 90 days since the last visit ended. Booking again restores status by visit count."
+
+msgid "Условия изменились"
+msgstr "Criteria changed"
+
+msgid "Уснувший"
+msgstr "Dormant"
+
+msgid "Учитываем новые записи после подтверждённой доставки, если визит завершился в течение 14 суток. Вернувшиеся уже посещали компанию до доставки. Визит относится к последнему доставленному сообщению перед записью. Суммы — оплаты этих визитов за вычетом возвратов. Совпадение по времени не доказывает влияние рассылки."
+msgstr "We count new bookings after confirmed delivery if the visit ended within 14 days. Returning clients visited before delivery. Each visit counts towards the last delivery before booking. Revenue includes payments for these visits less refunds. Timing alone does not establish a campaign effect."
+
+msgid "выключен"
+msgstr "off"
+
+msgid "готов"
+msgstr "ready"
+
+msgid "есть запись"
+msgstr "active booking"
+
+msgid "не подключён"
+msgstr "not connected"
+
+msgid "нет записи"
+msgstr "no active booking"

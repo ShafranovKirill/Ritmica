@@ -3,7 +3,7 @@
 .branch-day-card { background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:var(--radius); padding:1.15rem; min-width:0; }
 .branch-day-card h2 { font-size:1.05rem; font-weight:650; margin:0 0 .9rem; }
 .branch-day-empty { color:var(--muted); margin:0; }
-.branch-day-numbers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; }
+.branch-day-numbers { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:0; }
 .branch-day-numbers div { padding:0 1rem; border-inline-start:1px solid var(--border); }
 .branch-day-numbers div:first-child { padding-inline-start:0; border:0; }
 .branch-day-numbers dt { color:var(--muted); font-size:.88rem; }

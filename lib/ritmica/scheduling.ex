@@ -182,6 +182,8 @@ defmodule Ritmica.Scheduling do
 
   defdelegate confirm_move(actor, org, move), to: Ritmica.Scheduling.ConfirmMove, as: :confirm
 
+  defdelegate display_status(booking), to: Ritmica.VisitFacts
+
   defdelegate group_attendance(booking, session),
     to: Ritmica.Scheduling.AttendanceSheet,
     as: :result

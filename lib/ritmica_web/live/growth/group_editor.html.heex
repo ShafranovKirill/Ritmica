@@ -15,9 +15,9 @@
   <% purchases? = context.finance && (context.passes || context.payments) %>
   <% sections = [
     {"segment-name", gettext("Название"), @errors["segment_name"] || @errors["description"]},
-    {"segment-visits", gettext("Посещения и будущие записи"), Enum.any?(~w(inactive_days last_visit_from last_visit_until), &@errors[&1])},
+    {"segment-visits", gettext("Посещения и будущие записи"), Enum.any?(~w(visit_state inactive_days last_visit_from last_visit_until), &@errors[&1])},
     {"segment-branch", gettext("Локация клиента"), @errors["branch_id"]},
-    {"segment-classification", gettext("Категория, этап карточки и теги"), @errors["category_id"]}
+    {"segment-classification", gettext("Категория, статус и теги"), @errors["category_id"]}
   ] ++ if(purchases?, do: [{"segment-purchases", gettext("Покупки"), @errors["turnover_min"]}], else: [])
     ++ [{"segment-result", gettext("Итог"), @error}] %>
   <header class="segment-form-heading">
@@ -36,8 +36,9 @@
 
       <SaladUI.Card.card id="segment-visits" tabindex="-1" class="work-card branch-settings-card">
         <h3>{gettext("Посещения и будущие записи")}</h3>
+        <p class="work-hint">{gettext("После окончания визит засчитывается автоматически. Отмены и неявки не учитываются.")}</p>
         <div class="segment-form-fields">
-          <.field type="select" name="visit_state" label={gettext("Посещения и записи")} value={fields["visit_state"]} options={visit_options()} />
+          <.field type="select" name="visit_state" label={gettext("Посещения и записи")} value={fields["visit_state"]} options={visit_options()} error={@errors["visit_state"]} />
           <.field name="inactive_days" type="number" unit={gettext("дн.")} min="1" max="3650" label={gettext("Дней с последнего визита, минимум")} value={fields["inactive_days"]} error={@errors["inactive_days"]} />
         </div>
         <fieldset class="segment-range">
@@ -58,18 +59,25 @@
       </SaladUI.Card.card>
 
       <SaladUI.Card.card id="segment-classification" tabindex="-1" class="work-card branch-settings-card">
-        <h3>{gettext("Категория, этап карточки и теги")}</h3>
+        <h3>{gettext("Категория, статус и теги")}</h3>
         <div class="segment-form-fields">
           <div class="segment-field-with-hint">
             <.field type="select" name="category_id" label={gettext("Категория")} value={fields["category_id"]}
-              options={[{gettext("Все категории"), ""} | options(@data.categories)]} hint_id="segment-category-hint" error={@errors["category_id"]} />
-            <p class="work-hint" id="segment-category-hint">{gettext("Категорию назначают вручную в карточке. Состав сегмента определяется его условиями.")}</p>
+              options={[{gettext("Все категории"), ""} | category_options(@data.categories, fields["category_id"])]} hint_id="segment-category-hint" error={@errors["category_id"]} />
+            <p class="work-hint" id="segment-category-hint">{gettext("У клиента может быть одна категория. Её назначают вручную. В сегмент клиент попадает по условиям.")}</p>
           </div>
           <div class="segment-field-with-hint">
-            <.field type="select" name="stage" label={gettext("Этап карточки клиента")} value={fields["stage"]}
-              options={[{gettext("Все этапы"), ""} | @stages]} hint_id="segment-stage-hint" />
-            <p class="work-hint" id="segment-stage-hint">{gettext("Здесь учитывается этап, назначенный вручную. Ступени воронки рассчитываются по записям и визитам.")}</p>
+            <.field type="select" name="lifecycle" label={gettext("Статус клиента")} value={fields["lifecycle"]}
+              options={[{gettext("Все статусы"), ""} | lifecycle_options()]} hint_id="segment-stage-hint" />
+            <p class="work-hint" id="segment-stage-hint">{lifecycle_hint()}</p>
+            <%= if @data.fields["stage"] do %>
+              <.field type="select" name="stage" label={gettext("Архивный этап")} value={fields["stage"]}
+                options={[{label(@stages,@data.fields["stage"]), @data.fields["stage"]}, {gettext("Снять условие"), ""}]} />
+              <p class="work-hint">{gettext("Старое условие проверяет сохранённый этап. Если снять его, состав может расшириться.")}</p>
+            <% end %>
           </div>
+          <.field type="select" name="marketing_consent" label={gettext("Согласие на рассылку")} value={fields["marketing_consent"]}
+            options={[{gettext("Не учитывать"), ""}, {gettext("Есть согласие на рассылку"), "true"}]} />
           <.field name="tag" label={gettext("Тег")} value={fields["tag"]} maxlength="60" />
           <.field name="name" label={gettext("Имя клиента содержит")} value={fields["name"]} maxlength="160" />
         </div>
@@ -99,9 +107,8 @@
         <RitmicaWeb.WorkplaceControls.alert :if={@error}>{@error}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.button id="preview-segment" type="button" variant="outline"
           phx-click="preview-segment" phx-disable-with={gettext("Проверяем…")}>{gettext("Проверить состав")}</RitmicaWeb.WorkplaceControls.button>
-        <.segment_preview preview={@preview} stale={@preview && criteria(fields) != {:ok, @preview.criteria}} />
+        <.segment_preview branches={@data.branches} preview={@preview} stale={@preview && criteria(fields, @data.categories) != {:ok, @preview.criteria}} />
         <p class="work-hint">{gettext("Проверка показывает текущий состав. Она не сохраняет сегмент и не отправляет сообщения.")}</p>
-        <input :if={fields["marketing_consent"]} type="hidden" name="marketing_consent" value="true" />
       </SaladUI.Card.card>
     </div>
   </div>

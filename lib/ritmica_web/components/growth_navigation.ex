@@ -35,6 +35,37 @@ defmodule RitmicaWeb.GrowthNavigation do
   def crm_sections(org), do: read_crm_sections(org)
   def advertising_sections(org), do: read_advertising_sections(org)
 
+  def lifecycle_options do
+    [
+      {gettext("Новый"), "new"},
+      {gettext("Записан"), "booked"},
+      {gettext("Первичный"), "first"},
+      {gettext("Повторный"), "repeat"},
+      {gettext("Постоянный"), "regular"},
+      {gettext("Уснувший"), "sleeping"},
+      {gettext("Потерянный"), "lost"}
+    ]
+  end
+
+  def lifecycle_label(nil), do: "—"
+
+  def lifecycle_label(%{status: status, visits: visits, upcoming: upcoming}) do
+    title = Enum.find_value(lifecycle_options(), fn {name, key} -> key == status && name end)
+    reason = if upcoming, do: gettext("есть запись"), else: gettext("нет записи")
+
+    gettext("%{title} · визитов %{visits}, %{reason}",
+      title: title,
+      visits: visits,
+      reason: reason
+    )
+  end
+
+  def lifecycle_hint do
+    gettext(
+      "Считаем визиты во всех доступных локациях. Без визитов — новый, с текущей или будущей записью — записан. Один визит — первичный, 2–4 — повторный, от 5 — постоянный. Если нет записи и с конца визита прошло больше 30 суток — уснувший, больше 90 — потерянный. Новая запись возвращает статус по числу визитов."
+    )
+  end
+
   defp localized_stages(),
     do: [
       {gettext("Новый"), "new"},

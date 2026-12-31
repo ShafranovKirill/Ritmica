@@ -1,6 +1,7 @@
 defmodule Ritmica.Scheduling.BranchDay do
   @moduledoc "Individual visits for the branch administrator's current working day."
   import Ecto.Query
+  require Ritmica.VisitFacts
 
   alias Ritmica.{Access, Repo, VisitFacts}
   alias Ritmica.Scheduling.ReportFacts
@@ -39,13 +40,14 @@ defmodule Ritmica.Scheduling.BranchDay do
           upcoming:
             filter(
               count(b.id),
-              b.status == :confirmed and b.starts_at > ^now and b.attendance != :arrived
+              b.status == :confirmed and b.starts_at > ^now
             ),
-          arrived: filter(count(b.id), b.attendance == :arrived),
+          arrived: filter(count(b.id), VisitFacts.credited(b, ^now)),
+          absent: filter(count(b.id), b.status == :no_show),
           pending:
             filter(
               count(b.id),
-              b.status == :confirmed and b.starts_at <= ^now and b.attendance != :arrived
+              b.status == :confirmed and b.starts_at <= ^now and b.ends_at > ^now
             )
         }
       )
@@ -65,7 +67,7 @@ defmodule Ritmica.Scheduling.BranchDay do
         on:
           space.id == b.space_id and space.organization_id == b.organization_id and
             space.branch_id == b.branch_id,
-        where: b.status == :confirmed and b.attendance != :arrived,
+        where: b.status == :confirmed and b.ends_at > ^now,
         order_by: [asc: b.starts_at, asc: b.id],
         limit: @preview_size,
         select: %{

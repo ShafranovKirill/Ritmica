@@ -8,6 +8,7 @@
 
 | Тема | Карточки и результаты | Основание |
 | --- | --- | --- |
+| Связи сущностей Ritmica | [9 этапов Relations](relations/README.md) · [Замеры до внедрения](reports/relations/README.md) | [ТЗ Relations](../docs/specs/relations-spec.md) |
 | Визуальная доработка Ritmica | [8 этапов](ui-refinement/README.md) · [Аудит](reports/ui-refinement-audit.md) | [ТЗ по UI](../docs/specs/ui-refinement-spec.md) |
 | Переиспользование компонентов | [Четыре этапа](ui-reuse/README.md) | [ТЗ](../docs/specs/ui-reuse-spec.md) |
 | Обновление кабинета Ritmica | [12 этапов UX и UI](../docs/specs/cabinet-ux-spec.md#stages) · [Снимки и отчёт](reports/cabinet-ux/README.md) | [ТЗ](../docs/specs/cabinet-ux-spec.md) · [Сравнение с DIKIDI и VivaCRM](research-notes/cabinet-ux-dikidi-vivacrm.md) |

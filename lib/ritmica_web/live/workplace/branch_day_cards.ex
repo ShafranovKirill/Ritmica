@@ -39,8 +39,9 @@ defmodule RitmicaWeb.BranchDayCards do
       <div :for={{label, value} <- [
         {gettext("Всего без отмен"), @rows.total},
         {gettext("Предстоят"), @rows.upcoming},
-        {gettext("Пришли"), @rows.arrived},
-        {gettext("Без отметки о приходе"), @rows.pending}
+        {gettext("Визиты засчитаны"), @rows.arrived},
+        {gettext("Идут сейчас"), @rows.pending},
+        {gettext("Неявки"), @rows.absent}
       ]}>
         <dt>{label}</dt><dd>{value}</dd>
       </div>
@@ -51,9 +52,9 @@ defmodule RitmicaWeb.BranchDayCards do
   defp body(%{kind: "visits"} = assigns) do
     ~H"""
     <p :if={@rows.pending == [] && @rows.upcoming == []} class="ritmica-empty-inline branch-day-empty">
-      {gettext("На сегодня нет предстоящих визитов и записей без отметки о приходе.")}
+      {gettext("Сегодня нет текущих и предстоящих визитов.")}
     </p>
-    <div :for={{label, visits} <- [{gettext("Пора отметить приход"), @rows.pending}, {gettext("Ближайшие визиты"), @rows.upcoming}]} :if={visits != []} class="branch-day-slice">
+    <div :for={{label, visits} <- [{gettext("Идут сейчас"), @rows.pending}, {gettext("Ближайшие визиты"), @rows.upcoming}]} :if={visits != []} class="branch-day-slice">
       <RitmicaWeb.DataTable.table class="branch-day-table">
         <caption>{label}</caption>
         <thead><tr><th scope="col">{gettext("Время")}</th><th scope="col">{gettext("Клиент")}</th><th scope="col">{gettext("Услуга")}</th><th scope="col">{gettext("Специалист")}</th></tr></thead>

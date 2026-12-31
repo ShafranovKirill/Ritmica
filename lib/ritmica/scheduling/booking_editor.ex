@@ -19,7 +19,7 @@ defmodule Ritmica.Scheduling.BookingEditor do
   alias Ritmica.Notifications
 
   @schedule_keys [:duration_minutes, :buffer_after_minutes]
-  @attendance [:waiting, :acknowledged, :arrived, :no_show]
+  @attendance [:waiting, :acknowledged, :no_show]
 
   def categories(actor, org) do
     Access.run(actor, org, :journal, fn _ ->

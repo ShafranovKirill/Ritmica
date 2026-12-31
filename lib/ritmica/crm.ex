@@ -6,9 +6,16 @@ defmodule Ritmica.CRM do
   alias Ritmica.{Access, Audit, Customers, Repo}
   alias Ritmica.CRM.Sources.Service
   alias Ritmica.CRM.{BonusEntry, Category, Discount, Segment}
+  require Ritmica.Search
   alias Ritmica.VisitFacts
 
-  @stages Ritmica.CRM.Audience.stages()
+  alias Ritmica.CRM.Lifecycle
+
+  def statuses(actor, org, ids) when is_list(ids) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      {:ok, Lifecycle.lookup(member, ids)}
+    end)
+  end
 
   def categories(actor, org) do
     Access.run_in_block(actor, org, :crm, :crm, fn _ ->
@@ -118,7 +125,7 @@ defmodule Ritmica.CRM do
           }
         )
 
-      {:ok, Ritmica.ListPage.read(rows, page)}
+      {:ok, Ritmica.ListPage.read(rows, page) |> Lifecycle.page(member)}
     end
   end
 
@@ -149,9 +156,9 @@ defmodule Ritmica.CRM do
 
   def assign_category(_, _, _, _, _), do: {:error, :not_found}
 
-  def classify(actor, org, customer_id, category_id, stage)
-      when (is_integer(category_id) or is_nil(category_id)) and stage in @stages do
-    classify_fields(actor, org, customer_id, %{category_id: category_id, stage: stage})
+  def set_category(actor, org, customer_id, category_id)
+      when is_integer(category_id) or is_nil(category_id) do
+    classify_fields(actor, org, customer_id, %{category_id: category_id})
   end
 
   def tags(actor, org, customer_id) do
@@ -178,10 +185,6 @@ defmodule Ritmica.CRM do
 
   def set_tags(_, _, _, _), do: {:error, :invalid_tags}
 
-  def move_stage(actor, org, customer_id, stage) when stage in @stages do
-    classify_fields(actor, org, customer_id, %{stage: stage})
-  end
-
   defp classify_fields(actor, org, customer_id, attrs) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with :ok <- staff_manager(member),
@@ -202,7 +205,11 @@ defmodule Ritmica.CRM do
   def search(actor, org, criteria) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
-        {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+        {:ok,
+         Lifecycle.decorate(
+           member,
+           Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))
+         )}
       end
     end)
   end
@@ -212,7 +219,9 @@ defmodule Ritmica.CRM do
              cursor in 0..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
       with {:ok, query} <- audience(member, criteria) do
-        {:ok, Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)}
+        {:ok,
+         Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)
+         |> Lifecycle.page(member)}
       end
     end)
   end
@@ -246,17 +255,45 @@ defmodule Ritmica.CRM do
   @doc "Segments whose purchase criteria the account is allowed to see."
   def available_segments(actor, org) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      restricted =
-        Enum.reject(
-          ~w(turnover pass_status),
-          &Ritmica.CRM.AudienceFilters.purchase_allowed?(member, &1)
-        )
-
-      segments = Repo.all(from(s in Segment, where: s.organization_id == ^org, order_by: s.name))
-
-      {:ok,
-       Enum.reject(segments, fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)}
+      {:ok, visible_segments(member, org)}
     end)
+  end
+
+  @doc "Visible segments and accessible customer counts for calculated memberships."
+  def segment_directory(actor, org) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      segments = visible_segments(member, org)
+      ids = for s <- segments, s.enabled && s.calculated_at, do: s.id
+
+      counts =
+        if ids == [] do
+          %{}
+        else
+          from(c in Customers.scoped_customers(member),
+            join: m in "segment_members",
+            on: m.organization_id == c.organization_id and m.customer_id == c.id,
+            where: m.segment_id in ^ids,
+            group_by: m.segment_id,
+            select: {m.segment_id, count(c.id)}
+          )
+          |> Repo.all()
+          |> Map.new()
+        end
+
+      {:ok, %{segments: segments, counts: counts}}
+    end)
+  end
+
+  defp visible_segments(member, org) do
+    restricted =
+      Enum.reject(
+        ~w(turnover pass_status),
+        &Ritmica.CRM.AudienceFilters.purchase_allowed?(member, &1)
+      )
+
+    from(s in Segment, where: s.organization_id == ^org, order_by: s.name)
+    |> Repo.all()
+    |> Enum.reject(fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)
   end
 
   @doc "Evaluate the current segment conditions without changing membership or scheduling work."
@@ -274,6 +311,16 @@ defmodule Ritmica.CRM do
     Access.run_in_block(actor, org, :crm, :crm, &evaluate_segment(&1, criteria))
   end
 
+  def preview_segment(actor, org, {:page, criteria, cursor, sort, name})
+      when is_map(criteria) and map_size(criteria) > 0 and
+             cursor in 0..9_223_372_036_854_775_807 and sort in [:id, :newest, :name] do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      with {:ok, query} <- audience(member, criteria) do
+        segment_page(member, query, criteria, Ritmica.ListPage.size(), cursor, sort, name)
+      end
+    end)
+  end
+
   def preview_segment(_, _, _), do: {:error, :invalid_criteria}
 
   defp evaluate_segment(member, criteria) do
@@ -284,7 +331,11 @@ defmodule Ritmica.CRM do
       {:ok,
        %{
          total: total,
-         examples: Enum.map(page.rows, &Map.take(&1, [:id, :branch_id, :name])),
+         examples:
+           Lifecycle.decorate(
+             member,
+             Enum.map(page.rows, &Map.take(&1, [:id, :branch_id, :name]))
+           ),
          checked_at: DateTime.utc_now()
        }}
     end
@@ -292,7 +343,11 @@ defmodule Ritmica.CRM do
 
   def segment_members(actor, org, segment_id) when segment_id in 1..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, _, query ->
-      {:ok, Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))}
+      {:ok,
+       Lifecycle.decorate(
+         member,
+         Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))
+       )}
     end)
   end
 
@@ -306,21 +361,53 @@ defmodule Ritmica.CRM do
              limit in 1..100 and
              is_integer(after_id) and after_id in 0..9_223_372_036_854_775_807 do
     with_segment(actor, org, segment_id, fn member, segment, query ->
-      if name in [nil, ""] or valid_text?(name, 160) do
-        total = Repo.aggregate(query, :count)
-
-        filtered =
-          if name in [nil, ""], do: query, else: Ritmica.CRM.Audience.matching_name(query, name)
-
-        page = Customers.customer_page(filtered, member, limit, after_id, sort)
-        {:ok, Map.merge(page, %{filters: segment.criteria, total: total})}
-      else
-        {:error, :invalid_filters}
-      end
+      segment_page(member, query, segment.criteria, limit, after_id, sort, name)
     end)
   end
 
   def segment_members(_, _, _, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp segment_page(member, query, criteria, limit, cursor, sort, {name, status}) do
+    with {:ok, matches} <- audience(member, %{"lifecycle" => status}) do
+      selected = where(query, [c], c.id in subquery(select(matches, [m], m.id)))
+
+      with {:ok, page} <- segment_page(member, selected, criteria, limit, cursor, sort, name) do
+        {:ok, %{page | total: Repo.aggregate(query, :count)}}
+      end
+    end
+  end
+
+  defp segment_page(member, query, criteria, limit, cursor, sort, name) do
+    cond do
+      name in [nil, ""] ->
+        total = Repo.aggregate(query, :count)
+        page = Customers.customer_page(query, member, limit, cursor, sort)
+
+        {:ok,
+         Map.merge(Lifecycle.page(page, member), %{
+           filters: criteria,
+           total: total,
+           matched: total
+         })}
+
+      valid_text?(name, 160) ->
+        counts =
+          from(c in exclude(query, :order_by),
+            select: %{
+              total: count(c.id),
+              matched: filter(count(c.id), Ritmica.Search.contains_ci(c.name, ^name))
+            }
+          )
+          |> Repo.one()
+
+        filtered = Ritmica.CRM.Audience.matching_name(query, name)
+        page = Customers.customer_page(filtered, member, limit, cursor, sort)
+        {:ok, Map.merge(Lifecycle.page(page, member), Map.put(counts, :filters, criteria))}
+
+      true ->
+        {:error, :invalid_filters}
+    end
+  end
 
   defp with_segment(actor, org, segment_id, fun) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
@@ -457,7 +544,10 @@ defmodule Ritmica.CRM do
 
       with {:ok, _} <- Access.branch(member, branch),
            {:ok, query} <- audience(member, Map.put(criteria, "branch_id", branch)) do
-        page = Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)
+        page =
+          Customers.customer_page(query, member, Ritmica.ListPage.size(), cursor, sort)
+          |> Lifecycle.page(member)
+
         ids = Enum.map(page.rows, & &1.id)
 
         balances =

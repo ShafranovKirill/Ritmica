@@ -88,6 +88,11 @@ defmodule Ritmica.Campaigns.Campaign do
   schema "campaigns" do
     field(:organization_id, :id)
     field(:request_key, :string, redact: true)
+    field(:scenario, :string)
+    field(:rule_id, :id)
+    field(:run_on, :date)
+    field(:active, :boolean, default: false)
+    field(:criteria, :map, redact: true)
     field(:segment_id, :id)
     field(:actor_id, :id)
     field(:channel, Ecto.Enum, values: [:push, :sms])

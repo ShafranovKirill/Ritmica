@@ -1544,7 +1544,7 @@ defmodule Ritmica.JournalLiveTest do
 
     {:ok, view, _} = live(staff_conn(s.owner, "stage3-owner@example.test"), visit_path)
     editor = "#visit-actions-#{id}"
-    view |> element("#{editor} button", "Отметить посещение") |> render_click()
+    view |> element("#{editor} button", "Изменить подтверждение") |> render_click()
 
     assert view |> form("#{editor}-form", entry: %{attendance: "acknowledged"}) |> render_submit() =~
              "Подтвердил"

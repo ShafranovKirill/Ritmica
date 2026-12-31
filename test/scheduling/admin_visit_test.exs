@@ -61,7 +61,7 @@ defmodule Ritmica.AdminVisitTest do
              Visit.change_comment(studio.owner.id, org, id, 3, "after-cancel", nil)
   end
 
-  test "the early arrival mark leaves booking active and advances the same revision" do
+  test "only RSVP changes are accepted before the end of the visit" do
     s = studio("admin-arrival")
     trainer = performer(s)
     shift(s, trainer)
@@ -71,41 +71,15 @@ defmodule Ritmica.AdminVisitTest do
                selection(s, moment(s, ~T[10:00:00]), trainer)
              ])
 
-    assert {:error, :command_unavailable} =
-             Visit.mark_attendance(s.owner.id, s.org.id, id, 1, "wrong-day", :arrived)
+    assert {:error, :invalid_input} =
+             Visit.mark_attendance(s.owner.id, s.org.id, id, 1, "early", :arrived)
 
-    now = DateTime.utc_now()
-    booking = Repo.get!(Booking, id)
-    local = DateTime.shift_zone!(now, s.branch.time_zone)
-    start = DateTime.add(now, 60, :second)
-
-    start =
-      if DateTime.to_date(DateTime.shift_zone!(start, s.branch.time_zone)) ==
-           DateTime.to_date(local), do: start, else: now
-
-    assert {:ok, booking} =
-             Repo.update(
-               Ecto.Changeset.change(booking,
-                 starts_at: start,
-                 ends_at: DateTime.add(now, 30, :minute)
-               )
-             )
-
-    assert {:ok, %{"attendance" => "arrived", "status" => "confirmed", "revision" => current}} =
-             Visit.mark_attendance(
-               s.owner.id,
-               s.org.id,
-               id,
-               booking.revision,
-               "arrived",
-               :arrived
-             )
-
-    assert current == booking.revision + 1
+    assert {:ok, %{"attendance" => "acknowledged", "status" => "confirmed", "revision" => 2}} =
+             Visit.mark_attendance(s.owner.id, s.org.id, id, 1, "confirm", :acknowledged)
 
     assert %Booking{
              status: :confirmed,
-             attendance: :arrived,
+             attendance: :acknowledged,
              attendance_actor_id: id_from_history
            } =
              Repo.get!(Booking, id)

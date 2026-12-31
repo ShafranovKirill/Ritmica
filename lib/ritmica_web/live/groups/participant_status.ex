@@ -3,7 +3,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus do
   use Gettext, backend: Ritmica.Gettext
 
   def status(%{payment_hold: true, status: :confirmed}), do: :payment_hold
-  def status(%{status: :confirmed, attendance: attendance}), do: attendance
+  def status(%{status: :confirmed} = booking), do: Ritmica.Scheduling.display_status(booking)
   def status(%{status: other}), do: other
 
   def attendance_label(booking, session), do: label(attendance_status(booking, session))
@@ -25,11 +25,11 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.ParticipantStatus do
 
   def label(:waiting), do: gettext("Ожидается")
   def label(:acknowledged), do: gettext("Подтвердил")
-  def label(:arrived), do: gettext("Пришёл")
+  def label(:arrived), do: gettext("Визит засчитан")
   def label(:completed), do: gettext("Завершён")
   def label(:cancelled), do: gettext("Отменён")
   def label(:no_show), do: gettext("Неявка")
-  def label(:absent), do: gettext("Не пришёл")
+  def label(:absent), do: gettext("Неявка")
   def label(:payment_hold), do: gettext("Ожидает оплаты")
   def label(:rescheduled), do: gettext("Перенесён")
 

@@ -14,7 +14,9 @@ defmodule Ritmica.Registries.Growth do
 
   def query(member, :campaigns, _, _) do
     from(c in Campaign,
-      where: c.organization_id == ^member.organization_id,
+      where:
+        c.organization_id == ^member.organization_id and
+          (is_nil(c.scenario) or not is_nil(c.rule_id)),
       select: map(c, [:id, :segment_id, :channel, :inserted_at])
     )
   end

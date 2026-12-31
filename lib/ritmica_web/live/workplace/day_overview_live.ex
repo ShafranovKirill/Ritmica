@@ -65,7 +65,12 @@ defmodule RitmicaWeb.DayOverviewLive do
        else: {:noreply, socket}
   end
 
-  defp starts({:ok, %{upcoming: rows}}), do: starts({:ok, rows})
+  defp starts({:ok, %{upcoming: rows, pending: active}}) do
+    [starts({:ok, rows}) | Enum.map(active, & &1.ends_at)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.min(DateTime, fn -> nil end)
+  end
+
   defp starts({:ok, [row | _]}), do: row.starts_at
   defp starts(_), do: nil
 

@@ -1,6 +1,7 @@
 defmodule Ritmica.Payments.AllocationFacts do
   @moduledoc false
   import Ecto.Query
+  require Ritmica.VisitFacts
   alias Ritmica.Repo
   alias Ritmica.Payments.{Attempt, Share, CertificateEntry, Visit}
 
@@ -17,7 +18,7 @@ defmodule Ritmica.Payments.AllocationFacts do
     |> Repo.all()
   end
 
-  def booking_balances(cohort) do
+  def booking_balances(cohort, now) do
     ids = from(b in cohort, select: b.id)
 
     charges =
@@ -56,8 +57,9 @@ defmodule Ritmica.Payments.AllocationFacts do
       left_join: v in Visit,
       on: v.booking_id == b.id and v.organization_id == b.organization_id,
       select:
-        {b.id, b.starts_at, b.ends_at, b.status, b.attendance, b.price_minor, b.currency,
-         coalesce(c.value, 0), coalesce(e.value, 0), v.status, coalesce(link.value, 0)}
+        {b.id, b.starts_at, b.ends_at, b.status, Ritmica.VisitFacts.credited(b, ^now),
+         b.price_minor, b.currency, coalesce(c.value, 0), coalesce(e.value, 0), v.status,
+         coalesce(link.value, 0)}
     )
     |> Repo.all()
   end

@@ -267,7 +267,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                attendee.id,
                corrected.revision,
                :arrived,
-               "Пришёл"
+               "Неявка отменена"
              )
 
     assert {:error, :stale_selection} =
@@ -278,7 +278,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                attendee.id,
                attendee.revision,
                :arrived,
-               "Пришёл"
+               "Неявка отменена"
              )
 
     assert {:ok, _} =
@@ -289,7 +289,7 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
                attendee.id,
                corrected.revision,
                :arrived,
-               "Пришёл"
+               "Неявка отменена"
              )
 
     assert {:ok, %{groups: %{summary: %{visits: 20}}}} = read(s, {:branch, s.branch.id}, opts)
@@ -310,47 +310,48 @@ defmodule Ritmica.WorkplaceAnalyticsTest do
 
     update(
       first_at_east,
-      shift_days(first_at_east, -1) ++ [status: :completed, attendance: :arrived]
+      shift_days(first_at_east, -11) ++ [status: :completed]
     )
 
     for {customer, i} <-
           Enum.with_index([s.customer.id, second.id, returning.id, returning.id], 10) do
-      book(s, t, customer, "audience-#{i}", Time.new!(i, 0, 0))
-      |> update(status: :completed, attendance: :arrived)
+      visit = book(s, t, customer, "audience-#{i}", Time.new!(i, 0, 0))
+      update(visit, shift_days(visit, -10))
     end
 
     person_without_mark = person(s, 3)
 
-    book(s, t, person_without_mark.id, "unmarked", ~T[14:00:00])
-    |> update(status: :completed)
+    visit = book(s, t, person_without_mark.id, "unmarked", ~T[14:00:00])
+    update(visit, shift_days(visit, -10) ++ [status: :completed])
+    past = %{s | day: Date.add(s.day, -10)}
 
-    assert {:ok, %{audience: branch}} = read(s, {:branch, s.branch.id}, %{detail: :audience})
-    assert %{new: %{customers: 3, visits: 4}, returning: %{customers: 0, visits: 0}} = branch
-    assert length(branch.detail.rows) == 3
-    assert {:ok, %{audience: network}} = read(s, {:network, :all}, %{detail: :audience})
-    assert %{new: %{customers: 2, visits: 2}, returning: %{customers: 1, visits: 2}} = network
+    assert {:ok, %{audience: branch}} = read(past, {:branch, s.branch.id}, %{detail: :audience})
+    assert %{new: %{customers: 4, visits: 5}, returning: %{customers: 0, visits: 0}} = branch
+    assert length(branch.detail.rows) == 4
+    assert {:ok, %{audience: network}} = read(past, {:network, :all}, %{detail: :audience})
+    assert %{new: %{customers: 3, visits: 3}, returning: %{customers: 1, visits: 2}} = network
     assert Enum.count(network.detail.rows, & &1.returning) == 1
 
     outside = person(east, 4)
 
-    book(s, t, outside.id, "visiting-from-another-branch", ~T[15:00:00])
-    |> update(status: :completed, attendance: :arrived)
+    other = book(s, t, outside.id, "visiting-from-another-branch", ~T[15:00:00])
+    update(other, shift_days(other, -10))
 
     admin = account("Branch admin")
     grant(s.owner, s.org, admin, :admin, [s.branch])
 
-    assert {:ok, %{audience: %{detail: %{rows: visible}, new: %{customers: 4}}}} =
-             Analytics.read(admin.id, s.org.id, {:branch, s.branch.id}, s.day, s.day, %{
+    assert {:ok, %{audience: %{detail: %{rows: visible}, new: %{customers: 5}}}} =
+             Analytics.read(admin.id, s.org.id, {:branch, s.branch.id}, past.day, past.day, %{
                detail: :audience
              })
 
-    assert length(visible) == 4
+    assert length(visible) == 5
     assert Enum.any?(visible, &(&1.name == outside.name and &1.branch_id == s.branch.id))
     refute Enum.any?(visible, &(&1.id == outside.id))
     refute Enum.any?(visible, &Map.has_key?(&1, :phone))
 
     assert {:error, :forbidden} =
-             Analytics.read(admin.id, s.org.id, {:network, :all}, s.day, s.day, %{
+             Analytics.read(admin.id, s.org.id, {:network, :all}, past.day, past.day, %{
                detail: :audience
              })
   end

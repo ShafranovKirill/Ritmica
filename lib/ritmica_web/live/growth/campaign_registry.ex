@@ -10,10 +10,20 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
              do: {:ok, nil},
              else: Campaigns.page(actor, org.id, params["page"])
            ),
+         {:ok, rules} <- Campaigns.rules(actor, org.id),
+         {:ok, settings} <- channels(actor, org),
          {:ok, segments} <- CRM.available_segments(actor, org.id),
          {:ok, categories} <- CRM.categories(actor, org.id),
          {:ok, result} <- campaign_result(actor, org.id, params) do
-      {:ok, %{categories: categories, campaigns: campaigns, segments: segments, result: result}}
+      {:ok,
+       %{
+         rules: rules,
+         campaign_channels: settings.campaign_channels,
+         categories: categories,
+         campaigns: campaigns,
+         segments: segments,
+         result: result
+       }}
     end
   end
 
@@ -42,6 +52,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
   defp campaign_result(actor, org, params) do
     with campaign_id when is_integer(campaign_id) <- id(params["campaign"]),
          {:ok, {campaign, counts}} <- Campaigns.summary(actor, org, campaign_id),
+         {:ok, outcomes} <- Campaigns.outcomes(actor, org, campaign_id),
          {:ok, page} <-
            Campaigns.results(
              actor,
@@ -53,14 +64,14 @@ defmodule RitmicaWeb.GrowthLive.CampaignRegistry do
              if(params["sort"] == "newest", do: :desc, else: :asc),
              Enum.find(reasons(), &(&1 == params["reason"]))
            ) do
-      {:ok, %{campaign: campaign, page: page, counts: counts}}
+      {:ok, %{campaign: campaign, page: page, counts: counts, outcomes: outcomes}}
     else
       nil -> {:error, :not_found}
       error -> error
     end
   end
 
-  def reasons, do: ~w(consent destination channel provider)
+  def reasons, do: ~w(consent destination channel provider duplicate criteria access paused)
   def states, do: [:pending, :sending, :accepted, :delivered, :failed, :skipped, :unknown]
 
   defp state(raw), do: Enum.find(states(), &(Atom.to_string(&1) == raw))

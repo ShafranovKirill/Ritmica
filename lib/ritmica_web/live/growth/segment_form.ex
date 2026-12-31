@@ -5,7 +5,7 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
   alias RitmicaWeb.AdminFields
   import RitmicaWeb.GrowthLive.Fields, only: [label: 2]
 
-  @criteria ~w(visit_state inactive_days name branch_id category_id stage tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency marketing_consent)
+  @criteria ~w(visit_state inactive_days name branch_id category_id stage lifecycle tag last_visit_from last_visit_until pass_status turnover_min turnover_max currency marketing_consent)
   def keys, do: @criteria
 
   def visit_options do
@@ -14,8 +14,8 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
       {gettext("Не было посещений"), "never"},
       {gettext("Один визит"), "once"},
       {gettext("Два визита и больше"), "repeat"},
-      {gettext("Есть будущая запись"), "upcoming"},
-      {gettext("Нет будущей записи"), "no_upcoming"}
+      {gettext("Есть текущая или будущая запись"), "upcoming"},
+      {gettext("Нет будущей записи или визита сейчас"), "no_upcoming"}
     ]
   end
 
@@ -43,6 +43,17 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
 
   def editor?(_, _), do: false
 
+  def category_options(categories, selected) do
+    options = AdminFields.options(categories)
+
+    if selected not in [nil, ""] &&
+         Enum.all?(categories, &(to_string(&1.id) != to_string(selected))) do
+      [{gettext("Категория недоступна"), selected} | options]
+    else
+      options
+    end
+  end
+
   def summary(fields, data, stages) do
     fields = nonempty(fields)
 
@@ -59,12 +70,13 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
         gettext("Локация в карточке · %{name}",
           name: label(AdminFields.options(data.branches), fields["branch_id"])
         ),
-      fields["category_id"] &&
-        gettext("Категория · %{name}",
-          name: label(AdminFields.options(data.categories), fields["category_id"])
+      fields["category_id"] && category_summary(data.categories, fields["category_id"]),
+      fields["lifecycle"] &&
+        gettext("Статус клиента · %{value}",
+          value: label(RitmicaWeb.GrowthNavigation.lifecycle_options(), fields["lifecycle"])
         ),
       fields["stage"] &&
-        gettext("Этап карточки · %{stage}", stage: label(stages, fields["stage"])),
+        gettext("Архивный этап · %{stage}", stage: label(stages, fields["stage"])),
       fields["tag"] && gettext("Тег · %{tag}", tag: fields["tag"]),
       fields["pass_status"] &&
         gettext("Абонемент · %{status}", status: label(pass_options(), fields["pass_status"])),
@@ -72,6 +84,13 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
       fields["marketing_consent"] && gettext("Есть согласие на рассылку")
     ]
     |> Enum.reject(&is_nil/1)
+  end
+
+  defp category_summary(categories, selected) do
+    case Enum.find(categories, &(to_string(&1.id) == to_string(selected))) do
+      nil -> gettext("Категория недоступна")
+      category -> gettext("Категория · %{name}", name: category.name)
+    end
   end
 
   defp turnover_summary(fields) do
@@ -85,6 +104,22 @@ defmodule RitmicaWeb.GrowthLive.SegmentForm do
   end
 
   def decimal_amount(minor), do: RitmicaWeb.Values.decimal(minor)
+
+  def criteria(params, categories) do
+    with {:ok, rules} <- criteria(params) do
+      cond do
+        rules["category_id"] && !Enum.any?(categories, &(&1.id == rules["category_id"])) ->
+          {:error, :missing_category}
+
+        rules["visit_state"] == "never" &&
+            Enum.any?(~w(inactive_days last_visit_from last_visit_until), &rules[&1]) ->
+          {:error, :never_with_date}
+
+        true ->
+          {:ok, rules}
+      end
+    end
+  end
 
   def criteria(params) do
     with {:ok, turnover} <- turnover_filter(params),

@@ -55,6 +55,7 @@
             <:location :let={row}>
               <RitmicaWeb.TableLinks.entity kind={:branch} org={@org} branch={row.branch_id} label={row.branch} />
             </:location>
+            <:stage :if={map_size(@statuses) > 0} :let={row}>{RitmicaWeb.GrowthNavigation.lifecycle_label(@statuses[row.id])}</:stage>
             <:action :let={row}>
               <RitmicaWeb.DataTable.action navigate={history_path(assigns, row)} icon="clock" label={gettext("История клиента")} />
             </:action>

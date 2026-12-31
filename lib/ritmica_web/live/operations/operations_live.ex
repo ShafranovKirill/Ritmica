@@ -289,7 +289,7 @@ defmodule RitmicaWeb.OperationsLive do
 
     case assigns do
       %{load_mode: :patch, data: %{client: ^client, list_key: ^key} = previous} ->
-        {:ok, Map.take(previous, [:list_key, :page, :people, :exchange?])}
+        {:ok, Map.take(previous, [:list_key, :page, :people, :statuses, :exchange?])}
 
       _ ->
         customer_list(data, assigns)
@@ -316,6 +316,12 @@ defmodule RitmicaWeb.OperationsLive do
       {:ok,
        %{
          list_key: list_key(data, assigns),
+         statuses:
+           RitmicaWeb.OperationsLive.CustomerCard.statuses(
+             assigns.actor,
+             org,
+             Enum.map(page.rows, & &1.id)
+           ),
          page: page,
          people: people,
          exchange?: DataExchange.permitted?(assigns.actor, org.id, branch.id, :customers)

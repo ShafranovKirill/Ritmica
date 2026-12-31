@@ -282,13 +282,11 @@ defmodule RitmicaWeb.JournalComponents do
     """
   end
 
-  def row_status(%{payment_hold: true}), do: :payment_hold
-  def row_status(%{status: :confirmed, attendance: attendance}), do: attendance
-  def row_status(%{status: status}), do: status
+  defdelegate row_status(booking), to: Ritmica.Scheduling, as: :display_status
 
   def status_label(:waiting), do: gettext("Ожидается")
   def status_label(:acknowledged), do: gettext("Подтвердил")
-  def status_label(:arrived), do: gettext("Пришёл")
+  def status_label(:arrived), do: gettext("Визит засчитан")
   def status_label(:payment_hold), do: gettext("Ожидает оплаты")
   def status_label(:confirmed), do: gettext("Подтверждён")
   def status_label(:completed), do: gettext("Завершён")

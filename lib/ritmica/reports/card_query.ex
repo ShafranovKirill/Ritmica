@@ -1,6 +1,7 @@
 defmodule Ritmica.Reports.CardQuery do
   @moduledoc "Scoped rows and totals shared by report cards, drill-down and XLSX."
   import Ecto.Query
+  require Ritmica.VisitFacts
   alias Ritmica.Reports.Summary
   import Ritmica.Reports.CardRows
   alias Ritmica.Scheduling.{AttendanceFacts, ReportFacts}
@@ -523,10 +524,12 @@ defmodule Ritmica.Reports.CardQuery do
         ),
         where:
           v.status in [:confirmed, :completed, :no_show] and v.ends_at <= ^DateTime.utc_now(),
-        select: {v.id, v.starts_at, v.attendance, v.terms, usage.status}
+        select:
+          {v.id, v.starts_at, Ritmica.VisitFacts.credited(v, ^DateTime.utc_now()), v.terms,
+           usage.status}
       )
 
-    for {id, at, attendance, terms, status} <- Repo.all(services(query, f, b.organization_id)) do
+    for {id, at, attended, terms, status} <- Repo.all(services(query, f, b.organization_id)) do
       series =
         cond do
           terms["active_pass_only"] -> "free_admission"
@@ -534,7 +537,7 @@ defmodule Ritmica.Reports.CardQuery do
           true -> "single"
         end
 
-      row(id, at, series, "visits", if(attendance == :arrived, do: 1, else: 0), 1)
+      row(id, at, series, "visits", if(attended, do: 1, else: 0), 1)
     end
   end
 

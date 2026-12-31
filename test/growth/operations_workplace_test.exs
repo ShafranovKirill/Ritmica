@@ -246,7 +246,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
   end
 
   test "funnel keeps the list filters and visit context independently of the manual stage" do
-    alias Ritmica.{Bookings, CRM, Customers, Organizations}
+    alias Ritmica.{Bookings, Customers, Organizations}
     alias RitmicaWeb.{GrowthNavigation, OperationsNavigation}
 
     s = studio("client-funnel-source")
@@ -254,7 +254,7 @@ defmodule Ritmica.OperationsWorkplaceTest do
     branch = s.branch.id
     actor = s.owner.id
     {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
-    {:ok, _} = CRM.move_stage(actor, org, s.customer.id, "lost")
+    Repo.update!(Ecto.Changeset.change(s.customer, stage: "lost"))
     trainer = performer(s)
     shift(s, trainer)
 

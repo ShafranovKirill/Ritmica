@@ -1,0 +1,55 @@
+<% filters = Map.take(@params, ~w(segment name member_status sort)) %>
+<% current? = @page && @page[:checked_at] != nil %>
+<section class="entity-facts admin-stack segment-conditions">
+  <h3>{gettext("Условия")}</h3>
+  <ul class="segment-condition-list">
+    <li :for={condition <- summary(@data.fields, @data, @stages)}>{condition}</li>
+  </ul>
+  <p :if={is_nil(@data.fields["branch_id"])} class="work-hint">{gettext("Все доступные локации")}</p>
+  <p :if={is_integer(@segment.id) && @data.org.role == :owner} class="work-hint">{gettext("Кампания проверит условия заново и учтёт согласие на рассылку.")}</p>
+  <p :if={@page && !current?} class="work-hint">{gettext("Состав сохранён на дату расчёта. Статусы клиентов показаны на сегодня.")}</p>
+  <div class="admin-actions">
+    <RitmicaWeb.WorkplaceControls.action_link id="preview-saved-segment" variant="outline" replace
+      patch={towards(@data, Map.put(filters, "current", "1"))}>
+      {if current?, do: gettext("Проверить ещё раз"), else: gettext("Проверить состав")}
+    </RitmicaWeb.WorkplaceControls.action_link>
+    <RitmicaWeb.WorkplaceControls.action_link :if={current? && @segment.enabled} id="segment-snapshot" variant="outline"
+      replace patch={towards(@data, filters)}>{gettext("К сохранённому составу")}</RitmicaWeb.WorkplaceControls.action_link>
+  </div>
+</section>
+<%= if @page do %>
+  <div id={if current?, do: "segment-preview-result", else: "segment-snapshot-result"} class="segment-totals" role="status">
+    <%= if current? do %>
+      <strong>{gettext("Подходят по условиям")} · {@page.total}</strong>
+      <span class="work-hint">{gettext("Проверено")} · {RitmicaWeb.Values.local(@page.checked_at, "Europe/Moscow")} МСК</span>
+    <% else %>
+      <strong>{gettext("Клиентов в сегменте")} · {@page.total}</strong>
+      <span :if={@segment.calculated_at} class="work-hint">{gettext("Последний расчёт")} · {RitmicaWeb.Values.local(@segment.calculated_at, "Europe/Moscow")} МСК</span>
+    <% end %>
+    <span :if={@params["name"] not in [nil, ""] || @params["member_status"]}>{if @params["member_status"], do: gettext("После фильтра"), else: gettext("Найдено по имени")} · {@page.matched}</span>
+  </div>
+  <RitmicaWeb.FilterBar.form :if={@page.total > 0 || @params["name"] || @params["member_status"]} id="growth-audience" compact phx-change="filters" phx-submit="filters">
+    <.field name="name" label={gettext("Поиск по имени")} placeholder={gettext("Поиск по имени")} type="search" maxlength="160" value={@params["name"]} phx-debounce="300" />
+    <RitmicaWeb.FilterBar.select id="member-lifecycle" name="member_status" label={gettext("Статус клиента")} value={@params["member_status"]} options={[{gettext("Все статусы"),""}|lifecycle_options()]} />
+    <RitmicaWeb.FilterBar.customer_sort id="segment-customer-order" value={@params["sort"]} />
+  </RitmicaWeb.FilterBar.form>
+  <RitmicaWeb.FilterBar.empty :if={@page.rows == []} class="work-card"
+    reset={if @params["name"] || @params["member_status"] || @params["after"], do: towards(@data,Map.take(@params,~w(segment current sort)))}>
+    {cond do
+      @page.matched > 0 -> gettext("На этой странице больше нет клиентов.")
+      @params["name"] not in [nil, ""] -> gettext("По этому имени клиентов не найдено.")
+      true -> gettext("Подходящих клиентов нет.")
+    end}
+  </RitmicaWeb.FilterBar.empty>
+  <RitmicaWeb.CustomerTable.table rows={@page.rows} contacts={false}
+    row_id={fn client -> "segment-client-#{client.id}" end} name={& &1.name}
+    open={fn client -> CustomerOverlay.path(@data, @params, client) end}>
+    <:location :let={client}><RitmicaWeb.TableLinks.entity kind={:branch} org={@data.org} branch={client.branch_id} label={label(options(@data.branches), client.branch_id)} /></:location>
+    <:category :let={client}>{category(@data.categories, client.category_id)}</:category>
+    <:stage :let={client}>{lifecycle_label(client.lifecycle)}</:stage>
+    <:action></:action>
+  </RitmicaWeb.CustomerTable.table>
+  <.live_component module={RitmicaWeb.Pagination} id="segment-pages" trail={@data.trail} empty={@page.rows == []}
+    first={towards(@data, Map.take(@params, ~w(segment current name member_status sort)))}
+    current={Map.take(@params, ~w(after))} next={@page.next && %{"after" => @page.next}} />
+<% end %>

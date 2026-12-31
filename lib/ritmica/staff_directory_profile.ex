@@ -191,6 +191,9 @@ defmodule Ritmica.StaffDirectoryProfile do
               service: s.name,
               branch: b.name,
               zone: b.time_zone,
+              ends_at: v.ends_at,
+              session_id: v.session_id,
+              attendance_changed_at: v.attendance_changed_at,
               attendance: v.attendance,
               status: v.status,
               payment_hold: v.payment_hold

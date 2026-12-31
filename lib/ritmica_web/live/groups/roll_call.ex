@@ -14,7 +14,7 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
          false <- socket.assigns.data.details.closing?,
          rev when is_integer(rev) <- id(revision),
          attendance when not is_nil(attendance) <-
-           %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}[state] do
+           %{"waiting" => :waiting, "acknowledged" => :acknowledged}[state] do
       %{data: data, actor: actor} = socket.assigns
 
       result =
@@ -40,8 +40,8 @@ defmodule RitmicaWeb.GroupsLive.SessionCard.RollCall do
       ) do
     {attendance, reason} =
       case raw do
-        "absent" -> {:absent, "Не пришёл"}
-        "arrived" -> {:arrived, "Пришёл"}
+        "absent" -> {:absent, "Неявка"}
+        "restore" -> {:arrived, "Неявка отменена"}
         _ -> {nil, nil}
       end
 

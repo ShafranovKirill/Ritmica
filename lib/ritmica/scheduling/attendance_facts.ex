@@ -1,6 +1,7 @@
 defmodule Ritmica.Scheduling.AttendanceFacts do
   @moduledoc "Session capacity, operator activity and cancellation history for report cards."
   import Ecto.Query
+  require Ritmica.VisitFacts
   alias Ritmica.{Repo, VisitFacts}
   alias Ritmica.Scheduling.{Booking, Event, Series, Session, ReportFacts}
 
@@ -187,7 +188,13 @@ defmodule Ritmica.Scheduling.AttendanceFacts do
   def funnel_visits(org, ids) do
     from(v in VisitFacts.counted(Booking),
       where: v.organization_id == ^org and v.branch_id in ^ids,
-      select: map(v, [:id, :organization_id, :customer_id, :branch_id, :attendance, :status])
+      select: %{
+        id: v.id,
+        organization_id: v.organization_id,
+        customer_id: v.customer_id,
+        branch_id: v.branch_id,
+        attended: VisitFacts.credited(v, ^DateTime.utc_now())
+      }
     )
   end
 end

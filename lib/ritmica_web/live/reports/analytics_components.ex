@@ -200,7 +200,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
   defp row_hint(:audience),
     do:
       gettext(
-        "Строка в списке — клиент с отметкой о явке за период. Вернувшиеся уже посещали выбранные локации до начала периода."
+        "Строка в списке — клиент с засчитанным визитом за период. Вернувшиеся уже посещали выбранные локации до начала периода."
       )
 
   defp row_hint(:renewals),
@@ -638,7 +638,7 @@ defmodule RitmicaWeb.AnalyticsComponents do
           class="report-table"
           tabindex="0"
           role="region"
-          aria-label={gettext("Клиенты с подтверждённой явкой")}
+          aria-label={gettext("Клиенты с засчитанными визитами")}
         >
           <RitmicaWeb.DataTable.table id="report-audience-details" rows={audience.detail.rows}>
             <:col :let={row} label={gettext("Клиент")} row_header>

@@ -56,7 +56,7 @@
         <Settings.section title={gettext("Размер возврата")} description={gettext("Доля предоплаты, которую получит клиент. Укажите от 0 до 100 %.")}>
           <Settings.field :for={{key, label, hint} <- [
             {"late_refund_percent", gettext("Поздняя отмена"), gettext("Клиент отменил запись после установленного срока.")},
-            {"no_show_refund_percent", gettext("Неявка"), gettext("Клиент не пришёл на визит.")}
+            {"no_show_refund_percent", gettext("Неявка"), gettext("Для визита отмечена неявка.")}
           ]} id={"policy-#{policy.id}-#{key}"} name={key} label={label} description={hint}
             type="number" unit="%" min="0" max="100" value={value(values, policy, key)} error={errors[key]} />
         </Settings.section>

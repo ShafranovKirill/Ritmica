@@ -44,7 +44,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
     %{actor: actor, data: %{org: org, branch: branch}, client: client, expected: expected} =
       socket.assigns
 
-    attrs = Map.take(params, ~w(name phone contact_email performer_id))
+    attrs = Map.take(params, ~w(name phone contact_email birth_date performer_id))
     attrs = if client, do: Map.put_new(attrs, "name", client.name), else: attrs
 
     result =
@@ -104,7 +104,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
       invalid(
         socket,
         {:error, :offline},
-        Map.take(params, ~w(name phone contact_email performer_id))
+        Map.take(params, ~w(name phone contact_email birth_date performer_id))
       )
   end
 
@@ -153,6 +153,7 @@ defmodule RitmicaWeb.OperationsLive.CustomerEditor do
         <h3 :if={@client}>{gettext("Изменить клиента")}</h3>
         <.field name="name" label={gettext("Имя")} maxlength="160" value={Map.get(@draft, "name", @client && @client.name)} error={@errors["name"]} />
         <.field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts} name="contact_email" label={gettext("Email")} type="email" maxlength="254" value={Map.get(@draft, "contact_email", @client && @client.contact_email)} error={@errors["contact_email"]} />
+        <.field :if={@data.org.role == :owner || @data.org.view_contacts} name="birth_date" type="date" label={gettext("Дата рождения")} max={Date.utc_today()} value={Map.get(@draft, "birth_date", @client && @client.birth_date)} error={@errors["birth_date"]} />
         <CustomerPicker.phone_field :if={is_nil(@client) || @data.org.role == :owner || @data.org.view_contacts}
           id="customer-editor-phone"
           value={Map.get(@draft, "phone", @client && @client.phone)} error={@errors["phone"]} />

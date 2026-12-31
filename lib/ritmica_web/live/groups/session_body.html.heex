@@ -235,16 +235,16 @@
                 <SaladUI.Button.button :if={attendance == :correct} type="button" variant="outline"
                   phx-click="correct-attendance" phx-target={@myself} phx-value-booking={row.booking.id}
                   phx-value-revision={row.booking.revision}
-                  phx-value-attendance={if attendance_status == :absent, do: "arrived", else: "absent"}
+                  phx-value-attendance={if attendance_status == :absent, do: "restore", else: "absent"}
                   class="journal-action" {%{popovertarget: menu_id, popovertargetaction: "hide"}}>
-                  {if attendance_status == :absent, do: gettext("Пришёл"), else: gettext("Не пришёл")}
+                  {if attendance_status == :absent, do: gettext("Отменить неявку"), else: gettext("Отметить неявку")}
                 </SaladUI.Button.button>
                 <SaladUI.Button.button :if={attendance == :mark} type="button" variant="outline"
                   phx-click="toggle-attendance-editor" phx-value-id={row.booking.id} phx-target={@myself}
                   aria-expanded={to_string(@attendance_editor == row.booking.id)}
                   aria-controls={if @attendance_editor == row.booking.id, do: "attendance-editor-#{row.booking.id}"}
                   class="journal-action" {%{popovertarget: menu_id, popovertargetaction: "hide"}}>
-                  {gettext("Изменить явку")}
+                  {gettext("Изменить подтверждение")}
                 </SaladUI.Button.button>
                 <SaladUI.Button.button :if={can_cancel_participant?(@data, row.booking)} type="button"
                   variant="outline" id={"group-cancel-participant-#{row.booking.id}"}
@@ -263,10 +263,9 @@
                   phx-submit="attendance" phx-target={@myself} class="admin-actions">
                   <input type="hidden" name="booking" value={row.booking.id} />
                   <input type="hidden" name="revision" value={row.booking.revision} />
-                  <.field id={"session-#{row.booking.id}-state"} name="state" label={gettext("Явка")} type="select"
+                  <.field id={"session-#{row.booking.id}-state"} name="state" label={gettext("Подтверждение записи")} type="select"
                     value={row.booking.attendance}
-                    options={for state <- [:waiting, :acknowledged, :arrived],
-                      state != :arrived || @data.today == Calendar.local_date(session.starts_at, @data.branch),
+                    options={for state <- [:waiting, :acknowledged],
                       do: {label(state), state}} />
                   <RitmicaWeb.WorkplaceControls.save_button variant="outline">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.save_button>
                 </form>

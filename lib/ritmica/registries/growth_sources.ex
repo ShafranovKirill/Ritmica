@@ -28,6 +28,8 @@ defmodule Ritmica.Registries.Growth.Campaign do
 
   schema "campaigns" do
     field(:organization_id, :id)
+    field(:scenario, :string)
+    field(:rule_id, :id)
     field(:segment_id, :id)
     field(:channel, Ecto.Enum, values: [:push, :sms])
     field(:inserted_at, :utc_datetime_usec)

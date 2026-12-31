@@ -255,12 +255,12 @@ defmodule Ritmica.DayOverviewLiveTest do
     assert has_element?(card, "#visit-sheet[data-visit-id='#{id}']")
   end
 
-  test "individual day metrics and lists separate outstanding arrivals from future appointments" do
+  test "individual day metrics and lists separate finished visits, no-shows and upcoming appointments" do
     s = studio("overview-individual")
     trainer = performer(s)
     shift(s, trainer)
 
-    [pending, arrived, held, moved, upcoming, cancelled, missed, early] =
+    [_finished, arrived, held, moved, upcoming, cancelled, missed, early] =
       for hour <- 9..16 do
         {:ok, [id]} =
           Ritmica.Bookings.book(s.owner.id, s.org.id, "visit-#{hour}", s.customer.id, [
@@ -279,14 +279,13 @@ defmodule Ritmica.DayOverviewLiveTest do
     Repo.update!(change(early, attendance: :arrived))
     time = moment(s, ~T[12:15:00])
 
-    assert {:ok, %{total: 5, arrived: 2, upcoming: 1, pending: 1}} =
+    assert {:ok, %{total: 5, arrived: 2, absent: 1, upcoming: 2, pending: 0}} =
              Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :metrics, time)
 
-    assert {:ok, %{pending: [late], upcoming: [later]}} =
+    assert {:ok, %{pending: [], upcoming: [later, legacy]}} =
              Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :visits, time)
 
-    assert {late.id, late.customer_id, late.performer_id} ==
-             {pending.id, s.customer.id, trainer.id}
+    assert legacy.id == early.id
 
     assert later.id == upcoming.id
     assert later.room == room.name
@@ -309,13 +308,13 @@ defmodule Ritmica.DayOverviewLiveTest do
 
     now = moment(s, ~T[12:15:00])
 
-    assert {:ok, %{pending: 7, upcoming: 7}} =
+    assert {:ok, %{pending: 1, arrived: 6, upcoming: 7}} =
              Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :metrics, now)
 
     assert {:ok, %{pending: pending, upcoming: upcoming}} =
              Ritmica.Scheduling.BranchDay.read(s.owner.id, s.org.id, s.branch.id, :visits, now)
 
-    assert Enum.map(pending, & &1.id) == Enum.slice(ids, 0, 6)
+    assert Enum.map(pending, & &1.id) == Enum.slice(ids, 6, 1)
     assert Enum.map(upcoming, & &1.id) == Enum.slice(ids, 7, 6)
   end
 

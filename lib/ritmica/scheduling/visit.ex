@@ -67,7 +67,7 @@ defmodule Ritmica.Scheduling.Visit do
            buffer_after_minutes: booking.terms["buffer_after_minutes"] || 0,
            status: booking.status,
            payment_hold: booking.payment_hold,
-           attendance: attendance(booking),
+           attendance: booking.attendance,
            attendance_actor_id: booking.attendance_actor_id,
            attendance_changed_at: booking.attendance_changed_at,
            revision: booking.revision,
@@ -125,29 +125,23 @@ defmodule Ritmica.Scheduling.Visit do
 
   def mark_attendance(actor, org, id, revision, key, attendance)
       when is_integer(id) and is_integer(revision) and
-             attendance in [:waiting, :acknowledged, :arrived] do
+             attendance in [:waiting, :acknowledged] do
     mutate(actor, org, id, revision, key, :attendance_changed, attendance, fn booking ->
       now = DateTime.utc_now()
 
-      with {:ok, branch} <-
-             Access.found(Ritmica.Organizations.Directory.branch(booking.branch_id)),
-           {:ok, local_now} <- DateTime.shift_zone(now, branch.time_zone),
-           {:ok, local_start} <- DateTime.shift_zone(booking.starts_at, branch.time_zone),
-           true <- DateTime.compare(now, booking.ends_at) == :lt,
-           true <-
-             attendance != :arrived or
-               DateTime.to_date(local_now) == DateTime.to_date(local_start) do
-        if attendance == booking.attendance do
+      cond do
+        not DateTime.before?(now, booking.ends_at) ->
+          {:error, :command_unavailable}
+
+        attendance == booking.attendance ->
           change(booking)
-        else
+
+        true ->
           change(booking,
             attendance: attendance,
             attendance_actor_id: actor,
             attendance_changed_at: now
           )
-        end
-      else
-        _ -> {:error, :command_unavailable}
       end
     end)
   end

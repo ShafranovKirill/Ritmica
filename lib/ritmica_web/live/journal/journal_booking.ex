@@ -5,7 +5,7 @@ defmodule RitmicaWeb.JournalBooking do
   alias Ritmica.{Bookings, Workplace}
   alias RitmicaWeb.AdminFields
 
-  @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
+  @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged}
 
   def group_details(actor, org, branch, id) do
     with {:ok, details} <- Ritmica.Scheduling.session(actor, org, branch, id) do
@@ -59,7 +59,7 @@ defmodule RitmicaWeb.JournalBooking do
          total: AdminFields.booking_price(visit.price_minor, visit.currency),
          due: due,
          revision: visit.revision,
-         status: if(visit.status == :confirmed, do: visit.attendance, else: visit.status),
+         status: Ritmica.Scheduling.display_status(visit),
          allowed: allowed_statuses(visit),
          durationMinutes: DateTime.diff(visit.ends_at, visit.starts_at, :minute),
          key: Workplace.random_token()
@@ -72,17 +72,7 @@ defmodule RitmicaWeb.JournalBooking do
   defp allowed_statuses(visit) do
     now = DateTime.now!(visit.timezone)
 
-    attendance =
-      cond do
-        not DateTime.before?(now, visit.ends_at) ->
-          []
-
-        DateTime.to_date(now) == DateTime.to_date(visit.starts_at) ->
-          ~w(waiting acknowledged arrived)
-
-        true ->
-          ~w(waiting acknowledged)
-      end
+    attendance = if DateTime.before?(now, visit.ends_at), do: ~w(waiting acknowledged), else: []
 
     if DateTime.before?(now, visit.starts_at), do: attendance, else: attendance ++ ["no_show"]
   end

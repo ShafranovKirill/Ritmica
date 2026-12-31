@@ -319,7 +319,7 @@ defmodule Ritmica.ReportCardsTest do
     # Dropping the middle visit leaves fewer than three. Two on the same
     # day restore three visits and a zero gap in the median.
     middle = Repo.get!(Ritmica.Scheduling.Booking, Enum.at(ids, 1))
-    Repo.update!(Ecto.Changeset.change(middle, attendance: :waiting))
+    Repo.update!(Ecto.Changeset.change(middle, status: :no_show))
 
     next = fn n ->
       Nightly.perform(%{
@@ -334,7 +334,7 @@ defmodule Ritmica.ReportCardsTest do
 
     Repo.update!(
       Ecto.Changeset.change(Repo.get!(Ritmica.Scheduling.Booking, middle.id),
-        attendance: :arrived,
+        status: :confirmed,
         starts_at: t,
         ends_at: DateTime.add(t, 30, :minute)
       )

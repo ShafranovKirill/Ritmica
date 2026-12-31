@@ -15,6 +15,7 @@ defmodule Ritmica.ReservationFacts.Booking do
     field(:status, Ecto.Enum, values: @statuses, default: :confirmed)
     field(:seats, :integer, default: 1)
     field(:payment_hold, :boolean, default: false)
+    field(:attendance_changed_at, :utc_datetime_usec)
     field(:attendance, Ecto.Enum, values: [:waiting, :acknowledged, :arrived], default: :waiting)
   end
 end
@@ -85,6 +86,8 @@ defmodule Ritmica.ReservationFacts do
           :service_id,
           :starts_at,
           :ends_at,
+          :session_id,
+          :attendance_changed_at,
           :attendance,
           :status,
           :payment_hold

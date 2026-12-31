@@ -45,20 +45,20 @@ defmodule Ritmica.JournalBookingTest do
       "revision" => changed.revision,
       "key" => Workplace.random_token(),
       "status" => "no_show",
-      "reason" => "Клиент не пришёл"
+      "reason" => "Неявка клиента"
     }
 
     assert {:error, :too_early} = JournalBooking.change_status(s.owner.id, s.org.id, id, params)
   end
 
-  test "no-show records an explicit reason after the visit starts", %{s: s, id: id} do
-    past = DateTime.add(DateTime.utc_now(), -2, :hour)
+  test "an automatically counted visit still accepts a no-show the next day", %{s: s, id: id} do
+    past = DateTime.add(DateTime.utc_now(), -26, :hour)
 
     Repo.update_all(from(b in Ritmica.Scheduling.Booking, where: b.id == ^id),
       set: [starts_at: past, ends_at: DateTime.add(past, 30, :minute)]
     )
 
-    assert {:ok, %{revision: rev, key: key, allowed: ["no_show"]}} =
+    assert {:ok, %{status: :arrived, revision: rev, key: key, allowed: ["no_show"]}} =
              JournalBooking.details(s.owner.id, s.org.id, id)
 
     params = %{"revision" => rev, "key" => key, "status" => "no_show", "reason" => ""}
@@ -69,7 +69,7 @@ defmodule Ritmica.JournalBookingTest do
     assert {:ok, [^id]} =
              JournalBooking.change_status(s.owner.id, s.org.id, id, %{
                params
-               | "reason" => "Клиент не пришёл"
+               | "reason" => "Неявка клиента"
              })
 
     assert {:ok, %{status: :no_show, allowed: [], due: "0 ₽"}} =

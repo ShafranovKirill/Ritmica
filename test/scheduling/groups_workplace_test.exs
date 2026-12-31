@@ -510,7 +510,11 @@ defmodule Ritmica.GroupsWorkplaceTest do
     conn = staff_conn(s.owner, "session-payment-access@example.test")
     {:ok, view, _} = live(conn, path)
 
-    assert has_element?(view, "#group-participant-#{paid} [data-status=arrived]", "Пришёл")
+    assert has_element?(
+             view,
+             "#group-participant-#{paid} [data-status=arrived]",
+             "Визит засчитан"
+           )
 
     assert has_element?(
              view,
@@ -544,18 +548,29 @@ defmodule Ritmica.GroupsWorkplaceTest do
     path = String.replace(path, to_string(s.day), to_string(Date.add(s.day, -10)))
 
     {:ok, view, _} = live(conn, path)
-    assert has_element?(view, "#group-participant-#{paid} [data-status=arrived]", "Пришёл")
+
+    assert has_element?(
+             view,
+             "#group-participant-#{paid} [data-status=arrived]",
+             "Визит засчитан"
+           )
 
     refute has_element?(view, "#group-close-attendance")
     assert render(view) =~ "Занятие прошло"
 
     for id <- [partial, paid] do
       action = "#group-participant-#{id} [phx-value-attendance]"
-      assert has_element?(view, "#group-participant-#{id} [data-status=arrived]", "Пришёл")
-      assert has_element?(view, action, "Не пришёл")
+
+      assert has_element?(
+               view,
+               "#group-participant-#{id} [data-status=arrived]",
+               "Визит засчитан"
+             )
+
+      assert has_element?(view, action, "Отметить неявку")
       render_click(element(view, action))
-      assert has_element?(view, "#group-participant-#{id} [data-status=absent]", "Не пришёл")
-      assert has_element?(view, action, "Пришёл")
+      assert has_element?(view, "#group-participant-#{id} [data-status=absent]", "Неявка")
+      assert has_element?(view, action, "Отменить неявку")
       render_click(element(view, action))
       assert has_element?(view, "#group-participant-#{id} [data-status=arrived]")
     end

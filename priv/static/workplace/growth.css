@@ -194,7 +194,8 @@
   #crm-directory th:first-child { width:27%; }
   #crm-directory th:last-child { width:8rem; text-align:end; }
   #crm-directory th:nth-child(3):not(:last-child) { width:9rem; }
-  #crm-directory th:nth-child(4) { width:11rem; }
+  #crm-directory th:nth-child(4) { width:6rem; }
+  #crm-directory th:nth-child(5) { width:10rem; }
   #crm-directory tbody tr:last-child td { border-bottom:0; }
 }
 @container records (max-width:760px) {
@@ -204,6 +205,7 @@
   #crm-directory tbody tr td:last-child { grid-area:1 / 2; }
   #crm-directory tbody tr td:last-child::before { display:none; }
   #crm-directory tbody tr td:nth-child(4) { text-align:end; }
+  #crm-directory tbody tr td:nth-child(5) { grid-column:1 / -1; }
 }
 #crm-card .category-member { display:grid; justify-items:start; gap:.2rem; flex:1 1 10rem; min-width:0; overflow-wrap:anywhere; }
 #crm-card .crm-description { white-space:pre-wrap; line-height:1.5; }
@@ -215,11 +217,12 @@
 .segment-section h2 { font-size: 1.15rem; }
 .segment-section header p, #saved-segments p { margin: .25rem 0 0; }
 .segment-examples-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: .75rem;
 }
 .segment-example {
+  flex: 1 1 13rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -229,7 +232,10 @@
 }
 .segment-example h3 { font-size: .95rem; line-height: 1.35; }
 .segment-example .work-button { margin-top: auto; }
-#saved-segments { margin-top: .5rem; }
+#segment-examples { margin-top: .5rem; }
+.segment-conditions p { margin: 0; }
+.segment-totals { display: grid; gap: .25rem; }
+.segment-conditions .admin-actions { flex-wrap: wrap; }
 .saved-segments .crm-excerpt { overflow-wrap: anywhere; }
 .segment-form { gap: 1rem; padding: 1px; }
 .segment-form-heading { padding-inline-end: 3rem; }
@@ -269,7 +275,7 @@
 .segment-range legend { padding: 0; font-weight: 600; margin-bottom: .35rem; }
 .segment-range-fields { grid-template-columns: repeat(2, minmax(0, 11rem)); align-items: end; }
 .segment-form :is(.work-field, .work-field > input, .work-field > textarea) { min-width: 0; }
-.segment-form :is([name="inactive_days"], [name="currency"]) { max-width: 8rem; }
+.segment-form [name="currency"] { max-width: 8rem; }
 .segment-form .form-save-bar {
   position: sticky;
   z-index: 1;
@@ -280,7 +286,12 @@
 }
 .segment-condition-list { margin: 0; padding-inline-start: 1.15rem; overflow-wrap: anywhere; }
 .segment-condition-list li + li { margin-top: .2rem; }
-.segment-preview:empty { display: none; }
+.segment-create-short { display: none; }
+@media (max-width: 370px) {
+  .segment-create-full { display: none; }
+  .segment-create-short { display: inline; }
+  .segment-form .segment-range-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .segment-preview {
   display: grid;
   gap: .35rem;
@@ -311,3 +322,14 @@
   .segment-form-heading { padding-inline-end: 0; }
   .segment-form .work-section-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.campaign-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.campaign-examples dt { font-weight: 600; }
+.campaign-examples dd { margin: .35rem 0 0; }
+.campaign-readiness { display: flex; flex-wrap: wrap; gap: .5rem; }
+#campaign-audience { min-width: 0; overflow-wrap: anywhere; }

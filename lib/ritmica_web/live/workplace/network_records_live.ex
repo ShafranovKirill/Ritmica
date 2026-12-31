@@ -131,6 +131,16 @@ defmodule RitmicaWeb.NetworkRecordsLive do
         source: source,
         services: services,
         filters: NetworkWorkspace.record_filters(kind, effective),
+        statuses:
+          if(kind == :customers && result,
+            do:
+              RitmicaWeb.OperationsLive.CustomerCard.statuses(
+                actor,
+                org,
+                Enum.map(result.rows, & &1.id)
+              ),
+            else: %{}
+          ),
         result: result,
         error: error
       )

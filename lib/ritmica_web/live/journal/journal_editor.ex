@@ -10,7 +10,7 @@ defmodule RitmicaWeb.JournalEditor do
   alias Ritmica.Organizations.BranchTime, as: Calendar
   alias Ritmica.Scheduling.{JournalSync, SeriesPlan}
 
-  @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged, "arrived" => :arrived}
+  @attendance %{"waiting" => :waiting, "acknowledged" => :acknowledged}
 
   @impl true
   def update(assigns, socket) do
@@ -452,12 +452,12 @@ defmodule RitmicaWeb.JournalEditor do
 
   defp money(minor), do: RitmicaWeb.Values.decimal(minor)
 
-  defp action_label("attendance"), do: gettext("Отметить посещение")
+  defp action_label("attendance"), do: gettext("Изменить подтверждение")
   defp action_label("move"), do: gettext("Перенести")
   defp action_label("cancel"), do: gettext("Отменить визит")
   defp action_label("repeat"), do: gettext("Повторить запись")
   defp action_label("complete"), do: gettext("Завершить визит")
-  defp action_label("no-show"), do: gettext("Не пришёл")
+  defp action_label("no-show"), do: gettext("Отметить неявку")
   defp action_label("correct"), do: gettext("Исправить результат")
 
   defp actions(%{organization: org} = context) do

@@ -394,6 +394,49 @@ defmodule Ritmica.Browser.WorkplaceTest do
     assert status == 0, output
   end
 
+  defmodule CampaignTestTransport do
+    def send(:sms, _), do: {:delivered, "test"}
+  end
+
+  test "campaign editor, results and client return in Chrome on desktop and mobile" do
+    :ok = Ritmica.WorkplaceFixtures.capture_workplace_mail()
+    previous = Application.get_env(:ritmica, :notification_adapter)
+    Application.put_env(:ritmica, :notification_adapter, CampaignTestTransport)
+
+    on_exit(fn ->
+      if previous,
+        do: Application.put_env(:ritmica, :notification_adapter, previous),
+        else: Application.delete_env(:ritmica, :notification_adapter)
+    end)
+
+    s = Ritmica.SchedulingFixtures.provisioned_studio("browser-campaign")
+    o = s.org.id
+    a = s.owner.id
+    {:ok, _} = Ritmica.Organizations.set_blocks(s.operator.id, o, [:crm])
+    {:ok, _} = Ritmica.CRM.save_segment(a, o, "Аудитория", %{"lifecycle" => "new"})
+    {:ok, _} = Ritmica.Notifications.configure(a, o, :campaign, :sms, true)
+
+    {:ok, _} =
+      Ritmica.Customers.record_consent(a, o, s.customer.id, %{
+        purpose: "marketing",
+        policy_version: "1",
+        granted: true
+      })
+
+    path = GrowthNavigation.path(o, :campaigns, s.branch.id)
+    conn = Ritmica.WorkplaceFixtures.staff_conn(s.owner, "campaign-browser@example.test")
+    cookie = get(conn, path).resp_cookies["_ritmica_work"].value
+
+    {output, status} =
+      System.cmd("node", ["test/browser/campaigns.mjs"],
+        stderr_to_stdout: true,
+        env: [{"COOKIE", cookie}, {"CAMPAIGNS", path}]
+      )
+
+    assert status == 0, output
+    assert {:ok, [_, _, _]} = Ritmica.Campaigns.list(a, o)
+  end
+
   defp day_cards(s, trainer, session) do
     import Phoenix.LiveViewTest, only: [render_component: 2]
 

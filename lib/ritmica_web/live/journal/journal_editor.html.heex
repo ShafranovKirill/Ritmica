@@ -94,25 +94,19 @@
       </div>
 
       <fieldset :if={@mode == "attendance"} class="work-stack journal-fieldset">
-        <legend>{gettext("Статус посещения")}</legend>
+        <legend>{gettext("Подтверждение записи")}</legend>
         <RitmicaWeb.WorkplaceControls.radio :for={
           {value, label} <- [
             {"waiting", gettext("Ожидание")},
-            {"acknowledged", gettext("Подтвердил")},
-            {"arrived", gettext("Пришёл")}
+            {"acknowledged", gettext("Подтвердил")}
           ]
         } name="entry[attendance]"
           value={value}
-          checked={@form["attendance"] == value}
-          disabled={
-            value == "arrived" && @context.day &&
-              DateTime.to_date(@context.visit.starts_at) !=
-                DateTime.to_date(DateTime.now!(@context.branch.time_zone))
-          }>
+          checked={@form["attendance"] == value}>
           {label}
         </RitmicaWeb.WorkplaceControls.radio>
       </fieldset>
-      <p :if={@mode == "complete"}>{gettext("Подтвердите, что клиент пришёл и услуга оказана.")}</p>
+      <p :if={@mode == "complete"}>{gettext("Подтвердите, что услуга оказана.")}</p>
       <input :if={@mode == "complete"} type="hidden" name="entry[confirm]" value="complete" />
 
       <div :if={@mode == "cancel"} class="work-stack">
@@ -136,8 +130,8 @@
       <RitmicaWeb.AdminFields.field :if={@mode in ["cancel", "no-show", "correct"]} label={gettext("Основание")} type="textarea" name="entry[reason]" rows="2" maxlength="255" required value={@form["reason"]} />
       <p :if={@mode == "correct"} class="work-hint">
         {gettext("Новый результат:")} {if correction_target(@context.visit) == :no_show,
-          do: gettext("Не пришёл"),
-          else: gettext("Пришёл")}.
+          do: gettext("Неявка"),
+          else: gettext("Неявка отменена")}.
       </p>
       <SaladUI.Card.card :if={@mode == "correct" && @preview} class="work-card work-alert">
         <div :if={@preview.financial} class="work-stack">

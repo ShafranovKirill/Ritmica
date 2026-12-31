@@ -71,12 +71,13 @@ defmodule Ritmica.Customers do
     with_storage(actor, organization_id, :create_customer, fn opts, membership ->
       with :ok <- staff_manager(membership),
            {:ok, branch} <- Access.branch(membership, branch_id, opts),
+           :ok <- allow_contact_change(membership, Map.take(attrs, [:birth_date, "birth_date"])),
            {:ok, customer} <-
              insert_customer(
                actor,
                %Customer{organization_id: organization_id, branch_id: branch.id},
                attrs,
-               [:name, :phone, :performer_id, :contact_email],
+               [:name, :phone, :performer_id, :contact_email, :birth_date],
                opts
              ) do
         {:ok, visible_customer(customer, membership)}
@@ -112,7 +113,7 @@ defmodule Ritmica.Customers do
            {:ok, customer} <- scoped_customer(membership, customer_id, opts),
            fields =
              if(Access.contacts?(membership),
-               do: [:name, :phone, :performer_id, :contact_email],
+               do: [:name, :phone, :performer_id, :contact_email, :birth_date],
                else: [:name, :performer_id]
              ),
            changeset = Customer.changeset(customer, attrs, fields),
@@ -158,9 +159,12 @@ defmodule Ritmica.Customers do
   end
 
   defp allow_contact_change(member, attrs) do
-    if Enum.any?([:phone, "phone", :contact_email, "contact_email"], &Map.has_key?(attrs, &1)),
-      do: can_view_contacts(member),
-      else: :ok
+    if Enum.any?(
+         [:phone, "phone", :contact_email, "contact_email", :birth_date, "birth_date"],
+         &Map.has_key?(attrs, &1)
+       ),
+       do: can_view_contacts(member),
+       else: :ok
   end
 
   def get(actor, organization_id, customer_id) do
@@ -764,7 +768,7 @@ defmodule Ritmica.Customers do
   def visible_customer(customer, membership) do
     if Access.contacts?(membership),
       do: customer,
-      else: %{customer | phone: nil, phone_source: nil, contact_email: nil}
+      else: %{customer | phone: nil, phone_source: nil, contact_email: nil, birth_date: nil}
   end
 
   defp staff_manager(%Access{role: role}) when role in [:owner, :admin], do: :ok

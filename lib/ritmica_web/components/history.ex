@@ -78,8 +78,8 @@ defmodule RitmicaWeb.History do
 
   defp attendance("cancelled"), do: gettext("Запись отменена")
   defp attendance("waiting"), do: gettext("Ожидание")
-  defp attendance("arrived"), do: gettext("Пришёл")
-  defp attendance("no_show"), do: gettext("Не пришёл")
+  defp attendance("arrived"), do: gettext("Визит засчитан")
+  defp attendance("no_show"), do: gettext("Неявка")
   defp attendance("acknowledged"), do: gettext("Подтвердил")
   defp attendance(_), do: nil
 end

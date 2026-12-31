@@ -58,8 +58,10 @@ defmodule Ritmica.CRM.AudienceFilters do
         from(b in VisitFacts.attended(VisitFacts.scoped_bookings(member)),
           join: branch in Ritmica.CRM.Sources.Branch,
           on: branch.id == b.branch_id,
-          where: b.customer_id == parent_as(:audience).id,
-          order_by: [desc: b.starts_at, desc: b.id],
+          join: c in subquery(Ritmica.Customers.scoped_customers(member)),
+          on: c.id == b.customer_id,
+          where: c.person_id == parent_as(:audience).person_id,
+          order_by: [desc: b.ends_at, desc: b.id],
           limit: 1,
           select:
             type(
@@ -82,42 +84,31 @@ defmodule Ritmica.CRM.AudienceFilters do
 
   def apply(query, member, "visit_state", state)
       when state in ~w(never once repeat upcoming no_upcoming) do
-    bookings =
-      from(b in VisitFacts.scoped_bookings(member),
-        where: b.customer_id == parent_as(:audience).id
-      )
+    facts =
+      from(s in subquery(Ritmica.CRM.Lifecycle.query(member, DateTime.utc_now())), select: s.id)
 
-    now = DateTime.utc_now()
-
-    upcoming =
-      from(b in bookings,
-        where: b.starts_at > ^now and b.status == :confirmed and b.attendance != :arrived
-      )
-
-    visits = from(b in VisitFacts.attended(bookings), select: count(b.id))
-
-    result =
+    matches =
       case state do
-        "never" -> where(query, not exists(subquery(VisitFacts.attended(bookings))))
-        "once" -> where(query, subquery(visits) == 1)
-        "repeat" -> where(query, subquery(visits) >= 2)
-        "upcoming" -> where(query, exists(subquery(upcoming)))
-        "no_upcoming" -> where(query, not exists(subquery(upcoming)))
+        "never" -> where(facts, [s], s.visits == 0)
+        "once" -> where(facts, [s], s.visits == 1)
+        "repeat" -> where(facts, [s], s.visits >= 2)
+        "upcoming" -> where(facts, [s], not is_nil(s.upcoming))
+        "no_upcoming" -> where(facts, [s], is_nil(s.upcoming))
       end
 
-    {:ok, result}
+    {:ok, where(query, [c], c.id in subquery(matches))}
   end
 
   def apply(query, member, "inactive_days", days) when is_integer(days) and days in 1..3650 do
-    cutoff = DateTime.add(DateTime.utc_now(), -days, :day)
+    now = DateTime.utc_now()
 
-    last =
-      from(b in VisitFacts.attended(VisitFacts.scoped_bookings(member)),
-        where: b.customer_id == parent_as(:audience).id,
-        select: max(b.starts_at)
+    matches =
+      from(s in subquery(Ritmica.CRM.Lifecycle.query(member, now)),
+        where: s.last <= ^DateTime.add(now, -days, :day),
+        select: s.id
       )
 
-    {:ok, where(query, subquery(last) <= ^cutoff)}
+    {:ok, where(query, [c], c.id in subquery(matches))}
   end
 
   def apply(_, _, _, _), do: {:error, :invalid_criteria}

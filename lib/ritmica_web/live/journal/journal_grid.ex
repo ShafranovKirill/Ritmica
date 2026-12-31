@@ -71,8 +71,7 @@ defmodule RitmicaWeb.JournalGrid do
               {status, name} <- [
                 {"waiting", gettext("Ожидание")},
                 {"acknowledged", gettext("Подтвердил")},
-                {"arrived", gettext("Пришёл")},
-                {"no_show", gettext("Не пришёл")}
+                {"no_show", gettext("Неявка")}
               ]
             }
             type="button"

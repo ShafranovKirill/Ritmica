@@ -350,18 +350,18 @@ defmodule Ritmica.Reports.Advertising do
             a.connection_id == ^c.id and a.organization_id == ^c.organization_id and
               v.branch_id in ^ids and root.branch_id in ^ids,
           select:
-            {person.person_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attendance,
-             v.status, a.tags, not is_nil(a.yclid), a.campaign_ref}
+            {person.person_id, v.id, root.inserted_at, v.branch_id, root.branch_id, v.attended,
+             a.tags, not is_nil(a.yclid), a.campaign_ref}
         )
       )
 
     rows =
-      for {client, key, at, b, origin, att, status, t, y, r} <- bookings,
+      for {client, key, at, b, origin, attended, t, y, r} <- bookings,
           Calendar.local_date(at, %{time_zone: zones[origin]}) in days,
           source = channel(t, y, r),
           source != nil,
           step <-
-            if(att == :arrived and status in [:confirmed, :completed],
+            if(attended,
               do: ["booked", "attended"],
               else: ["booked"]
             ),

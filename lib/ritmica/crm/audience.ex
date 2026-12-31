@@ -30,6 +30,11 @@ defmodule Ritmica.CRM.Audience do
           {:halt, {:error, :invalid_criteria}}
         end
 
+      {"lifecycle", status}, {:ok, q}
+      when status in ~w(new booked first repeat regular sleeping lost) ->
+        {:cont, {:ok, Ritmica.CRM.Lifecycle.filter_status(q, member, status)}}
+
+      # A legacy condition still means the historical value in this exact card.
       {"stage", stage}, {:ok, q} when stage in @stages ->
         {:cont, {:ok, from(c in q, where: c.stage == ^stage)}}
 

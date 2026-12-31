@@ -96,21 +96,20 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
 
   defp content(:segments, actor, org, _, params) do
     with {:ok, categories} <- CRM.categories(actor, org.id),
-         {:ok, segments} <- CRM.available_segments(actor, org.id),
+         {:ok, %{segments: segments, counts: counts}} <- CRM.segment_directory(actor, org.id),
          templates = templates(org),
          entries = segments ++ templates,
          selected = Enum.find(entries, &(to_string(&1.id) == params["segment"])),
-         {:ok, rows, filters, next, total} <- segment_rows(actor, org.id, selected, params) do
+         {:ok, page} <- segment_rows(actor, org.id, selected, params) do
       {:ok,
        %{
          categories: categories,
          segments: segments,
          templates: templates,
          selected: selected,
-         rows: rows,
-         total: total,
-         fields: segment_fields(filters),
-         next: next
+         counts: counts,
+         audience: page,
+         fields: segment_fields(if(selected, do: selected.criteria, else: %{}))
        }}
     end
   end
@@ -218,23 +217,31 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
   end
 
   defp segment_rows(_, _, nil, %{"segment" => _}), do: {:error, :not_found}
-  defp segment_rows(_, _, nil, _), do: {:ok, [], %{}, nil, nil}
-
-  defp segment_rows(_, _, %{id: key} = segment, _) when is_binary(key),
-    do: {:ok, [], segment.criteria, nil, nil}
+  defp segment_rows(_, _, nil, _), do: {:ok, nil}
 
   defp segment_rows(actor, org, segment, params) do
-    with {:ok, page} <-
-           CRM.segment_members(
-             actor,
-             org,
-             segment.id,
-             Ritmica.ListPage.size(),
-             id(params["after"]) || 0,
-             RitmicaWeb.FilterBar.customer_order(params["sort"]),
-             params["name"]
-           ) do
-      {:ok, page.rows, page.filters, page.next, page.total}
+    cursor = id(params["after"]) || 0
+    sort = RitmicaWeb.FilterBar.customer_order(params["sort"])
+    name = String.trim(params["name"] || "")
+
+    name =
+      if params["member_status"] not in [nil, ""], do: {name, params["member_status"]}, else: name
+
+    cond do
+      params["new"] in ["1", "edit"] ->
+        {:ok, nil}
+
+      params["current"] == "1" ->
+        with {:ok, page} <-
+               CRM.preview_segment(actor, org, {:page, segment.criteria, cursor, sort, name}) do
+          {:ok, Map.put(page, :checked_at, DateTime.utc_now())}
+        end
+
+      segment.enabled ->
+        CRM.segment_members(actor, org, segment.id, Ritmica.ListPage.size(), cursor, sort, name)
+
+      true ->
+        {:ok, nil}
     end
   end
 
@@ -254,13 +261,13 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
       template(
         "never",
         gettext("Ещё не посещали"),
-        gettext("У клиента нет ни одного отмеченного посещения."),
+        gettext("У клиента пока нет засчитанных визитов."),
         %{"visit_state" => "never"}
       ),
       template(
         "once",
         gettext("Были один раз"),
-        gettext("Клиент пришёл на одно занятие и пока не вернулся."),
+        gettext("У клиента один засчитанный визит."),
         %{"visit_state" => "once"}
       ),
       template(

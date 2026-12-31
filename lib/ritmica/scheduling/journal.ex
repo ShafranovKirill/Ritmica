@@ -1,6 +1,7 @@
 defmodule Ritmica.Scheduling.Journal do
   @moduledoc "Staff journal, booking details and history scoped by current grants."
   import Ecto.Query
+  require Ritmica.VisitFacts
 
   alias Ritmica.{Access, OrganizationStorage, Repo}
   alias Ritmica.Scheduling.Directory.Performer
@@ -207,6 +208,22 @@ defmodule Ritmica.Scheduling.Journal do
     sessions
   end
 
+  defmacrop display_status(b, now) do
+    quote do
+      fragment(
+        "CASE WHEN ? THEN 'payment_hold' WHEN ? NOT IN ('confirmed','completed') THEN ?::text WHEN ? THEN CASE WHEN ? = 'completed' THEN 'completed' ELSE 'arrived' END WHEN ? <= ? THEN 'no_show' WHEN ? = 'acknowledged' THEN 'acknowledged' ELSE 'waiting' END",
+        unquote(b).payment_hold,
+        unquote(b).status,
+        unquote(b).status,
+        Ritmica.VisitFacts.credited(unquote(b), unquote(now)),
+        unquote(b).status,
+        unquote(b).ends_at,
+        unquote(now),
+        unquote(b).attendance
+      )
+    end
+  end
+
   defp period_rows(member, branch, first, view, request, spaces, groups, reservations) do
     query = booking_query(member, branch, first, view, request.filters)
 
@@ -217,18 +234,7 @@ defmodule Ritmica.Scheduling.Journal do
 
     statuses = Enum.map(request.statuses, &to_string/1)
 
-    query =
-      where(
-        query,
-        [b],
-        fragment(
-          "CASE WHEN ? THEN 'payment_hold' WHEN ? = 'confirmed' THEN ?::text ELSE ?::text END",
-          b.payment_hold,
-          b.status,
-          b.attendance,
-          b.status
-        ) in ^statuses
-      )
+    query = where(query, [b], display_status(b, ^DateTime.utc_now()) in ^statuses)
 
     if view == :list do
       list_page(query, member, request, groups, reservations)
@@ -438,7 +444,7 @@ defmodule Ritmica.Scheduling.Journal do
       if shape == :full,
         do: Booking.__schema__(:fields),
         else:
-          ~w(id branch_id service_id session_id performer_id space_id starts_at ends_at status payment_hold attendance revision)a
+          ~w(id branch_id service_id session_id performer_id space_id starts_at ends_at status payment_hold attendance attendance_changed_at revision)a
 
     customer_fields =
       if contacts?, do: [:id, :name, :branch_id, :phone], else: [:id, :name, :branch_id]
@@ -979,8 +985,11 @@ defmodule Ritmica.Scheduling.Journal do
 
       {:attendance, value}, q ->
         from(b in q,
-          where: b.status == :confirmed and not b.payment_hold and b.attendance == ^value
+          where: display_status(b, ^DateTime.utc_now()) == ^to_string(value)
         )
+
+      {:status, :no_show}, q ->
+        from(b in q, where: display_status(b, ^DateTime.utc_now()) == "no_show")
 
       {:performer_id, id}, q ->
         from([b, s] in q, where: coalesce(s.performer_id, b.performer_id) == ^id)

@@ -4,15 +4,6 @@ defmodule Ritmica.VisitFacts do
   alias Ritmica.{Access, Repo}
   alias Ritmica.Scheduling.{Booking, Scope, Session}
 
-  defmodule Series do
-    @moduledoc false
-    use Ecto.Schema
-
-    schema "class_series" do
-      field(:kind, Ecto.Enum, values: [:group, :personal])
-    end
-  end
-
   def counted(query) do
     from(b in query,
       as: :visit,
@@ -24,25 +15,43 @@ defmodule Ritmica.VisitFacts do
     )
   end
 
-  def attended(query) do
-    finished_groups =
-      from(s in Session,
-        join: series in Series,
-        on: series.id == s.series_id,
-        where:
-          series.kind == :group and is_nil(s.cancelled_at) and s.ends_at <= ^DateTime.utc_now(),
-        select: s.id
-      )
-
-    from(b in counted(query),
-      where:
-        b.status in [:confirmed, :completed] and
-          (b.attendance == :arrived or
-             (b.session_id in subquery(finished_groups) and
-                (b.attendance != :waiting or is_nil(b.attendance_changed_at) or
-                   b.attendance_changed_at < b.ends_at)))
-    )
+  # Used on counted bookings. A pending RSVP becomes an absence only when
+  # staff explicitly corrected the session after it ended.
+  defmacro credited(booking, now) do
+    quote do
+      unquote(booking).status in [:confirmed, :completed] and
+        not unquote(booking).payment_hold and unquote(booking).ends_at <= unquote(now) and
+        (is_nil(unquote(booking).session_id) or unquote(booking).attendance != :waiting or
+           is_nil(unquote(booking).attendance_changed_at) or
+           unquote(booking).attendance_changed_at < unquote(booking).ends_at)
+    end
   end
+
+  def attended(query) do
+    from(b in counted(query), where: credited(b, ^DateTime.utc_now()))
+  end
+
+  @doc "Display state at read time, independent of financial completion."
+  def display_status(%{payment_hold: true}), do: :payment_hold
+
+  def display_status(%{status: status} = booking) when status in [:confirmed, :completed] do
+    cond do
+      DateTime.before?(DateTime.utc_now(), booking.ends_at) ->
+        if booking.attendance == :acknowledged, do: :acknowledged, else: :waiting
+
+      booking.session_id && booking.attendance == :waiting && booking.attendance_changed_at &&
+          not DateTime.before?(booking.attendance_changed_at, booking.ends_at) ->
+        :no_show
+
+      status == :completed ->
+        :completed
+
+      true ->
+        :arrived
+    end
+  end
+
+  def display_status(%{status: status}), do: status
 
   def lock_for_payment(member, ids) do
     visible = from(b in scoped_bookings(member), select: b.id)

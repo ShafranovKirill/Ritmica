@@ -10,8 +10,7 @@
   <% status =
     cond do
       @visit.rescheduled_to_id -> :rescheduled
-      @visit.status == :completed -> :completed
-      true -> @visit.attendance
+      true -> Ritmica.Scheduling.display_status(@visit)
     end %>
   <header class="work-sheet-heading saved-visit-heading">
     <div>

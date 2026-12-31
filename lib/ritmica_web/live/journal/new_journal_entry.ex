@@ -491,7 +491,7 @@ defmodule RitmicaWeb.NewJournalEntry do
       "phone" => client[:phone],
       "email" => client[:email] || (v && verified_email(ctx, client.id)),
       "comment" => v && v.comment,
-      "status" => to_string((v && v.attendance) || :waiting),
+      "status" => if(v && v.attendance == :acknowledged, do: "acknowledged", else: "waiting"),
       "buffer" => to_string((v && Map.get(v, :buffer_after_minutes)) || initial["buffer"] || 0),
       "color" => fields["color"] || "default",
       "categories" => fields["categories"] || [],
@@ -653,8 +653,7 @@ defmodule RitmicaWeb.NewJournalEntry do
   defp statuses do
     [
       {"waiting", gettext("Ожидание"), "clock"},
-      {"arrived", gettext("Пришёл"), "users-round"},
-      {"no_show", gettext("Не пришёл"), "x"},
+      {"no_show", gettext("Неявка"), "x"},
       {"acknowledged", gettext("Подтвердил"), "list-checks"}
     ]
   end

@@ -204,6 +204,7 @@ html.work-client-loading .journal-calendar.work-client-region:not(.work-client-f
 .appointment-nav { margin-block-start:.15rem; }
 .appointment-nav .work-button { box-shadow:none; }
 .appointment-statuses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
+.appointment-statuses > :last-child:nth-child(odd) { grid-column:1 / -1; }
 .appointment-statuses button,.appointment-nav button { width:100%; justify-content:flex-start; }
 .appointment-editor button[aria-pressed=true] { background:var(--accent); color:var(--primary-hover); border-color:var(--primary); }
 .appointment-editor .appointment-statuses button[aria-pressed=true] {

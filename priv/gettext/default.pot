@@ -4141,11 +4141,6 @@ msgstr ""
 msgid "Клиенты не найдены."
 msgstr ""
 
-#: lib/ritmica_web/live/reports/analytics_components.ex:625
-#, elixir-autogen, elixir-format
-msgid "Клиенты с подтверждённой явкой"
-msgstr ""
-
 #: lib/ritmica_web/live/growth/growth_live.html.heex:283
 #, elixir-autogen, elixir-format
 msgid "Ключевое слово"
@@ -4923,13 +4918,6 @@ msgstr ""
 #: lib/ritmica_web/components/workplace_layout.ex:53
 #, elixir-autogen, elixir-format
 msgid "Не помню пароль"
-msgstr ""
-
-#: lib/ritmica_web/live/journal/journal_editor.ex:397
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:214
-#: lib/ritmica_web/live/journal/workplace_live.html.heex:236
-#, elixir-autogen, elixir-format
-msgid "Не пришёл"
 msgstr ""
 
 #: lib/ritmica_web/live/studio/staff_profile_live.html.heex:66
@@ -6158,11 +6146,6 @@ msgstr ""
 msgid "Отметить готовность"
 msgstr ""
 
-#: lib/ritmica_web/live/journal/journal_editor.ex:392
-#, elixir-autogen, elixir-format
-msgid "Отметить посещение"
-msgstr ""
-
 #: lib/ritmica_web/live/groups/session_card.html.heex:255
 #, elixir-autogen, elixir-format
 msgid "Отметка"
@@ -6820,11 +6803,6 @@ msgstr ""
 #: lib/ritmica_web/live/operations/customer_card.ex:146
 #, elixir-autogen, elixir-format
 msgid "Подтвердил"
-msgstr ""
-
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:179
-#, elixir-autogen, elixir-format
-msgid "Подтвердите, что клиент пришёл и услуга оказана."
 msgstr ""
 
 #: lib/ritmica_web/live/operator/site_live.html.heex:100
@@ -7645,16 +7623,6 @@ msgstr ""
 #: lib/ritmica_web/live/growth/growth_live.html.heex:172
 #, elixir-autogen, elixir-format
 msgid "Причина пропуска"
-msgstr ""
-
-#: lib/ritmica_web/live/groups/session_card.ex:413
-#: lib/ritmica_web/live/journal/journal_components.ex:335
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:162
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:215
-#: lib/ritmica_web/live/journal/workplace_live.html.heex:236
-#: lib/ritmica_web/live/operations/customer_card.ex:145
-#, elixir-autogen, elixir-format
-msgid "Пришёл"
 msgstr ""
 
 #: lib/ritmica_web/live/finance/finance_live.ex:19
@@ -9728,11 +9696,6 @@ msgstr ""
 #: lib/ritmica_web/browser_translations.ex:43
 #, elixir-autogen, elixir-format
 msgid "Статус и детали записи на "
-msgstr ""
-
-#: lib/ritmica_web/live/journal/journal_editor.html.heex:157
-#, elixir-autogen, elixir-format
-msgid "Статус посещения"
 msgstr ""
 
 #: lib/ritmica_web/live/journal/visit_finance.ex:155
@@ -12336,9 +12299,6 @@ msgstr ""
 msgid "Переместить"
 msgstr ""
 
-msgid "Без отметки о приходе"
-msgstr ""
-
 msgid "Ближайшие визиты"
 msgstr ""
 
@@ -12357,22 +12317,13 @@ msgstr ""
 msgid "Индивидуальные визиты за сегодня"
 msgstr ""
 
-msgid "На сегодня нет предстоящих визитов и записей без отметки о приходе."
-msgstr ""
-
 msgid "Настроить обзор"
 msgstr ""
 
 msgid "Открыть визит %{name} в %{time}"
 msgstr ""
 
-msgid "Пора отметить приход"
-msgstr ""
-
 msgid "Предстоят"
-msgstr ""
-
-msgid "Пришли"
 msgstr ""
 
 msgid "Выберите хотя бы один блок."
@@ -13144,4 +13095,667 @@ msgstr ""
 #: lib/ritmica_web/live/growth/growth_live.html.heex:722
 #, elixir-autogen, elixir-format
 msgid "К результатам поиска"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:56
+#, elixir-autogen, elixir-format
+msgid "%{title} · визитов %{visits}, %{reason}"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:408
+#, elixir-autogen, elixir-format
+msgid "Автоматические сообщения"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:74
+#, elixir-autogen, elixir-format
+msgid "Архивный этап"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_form.ex:79
+#, elixir-autogen, elixir-format
+msgid "Архивный этап · %{stage}"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:30
+#, elixir-autogen, elixir-format
+msgid "В дату рождения из карточки. Без даты сообщение не отправим. 29 февраля — только в високосный год."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:744
+#, elixir-autogen, elixir-format
+msgid "Вернулись"
+msgstr ""
+
+#: lib/ritmica_web/components/history.ex:81
+#: lib/ritmica_web/live/groups/participant_status.ex:28
+#: lib/ritmica_web/live/journal/journal_components.ex:289
+#, elixir-autogen, elixir-format
+msgid "Визит засчитан"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:526
+#, elixir-autogen, elixir-format
+msgid "Визитов после доставки"
+msgstr ""
+
+#: lib/ritmica_web/live/workplace/branch_day_cards.ex:42
+#, elixir-autogen, elixir-format
+msgid "Визиты засчитаны"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:495
+#, elixir-autogen, elixir-format
+msgid "Визиты после доставки"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:447
+#, elixir-autogen, elixir-format
+msgid "Включить ежедневную отправку подходящим клиентам сегмента?"
+msgstr ""
+
+#: lib/ritmica_web/components/shared_item.ex:44
+#: lib/ritmica_web/live/growth/growth_live.html.heex:108
+#: lib/ritmica_web/live/growth/growth_live.html.heex:445
+#, elixir-autogen, elixir-format
+msgid "Включён"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:16
+#, elixir-autogen, elixir-format
+msgid "Возврат после 30 дней"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:429
+#, elixir-autogen, elixir-format
+msgid "Воронка локации"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:56
+#: lib/ritmica_web/live/growth/segment_members.html.heex:8
+#, elixir-autogen, elixir-format
+msgid "Все доступные локации"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:669
+#, elixir-autogen, elixir-format
+msgid "Выберите доступную категорию или уберите условие."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:39
+#, elixir-autogen, elixir-format
+msgid "Выберите сценарий и введите сообщение до 500 символов."
+msgstr ""
+
+#: lib/ritmica_web/components/shared_item.ex:45
+#: lib/ritmica_web/live/growth/growth_live.html.heex:108
+#: lib/ritmica_web/live/growth/growth_live.html.heex:445
+#, elixir-autogen, elixir-format
+msgid "Выключен"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:448
+#, elixir-autogen, elixir-format
+msgid "Выключить"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:500
+#: lib/ritmica_web/live/growth/growth_live.html.heex:501
+#, elixir-autogen, elixir-format
+msgid "Выручка за вычетом возвратов"
+msgstr ""
+
+#: lib/ritmica_web/live/operations/customer_editor.ex:156
+#, elixir-autogen, elixir-format
+msgid "Дата рождения"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:17
+#, elixir-autogen, elixir-format
+msgid "День рождения"
+msgstr ""
+
+#: lib/ritmica_web/live/studio/rules_section.html.heex:59
+#, elixir-autogen, elixir-format
+msgid "Для визита отмечена неявка."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:80
+#: lib/ritmica_web/live/growth/segment_form.ex:84
+#, elixir-autogen, elixir-format
+msgid "Есть согласие на рассылку"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_form.ex:17
+#, elixir-autogen, elixir-format
+msgid "Есть текущая или будущая запись"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:15
+#, elixir-autogen, elixir-format
+msgid "За 3 дня до окончания абонемента"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:23
+#, elixir-autogen, elixir-format
+msgid "За три календарных дня до окончания абонемента с доступными посещениями."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:742
+#, elixir-autogen, elixir-format
+msgid "Засчитан хотя бы один визит."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:499
+#, elixir-autogen, elixir-format
+msgid "Засчитано визитов"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:744
+#, elixir-autogen, elixir-format
+msgid "Засчитано два визита или больше."
+msgstr ""
+
+#: lib/ritmica_web/live/workplace/branch_day_cards.ex:43
+#: lib/ritmica_web/live/workplace/branch_day_cards.ex:57
+#, elixir-autogen, elixir-format
+msgid "Идут сейчас"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:498
+#, elixir-autogen, elixir-format
+msgid "Из них вернулись"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_body.html.heex:247
+#: lib/ritmica_web/live/journal/journal_editor.ex:455
+#, elixir-autogen, elixir-format
+msgid "Изменить подтверждение"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:142
+#, elixir-autogen, elixir-format
+msgid "Использовать пример «%{name}»"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:453
+#, elixir-autogen, elixir-format
+msgid "История отправок"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:17
+#, elixir-autogen, elixir-format
+msgid "К сохранённому составу"
+msgstr ""
+
+#: lib/ritmica_web/live/operations/customer_card.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Как определяется статус"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:454
+#, elixir-autogen, elixir-format
+msgid "Кампаний пока нет. В предпросмотре можно проверить получателей без отправки."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:9
+#, elixir-autogen, elixir-format
+msgid "Кампания проверит условия заново и учтёт согласие на рассылку."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:153
+#, elixir-autogen, elixir-format
+msgid "Канал готов. Учитываем только согласие на маркетинг."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:152
+#, elixir-autogen, elixir-format
+msgid "Канал не подключён. Доступен только предпросмотр."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:151
+#, elixir-autogen, elixir-format
+msgid "Канал отключён. Проверить аудиторию можно без отправки."
+msgstr ""
+
+#: lib/ritmica_web/live/operations/customer_card.html.heex:70
+#, elixir-autogen, elixir-format
+msgid "Категорию можно выбрать одну или оставить пустой. В сегменты клиент попадает по условиям и может состоять в нескольких."
+msgstr ""
+
+#: lib/ritmica_web/live/operations/customer_card.html.heex:69
+#, elixir-autogen, elixir-format
+msgid "Категория клиента"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_form.ex:51
+#: lib/ritmica_web/live/growth/segment_form.ex:91
+#, elixir-autogen, elixir-format
+msgid "Категория недоступна"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:20
+#: lib/ritmica_web/live/growth/group_editor.html.heex:62
+#, elixir-autogen, elixir-format
+msgid "Категория, статус и теги"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:26
+#, elixir-autogen, elixir-format
+msgid "Клиентов в сегменте"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:497
+#, elixir-autogen, elixir-format
+msgid "Клиентов с визитом"
+msgstr ""
+
+#: lib/ritmica_web/live/reports/analytics_components.ex:641
+#, elixir-autogen, elixir-format
+msgid "Клиенты с засчитанными визитами"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:141
+#, elixir-autogen, elixir-format
+msgid "Когда отправлять"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:26
+#, elixir-autogen, elixir-format
+msgid "На 31-й день после последнего визита, если нет текущей или будущей записи."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:35
+#, elixir-autogen, elixir-format
+msgid "На следующий день после первого засчитанного визита, если он пока единственный."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:39
+#, elixir-autogen, elixir-format
+msgid "На этой странице больше нет клиентов."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Найдено по имени"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:130
+#, elixir-autogen, elixir-format
+msgid "Начать с примера"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:80
+#, elixir-autogen, elixir-format
+msgid "Не учитывать"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_form.ex:18
+#, elixir-autogen, elixir-format
+msgid "Нет будущей записи или визита сейчас"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:25
+#, elixir-autogen, elixir-format
+msgid "Нет прав на отправку"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_editor.html.heex:134
+#, elixir-autogen, elixir-format
+msgid "Неявка отменена"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:131
+#, elixir-autogen, elixir-format
+msgid "Откройте пример, чтобы проверить состав, или настройте условия под свою задачу."
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_body.html.heex:240
+#, elixir-autogen, elixir-format
+msgid "Отменить неявку"
+msgstr ""
+
+#: lib/ritmica_web/live/groups/session_body.html.heex:240
+#: lib/ritmica_web/live/journal/journal_editor.ex:460
+#, elixir-autogen, elixir-format
+msgid "Отметить неявку"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:441
+#, elixir-autogen, elixir-format
+msgid "Отправка приостановлена. Включите пересчёт сегмента. Если условия изменились, создайте новый сценарий."
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:42
+#, elixir-autogen, elixir-format
+msgid "Первичный"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:161
+#, elixir-autogen, elixir-format
+msgid "Пересчёт ежедневно в 03:30 МСК"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:269
+#: lib/ritmica_web/live/growth/segment_members.html.heex:40
+#, elixir-autogen, elixir-format
+msgid "По этому имени клиентов не найдено."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:170
+#, elixir-autogen, elixir-format
+msgid "Повторные адресаты"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:43
+#, elixir-autogen, elixir-format
+msgid "Повторный"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:23
+#, elixir-autogen, elixir-format
+msgid "Повторный адресат"
+msgstr ""
+
+#: lib/ritmica_web/live/journal/journal_editor.html.heex:109
+#, elixir-autogen, elixir-format
+msgid "Подтвердите, что услуга оказана."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:184
+#, elixir-autogen, elixir-format
+msgid "Подходит"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:23
+#: lib/ritmica_web/live/growth/segment_preview.html.heex:6
+#, elixir-autogen, elixir-format
+msgid "Подходят по условиям"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:41
+#: lib/ritmica_web/live/growth/segment_preview.html.heex:7
+#, elixir-autogen, elixir-format
+msgid "Подходящих клиентов нет."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:161
+#, elixir-autogen, elixir-format
+msgid "Показана выборка на сегодня. При запуске она будет пересчитана."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:177
+#, elixir-autogen, elixir-format
+msgid "Получатели и исключения"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:742
+#, elixir-autogen, elixir-format
+msgid "Посетили"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:18
+#: lib/ritmica_web/live/growth/group_editor.html.heex:38
+#, elixir-autogen, elixir-format
+msgid "Посещения и будущие записи"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:41
+#, elixir-autogen, elixir-format
+msgid "Посещения и записи"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:39
+#, elixir-autogen, elixir-format
+msgid "После окончания визит засчитывается автоматически. Отмены и неявки не учитываются."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:18
+#, elixir-autogen, elixir-format
+msgid "После первого визита"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "После фильтра"
+msgstr ""
+
+#: lib/ritmica_web/live/operations/customer_card.html.heex:26
+#, elixir-autogen, elixir-format
+msgid "Последний визит завершён"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Последний расчёт"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:114
+#, elixir-autogen, elixir-format
+msgid "Последний расчёт, МСК"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:44
+#, elixir-autogen, elixir-format
+msgid "Постоянный"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:46
+#, elixir-autogen, elixir-format
+msgid "Потерянный"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:165
+#: lib/ritmica_web/live/growth/segment_members.html.heex:24
+#: lib/ritmica_web/live/growth/segment_preview.html.heex:2
+#, elixir-autogen, elixir-format
+msgid "Проверено"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:39
+#, elixir-autogen, elixir-format
+msgid "Проверим состав по текущим условиям сегмента. Отправка только после подтверждения."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "Проверить ещё раз"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:109
+#: lib/ritmica_web/live/growth/segment_members.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "Проверить состав"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:143
+#, elixir-autogen, elixir-format
+msgid "Проверка ежедневно в 10:00 МСК. Сохраните сценарий и отдельно включите его в списке."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:14
+#, elixir-autogen, elixir-format
+msgid "Разовая рассылка"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:161
+#, elixir-autogen, elixir-format
+msgid "Регулярный пересчёт выключен"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:184
+#, elixir-autogen, elixir-format
+msgid "Решение"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:36
+#, elixir-autogen, elixir-format
+msgid "Сегмент выключен или изменился. Включите его или создайте сценарий заново."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:70
+#, elixir-autogen, elixir-format
+msgid "Сегмент отбирает клиентов по всем заданным условиям. Один клиент может входить в несколько сегментов."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:482
+#, elixir-autogen, elixir-format
+msgid "Сегмент сейчас"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:173
+#, elixir-autogen, elixir-format
+msgid "Сегодня нет клиентов для этого события."
+msgstr ""
+
+#: lib/ritmica_web/live/workplace/branch_day_cards.ex:55
+#, elixir-autogen, elixir-format
+msgid "Сегодня нет текущих и предстоящих визитов."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:33
+#, elixir-autogen, elixir-format
+msgid "Сначала выключите другой сценарий этого типа."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:75
+#, elixir-autogen, elixir-format
+msgid "Снять условие"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "Согласие на рассылку"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_members.html.heex:10
+#, elixir-autogen, elixir-format
+msgid "Состав сохранён на дату расчёта. Статусы клиентов показаны на сегодня."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:197
+#, elixir-autogen, elixir-format
+msgid "Сохранить выключенным"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:76
+#, elixir-autogen, elixir-format
+msgid "Старое условие проверяет сохранённый этап. Если снять его, состав может расшириться."
+msgstr ""
+
+#: lib/ritmica_web/components/customer_table.ex:34
+#: lib/ritmica_web/live/growth/group_editor.html.heex:70
+#: lib/ritmica_web/live/growth/growth_live.html.heex:273
+#: lib/ritmica_web/live/growth/segment_members.html.heex:33
+#, elixir-autogen, elixir-format
+msgid "Статус клиента"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/segment_form.ex:75
+#, elixir-autogen, elixir-format
+msgid "Статус клиента · %{value}"
+msgstr ""
+
+#: lib/ritmica_web/live/reports/analytics_components.ex:202
+#, elixir-autogen, elixir-format
+msgid "Строка в списке — клиент с засчитанным визитом за период. Вернувшиеся уже посещали выбранные локации до начала периода."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:229
+#, elixir-autogen, elixir-format
+msgid "Ступени накапливаются по записям и визитам в этой локации. Полосы показывают долю от базы. Статус клиента учитывает все доступные локации."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:420
+#, elixir-autogen, elixir-format
+msgid "Сценарии проверяют сегмент каждый день в 10:00 МСК. Каждый тип можно включить один раз на компанию. Выберите время отправки при создании кампании."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:561
+#, elixir-autogen, elixir-format
+msgid "Сценарий включён."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:26
+#, elixir-autogen, elixir-format
+msgid "Сценарий выключен или день прошёл"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:562
+#, elixir-autogen, elixir-format
+msgid "Сценарий выключен."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/campaign_composer.ex:315
+#, elixir-autogen, elixir-format
+msgid "Сценарий сохранён и выключен."
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:64
+#, elixir-autogen, elixir-format
+msgid "Считаем визиты во всех доступных локациях. Без визитов — новый, с текущей или будущей записью — записан. Один визит — первичный, 2–4 — повторный, от 5 — постоянный. Если нет записи и с конца визита прошло больше 30 суток — уснувший, больше 90 — потерянный. Новая запись возвращает статус по числу визитов."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/group_editor.html.heex:67
+#, elixir-autogen, elixir-format
+msgid "У клиента может быть одна категория. Её назначают вручную. В сегмент клиент попадает по условиям."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/section_data.ex:270
+#, elixir-autogen, elixir-format
+msgid "У клиента один засчитанный визит."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/section_data.ex:264
+#, elixir-autogen, elixir-format
+msgid "У клиента пока нет засчитанных визитов."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.ex:673
+#, elixir-autogen, elixir-format
+msgid "У клиентов без посещений нет даты последнего визита. Уберите ограничения по дате и дням."
+msgstr ""
+
+#: lib/ritmica_web/live/growth/fields.ex:24
+#, elixir-autogen, elixir-format
+msgid "Условия изменились"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:45
+#, elixir-autogen, elixir-format
+msgid "Уснувший"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:503
+#, elixir-autogen, elixir-format
+msgid "Учитываем новые записи после подтверждённой доставки, если визит завершился в течение 14 суток. Вернувшиеся уже посещали компанию до доставки. Визит относится к последнему доставленному сообщению перед записью. Суммы — оплаты этих визитов за вычетом возвратов. Совпадение по времени не доказывает влияние рассылки."
+msgstr ""
+
+#, elixir-autogen, elixir-format
+msgid "Этап карточки"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:414
+#, elixir-autogen, elixir-format
+msgid "выключен"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:415
+#, elixir-autogen, elixir-format
+msgid "готов"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:54
+#, elixir-autogen, elixir-format
+msgid "есть запись"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:413
+#, elixir-autogen, elixir-format
+msgid "не подключён"
+msgstr ""
+
+#: lib/ritmica_web/components/growth_navigation.ex:54
+#, elixir-autogen, elixir-format
+msgid "нет записи"
 msgstr ""

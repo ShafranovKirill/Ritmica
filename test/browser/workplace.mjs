@@ -159,7 +159,7 @@ try {
     assert.equal(before.textDecorationLine, "none");
     const menu = row.locator(".schedule-person-more");
     await checkMenu(menu, /^participant-actions-/);
-    for (const [label, status] of [["Не пришёл", "absent"], ["Пришёл", "arrived"]]) {
+    for (const [label, status] of [["Отметить неявку", "absent"], ["Отменить неявку", "arrived"]]) {
       await menu.focus();
       await page.keyboard.press("Enter");
       const action = row.getByRole("button", { name: label, exact: true });
@@ -281,7 +281,7 @@ try {
 
   await page.locator("#crm-open-never").click();
   await page.locator("#crm-card [phx-click=enable]").click();
-  const customer = page.locator("#crm-card").getByRole("link", { name: process.env.CUSTOMER });
+  const customer = page.locator("#crm-card").getByRole("link", { name: process.env.CUSTOMER, exact: true });
   await customer.click();
   await page.locator("#customer-card:modal").waitFor();
   assert.equal(await page.locator("#customer-search").count(), 0);
@@ -305,6 +305,20 @@ try {
   await composer.locator("textarea").fill("Synthetic draft");
   await composer.getByRole("button", {name: "Проверить аудиторию"}).press("Enter");
   await composer.locator("#growth-preview").waitFor();
+  await composer.locator("#campaign-audience").getByText("Нет согласия на маркетинг").first().waitFor();
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:800});
+    assert.ok(await composer.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "composer " + width);
+  }
+  await composer.getByRole("button", {name: "Далее",exact:true}).press("Enter");
+  await composer.getByText("11–20 / 31").waitFor();
+  await composer.getByRole("button", {name: "Изменить",exact:true}).press("Enter");
+  const scenario = composer.getByRole("combobox").first();
+  await scenario.press("Enter");
+  await page.getByRole("option", {name: "День рождения", exact:true}).click();
+  await composer.getByText(/В дату рождения из карточки/).waitFor();
+  await composer.getByRole("button", {name: "Проверить аудиторию"}).press("Enter");
+  await composer.getByRole("button", {name:"Сохранить выключенным"}).waitFor();
   assert.equal(await composer.locator("#growth-launch").count(), 0);
   await page.keyboard.press("Escape");
   await composer.locator("#campaign-leave:focus").waitFor();

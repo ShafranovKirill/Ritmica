@@ -19,7 +19,7 @@ defmodule Ritmica.BookingEditorLocaleTest do
       |> recycle()
 
     assert {:ok, view, _} = live(conn, path)
-    assert has_element?(view, "button[phx-value-status=arrived]", "Arrived")
+    refute has_element?(view, "button[phx-value-status=arrived]")
     assert has_element?(view, "[role=option][data-value='70']", "1 h 10 min")
     assert has_element?(view, "button[phx-value-panel=advanced]", "Advanced fields")
     view |> element("button[phx-value-panel=series]") |> render_click()

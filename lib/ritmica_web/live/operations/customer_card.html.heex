@@ -21,6 +21,11 @@
       </.link>
       <p>{branch.name}</p>
       <p :if={@data[:category_name]} id="customer-category-name">{if client.category_id, do: gettext("Категория") <> " · "}{@data.category_name}</p>
+      <div :if={@data[:lifecycle]} id="customer-lifecycle">
+        <strong>{GrowthNavigation.lifecycle_label(@data.lifecycle)}</strong>
+        <p :if={@data.lifecycle.last}>{gettext("Последний визит завершён")} · {RitmicaWeb.Values.local(@data.lifecycle.last,branch.time_zone)}</p>
+        <details><summary>{gettext("Как определяется статус")}</summary><p class="work-hint">{GrowthNavigation.lifecycle_hint()}</p></details>
+      </div>
       <p :if={@feedback} role="status">{@feedback}</p>
       <p :if={contacts?(org) && client.phone}>{RitmicaWeb.Values.phone(client.phone)}</p>
     </:summary>
@@ -61,15 +66,11 @@
   </SaladUI.Card.card>
   <div :if={current == "loyalty" && @data.loyalty} class="admin-stack">
     <SaladUI.Card.card class="work-card admin-card admin-stack">
-      <h3>{if @explain_classification, do: gettext("Категория и этап карточки клиента"), else: gettext("Категория и этап клиента")}</h3>
-      <p :if={@explain_classification} class="work-hint">
-        {gettext("Категорию и этап карточки назначают вручную. Сегменты определяются условиями, а воронка — записями и визитами.")}
-      </p>
+      <h3>{gettext("Категория клиента")}</h3>
+      <p class="work-hint">{gettext("Категорию можно выбрать одну или оставить пустой. В сегменты клиент попадает по условиям и может состоять в нескольких.")}</p>
       <form id="customer-classification" phx-submit="classify-customer" class="finance-filters">
         <.field name="category" label={gettext("Категория")} type="select" value={@draft["category"] || client.category_id}
           options={[{gettext("Без категории"), ""} | AdminFields.options(@data.loyalty.categories)]} />
-        <.field name="stage" label={if @explain_classification, do: gettext("Этап карточки клиента"), else: gettext("Этап")}
-          type="select" value={@draft["stage"] || client.stage} options={GrowthNavigation.stages()} />
         <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Сохранить")}</RitmicaWeb.WorkplaceControls.button>
       </form>
     </SaladUI.Card.card>

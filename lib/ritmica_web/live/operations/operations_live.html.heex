@@ -78,6 +78,7 @@
           name={& &1.name} contacts={contacts?(org)}
           open={fn client -> path(org.id, :clients, branch.id, Map.put(@client_filters, "client", client.id)) end}>
           <:location><RitmicaWeb.TableLinks.entity kind={:branch} org={org} branch={branch.id} label={branch.name} /></:location>
+          <:stage :if={@data[:statuses] && map_size(@data.statuses) > 0} :let={client}>{RitmicaWeb.GrowthNavigation.lifecycle_label(@data.statuses[client.id])}</:stage>
           <:performer :let={client}>
             <RitmicaWeb.TableLinks.entity kind={:staff} org={org} branch={branch.id} id={client.performer_id} label={person_name(@data.people, client.performer_id)} />
           </:performer>

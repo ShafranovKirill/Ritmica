@@ -1,7 +1,7 @@
 defmodule Ritmica.CRM.Funnel do
-  @moduledoc "Cumulative milestones for customers of one branch. Never changes manual CRM stages."
+  @moduledoc "Cumulative milestones for customers of one branch. Independent of current status."
   import Ecto.Query
-  alias Ritmica.{Access, CRM, Repo, VisitFacts}
+  alias Ritmica.{Access, CRM, Repo}
 
   @size 30
 
@@ -56,7 +56,7 @@ defmodule Ritmica.CRM.Funnel do
            totals: totals,
            total: total,
            stage: stage,
-           rows: rows,
+           rows: CRM.Lifecycle.decorate(member, rows),
            pages: pages,
            page: page,
            active_passes: active_passes(member, customers, rows)
@@ -76,27 +76,12 @@ defmodule Ritmica.CRM.Funnel do
   defp milestones(customers, member, branch) do
     now = DateTime.utc_now()
 
-    bookings =
-      from(b in VisitFacts.counted(VisitFacts.scoped_bookings(member)),
-        where: b.branch_id == ^branch and b.status != :cancelled,
-        group_by: b.customer_id,
-        select: %{
-          customer_id: b.customer_id,
-          bookings: count(b.id),
-          upcoming:
-            filter(
-              min(b.starts_at),
-              b.starts_at > ^now and b.status == :confirmed and b.attendance != :arrived
-            ),
-          visits:
-            filter(count(b.id), b.attendance == :arrived and b.status in [:confirmed, :completed])
-        }
-      )
+    bookings = CRM.Lifecycle.facts(member, now, branch)
 
     rows =
       from(c in exclude(customers, :order_by),
         left_join: b in subquery(bookings),
-        on: b.customer_id == c.id,
+        on: b.person == c.person_id,
         select: %{
           id: c.id,
           branch_id: c.branch_id,
