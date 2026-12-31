@@ -1,0 +1,54 @@
+name: Relations baseline
+on:
+  push:
+    branches: [codex/relix-adoption]
+    paths:
+      - '.github/workflows/relations.yml'
+      - 'development/reports/relations/profile.exs'
+permissions:
+  contents: read
+env:
+  VIX_COMPILATION_MODE: PRECOMPILED_NIF_AND_LIBVIPS
+jobs:
+  baseline:
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+      POSTGRES_PASSWORD: postgres
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - uses: ./.github/actions/test-deps
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
+      - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Capture independent series and query plans
+        run: |
+          mkdir stage-01-old
+          git rev-parse HEAD > stage-01-old/sha
+          dir=development/reports/relations
+          for i in 1 2 3; do
+            mix run "$dir/profile.exs" "stage-01-old/run-$i.json"
+          done
+          RELATIONS_SMOKE=1 RELATIONS_PLANS=stage-01-old mix run "$dir/profile.exs"
+          python3 -B "$dir/compare.py" stage-01-old/run
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: stage-01-old
+          path: stage-01-old/

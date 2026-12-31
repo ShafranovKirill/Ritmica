@@ -30,8 +30,16 @@ defmodule RelationsProfile do
           rows =
             for i <- 1..runs, {key, fun, check} <- rotate(cases, i) do
               Process.put(:metrics, {0, 0, 0, 0, 0})
+              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 W3 W5) do
+                Process.put(:statements, [])
+              end
+
               {us, {:ok, value}} = :timer.tc(fun)
               {queries, count, db, wait, decode} = Process.delete(:metrics)
+              if statements = Process.delete(:statements) do
+                save_plans(key, n, Enum.reverse(statements))
+              end
+
               unless check.(value), do: raise("Unexpected result for #{key} at N=#{n}")
               {key, [us, queries, count, db, wait, decode]}
             end
@@ -72,6 +80,10 @@ defmodule RelationsProfile do
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
+      if statements = Process.get(:statements) do
+        Process.put(:statements, [{meta.query, meta.params} | statements])
+      end
+
       {sql, rows, db, wait, decode} = metrics
 
       count =
@@ -90,6 +102,18 @@ defmodule RelationsProfile do
 
   def observe(_, _, _, _), do: :ok
   defp us(times, key), do: System.convert_time_unit(Map.get(times, key, 0), :native, :microsecond)
+
+  defp save_plans(key, n, statements) do
+    plans =
+      for {sql, params} <- statements, String.starts_with?(sql, "SELECT") do
+        result = Repo.query!("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " <> sql, params)
+        %{query: sql, plan: result.rows}
+      end
+
+    true = plans != []
+    path = Path.join(System.fetch_env!("RELATIONS_PLANS"), "#{key}-#{n}.json")
+    File.write!(path, Jason.encode!(%{calls: length(statements), plans: plans}))
+  end
 
   defp rotate(cases, i) do
     {left, right} = Enum.split(cases, rem(i, length(cases)))
