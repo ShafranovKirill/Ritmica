@@ -113,48 +113,7 @@ defmodule RelationsProfile do
           if System.get_env("RELATIONS_MATRIX") == "1", do: compare!(cases)
           runs = if smoke, do: 1, else: @warm + @reps
 
-          rows =
-            for i <- 1..runs, {key, fun, check} <- rotate(cases, i) do
-              Process.put(:metrics, {0, 0, 0, 0, 0})
-
-              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4) do
-                Process.put(:statements, [])
-              end
-
-              Process.delete(:operations)
-              {us, {:ok, value}} = :timer.tc(fun)
-              observed = Process.delete(:operations) || []
-              active = Enum.filter([:services | @groups], &Ritmica.RelationRead.enabled?/1)
-              assert_route!(key, active, observed)
-
-              if i > @warm do
-                for event <- observed do
-                  {owner, name} = event.key
-                  label = Enum.join([owner, name, event.version, event.action, event.result], ".")
-
-                  Process.put(
-                    :durations,
-                    Map.update(
-                      Process.get(:durations, %{}),
-                      label,
-                      [event.duration_us],
-                      &[event.duration_us | &1]
-                    )
-                  )
-                end
-              end
-
-              {queries, count, db, wait, decode} = Process.delete(:metrics)
-
-              if statements = Process.delete(:statements) do
-                bytes = :erlang.external_size(value)
-                save_plans(key, n, Enum.reverse(statements), bytes)
-                IO.puts("#{key} N=#{n} SQL=#{queries} rows=#{count} bytes=#{bytes}")
-              end
-
-              unless check.(value), do: raise("Unexpected result for #{key} at N=#{n}")
-              {key, [us, queries, count, db, wait, decode]}
-            end
+          rows = for i <- 1..runs, entry <- rotate(cases, i), do: measure(entry, n, i)
 
           values =
             rows
@@ -172,31 +131,137 @@ defmodule RelationsProfile do
       else
         [path] = System.argv()
 
-        timings =
-          for {label, times} <- Process.get(:durations, %{}), into: %{} do
-            {label, %{calls: length(times), total_us: Enum.sum(times), max_us: Enum.max(times)}}
-          end
-
-        File.write!(path <> ".operations", Jason.encode!(timings), [:exclusive])
-
-        payload = %{
-          postgres: pg,
-          elixir: System.version(),
-          otp: System.otp_release(),
-          schedulers: System.schedulers_online(),
-          warmup: @warm,
-          repeats: @reps,
-          columns: ~w(wall_us sql rows db_us queue_us decode_us),
-          samples: samples
-        }
-
-        File.write!(path, [Jason.encode_to_iodata!(payload), "\n"], [:exclusive])
+        write(path, pg, samples)
       end
     after
       :telemetry.detach(__MODULE__)
       Sandbox.checkin(Repo)
     end
   end
+
+  defp measure({key, fun, check}, n, i) do
+    Process.put(:metrics, {0, 0, 0, 0, 0})
+
+    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4) do
+      Process.put(:statements, [])
+    end
+
+    Process.delete(:operations)
+    {us, {:ok, value}} = :timer.tc(fun)
+    observed = Process.delete(:operations) || []
+    active = Enum.filter([:services | @groups], &Ritmica.RelationRead.enabled?/1)
+    assert_route!(key, active, observed)
+
+    if i > @warm do
+      for event <- observed do
+        {owner, name} = event.key
+        label = Enum.join([owner, name, event.version, event.action, event.result], ".")
+
+        Process.put(
+          :durations,
+          Map.update(
+            Process.get(:durations, %{}),
+            label,
+            [event.duration_us],
+            &[event.duration_us | &1]
+          )
+        )
+      end
+    end
+
+    {queries, count, db, wait, decode} = Process.delete(:metrics)
+
+    if statements = Process.delete(:statements) do
+      bytes = :erlang.external_size(value)
+      save_plans(key, n, Enum.reverse(statements), bytes)
+      IO.puts("#{key} N=#{n} SQL=#{queries} rows=#{count} bytes=#{bytes}")
+    end
+
+    unless check.(value), do: raise("Unexpected result for #{key} at N=#{n}")
+    {key, [us, queries, count, db, wait, decode]}
+  end
+
+  defp write(path, pg, samples) do
+    timings =
+      for {label, times} <- Process.get(:durations, %{}), into: %{} do
+        {label, %{calls: length(times), total_us: Enum.sum(times), max_us: Enum.max(times)}}
+      end
+
+    File.write!(path <> ".operations", Jason.encode!(timings), [:exclusive])
+
+    payload = %{
+      postgres: pg,
+      elixir: System.version(),
+      otp: System.otp_release(),
+      schedulers: System.schedulers_online(),
+      warmup: @warm,
+      repeats: @reps,
+      columns: ~w(wall_us sql rows db_us queue_us decode_us),
+      samples: samples
+    }
+
+    File.write!(path, [Jason.encode_to_iodata!(payload), "\n"], [:exclusive])
+  end
+
+  # Each worker owns a fixed variant. Serialize complete rotations on one
+  # connection so both sides see identical IDs, query plans and pool load.
+  def pair(order, target, prefix, index) do
+    true = Repo.config()[:pool] == Sandbox
+    Sandbox.mode(Repo, :manual)
+    :ok = Sandbox.checkout(Repo, ownership_timeout: 600_000)
+
+    [["ritmica_test", pg]] =
+      Repo.query!("SELECT current_database(), current_setting('server_version')").rows
+
+    workers =
+      for variant <- order do
+        groups = groups(variant, target)
+        {:ok, pid} = Agent.start_link(fn -> %{} end)
+        :ok = Sandbox.allow(Repo, self(), pid)
+        :ok = :telemetry.attach(pid, @event, &__MODULE__.observe/4, pid)
+        {pid, groups, "#{prefix}/#{variant}-#{index}.json"}
+      end
+
+    try do
+      for n <- [1, 10, 100] do
+        cases = scenarios(n)
+
+        for i <- 1..(@warm + @reps), {pid, groups, _} <- workers do
+          Agent.update(pid, fn samples ->
+            Ritmica.RelationRead.during(groups, &__MODULE__.observe_relation/1, fn ->
+              Enum.reduce(rotate(cases, i), samples, fn entry, acc ->
+                {key, row} = measure(entry, n, i)
+
+                if i > @warm do
+                  Map.update(acc, n, %{key => [row]}, fn values ->
+                    Map.update(values, key, [row], &(&1 ++ [row]))
+                  end)
+                else
+                  acc
+                end
+              end)
+            end)
+          end, :infinity)
+        end
+      end
+
+      for {pid, _, path} <- workers do
+        Agent.get(pid, &write(path, pg, &1))
+      end
+    after
+      for {pid, _, _} <- workers do
+        :telemetry.detach(pid)
+        Agent.stop(pid)
+      end
+
+      Sandbox.checkin(Repo)
+    end
+  end
+
+  def groups("old", nil), do: []
+  def groups("old", target) when target in ["crm", "combined"], do: [:a, :s, :p]
+  def groups("new", "crm"), do: [:c]
+  def groups("new", target) when target in [nil, "combined"], do: @groups
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
@@ -353,20 +418,13 @@ defmodule RelationsProfile do
   end
 end
 
-groups =
-  case System.get_env("RELATIONS_VARIANT", "old") do
-    "new" ->
-      case System.get_env("RELATIONS_TARGET") do
-        "crm" -> [:c]
-        "combined" -> [:a, :s, :p, :c]
-        nil -> [:a, :s, :p, :c]
-      end
+target = System.get_env("RELATIONS_TARGET")
 
-    "old" ->
-      case System.get_env("RELATIONS_TARGET") do
-        target when target in ["crm", "combined"] -> [:a, :s, :p]
-        nil -> []
-      end
-  end
+case System.argv() do
+  ["pair", prefix, index, first, second] ->
+    RelationsProfile.pair([first, second], target, prefix, index)
 
-Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)
+  _ ->
+    groups = RelationsProfile.groups(System.get_env("RELATIONS_VARIANT", "old"), target)
+    Ritmica.RelationRead.during(groups, &RelationsProfile.observe_relation/1, &RelationsProfile.run/0)
+end
