@@ -239,6 +239,7 @@ jobs:
       BOUNDARIES: ${{ needs.boundaries.result }}
       QUALITY: ${{ needs.quality.result }}
       TESTS: ${{ needs.test.result }}
+      RELIX: ${{ needs.relix.result }}
       IMAGE_BUILD: ${{ needs.image.result }}
     steps:
       - name: Require all checks
@@ -247,6 +248,7 @@ jobs:
           test "$PLAN" = success
           test "$BOUNDARIES" = success
           test "$QUALITY" = success
+          test "$RELIX" = success
           test "$IMAGE_BUILD" = success
           test "$TESTS" = success
 

@@ -140,20 +140,44 @@ defmodule Ritmica.RelixTest do
     catalog = People.definitions()
     [first] = catalog.questions
 
-    compile = fn questions ->
-      Registry.compile!([{:sample, People, %{catalog | questions: questions}}], RelationCursor)
-    end
-
     added = %{first | key: :other}
-    assert length(compile.([first, added]).questions) == 2
+    extended = compile_fixture(Extended, %{catalog | questions: [first, added]})
+    assert {:ok, %{value: 2}} = extended.count(@ctx, %{@query | key: {:sample, :other}}, @team)
+    assert {:error, :invalid_relation} = Relations.lookup(Directory, {:sample, :other})
 
     assert_raise ArgumentError, ~r/incompatible inverse/, fn ->
-      compile.([Map.put(first, :inverse, :other), Map.put(added, :inverse, :members)])
+      pair = [Map.put(first, :inverse, :other), Map.put(added, :inverse, :members)]
+      compile_fixture(BadPair, %{catalog | questions: pair})
     end
 
     assert_raise ArgumentError, ~r/unknown operation/, fn ->
-      compile.([%{first | operations: %{unknown: first.operations.page}}])
+      unknown = %{first | operations: %{unknown: first.operations.page}}
+      compile_fixture(BadAction, %{catalog | questions: [unknown]})
     end
+  end
+
+  # Compile each edited declaration through the same public macro and provider list.
+  defp compile_fixture(variant, catalog) do
+    provider = Module.concat([__MODULE__, variant, People])
+    registry = Module.concat([__MODULE__, variant, Directory])
+
+    Code.compile_quoted(
+      quote do
+        defmodule unquote(provider) do
+          @behaviour Relix.Relations.Provider
+          def definitions, do: unquote(Macro.escape(catalog))
+          defdelegate read(ctx, req), to: Ritmica.RelixFixture.People
+        end
+
+        defmodule unquote(registry) do
+          use Relix.Relations.Registry,
+            providers: [sample: unquote(provider)],
+            cursor: Ritmica.RelationCursor
+        end
+      end
+    )
+
+    registry
   end
 
   @tag :tmp_dir
@@ -169,8 +193,11 @@ defmodule Ritmica.RelixTest do
     path = ["questions", "sample.members"]
     changed = put_in(data, path ++ ["policy"], "other")
     assert %{errors: [_]} = Manifest.compare(base, JSON.encode!(changed))
-    {_, removed} = pop_in(data, path)
-    assert %{errors: [_]} = Manifest.compare(base, JSON.encode!(removed))
+    previous = put_in(data, ["questions", "sample.previous"], get_in(data, path))
+
+    assert %{errors: [_], changes: [%{kind: :removed}]} =
+             Manifest.compare(JSON.encode!(previous), base)
+
     assert_raise ArgumentError, fn -> Generator.list(Index, "missing") end
   end
 end
