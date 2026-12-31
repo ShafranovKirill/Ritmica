@@ -304,4 +304,40 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert Enum.map(first.items ++ last.items, & &1.target) ==
              Enum.map(legacy, &{:service, &1.id})
   end
+
+  test "an obsolete explicit row cannot leak a second reason in all-services mode", %{
+    a: a,
+    o: o,
+    b: b,
+    id: id,
+    ctx: ctx
+  } do
+    {:ok, [room]} = Spaces.list_spaces(a, o, b)
+    # Model a stale link left by an older writer. This space is currently in all mode.
+    Repo.query!(
+      "INSERT INTO org_#{o}.branch_space_services(organization_id,branch_id,space_id,service_id) VALUES ($1,$2,$3,$4)",
+      [o, b, room.id, id]
+    )
+
+    source = {:service, id}
+    assert {:ok, groups} = Rooms.batch(ctx, rooms(:compatible_spaces), [source, source])
+
+    assert %{origin: %{kind: :mixed}, items: [%{origin: %{kind: :rule}, target: target}]} =
+             groups[source]
+
+    assert target == {:space, room.id}
+    assert {:ok, %{items: []}} = Rooms.page(ctx, rooms(:explicit_services), target)
+
+    assert {:error, :not_found} =
+             Rooms.batch(ctx, rooms(:compatible_spaces), [
+               source,
+               {:service, 9_223_372_036_854_775_807}
+             ])
+
+    assert [[1]] ==
+             Repo.query!(
+               "SELECT count(*) FROM org_#{o}.branch_space_services WHERE space_id=$1 AND service_id=$2",
+               [room.id, id]
+             ).rows
+  end
 end
