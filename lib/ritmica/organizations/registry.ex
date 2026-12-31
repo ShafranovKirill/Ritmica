@@ -17,7 +17,8 @@ defmodule Ritmica.Organizations.Registry do
           select: map(o, [:id, :name, :slug, :mode, :enabled_blocks, :catalog_public])
         )
 
-      {:ok, Repo.all(query)}
+      rows = Repo.all(query)
+      with :ok <- verify_companies(actor, rows), do: {:ok, rows}
     end)
   end
 
@@ -29,6 +30,16 @@ defmodule Ritmica.Organizations.Registry do
         do: registry(actor, nil, {String.trim(term || ""), page}),
         else: {:error, :invalid_filters}
       )
+
+  defp verify_companies(actor, rows) do
+    Ritmica.RelationRead.references(
+      Ritmica.Organizations.RelationDirectory,
+      {:organizations, :operator_companies},
+      {:account, actor},
+      :company,
+      rows
+    )
+  end
 
   defp registry(_, id, _) when not is_nil(id) and id not in 1..9_223_372_036_854_775_807,
     do: {:error, :invalid_filters}
@@ -75,12 +86,15 @@ defmodule Ritmica.Organizations.Registry do
 
       case criteria do
         nil ->
-          {:ok, Enum.map(Repo.all(query), &registry_row/1)}
+          rows = Repo.all(query)
+          with :ok <- verify_companies(actor, rows), do: {:ok, Enum.map(rows, &registry_row/1)}
 
         {term, page} ->
           query = where(query, [o], Ritmica.Search.contains_ci(o.name, ^term))
           result = Ritmica.ListPage.read(query, page)
-          {:ok, %{result | rows: Enum.map(result.rows, &registry_row/1)}}
+
+          with :ok <- verify_companies(actor, result.rows),
+               do: {:ok, %{result | rows: Enum.map(result.rows, &registry_row/1)}}
       end
     end)
   end

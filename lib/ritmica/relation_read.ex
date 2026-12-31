@@ -8,7 +8,13 @@ defmodule Ritmica.RelationRead do
   @accepted_groups [:a, :s, :p, :c]
 
   if Mix.env() == :test do
-    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, @accepted_groups)
+    def enabled?(group) do
+      groups =
+        Process.get({__MODULE__, :groups}) ||
+          Application.get_env(:ritmica, :test_relation_groups, @accepted_groups)
+
+      group in groups
+    end
 
     def during(groups, handler, fun) do
       old = Process.put({__MODULE__, :groups}, groups)
@@ -17,7 +23,7 @@ defmodule Ritmica.RelationRead do
       try do
         fun.()
       after
-        Process.put({__MODULE__, :groups}, old || @accepted_groups)
+        Process.put({__MODULE__, :groups}, old)
         Process.put({__MODULE__, :observer}, observer)
       end
     end
@@ -111,22 +117,42 @@ defmodule Ritmica.RelationRead do
       chunks = if length(refs) <= 2000, do: [refs], else: Stream.chunk_every(refs, 2000)
 
       Enum.reduce_while(chunks, :ok, fn part, _ ->
-        groups = %{source => part}
-
-        result =
-          dispatch(
-            dir,
-            key,
-            {:grouped, [source]},
-            groups,
-            &Sets.load(dir, &1, key, :grouped, [source])
-          )
-
-        verify(result, groups)
+        verify_groups(dir, key, %{source => part})
       end)
     else
       {:error, :invalid_reply}
     end
+  end
+
+  # Keep empty sources. Only an exceptionally large grant list needs to
+  # split a single source across several calls.
+  def groups(dir, key, groups) do
+    groups
+    |> Stream.chunk_every(100)
+    |> Enum.reduce_while(:ok, fn chunk, _ ->
+      if Enum.sum(for {_, refs} <- chunk, do: length(refs)) <= 2000 do
+        verify_groups(dir, key, Map.new(chunk))
+      else
+        case Enum.reduce_while(chunk, :ok, fn {source, refs}, _ ->
+               case grouped(dir, key, source, refs) do
+                 :ok -> {:cont, :ok}
+                 error -> {:halt, error}
+               end
+             end) do
+          :ok -> {:cont, :ok}
+          error -> {:halt, error}
+        end
+      end
+    end)
+  end
+
+  defp verify_groups(dir, key, groups) do
+    sources = Map.keys(groups)
+
+    result =
+      dispatch(dir, key, {:grouped, sources}, groups, &Sets.load(dir, &1, key, :grouped, sources))
+
+    verify(result, groups)
   end
 
   defp verify({:ok, same}, same), do: {:cont, :ok}

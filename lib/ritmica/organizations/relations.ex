@@ -24,6 +24,7 @@ defmodule Ritmica.Organizations.Relations do
         }
       },
       questions: [
+        question(:operator_companies, :account, :company, :page),
         question(:operator_company, :account, :company, :exists),
         question(:operator_locations, :company, :location, :page)
       ]

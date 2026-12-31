@@ -325,6 +325,10 @@ defmodule Ritmica.Customers do
     )
   end
 
+  def verify_members(category, rows) do
+    refs(:category_customers, {:category, category}, :customer, rows)
+  end
+
   def verify_category(customer) do
     rows = if customer.category_id, do: [%{id: customer.category_id}], else: []
     refs(:customer_category, {:customer, customer.id}, :category, rows)

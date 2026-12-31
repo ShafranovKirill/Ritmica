@@ -22,7 +22,7 @@ defmodule Ritmica.Identity.Relations do
         owner: %{
           page_default: 30,
           page_max: 100,
-          sources_max: 1,
+          sources_max: 100,
           group_default: 20,
           group_max: 20,
           items_max: 2000,

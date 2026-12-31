@@ -126,7 +126,16 @@ defmodule Ritmica.CRM do
           }
         )
 
-      {:ok, Ritmica.ListPage.read(rows, page) |> Lifecycle.page(member)}
+      result = Ritmica.ListPage.read(rows, page)
+
+      case filters do
+        %{"category_id" => id} ->
+          with :ok <- Customers.verify_members(id, result.rows),
+               do: {:ok, Lifecycle.page(result, member)}
+
+        _ ->
+          {:ok, Lifecycle.page(result, member)}
+      end
     end
   end
 

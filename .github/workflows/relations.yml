@@ -58,6 +58,11 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
+      - name: Check people with the candidate enabled
+        env:
+          RELATIONS_PEOPLE: "1"
+        run: |
+          mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
       - name: Alternate six independent pairs
         if: ${{ !contains(github.event.head_commit.message, '[directories]') }}
         run: |

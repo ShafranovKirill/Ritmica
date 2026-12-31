@@ -36,6 +36,7 @@ defmodule Ritmica.Customers.Relations do
         question(:customer_consents, :customer, :consent, :page),
         question(:person_match, :customer, :customer, :exists),
         question(:local_card, :location, :customer, :page),
+        question(:category_customers, :category, :customer, :page),
         question(:customer_category, :customer, :category, :page)
       ]
     }

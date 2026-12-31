@@ -92,21 +92,13 @@ defmodule Ritmica.Identity.Team do
   end
 
   defp check_grants(key, type, rows, grants) do
-    sources = Map.keys(grants) ++ Enum.map(rows, & &1.id)
-
-    Enum.reduce_while(Enum.uniq(sources), :ok, fn id, _ ->
-      refs = for location <- Map.get(grants, id, []), do: {:location, location}
-
-      case Ritmica.RelationRead.grouped(
-             Ritmica.Identity.RelationDirectory,
-             {:identity, key},
-             {type, id},
-             refs
-           ) do
-        :ok -> {:cont, :ok}
-        error -> {:halt, error}
+    groups =
+      for id <- Enum.uniq(Map.keys(grants) ++ Enum.map(rows, & &1.id)), into: %{} do
+        refs = for location <- Map.get(grants, id, []), do: {:location, location}
+        {{type, id}, refs}
       end
-    end)
+
+    Ritmica.RelationRead.groups(Ritmica.Identity.RelationDirectory, {:identity, key}, groups)
   end
 
   defp invitations(org) do
