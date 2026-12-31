@@ -61,7 +61,7 @@ jobs:
       - name: Alternate six independent pairs
         if: ${{ !contains(github.event.head_commit.message, '[directories]') }}
         run: |
-          for target in spaces combined; do
+          for target in placements combined; do
             export RELATIONS_TARGET="$target"
             mkdir -p pairs/{first,reverse,old,new}
             git rev-parse HEAD > pairs/sha
@@ -81,6 +81,7 @@ jobs:
               python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
             done
             python3 -B "$dir/pairs.py" pairs > pairs/README.md
+            cat pairs/README.md
             tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
             mv pairs "$target"
           done
@@ -89,6 +90,6 @@ jobs:
         with:
           name: pairs
           path: |
-            spaces/
+            placements/
             combined/
             pairs/

@@ -1394,7 +1394,7 @@ defmodule Ritmica.Catalog do
             else: %{key: {:catalog, :local_placements}, scope: :location}
 
         items =
-          for {id, place} <- places,
+          for {id, place} <- Enum.sort_by(places, &elem(&1, 0)),
               do: %{target: {:location, id}, fields: Map.drop(place, [:people])}
 
         with :ok <- RelationRead.pages(RelationDirectory, q, source, items),
@@ -1411,16 +1411,16 @@ defmodule Ritmica.Catalog do
       Enum.any?(places, fn {_, p} -> not p.staff_readable and p.people != [] end) ->
         {:error, :forbidden}
 
-      scope == :network and Enum.any?(places, fn {_, p} -> p.staff_readable end) ->
-        people = places |> Enum.flat_map(fn {_, p} -> p.people end) |> Enum.uniq_by(& &1.id)
+      Enum.any?(places, fn {_, p} -> p.staff_readable end) ->
+        people = Ritmica.Catalog.Relations.placement_people(places)
         items = for p <- people, do: %{target: {:performer, p.id}, fields: %{name: p.name}}
 
-        RelationRead.pages(
-          RelationDirectory,
-          %{key: {:catalog, :service_performers}, scope: :network},
-          source,
-          items
-        )
+        query =
+          if scope == :network,
+            do: %{key: {:catalog, :service_performers}, scope: :network},
+            else: %{key: {:catalog, :local_service_performers}, scope: :location}
+
+        RelationRead.pages(RelationDirectory, query, source, items)
 
       true ->
         :ok

@@ -114,6 +114,9 @@ defmodule Ritmica.Catalog.RelationsTest do
     assert {:ok, %{items: [%{target: {:performer, ^p}}]}} =
              CatalogRead.page(ctx, q(:service_performers, :network), {:service, id})
 
+    assert {:ok, %{items: [%{target: {:performer, ^p}}]}} =
+             CatalogRead.page(ctx, q(:local_service_performers), {:service, id})
+
     for {key, scope, place} <- [
           {:service_placements, :network, :network},
           {:local_placements, :location, b}
@@ -220,6 +223,27 @@ defmodule Ritmica.Catalog.RelationsTest do
              })
   end
 
+  test "hidden placements and empty locations", %{s: s, a: a, o: o, b: b, id: id} do
+    other = add_branch(s, "Empty")
+    {:ok, _} = Catalog.replace_assignments(a, o, :service, id, [b, other.id], :any, nil)
+    {:ok, _} = Organizations.update_branch(a, o, other.id, %{booking_visible: false})
+    {:ok, _} = Catalog.set_branch_visibility(a, o, b, :service, id, false)
+    {:ok, _} = Catalog.set_branch_visibility(a, o, b, :category, s.service.category_id, false)
+
+    for mode <- [[:a, :s], [:p], [:a, :s, :p], [:a, :p], [:s, :p], [:a, :s]] do
+      Ritmica.RelationRead.during(mode, nil, fn ->
+        assert {:ok, places} = Catalog.service_placements(a, o, id, :network)
+        assert %{service_visible: false, category_visible: false, people: [_]} = places[b]
+        assert %{location_visible: false, people: [], staff_readable: true} = places[other.id]
+
+        for location <- [b, other.id] do
+          assert {:ok, local} = Catalog.service_placements(a, o, id, location)
+          assert local == Map.take(places, [location])
+        end
+      end)
+    end
+  end
+
   test "network access cannot reveal staff or grant the reverse operation", %{
     s: s,
     o: o,
@@ -233,9 +257,19 @@ defmodule Ritmica.Catalog.RelationsTest do
     {:ok, :admin} = Ritmica.Identity.update_role(s.operator.id, o, :admin, flags, :any)
     ctx = put_in(ctx.cursor_scope.actor, editor.id)
 
-    for mode <- [[], [:services], [:a], []] do
+    for mode <- [[], [:services], [:a], [:p], [:a, :s, :p], [:a, :s], []] do
       Ritmica.RelationRead.during(mode, nil, fn ->
         assert {:ok, %{^id => _}} = Catalog.assignments(editor.id, o, :service)
+        assert {:ok, places} = Catalog.service_placements(editor.id, o, id, :network)
+
+        for {_, place} <- places do
+          refute place.staff_readable
+          assert place.people == []
+          refute Map.has_key?(place, :count)
+        end
+
+        assert {:error, _} = Catalog.service_placements(editor.id, o, id, b)
+        assert {:error, _} = Catalog.list_offerings(editor.id, o, b)
         assert {:error, _} = Catalog.performer_assignments(editor.id, o)
         assert {:error, _} = Catalog.branch_service_definitions(editor.id, o, b)
         assert {:error, _} = Catalog.branch_performers(editor.id, o, b)
@@ -254,6 +288,9 @@ defmodule Ritmica.Catalog.RelationsTest do
 
     assert {:error, :not_found} =
              CatalogRead.page(ctx, q(:service_performers, :network), {:service, id})
+
+    assert {:error, :forbidden} =
+             CatalogRead.page(ctx, q(:local_service_performers), {:service, id})
 
     assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_performers), {:location, b})
     assert {:error, :forbidden} = CatalogRead.page(ctx, q(:location_offerings), {:location, b})

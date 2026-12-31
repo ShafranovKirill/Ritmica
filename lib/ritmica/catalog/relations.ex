@@ -100,6 +100,14 @@ defmodule Ritmica.Catalog.Relations do
           :network_catalog,
           :performer
         ),
+        question(
+          :local_service_performers,
+          :service,
+          :performer,
+          :location,
+          :catalog,
+          :performer
+        ),
         question(:location_offerings, :location, :offering, :location, :catalog, :offering)
       ]
     }
@@ -224,17 +232,23 @@ defmodule Ritmica.Catalog.Relations do
   end
 
   defp rows(key, a, o, {:service, id}, _, scope)
-       when key in [:service_placements, :local_placements, :service_performers] do
-    location = if key == :local_placements, do: Map.get(scope, :location), else: :network
+       when key in [
+              :service_placements,
+              :local_placements,
+              :service_performers,
+              :local_service_performers
+            ] do
+    local = key in [:local_placements, :local_service_performers]
+    location = if local, do: Map.get(scope, :location), else: :network
 
-    with true <- (location == :network and key != :local_placements) or is_integer(location),
+    with true <- not local or is_integer(location),
          {:ok, places} <- ServiceRead.placements(a, o, id, location) do
       cond do
         map_size(places) == 0 ->
           {:error, :not_found}
 
-        key == :service_performers ->
-          people = places |> Enum.flat_map(fn {_, v} -> v.people end) |> Enum.uniq_by(& &1.id)
+        key in [:service_performers, :local_service_performers] ->
+          people = placement_people(places)
 
           if Enum.any?(places, fn {_, v} -> v.staff_readable end),
             do: {:ok, Enum.map(people, &item(:performer, &1, [:name]))},
@@ -260,6 +274,13 @@ defmodule Ritmica.Catalog.Relations do
   end
 
   defp rows(_, _, _, _, _, _), do: {:error, :forbidden}
+
+  def placement_people(places) do
+    places
+    |> Enum.flat_map(fn {_, place} -> if place.staff_readable, do: place.people, else: [] end)
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.sort_by(&{&1.name, &1.id})
+  end
 
   defp item(type, row, keys) do
     values = if :name in keys, do: [row.name, row.id], else: [row.id]

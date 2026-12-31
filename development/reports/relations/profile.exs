@@ -24,7 +24,7 @@ defmodule RelationsProfile do
     "S2" => [:location_spaces, :explicit_services],
     "S3" => [:location_spaces, :explicit_services],
     "P1" => [:service_placements, :service_performers],
-    "P2" => [:local_placements],
+    "P2" => [:local_placements, :local_service_performers],
     "P3" => [:location_offerings],
     "C1" => [:company_segments],
     "C2" => [:segment_customers],
@@ -79,10 +79,12 @@ defmodule RelationsProfile do
         for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
       end
 
+    rollback = [[:a, :s, :p], [:a, :s], [:s, :p], [:a, :p], []]
+
     for {key, fun, _} <- cases do
       original = Ritmica.RelationRead.during([], nil, fun)
 
-      for groups <- [[:services]] ++ variants ++ [[:a, :s], [:a], []] do
+      for groups <- [[:services]] ++ variants ++ rollback do
         Process.delete(:operations)
         result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
         unless result === original, do: raise("different #{key} for #{inspect(groups)}")
@@ -115,7 +117,7 @@ defmodule RelationsProfile do
             for i <- 1..runs, {key, fun, check} <- rotate(cases, i) do
               Process.put(:metrics, {0, 0, 0, 0, 0})
 
-              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 W3 W5) do
+              if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5) do
                 Process.put(:statements, [])
               end
 
@@ -146,6 +148,8 @@ defmodule RelationsProfile do
 
               if statements = Process.delete(:statements) do
                 save_plans(key, n, Enum.reverse(statements))
+                bytes = :erlang.external_size(value)
+                IO.puts("#{key} N=#{n} SQL=#{queries} rows=#{count} bytes=#{bytes}")
               end
 
               unless check.(value), do: raise("Unexpected result for #{key} at N=#{n}")
@@ -351,14 +355,14 @@ groups =
   case System.get_env("RELATIONS_VARIANT", "old") do
     "new" ->
       case System.get_env("RELATIONS_TARGET") do
-        "spaces" -> [:s]
-        "combined" -> [:a, :s]
+        "placements" -> [:p]
+        "combined" -> [:a, :s, :p]
         nil -> [:a, :s, :p, :c]
       end
 
     "old" ->
       case System.get_env("RELATIONS_TARGET") do
-        target when target in ["spaces", "combined"] -> [:a]
+        target when target in ["placements", "combined"] -> [:a, :s]
         nil -> []
       end
   end
