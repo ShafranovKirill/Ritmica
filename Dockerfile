@@ -4,7 +4,7 @@ WORKDIR /app
 ENV MIX_ENV=dev LANG=C.UTF-8 RITMICA_DEMO_CONTAINER=1
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Retries=3 update \
-    && apt-get -o Acquire::Retries=3 install --no-install-recommends -y ca-certificates curl imagemagick \
+    && apt-get -o Acquire::Retries=3 install --no-install-recommends -y ca-certificates git curl imagemagick \
     && rm -rf /var/lib/apt/lists/*
 ENV VIX_COMPILATION_MODE=PRECOMPILED_NIF_AND_LIBVIPS VIPS_BLOCK_UNTRUSTED=TRUE VIPS_CONCURRENCY=1
 RUN mix local.hex --force && mix local.rebar --force
@@ -24,6 +24,9 @@ FROM hexpm/elixir:1.19.5-erlang-28.4.2-debian-bookworm-20260610-slim AS build
 
 WORKDIR /app
 ENV MIX_ENV=prod LANG=C.UTF-8 VIX_COMPILATION_MODE=PRECOMPILED_NIF_AND_LIBVIPS
+RUN apt-get -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::Retries=3 install --no-install-recommends -y ca-certificates git \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN mix local.hex --force && mix local.rebar --force
 COPY mix.exs mix.lock ./

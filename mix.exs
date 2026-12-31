@@ -5,11 +5,12 @@ defmodule Ritmica.MixProject do
     [
       app: :ritmica,
       version: "0.1.0",
-      elixir: "~> 1.19.0",
+      elixir: "~> 1.19.5",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       test_paths: ["test"],
       test_pattern: "*_test.exs",
+      relations: relations(Mix.env()),
       deps: deps()
     ]
   end
@@ -24,8 +25,29 @@ defmodule Ritmica.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
+  defp relations(:test) do
+    for {name, registry, provider} <- [
+          {:sample, Ritmica.RelixFixture.Directory, Ritmica.RelixFixture.People},
+          {:links, Ritmica.RelixFixture.Index, Ritmica.RelixFixture.Links}
+        ] do
+      {name,
+       [
+         registry: registry,
+         modules: [provider],
+         allowed: fn mod, fun, arity ->
+           mod == provider and fun in [:read, :load_set] and arity == 2
+         end,
+         markdown: "_build/test/#{name}.md",
+         manifest: "_build/test/#{name}.json"
+       ]}
+    end
+  end
+
+  defp relations(_), do: []
+
   defp deps do
     [
+      {:relix_relations, github: "ShafranovKirill/relix", tag: "v0.1.0"},
       {:phoenix, "~> 1.8.0"},
       {:gettext, "~> 1.0"},
       {:phoenix_live_view, "~> 1.1.0"},

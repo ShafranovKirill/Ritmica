@@ -1,0 +1,176 @@
+defmodule Ritmica.RelixTest do
+  use ExUnit.Case, async: true
+  import Relix.Relations.ContractTest
+  alias Relix.Relations
+  alias Relix.Relations.{Direct, Generator, Manifest, Registry, Sets}
+  alias Ritmica.RelixFixture.{Directory, Index, Links, People}
+  alias Ritmica.RelationCursor
+
+  @query %{key: {:sample, :members}, scope: :company}
+  @key {:links, :links}
+  @team {:team, 1}
+  @empty {:team, 2}
+  @rule %{kind: :rule}
+  @snapshot %{kind: :snapshot, calculated_at: ~U[2026-12-31 00:00:00Z], revision: "a"}
+  @ctx %{
+    cursor_scope: %{actor: 1, permissions: [:view], company: 2, channel: :panel},
+    allowed: true,
+    origin: @rule
+  }
+
+  test "public reads agree through repeated names, batch continuations and empty pages" do
+    {:ok, q} = Relations.lookup(Directory, @query.key)
+
+    items = [
+      %{target: {:person, 2}, fields: %{name: "Kim"}},
+      %{target: {:person, 3}, fields: %{name: "Kim"}}
+    ]
+
+    cases = [{@team, @rule, items}, {@empty, @rule, []}]
+    assert_reads(q, cases, &Relations.read(Directory, @ctx, @query, &1), {:person, 4})
+    command = %{key: q.key, from: @team, to: {:person, 2}, action: {:attach, :preserve}}
+    assert {:error, :unsupported_operation} = Direct.prepare(q, command)
+  end
+
+  test "complete sets need an independent oracle for swapped groups and dropped targets" do
+    {:ok, q} = Relations.lookup(Index, @key)
+    refs = [@team, @empty]
+    targets = [{:person, 2}, {:person, 3}]
+    expected = %{grouped: %{@team => targets, @empty => []}, union: targets}
+
+    load = fn edges ->
+      ctx = %{edges: edges, allowed: true}
+      &Sets.load(Index, ctx, @key, &1, &2)
+    end
+
+    correct = [{@team, {:person, 2}}, {@team, {:person, 3}}]
+    assert_sets(q, refs, expected, load.(correct))
+
+    for bad <- [tl(correct), [{@empty, {:person, 2}}, {@empty, {:person, 3}}]] do
+      assert {:ok, _} = load.(bad).(:grouped, refs)
+      assert_raise ExUnit.AssertionError, fn -> assert_sets(q, refs, expected, load.(bad)) end
+    end
+
+    assert {:error, :forbidden} = Sets.load(Index, %{}, @key, :grouped, refs)
+  end
+
+  test "reader bounds, normalized references and filters" do
+    id = "abcd1234-0000-4000-8000-000000000001"
+
+    assert {:ok, {:external, ^id}} =
+             Relations.reference(Directory, :external, {"external", String.upcase(id)})
+
+    assert {:ok, %{value: 2}} = Directory.count(@ctx, @query, {"team", 1})
+
+    assert {:ok, %{value: 0}} =
+             Directory.count(@ctx, Map.put(@query, :filters, %{"active" => false}), @team)
+
+    for filters <- [%{unknown: 1}, %{active: "true"}] do
+      assert {:error, :invalid_input} =
+               Directory.count(@ctx, Map.put(@query, :filters, filters), @team)
+    end
+
+    assert {:error, :invalid_input} = Directory.count(@ctx, @query, {:team, 0})
+    assert {:error, :invalid_input} = Directory.page(@ctx, @query, @team, limit: 3)
+    assert {:error, :invalid_input} = Directory.batch(@ctx, @query, List.duplicate(@team, 5))
+
+    assert {:error, :unsupported_operation} =
+             Relations.read(Directory, @ctx, @query, {:unknown, @team})
+
+    assert {:error, :invalid_relation} = Relations.lookup(Index, @query.key)
+  end
+
+  test "rechecks grants, mode, snapshot revision and all caller dimensions" do
+    {:ok, %{next: token}} = Directory.page(@ctx, @query, @team)
+
+    for {field, value} <- [actor: 2, company: 1, channel: :public, permissions: []] do
+      ctx = put_in(@ctx, [:cursor_scope, field], value)
+      assert {:error, :invalid_cursor} = Directory.page(ctx, @query, @team, after: token)
+    end
+
+    assert {:error, :forbidden} =
+             Directory.page(%{@ctx | allowed: false}, @query, @team, after: token)
+
+    assert {:error, :invalid_cursor} = Directory.page(@ctx, @query, @empty, after: token)
+    assert {:error, :invalid_cursor} = Directory.page(@ctx, @query, @team, after: "x" <> token)
+    assert {:error, :invalid_cursor} = Directory.page(@ctx, @query, @team, after: 2)
+    other = Map.put(@query, :filters, %{active: false})
+    assert {:error, :invalid_cursor} = Directory.page(@ctx, other, @team, after: token)
+    snap = %{@ctx | origin: @snapshot}
+    assert {:error, :invalid_cursor} = Directory.page(snap, @query, @team, after: token)
+    {:ok, %{next: next}} = Directory.page(snap, @query, @team)
+    newer = %{snap | origin: %{@snapshot | revision: "b"}}
+    assert {:error, :invalid_cursor} = Directory.page(newer, @query, @team, after: next)
+  end
+
+  test "encrypted positions expire and preserve the entire binding" do
+    binding = %{version: 1, key: @query.key, order: [:name], projection: :card, traversal: :live}
+    pos = %{binding: binding, origin: @rule, values: ["private-position", 3]}
+    {:ok, token} = RelationCursor.encode(@ctx, binding, pos)
+    refute token =~ "private-position"
+    assert {:ok, ^pos} = RelationCursor.decode(@ctx, binding, token)
+
+    for key <- Map.keys(binding) do
+      assert :error = RelationCursor.decode(@ctx, Map.put(binding, key, :changed), token)
+    end
+
+    assert :error = RelationCursor.decode(%{}, binding, token)
+    secret = Application.fetch_env!(:ritmica, :relation_cursor_secret)
+
+    stale =
+      Phoenix.Token.encrypt(secret, "ritmica.relations.cursor.v1", {@ctx.cursor_scope, pos},
+        signed_at: System.system_time(:second) - 901
+      )
+
+    assert :error = RelationCursor.decode(@ctx, binding, stale)
+  end
+
+  test "provider inventory, extensibility and inverse compatibility" do
+    assert :ok = Registry.check!(Directory, [People])
+    assert :ok = Registry.check!(Index, [Links])
+
+    assert_raise ArgumentError, ~r/unregistered provider/, fn ->
+      Registry.check!(Directory, [People, Links])
+    end
+
+    assert_raise ArgumentError, ~r/export denied/, fn ->
+      Registry.check!(Index, [Links], fn _, _, _ -> false end)
+    end
+
+    catalog = People.definitions()
+    [first] = catalog.questions
+
+    compile = fn questions ->
+      Registry.compile!([{:sample, People, %{catalog | questions: questions}}], RelationCursor)
+    end
+
+    added = %{first | key: :other}
+    assert length(compile.([first, added]).questions) == 2
+
+    assert_raise ArgumentError, ~r/incompatible inverse/, fn ->
+      compile.([Map.put(first, :inverse, :other), Map.put(added, :inverse, :members)])
+    end
+
+    assert_raise ArgumentError, ~r/unknown operation/, fn ->
+      compile.([%{first | operations: %{unknown: first.operations.page}}])
+    end
+  end
+
+  @tag :tmp_dir
+  test "drift, removal and unversioned contract changes", %{tmp_dir: dir} do
+    opts = [manifest: Path.join(dir, "sample.json"), markdown: Path.join(dir, "sample.md")]
+    Generator.write!(Directory, opts)
+    assert %{errors: []} = Generator.check(Directory, opts, opts[:manifest])
+    File.write!(opts[:markdown], "edited")
+    assert %{errors: [_]} = Generator.check(Directory, opts)
+    assert File.read!(opts[:markdown]) == "edited"
+    base = Manifest.encode(Directory)
+    data = JSON.decode!(base)
+    path = ["questions", "sample.members"]
+    changed = put_in(data, path ++ ["policy"], "other")
+    assert %{errors: [_]} = Manifest.compare(base, JSON.encode!(changed))
+    {_, removed} = pop_in(data, path)
+    assert %{errors: [_]} = Manifest.compare(base, JSON.encode!(removed))
+    assert_raise ArgumentError, fn -> Generator.list(Index, "missing") end
+  end
+end

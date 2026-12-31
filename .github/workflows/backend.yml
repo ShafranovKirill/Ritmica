@@ -150,6 +150,54 @@ jobs:
           FILE_COUNT: ${{ matrix.files }}
         run: ./scripts/test_group.sh "$TEST_GROUP" "$FILE_COUNT"
 
+  relix:
+    name: Cold Relix build (${{ matrix.env }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, test, prod]
+    env:
+      MIX_ENV: ${{ matrix.env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - name: Verify cold and repeated locked install
+        run: |
+          sha256sum mix.lock
+          for pass in 1 2; do
+            mix deps.get --check-locked
+            test "$(git -C deps/relix_relations rev-parse HEAD)" = f9bc00f6542f92cb56b8dc45799107b740d3e5e2
+            git diff --exit-code -- mix.lock
+          done
+          mix compile --warnings-as-errors
+      - name: Verify isolated registries without starting Ritmica
+        if: matrix.env == 'test'
+        run: |
+          mix run --no-start -e '{:ok, _} = Application.ensure_all_started(:plug_crypto); ExUnit.start(); Code.require_file("test/foundation/relix_test.exs")'
+          for owner in sample links; do
+            mix relations --registry "$owner"
+            mix relations --registry "$owner" --entity team
+            mix relations --registry "$owner" --graph
+            mix relations --registry "$owner" --write
+            cp "_build/test/$owner.json" "$RUNNER_TEMP/"
+            cp "_build/test/$owner.md" "$RUNNER_TEMP/"
+            mix relations --registry "$owner" --write
+            for ext in md json; do
+              cmp "$RUNNER_TEMP/$owner.$ext" "_build/test/$owner.$ext"
+            done
+            mix relations --registry "$owner" --check --base "$RUNNER_TEMP/$owner.json"
+          done
+      - name: Exclude test providers
+        if: matrix.env != 'test'
+        run: test -z "$(find "_build/$MIX_ENV/lib/ritmica" -name '*RelixFixture*')"
+      - name: Build demo image
+        if: matrix.env == 'dev'
+        run: docker build --target demo --no-cache .
+
   image:
     name: Build release image
     timeout-minutes: 30
@@ -184,7 +232,7 @@ jobs:
   required:
     name: Backend required
     if: always()
-    needs: [plan, quality, boundaries, test, image]
+    needs: [plan, quality, boundaries, test, relix, image]
     runs-on: ubuntu-24.04
     env:
       PLAN: ${{ needs.plan.result }}

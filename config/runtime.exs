@@ -95,6 +95,8 @@ if config_env() == :prod do
     log: false
 
   if System.get_env("PHX_SERVER") in ["true", "1"] do
+    config :ritmica, :relation_cursor_secret, System.fetch_env!("SECRET_KEY_BASE")
+
     config :ritmica, RitmicaWeb.Endpoint,
       server: true,
       http: [ip: {0, 0, 0, 0}, port: String.to_integer(System.get_env("PORT", "4000"))],

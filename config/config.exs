@@ -3,6 +3,7 @@ import Config
 config :ritmica, :client_code_secret, "local-client-code-secret"
 
 if config_env() in [:dev, :test] do
+  config :ritmica, :relation_cursor_secret, String.duplicate("local-cursor-key-", 4)
   config :ritmica, :email_secret, "local-only-email-secret-do-not-use-in-production"
 
   config :ritmica, RitmicaWeb.Endpoint,
