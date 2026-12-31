@@ -14,13 +14,14 @@ try {
   await page.route("**/*", route => {
     const {pathname} = new URL(route.request().url());
     const path = resolve(root, "." + pathname);
+    if (pathname === "/workplace/inbox.svg") return route.fulfill({path, contentType:"image/svg+xml"});
     if (path.startsWith(root + sep) && path.endsWith(".css"))
       return route.fulfill({path, contentType:"text/css"});
     if (pathname === "/vendor/staff-description.js" || pathname === "/workplace/section-tabs.js")
       return route.fulfill({path, contentType:"text/javascript"});
     if (pathname === "/booking") return route.fulfill({contentType:"text/html", body:
       '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/workplace/filter-bar.css">' +
-      ["loading", "dialog-close", "search", "text-links"].map(name => `<link rel="stylesheet" href="/workplace/${name}.css">`).join("") +
+      ["loading", "dialog-close", "search", "empty-state", "text-links"].map(name => `<link rel="stylesheet" href="/workplace/${name}.css">`).join("") +
       '<link rel="stylesheet" href="/public-booking.css"><link rel="stylesheet" href="/booking-embed.css"><body class="booking-body"><main class="booking-page">' +
       '<label class="booking-field">Имя<input></label><div class="catalog-filters"></div>' +
       '<button class="booking-button">Записаться</button></main><div data-ritmica-booking data-ritmica-panel><button>Открыть</button></div>'});
@@ -134,6 +135,12 @@ try {
         }
       }
       const empty = page.locator(".work-empty");
+      const icon = await empty.evaluate(el => {
+        const style = getComputedStyle(el, "::before");
+        return [style.maskImage, style.width, style.height];
+      });
+      assert.match(icon[0], /workplace\/inbox\.svg/);
+      assert.deepEqual(icon.slice(1), ["28px", "28px"]);
       assert.equal(await empty.locator("[role=status]").innerText(), "Ничего не найдено");
       assert.equal(await empty.locator("a[data-phx-link=patch]").getAttribute("href"), "/panel?branch=7");
       assert.equal(await page.locator(".work-alert-error[role=alert]").count(), 1);

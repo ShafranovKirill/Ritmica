@@ -60,7 +60,7 @@
               </ul>
               <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
             </RitmicaWeb.Disclosure.section>
-            <p :if={@data.forms == []} class="work-hint">{gettext("Пока нет доступных форм.")}</p>
+            <p :if={@data.forms == []} class="ritmica-empty-inline work-hint">{gettext("Пока нет доступных форм.")}</p>
             <RitmicaWeb.Disclosure.section :if={@data.can_create} id="publication-new-form" class="admin-detail">
               <:title>{gettext("Создать форму")}</:title>
               <form :if={!@creating} id="publication-choose-type" phx-submit="choose-form-type" class="admin-stack">
@@ -125,7 +125,7 @@
               <a class="work-inline-link" href={RitmicaWeb.NetworkWorkspace.path(@data.org.id, :services, @data.workspace_branch && @data.workspace_branch.id)}>{gettext("Услуги и цены")}</a>
               <.link patch={editor_path(@live_action,@data,if(@data.can_create, do: "scenario", else: "fields"))} class="work-inline-link">{gettext("Правила записи")}</.link>
             </div>
-            <p :if={@data.preview && @data.preview.offerings == []} role="status">{gettext("Сейчас нет услуг для онлайн-записи. Проверьте каталог и доступ сотрудников.")}</p>
+            <p :if={@data.preview && @data.preview.offerings == []} role="status" class="ritmica-empty-inline">{gettext("Сейчас нет услуг для онлайн-записи. Проверьте каталог и доступ сотрудников.")}</p>
             <div id={"page-cover-#{@data.form_id}"} phx-hook="PageCover" data-form={@data.form_id} class="admin-stack">
               <h3>{gettext("Фоновое изображение")}</h3>
               <p class="work-hint">{gettext("Рекомендованная ширина: 1900px")}</p>
@@ -726,7 +726,7 @@
               target_links={get_in(IndividualSettings.active(@data.page.content) || %{}, ["links"]) || %{}}
               options={@preview_options}
             />
-            <p :if={@group_opening_week_empty} class="work-hint">
+            <p :if={@group_opening_week_empty} class="ritmica-empty-inline work-hint">
               {gettext("В первую неделю нет занятий для онлайн-записи. В форме можно открыть следующие даты.")}
             </p>
             <p :if={match?({:error, _}, @data.release_check)} role="alert">
@@ -865,7 +865,7 @@
               <RitmicaWeb.WorkplaceControls.toast><span data-copy-feedback></span></RitmicaWeb.WorkplaceControls.toast>
               <RitmicaWeb.Disclosure.section :if={@funnel} id="publication-funnel">
                 <:title>{gettext("Воронка записи за 30 дней")}</:title>
-                <p :if={@funnel == []}>{gettext("Пока нет событий с согласием на аналитику.")}</p>
+                <p :if={@funnel == []} class="ritmica-empty-inline">{gettext("Пока нет событий с согласием на аналитику.")}</p>
                 <RitmicaWeb.TableCollection.collection :let={page_rows} id="funnel-rows" rows={Enum.sort_by(@funnel, &{&1.version, &1.source, &1.link, &1.step})} orders={[]}>
                   <RitmicaWeb.DataTable.table :if={@funnel != []} class="admin-table" rows={page_rows}>
                     <:col :let={row} label={gettext("Версия")}>{row.version}</:col>

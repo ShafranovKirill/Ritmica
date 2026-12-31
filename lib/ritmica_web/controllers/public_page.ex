@@ -146,7 +146,7 @@ defmodule RitmicaWeb.PublicPage do
   # Panel previews already receive the shared controls through workplace.css.
   defp booking_styles(assigns) do
     ~H"""
-    <link :for={name <- ~w(loading dialog-close search text-links)} rel="stylesheet" href={"/work-assets/workplace/#{name}.css"} />
+    <link :for={name <- ~w(loading dialog-close search empty-state text-links)} rel="stylesheet" href={"/work-assets/workplace/#{name}.css"} />
     <link rel="stylesheet" href="/work-assets/public-booking.css" />
     """
   end
@@ -499,7 +499,7 @@ defmodule RitmicaWeb.PublicPage do
           Дата
           <input type="date" disabled />
         </label>
-        <p :if={@first.step == "branch" && @first.choices == []} class="booking-muted">Сейчас нет доступных услуг.</p>
+        <p :if={@first.step == "branch" && @first.choices == []} class="ritmica-empty booking-muted">Сейчас нет доступных услуг.</p>
       </div>
       <.signature content={@content} />
     </section>

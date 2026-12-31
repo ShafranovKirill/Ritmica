@@ -77,7 +77,7 @@
           target={@target} actor={@actor} work_token={@work_token} purpose={@purpose}
           scope={if @network, do: :network, else: @branch.id} archived={!!@profile.dismissed_at} />
         <SaladUI.Card.card :if={@tab == "services"} class="staff-profile-card work-card">
-          <p :if={@content.rows == []} class="work-hint">{gettext("Услуги не назначены")}</p>
+          <p :if={@content.rows == []} class="ritmica-empty work-hint">{gettext("Услуги не назначены")}</p>
           <div :if={@content.rows != []} id="staff-service-rows" class="table-collection">
             <ul class="staff-profile-rows">
               <li :for={row <- @content.rows}><strong>{row.name}</strong><span>{row.branch} {row.duration} {gettext("мин")}</span><b>{AdminFields.booking_price(row.price_minor, row.currency)}</b></li>
@@ -89,7 +89,7 @@
           <nav class="staff-profile-period work-segments" aria-label={gettext("Период")}>
             <.link :for={{period, label} <- [{:upcoming, gettext("Ближайшие")}, {:past, gettext("Прошедшие")}]} patch={path(assigns, "visits", %{"period" => to_string(period)})} aria-current={if @period == period, do: "page"}>{label}</.link>
           </nav>
-          <p :if={@content.rows == []} class="work-hint">{gettext("Записей нет")}</p>
+          <p :if={@content.rows == []} class="ritmica-empty work-hint">{gettext("Записей нет")}</p>
           <ul :if={@content.rows != []} class="staff-profile-rows">
             <li :for={row <- @content.rows}><.link navigate={JournalPaths.visit_path(@org.id, row.id, %{})} class="work-inline-link">{JournalComponents.local(row.starts_at, row.zone, "%d.%m.%Y %H:%M")} {row.service}</.link><span>{row.branch}</span><span>{JournalComponents.status_label(JournalComponents.row_status(row))}</span></li>
           </ul>

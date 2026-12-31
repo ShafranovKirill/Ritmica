@@ -15,12 +15,6 @@ defmodule RitmicaWeb.WorkScheduleLive.SchedulePaths do
     if query == "", do: base, else: base <> "?" <> query
   end
 
-  def mode_path(data, mode) do
-    data.query
-    |> Map.put("mode", if(mode == :actual, do: "actual"))
-    |> then(&path(data, &1))
-  end
-
   def selected_query(data, date) do
     Map.merge(data.query, %{"date" => Date.to_iso8601(date), "month" => month_value(date)})
   end

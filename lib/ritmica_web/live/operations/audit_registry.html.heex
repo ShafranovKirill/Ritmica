@@ -63,7 +63,7 @@
   <% end %>
 </SaladUI.Card.card>
 <SaladUI.Card.card :if={!@params["record"]} class="work-card admin-card admin-stack audit-feed">
-  <p :if={page.rows == []} role="status">{gettext("Операций по выбранным условиям нет.")}</p>
+  <p :if={page.rows == []} role="status" class="ritmica-empty">{gettext("Операций по выбранным условиям нет.")}</p>
   <div :if={page.rows != []} class="audit-line audit-head" aria-hidden="true">
     <span>{gettext("Дата и время")}</span><span>{gettext("Кто")}</span><span>{gettext("Действие")}</span><span>{gettext("Объект")}</span><span>{gettext("Локация")}</span>
   </div>

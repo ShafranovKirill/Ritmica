@@ -57,29 +57,41 @@ defmodule RitmicaWeb.GrowthLive.SectionData do
     end
   end
 
-  defp content(:categories, actor, org, _, %{"category_id" => raw} = params) do
-    search = if params["add"] == "1", do: String.trim(params["name"] || "")
+  defp category_directory(actor, org, "", page) do
+    with {:ok, categories} <- CRM.category_page(actor, org, page),
+         do: {:ok, %{categories: categories, lookup: ""}}
+  end
 
-    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
-         category when is_integer(category) <- id(raw),
-         {:ok, data} <-
-           CRM.category_members(
-             actor,
-             org.id,
-             category,
-             params["members_page"],
-             if(search != "", do: search)
-           ) do
-      {:ok, Map.merge(data, %{search: search, categories: categories})}
-    else
-      nil -> {:error, :not_found}
-      error -> error
+  defp category_directory(actor, org, lookup, page) do
+    with {:ok, matches} <- CRM.category_search(actor, org, lookup, page),
+         do: {:ok, %{matches: matches, lookup: lookup}}
+  end
+
+  defp category_detail(actor, org, %{"category_id" => raw} = params) do
+    adding? = params["add"] == "1"
+    name = String.trim(params["name"] || "")
+
+    filter =
+      cond do
+        name == "" -> nil
+        adding? -> name
+        true -> {:members, name}
+      end
+
+    with {:ok, data} <- CRM.category_members(actor, org, id(raw), params["members_page"], filter) do
+      {:ok, Map.merge(data, %{adding?: adding?, member_name: name})}
     end
   end
 
+  defp category_detail(_, _, _), do: {:ok, %{}}
+
   defp content(:categories, actor, org, _, params) do
-    with {:ok, categories} <- CRM.category_page(actor, org.id, params["page"]),
-         do: {:ok, %{categories: categories}}
+    lookup = String.trim(params["lookup"] || "")
+
+    with {:ok, directory} <- category_directory(actor, org.id, lookup, params["page"]),
+         {:ok, detail} <- category_detail(actor, org.id, params) do
+      {:ok, Map.merge(directory, detail)}
+    end
   end
 
   defp content(:segments, actor, org, _, params) do

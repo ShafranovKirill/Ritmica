@@ -29,7 +29,7 @@
       {gettext("Карточка сотрудника")}
     </.link>
   </div>
-  <p :if={!@data.performer} class="work-card admin-card">
+  <p :if={!@data.performer} class="ritmica-empty work-card admin-card">
     {gettext("В локации пока нет назначенных исполнителей.")}
   </p>
 
@@ -37,7 +37,7 @@
     <SaladUI.Card.card class="work-card admin-card admin-stack">
       <h2>{gettext("Интервалы дня")}</h2>
       <p class="work-hint">{gettext("Смена на конкретную дату заменяет недельный график этого дня.")}</p>
-      <p :if={!Enum.any?(@data.rules, &relevant?(&1, @data.day))} class="work-hint">
+      <p :if={!Enum.any?(@data.rules, &relevant?(&1, @data.day))} class="ritmica-empty-inline work-hint">
         {gettext("На выбранный день нет правил.")}
       </p>
       <RitmicaWeb.Disclosure.section
@@ -112,7 +112,7 @@
           {gettext("Проверить время")}
         </RitmicaWeb.WorkplaceControls.button>
       </form>
-      <p :if={@availability == []}>{gettext("Свободных окон нет.")}</p>
+      <p :if={@availability == []} class="ritmica-empty-inline">{gettext("Свободных окон нет.")}</p>
       <ul :if={@availability && @availability != []} class="admin-slots">
         <li :for={slot <- @availability}>{slot_time(slot, @data.branch)}</li>
       </ul>

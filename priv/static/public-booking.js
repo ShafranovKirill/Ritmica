@@ -336,6 +336,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     stage.dataset.step = step;
     rendered++;
     const heading = node("h2", {tabindex: "-1"}, [title]);
+    if (step === "store") heading.classList.add("ritmica-empty");
     const selection = !visit && classic && ["service", "performer", "availability", "options"].includes(step)
       ? classicSelection(step) : null;
     stage.replaceChildren(node("section", {class: "booking-stage"}, [
@@ -401,7 +402,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
         selected = [];
         if (!matching().length) { service = null; performer = null; }
         next();
-      })) : node("p", {class: "booking-muted"}, [t("Сейчас нет доступных услуг.")]), previous);
+      })) : node("p", {class: "booking-muted ritmica-empty"}, [t("Сейчас нет доступных услуг.")]), previous);
   }
 
   function groupBranches() {
@@ -599,7 +600,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
           node("h3", {}, [dateLabel(day.date)]),
           sessions.filter(row => row.local_date === day.date).map(groupClass)
         ])));
-      if (!grid.childElementCount) grid.append(node("p", {role: "status"}, [
+      if (!grid.childElementCount) grid.append(node("p", {role: "status", class: "ritmica-empty"}, [
         t(!sessions.length ? "На этой неделе занятий нет." : "Занятий нет")
       ]));
     }
@@ -717,7 +718,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       individualNext();
     };
     if (!rows.length) {
-      return show("branch", t("Выберите локацию"), node("p", {role: "status"},
+      return show("branch", t("Выберите локацию"), node("p", {role: "status", class: "ritmica-empty"},
         [t("Сейчас нет услуг для онлайн-записи.")]), back);
     }
 
@@ -894,7 +895,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       individualContext(() => individualList(step)),
       any,
       ...(rows.length ? classicList(rows, people ? t("Поиск специалиста") : t("Поиск услуги"), render, people ? null : category, !people) :
-        [node("p", {role: "status"}, [t("Подходящих вариантов нет.")])])
+        [node("p", {role: "status", class: "ritmica-empty"}, [t("Подходящих вариантов нет.")])])
     ], individualBack(step));
 
     if (people && individual.format === "menu" && individual.nearby && rows.length) {
@@ -954,7 +955,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
           performer = null;
           classicNext();
         }, {class: "booking-choice booking-path"}))) :
-      node("p", {class: "booking-muted"}, [t("Сейчас нет услуг для онлайн-записи.")]));
+      node("p", {class: "booking-muted ritmica-empty"}, [t("Сейчас нет услуг для онлайн-записи.")]));
   }
 
   function classicNext() {
@@ -1102,7 +1103,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     filter.querySelector("[data-search-label]").textContent = label;
     const query = filter.querySelector("input");
     const more = action(t("Показать ещё"), () => appendPage(true), {class: "booking-button booking-more"});
-    const empty = node("p", {role: "status"}, [t("Подходящих вариантов нет.")]);
+    const empty = node("p", {role: "status", class: "ritmica-empty"}, [t("Подходящих вариантов нет.")]);
     let page = 0;
     let lastGroup = null;
     let filtered = rows;
@@ -1177,7 +1178,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     show("service", t("Выберите услугу"), rows.length ? [
       performer && classicPath === "performer" && node("p", {class: "booking-muted"}, [performer.name]),
       ...classicList(rows, t("Поиск услуги"), render, category)
-    ] : node("p", {}, [t("У этого специалиста нет доступных услуг.")]), back);
+    ] : node("p", {class: "ritmica-empty"}, [t("У этого специалиста нет доступных услуг.")]), back);
   }
 
   function classicPerformers(back, forService) {
@@ -1203,7 +1204,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     show("performer", t("Выберите специалиста"),
       rows.length ? [forService && service && node("p", {class: "booking-muted"}, [serviceName(service)]),
         any, ...classicList(rows, t("Поиск специалиста"), render)] :
-        node("p", {}, [t("Нет доступных специалистов. Выберите другую услугу.")]), back);
+        node("p", {class: "ritmica-empty"}, [t("Нет доступных специалистов. Выберите другую услугу.")]), back);
   }
 
   function calendarBack() {
@@ -1359,7 +1360,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
       if (data.times.length) outlet.append(node("p", {role: "status", class: "booking-muted"}, [
         (locale === "en" ? "Available times: " : "Свободное время, вариантов: ") + data.times.length
       ]));
-      if (!data.times.length) outlet.append(node("p", {role: "status"}, [
+      if (!data.times.length) outlet.append(node("p", {role: "status", class: "ritmica-empty"}, [
         t(!data.days.length || data.days.some(day => day.available) ?
           "На эту дату свободного времени нет." : "На этой неделе свободного времени нет.")
       ]));
@@ -1480,7 +1481,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
 
   function renderAvailability() {
     const items = [];
-    if (choices.length === 0) items.push(node("p", {class: "booking-muted"}, [t("На эту дату свободного времени нет.")]));
+    if (choices.length === 0) items.push(node("p", {class: "booking-muted ritmica-empty"}, [t("На эту дату свободного времени нет.")]));
 
     if (groupMode) {
       items.push(...choices.map(chooser));
@@ -1704,7 +1705,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
     };
     show("history", t("Мои записи"), [
       action(t("Записаться"), newBooking, {class: "booking-button booking-primary"}),
-      visits.length === 0 && node("p", {}, [t("У вас пока нет записей.")]),
+      visits.length === 0 && node("p", {class: "ritmica-empty"}, [t("У вас пока нет записей.")]),
       node("ul", {class: "booking-history"}, visits.map(visit => {
         const bookable = offers.some(offer => offer.branch.id === visit.branch_id && offer.service.id === visit.service_id);
         return node("li", {}, [
@@ -1795,7 +1796,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
               changeVisit(visit, "reschedule", {selection}, t("Запись перенесена."))),
             {class: "booking-button booking-primary"})
           ], () => rescheduleVisit(visit, day));
-        })) : [node("p", {}, [t("На эту дату свободного времени нет.")])]));
+        })) : [node("p", {class: "ritmica-empty"}, [t("На эту дату свободного времени нет.")])]));
     } catch (error) {
       if (request !== rendered) return;
       options.replaceChildren(action(t("Повторить загрузку"), () => rescheduleVisit(visit, day)));
@@ -2033,7 +2034,7 @@ import {photoLoading} from "./public-booking/photo-loading.js";
           passOptions = await api("/passes/applicable", {requests: requests().map(({comment, ...item}) => item)});
           contacts();
         })),
-      passOptions && !passOptions.length && node("p", {}, [t("На выбранные даты и места нет подходящего абонемента. Измените набор или свяжитесь со студией.")]),
+      passOptions && !passOptions.length && node("p", {class: "ritmica-empty"}, [t("На выбранные даты и места нет подходящего абонемента. Измените набор или свяжитесь со студией.")]),
       passOptions && !passOptions.length && conditional?.pass_shop_url && node("a", {
         class: "booking-text-link", href: conditional.pass_shop_url, target: "_blank", rel: "noopener noreferrer"
       }, [t("Открыть витрину абонементов")]),

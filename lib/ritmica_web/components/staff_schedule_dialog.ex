@@ -89,7 +89,7 @@ defmodule RitmicaWeb.StaffScheduleDialog do
               start_label={gettext("С")} end_label={gettext("До")} start_name="range[from]" end_name="range[to]"
               start_value={@range["from"]} end_value={@range["to"]} />
           </div>
-          <p :if={@slots == []} class="work-hint">{gettext("В этот день у сотрудника нет рабочих часов.")}</p>
+          <p :if={@slots == []} class="ritmica-empty-inline work-hint">{gettext("В этот день у сотрудника нет рабочих часов.")}</p>
           <fieldset :for={{key, label, minutes} <- slot_groups(@slots, @range)} class="staff-slot-group">
             <legend>{label} ({Enum.count(minutes, &MapSet.member?(@online, &1))} {gettext("из")} {length(minutes)})</legend>
             <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="slot_group" phx-value-key={key} phx-target={@target}>

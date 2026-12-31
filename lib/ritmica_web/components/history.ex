@@ -18,7 +18,7 @@ defmodule RitmicaWeb.History do
     assigns = assign(assigns, :groups, groups)
 
     ~H"""
-    <p :if={@rows == [] && @empty} class="work-hint">{@empty}</p>
+    <p :if={@rows == [] && @empty} class="ritmica-empty-inline work-hint">{@empty}</p>
     <section :for={group <- @groups} class="history-day">
       <h4 class="work-hint">{Values.local(at(hd(group)),@zone,"%d.%m.%Y")}</h4>
       <ol class="work-history">

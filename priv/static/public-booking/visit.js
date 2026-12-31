@@ -445,7 +445,7 @@ export function visitFlow({preview, api, staffPhoto, branch, offers, config, loc
       }
       output.replaceChildren();
       if (!starts.length) {
-        output.append(node("p", {}, [exhausted ? t("Свободного времени больше нет. Измените выбор.") :
+        output.append(node("p", {class: "ritmica-empty"}, [exhausted ? t("Свободного времени больше нет. Измените выбор.") :
           result.closed ? t("В этот день нет приёма") : t("На эту дату свободного времени нет")]));
         if (!exhausted) output.append(action(t("Найти ближайшее время"), () => load(true),
           {class: "booking-button booking-primary"}));

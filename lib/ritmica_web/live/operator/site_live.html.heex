@@ -90,7 +90,7 @@
 
       <SaladUI.Card.card class="work-card admin-card admin-stack">
         <h2>{gettext("Версии")}</h2>
-        <p :if={@data.versions == []} class="work-hint">{gettext("Пока нет опубликованных версий.")}</p>
+        <p :if={@data.versions == []} class="ritmica-empty work-hint">{gettext("Пока нет опубликованных версий.")}</p>
         <div :for={version <- @data.versions} class="admin-row">
           <div><strong>{gettext("Версия")} {version.number}</strong><p class="work-hint">{Calendar.strftime(version.inserted_at, "%d.%m.%Y %H:%M")} UTC</p></div>
           <SaladUI.Badge.badge variant="secondary" :if={@data.published && @data.published.id == version.id} class="admin-tag">{gettext("Текущая")}</SaladUI.Badge.badge>

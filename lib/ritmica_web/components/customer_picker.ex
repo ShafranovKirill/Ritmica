@@ -60,7 +60,7 @@ defmodule RitmicaWeb.CustomerPicker do
           <small :if={Map.has_key?(customer, :candidate)} class="work-hint">{gettext("Подтвердить совпадение · №%{id}", id: customer.id)}</small>
           <small :if={Map.get(customer, :phone)} class="work-hint">{RitmicaWeb.Values.phone(customer.phone)}</small>
         </RitmicaWeb.WorkplaceControls.button>
-        <p :if={@matches == [] && searchable?(@query)} class="work-hint" role="status">{gettext("Клиент не найден.")}</p>
+        <p :if={@matches == [] && searchable?(@query)} class="ritmica-empty-inline work-hint" role="status">{gettext("Клиент не найден.")}</p>
       </div>
     </div>
     """

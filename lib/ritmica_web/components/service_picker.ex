@@ -42,7 +42,7 @@ defmodule RitmicaWeb.ServicePicker do
         <:title>{category.name}</:title>
         <.option :for={item <- rows} item={item} name={@name} value={@value}/>
       </RitmicaWeb.Disclosure.section>
-      <p :if={@groups == [] && @visible_shortcuts == []} class="work-hint" role="status">{gettext("Услуги не найдены")}</p>
+      <p :if={@groups == [] && @visible_shortcuts == []} class="ritmica-empty-inline work-hint" role="status">{gettext("Услуги не найдены")}</p>
     </div>
     """
   end
@@ -98,7 +98,7 @@ defmodule RitmicaWeb.ServicePicker do
           {item.name}
         </SaladUI.Label.label>
       </RitmicaWeb.Disclosure.section>
-      <p :if={@groups == []} class="work-hint">{gettext("Услуги не найдены")}</p>
+      <p :if={@groups == []} class="ritmica-empty-inline work-hint">{gettext("Услуги не найдены")}</p>
     </div>
     """
   end

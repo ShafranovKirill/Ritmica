@@ -68,32 +68,59 @@ defmodule Ritmica.CRM do
     end)
   end
 
+  def category_name(actor, org, id) do
+    Access.run_in_block(actor, org, :crm, :crm, fn _ ->
+      Access.found(
+        Repo.one(
+          from(c in Category, where: c.organization_id == ^org and c.id == ^id, select: c.name)
+        )
+      )
+    end)
+  end
+
+  def category_search(actor, org, name, page) do
+    Access.run_in_block(actor, org, :crm, :crm, fn member ->
+      category_rows(member, %{"name" => name}, page)
+    end)
+  end
+
   def category_members(actor, org, id, page, search) when id in 1..9_223_372_036_854_775_807 do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      filters = if search, do: %{"name" => search}, else: %{"category_id" => id}
+      filters =
+        case search do
+          nil -> %{"category_id" => id}
+          {:members, name} -> %{"category_id" => id, "name" => name}
+          name -> %{"name" => name}
+        end
 
       with {:ok, category} <- Access.found(Repo.get_by(Category, organization_id: org, id: id)),
-           {:ok, query} <- audience(member, filters) do
-        rows =
-          from(c in exclude(query, :order_by),
-            left_join: group in Category,
-            on: group.id == c.category_id and group.organization_id == c.organization_id,
-            order_by: [c.name, c.id],
-            select: %{
-              id: c.id,
-              name: c.name,
-              branch_id: c.branch_id,
-              category_id: c.category_id,
-              category_name: group.name
-            }
-          )
-
-        {:ok, %{category: category, members: Ritmica.ListPage.read(rows, page)}}
+           {:ok, members} <- category_rows(member, filters, page) do
+        {:ok, %{category: category, members: members}}
       end
     end)
   end
 
   def category_members(_, _, _, _, _), do: {:error, :invalid_filters}
+
+  defp category_rows(member, filters, page) do
+    with {:ok, query} <- audience(member, filters) do
+      rows =
+        from(c in exclude(query, :order_by),
+          left_join: group in Category,
+          on: group.id == c.category_id and group.organization_id == c.organization_id,
+          order_by: [c.name, c.id],
+          select: %{
+            id: c.id,
+            name: c.name,
+            branch_id: c.branch_id,
+            category_id: c.category_id,
+            category_name: group.name
+          }
+        )
+
+      {:ok, Ritmica.ListPage.read(rows, page)}
+    end
+  end
 
   def assign_category(actor, org, customer_id, expected, category_id)
       when is_integer(customer_id) and (is_nil(category_id) or is_integer(category_id)) do

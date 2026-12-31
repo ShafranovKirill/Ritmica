@@ -4,7 +4,10 @@ defmodule RitmicaWeb.GrowthNavigation do
   alias RitmicaWeb.NavigationItems
 
   def localized_crm(),
-    do: NavigationItems.labels(~w(categories segments funnel loyalty bonuses campaigns)a)
+    do: [
+      {:categories, NavigationItems.label(:customer_categories)}
+      | NavigationItems.labels(~w(segments funnel loyalty bonuses campaigns)a)
+    ]
 
   defp localized_advertising(),
     do: [

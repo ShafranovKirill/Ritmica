@@ -28,7 +28,7 @@
             <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="adjustment" phx-value-kind="penalty">{gettext("Добавить штраф")}</RitmicaWeb.WorkplaceControls.button>
           </div>
         </div>
-        <p :if={adjustment_rows(draft["adjustments"]) == []} class="work-hint">{gettext("Поправок пока нет.")}</p>
+        <p :if={adjustment_rows(draft["adjustments"]) == []} class="ritmica-empty-inline work-hint">{gettext("Поправок пока нет.")}</p>
         <div :for={{index, row} <- adjustment_rows(draft["adjustments"])} id={"payroll-adjustment-#{index}"} class="report-filters">
           <.field name={"adjustments[#{index}][kind]"} label={gettext("Вид")} type="select" options={adjustment_kinds()}
             value={row["kind"]} error={@state.errors[index]["kind"]} required />

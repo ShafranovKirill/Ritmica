@@ -154,6 +154,31 @@ defmodule RitmicaWeb.GrowthLive do
     CustomerCard.submit(socket, event, params, &refresh/1)
   end
 
+  def handle_event(
+        "category-lookup",
+        %{"lookup" => name},
+        %{assigns: %{data: %{section: :categories} = data}} = socket
+      )
+      when is_binary(name) do
+    query = nonempty(%{"lookup" => String.trim(name)})
+    {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
+  end
+
+  def handle_event(
+        "find-member",
+        %{"name" => name},
+        %{assigns: %{data: %{section: :categories, category: _} = data}} = socket
+      )
+      when is_binary(name) do
+    query =
+      socket.assigns.params
+      |> Map.take(~w(lookup page category_id add hit))
+      |> Map.put("name", String.trim(name))
+      |> nonempty()
+
+    {:noreply, push_patch(socket, to: towards(data, query), replace: true)}
+  end
+
   def handle_event("filters", params, %{assigns: %{data: %{section: :funnel} = data}} = socket) do
     query =
       params
@@ -379,7 +404,11 @@ defmodule RitmicaWeb.GrowthLive do
         patch(
           socket,
           data,
-          Map.put(Map.take(socket.assigns.params, ["page"]), "category_id", category.id)
+          Map.put(
+            Map.take(socket.assigns.params, ~w(page lookup hit)),
+            "category_id",
+            category.id
+          )
         )
 
       {:error, %Ecto.Changeset{} = changeset} ->
@@ -397,23 +426,9 @@ defmodule RitmicaWeb.GrowthLive do
 
   defp command("delete-category", _, %{section: :categories, category: category} = data, socket) do
     case CRM.delete_category(socket.assigns.actor, data.org.id, category.id) do
-      {:ok, _} -> patch(socket, data, Map.take(socket.assigns.params, ["page"]))
+      {:ok, _} -> patch(socket, data, Map.take(socket.assigns.params, ~w(page lookup)))
       {:error, reason} -> fail(socket, reason)
     end
-  end
-
-  defp command(
-         "find-member",
-         %{"name" => name},
-         %{section: :categories, category: category} = data,
-         socket
-       ) do
-    query = %{"category_id" => category.id, "add" => "1", "name" => String.trim(name)}
-
-    push_patch(socket,
-      to: towards(data, Map.merge(Map.take(socket.assigns.params, ["page"]), query)),
-      replace: true
-    )
   end
 
   defp command(
@@ -423,8 +438,8 @@ defmodule RitmicaWeb.GrowthLive do
          socket
        ) do
     customer = id(raw)
-    expected = if data.search, do: id(values["previous"]), else: category.id
-    target = if data.search, do: category.id
+    expected = if data.adding?, do: id(values["previous"]), else: category.id
+    target = if data.adding?, do: category.id
 
     result =
       if Enum.any?(data.members.rows, &(&1.id == customer and &1.category_id == expected)) do
@@ -435,11 +450,12 @@ defmodule RitmicaWeb.GrowthLive do
 
     case result do
       {:ok, _} ->
-        patch(
-          socket,
-          data,
-          Map.put(Map.take(socket.assigns.params, ["page"]), "category_id", category.id)
-        )
+        keys =
+          if data.adding?,
+            do: ~w(page lookup hit category_id),
+            else: ~w(page lookup hit category_id name members_page)
+
+        patch(socket, data, Map.take(socket.assigns.params, keys))
 
       {:error, :category_changed} ->
         assign(socket, error: gettext("Категория клиента изменилась. Проверьте выбор."))

@@ -115,8 +115,8 @@ defmodule Ritmica.GroupsWorkplaceTest do
     conn = staff_conn(s.owner, "series-stage05@example.test")
     groups = "/panel/companies/#{s.org.id}/locations/#{s.branch.id}/groups"
 
-    assert {:ok, view, html} = live(conn, "#{groups}?day=#{s.day}")
-    assert html =~ "На эту неделю занятий нет."
+    assert {:ok, view, _} = live(conn, "#{groups}?day=#{s.day}")
+    assert has_element?(view, ".work-empty.ritmica-empty", "На эту неделю занятий нет.")
 
     for label <- ["Услуги", "Категории", "Групповые занятия"] do
       assert has_element?(view, "#branch-service-tabs a", label)

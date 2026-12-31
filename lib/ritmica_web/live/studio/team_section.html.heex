@@ -11,7 +11,7 @@
         options={[{gettext("Действующие"), "active"}, {gettext("Уволенные"), "dismissed"}, {gettext("Все сотрудники"), "all"}]} />
     </RitmicaWeb.FilterBar.panel>
     </RitmicaWeb.FilterBar.form>
-  <p :if={@rows == []} class="work-hint" role="status">{gettext("Сотрудники не найдены.")}</p>
+  <RitmicaWeb.FilterBar.empty :if={@rows == []} class="work-card">{gettext("Сотрудники не найдены.")}</RitmicaWeb.FilterBar.empty>
   <SaladUI.Card.card :if={@rows != []} class="work-card ops-table">
     <RitmicaWeb.DataTable.table id="team-table" class="team-table" aria-label={gettext("Сотрудники")}>
       <thead><tr><th scope="col">{gettext("Сотрудник")}</th><th scope="col">{gettext("Должность")}</th><th scope="col">{gettext("Роль в кабинете")}</th><th scope="col">{gettext("Локации")}</th><th scope="col"><span class="work-sr-only">{gettext("Действия")}</span></th></tr></thead>

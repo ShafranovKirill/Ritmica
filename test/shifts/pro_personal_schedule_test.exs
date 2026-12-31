@@ -146,7 +146,13 @@ defmodule Ritmica.ProPersonalScheduleTest do
     assert has_element?(personal, "#group-search input[type=search]")
     refute has_element?(personal, "#group-schedule-filters input[name=search]")
     assert has_element?(personal, ".group-list-filters #group-filter-trigger + .journal-days")
-    assert has_element?(personal, ".group-list-filters > #group-create.schedule-create")
+
+    assert has_element?(
+             personal,
+             ".group-list-filters > #group-create.schedule-create",
+             "Создать серию"
+           )
+
     refute has_element?(personal, ".admin-page-heading #group-create")
     render_click(element(personal, "#group-create"))
     assert assert_patch(personal) =~ "schedule=1"

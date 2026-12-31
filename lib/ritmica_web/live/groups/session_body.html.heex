@@ -198,7 +198,7 @@
           </form>
       </div>
 
-      <p :if={details.participants == [] && !session.cancelled_at} class="work-hint schedule-people-empty">{if @data.kind == :group, do: gettext("Участников пока нет."), else: gettext("Клиент ещё не записан.")}</p>
+      <p :if={details.participants == [] && !session.cancelled_at} class="ritmica-empty-inline work-hint schedule-people-empty">{if @data.kind == :group, do: gettext("Участников пока нет."), else: gettext("Клиент ещё не записан.")}</p>
       <.live_component :let={{page_rows,position}} position_key="people" initial_sort={@params["people_sort"]} initial_page={RitmicaWeb.AdminFields.id(@params["people_page"])} module={RitmicaWeb.TableCollection} id="participant-rows" scope={{@data.org.id,session.id}} rows={details.participants}
         orders={[{"name", gettext("По имени клиента"), &String.downcase(&1.name)}, {"status", gettext("По статусу"), &label(attendance_status(&1.booking, session, @data.kind))}]}>
         <ul :if={details.participants != []} class="schedule-people-list" role="list">

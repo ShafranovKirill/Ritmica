@@ -88,6 +88,21 @@ defmodule RitmicaWeb.WorkScheduleLive do
   end
 
   @impl true
+  def handle_event("schedule_mode", %{"mode" => mode}, socket) do
+    case socket.assigns.data do
+      %{pro?: true} = data when mode in ["plan", "actual"] ->
+        params = Map.merge(Map.take(socket.assigns.params, ~w(org branch)), data.query)
+
+        params =
+          if mode == "actual", do: Map.put(params, "mode", mode), else: Map.delete(params, "mode")
+
+        {:noreply, socket |> assign(params: params, notice: nil) |> refresh()}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_event("filter", params, socket) do
     cond do
       is_nil(socket.assigns.data) ->
@@ -565,11 +580,6 @@ defmodule RitmicaWeb.WorkScheduleLive do
             <:action :if={@data && @data.journal_return}>
               <RitmicaWeb.AdminFields.back_link navigate={@data.journal_return} label={gettext("Вернуться в журнал")} />
             </:action>
-            <:navigation :if={@data && @data.pro?}>
-              <AdminFields.header_tabs id="schedule-mode" class="schedule-mode" label={gettext("План и факт")}>
-                <:tab :for={mode <- [:plan, :actual]} key={mode} patch={mode_path(@data, mode)} current={@data.mode == mode} />
-              </AdminFields.header_tabs>
-            </:navigation>
           </RitmicaWeb.AdminFields.page_header>
         </:header>
           <main class="work-main work-schedule-main">
@@ -609,7 +619,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                             <RitmicaWeb.WorkplaceControls.checkbox name="staff[]" value={person.id} checked={to_string(person.id) in @data.filters.staff} />
                             <RitmicaWeb.StaffAvatar.avatar name={person.name} photo={person.thumbnail_data} />{person.name}
                           </SaladUI.Label.label>
-                          <p :if={@data.all_performers == []}>{gettext("Нет сотрудников")}</p>
+                          <p :if={@data.all_performers == []} class="ritmica-empty-inline">{gettext("Нет сотрудников")}</p>
                         </div>
                       </div>
                       <RitmicaWeb.FilterBar.select id="schedule-filter-position" name="position" label={gettext("Должность")}
@@ -634,6 +644,13 @@ defmodule RitmicaWeb.WorkScheduleLive do
                     value={@data.filters.sort} options={[{gettext("По имени"), ""}, {gettext("По занятому времени"), "busy"}, {gettext("По свободному времени"), "free"}]} />
                 </RitmicaWeb.FilterBar.form>
                 <div id="schedule-period" class="work-schedule-toolbar">
+                  <div :if={@data.pro?} id="schedule-mode" class="schedule-switch schedule-mode" role="group" aria-label={gettext("План и факт")}>
+                    <RitmicaWeb.WorkplaceControls.button :for={{mode, label} <- [plan: gettext("План"), actual: gettext("Факт")]}
+                      type="button" variant="outline" phx-click="schedule_mode" phx-value-mode={mode}
+                      aria-pressed={to_string(@data.mode == mode)} class={@data.mode == mode && "is-current"}>
+                      {label}
+                    </RitmicaWeb.WorkplaceControls.button>
+                  </div>
                   <.period_switch data={@data} />
                   <nav class="journal-days" aria-label={gettext("Выбор периода")}>
                     <RitmicaWeb.WorkplaceControls.action_link :if={@data.today not in @data.days} patch={path(@data, selected_query(@data, @data.today))}
@@ -725,7 +742,7 @@ defmodule RitmicaWeb.WorkScheduleLive do
                       <% end %>
                     </SaladUI.Table.table_row>
                     <SaladUI.Table.table_row :if={@data.performers == []}>
-                      <SaladUI.Table.table_cell {%{colspan: length(@data.days) + length(@data.periods) + 1}} class="work-schedule-none">{gettext("По выбранным фильтрам сотрудников нет.")}</SaladUI.Table.table_cell>
+                      <SaladUI.Table.table_cell {%{colspan: length(@data.days) + length(@data.periods) + 1}} class="work-schedule-none ritmica-empty">{gettext("По выбранным фильтрам сотрудников нет.")}</SaladUI.Table.table_cell>
                     </SaladUI.Table.table_row>
                   </SaladUI.Table.table_body>
                 </SaladUI.Table.table>

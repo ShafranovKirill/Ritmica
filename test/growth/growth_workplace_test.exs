@@ -291,6 +291,50 @@ defmodule Ritmica.GrowthWorkplaceTest do
     assert {:ok, []} = Campaigns.list(a, o)
   end
 
+  test "category lookup shows classifications and member search stays within the selected category" do
+    alias Ritmica.{CRM, Customers, Organizations}
+    s = studio("category-lookup")
+    a = s.owner.id
+    o = s.org.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm])
+    {:ok, group} = CRM.save_category(a, o, "Утро")
+    {:ok, one} = Customers.create(a, o, s.branch.id, %{name: "Анна Первая"})
+    {:ok, two} = Customers.create(a, o, s.branch.id, %{name: "Анна Вторая"})
+    {:ok, _} = CRM.assign_category(a, o, one.id, nil, group.id)
+    {:ok, _} = CRM.assign_category(a, o, s.customer.id, nil, group.id)
+    assert {:error, _} = CRM.category_search(-1, o, "Анна", 1)
+    assert {:error, _} = CRM.category_name(-1, o, group.id)
+    conn = staff_conn(s.owner, "category-lookup@example.test")
+    {:ok, v, _} = live(conn, RitmicaWeb.GrowthNavigation.path(o, :categories, s.branch.id))
+    render_change(form(v, "#category-lookup", %{"lookup" => " анна "}))
+    assert has_element?(v, "#category-result-#{one.id}", "Утро")
+    assert has_element?(v, "#category-result-#{two.id}", "Без категории")
+    refute has_element?(v, "#category-result-#{s.customer.id}")
+    render_click(element(v, "#client-name-#{two.id}"))
+    assert has_element?(v, "#customer-category-name", "Без категории")
+    render_click(element(v, "#customer-card a", "К результатам поиска"))
+    render_click(element(v, "#client-name-#{one.id}"))
+    assert has_element?(v, "#customer-category-name", "Утро")
+    render_click(element(v, "#customer-card a", "К результатам поиска"))
+    assert has_element?(v, "#category-lookup-input[value=анна]")
+    render_click(element(v, "#category-hit-#{one.id}"))
+    assert has_element?(v, "#member-open-#{s.customer.id}")
+    render_change(form(v, "#find-member", %{"name" => "Анна"}))
+    assert has_element?(v, "#member-open-#{one.id}")
+    refute has_element?(v, "#member-open-#{two.id}")
+    refute has_element?(v, "#member-open-#{s.customer.id}")
+    assert has_element?(v, "#crm-card [phx-click=membership]", "Убрать из категории")
+    render_click(element(v, "#member-open-#{one.id}"))
+    render_click(element(v, "#customer-card a", "К категории"))
+    assert has_element?(v, "#category-member-name[value=Анна]")
+    render_change(form(v, "#find-member", %{"name" => "Вторая"}))
+    assert has_element?(v, "#crm-card .work-empty", "Клиенты не найдены.")
+    render_click(element(v, "#crm-card [data-group-close]"))
+    assert has_element?(v, "#category-result-#{two.id}")
+    render_click(element(v, "#category-lookup a", "Сбросить"))
+    assert has_element?(v, "#crm-directory", "Утро")
+  end
+
   test "category membership is shared with the client card, preserves stage and checks stale transfers" do
     alias Ritmica.{CRM, Customers, Organizations}
     s = studio("membership")
@@ -302,6 +346,8 @@ defmodule Ritmica.GrowthWorkplaceTest do
     {:ok, _} = CRM.classify(a, o, c, old.id, "retained")
     conn = staff_conn(s.owner, "members@example.test")
     {:ok, v, _} = live(conn, RitmicaWeb.GrowthNavigation.path(o, :categories, s.branch.id))
+    assert has_element?(v, "header h1", "Категории клиентов")
+    assert has_element?(v, "#work-sidebar-nav a", "Категории клиентов")
     render_click(element(v, "#growth-open"))
 
     render_submit(

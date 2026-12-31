@@ -36,7 +36,7 @@
         />
       </RitmicaWeb.FilterBar.panel>
     </RitmicaWeb.FilterBar.form>
-    <div :if={@data.delivery == [] && @data.wait_sms == []} class="notification-empty" role="status">
+    <div :if={@data.delivery == [] && @data.wait_sms == []} class="notification-empty ritmica-empty" role="status">
       <strong>{gettext("Нет доставок по выбранным условиям")}</strong>
       <p class="work-hint">{gettext("Измените период или фильтры, чтобы проверить другие сообщения.")}</p>
     </div>

@@ -222,7 +222,7 @@ defmodule RitmicaWeb.WorkplaceControls do
 
   def empty_state(assigns) do
     ~H"""
-    <div class={["work-empty", @class]}>
+    <div class={["work-empty", "ritmica-empty", @class]}>
       <p role={if @announce, do: "status"}>{render_slot(@inner_block)}</p>
       {render_slot(@action)}
     </div>

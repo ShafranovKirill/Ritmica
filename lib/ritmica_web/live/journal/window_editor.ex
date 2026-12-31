@@ -731,7 +731,7 @@ defmodule RitmicaWeb.WindowEditor do
           </div>
           <SaladUI.Card.card :if={@draft["kind"] != "closed"} class="window-editor-section window-service-section">
             <h3>{gettext("Услуга")}</h3>
-            <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этой локации.")}</p>
+            <p :if={@draft["kind"] == "open" && @items == [] && @service == "all"} class="ritmica-empty-inline work-hint">{if @batch, do: gettext("Для выбранных интервалов нет общей услуги."), else: gettext("У сотрудника нет назначенных индивидуальных услуг в этой локации.")}</p>
             <RitmicaWeb.ServicePicker.picker id="window-service" name="w[service]" value={@service} query_name="w[service_query]" query={@query} categories={@categories} items={@items} shortcuts={@shortcuts}/>
             <AdminFields.field :if={@group} type="number" name="w[capacity]" min="1" label={gettext("Вместимость")} unit={gettext("мест")} value={@draft["capacity"]} placeholder={gettext("Из карточки занятия")}/>
             <RitmicaWeb.SpaceField.field :if={@group} id="window-space" name="w[space_id]"

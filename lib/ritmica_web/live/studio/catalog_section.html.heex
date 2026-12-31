@@ -123,7 +123,7 @@
           </dl>
           <SaladUI.Card.card class="work-card admin-stack catalog-field-group">
             <h3>{gettext("Где и кем оказывается")}</h3>
-            <p :if={locations == []} class="work-hint">{gettext("Нет назначений в доступных вам локациях.")}</p>
+            <p :if={locations == []} class="ritmica-empty-inline work-hint">{gettext("Нет назначений в доступных вам локациях.")}</p>
             <div :for={{branch, placement} <- locations} class="service-location-assignment">
               <strong>
                 <.link :if={branch_links && placement.staff_readable} class="table-entity-link" navigate={StudioNavigation.path(@data.org.id,:services,branch.id,Map.put(trail,"service_info",item.id))}>{branch.name}</.link>
@@ -137,7 +137,7 @@
                 </li>
               </ul>
               <p :if={!placement.staff_readable} class="work-hint">{gettext("Нет доступа к назначениям исполнителей.")}</p>
-              <p :if={placement.staff_readable && placement.people == []} class="work-hint">{gettext("Нет действующих назначений исполнителям.")}</p>
+              <p :if={placement.staff_readable && placement.people == []} class="ritmica-empty-inline work-hint">{gettext("Нет действующих назначений исполнителям.")}</p>
             </div>
           </SaladUI.Card.card>
           <SaladUI.Card.card :if={online} class="work-card admin-stack catalog-field-group">
@@ -200,7 +200,7 @@
   <p :if={!network && !@data.branch} class="work-hint">{gettext("Добавьте локацию в компании, чтобы настроить цены и доступность услуг.")}</p>
   <SaladUI.Card.card :if={!network && @data.branch && @data.local_services != []} class="work-card admin-card admin-stack">
     <h2>{gettext("Назначения и цены:")} {@data.branch.name}</h2>
-    <p :if={!Enum.any?(@data.offerings, &service(@data.local_services, &1.service_id))} class="work-hint">
+    <p :if={!Enum.any?(@data.offerings, &service(@data.local_services, &1.service_id))} class="ritmica-empty-inline work-hint">
       {gettext("В локации пока нет назначенных услуг.")}
     </p>
     <RitmicaWeb.Disclosure.section

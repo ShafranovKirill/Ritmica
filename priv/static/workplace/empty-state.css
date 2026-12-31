@@ -1,0 +1,24 @@
+/* Decorative only. The message and any actions remain accessible as text. */
+.ritmica-empty { text-align: center; }
+.ritmica-empty::before,
+.ritmica-empty-inline::before {
+  content: "";
+  background-color: var(--booking-muted, var(--muted));
+  mask: url("./inbox.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.ritmica-empty::before {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-inline: auto;
+  margin-bottom: .5rem;
+}
+.work-empty.ritmica-empty::before { margin-bottom: 0; }
+.ritmica-empty-inline::before {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-inline-end: .4em;
+  vertical-align: -.24em;
+}

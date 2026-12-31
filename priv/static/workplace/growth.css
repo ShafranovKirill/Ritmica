@@ -205,6 +205,7 @@
   #crm-directory tbody tr td:last-child::before { display:none; }
   #crm-directory tbody tr td:nth-child(4) { text-align:end; }
 }
+#crm-card .category-member { display:grid; justify-items:start; gap:.2rem; flex:1 1 10rem; min-width:0; overflow-wrap:anywhere; }
 #crm-card .crm-description { white-space:pre-wrap; line-height:1.5; }
 #crm-card .list-filter-fields { grid-template-columns:minmax(0,1fr); }
 #crm-card .entity-facts .admin-actions { justify-content:flex-start; }

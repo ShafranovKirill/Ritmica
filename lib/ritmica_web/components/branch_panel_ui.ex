@@ -85,7 +85,7 @@ defmodule RitmicaWeb.BranchPanelUI do
         <RitmicaWeb.Disclosure.section class="branch-panel-section work-nav-disclosure" open={@favorites_active} trigger_class="work-nav-item branch-panel-heading" role="group" aria-label={gettext("Избранное")}>
           <:title><span class="branch-panel-group-icon" aria-hidden="true"><.icon name="pin" /></span><span class="work-nav-label">{gettext("Избранное")}</span></:title>
           <div class="work-nav-children" data-flyout-title={gettext("Избранное")}>
-            <p :if={@panel.favorites == []} class="branch-panel-empty">{gettext("Избранных вкладок пока нет.")}</p>
+            <p :if={@panel.favorites == []} class="ritmica-empty-inline branch-panel-empty">{gettext("Избранных вкладок пока нет.")}</p>
             <div :for={{key, label, path} <- @panel.favorites} class="branch-panel-favorite">
               <.link navigate={path} aria-current={if @favorites_active && key == @panel.current, do: "page"}>{label}</.link>
               <button type="button" class="branch-panel-remove"

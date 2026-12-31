@@ -103,7 +103,7 @@
                   <RitmicaWeb.FilterBar.select :for={{key, rows, title, all} <- [{"customer", @data[:customers] || [], gettext("Клиент"), gettext("Все клиенты")}, {"actor", @data[:actors] || [], gettext("Сотрудник кассы"), gettext("Все сотрудники")}]}
                     id={"cash-" <> key} name={key} label={title} value={selected[key]} options={cash_options(rows, selected[key], all)} />
                   <p :if={length(@data[:customers] || []) == 51 || length(@data[:actors] || []) == 51} class="work-hint">{gettext("Показаны первые совпадения. Уточните имя.")}</p>
-                  <p :if={@search != "" && @data[:customers] == [] && @data[:actors] == []} class="work-hint">{gettext("Совпадений нет. Измените имя.")}</p>
+                  <p :if={@search != "" && @data[:customers] == [] && @data[:actors] == []} class="ritmica-empty-inline work-hint">{gettext("Совпадений нет. Измените имя.")}</p>
                 <% end %>
                 <RitmicaWeb.FilterBar.select :if={section == :cash} id="cash-operation" name="operation" label={gettext("Операция")} value={@params["operation"]}
                   options={[{gettext("Все операции"), ""}, {gettext("Приход"), "charge"}, {gettext("Возврат"), "refund"}]} />
@@ -414,7 +414,7 @@
                       <div><dt>{gettext("К оплате за визит")}</dt><dd>{booking_price(entry.balance, item.row.currency)}</dd></div>
                     </dl>
                     <h3>{gettext("Чеки")}</h3>
-                    <p :if={entry.receipts == []} class="work-hint">{gettext("Чеков пока нет.")}</p>
+                    <p :if={entry.receipts == []} class="ritmica-empty-inline work-hint">{gettext("Чеков пока нет.")}</p>
                     <.link :for={receipt <- entry.receipts} patch={path(org.id, :receipts, branch.id, %{"detail" => receipt.id})}
                       class="work-inline-link">{gettext("Чек №")}{receipt.id} {kind(receipt.kind)} · {label(receipt.status)}</.link>
                     <h3>{gettext("Возвраты по платежу №%{id}", id: item.row.id)}</h3>

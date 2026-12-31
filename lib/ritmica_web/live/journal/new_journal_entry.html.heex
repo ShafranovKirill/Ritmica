@@ -59,7 +59,7 @@
             <% services = booking_services(assigns) %>
             <RitmicaWeb.ServicePicker.picker id="appointment" name="entry[service]" value={@form["service"]} query_name="entry[service_query]" query={@form["service_query"]} categories={@service_categories} items={services}/>
             <p :if={services == [] && !@context.visit && @context.journal_params["scope"] != "personal" && RitmicaWeb.GroupNavigation.can_schedule?(@context.organization)}
-              class="work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
+              class="ritmica-empty-inline work-hint">{gettext("Нет услуг для персональной записи. Группу можно создать через «Действия» → «Групповое расписание».")}</p>
           </div>
           <header :if={@panel != "services"} class="appointment-panel-heading">
             <h3>{Enum.find_value(panel_labels(), fn {k,l} -> if k == @panel, do: l end)}</h3>

@@ -535,7 +535,7 @@ defmodule Ritmica.ProGroupScheduleTest do
     refute has_element?(view, direction, p.name)
     assert has_element?(view, "#group-schedule-#{id} .schedule-staff", p.name)
     assert has_element?(view, ".group-list-filters #group-filter-trigger + .journal-days")
-    assert has_element?(view, ".group-list-filters > #group-create", "Добавить расписание")
+    assert has_element?(view, ".group-list-filters > #group-create", "Создать серию")
     refute has_element?(view, ".admin-page-heading #group-create")
 
     render_click(element(view, "#group-create"))

@@ -194,20 +194,42 @@ defmodule RitmicaWeb.OperationsLive.CustomerCard do
           _ -> nil
         end
 
+      loyalty = client_loyalty(actor, org, customer, params)
+
       {:ok,
        %{
          client: customer,
+         category_name: client_category(actor, org, customer, loyalty),
          back: back_to_source(actor, org, params),
          standalone: params["standalone"] == "1",
          benefits: benefits,
          visits: page,
          consents: consents,
          email: email,
-         loyalty: client_loyalty(actor, org, customer, params)
+         loyalty: loyalty
        }}
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
+    end
+  end
+
+  defp client_category(actor, org, customer, loyalty) do
+    cond do
+      GrowthNavigation.crm_sections(org) == [] ->
+        nil
+
+      is_nil(customer.category_id) ->
+        gettext("Без категории")
+
+      loyalty ->
+        Enum.find_value(loyalty.categories, &(&1.id == customer.category_id && &1.name))
+
+      true ->
+        case CRM.category_name(actor, org.id, customer.category_id) do
+          {:ok, name} -> name
+          _ -> nil
+        end
     end
   end
 

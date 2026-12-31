@@ -159,7 +159,7 @@ defmodule RitmicaWeb.JournalWindows do
       <div class="journal-pop-panel">
         <div :if={@windows_mode && @window_service_ids != []} class="window-starts" aria-live="polite">
           <strong>{gettext("Доступное начало")}</strong>
-          <span :if={@window_slots == []}>{gettext("Нет доступного времени")}</span>
+          <span :if={@window_slots == []} class="ritmica-empty-inline">{gettext("Нет доступного времени")}</span>
           <span :for={slot <- @window_slots}>
             <span :if={length(@window_service_ids) > 1}>{slot.service_name} · </span>{slot.performer_name} · {local(
               slot.starts_at,
@@ -364,7 +364,7 @@ defmodule RitmicaWeb.JournalWindows do
       aria-live="polite"
     >
       <strong id="journal-own-availability-title">{gettext("Свободное время")}</strong>
-      <p :if={@window_slots == []}>{gettext("Нет доступного времени")}</p>
+      <p :if={@window_slots == []} class="ritmica-empty-inline">{gettext("Нет доступного времени")}</p>
       <ul :if={@window_slots != []}>
         <li :for={slot <- @window_slots}>
           <span :if={length(@window_service_ids) > 1}>{slot.service_name}  · </span>

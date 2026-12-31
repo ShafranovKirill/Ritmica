@@ -20,6 +20,7 @@
         <RitmicaWeb.JournalComponents.journal_icon name="arrow-left" />{@source_label || gettext("К клиентской базе")}
       </.link>
       <p>{branch.name}</p>
+      <p :if={@data[:category_name]} id="customer-category-name">{if client.category_id, do: gettext("Категория") <> " · "}{@data.category_name}</p>
       <p :if={@feedback} role="status">{@feedback}</p>
       <p :if={contacts?(org) && client.phone}>{RitmicaWeb.Values.phone(client.phone)}</p>
     </:summary>
@@ -29,7 +30,7 @@
     <div :if={current == "products"} class="admin-stack">
       <section :for={{kind,page} <- @data.benefits} class="work-card admin-card admin-stack">
         <h3>{if kind == :passes, do: gettext("Абонементы"), else: gettext("Сертификаты")}</h3>
-        <p :if={page.rows == []} class="work-hint">{gettext("Пока нет выдач.")}</p>
+        <p :if={page.rows == []} class="ritmica-empty-inline work-hint">{gettext("Пока нет выдач.")}</p>
         <.link :for={row <- page.rows} id={"customer-#{kind}-#{row.id}"} class="entity-product"
           navigate={RitmicaWeb.TableLinks.link(org,branch.id,if(kind == :passes,do: :pass,else: :certificate),row.id,trail)}>
           <strong>№{row.id} · {time(row.inserted_at,branch.time_zone)}</strong>
@@ -41,7 +42,7 @@
     </div>
   <SaladUI.Card.card :if={current == "visits"} class="work-card admin-card admin-stack">
     <h3>{gettext("История визитов")}</h3>
-    <p :if={@data.visits.rows == []}>{gettext("Записей пока нет.")}</p>
+    <p :if={@data.visits.rows == []} class="ritmica-empty-inline">{gettext("Записей пока нет.")}</p>
     <ul :if={@data.visits.rows != []} class="ops-items">
       <li :for={%{booking: visit, performer: performer, performer_id: performer_id, zone: zone, branch: visit_branch, space: space} <- @data.visits.rows}>
         <div>
@@ -114,7 +115,7 @@
       <dd>{if @data.email, do: gettext("Действует"), else: gettext("Нет действующего согласия")}</dd>
     </dl>
     <h3>{gettext("История согласий")}</h3>
-    <p :if={@data.consents.rows == []}>{gettext("Согласия пока не зарегистрированы.")}</p>
+    <p :if={@data.consents.rows == []} class="ritmica-empty-inline">{gettext("Согласия пока не зарегистрированы.")}</p>
     <div id="customer-consent-rows" class="table-collection">
       <ul :if={@data.consents.rows != []} class="ops-items">
         <li :for={consent <- @data.consents.rows}>

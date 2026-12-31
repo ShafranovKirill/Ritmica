@@ -19,12 +19,8 @@
       path={fn day -> GroupNavigation.schedule_path(@data, %{"day" => day}) end} />
     <RitmicaWeb.WorkplaceControls.action_link :if={GroupNavigation.can_create_schedule?(@data.org, @data.kind)}
       patch={GroupNavigation.schedule_path(@data, %{"day" => @data.day, "schedule" => "1"})}
-      variant="primary" class="schedule-create" id="group-create"
-      aria-label={if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}>
-      <span class="schedule-create-icon" aria-hidden="true">
-        <RitmicaWeb.JournalComponents.journal_icon name="plus" />
-      </span>
-      <span>{if @data.kind == :personal, do: gettext("Создать расписание"), else: gettext("Добавить расписание")}</span>
+      variant="primary" class="schedule-create" id="group-create">
+      {gettext("Создать серию")}
     </RitmicaWeb.WorkplaceControls.action_link>
     <div :if={map_size(active_filters) > 0} class="group-filter-summary">
       <span class="work-hint">{filter_summary(@data, active_filters)}</span>

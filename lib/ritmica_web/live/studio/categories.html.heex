@@ -1,6 +1,6 @@
 <section>
   <% network = StudioNavigation.network?(@data.action) %>
-  <p :if={@data.categories == []} class="work-hint">{gettext("Пока нет категорий.")}</p>
+  <p :if={@data.categories == []} class="ritmica-empty work-hint">{gettext("Пока нет категорий.")}</p>
   <ul id="category-order" phx-hook={if !network, do: "CategoryOrder"} class="order-list category-list">
     <li :for={category <- @data.categories} id={"category-#{category.id}"} data-category={category.id}>
       <SaladUI.Card.card class="order-card category-card shadow-none">

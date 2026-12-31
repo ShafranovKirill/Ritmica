@@ -407,10 +407,12 @@ defmodule Ritmica.WorkScheduleTest do
     conn = staff_conn(s.owner)
     {:ok, view, _} = live(conn, base <> "/work-schedule?date=#{s.day}&view=week")
 
-    assert has_element?(view, "header .schedule-mode a[aria-current=page]", "План")
-    view |> element("header .schedule-mode a", "Факт") |> render_click()
-    assert has_element?(view, "header .schedule-mode a[aria-current=page]", "Факт")
-    assert assert_patch(view) =~ "mode=actual"
+    refute has_element?(view, "header .schedule-mode")
+    assert has_element?(view, "#schedule-period .schedule-mode + .schedule-view")
+    assert has_element?(view, ".schedule-mode button[aria-pressed=true]", "План")
+    view |> element(".schedule-mode button", "Факт") |> render_click()
+    assert has_element?(view, ".schedule-mode button[aria-pressed=true]", "Факт")
+    refute has_element?(view, ".schedule-mode a")
     assert has_element?(view, ".schedule-legend li:nth-child(1)", "Занят занятиями")
     assert has_element?(view, ".schedule-legend li:nth-child(2)", "Свободно")
     assert has_element?(view, ".schedule-legend li:nth-child(3)", "Недоступно")
@@ -472,9 +474,8 @@ defmodule Ritmica.WorkScheduleTest do
     assert has_element?(view, "#schedule-filter-panel .schedule-availability", "С графиком")
 
     view |> form("#schedule-filters", %{"search" => "Анна"}) |> render_change()
-    view |> element(".schedule-mode a", "Факт") |> render_click()
-    query = assert_patch(view) |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
-    assert %{"date" => to_string(s.day), "view" => "week", "mode" => "actual"} == query
+    view |> element(".schedule-mode button", "Факт") |> render_click()
+    assert has_element?(view, ".schedule-view [aria-current=true]", "Неделя")
     assert has_element?(view, "#schedule-search[value='Анна']")
     assert has_element?(view, "#schedule-filter-panel .schedule-activity-controls", "Свободно")
     assert has_element?(view, "#schedule-filters #schedule-filter-sort button")
@@ -1144,8 +1145,11 @@ defmodule Ritmica.WorkScheduleTest do
     for {period, days} <- [{"week", 7}, {"month", Date.days_in_month(today)}] do
       {:ok, view, _} = live(conn, "#{path}?date=#{today}&view=#{period}")
       plan_header = render(element(view, header))
-      view |> element(".schedule-mode a", "Факт") |> render_click()
-      assert assert_patch(view) =~ "view=#{period}"
+      view |> element(".schedule-mode button", "Факт") |> render_click()
+      assert has_element?(view, ".schedule-mode button[aria-pressed=true]", "Факт")
+      assert render(element(view, header)) == plan_header
+      view |> element(".schedule-mode button", "План") |> render_click()
+      assert has_element?(view, ".schedule-mode button[aria-pressed=true]", "План")
       assert render(element(view, header)) == plan_header
       assert has_element?(view, header <> " th.schedule-period-heading[colspan='#{days}'] > span")
       assert has_element?(view, header <> " th[aria-current=date] > b", to_string(today.day))

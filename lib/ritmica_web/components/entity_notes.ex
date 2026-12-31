@@ -194,7 +194,7 @@ defmodule RitmicaWeb.EntityNotes do
       <p :if={@notice} role="status" class="work-hint">{@notice}</p>
       <%= if @page do %>
         <div :if={!open? && (@page.write? || @page.rows == [])} class="note-start">
-          <p :if={@page.rows == []} class="work-hint">{gettext("Заметок пока нет.")}</p>
+          <p :if={@page.rows == []} class="ritmica-empty-inline work-hint">{gettext("Заметок пока нет.")}</p>
           <RitmicaWeb.WorkplaceControls.button :if={@page.write?} id={"#{@form_id}-add"} type="button" variant="outline" phx-click="new" phx-target={@myself}
             phx-mounted={if @return_focus, do: Phoenix.LiveView.JS.focus()}>
             <RitmicaWeb.JournalComponents.journal_icon name="plus" />
@@ -213,7 +213,7 @@ defmodule RitmicaWeb.EntityNotes do
             <RitmicaWeb.WorkplaceControls.button :if={@editing || @creating} type="button" variant="outline" data-editor-exit phx-click="cancel" phx-target={@myself}>{gettext("Отмена")}</RitmicaWeb.WorkplaceControls.button>
           </div>
         </form>
-        <p :if={!@on_demand && @page.rows == [] && !@cursor} class="work-hint">{gettext("Заметок пока нет.")}</p>
+        <p :if={!@on_demand && @page.rows == [] && !@cursor} class="ritmica-empty-inline work-hint">{gettext("Заметок пока нет.")}</p>
         <article :for={row <- @page.rows} id={"#{@id}-row-#{row.id}"}>
           <header><strong>{row.author || gettext("Сотрудник")}</strong>
             <time datetime={DateTime.to_iso8601(row.inserted_at)}>{row.inserted_at |> DateTime.shift_zone!(@zone || "Etc/UTC") |> Calendar.strftime("%d.%m.%Y %H:%M")}</time>

@@ -121,7 +121,7 @@
         <CounterpartyFields.details :if={!@data.editing && @data.tab != "organizations"} section={@data.tab} party={party}/>
         <SaladUI.Card.card :if={@data.tab == "organizations"} class="work-card admin-card admin-stack">
           <h2>{gettext("Компании контрагента")}</h2>
-          <p :if={party.organizations == []} class="work-hint">{gettext("Компании пока не назначены.")}</p>
+          <p :if={party.organizations == []} class="ritmica-empty-inline work-hint">{gettext("Компании пока не назначены.")}</p>
           <div :for={org <- party.organizations} class="admin-row">
             <.link navigate={"/admin/companies/#{org.id}?tab=owners"} class="work-inline-link">{org.name}</.link>
             <RitmicaWeb.WorkplaceControls.button type="button" variant="outline" phx-click="revoke-party" phx-value-organization={org.id} aria-label={gettext("Убрать компанию %{name}", name: org.name)}>{gettext("Убрать")}</RitmicaWeb.WorkplaceControls.button>
@@ -131,7 +131,7 @@
       <AdminFields.create_dialog :if={@data.tab == "organizations" && @params["add"] == "1"}
         id="organization-dialog" title={gettext("Добавить компанию")} trigger="add-organization"
         close_path={counterparty_path(party.id, @params, %{"tab" => "organizations"})}>
-        <p :if={@data.orgs == []} class="work-hint">{gettext("Все доступные компании уже назначены.")}</p>
+        <p :if={@data.orgs == []} class="ritmica-empty-inline work-hint">{gettext("Все доступные компании уже назначены.")}</p>
         <form :if={@data.orgs != []} id="assign-organization" phx-submit="assign-party" class="admin-stack">
           <.field name="organization" type="select" label={gettext("Компания")} required error={@errors["organization"]} options={[{gettext("Выберите компанию"),""} | Enum.map(@data.orgs,&{&1.name,&1.id})]}/>
           <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Добавить компанию")}</RitmicaWeb.WorkplaceControls.button>
@@ -330,7 +330,7 @@
           <.field name="counterparty" label={gettext("Контрагент")} type="select" required options={[{gettext("Выберите контрагента"),""} | Enum.map(@data.parties,&{&1.name,&1.id})]} error={@errors["counterparty"]}/>
           <RitmicaWeb.WorkplaceControls.button variant="primary">{gettext("Добавить")}</RitmicaWeb.WorkplaceControls.button>
         </form>
-        <p :if={@data.parties == []}>{gettext("Нет контрагентов для добавления.")}</p>
+        <p :if={@data.parties == []} class="ritmica-empty-inline">{gettext("Нет контрагентов для добавления.")}</p>
         <div class="admin-actions">
           <RitmicaWeb.WorkplaceControls.action_link navigate="/admin/counterparties?new=1" variant="outline">{gettext("Создать контрагента")}</RitmicaWeb.WorkplaceControls.action_link>
           <RitmicaWeb.WorkplaceControls.action_link :if={@data.owner_setup? && !@data.invitation} patch={organization_tab(@data.organization.id,"access",@params)} variant="outline">{gettext("Пригласить по почте")}</RitmicaWeb.WorkplaceControls.action_link>

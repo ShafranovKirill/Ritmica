@@ -234,6 +234,7 @@ try {
     await card.locator(".table-action").last().hover();
     assert(await card.evaluate(el => el.matches(":hover") &&
       [...el.cells].every(c => getComputedStyle(c).backgroundColor === "rgba(0, 0, 0, 0)")));
+    assert.equal(await page.locator("#group-create").innerText(), "Создать серию");
     await page.locator("#group-create").click();
     await page.locator("#group-period-end").waitFor();
     assert.equal(await page.getByRole("button", { name: "Еженедельно" }).count(), 0);

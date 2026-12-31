@@ -11,6 +11,7 @@ defmodule RitmicaWeb.CustomerTable do
   attr(:contacts, :boolean, required: true)
   slot(:location, required: true)
   slot(:performer)
+  slot(:category)
   slot(:action, required: true)
 
   def table(assigns) do
@@ -28,6 +29,7 @@ defmodule RitmicaWeb.CustomerTable do
         </:col>
         <:col :let={row} label={gettext("Локация")}>{render_slot(@location, row)}</:col>
         <:col :if={@performer != []} :let={row} label={gettext("Исполнитель")}>{render_slot(@performer, row)}</:col>
+        <:col :if={@category != []} :let={row} label={gettext("Категория")}>{render_slot(@category, row)}</:col>
         <:col :if={@contacts} :let={row} label={gettext("Телефон")} class="customer-phone">{row.phone || "—"}</:col>
         <:col :let={row} label={gettext("Действия")} class="row-actions" align="end" label_visibility={:header}>
           <% path = @open.(row) %>

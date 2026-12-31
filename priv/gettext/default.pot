@@ -9205,6 +9205,11 @@ msgstr ""
 msgid "Создать занятие"
 msgstr ""
 
+#: lib/ritmica_web/live/groups/schedules.html.heex:23
+#, elixir-autogen, elixir-format
+msgid "Создать серию"
+msgstr ""
+
 #: lib/ritmica_web/live/journal/new_journal_entry.ex:258
 #, elixir-autogen, elixir-format
 msgid "Создать запись"
@@ -13134,4 +13139,9 @@ msgid "Панель управления"
 msgstr ""
 
 msgid "Продвижение"
+msgstr ""
+
+#: lib/ritmica_web/live/growth/growth_live.html.heex:722
+#, elixir-autogen, elixir-format
+msgid "К результатам поиска"
 msgstr ""

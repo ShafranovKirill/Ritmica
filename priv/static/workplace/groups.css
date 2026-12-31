@@ -187,7 +187,6 @@
 
 #personal-schedule-list th:first-child { width: 20%; }
 .personal-schedule-available { color: var(--success); font-weight: 600; }
-.schedule-create-icon { display: none; }
 
 .personal-schedule-dates {
   container-type: inline-size;
@@ -228,13 +227,11 @@
   #groups-screen .journal-days .journal-control { padding-inline: .4rem; }
   #groups-screen .journal-days .journal-date-full { display: none; }
   #groups-screen .journal-days .journal-date-short { display: inline; }
-  #groups-screen .schedule-create { width: var(--control-height-touch); min-height: var(--control-height-touch); padding: 0; }
-  .schedule-create-icon { display: inline-flex; }
-  .schedule-create > span:not(.schedule-create-icon) { display: none; }
+  #groups-screen .schedule-create { min-height: var(--control-height-touch); white-space: nowrap; }
 }
 
 @container group-schedules (max-width: 36rem) {
-  #group-search { flex-basis: 100%; max-width: none; }
+  #group-search { flex-basis: calc(100% - var(--control-height-touch) - .4rem); max-width: none; }
 }
 
 @container group-schedules (max-width: 25rem) {

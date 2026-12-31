@@ -120,7 +120,7 @@ defmodule RitmicaWeb.GrowthLive.CampaignComposer do
         </dl>
         <RitmicaWeb.WorkplaceControls.alert :if={!@preview.enabled} kind="status">{message(@preview.channel_error)}</RitmicaWeb.WorkplaceControls.alert>
         <RitmicaWeb.WorkplaceControls.alert :if={length(@preview.rows) > 1000} kind="status">{gettext("В сегменте больше 1000 клиентов. Уточните условия отбора.")}</RitmicaWeb.WorkplaceControls.alert>
-        <p :if={eligible(@preview) == 0} role="status">{if @preview.rows == [], do: gettext("В сегменте нет клиентов."), else: gettext("Все получатели исключены.")}</p>
+        <p :if={eligible(@preview) == 0} role="status" class="ritmica-empty-inline">{if @preview.rows == [], do: gettext("В сегменте нет клиентов."), else: gettext("Все получатели исключены.")}</p>
         <RitmicaWeb.WorkplaceControls.button :if={!@preview.enabled} type="button" variant="outline" phx-click="settings" phx-target={@myself}>{gettext("Настроить канал")}</RitmicaWeb.WorkplaceControls.button>
         <RitmicaWeb.WorkplaceControls.button :if={eligible(@preview) == 0 || length(@preview.rows) > 1000} type="button" variant="outline" phx-click="segment" phx-value-id={@preview.segment} phx-target={@myself}>{gettext("Изменить условия")}</RitmicaWeb.WorkplaceControls.button>
       </SaladUI.Card.card>

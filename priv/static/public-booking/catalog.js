@@ -47,7 +47,7 @@ export function catalogList({catalog, state, save, t, serviceCard, fetchPage}) {
     list.append(...page.items.map(serviceCard));
     tail.replaceChildren();
     if (page.remaining) tail.append(action(t("Показать ещё") + " · " + page.remaining, () => load(list.children.length)));
-    if (!page.matched) tail.append(node("p", {}, [t("Ничего не найдено")]), action(t("Сбросить фильтры"), () => {
+    if (!page.matched) tail.append(node("p", {class: "ritmica-empty"}, [t("Ничего не найдено")]), action(t("Сбросить фильтры"), () => {
       input.value = "";
       sync("");
       filter("");

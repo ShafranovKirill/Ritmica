@@ -5213,6 +5213,9 @@ msgstr "Create a look"
 msgid "Создать занятие"
 msgstr "Create class"
 
+msgid "Создать серию"
+msgstr "Create series"
+
 msgid "Создать запись"
 msgstr "Create booking"
 
@@ -8603,3 +8606,6 @@ msgstr "Booking page"
 
 msgid "Продвижение"
 msgstr "Marketing"
+
+msgid "К результатам поиска"
+msgstr "Back to search results"

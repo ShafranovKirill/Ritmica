@@ -23,6 +23,7 @@ defmodule RitmicaWeb.NavigationItems do
     "clients" => {gettext_noop("Клиенты"), "book-user"},
     "client_list" => {gettext_noop("Клиентская база"), "book-user"},
     "categories" => {gettext_noop("Категории"), "layers"},
+    "customer_categories" => {gettext_noop("Категории клиентов"), "layers"},
     "services" => {gettext_noop("Услуги"), "clipboard-list"},
     "notifications" => {gettext_noop("Уведомления"), "megaphone"},
     "segments" => {gettext_noop("Сегменты"), "users-round"},
