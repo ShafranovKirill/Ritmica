@@ -380,7 +380,9 @@ dialog.journal-sale-dialog { position: fixed; inset: 0; margin: auto; width: min
     position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
 }
-@container journal (max-width: 355px) {
+@container journal (max-width: 380px) {
+  .journal-topline .journal-window-filters {flex-basis:5rem}
+  .journal-topline .journal-service-trigger {max-width:100%; min-width:0}
   #journal-new-booking .journal-booking-label {position:absolute; clip-path:inset(50%); overflow:hidden; width:1px; white-space:nowrap}
   #journal-new-booking {width:var(--schedule-control-size); padding:0}
 }
