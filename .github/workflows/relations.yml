@@ -64,6 +64,23 @@ jobs:
       - name: Check accepted people operations
         run: |
           mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
+      - name: Capture visits-v1 before migration
+        env:
+          RELATIONS_TARGET: visits
+          RELATIONS_SUITE: visits-v1
+        run: |
+          dir=development/reports/relations
+          mkdir -p visits-old/plans
+          mix format "$dir/profile.exs"
+          cp "$dir/profile.exs" visits-old/
+          RELATIONS_SMOKE=1 RELATIONS_PLANS=visits-old/plans mix run "$dir/profile.exs"
+          for i in 1 2 3; do mix run "$dir/profile.exs" visits-old/old-$i.json; done
+          python3 -B "$dir/compare.py" visits-old/old > visits-old/README.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: visits-old
+          path: visits-old/
       - name: Alternate six independent pairs
         if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[directories]') }}
         run: |

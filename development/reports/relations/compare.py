@@ -20,6 +20,10 @@ if os.environ.get("RELATIONS_SUITE") == "people-v1":
         "Компании сотрудника", "Локации владельца", "Явные локации", "Команда",
         "Членства", "Локации оператора", "Компания оператора", "Поиск клиентов", "Пустой поиск"
     ]))
+if os.environ.get("RELATIONS_SUITE") == "visits-v1":
+    CASES = dict(zip((f"V{i}" for i in range(1, 8)), [
+        "Master", "Pro", "Журнал", "Предпросмотр", "Календарь", "Фоновый расчёт", "Пустой день"
+    ]))
 SIZES = ["1", "10", "100"]
 COLUMNS = ["wall_us", "sql", "rows", "db_us", "queue_us", "decode_us"]
 

@@ -75,6 +75,11 @@ defmodule RelationsProfile do
 
   defp group(_), do: :p
 
+  defp assert_route!("V" <> _ = key, groups, events) do
+    if Enum.any?(events, &(&1.result != :ok)) or (groups == [] and events != []),
+      do: raise("unexpected route #{key}")
+  end
+
   defp assert_route!("D" <> _ = key, groups, events) do
     required = if :d in groups, do: expected(key), else: []
     seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
@@ -183,7 +188,7 @@ defmodule RelationsProfile do
   defp measure({key, fun, check}, n, i) do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
-    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8) do
+    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 V1 V2 V3 V4 V5 V6 V7) do
       Process.put(:statements, [])
     end
 
@@ -303,6 +308,7 @@ defmodule RelationsProfile do
     end
   end
 
+  def groups("old", "visits"), do: @groups ++ [:d]
   def groups("old", nil), do: []
   def groups("old", target) when target in ["people", "combined", "catalog"], do: @groups
   def groups("new", "people"), do: [:d]
@@ -338,10 +344,11 @@ defmodule RelationsProfile do
     budgets = [8, 9, 8, 9, 11, 11, 11, 9, 8, 9, 36, 46, 66, 48, 57, 12, 12, 12, 12]
 
     limits =
-      if System.get_env("RELATIONS_SUITE") == "people-v1" do
+      case System.get_env("RELATIONS_SUITE") do
+        "visits-v1" -> Enum.zip(~w(V1 V2 V3 V4 V5 V6 V7), [18, 18, 40, 40, 30, 20, 18])
+        "people-v1" ->
         Enum.zip(~w(D1 D2 D3 D4 D5 D6 D7 D8 D9), [2, 9, 9, 11, 8, 7, 6, 9, 9])
-      else
-        Enum.zip(keys, budgets)
+        _ -> Enum.zip(keys, budgets)
       end
 
     for {key, budget} <- limits do
@@ -376,7 +383,63 @@ defmodule RelationsProfile do
   end
 
   defp scenarios(n) do
-    if System.get_env("RELATIONS_SUITE") == "people-v1", do: people(n), else: catalog(n)
+    case System.get_env("RELATIONS_SUITE") do
+      "visits-v1" -> visits(n)
+      "people-v1" -> people(n)
+      _ -> catalog(n)
+    end
+  end
+
+  defp visits(n) do
+    alias Ritmica.{CalendarFeed, Publication, ReadProfile}
+    alias Ritmica.Scheduling.{AvailabilityBuild, Calendar, Journal, Scope}
+
+    [master, pro] =
+      for mode <- [:master, :pro] do
+        s = ReadProfile.managed(mode, "visits-#{mode}-#{n}")
+        ReadProfile.publish(s)
+        first = ReadProfile.populate(s, 1..1)
+
+        ids =
+          if mode == :pro and n > 1 do
+            shared_space!(s, 100)
+            [first.person.id | for(i <- 2..n, do: ReadProfile.populate(s, i..i).person.id)]
+          else
+            [first.person.id]
+          end
+
+        Map.put(s, :ids, ids)
+      end
+
+    a = pro.owner.id
+    o = pro.org.id
+    b = pro.branch.id
+    {:ok, url} = CalendarFeed.issue(a, o)
+    token = Path.basename(url, ".ics")
+
+    day = fn s, date ->
+      params = %{"branch_id" => to_string(s.branch.id), "service_id" => to_string(s.service.id), "date" => to_string(date)}
+      Ritmica.PublicBooking.availability({s.org.slug, {:slug, "day"}, nil}, params)
+    end
+
+    background = fn ->
+      Ritmica.OrganizationStorage.run(o, fn ->
+        with {:ok, location} <- Scope.branch(:system, o, b, :read) do
+          facts = Calendar.period_facts(location, pro.ids, Date.range(pro.day, pro.day), 0)
+          {:ok, AvailabilityBuild.calculate(facts)}
+        end
+      end)
+    end
+
+    [
+      {"V1", fn -> day.(master, master.day) end, fn v -> length(v.slots) == 38 end},
+      {"V2", fn -> day.(pro, pro.day) end, fn v -> length(v.slots) == 38 * n end},
+      {"V3", fn -> Journal.list(a, o, b, pro.day, :day) end, fn v -> length(v) == n end},
+      {"V4", fn -> Publication.preview(a, o) end, fn v -> is_integer(v.revision) end},
+      {"V5", fn -> CalendarFeed.render(token) end, fn v -> length(:binary.matches(v, "BEGIN:VEVENT")) == n end},
+      {"V6", background, fn v -> map_size(v) == n end},
+      {"V7", fn -> day.(pro, Date.add(pro.day, 1)) end, fn v -> v.slots == [] end}
+    ]
   end
 
   defp people(n) do
