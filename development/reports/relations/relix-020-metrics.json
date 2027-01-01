@@ -1,0 +1,688 @@
+{
+  "columns": [
+    "queries",
+    "rows",
+    "median_us",
+    "median_process_bytes"
+  ],
+  "order": [
+    "old1",
+    "new1",
+    "new2",
+    "old2",
+    "old3",
+    "new3"
+  ],
+  "samples": {
+    "windows1": {
+      "old": [
+        [
+          15,
+          107,
+          7481,
+          231232
+        ],
+        [
+          15,
+          107,
+          7933,
+          231232
+        ],
+        [
+          15,
+          107,
+          6364,
+          231232
+        ]
+      ],
+      "new": [
+        [
+          15,
+          107,
+          7057,
+          264576
+        ],
+        [
+          15,
+          107,
+          8293,
+          264576
+        ],
+        [
+          15,
+          107,
+          6293,
+          264576
+        ]
+      ]
+    },
+    "branches1": {
+      "old": [
+        [
+          8,
+          5,
+          905,
+          122792
+        ],
+        [
+          8,
+          5,
+          924,
+          122792
+        ],
+        [
+          8,
+          5,
+          789,
+          122792
+        ]
+      ],
+      "new": [
+        [
+          8,
+          5,
+          941,
+          176904
+        ],
+        [
+          8,
+          5,
+          1170,
+          176904
+        ],
+        [
+          8,
+          5,
+          956,
+          176904
+        ]
+      ]
+    },
+    "spaces1": {
+      "old": [
+        [
+          3,
+          2,
+          360,
+          164184
+        ],
+        [
+          3,
+          2,
+          359,
+          164184
+        ],
+        [
+          3,
+          2,
+          331,
+          164184
+        ]
+      ],
+      "new": [
+        [
+          2,
+          1,
+          311,
+          89240
+        ],
+        [
+          2,
+          1,
+          414,
+          89240
+        ],
+        [
+          2,
+          1,
+          231,
+          89240
+        ]
+      ]
+    },
+    "windows10": {
+      "old": [
+        [
+          24,
+          125,
+          6804,
+          264648
+        ],
+        [
+          24,
+          125,
+          7501,
+          264648
+        ],
+        [
+          24,
+          125,
+          7276,
+          264648
+        ]
+      ],
+      "new": [
+        [
+          15,
+          116,
+          6240,
+          143424
+        ],
+        [
+          15,
+          116,
+          6768,
+          143424
+        ],
+        [
+          15,
+          116,
+          6815,
+          143424
+        ]
+      ]
+    },
+    "branches10": {
+      "old": [
+        [
+          17,
+          14,
+          1741,
+          197672
+        ],
+        [
+          17,
+          14,
+          1894,
+          197672
+        ],
+        [
+          17,
+          14,
+          1939,
+          197672
+        ]
+      ],
+      "new": [
+        [
+          8,
+          14,
+          854,
+          176904
+        ],
+        [
+          8,
+          14,
+          991,
+          176904
+        ],
+        [
+          8,
+          14,
+          894,
+          176904
+        ]
+      ]
+    },
+    "spaces10": {
+      "old": [
+        [
+          3,
+          11,
+          422,
+          164184
+        ],
+        [
+          3,
+          11,
+          344,
+          164184
+        ],
+        [
+          3,
+          11,
+          516,
+          164184
+        ]
+      ],
+      "new": [
+        [
+          2,
+          10,
+          296,
+          164112
+        ],
+        [
+          2,
+          10,
+          311,
+          143424
+        ],
+        [
+          2,
+          10,
+          303,
+          164112
+        ]
+      ]
+    },
+    "windows100": {
+      "old": [
+        [
+          114,
+          305,
+          17517,
+          690288
+        ],
+        [
+          114,
+          305,
+          21238,
+          690288
+        ],
+        [
+          114,
+          305,
+          18223,
+          690288
+        ]
+      ],
+      "new": [
+        [
+          15,
+          206,
+          10788,
+          427272
+        ],
+        [
+          15,
+          206,
+          10171,
+          427272
+        ],
+        [
+          15,
+          206,
+          10142,
+          427272
+        ]
+      ]
+    },
+    "branches100": {
+      "old": [
+        [
+          107,
+          104,
+          11805,
+          285344
+        ],
+        [
+          107,
+          104,
+          13527,
+          285344
+        ],
+        [
+          107,
+          104,
+          10708,
+          285344
+        ]
+      ],
+      "new": [
+        [
+          8,
+          104,
+          4171,
+          176904
+        ],
+        [
+          8,
+          104,
+          1361,
+          197600
+        ],
+        [
+          8,
+          104,
+          1114,
+          197600
+        ]
+      ]
+    },
+    "spaces100": {
+      "old": [
+        [
+          3,
+          101,
+          584,
+          264648
+        ],
+        [
+          3,
+          101,
+          532,
+          264648
+        ],
+        [
+          3,
+          101,
+          519,
+          197672
+        ]
+      ],
+      "new": [
+        [
+          2,
+          100,
+          1298,
+          285272
+        ],
+        [
+          2,
+          100,
+          519,
+          285272
+        ],
+        [
+          2,
+          100,
+          429,
+          285272
+        ]
+      ]
+    },
+    "reports100": {
+      "old": [
+        [
+          0,
+          0,
+          27,
+          68608
+        ],
+        [
+          0,
+          0,
+          31,
+          68608
+        ],
+        [
+          0,
+          0,
+          29,
+          68608
+        ]
+      ],
+      "new": [
+        [
+          0,
+          0,
+          123,
+          68536
+        ],
+        [
+          0,
+          0,
+          36,
+          68536
+        ],
+        [
+          0,
+          0,
+          37,
+          68536
+        ]
+      ]
+    },
+    "reports10000": {
+      "old": [
+        [
+          0,
+          0,
+          8430,
+          7638144
+        ],
+        [
+          0,
+          0,
+          8614,
+          7638144
+        ],
+        [
+          0,
+          0,
+          8422,
+          7638144
+        ]
+      ],
+      "new": [
+        [
+          0,
+          0,
+          14292,
+          2918448
+        ],
+        [
+          0,
+          0,
+          4621,
+          2918448
+        ],
+        [
+          0,
+          0,
+          4691,
+          2918448
+        ]
+      ]
+    }
+  },
+  "plans": {
+    "old3-windows100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.022,
+        "Node Type": "Limit",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.021,
+            "Index Name": "performer_branches_pkey",
+            "Node Type": "Index Scan",
+            "Plans": [],
+            "Relation Name": "performer_branches",
+            "Rows Removed by Filter": 0,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 3,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "old3-branches100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.026,
+        "Index Name": "branches_spaces_creation_key",
+        "Node Type": "Index Scan",
+        "Plans": [],
+        "Relation Name": "branches",
+        "Rows Removed by Filter": 99,
+        "Shared Hit Blocks": 4,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "old3-spaces100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 100,
+        "Actual Total Time": 0.046,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 100,
+            "Actual Total Time": 0.034,
+            "Index Name": "branch_spaces_active_order",
+            "Node Type": "Index Scan",
+            "Plans": [],
+            "Relation Name": "branch_spaces",
+            "Shared Hit Blocks": 6,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 6,
+        "Shared Read Blocks": 0
+      },
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.008,
+        "Node Type": "Bitmap Heap Scan",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 1,
+            "Actual Total Time": 0.004,
+            "Index Name": "service_branches_organization_id_branch_id_service_id_index",
+            "Node Type": "Bitmap Index Scan",
+            "Plans": [],
+            "Shared Hit Blocks": 1,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Relation Name": "service_branches",
+        "Rows Removed by Filter": 0,
+        "Shared Hit Blocks": 2,
+        "Shared Read Blocks": 0
+      },
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 0,
+        "Actual Total Time": 0.005,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 0,
+            "Actual Total Time": 0.004,
+            "Node Type": "Bitmap Heap Scan",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 0,
+                "Actual Total Time": 0.003,
+                "Index Name": "branch_space_services_pkey",
+                "Node Type": "Bitmap Index Scan",
+                "Plans": [],
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Relation Name": "branch_space_services",
+            "Shared Hit Blocks": 2,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 2,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "new3-windows100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 1,
+        "Actual Total Time": 0.073,
+        "Node Type": "Aggregate",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 100,
+            "Actual Total Time": 0.067,
+            "Index Name": "performer_branches_pkey",
+            "Node Type": "Index Scan",
+            "Plans": [],
+            "Relation Name": "performer_branches",
+            "Rows Removed by Filter": 0,
+            "Shared Hit Blocks": 4,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 4,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "new3-branches100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 100,
+        "Actual Total Time": 0.033,
+        "Index Name": "branches_spaces_creation_key",
+        "Node Type": "Index Scan",
+        "Plans": [],
+        "Relation Name": "branches",
+        "Rows Removed by Filter": 0,
+        "Shared Hit Blocks": 4,
+        "Shared Read Blocks": 0
+      }
+    ],
+    "new3-spaces100": [
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 100,
+        "Actual Total Time": 0.164,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 100,
+            "Actual Total Time": 0.091,
+            "Index Name": "branch_spaces_active_order",
+            "Node Type": "Index Scan",
+            "Plans": [],
+            "Relation Name": "branch_spaces",
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 5,
+        "Shared Read Blocks": 0
+      },
+      {
+        "Actual Loops": 1,
+        "Actual Rows": 0,
+        "Actual Total Time": 0.007,
+        "Node Type": "Sort",
+        "Plans": [
+          {
+            "Actual Loops": 1,
+            "Actual Rows": 0,
+            "Actual Total Time": 0.006,
+            "Node Type": "Bitmap Heap Scan",
+            "Plans": [
+              {
+                "Actual Loops": 1,
+                "Actual Rows": 0,
+                "Actual Total Time": 0.003,
+                "Index Name": "branch_space_services_pkey",
+                "Node Type": "Bitmap Index Scan",
+                "Plans": [],
+                "Shared Hit Blocks": 2,
+                "Shared Read Blocks": 0
+              }
+            ],
+            "Relation Name": "branch_space_services",
+            "Shared Hit Blocks": 2,
+            "Shared Read Blocks": 0
+          }
+        ],
+        "Shared Hit Blocks": 2,
+        "Shared Read Blocks": 0
+      }
+    ]
+  }
+}

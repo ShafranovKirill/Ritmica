@@ -65,7 +65,7 @@ defmodule RelationsProfile do
     }
 
     seen =
-      for %{key: {owner, _} = name, version: 1, result: :ok} <- events,
+      for %{key: {owner, _} = name, result: :ok} <- events,
           owner in [:campaigns, :delivery, :reports, :audit, :operations, :network],
           do: name
 
@@ -74,7 +74,7 @@ defmodule RelationsProfile do
   end
 
   defp assert_route!("M" <> _ = key, events) do
-    seen = for %{key: {:money, name}, version: 1} <- events, do: name
+    seen = for %{key: {:money, name}} <- events, do: name
 
     required =
       case key do
@@ -112,7 +112,7 @@ defmodule RelationsProfile do
   end
 
   defp assert_route!("D" <> _ = key, events) do
-    seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
+    seen = for %{key: {_, name}, result: :ok} <- events, do: name
 
     unless MapSet.new(seen) == MapSet.new(expected(key)) and length(seen) == length(events),
       do: raise("wrong path #{key}: #{inspect(seen)}")
@@ -127,7 +127,7 @@ defmodule RelationsProfile do
     if people != [] and Enum.any?(people, &(&1.result != :ok)),
       do: raise("unexpected access route #{key}")
 
-    seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
+    seen = for %{key: {_, name}, result: :ok} <- events, do: name
 
     unless MapSet.new(seen) == MapSet.new(expected(key)) and length(seen) == length(events),
       do: raise("wrong path #{key}: #{inspect(seen)}")
@@ -188,6 +188,12 @@ defmodule RelationsProfile do
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
+
+    for %{key: {owner, _} = relation, version: version} <- observed do
+      registry = Mix.Project.config()[:relations][owner][:registry]
+      {:ok, %{version: ^version}} = Relix.Relations.lookup(registry, relation)
+    end
+
     assert_route!(key, observed)
 
     if i > @warm do

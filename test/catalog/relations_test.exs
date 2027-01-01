@@ -5,6 +5,7 @@ defmodule Ritmica.Catalog.RelationsTest do
   alias Ritmica.Catalog.RelationDirectory, as: CatalogRead
   alias Ritmica.Spaces.RelationDirectory, as: Rooms
   alias Relix.Relations.Sets
+  import Relix.Relations.ContractTest
 
   setup do
     s = provisioned_studio("relations-stage-three")
@@ -145,6 +146,61 @@ defmodule Ritmica.Catalog.RelationsTest do
 
     assert length(Enum.uniq_by(offers, & &1.target)) == 2
     assert Enum.map(offers, & &1.fields.price_minor) == [150_000, 99000]
+  end
+
+  test "batch matches independent room facts and denies unrelated callers", %{
+    a: actor,
+    o: org,
+    b: b,
+    second: second,
+    ctx: ctx
+  } do
+    query = rooms(:network_spaces, :network)
+    {:ok, question} = Relix.Relations.lookup(Rooms, query.key)
+    refs = [location: b, location: second]
+    [left, right] = refs
+
+    facts =
+      Map.new(refs, fn {:location, id} = ref ->
+        {:ok, [room]} = Spaces.list_spaces(actor, org, id)
+        item = %{target: {:space, room.id}, fields: %{name: room.name, all_services: true}}
+        {ref, %{items: [item], origin: %{kind: :direct}, next: nil}}
+      end)
+
+    foreign = account().id
+
+    options = [
+      oracle: fn
+        ^actor -> {:ok, facts}
+        ^foreign -> {:error, :forbidden}
+      end,
+      run: fn user -> Rooms.batch(put_in(ctx.cursor_scope.actor, user), query, refs ++ refs) end
+    ]
+
+    assert_complete(question, [actor, foreign], options)
+
+    changes = [
+      missing_group: fn {:ok, groups} -> {:ok, Map.delete(groups, right)} end,
+      lost_link: fn {:ok, groups} -> {:ok, put_in(groups, [left, :items], [])} end,
+      extra_link: fn {:ok, groups} ->
+        {:ok, update_in(groups, [left, :items], &(&1 ++ groups[right].items))}
+      end,
+      substituted: fn {:ok, groups} ->
+        {:ok, put_in(groups, [left, :items], groups[right].items)}
+      end,
+      regrouped: fn {:ok, groups} -> {:ok, %{left => groups[right], right => groups[left]}} end
+    ]
+
+    assert_rejects_mutations(
+      question,
+      [{actor, changes}, {foreign, [leak: fn _ -> {:ok, facts} end]}],
+      options
+    )
+
+    {_, _, sql} =
+      Ritmica.QueryProbe.capture(fn -> Spaces.service_options(org, [b, second]) end, self())
+
+    refute Enum.any?(sql, &(&1.sql =~ "service_branches"))
   end
 
   test "editor batches, explicit services and future services", %{

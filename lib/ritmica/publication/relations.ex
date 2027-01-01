@@ -44,7 +44,14 @@ defmodule Ritmica.Publication.Relations do
         question(:gallery_staff, :location, :performer, :page)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, action) do
     profile = %{
@@ -57,7 +64,7 @@ defmodule Ritmica.Publication.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: if(action == :grouped, do: 1, else: 2),
       from: from,
       to: to,
       scope: :company,
@@ -93,7 +100,6 @@ defmodule Ritmica.Publication.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 end
 

@@ -38,6 +38,19 @@ defmodule Ritmica.Catalog.AssignmentRead do
     )
   end
 
+  # The primary key guarantees one row per company, performer and location.
+  def all_assigned?(org, ids, branch, timeout) do
+    query =
+      from(a in "performer_branches",
+        where:
+          a.organization_id == ^org and a.branch_id == ^branch and
+            a.performer_id in ^ids and a.active == true,
+        select: count()
+      )
+
+    Repo.one(query, timeout: timeout) == length(ids)
+  end
+
   def performers(%Access{} = member) do
     query = from(p in Performer, where: p.organization_id == ^member.organization_id)
 

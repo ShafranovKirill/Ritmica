@@ -20,131 +20,146 @@ flowchart LR
   node_company["company"] -->|"network.waitlist"| node_wait_entry["wait_entry"]
 ```
 
-## `network.advertising` (v1)
+## `network.advertising` (v2)
 
 `company` → `connection` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `advertising` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `advertising` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.audit` (v1)
+## `network.audit` (v2)
 
 `company` → `audit_event` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `audit` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `audit` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.campaigns` (v1)
+## `network.campaigns` (v2)
 
 `company` → `campaign` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `campaigns` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `campaigns` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.certificates` (v1)
+## `network.certificates` (v2)
 
 `company` → `certificate` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `certificates` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `certificates` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.customer_history` (v1)
+## `network.customer_history` (v2)
 
 `company` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `customer_history` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `customer_history` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.customers` (v1)
+## `network.customers` (v2)
 
 `company` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `customers` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `customers` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.deliveries` (v1)
+## `network.deliveries` (v2)
 
 `company` → `delivery` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `deliveries` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `deliveries` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.exchange` (v1)
+## `network.exchange` (v2)
 
 `company` → `exchange_file` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `exchange` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `exchange` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.invitations` (v1)
+## `network.invitations` (v2)
 
 `company` → `invitation` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `invitations` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `invitations` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.passes` (v1)
+## `network.passes` (v2)
 
 `company` → `pass` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `passes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `passes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.payments` (v1)
+## `network.payments` (v2)
 
 `company` → `attempt` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `payments` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `payments` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.payroll` (v1)
+## `network.payroll` (v2)
 
 `company` → `statement` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `payroll` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `payroll` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.receipts` (v1)
+## `network.receipts` (v2)
 
 `company` → `receipt` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `receipts` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `receipts` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.records` (v1)
+## `network.records` (v2)
 
 `company` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `records` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `records` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.segments` (v1)
+## `network.segments` (v2)
 
 `company` → `segment` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `segments` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
+- `preloaded.sequence` for `segments` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
 
-## `network.waitlist` (v1)
+## `network.waitlist` (v2)
 
 `company` → `wait_entry` · `many_to_many` · [Definition](../../../lib/ritmica/network/relations.ex)
 
 Scope `company` · Policy `network` · Lifecycle `current` · Sources `direct`
 
 - `page` for `waitlist` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/growth/service_relations_test.exs)
-
+- `preloaded.sequence` for `waitlist` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/growth/service_relations_test.exs)

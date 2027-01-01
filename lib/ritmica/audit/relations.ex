@@ -33,7 +33,14 @@ defmodule Ritmica.Audit.Relations do
         question(:visit_events, :company, :event, :history)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, lifecycle) do
     all = key == :organization_events
@@ -48,7 +55,7 @@ defmodule Ritmica.Audit.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: if(all, do: 1, else: 2),
       from: from,
       to: to,
       scope: :company,
@@ -101,7 +108,6 @@ defmodule Ritmica.Audit.Relations do
   def load_set(_, _), do: {:error, :forbidden}
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 end
 

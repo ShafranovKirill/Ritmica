@@ -4,6 +4,107 @@ defmodule Ritmica.JournalWindowsTest do
   alias Ritmica.{Bookings, Scheduling}
   alias Ritmica.Scheduling.Windows
 
+  test "all selected performers must be assigned in one authorized location" do
+    s = provisioned_studio("windows-common")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    first = performer(s)
+    second = performer(s, "Second")
+    {:ok, other} = Ritmica.Catalog.create_performer(a, o, %{name: "Unassigned"})
+    start = moment(s, ~T[10:00:00])
+
+    row = fn p ->
+      %{
+        performer_id: p.id,
+        starts_at: start,
+        ends_at: DateTime.add(start, 60, :minute),
+        service_ids: nil,
+        kind: :closed
+      }
+    end
+
+    preview = fn people -> Windows.preview(a, o, b, Enum.map(people, row)) end
+
+    Ritmica.RelationRead.observe(&send(self(), &1), fn ->
+      {{:ok, [_, _]}, _, sql} =
+        Ritmica.QueryProbe.capture(fn -> preview.([first, second, first]) end, self())
+
+      assert Enum.count(sql, &(Ritmica.QueryProbe.source(&1) == "performer_branches")) == 1
+
+      assert_received %{
+        key: {:catalog, :window_location},
+        action: :search_set,
+        inputs: 2,
+        items: 1
+      }
+
+      assert {:error, :invalid_selection} = preview.([first, other])
+      assert_received %{key: {:catalog, :window_location}, items: 0}
+    end)
+
+    request = %{
+      sources: [performer: first.id],
+      targets: [location: b],
+      mode: :all,
+      result: :complete
+    }
+
+    assert {:error, :forbidden} =
+             Relix.Relations.Search.run(
+               Ritmica.Catalog.RelationDirectory,
+               %{actor: a, company: o},
+               {:catalog, :window_location},
+               request
+             )
+
+    assert {:error, :invalid_selection} = preview.([first, performer(studio("other-company"))])
+
+    {:ok, review} = Ritmica.Catalog.preview_assignments(a, o, :performer, second.id, [], :any)
+
+    {:ok, _} =
+      Ritmica.Catalog.replace_assignments(a, o, :performer, second.id, [], :any, review.token)
+
+    assert {:error, :invalid_selection} = preview.([first, second])
+    assert {:ok, [_]} = preview.([first])
+
+    for sources <- [[], List.duplicate({:performer, first.id}, 105)] do
+      assert {:error, reason} =
+               Relix.Relations.Search.run(
+                 Ritmica.Catalog.RelationDirectory,
+                 make_ref(),
+                 {:catalog, :window_location},
+                 %{request | sources: sources}
+               )
+
+      assert reason == if(sources == [], do: :forbidden, else: :invalid_input)
+    end
+  end
+
+  test "linked reservation scopes are checked in one query including the last location" do
+    s = studio("linked-locations")
+    other = add_branch(s)
+    admin = account()
+    grant(s.owner, s.org, admin, :admin, [s.branch])
+
+    check = fn actor, ids ->
+      Ritmica.Access.run(actor.id, s.org.id, :member, fn member ->
+        plan = %{linked: Enum.map(ids, &{1, &1})}
+        {:ok, Ritmica.ShiftCancellations.Preview.allowed(member, plan)}
+      end)
+    end
+
+    ids = [s.branch.id, s.branch.id, other.id]
+    {{:ok, :ok}, _, sql} = Ritmica.QueryProbe.capture(fn -> check.(s.owner, ids) end, self())
+    assert Enum.count(sql, &(Ritmica.QueryProbe.source(&1) == "branches")) == 1
+    assert {:ok, :ok} = check.(admin, [])
+    assert {:ok, :ok} = check.(admin, [s.branch.id])
+    assert {:ok, {:error, :cross_branch_reservation}} = check.(admin, ids)
+    assert {:ok, {:error, :cross_branch_reservation}} = check.(s.owner, ids ++ [nil])
+    {:ok, _} = Ritmica.Identity.revoke_member(s.owner.id, s.org.id, admin.id)
+    assert {:error, _} = check.(admin, [s.branch.id])
+  end
+
   test "journal uses the active form only in the authorized company" do
     alias Ritmica.Publication.Journal
     s = studio("journal-public-form")

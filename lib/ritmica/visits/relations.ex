@@ -86,7 +86,14 @@ defmodule Ritmica.Visits.Relations do
         question(:certificate_notes, :certificate, :note, :page)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, action) do
     profile = %{
@@ -99,7 +106,7 @@ defmodule Ritmica.Visits.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: if(action == :grouped, do: 1, else: 2),
       from: from,
       to: to,
       scope: :company,
@@ -142,31 +149,31 @@ defmodule Ritmica.Visits.Relations do
   # All five links are columns of the same scoped join. Validate them in
   # order once, without reloading customer or staff cards.
   def journal_cards(cards, account) do
-    items =
-      Enum.with_index(cards, fn card, position ->
-        booking = card.booking
+    project = fn card, position ->
+      booking = card.booking
 
-        %{
-          target: {:booking, booking.id},
-          fields: %{
-            position: position,
-            customer_id: card.customer.id,
-            performer_id: card.performer.id,
-            service_id: booking.service_id,
-            space_id: booking.space && booking.space.id,
-            session_id: booking.session_id
-          }
+      %{
+        target: {:booking, booking.id},
+        fields: %{
+          position: position,
+          customer_id: card.customer.id,
+          performer_id: card.performer.id,
+          service_id: booking.service_id,
+          space_id: booking.space && booking.space.id,
+          session_id: booking.session_id
         }
-      end)
+      }
+    end
 
     query = %{key: {:visits, :journal_bookings}, scope: :company}
 
     :ok =
-      Ritmica.RelationRead.pages(
+      Ritmica.RelationRead.sequence(
         Ritmica.Visits.RelationDirectory,
         query,
         {:account, account},
-        items
+        cards,
+        project
       )
 
     cards
@@ -184,7 +191,6 @@ defmodule Ritmica.Visits.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 
   @impl true

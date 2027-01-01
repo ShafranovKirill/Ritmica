@@ -32,7 +32,14 @@ defmodule Ritmica.Setup.Relations do
         question(:undo_location, :account, :location, :exists)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, action) do
     profile = %{
@@ -45,7 +52,7 @@ defmodule Ritmica.Setup.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: if(action == :grouped, do: 1, else: 2),
       from: from,
       to: to,
       scope: :company,
@@ -67,7 +74,6 @@ defmodule Ritmica.Setup.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 
   @impl true

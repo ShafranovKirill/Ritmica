@@ -34,37 +34,41 @@ flowchart LR
   node_location["location"] -->|"visits.waiting"| node_wait_entry["wait_entry"]
 ```
 
-## `visits.booking_events` (v1)
+## `visits.booking_events` (v2)
 
 `booking` → `event` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `booking_events` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `booking_events` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.booking_notes` (v1)
+## `visits.booking_notes` (v2)
 
 `booking` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `booking_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `booking_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.calendar_bookings` (v1)
+## `visits.calendar_bookings` (v2)
 
 `account` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `calendar_bookings` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `calendar_bookings` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.calendar_classes` (v1)
+## `visits.calendar_classes` (v2)
 
 `account` → `session` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `calendar_classes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `calendar_classes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
 ## `visits.candidate_staff` (v1)
 
@@ -74,77 +78,86 @@ Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `grouped` for `candidate_staff` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.candidates` (v1)
+## `visits.candidates` (v2)
 
 `service` → `wait_entry` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `candidates` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `candidates` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.certificate_notes` (v1)
+## `visits.certificate_notes` (v2)
 
 `certificate` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `certificate_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `certificate_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.created_visits` (v1)
+## `visits.created_visits` (v2)
 
 `customer` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `created_visits` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `created_visits` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.customer_notes` (v1)
+## `visits.customer_notes` (v2)
 
 `customer` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `customer_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `customer_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.day_staff` (v1)
+## `visits.day_staff` (v2)
 
 `service` → `performer` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `day_staff` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `day_staff` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.invitations` (v1)
+## `visits.invitations` (v2)
 
 `company` → `wait_invitation` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `invitations` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `invitations` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.journal_bookings` (v1)
+## `visits.journal_bookings` (v2)
 
 `account` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `journal_bookings` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `journal_bookings` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.journal_staff` (v1)
+## `visits.journal_staff` (v2)
 
 `location` → `performer` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `journal_staff` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `journal_staff` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.location_notes` (v1)
+## `visits.location_notes` (v2)
 
 `location` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `location_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `location_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
 ## `visits.locked_classes` (v1)
 
@@ -162,85 +175,95 @@ Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `grouped` for `locked_sessions` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.pass_notes` (v1)
+## `visits.pass_notes` (v2)
 
 `pass` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `pass_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `pass_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.performer_notes` (v1)
+## `visits.performer_notes` (v2)
 
 `performer` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `performer_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `performer_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.public_sessions` (v1)
+## `visits.public_sessions` (v2)
 
 `location` → `session` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `public_sessions` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `public_sessions` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.quoted_version` (v1)
+## `visits.quoted_version` (v2)
 
 `form` → `publication_version` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `quoted_version` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `quoted_version` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.replayed_visits` (v1)
+## `visits.replayed_visits` (v2)
 
 `account` → `booking` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `replayed_visits` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `replayed_visits` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.reservations` (v1)
+## `visits.reservations` (v2)
 
 `location` → `reservation` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `reservations` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `reservations` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.series_notes` (v1)
+## `visits.series_notes` (v2)
 
 `series` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `series_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `series_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.series_sessions` (v1)
+## `visits.series_sessions` (v2)
 
 `series` → `session` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `series_sessions` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `series_sessions` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.service_notes` (v1)
+## `visits.service_notes` (v2)
 
 `service` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `service_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `service_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.session_notes` (v1)
+## `visits.session_notes` (v2)
 
 `session` → `note` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `session_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
+- `preloaded.sequence` for `session_notes` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
 ## `visits.session_participants` (v1)
 
@@ -266,11 +289,11 @@ Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `grouped` for `shift_visits` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
-## `visits.waiting` (v1)
+## `visits.waiting` (v2)
 
 `location` → `wait_entry` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
 
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `waiting` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
+- `preloaded.sequence` for `waiting` via `authorize_projection/2`, profile `sequence`, archive policy `current`, at most 0 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)

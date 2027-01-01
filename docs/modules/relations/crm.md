@@ -19,32 +19,25 @@ Scope `company` · Policy `crm` · Lifecycle `visible` · Sources `direct`
 
 - `page` for `segment_directory` via `read/2`, profile `screen`, archive policy `visible`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
 
-## `crm.customer_bonuses` (v1)
+## `crm.customer_bonuses` (v2)
 
 `customer` → `bonus_entry` · `one_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
 
 Scope `company` · Policy `crm` · Lifecycle `visible` · Sources `direct`
 
 - `page` for `customer_bonuses` via `read/2`, profile `screen`, archive policy `visible`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `preloaded.sequence` for `customer_bonuses` via `authorize_projection/2`, profile `sequence`, archive policy `visible`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)
 
-## `crm.discount_rules` (v1)
+## `crm.discount_rules` (v2)
 
 `company` → `discount` · `one_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
 
 Scope `company` · Policy `crm` · Lifecycle `visible` · Sources `direct`
 
 - `page` for `discount_rules` via `read/2`, profile `screen`, archive policy `visible`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `preloaded.sequence` for `discount_rules` via `authorize_projection/2`, profile `sequence`, archive policy `visible`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)
 
-## `crm.segment_customers` (v1)
-
-`segment` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
-
-Scope `company` · Policy `crm` · Lifecycle `enabled` · Sources `rule, snapshot`
-
-- `count` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
-- `page` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
-
-## `crm.segment_customers_by_name` (v1)
+## `crm.segment_customers` (v2)
 
 `segment` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
 
@@ -52,8 +45,9 @@ Scope `company` · Policy `crm` · Lifecycle `enabled` · Sources `rule, snapsho
 
 - `count` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
 - `page` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `preloaded.count` for `segment_members` via `authorize_projection/2`, profile `screen`, archive policy `enabled`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)
 
-## `crm.segment_customers_newest` (v1)
+## `crm.segment_customers_by_name` (v2)
 
 `segment` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
 
@@ -61,12 +55,23 @@ Scope `company` · Policy `crm` · Lifecycle `enabled` · Sources `rule, snapsho
 
 - `count` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
 - `page` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `preloaded.count` for `segment_members` via `authorize_projection/2`, profile `screen`, archive policy `enabled`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)
 
-## `crm.visit_bonus` (v1)
+## `crm.segment_customers_newest` (v2)
+
+`segment` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
+
+Scope `company` · Policy `crm` · Lifecycle `enabled` · Sources `rule, snapshot`
+
+- `count` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `page` for `segment_members` via `read/2`, profile `screen`, archive policy `enabled`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
+- `preloaded.count` for `segment_members` via `authorize_projection/2`, profile `screen`, archive policy `enabled`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)
+
+## `crm.visit_bonus` (v2)
 
 `booking` → `bonus_entry` · `one_to_many` · [Definition](../../../lib/ritmica/crm/relations.ex)
 
 Scope `company` · Policy `crm` · Lifecycle `visible` · Sources `direct`
 
 - `page` for `visit_bonus` via `read/2`, profile `screen`, archive policy `visible`, at most 1 source calls. [Denial test](../../../test/growth/relations_test.exs)
-
+- `preloaded.sequence` for `visit_bonus` via `authorize_projection/2`, profile `sequence`, archive policy `visible`, at most 0 source calls. [Denial test](../../../test/growth/relations_test.exs)

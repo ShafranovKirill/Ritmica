@@ -306,6 +306,23 @@ defmodule Ritmica.Access do
 
   def branch(_, _, _), do: {:error, :not_found}
 
+  # Same membership and performer restrictions as branch/3. Only IDs
+  # are needed for reservations spanning several locations.
+  def branches_allowed?(%__MODULE__{}, []), do: true
+
+  def branches_allowed?(%__MODULE__{} = member, [id]),
+    do: match?({:ok, _}, branch(member, id))
+
+  def branches_allowed?(%__MODULE__{} = member, ids) do
+    requested = MapSet.new(ids)
+
+    Enum.all?(requested, &is_integer/1) and
+      from(b in branches(member), where: b.id in ^ids, select: b.id)
+      |> Repo.all()
+      |> MapSet.new() == requested and
+      Enum.all?(requested, &(verify_access(member, :account_location, {:location, &1}) == :ok))
+  end
+
   defp verify_access(member, key, target) do
     q = %{key: {:access, key}, scope: :company}
 

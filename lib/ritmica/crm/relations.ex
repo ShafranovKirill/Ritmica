@@ -25,7 +25,7 @@ defmodule Ritmica.CRM.Relations do
       for {key, order} <- @orders do
         %{
           key: key,
-          version: 1,
+          version: 2,
           from: :segment,
           to: :customer,
           scope: :company,
@@ -70,6 +70,7 @@ defmodule Ritmica.CRM.Relations do
         %{
           directory
           | key: key,
+            version: 2,
             from: from,
             to: to,
             projection: :reference,
@@ -110,7 +111,14 @@ defmodule Ritmica.CRM.Relations do
       },
       questions: ledger ++ [directory | questions]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   @impl true
   def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)

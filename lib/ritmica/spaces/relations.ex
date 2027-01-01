@@ -34,7 +34,11 @@ defmodule Ritmica.Spaces.Relations do
         question(:compatible_spaces, :service, :space, :edit_branch)
       ]
     }
+    |> Ritmica.RelationRead.preloaded([:explicit_services, :network_explicit_services])
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
 
   defp question(key, from, to, policy) do
     profile = %{
@@ -47,7 +51,7 @@ defmodule Ritmica.Spaces.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: if(to == :service, do: 2, else: 1),
       from: from,
       to: to,
       scope: if(policy == :network_catalog, do: :network, else: :location),

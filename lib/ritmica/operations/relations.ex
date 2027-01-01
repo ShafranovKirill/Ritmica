@@ -30,7 +30,14 @@ defmodule Ritmica.Operations.Relations do
         question(:unsettled_payment, :company, :attempt, :current)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, lifecycle) do
     profile = %{
@@ -43,7 +50,7 @@ defmodule Ritmica.Operations.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: 2,
       from: from,
       to: to,
       scope: :company,
@@ -75,7 +82,6 @@ defmodule Ritmica.Operations.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 end
 

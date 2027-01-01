@@ -277,9 +277,9 @@ defmodule Ritmica.Catalog.Assignments do
   defp plan(member, kind, id, branches, revision, lock? \\ false) do
     org = member.organization_id
     {table, key, _} = scope(kind)
-    allowed = Repo.all(from(b in Access.branches(member), select: b.id))
+    allowed = Repo.all(from(b in Access.branches(member), select: b.id)) |> MapSet.new()
 
-    with true <- is_list(branches) and Enum.all?(branches, &(&1 in allowed)),
+    with true <- is_list(branches) and Enum.all?(branches, &MapSet.member?(allowed, &1)),
          {:ok, record} <- record(org, kind, id, lock?),
          true <- is_nil(Map.get(record, :owner_branch_id)) and !Map.get(record, :unified, false),
          :ok <- Repo.check_revision(record, revision),
@@ -295,7 +295,7 @@ defmodule Ritmica.Catalog.Assignments do
 
       remove =
         existing
-        |> MapSet.intersection(MapSet.new(allowed))
+        |> MapSet.intersection(allowed)
         |> MapSet.difference(selected)
         |> Enum.sort()
 

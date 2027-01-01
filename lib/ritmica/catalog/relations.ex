@@ -14,6 +14,8 @@ defmodule Ritmica.Catalog.Relations do
   @behaviour Relix.Relations.Provider
   alias Ritmica.Catalog.{AssignmentKey, AssignmentRead, ServiceRead}
 
+  @ordered ~w(location_offerings service_placements local_placements service_performers local_service_performers)a
+
   @impl true
   def definitions do
     limits = %{
@@ -40,7 +42,7 @@ defmodule Ritmica.Catalog.Relations do
         performer_assignment: AssignmentKey
       },
       scopes: [:network, :location],
-      policies: [:network_catalog, :manage, :catalog, :branch_settings],
+      policies: [:journal, :network_catalog, :manage, :catalog, :branch_settings],
       lifecycles: [:active, :staff, :complete],
       projections: %{
         service: %{name: :string, branch_visible: :boolean},
@@ -59,8 +61,13 @@ defmodule Ritmica.Catalog.Relations do
         }
       },
       filters: %{include_dismissed: %{type: :boolean, default: false}},
-      limits: %{screen: limits, network: %{limits | sources_max: 1, items_max: 1_000_000}},
+      limits: %{
+        screen: limits,
+        windows: %{limits | sources_max: 104},
+        network: %{limits | sources_max: 1, items_max: 1_000_000}
+      },
       questions: [
+        question(:window_location, :performer, :location, :location, :journal, nil),
         question(
           :selectable_pass_types,
           :service,
@@ -122,7 +129,11 @@ defmodule Ritmica.Catalog.Relations do
         question(:location_offerings, :location, :offering, :location, :catalog, :offering)
       ]
     }
+    |> Ritmica.RelationRead.preloaded(@ordered)
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
 
   defp question(key, from, to, scope, policy, projection) do
     lifecycle =
@@ -149,15 +160,39 @@ defmodule Ritmica.Catalog.Relations do
     }
 
     operations =
-      if key in [:service_locations, :performer_locations],
-        do: %{grouped: profile, exists: profile},
-        else: %{action => profile}
+      case key do
+        :window_location ->
+          %{
+            search_set:
+              Map.merge(profile, %{
+                limits: :windows,
+                modes: [:all],
+                targets_max: 1,
+                consumer: :journal_windows,
+                input_bytes: 8192,
+                output_bytes: 128,
+                timeout_ms: 15_000,
+                denial_test: "test/scheduling/journal_windows_test.exs"
+              })
+          }
+
+        key when key in [:service_locations, :performer_locations] ->
+          %{grouped: profile, exists: profile}
+
+        _ ->
+          %{action => profile}
+      end
 
     name = if projection in [:service, :performer], do: [{:name, :asc, :last}], else: []
 
     %{
       key: key,
-      version: 1,
+      version:
+        if(
+          key in @ordered or Map.has_key?(operations, :count) or Map.has_key?(operations, :exists),
+          do: 2,
+          else: 1
+        ),
       from: from,
       to: to,
       scope: scope,
@@ -174,6 +209,32 @@ defmodule Ritmica.Catalog.Relations do
       operations: operations
     }
   end
+
+  @impl true
+  def search(grant, %{
+        key: {:catalog, :window_location},
+        mode: :all,
+        action: :search_set,
+        sources: [_ | _] = sources,
+        targets: [location: branch] = targets,
+        timeout_ms: timeout,
+        budget: 1
+      })
+      when is_reference(grant) do
+    case Process.delete({__MODULE__, grant}) do
+      {org, ^sources, ^targets} ->
+        ids = Enum.map(sources, &elem(&1, 1))
+
+        if AssignmentRead.all_assigned?(org, ids, branch, timeout),
+          do: {:ok, targets},
+          else: {:ok, []}
+
+      _ ->
+        {:error, :forbidden}
+    end
+  end
+
+  def search(_, _), do: {:error, :forbidden}
 
   @impl true
   def load_set(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)

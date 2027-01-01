@@ -18,7 +18,7 @@ Scope `location` · Policy `edit_branch` · Lifecycle `active` · Sources `direc
 - `batch` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `page` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
-## `spaces.explicit_services` (v1)
+## `spaces.explicit_services` (v2)
 
 `space` → `service` · `many_to_many` · [Definition](../../../lib/ritmica/spaces/relations.ex)
 
@@ -26,6 +26,7 @@ Scope `location` · Policy `edit_branch` · Lifecycle `active` · Sources `direc
 
 - `batch` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `page` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+- `preloaded.sequence` for `service_editor` via `authorize_projection/2`, profile `sequence`, archive policy `active`, at most 0 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `spaces.location_spaces` (v1)
 
@@ -36,7 +37,7 @@ Scope `location` · Policy `edit_branch` · Lifecycle `active` · Sources `direc
 - `batch` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `page` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
-## `spaces.network_explicit_services` (v1)
+## `spaces.network_explicit_services` (v2)
 
 `space` → `service` · `many_to_many` · [Definition](../../../lib/ritmica/spaces/relations.ex)
 
@@ -44,6 +45,7 @@ Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `di
 
 - `batch` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `page` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
+- `preloaded.sequence` for `service_editor` via `authorize_projection/2`, profile `sequence`, archive policy `active`, at most 0 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 
 ## `spaces.network_spaces` (v1)
 
@@ -53,4 +55,3 @@ Scope `network` · Policy `network_catalog` · Lifecycle `active` · Sources `di
 
 - `batch` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
 - `page` for `service_editor` via `read/2`, profile `screen`, archive policy `active`, at most 1 source calls. [Denial test](../../../test/catalog/relations_test.exs)
-

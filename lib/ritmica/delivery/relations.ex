@@ -60,7 +60,14 @@ defmodule Ritmica.Delivery.Relations do
         question(:email_recipient, :company, :customer, :current)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, lifecycle) do
     profile = %{
@@ -73,7 +80,7 @@ defmodule Ritmica.Delivery.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: 2,
       from: from,
       to: to,
       scope: if(key == :operator_integrations, do: :platform, else: :company),
@@ -92,17 +99,15 @@ defmodule Ritmica.Delivery.Relations do
 
   def rows(rows, name, source, type, id \\ & &1.id) do
     if name == :operator_integrations do
-      items =
-        Enum.with_index(rows, fn row, index ->
-          %{target: {:integration, id.(row)}, fields: %{position: index}}
-        end)
-
       :ok =
-        Ritmica.RelationRead.pages(
+        Ritmica.RelationRead.sequence(
           Ritmica.Delivery.RelationDirectory,
           %{key: {:delivery, name}, scope: :platform},
           source,
-          items
+          rows,
+          fn row, index ->
+            %{target: {:integration, id.(row)}, fields: %{position: index}}
+          end
         )
     else
       :ok =
@@ -120,7 +125,6 @@ defmodule Ritmica.Delivery.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 end
 

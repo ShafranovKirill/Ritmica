@@ -92,9 +92,15 @@ defmodule Ritmica.Spaces do
 
   defp check_links(cards, q) do
     Enum.reduce_while(cards, :ok, fn c, _ ->
-      items = for id <- c.service_ids, do: %{target: {:service, id}, fields: %{}}
+      project = fn id, _ -> %{target: {:service, id}, fields: %{}} end
 
-      case Ritmica.RelationRead.pages(Ritmica.Spaces.RelationDirectory, q, {:space, c.id}, items) do
+      case Ritmica.RelationRead.sequence(
+             Ritmica.Spaces.RelationDirectory,
+             q,
+             {:space, c.id},
+             c.service_ids,
+             project
+           ) do
         :ok -> {:cont, :ok}
         error -> {:halt, error}
       end

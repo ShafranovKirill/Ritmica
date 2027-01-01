@@ -24,6 +24,7 @@ defmodule Ritmica.Scheduling.Scope do
   def performer_allowed?(_, _), do: true
 
   defdelegate performers(member), to: Ritmica.Catalog.ScheduleStaff
+  defdelegate assigned_all?(member, branch, locked), to: Ritmica.Catalog.ScheduleStaff
   defdelegate assigned?(branch, performer_id), to: Ritmica.Catalog.ScheduleStaff
   defdelegate lock_linked(scope, organization_id, ids), to: Ritmica.Customers.BookingAccess
   defdelegate customer(scope, organization_id, id), to: Ritmica.Customers.BookingAccess

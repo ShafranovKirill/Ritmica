@@ -182,7 +182,7 @@ jobs:
           sha256sum mix.lock
           for pass in 1 2; do
             mix deps.get --check-locked
-            test "$(git -C deps/relix_relations rev-parse HEAD)" = f9bc00f6542f92cb56b8dc45799107b740d3e5e2
+            grep -Eq '"relix_relations": \{:hex, :relix_relations, "0\.2\.[0-9]+",' mix.lock
             git diff --exit-code -- mix.lock
           done
           mix compile --warnings-as-errors

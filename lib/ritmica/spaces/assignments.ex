@@ -9,7 +9,7 @@ defmodule Ritmica.Spaces.Assignments do
 
   def service_options(org, branches, service_id \\ nil) do
     links = Directory.links(org, branches)
-    available = Directory.available_services(org, branches)
+    available = if service_id, do: Directory.available_services(org, branches), else: %{}
 
     Repo.all(
       from(s in Directory.query(org, branches),
@@ -66,6 +66,8 @@ defmodule Ritmica.Spaces.Assignments do
 
   defp normalize_selections(_, _), do: invalid()
 
+  defp active_spaces(_, []), do: []
+
   defp active_spaces(org, branches) do
     Repo.all(
       from(s in Directory.query(org, branches), where: is_nil(s.archived_at), order_by: s.id)
@@ -104,6 +106,8 @@ defmodule Ritmica.Spaces.Assignments do
       end
     end)
   end
+
+  defp assign(_, _, [], selections, _) when map_size(selections) == 0, do: :ok
 
   defp assign(org, service, spaces, selections, actor) do
     branches = Map.keys(selections)

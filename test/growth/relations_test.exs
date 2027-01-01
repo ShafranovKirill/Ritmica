@@ -188,7 +188,7 @@ defmodule Ritmica.CRM.RelationsTest do
 
     for key <- [:segment_customers, :segment_customers_by_name, :segment_customers_newest],
         action <- [:page, :count] do
-      assert_received {:relix, %{key: {:crm, ^key}, action: ^action, version: 1, result: :ok}}
+      assert_received {:relix, %{key: {:crm, ^key}, action: ^action, version: 2, result: :ok}}
     end
 
     foreign = account().id

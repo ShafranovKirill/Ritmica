@@ -96,7 +96,7 @@ defmodule Ritmica.ServiceRelationsTest do
     end)
   end
 
-  test "every service question rejects fabricated access and preserves authorized pages" do
+  test "every service question rejects fabricated access and preserves complete authorized sequences" do
     for provider <- [
           Ritmica.Audit.Relations,
           Campaigns.Relations,
@@ -110,7 +110,7 @@ defmodule Ritmica.ServiceRelationsTest do
       assert {:error, :forbidden} =
                provider.read(%{projection: make_ref()}, %{key: :invalid, operation: :invalid})
 
-      RelationRead.observe(&send(self(), &1.key), fn ->
+      RelationRead.observe(&send(self(), &1), fn ->
         for q <- provider.definitions().questions, Map.has_key?(q.operations, :page) do
           key = q.key
 
@@ -126,9 +126,9 @@ defmodule Ritmica.ServiceRelationsTest do
                 }
 
           assert ^rows = provider.rows(rows, key, {q.from, 1}, q.to)
-          for _ <- 1..2, do: assert_received({_, ^key})
+          assert_received %{key: {_, ^key}, action: :sequence, items: 101, result: :ok}
           assert [] = provider.rows([], key, {q.from, 1}, q.to)
-          assert_received {_, ^key}
+          assert_received %{key: {_, ^key}, action: :sequence, items: 0, result: :ok}
         end
       end)
     end

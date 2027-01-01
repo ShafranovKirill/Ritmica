@@ -85,8 +85,7 @@ defmodule Ritmica.Scheduling.Windows do
            locked = Scope.lock_performers(org, ids, :write),
            true <-
              length(locked) == length(ids) and
-               Enum.all?(locked, &(is_nil(&1.dismissed_at) and !&1.archived)) and
-               Enum.all?(ids, &(Scope.performer_allowed?(member, &1) and Scope.assigned?(b, &1))) do
+               Scope.assigned_all?(member, b, locked) do
         rows =
           Enum.map(rows, fn row ->
             if row.kind == :group,

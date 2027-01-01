@@ -159,7 +159,7 @@ defmodule Ritmica.ShiftCancellations.Preview do
   def allowed(%Access{} = member, plan) do
     branches = plan.linked |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
-    if Enum.all?(branches, &match?({:ok, _}, Access.branch(member, &1))),
+    if Access.branches_allowed?(member, branches),
       do: :ok,
       else: {:error, :cross_branch_reservation}
   end

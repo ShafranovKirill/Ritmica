@@ -79,10 +79,11 @@ defmodule Ritmica.Spaces.Directory do
   def links(org, branches) do
     from(s in Service,
       where: s.organization_id == ^org and s.branch_id in ^branches,
-      order_by: s.service_id
+      order_by: s.service_id,
+      select: {s.space_id, s.service_id}
     )
     |> Repo.all()
-    |> Enum.group_by(& &1.space_id, & &1.service_id)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
   @doc false

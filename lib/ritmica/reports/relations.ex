@@ -40,7 +40,14 @@ defmodule Ritmica.Reports.Relations do
         question(:queued_imports, :company, :exchange_file, :history)
       ]
     }
+    |> Ritmica.RelationRead.preloaded()
   end
+
+  @impl true
+  defdelegate authorize_projection(grant, request), to: Ritmica.RelationRead
+
+  @impl true
+  defdelegate projection_before?(key, left, right), to: Ritmica.RelationRead
 
   defp question(key, from, to, lifecycle) do
     profile = %{
@@ -53,7 +60,7 @@ defmodule Ritmica.Reports.Relations do
 
     %{
       key: key,
-      version: 1,
+      version: 2,
       from: from,
       to: to,
       scope: :company,
@@ -85,7 +92,6 @@ defmodule Ritmica.Reports.Relations do
   end
 
   @impl true
-  def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
 end
 

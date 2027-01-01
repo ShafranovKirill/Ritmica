@@ -3,7 +3,7 @@ defmodule Ritmica.RelationRead do
   Validates projections of rows already authorized by the owner. The capability
   is local to one synchronous dispatch. No continuation can reuse these rows.
   """
-  alias Relix.Relations.{Observer, Sets}
+  alias Relix.Relations.{Observer, Preloaded, Sets}
 
   def observe(handler, fun) do
     previous = Process.put({__MODULE__, :observer}, handler)
@@ -20,7 +20,7 @@ defmodule Ritmica.RelationRead do
     Process.put({__MODULE__, ref}, {key, op, data})
 
     try do
-      Observer.measure(dir, key, op, Process.get({__MODULE__, :observer}), fn ->
+      Observer.measure(dir, key, op, observer(), fn ->
         run.(%{projection: ref})
       end)
     after
@@ -65,55 +65,125 @@ defmodule Ritmica.RelationRead do
     end
   end
 
-  # Keep the domain's order. Each page contains only the authorized references.
+  # Position is assigned by the owner. For other sorts the provider opts in
+  # only when the entire selection is in the declared native order.
+  def preloaded(
+        %{questions: questions, projections: fields, limits: limits} = catalog,
+        ordered \\ []
+      ) do
+    questions =
+      Enum.map(questions, fn q ->
+        position =
+          Map.has_key?(Map.get(fields, q.projection, %{}), :position) and
+            q.ordering == [{:position, :asc, :last}, {:target_id, :asc, :last}]
+
+        forms = Map.take(q.operations, [:exists, :count])
+
+        forms =
+          if position or q.key in ordered do
+            Map.put(forms, :sequence, %{q.operations.page | limits: :sequence})
+          else
+            forms
+          end
+
+        if map_size(forms) == 0 do
+          q
+        else
+          Map.put(q, :preloaded, %{
+            operations:
+              Map.new(forms, fn {action, profile} -> {action, %{profile | budget: 0}} end),
+            required: Map.get(fields, q.projection, %{}) |> Map.keys() |> Enum.sort(),
+            optional: [],
+            comparison: if(position, do: :owner, else: :native)
+          })
+        end
+      end)
+
+    # A finite BEAM list has already been selected by its owner. Do not
+    # impose the SQL page limit on complete exports or split their ID check.
+    base = limits[:owner] || limits[:screen]
+
+    %{
+      catalog
+      | questions: questions,
+        limits: Map.put(limits, :sequence, %{base | items_max: 9_223_372_036_854_775_807})
+    }
+  end
+
+  def projection_before?(_, left, right) do
+    left.fields.position < right.fields.position or
+      (left.fields.position == right.fields.position and left.target < right.target)
+  end
+
+  def observer, do: Process.get({__MODULE__, :observer})
+
+  def authorize_projection(ref, %{} = request) when is_reference(ref) do
+    case Process.delete({__MODULE__, :grant, ref}) do
+      ^request -> :ok
+      _ -> {:error, :forbidden}
+    end
+  end
+
+  def authorize_projection(_, _), do: {:error, :forbidden}
+
+  defp validate(dir, query, op, origin, result, opts) do
+    ref = make_ref()
+
+    with {:ok, request} <- Preloaded.prepare(dir, ref, query, op) do
+      Process.put({__MODULE__, :grant, ref}, Map.put(request, :origin, origin))
+
+      try do
+        Preloaded.validate(
+          dir,
+          ref,
+          query,
+          op,
+          result,
+          [observer: observer()] ++ opts
+        )
+      after
+        Process.delete({__MODULE__, :grant, ref})
+      end
+    end
+  end
+
+  def sequence(dir, query, source, rows, project) when is_list(rows) do
+    origin = %{kind: :direct}
+    # Only append a completion marker to a fully materialized owner selection.
+    stream = Stream.concat(rows, [{:done, origin}])
+
+    validate(dir, query, {:sequence, source}, origin, {:sequence, stream, origin},
+      project: project,
+      expected_count: length(rows)
+    )
+  end
+
   def references(dir, key, source, type, rows, fields \\ []) do
-    items = references_at(rows, type, fields, 0)
-    pages(dir, %{key: key, scope: :company}, source, items)
+    sequence(dir, %{key: key, scope: :company}, source, rows, fn row, index ->
+      projection =
+        case fields do
+          [] -> %{position: index}
+          [field] -> %{field => Map.fetch!(row, field), position: index}
+          keys -> Map.put(Map.take(row, keys), :position, index)
+        end
+
+      %{target: {type, row.id}, fields: projection}
+    end)
   end
 
   def projected_rows(dir, key, source, type, rows, id) do
-    items =
-      Enum.with_index(rows, fn row, index ->
-        %{target: {type, id.(row)}, fields: %{position: index}}
-      end)
-
-    pages(dir, %{key: key, scope: :company}, source, items)
-  end
-
-  # Build small projections directly instead of copying each domain struct
-  # into a temporary map before adding its position.
-  defp references_at([], _, _, _), do: []
-
-  defp references_at([row | rest], type, fields, index) do
-    projection =
-      case fields do
-        [] -> %{position: index}
-        [key] -> %{key => Map.fetch!(row, key), position: index}
-        keys -> Map.put(Map.take(row, keys), :position, index)
-      end
-
-    [%{target: {type, row.id}, fields: projection} | references_at(rest, type, fields, index + 1)]
+    sequence(dir, %{key: key, scope: :company}, source, rows, fn row, index ->
+      %{target: {type, id.(row)}, fields: %{position: index}}
+    end)
   end
 
   def exists(dir, query, source, target, active) do
-    value = %{value: active, origin: %{kind: :direct}}
-    op = {:exists, source, target}
-
-    case dispatch(dir, query.key, op, value, &dir.exists?(&1, query, source, target)) do
-      {:ok, ^value} -> :ok
-      {:error, _} = error -> error
-      _ -> {:error, :invalid_reply}
-    end
+    origin = %{kind: :direct}
+    validate(dir, query, {:exists, source, target}, origin, %{value: active, origin: origin}, [])
   end
 
   def count(dir, query, source, n, origin) do
-    value = %{value: n, origin: origin}
-
-    case dispatch(dir, query.key, {:count, source}, value, &dir.count(&1, query, source)) do
-      {:ok, ^value} -> :ok
-      {:error, _} = error -> error
-      _ -> {:error, :invalid_reply}
-    end
+    validate(dir, query, {:count, source}, origin, %{value: n, origin: origin}, [])
   end
 
   def grouped(dir, key, source, refs) do

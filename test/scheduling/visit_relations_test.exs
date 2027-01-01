@@ -35,7 +35,7 @@ defmodule Ritmica.VisitRelationsTest do
     end
   end
 
-  test "private projections reject invented access and retain every page and empty group" do
+  test "private projections reject invented access and retain every row and empty group" do
     for provider <- [
           Ritmica.Publication.Relations,
           Ritmica.Public.Relations,
@@ -47,10 +47,12 @@ defmodule Ritmica.VisitRelationsTest do
 
     assert {:error, :forbidden} = Ritmica.Visits.Relations.load_set(%{}, %{})
 
-    RelationRead.observe(fn event -> send(self(), {:observed, event.key}) end, fn ->
+    RelationRead.observe(fn event -> send(self(), {:observed, event}) end, fn ->
       rows = for id <- 1..201, do: %{id: id}
       assert ^rows = Ritmica.Visits.Relations.rows(rows, :waiting, {:location, 1}, :wait_entry)
-      for _ <- 1..3, do: assert_received({:observed, {:visits, :waiting}})
+
+      assert_received {:observed,
+                       %{key: {:visits, :waiting}, action: :sequence, items: 201, result: :ok}}
 
       assert :ok =
                Ritmica.Visits.Relations.dependencies(
@@ -72,6 +74,38 @@ defmodule Ritmica.VisitRelationsTest do
                  rows ++ [hd(rows)],
                  & &1.id
                )
+
+      assert_received {:observed,
+                       %{
+                         key: {:visits, :waiting},
+                         result: :invalid_reply,
+                         diagnostic: %{reason: :duplicate_target, row: 201, chunk: 2}
+                       }}
+
+      query = %{key: {:visits, :waiting}, scope: :company}
+      origin = %{kind: :direct}
+
+      assert {:error, :forbidden} =
+               Relix.Relations.Preloaded.validate(
+                 Ritmica.Visits.RelationDirectory,
+                 make_ref(),
+                 query,
+                 {:sequence, {:location, 1}},
+                 {:sequence, [{:done, origin}], origin}
+               )
+
+      assert {:error, :invalid_reply} =
+               RelationRead.sequence(
+                 Ritmica.Visits.RelationDirectory,
+                 query,
+                 {:location, 1},
+                 [1, 2],
+                 fn id, _ ->
+                   %{target: {:wait_entry, id}, fields: %{position: 2 - id}}
+                 end
+               )
+
+      assert_received {:observed, %{diagnostic: %{reason: :order_violation}}}
     end)
   end
 end

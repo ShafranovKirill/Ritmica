@@ -917,14 +917,19 @@ defmodule Ritmica.Catalog do
   end
 
   def list_offerings(actor, org, b) do
-    ServiceRead.list_offerings(actor, org, b)
-    |> location_cards(
-      b,
-      :location_offerings,
-      :offering,
-      [:performer_id, :service_id, :price_minor, :currency],
-      %{}
-    )
+    with {:ok, cards} = result <- ServiceRead.list_offerings(actor, org, b) do
+      query = %{key: {:catalog, :location_offerings}, scope: :location}
+
+      project = fn card, _ ->
+        %{
+          target: {:offering, card.id},
+          fields: Map.take(card, [:performer_id, :service_id, :price_minor, :currency])
+        }
+      end
+
+      with :ok <- RelationRead.sequence(RelationDirectory, query, {:location, b}, cards, project),
+           do: result
+    end
   end
 
   defp location_cards({:ok, cards} = result, b, key, type, fields, filters) do
@@ -1395,11 +1400,13 @@ defmodule Ritmica.Catalog do
           do: %{key: {:catalog, :service_placements}, scope: :network},
           else: %{key: {:catalog, :local_placements}, scope: :location}
 
-      items =
-        for {id, place} <- Enum.sort_by(places, &elem(&1, 0)),
-            do: %{target: {:location, id}, fields: Map.drop(place, [:people])}
+      ordered = Enum.sort_by(places, &elem(&1, 0))
 
-      with :ok <- RelationRead.pages(RelationDirectory, q, source, items),
+      project = fn {id, place}, _ ->
+        %{target: {:location, id}, fields: Map.drop(place, [:people])}
+      end
+
+      with :ok <- RelationRead.sequence(RelationDirectory, q, source, ordered, project),
            :ok <- check_people(source, places, scope),
            do: result
     end
@@ -1412,14 +1419,14 @@ defmodule Ritmica.Catalog do
 
       Enum.any?(places, fn {_, p} -> p.staff_readable end) ->
         people = Ritmica.Catalog.Relations.placement_people(places)
-        items = for p <- people, do: %{target: {:performer, p.id}, fields: %{name: p.name}}
+        project = fn p, _ -> %{target: {:performer, p.id}, fields: %{name: p.name}} end
 
         query =
           if scope == :network,
             do: %{key: {:catalog, :service_performers}, scope: :network},
             else: %{key: {:catalog, :local_service_performers}, scope: :location}
 
-        RelationRead.pages(RelationDirectory, query, source, items)
+        RelationRead.sequence(RelationDirectory, query, source, people, project)
 
       true ->
         :ok

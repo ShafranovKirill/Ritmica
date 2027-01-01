@@ -189,6 +189,7 @@ flowchart LR
   node_service["service"] -->|"catalog.service_pass_types"| node_benefit_type["benefit_type"]
   node_service["service"] -->|"catalog.service_performers"| node_performer["performer"]
   node_service["service"] -->|"catalog.service_placements"| node_location["location"]
+  node_performer["performer"] -->|"catalog.window_location"| node_location["location"]
   node_service["service"] -->|"spaces.compatible_spaces"| node_space["space"]
   node_space["space"] -->|"spaces.explicit_services"| node_service["service"]
   node_location["location"] -->|"spaces.location_spaces"| node_space["space"]
