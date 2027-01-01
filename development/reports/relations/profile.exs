@@ -228,7 +228,7 @@ defmodule RelationsProfile do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
     if System.get_env("RELATIONS_PLANS") &&
-         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 M1 M2 M3 M4 M5 G1 G2 G3 G4 G5 G6 G7 G8 V1 V2 V3 V4 V5 V6 V7) do
+         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 M1 M2 M3 M4 M5 G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 V1 V2 V3 V4 V5 V6 V7) do
       Process.put(:statements, [])
     end
 
@@ -492,7 +492,9 @@ defmodule RelationsProfile do
       {"G5", fn -> Reports.branch(a, o, b, s.day, s.day) end, &is_map/1},
       {"G6", fn -> Audit.list_for_organization(a, o) end, &(&1 != [])},
       {"G7", fn -> Operations.company_snapshot(o, now) end, &(&1.organization_id == o)},
-      {"G8", fn -> DataExchange.import_result(a, o, file) end, fn _ -> true end}
+      {"G8", fn -> DataExchange.import_result(a, o, file) end, &is_map/1},
+      {"G9", fn -> Ritmica.NetworkRecords.list(a, o, :customers, %{}) end, &(&1.total == n)},
+      {"G10", fn -> Ritmica.PlatformIntegrations.status(s.operator.id) end, &is_list/1}
     ]
   end
 
