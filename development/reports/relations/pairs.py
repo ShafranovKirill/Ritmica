@@ -34,7 +34,9 @@ def main(root):
             slower = 0
             for number, (a, b) in enumerate(blocks, 1):
                 old, new = (summary(runs, size, key) for runs in (a, b))
-                if old[2:4] != new[2:4]:
+                # D4 reads both existing grant tables in one UNION ALL.
+                expected_sql = old[2] - 1 if key == "D4" else old[2]
+                if (expected_sql, old[3]) != new[2:4]:
                     raise ValueError(f"{key} N={size}: different SQL or rows")
                 count = sum(summary([right], size, key)[1] > summary([left], size, key)[1] * 1.05
                             for left, right in zip(a, b))

@@ -84,16 +84,26 @@ defmodule Ritmica.RelationRead do
   # Keep the domain's order. Each page contains only the authorized references.
   def references(dir, key, source, type, rows, fields \\ []) do
     if enabled?(:d) do
-      items =
-        Enum.with_index(rows, fn row, index ->
-          projection = Map.put(Map.take(row, fields), :position, index)
-          %{target: {type, row.id}, fields: projection}
-        end)
-
+      items = references_at(rows, type, fields, 0)
       pages(dir, %{key: key, scope: :company}, source, items)
     else
       :ok
     end
+  end
+
+  # Build small projections directly instead of copying each domain struct
+  # into a temporary map before adding its position.
+  defp references_at([], _, _, _), do: []
+
+  defp references_at([row | rest], type, fields, index) do
+    projection =
+      case fields do
+        [] -> %{position: index}
+        [key] -> %{key => Map.fetch!(row, key), position: index}
+        keys -> Map.put(Map.take(row, keys), :position, index)
+      end
+
+    [%{target: {type, row.id}, fields: projection} | references_at(rest, type, fields, index + 1)]
   end
 
   def exists(dir, query, source, target, active) do

@@ -26,26 +26,10 @@ defmodule Ritmica.Identity.Team do
           )
         )
 
-      grants =
-        Repo.all(
-          from(g in "membership_branches",
-            where: g.organization_id == ^org,
-            select: {g.membership_id, g.branch_id}
-          )
-        )
-        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      {grants, invitation_grants} = grants(org)
 
       {members, dismissed} =
         Enum.split_with(members, fn {member, _} -> is_nil(member.dismissed_at) end)
-
-      invitation_grants =
-        Repo.all(
-          from(g in "invitation_branches",
-            where: g.organization_id == ^org,
-            select: {g.invitation_id, g.branch_id}
-          )
-        )
-        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
       invites = if(mode == :directory, do: directory_invites(org), else: invitation_rows(org))
 
@@ -60,6 +44,29 @@ defmodule Ritmica.Identity.Team do
          }}
       end
     end)
+  end
+
+  defp grants(org) do
+    members = from(g in "membership_branches", where: g.organization_id == ^org)
+    invitations = from(g in "invitation_branches", where: g.organization_id == ^org)
+
+    if Ritmica.RelationRead.enabled?(:d) do
+      # Keep the two namespaces distinct even when their numeric IDs coincide.
+      direct = select(members, [g], {type(^true, :boolean), g.membership_id, g.branch_id})
+      pending = select(invitations, [g], {type(^false, :boolean), g.invitation_id, g.branch_id})
+
+      {member_rows, invite_rows} =
+        Repo.all(union_all(direct, ^pending)) |> Enum.split_with(&elem(&1, 0))
+
+      {Enum.group_by(member_rows, &elem(&1, 1), &elem(&1, 2)),
+       Enum.group_by(invite_rows, &elem(&1, 1), &elem(&1, 2))}
+    else
+      member_rows = Repo.all(select(members, [g], {g.membership_id, g.branch_id}))
+      invite_rows = Repo.all(select(invitations, [g], {g.invitation_id, g.branch_id}))
+
+      {Enum.group_by(member_rows, &elem(&1, 0), &elem(&1, 1)),
+       Enum.group_by(invite_rows, &elem(&1, 0), &elem(&1, 1))}
+    end
   end
 
   defp check_team(org, staff, invites, grants, invitation_grants) do
