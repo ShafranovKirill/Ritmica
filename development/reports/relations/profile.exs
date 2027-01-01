@@ -75,6 +75,10 @@ defmodule RelationsProfile do
 
   defp group(_), do: :p
 
+  defp assert_route!("M" <> _, _, events) do
+    true = Enum.all?(events, &(&1.result == :ok))
+  end
+
   defp assert_route!("V" <> _ = key, groups, events) do
     seen =
       for %{key: {owner, name}} <- events,
@@ -207,7 +211,7 @@ defmodule RelationsProfile do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
     if System.get_env("RELATIONS_PLANS") &&
-         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 V1 V2 V3 V4 V5 V6 V7) do
+         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 M1 M2 M3 M4 M5 V1 V2 V3 V4 V5 V6 V7) do
       Process.put(:statements, [])
     end
 
@@ -327,7 +331,7 @@ defmodule RelationsProfile do
     end
   end
 
-  def groups("old", _), do: @groups ++ [:d]
+  def groups("old", _), do: @groups ++ [:d, :v]
   def groups("new", "visits"), do: [:v]
   def groups("new", _), do: @groups ++ [:d, :v]
 
@@ -362,6 +366,7 @@ defmodule RelationsProfile do
 
     limits =
       case System.get_env("RELATIONS_SUITE") do
+        "money-v1" -> []
         "visits-v1" ->
           Enum.zip(~w(V1 V2 V3 V4 V5 V6 V7), [14, 15, 9, 16, 9, 8, 15])
 
@@ -405,10 +410,67 @@ defmodule RelationsProfile do
 
   defp scenarios(n) do
     case System.get_env("RELATIONS_SUITE") do
+      "money-v1" -> money(n)
       "visits-v1" -> visits(n)
       "people-v1" -> people(n)
       _ -> catalog(n)
     end
+  end
+
+  defp money(n) do
+    alias Ritmica.{Bookings, Certificates, Payments}
+    alias Ritmica.Payments.CashEntry
+
+    s = studio("money-#{n}")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:payments, :passes_and_gift_cards])
+    trainer = performer(s)
+    shift(s, trainer)
+
+    [paid, unpaid] =
+      for t <- [~T[10:00:00], ~T[12:00:00]] do
+        {:ok, [id]} =
+          Bookings.book(a, o, "visit-#{t}", s.customer.id, [selection(s, moment(s, t), trainer)])
+
+        id
+      end
+
+    repeat = fn -> Payments.charge(a, o, "paid", [paid], :cash) end
+    {:ok, attempt} = repeat.()
+    entry = Repo.get_by!(CashEntry, attempt_id: attempt.id)
+
+    for _ <- 2..n//1 do
+      Repo.insert!(%CashEntry{entry | id: nil, reference: Ecto.UUID.generate(),
+        __meta__: %CashEntry{}.__meta__})
+    end
+
+    {:ok, card} =
+      Certificates.issue(a, o, "gift", s.customer.id, 200_000, "RUB", %{
+        expires_on: s.day, partial: true, combine: true, maximum_minor: 100_000
+      })
+
+    charge = fn ->
+      Repo.query!("SAVEPOINT cash_profile")
+
+      try do
+        {:ok, payment} = Payments.charge(a, o, "new", [unpaid], :cash)
+        {:ok, payment.status}
+      after
+        Repo.query!("ROLLBACK TO SAVEPOINT cash_profile")
+        Repo.query!("RELEASE SAVEPOINT cash_profile")
+      end
+    end
+
+    [
+      {"M1", fn -> Payments.journal(a, o, b) end, fn rows -> length(rows) == n end},
+      {"M2", fn -> Payments.operation_details(a, o, b, attempt.id) end,
+       fn row -> length(row.entries) == 1 end},
+      {"M3", charge, &(&1 == :succeeded)},
+      {"M4", repeat, &(&1.id == attempt.id)},
+      {"M5", fn -> Certificates.history(a, o, card.id) end, &(&1.entries != [])}
+    ]
   end
 
   defp visits(n) do

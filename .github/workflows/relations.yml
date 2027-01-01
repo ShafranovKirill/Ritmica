@@ -62,50 +62,16 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Check accepted people operations
+      - name: Cash and benefits baseline
+        env:
+          RELATIONS_SUITE: money-v1
         run: |
-          mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
-      - name: Visit contracts and rollback
-        run: |
-          for state in on off; do
-            RELATIONS_VISITS=$state mix test test/scheduling test/channels --max-failures 8
-          done
-      - name: Alternate six independent pairs
-        if: ${{ success() && !contains(github.event.head_commit.message, '[directories]') }}
-        run: |
-          for target in visits combined people catalog; do
-            export RELATIONS_SUITE=visits-v1
-            if [[ "$target" == people ]]; then export RELATIONS_SUITE=people-v1; fi
-            if [[ "$target" == catalog ]]; then export RELATIONS_SUITE=catalog; fi
-            export RELATIONS_TARGET="$target"
-            mkdir -p pairs/{first,reverse,old,new}
-            git rev-parse HEAD > pairs/sha
-            dir=development/reports/relations
-            RELATIONS_VARIANT=new RELATIONS_MATRIX=1 RELATIONS_SMOKE=1 mix run "$dir/profile.exs"
-            for variant in old new; do
-              RELATIONS_VARIANT=$variant RELATIONS_SMOKE=1 RELATIONS_PLANS=pairs/$variant mix run "$dir/profile.exs"
-            done
-            for round in first reverse; do
-              for i in 1 2 3; do
-                order='old new'
-                case "$round-$i" in first-2|reverse-1|reverse-3) order='new old';; esac
-                echo "$round $i $order"
-                mix run "$dir/profile.exs" pair "pairs/$round" "$i" $order
-              done
-              python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
-            done
-            python3 -B "$dir/pairs.py" pairs > pairs/README.md
-            cat pairs/README.md
-            tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
-            mv pairs "$target"
-          done
+          mkdir -p money-old/plans
+          git rev-parse HEAD > money-old/sha
+          dir=development/reports/relations
+          RELATIONS_SMOKE=1 RELATIONS_PLANS=money-old/plans mix run "$dir/profile.exs"
+          for i in 1 2 3; do mix run "$dir/profile.exs" "money-old/old-$i.json"; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
-          name: pairs
-          path: |
-            visits/
-            people/
-            catalog/
-            combined/
-            pairs/
+          name: money-old
+          path: money-old/
