@@ -53,6 +53,7 @@ Catalog Ritmica.Catalog.ScheduleOffers - -
 Catalog Ritmica.Catalog.Service services -
 Catalog Ritmica.Catalog.ServiceChange - save/7
 Catalog Ritmica.Catalog.ServiceRead - -
+Catalog Ritmica.Catalog.ServicePassTypes - -
 Catalog Ritmica.Catalog.ServiceStaff - network_terms/3
 Catalog Ritmica.Catalog.SetupCatalog - -
 Catalog Ritmica.Catalog.Shared - -

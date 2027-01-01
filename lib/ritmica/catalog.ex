@@ -425,7 +425,7 @@ defmodule Ritmica.Catalog do
           else: query
 
       {:ok,
-       Ritmica.Catalog.PassTerms.attach_types(
+       Ritmica.Catalog.ServicePassTypes.attach_types(
          organization_id,
          Repo.all(ServiceRead.with_details(query))
        )}
@@ -624,7 +624,7 @@ defmodule Ritmica.Catalog do
     |> with_visibility(scope)
     |> ServiceRead.with_details()
     |> Repo.all()
-    |> then(&Ritmica.Catalog.PassTerms.attach_types(org, &1))
+    |> then(&Ritmica.Catalog.ServicePassTypes.attach_types(org, &1))
   end
 
   defp with_visibility(query, :network), do: query
@@ -1455,7 +1455,7 @@ defmodule Ritmica.Catalog do
 
   def booking_terms!(id) do
     service = Repo.get!(ServiceRead.with_terms(Service), id)
-    [service] = Ritmica.Catalog.PassTerms.attach_types(service.organization_id, [service])
+    [service] = Ritmica.Catalog.ServicePassTypes.attach_types(service.organization_id, [service])
 
     service
     |> Map.take(

@@ -4,6 +4,7 @@
 flowchart LR
   node_account["account"] -->|"setup.account_companies"| node_company["company"]
   node_company["company"] -->|"setup.active_owners"| node_account["account"]
+  node_account["account"] -->|"setup.counterparty_companies"| node_company["company"]
   node_company["company"] -->|"setup.created_location"| node_location["location"]
   node_account["account"] -->|"setup.member_locations"| node_location["location"]
   node_account["account"] -->|"setup.undo_location"| node_location["location"]
@@ -24,6 +25,14 @@ Scope `company` · Policy `setup` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `setup` · Lifecycle `current` · Sources `direct`
 
 - `grouped` for `active_owners` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
+
+## `setup.counterparty_companies` (v1)
+
+`account` → `company` · `many_to_many` · [Definition](../../../lib/ritmica/setup/relations.ex)
+
+Scope `company` · Policy `setup` · Lifecycle `current` · Sources `direct`
+
+- `page` for `counterparty_companies` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `setup.created_location` (v1)
 

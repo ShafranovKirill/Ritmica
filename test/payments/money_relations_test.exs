@@ -105,8 +105,10 @@ defmodule Ritmica.MoneyRelationsTest do
     {:ok, [record]} = BenefitTypes.list(a, o)
 
     for targets <- [[b], []] do
-      if targets == [],
-        do: assert({:ok, _} = Catalog.replace_assignments(a, o, :service, id, [], :any, nil))
+      if targets == [] do
+        {:ok, review} = Catalog.preview_assignments(a, o, :service, id, [], :any)
+        assert {:ok, _} = Catalog.replace_assignments(a, o, :service, id, [], :any, review.token)
+      end
 
       for groups <- @variants do
         RelationRead.during(groups, nil, fn ->

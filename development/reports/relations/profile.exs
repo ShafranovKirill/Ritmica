@@ -460,12 +460,8 @@ defmodule RelationsProfile do
     entry = Repo.get_by!(CashEntry, attempt_id: id)
 
     for _ <- 2..n//1 do
-      Repo.insert!(%CashEntry{
-        entry
-        | id: nil,
-          reference: Ecto.UUID.generate(),
-          __meta__: %CashEntry{}.__meta__
-      })
+      fields = Map.take(entry, CashEntry.__schema__(:fields) -- [:id, :reference])
+      Repo.insert!(struct!(%CashEntry{reference: Ecto.UUID.generate()}, fields))
     end
 
     {:ok, card} =

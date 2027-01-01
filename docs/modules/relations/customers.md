@@ -10,6 +10,7 @@ flowchart LR
   node_account["account"] -->|"customers.own_card"| node_customer["customer"]
   node_customer["customer"] -->|"customers.person_match"| node_customer["customer"]
   node_account["account"] -->|"customers.phone_matches"| node_customer["customer"]
+  node_customer["customer"] -->|"customers.price_rules"| node_discount["discount"]
   node_account["account"] -->|"customers.visible_customers"| node_customer["customer"]
 ```
 
@@ -76,6 +77,14 @@ Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
 
 - `page` for `phone_matches` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
+
+## `customers.price_rules` (v1)
+
+`customer` → `discount` · `many_to_many` · [Definition](../../../lib/ritmica/customers/relations.ex)
+
+Scope `company` · Policy `customers` · Lifecycle `current` · Sources `direct`
+
+- `page` for `price_rules` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/foundation/people_relations_test.exs)
 
 ## `customers.visible_customers` (v1)
 
