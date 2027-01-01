@@ -83,7 +83,7 @@ defmodule RelationsProfile do
 
     required =
       case key do
-        "V3" -> [:journal_bookings, :booking_staff, :booking_customers]
+        "V3" -> [:journal_bookings]
         "V4" -> [:editor_forms]
         "V5" -> [:calendar_owner, :calendar_bookings]
         "V6" -> [:schedule_rules, :schedule_windows, :busy_performers]

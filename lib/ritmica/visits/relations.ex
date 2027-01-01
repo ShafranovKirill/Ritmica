@@ -29,7 +29,17 @@ defmodule Ritmica.Visits.Relations do
       scopes: [:company],
       policies: [:visits],
       lifecycles: [:current],
-      projections: %{reference: %{position: :integer}},
+      projections: %{
+        reference: %{position: :integer},
+        journal_card: %{
+          position: :integer,
+          customer_id: :integer,
+          performer_id: :integer,
+          service_id: :integer,
+          space_id: {:nullable, :integer},
+          session_id: {:nullable, :integer}
+        }
+      },
       filters: %{},
       limits: %{
         owner: %{
@@ -48,11 +58,6 @@ defmodule Ritmica.Visits.Relations do
         question(:replayed_visits, :account, :booking, :page),
         question(:journal_staff, :location, :performer, :page),
         question(:journal_bookings, :account, :booking, :page),
-        question(:booking_customers, :booking, :customer, :grouped),
-        question(:booking_staff, :booking, :performer, :grouped),
-        question(:booking_spaces, :booking, :space, :grouped),
-        question(:booking_services, :booking, :service, :grouped),
-        question(:booking_sessions, :booking, :session, :grouped),
         question(:created_visits, :customer, :booking, :page),
         question(:session_participants, :session, :booking, :grouped),
         question(:series_sessions, :series, :session, :page),
@@ -103,7 +108,12 @@ defmodule Ritmica.Visits.Relations do
       cardinality: :many_to_many,
       identity: :target,
       sources: [:direct],
-      projection: if(action == :page, do: :reference),
+      projection:
+        cond do
+          key == :journal_bookings -> :journal_card
+          action == :page -> :reference
+          true -> nil
+        end,
       ordering:
         if(action == :page,
           do: [{:position, :asc, :last}, {:target_id, :asc, :last}],
@@ -131,19 +141,32 @@ defmodule Ritmica.Visits.Relations do
     rows
   end
 
-  def links(cards, name, type, target) do
-    groups =
-      Map.new(cards, fn card ->
-        refs =
-          case target.(card) do
-            nil -> []
-            id -> [{type, id}]
-          end
+  # All five links are columns of the same scoped join. Validate them in
+  # order once, without reloading customer or staff cards.
+  def journal_cards(cards, account) do
+    if Ritmica.RelationRead.enabled?(:v) do
+      items =
+        Enum.with_index(cards, fn card, position ->
+          booking = card.booking
 
-        {{:booking, card.booking.id}, refs}
-      end)
+          %{
+            target: {:booking, booking.id},
+            fields: %{
+              position: position,
+              customer_id: card.customer.id,
+              performer_id: card.performer.id,
+              service_id: booking.service_id,
+              space_id: booking.space && booking.space.id,
+              session_id: booking.session_id
+            }
+          }
+        end)
 
-    :ok = Ritmica.RelationRead.groups(Ritmica.Visits.RelationDirectory, {:visits, name}, groups)
+      query = %{key: {:visits, :journal_bookings}, scope: :company}
+      :ok = Ritmica.RelationRead.pages(Ritmica.Visits.RelationDirectory, query, {:account, account}, items)
+    end
+
+    cards
   end
 
   def dependencies(name, sources, type, targets) do
