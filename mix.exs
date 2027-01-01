@@ -77,6 +77,7 @@ defmodule Ritmica.MixProject do
            mod == provider and arity == 2 and
              (fun == :read or
                 (name in [
+                   :audit,
                    :campaigns,
                    :catalog,
                    :access,

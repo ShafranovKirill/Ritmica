@@ -28,6 +28,7 @@ defmodule Ritmica.Audit.Relations do
         }
       },
       questions: [
+        question(:organization_events, :company, :audit_event, :history),
         question(:audit_events, :company, :audit_event, :history),
         question(:visit_events, :company, :event, :history)
       ]
@@ -35,6 +36,8 @@ defmodule Ritmica.Audit.Relations do
   end
 
   defp question(key, from, to, lifecycle) do
+    all = key == :organization_events
+
     profile = %{
       consumer: key,
       limits: :owner,
@@ -54,11 +57,15 @@ defmodule Ritmica.Audit.Relations do
       cardinality: :many_to_many,
       identity: :target,
       sources: [:direct],
-      projection: :reference,
-      ordering: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+      projection: unless(all, do: :reference),
+      ordering:
+        if(all,
+          do: [{:target_id, :asc, :last}],
+          else: [{:position, :asc, :last}, {:target_id, :asc, :last}]
+        ),
       traversal: :live,
       definition: "lib/ritmica/audit/relations.ex",
-      operations: %{page: profile}
+      operations: if(all, do: %{grouped: profile}, else: %{page: profile})
     }
   end
 
@@ -77,6 +84,25 @@ defmodule Ritmica.Audit.Relations do
 
     rows
   end
+
+  # list_for_organization already returns all IDs in ascending order.
+  def organization_events(events, org) do
+    if Ritmica.RelationRead.enabled?(:g) do
+      :ok =
+        Ritmica.RelationRead.grouped(
+          Ritmica.Audit.RelationDirectory,
+          {:audit, :organization_events},
+          {:company, org},
+          Enum.map(events, &{:audit_event, &1.id})
+        )
+    end
+
+    events
+  end
+
+  @impl true
+  def load_set(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+  def load_set(_, _), do: {:error, :forbidden}
 
   @impl true
   def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)

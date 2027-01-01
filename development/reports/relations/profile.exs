@@ -82,7 +82,7 @@ defmodule RelationsProfile do
       "G3" => {:delivery, :notification_rules},
       "G4" => {:delivery, :deliveries},
       "G5" => {:reports, :report_locations},
-      "G6" => {:audit, :audit_events},
+      "G6" => {:audit, :organization_events},
       "G7" => {:operations, :unsettled_payment},
       "G8" => {:reports, :import_files},
       "G9" => {:network, :customers},

@@ -80,7 +80,7 @@ defmodule Ritmica.Audit do
          ),
          prefix: OrganizationStorage.prefix(context)
        )
-       |> Ritmica.Audit.Relations.rows(:audit_events, {:company, organization_id}, :audit_event)}
+       |> Ritmica.Audit.Relations.organization_events(organization_id)}
     end)
   end
 

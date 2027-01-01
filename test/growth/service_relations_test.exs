@@ -88,6 +88,19 @@ defmodule Ritmica.ServiceRelationsTest do
     end)
   end
 
+  test "complete company history keeps the last event and rejects invalid access" do
+    alias Ritmica.Audit.Relations
+    assert {:error, :forbidden} = Relations.load_set(%{}, %{})
+
+    RelationRead.during([:g], &send(self(), &1.key), fn ->
+      rows = for id <- 1..2001, do: %{id: id}
+      assert ^rows = Relations.organization_events(rows, 1)
+      for _ <- 1..2, do: assert_received({:audit, :organization_events})
+      assert [] = Relations.organization_events([], 1)
+      assert_received {:audit, :organization_events}
+    end)
+  end
+
   test "every service question rejects fabricated access and preserves authorized pages" do
     for provider <- [
           Ritmica.Audit.Relations,
