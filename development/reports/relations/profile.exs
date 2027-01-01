@@ -373,8 +373,7 @@ defmodule RelationsProfile do
     end
   end
 
-  def groups("old", _), do: @groups ++ [:d, :v, :m]
-  def groups("new", "service"), do: [:g]
+  def groups("old", _), do: []
   def groups("new", _), do: @groups ++ [:d, :v, :m, :g]
 
   def observe(_, times, meta, caller) when caller == self() do

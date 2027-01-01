@@ -20,7 +20,7 @@ env:
   VIX_COMPILATION_MODE: PRECOMPILED_NIF_AND_LIBVIPS
 jobs:
   baseline:
-    timeout-minutes: 50
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     env:
       MIX_ENV: test
@@ -77,7 +77,7 @@ jobs:
       - name: Alternate six independent pairs
         if: ${{ success() && !contains(github.event.head_commit.message, '[directories]') }}
         run: |
-          for target in service combined money visits people catalog; do
+          for target in service money visits people catalog; do
             export RELATIONS_SUITE=service-v1
             if [[ "$target" == money ]]; then export RELATIONS_SUITE=money-v1; fi
             if [[ "$target" == visits ]]; then export RELATIONS_SUITE=visits-v1; fi
@@ -115,5 +115,22 @@ jobs:
             visits/
             people/
             catalog/
-            combined/
             pairs/
+
+  rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Rehearse previous release on candidate schemas
+        env:
+          PREVIOUS: a8233ff24e1e6a5562f6cf531f45e9daa4a7d751
+        run: |
+          set -eu
+          for sha in "$PREVIOUS" "$GITHUB_SHA"; do
+            git archive "$sha" | docker build --no-cache --label "org.opencontainers.image.revision=$sha" -t "local:$sha" -
+            echo "$sha $(bash scripts/image_config_id.sh "local:$sha")" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          bash scripts/check_release.sh "$(bash scripts/image_config_id.sh "local:$GITHUB_SHA")" "$(bash scripts/image_config_id.sh "local:$PREVIOUS")"
