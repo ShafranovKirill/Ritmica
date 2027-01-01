@@ -215,7 +215,7 @@ defmodule Ritmica.Scheduling.BookingReservations do
     if Enum.any?(
          [:payment_status, :payment_hold, :attendance, :status],
          &Map.has_key?(filters, &1)
-       ), do: {:ok, []}, else: {:ok, Repo.all(q, opts)}
+       ), do: {:ok, []}, else: {:ok, Ritmica.Visits.Relations.rows(Repo.all(q, opts), :reservations, {:location,branch.id}, :reservation, & &1.reservation.id)}
   end
 
   def get(actor, org, branch, id) do

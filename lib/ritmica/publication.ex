@@ -142,8 +142,10 @@ defmodule Ritmica.Publication do
         forms = pages(org)
         converted = converted_workspace?(forms)
 
+        address = ready_address(org)
+        primary = PublishedForm.primary_form_id(org)
         {:ok,
-         Enum.map(forms, &Map.put(result(organization, &1), :converted_workspace, converted))}
+         Enum.map(forms, &Map.put(result(organization, &1, address, primary), :converted_workspace, converted))}
       end
     end)
   end
@@ -179,10 +181,14 @@ defmodule Ritmica.Publication do
           branch_ids = MapSet.new(Repo.all(select(Access.branches(member), [b], b.id)))
           address = ready_address(org)
 
+          forms = for page <- pages(org), organization.catalog_public and not is_nil(page.version_id), do: page
+          ids = Enum.map(forms, & &1.version_id)
+          versions = Map.new(Repo.all(from v in Version, where: v.organization_id == ^org and v.id in ^ids), &{{&1.form_id, &1.id}, &1})
+          paths = Map.new(SiteAddresses.branch_paths_for_editing(org), &{&1.branch_id, "/" <> &1.path})
+
           links =
-            for page <- pages(org),
-                organization.catalog_public and not is_nil(page.version_id),
-                version = Repo.get!(Version, page.version_id),
+            for page <- forms,
+                version = Map.fetch!(versions, {page.id, page.version_id}),
                 selected = visible_branches(version.content, branch_ids),
                 member.role == :owner or selected != [] do
               %{
@@ -197,12 +203,15 @@ defmodule Ritmica.Publication do
                 branch_paths:
                   selected
                   |> Enum.map(fn branch_id ->
-                    %{branch_id: branch_id, path: PublishedForm.branch_path(org, branch_id)}
+                    %{branch_id: branch_id, path: paths[branch_id]}
                   end)
                   |> Enum.reject(&is_nil(&1.path))
               }
             end
 
+          for link <- links do
+            Ritmica.Publication.Relations.rows(link.branch_ids, :form_locations, {:form, link.id}, :location, &Function.identity/1)
+          end
           {:ok, links}
         end)
       end
@@ -513,8 +522,11 @@ defmodule Ritmica.Publication do
   defp ready_source(_, _, _), do: {:error, :owner_approval_required}
 
   defp result(organization, page) do
-    address = ready_address(organization.id)
-    primary_form_id = PublishedForm.primary_form_id(organization.id)
+    result(organization, page, ready_address(organization.id), PublishedForm.primary_form_id(organization.id))
+  end
+
+  defp result(organization, page, address, primary_form_id) do
+    Ritmica.Publication.Relations.rows([page], :editor_forms, {:company, organization.id}, :form)
 
     %{
       id: page.id,

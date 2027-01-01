@@ -66,6 +66,7 @@ defmodule Ritmica.VisitFacts do
           )
         )
 
+      Ritmica.VisitData.Relations.rows(rows, :payment_visits, {:company, member.organization_id}, :booking)
       by_id = Map.new(rows, &{&1.id, &1})
 
       if length(rows) == length(ids),
@@ -141,6 +142,11 @@ defmodule Ritmica.VisitFacts do
     |> select([b], {b.id, b.branch_id})
     |> Repo.all()
     |> Map.new()
+    |> tap(fn locations ->
+      if Ritmica.RelationRead.enabled?(:v) do
+        Ritmica.VisitData.Relations.dependencies(:benefit_locations, Enum.map(Map.keys(locations), &{:booking, &1}), :location, fn id -> [Map.fetch!(locations,id)] end)
+      end
+    end)
   end
 
   @doc false

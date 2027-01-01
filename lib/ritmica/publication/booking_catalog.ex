@@ -22,6 +22,10 @@ defmodule Ritmica.Publication.BookingCatalog do
          true <- view != "profile" or (profile_allowed? and person != nil),
          true <- mode != :master or length(Enum.uniq_by(published, & &1.performer.id)) == 1 do
       offers = Enum.reject(published, &(&1.service.service_type == "group"))
+      if Ritmica.RelationRead.enabled?(:v) do
+        Ritmica.Publication.Relations.rows(Enum.uniq_by(offers, & &1.service.id), :location_services, {:location, branch.id}, :service, & &1.service.id)
+        Ritmica.Publication.Relations.rows(Enum.uniq_by(offers, & &1.performer.id), :location_staff, {:location, branch.id}, :performer, & &1.performer.id)
+      end
       scoped = Enum.filter(offers, &(is_nil(person) or &1.performer.id == person.id))
       scenario = IndividualScenario.active(content) || %{}
       excluded = IndividualScenario.any_exclusions(scenario, branch.id)

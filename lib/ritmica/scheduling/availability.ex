@@ -114,6 +114,7 @@ defmodule Ritmica.Scheduling.Availability do
         offers = Offers.for_service(branch, service_id, performer, scope)
         offers = if allow, do: Enum.filter(offers, allow), else: offers
 
+        Ritmica.Visits.Relations.rows(offers, :day_staff, {:service, service_id}, :performer, & &1.performer_id)
         individual = Enum.reject(offers, &(&1.service_type == "group"))
 
         lock_offers(org, offers)

@@ -60,7 +60,7 @@ defmodule Ritmica.Scheduling.PublicSessions do
             )
       )
 
-    for {session, taken} <- Repo.all(Session.with_seat_count(query)),
+    rows = for {session, taken} <- Repo.all(Session.with_seat_count(query)),
         offer = by_pair[{session.service_id, session.performer_id}],
         Calendar.in_booking_window?(session.starts_at, branch, now) do
       %{
@@ -85,6 +85,7 @@ defmodule Ritmica.Scheduling.PublicSessions do
         remaining: session.capacity - taken
       }
     end
+    Ritmica.Visits.Relations.rows(rows, :public_sessions, {:location, branch.id}, :session, & &1.session_id)
   end
 
   def branches_with_sessions(_, [], _, _), do: []

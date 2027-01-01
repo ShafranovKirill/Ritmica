@@ -45,6 +45,7 @@ defmodule Ritmica.Publication.Journal do
     |> Enum.filter(fn {_, _, content} ->
       Ritmica.Publication.PublishedForm.branch?(content, branch_id)
     end)
+    |> Ritmica.Publication.Relations.rows(:window_forms, {:location, branch_id}, :form, &elem(&1, 1))
     |> Enum.map(fn {name, id, _} -> {name, id} end)
   end
 

@@ -40,6 +40,7 @@ defmodule Ritmica.Scheduling.CalendarEvents do
       ),
       opts
     )
+    |> Ritmica.Visits.Relations.rows(:calendar_bookings, {:account, member.account_id}, :booking, &elem(&1, 0))
     |> Enum.map(fn {root, sequence, starts, ends, updated, title} ->
       {"booking-#{root}", sequence, starts, ends, updated, title}
     end)
@@ -60,6 +61,7 @@ defmodule Ritmica.Scheduling.CalendarEvents do
       ),
       opts
     )
+    |> Ritmica.Visits.Relations.rows(:calendar_classes, {:account, member.account_id}, :session, &elem(&1, 0))
     |> Enum.map(fn {id, starts, ends, updated, title} ->
       {"session-#{id}", 0, starts, ends, updated, title}
     end)

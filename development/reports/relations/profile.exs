@@ -76,8 +76,17 @@ defmodule RelationsProfile do
   defp group(_), do: :p
 
   defp assert_route!("V" <> _ = key, groups, events) do
-    if Enum.any?(events, &(&1.result != :ok)) or (groups == [] and events != []),
-      do: raise("unexpected route #{key}")
+    seen = for %{key: {owner, name}} <- events, owner in [:publication, :public, :visits, :visit_data], do: name
+    required = case key do
+      "V3" -> [:journal_bookings, :booking_staff, :booking_customers]
+      "V4" -> [:editor_forms]
+      "V5" -> [:calendar_owner, :calendar_bookings]
+      "V6" -> [:schedule_rules, :schedule_windows, :busy_performers]
+      _ -> [:live_version, :published_staff, :day_staff]
+    end
+    correct = if :v in groups, do: Enum.all?(required, &(&1 in seen)), else: seen == []
+    if not correct or Enum.any?(events, &(&1.result != :ok)) or (groups == [] and events != []),
+      do: raise("unexpected route #{key} #{inspect(seen)}")
   end
 
   defp assert_route!("D" <> _ = key, groups, events) do
@@ -116,6 +125,8 @@ defmodule RelationsProfile do
       end
 
     rollback = [
+      [:v],
+      @groups ++ [:d, :v],
       [:d],
       @groups ++ [:d],
       @groups,
@@ -188,14 +199,15 @@ defmodule RelationsProfile do
   defp measure({key, fun, check}, n, i) do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
-    if System.get_env("RELATIONS_PLANS") && key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 V1 V2 V3 V4 V5 V6 V7) do
+    if System.get_env("RELATIONS_PLANS") &&
+         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 V1 V2 V3 V4 V5 V6 V7) do
       Process.put(:statements, [])
     end
 
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
-    active = Enum.filter([:services, :d | @groups], &Ritmica.RelationRead.enabled?/1)
+    active = Enum.filter([:services, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
     assert_route!(key, active, observed)
 
     if i > @warm do
@@ -308,11 +320,9 @@ defmodule RelationsProfile do
     end
   end
 
-  def groups("old", "visits"), do: @groups ++ [:d]
-  def groups("old", nil), do: []
-  def groups("old", target) when target in ["people", "combined", "catalog"], do: @groups
-  def groups("new", "people"), do: [:d]
-  def groups("new", target) when target in [nil, "combined", "catalog"], do: @groups ++ [:d]
+  def groups("old", _), do: @groups ++ [:d]
+  def groups("new", "visits"), do: [:v]
+  def groups("new", _), do: @groups ++ [:d, :v]
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
@@ -345,10 +355,14 @@ defmodule RelationsProfile do
 
     limits =
       case System.get_env("RELATIONS_SUITE") do
-        "visits-v1" -> Enum.zip(~w(V1 V2 V3 V4 V5 V6 V7), [18, 18, 40, 40, 30, 20, 18])
+        "visits-v1" ->
+          Enum.zip(~w(V1 V2 V3 V4 V5 V6 V7), [14, 15, 9, 16, 9, 8, 15])
+
         "people-v1" ->
-        Enum.zip(~w(D1 D2 D3 D4 D5 D6 D7 D8 D9), [2, 9, 9, 11, 8, 7, 6, 9, 9])
-        _ -> Enum.zip(keys, budgets)
+          Enum.zip(~w(D1 D2 D3 D4 D5 D6 D7 D8 D9), [2, 9, 9, 11, 8, 7, 6, 9, 9])
+
+        _ ->
+          Enum.zip(keys, budgets)
       end
 
     for {key, budget} <- limits do
@@ -418,7 +432,12 @@ defmodule RelationsProfile do
     token = Path.basename(url, ".ics")
 
     day = fn s, date ->
-      params = %{"branch_id" => to_string(s.branch.id), "service_id" => to_string(s.service.id), "date" => to_string(date)}
+      params = %{
+        "branch_id" => to_string(s.branch.id),
+        "service_id" => to_string(s.service.id),
+        "date" => to_string(date)
+      }
+
       Ritmica.PublicBooking.availability({s.org.slug, {:slug, "day"}, nil}, params)
     end
 
@@ -436,7 +455,8 @@ defmodule RelationsProfile do
       {"V2", fn -> day.(pro, pro.day) end, fn v -> length(v.slots) == 38 * n end},
       {"V3", fn -> Journal.list(a, o, b, pro.day, :day) end, fn v -> length(v) == n end},
       {"V4", fn -> Publication.preview(a, o) end, fn v -> is_integer(v.revision) end},
-      {"V5", fn -> CalendarFeed.render(token) end, fn v -> length(:binary.matches(v, "BEGIN:VEVENT")) == n end},
+      {"V5", fn -> CalendarFeed.render(token) end,
+       fn v -> length(:binary.matches(v, "BEGIN:VEVENT")) == n end},
       {"V6", background, fn v -> map_size(v) == n end},
       {"V7", fn -> day.(pro, Date.add(pro.day, 1)) end, fn v -> v.slots == [] end}
     ]

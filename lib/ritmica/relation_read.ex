@@ -8,7 +8,15 @@ defmodule Ritmica.RelationRead do
   @accepted_groups [:a, :s, :p, :c, :d]
 
   if Mix.env() == :test do
-    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, @accepted_groups)
+    defp defaults do
+      case Application.get_env(:ritmica, :visits_profile) do
+        "on" -> Enum.uniq([:v | @accepted_groups])
+        "off" -> List.delete(@accepted_groups, :v)
+        _ -> @accepted_groups
+      end
+    end
+
+    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, defaults())
 
     def during(groups, handler, fun) do
       old = Process.put({__MODULE__, :groups}, groups)
@@ -17,7 +25,7 @@ defmodule Ritmica.RelationRead do
       try do
         fun.()
       after
-        Process.put({__MODULE__, :groups}, old || @accepted_groups)
+        Process.put({__MODULE__, :groups}, old || defaults())
         Process.put({__MODULE__, :observer}, observer)
       end
     end
@@ -83,6 +91,10 @@ defmodule Ritmica.RelationRead do
     else
       :ok
     end
+  end
+
+  def visit_references(dir, key, source, type, rows) do
+    pages(dir, %{key: key, scope: :company}, source, references_at(rows, type, [], 0))
   end
 
   # Build small projections directly instead of copying each domain struct

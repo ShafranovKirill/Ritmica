@@ -96,6 +96,7 @@ defmodule Ritmica.CalendarFeed do
       with %Link{} = link <- Repo.one(query, opts),
            {:ok, member} <- Access.authorize(link.account_id, org, :calendar, prefix),
            true <- Repo.exists?(lock(query, "FOR SHARE"), opts) do
+        Ritmica.Public.Relations.rows([link], :calendar_owner, {:calendar_link, id}, :account, & &1.account_id)
         {:ok, serialize(CalendarEvents.list(member, opts), uid_prefix(org, qualify?))}
       else
         _ -> {:error, :not_found}

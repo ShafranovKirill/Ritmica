@@ -45,5 +45,6 @@ defmodule Ritmica.Scheduling.BookingReceipt do
         }
       )
     )
+    |> Ritmica.VisitData.Relations.rows(:receipt_visits, {:company, organization_id}, :booking)
   end
 end

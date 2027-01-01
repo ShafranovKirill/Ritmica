@@ -8,3 +8,5 @@ config :logger, level: :warning
 config :ritmica, :site_address_verifier, Ritmica.TestSiteAddressVerifier
 
 config :ritmica, :public_request_hosts, ["www.example.com"]
+
+config :ritmica, :visits_profile, System.get_env("RELATIONS_VISITS")

@@ -53,6 +53,13 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - uses: ./.github/actions/test-deps
+      - run: |
+          mix format lib/ritmica/{public,publication,visit_data,visits}/relations.ex mix.exs config/test.exs development/reports/relations/profile.exs test/scheduling/visit_relations_test.exs $(git ls-files 'lib/ritmica/*.ex' | grep -E '^(lib/ritmica/)(scheduling/(availability|booking_allocation|booking_scope|booking_receipt|booking_reservations|calendar|calendar_events|groups|journal|occupancy|public_sessions|series_commands)|publication/(booking_catalog|gallery_photo|journal|published_form|versions)|calendar_feed|notes|public_booking|publication|relation_read|shift_cancellations/preview|visit_facts|waitlist)\.ex$')
+          git diff > formatted.patch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: formatted
+          path: formatted.patch
       - run: mix run --no-start scripts/relation_directories.exs --write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -64,28 +71,17 @@ jobs:
       - name: Check accepted people operations
         run: |
           mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
-      - name: Capture visits-v1 before migration
-        env:
-          RELATIONS_TARGET: visits
-          RELATIONS_SUITE: visits-v1
+      - name: Visit contracts and rollback
         run: |
-          dir=development/reports/relations
-          mkdir -p visits-old/plans
-          mix format "$dir/profile.exs"
-          cp "$dir/profile.exs" visits-old/
-          RELATIONS_SMOKE=1 RELATIONS_PLANS=visits-old/plans mix run "$dir/profile.exs"
-          for i in 1 2 3; do mix run "$dir/profile.exs" visits-old/old-$i.json; done
-          python3 -B "$dir/compare.py" visits-old/old > visits-old/README.md
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: visits-old
-          path: visits-old/
+          for state in on off; do
+            RELATIONS_VISITS=$state mix test test/scheduling test/channels
+          done
       - name: Alternate six independent pairs
         if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[directories]') }}
         run: |
-          for target in people combined catalog; do
-            export RELATIONS_SUITE=people-v1
+          for target in visits combined people catalog; do
+            export RELATIONS_SUITE=visits-v1
+            if [[ "$target" == people ]]; then export RELATIONS_SUITE=people-v1; fi
             if [[ "$target" == catalog ]]; then export RELATIONS_SUITE=catalog; fi
             export RELATIONS_TARGET="$target"
             mkdir -p pairs/{first,reverse,old,new}
@@ -114,6 +110,7 @@ jobs:
         with:
           name: pairs
           path: |
+            visits/
             people/
             catalog/
             combined/

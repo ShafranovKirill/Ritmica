@@ -372,9 +372,11 @@ defmodule Ritmica.PublicBooking do
         nil ->
           day = if filters["view"] == "starts", do: {:starts, date}, else: date
           Scheduling.form_day(org, branch, service, day, person, scope, allow, channel)
+          |> day_staff(service, channel)
 
         "next" ->
           Scheduling.form_day(org, branch, service, {:next, date}, person, scope, allow, channel)
+          |> day_staff(service, channel)
 
         _ ->
           {:error, :invalid_selection}
@@ -384,6 +386,16 @@ defmodule Ritmica.PublicBooking do
       _ -> {:error, :invalid_selection}
     end
   end
+
+  defp day_staff({:ok, %{slots: slots}} = result, service, channel) do
+    if Ritmica.RelationRead.enabled?(:v) do
+      key = if channel == :published, do: :published_staff, else: :preview_staff
+      Ritmica.Public.Relations.rows(Enum.uniq_by(slots, & &1.performer_id), key, {:service, service}, :performer, & &1.performer_id)
+    end
+    result
+  end
+
+  defp day_staff(result, _, _), do: result
 
   defp read_week(org, slug, content, %{"view" => view} = filters) do
     classic = content["form_type"] == "classic"
@@ -629,7 +641,9 @@ defmodule Ritmica.PublicBooking do
       slug,
       token,
       fn scope, org, customer, content ->
-        CustomerSchedule.history(scope, org.id, customer.id, content["branch_ids"])
+        with {:ok, rows} <- CustomerSchedule.history(scope, org.id, customer.id, content["branch_ids"]) do
+          {:ok, Ritmica.Public.Relations.rows(rows, :client_visits, {:customer, customer.id}, :booking)}
+        end
       end,
       allow_empty: true
     )

@@ -17,6 +17,15 @@ defmodule Ritmica.Notes do
     certificate: :certificate_id
   }
 
+  @note_keys %{branch: :location_notes, performer: :performer_notes, service: :service_notes,
+    customer: :customer_notes, booking: :booking_notes, session: :session_notes,
+    series: :series_notes, pass: :pass_notes, certificate: :certificate_notes}
+
+  defp related(rows, type, object) do
+    source = if type == :branch, do: :location, else: type
+    Ritmica.Visits.Relations.rows(rows, Map.fetch!(@note_keys,type), {source,object.id}, :note)
+  end
+
   def target_fields, do: @target_fields
 
   def create(actor, organization_id, {type, id}, attrs) do
@@ -45,7 +54,7 @@ defmodule Ritmica.Notes do
   def list(actor, org, {type, id}) do
     Access.run(actor, org, :notes, fn member ->
       with {:ok, object} <- target(member, type, id) do
-        {:ok, Repo.all(from(n in scoped(org, type, object), order_by: n.id))}
+        {:ok, Repo.all(from(n in scoped(org, type, object), order_by: n.id)) |> related(type, object)}
       end
     end)
   end
@@ -75,7 +84,7 @@ defmodule Ritmica.Notes do
   defp named_notes(actor, org, {type, id}) do
     Access.run(actor, org, :notes, fn member ->
       with {:ok, object} <- target(member, type, id) do
-        {:ok, Repo.all(named(scoped(org, type, object)))}
+        {:ok, Repo.all(named(scoped(org, type, object))) |> related(type, object)}
       end
     end)
   end
@@ -101,7 +110,7 @@ defmodule Ritmica.Notes do
       with {:ok, object} <- target(member, type, id) do
         query = scoped(org, type, object)
         query = if before_id, do: where(query, [n], n.id < ^before_id), else: query
-        rows = Repo.all(from(n in named(query), limit: 21))
+        rows = Repo.all(from(n in named(query), limit: 21)) |> related(type, object)
 
         write =
           Permissions.available?(member, :write_notes) && writable_target(member, type) == :ok

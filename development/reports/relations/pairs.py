@@ -21,7 +21,7 @@ def main(root):
             block.append(runs)
         blocks.append(block)
 
-    print("# Парные серии " + ("people-v1" if "D1" in CASES else "A/S/P/W/C") + "\n")
+    print("# Парные серии " + ("visits-v1" if "V1" in CASES else "people-v1" if "D1" in CASES else "A/S/P/W/C") + "\n")
     print("Первый блок AB BA AB, второй BA AB BA. A — прежний путь, B — Relix. "
           "Время в мс. Показаны медианы по трём сериям и максимумы SQL и строк.\n")
     regressions = []
@@ -34,8 +34,7 @@ def main(root):
             slower = 0
             for number, (a, b) in enumerate(blocks, 1):
                 old, new = (summary(runs, size, key) for runs in (a, b))
-                # D4 reads both existing grant tables in one UNION ALL.
-                expected_sql = old[2] - 1 if key == "D4" else old[2]
+                expected_sql = old[2]
                 if (expected_sql, old[3]) != new[2:4]:
                     raise ValueError(f"{key} N={size}: different SQL or rows")
                 count = sum(summary([right], size, key)[1] > summary([left], size, key)[1] * 1.05

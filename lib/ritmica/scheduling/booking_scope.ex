@@ -60,6 +60,13 @@ defmodule Ritmica.Scheduling.BookingScope do
       # Lock selected sessions in the same order whether they came from the calendar or a series.
       sessions = Map.new(Session.lock_many(org, session_ids ++ personal_ids), &{&1.id, &1})
       ids = Map.values(performers) |> List.flatten()
+      if Ritmica.RelationRead.enabled?(:v) do
+        by_location = Enum.group_by(performers, fn {request,_} -> request.branch_id end, &elem(&1,1))
+        Ritmica.Visits.Relations.dependencies(:candidate_staff, Enum.map(Map.keys(branches), &{:location,&1}), :performer, fn id ->
+          Map.get(by_location,id,[]) |> List.flatten() |> Enum.uniq()
+        end)
+        Ritmica.Visits.Relations.dependencies(:locked_classes, [{:company,org}], :session, fn _ -> Map.keys(sessions) end)
+      end
       Scope.lock_performers(org, ids ++ original_value(original, :performer_id), :write)
 
       {:ok,

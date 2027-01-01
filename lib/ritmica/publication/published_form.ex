@@ -19,9 +19,14 @@ defmodule Ritmica.Publication.PublishedForm do
   defdelegate primary_form_id(org), to: Forms
 
   def with_version(ref, {:catalog_read, callback}),
-    do: PublicCache.read(fn -> Forms.with_version(ref, callback) end)
+    do: PublicCache.read(fn -> with_version(ref, callback) end)
 
-  def with_version(ref, callback), do: Forms.with_version(ref, callback)
+  def with_version(ref, callback) do
+    Forms.with_version(ref, fn org, page, version ->
+      Ritmica.Publication.Relations.rows([version], :live_version, {:form, page.id}, :publication_version)
+      callback.(org, page, version)
+    end)
+  end
   defdelegate reference(ref), to: Forms
   defdelegate allow_display(content, mode, origin), to: Forms
   defdelegate return_to(slug, content, url, page \\ nil), to: Forms

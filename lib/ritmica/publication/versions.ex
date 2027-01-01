@@ -12,6 +12,7 @@ defmodule Ritmica.Publication.Versions do
         select: map(v, [:id, :number, :inserted_at, :release_url, :release_actor_id])
       )
     )
+    |> Ritmica.Publication.Relations.rows(:editor_versions, {:form, page.id}, :publication_version)
   end
 
   def insert(actor, page, revision, key, url, content) do

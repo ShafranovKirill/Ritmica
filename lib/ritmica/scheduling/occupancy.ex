@@ -23,7 +23,9 @@ defmodule Ritmica.Scheduling.Occupancy do
     }
 
     case Repo.insert_all(__MODULE__, [row], on_conflict: :nothing, returning: true) do
-      {1, [occupancy]} -> {:ok, occupancy}
+      {1, [occupancy]} ->
+        Ritmica.VisitData.Relations.rows([occupancy], :reserved_time, {:performer, performer_id}, :occupancy)
+        {:ok, occupancy}
       {0, []} -> {:error, :unavailable}
     end
   end
