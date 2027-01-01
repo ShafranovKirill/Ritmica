@@ -516,13 +516,28 @@ defmodule Ritmica.Scheduling.Journal do
       end)
 
     if Ritmica.RelationRead.enabled?(:v) do
-      Ritmica.Visits.Relations.rows(cards, :journal_bookings, {:account, member.account_id}, :booking, & &1.booking.id)
+      Ritmica.Visits.Relations.rows(
+        cards,
+        :journal_bookings,
+        {:account, member.account_id},
+        :booking,
+        & &1.booking.id
+      )
+
       Ritmica.Visits.Relations.links(cards, :booking_customers, :customer, & &1.customer.id)
       Ritmica.Visits.Relations.links(cards, :booking_staff, :performer, & &1.performer.id)
       Ritmica.Visits.Relations.links(cards, :booking_services, :service, & &1.booking.service_id)
-      Ritmica.Visits.Relations.links(cards, :booking_spaces, :space, &(&1.booking.space && &1.booking.space.id))
+
+      Ritmica.Visits.Relations.links(
+        cards,
+        :booking_spaces,
+        :space,
+        &(&1.booking.space && &1.booking.space.id)
+      )
+
       Ritmica.Visits.Relations.links(cards, :booking_sessions, :session, & &1.booking.session_id)
     end
+
     {:ok, cards}
   end
 
@@ -862,6 +877,7 @@ defmodule Ritmica.Scheduling.Journal do
           Ritmica.Visits.Relations.rows(rows, :booking_events, {:booking, id}, :event)
         end
       end
+
       if member.role == :owner or member.refund_payments,
         do: events,
         else: Enum.map(events, &%{&1 | refund_id: nil, refund_amount_minor: nil})

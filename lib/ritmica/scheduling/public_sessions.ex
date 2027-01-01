@@ -60,32 +60,40 @@ defmodule Ritmica.Scheduling.PublicSessions do
             )
       )
 
-    rows = for {session, taken} <- Repo.all(Session.with_seat_count(query)),
-        offer = by_pair[{session.service_id, session.performer_id}],
-        Calendar.in_booking_window?(session.starts_at, branch, now) do
-      %{
-        session_id: session.id,
-        local_date: Calendar.local_date(session.starts_at, branch),
-        starts_at: session.starts_at,
-        ends_at: session.ends_at,
-        service_id: session.service_id,
-        service_name: offer.service[:public_name] || offer.service.name,
-        price_ceiling_minor: if(offer[:inherits_price], do: offer.service[:price_max_minor]),
-        performer_id: session.performer_id,
-        performer_name: offer.performer.name,
-        price_minor: offer.price_minor,
-        currency: offer.currency,
-        duration_minutes: DateTime.diff(session.ends_at, session.starts_at, :minute),
-        buffer_before_minutes: session.buffer_before_minutes,
-        buffer_after_minutes: session.buffer_after_minutes,
-        time_zone: branch.time_zone,
-        cancellation_notice_minutes: branch.cancellation_notice_minutes,
-        booking_mode: session.public_booking_mode,
-        capacity: session.capacity,
-        remaining: session.capacity - taken
-      }
-    end
-    Ritmica.Visits.Relations.rows(rows, :public_sessions, {:location, branch.id}, :session, & &1.session_id)
+    rows =
+      for {session, taken} <- Repo.all(Session.with_seat_count(query)),
+          offer = by_pair[{session.service_id, session.performer_id}],
+          Calendar.in_booking_window?(session.starts_at, branch, now) do
+        %{
+          session_id: session.id,
+          local_date: Calendar.local_date(session.starts_at, branch),
+          starts_at: session.starts_at,
+          ends_at: session.ends_at,
+          service_id: session.service_id,
+          service_name: offer.service[:public_name] || offer.service.name,
+          price_ceiling_minor: if(offer[:inherits_price], do: offer.service[:price_max_minor]),
+          performer_id: session.performer_id,
+          performer_name: offer.performer.name,
+          price_minor: offer.price_minor,
+          currency: offer.currency,
+          duration_minutes: DateTime.diff(session.ends_at, session.starts_at, :minute),
+          buffer_before_minutes: session.buffer_before_minutes,
+          buffer_after_minutes: session.buffer_after_minutes,
+          time_zone: branch.time_zone,
+          cancellation_notice_minutes: branch.cancellation_notice_minutes,
+          booking_mode: session.public_booking_mode,
+          capacity: session.capacity,
+          remaining: session.capacity - taken
+        }
+      end
+
+    Ritmica.Visits.Relations.rows(
+      rows,
+      :public_sessions,
+      {:location, branch.id},
+      :session,
+      & &1.session_id
+    )
   end
 
   def branches_with_sessions(_, [], _, _), do: []

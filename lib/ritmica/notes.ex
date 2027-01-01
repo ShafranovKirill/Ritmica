@@ -17,13 +17,21 @@ defmodule Ritmica.Notes do
     certificate: :certificate_id
   }
 
-  @note_keys %{branch: :location_notes, performer: :performer_notes, service: :service_notes,
-    customer: :customer_notes, booking: :booking_notes, session: :session_notes,
-    series: :series_notes, pass: :pass_notes, certificate: :certificate_notes}
+  @note_keys %{
+    branch: :location_notes,
+    performer: :performer_notes,
+    service: :service_notes,
+    customer: :customer_notes,
+    booking: :booking_notes,
+    session: :session_notes,
+    series: :series_notes,
+    pass: :pass_notes,
+    certificate: :certificate_notes
+  }
 
   defp related(rows, type, object) do
     source = if type == :branch, do: :location, else: type
-    Ritmica.Visits.Relations.rows(rows, Map.fetch!(@note_keys,type), {source,object.id}, :note)
+    Ritmica.Visits.Relations.rows(rows, Map.fetch!(@note_keys, type), {source, object.id}, :note)
   end
 
   def target_fields, do: @target_fields
@@ -54,7 +62,8 @@ defmodule Ritmica.Notes do
   def list(actor, org, {type, id}) do
     Access.run(actor, org, :notes, fn member ->
       with {:ok, object} <- target(member, type, id) do
-        {:ok, Repo.all(from(n in scoped(org, type, object), order_by: n.id)) |> related(type, object)}
+        {:ok,
+         Repo.all(from(n in scoped(org, type, object), order_by: n.id)) |> related(type, object)}
       end
     end)
   end

@@ -5,7 +5,15 @@ defmodule Ritmica.VisitData.Relations do
   @impl true
   def definitions do
     %{
-      types: %{booking: :bigint, company: :bigint, location: :bigint, occupancy: :bigint, performer: :bigint, rule: :bigint, window: :bigint},
+      types: %{
+        booking: :bigint,
+        company: :bigint,
+        location: :bigint,
+        occupancy: :bigint,
+        performer: :bigint,
+        rule: :bigint,
+        window: :bigint
+      },
       scopes: [:company],
       policies: [:visit_data],
       lifecycles: [:current],
@@ -67,22 +75,36 @@ defmodule Ritmica.VisitData.Relations do
     }
   end
 
-
   def rows(rows, name, source, type, id \\ & &1.id) do
     if Ritmica.RelationRead.enabled?(:v) do
-      refs = Enum.map(rows, &%{id: id.(&1)})
-      :ok = Ritmica.RelationRead.visit_references(Ritmica.VisitData.RelationDirectory, {:visit_data, name}, source, type, refs)
+      :ok =
+        Ritmica.RelationRead.projected_rows(
+          Ritmica.VisitData.RelationDirectory,
+          {:visit_data, name},
+          source,
+          type,
+          rows, id
+        )
     end
+
     rows
   end
 
   def dependencies(name, sources, type, targets) do
     if Ritmica.RelationRead.enabled?(:v) do
-      groups = Map.new(sources, fn source ->
-        {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
-      end)
-      :ok = Ritmica.RelationRead.groups(Ritmica.VisitData.RelationDirectory, {:visit_data, name}, groups)
+      groups =
+        Map.new(sources, fn source ->
+          {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
+        end)
+
+      :ok =
+        Ritmica.RelationRead.groups(
+          Ritmica.VisitData.RelationDirectory,
+          {:visit_data, name},
+          groups
+        )
     end
+
     :ok
   end
 

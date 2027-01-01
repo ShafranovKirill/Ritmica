@@ -5,7 +5,14 @@ defmodule Ritmica.Publication.Relations do
   @impl true
   def definitions do
     %{
-      types: %{company: :bigint, form: :bigint, location: :bigint, performer: :bigint, publication_version: :bigint, service: :bigint},
+      types: %{
+        company: :bigint,
+        form: :bigint,
+        location: :bigint,
+        performer: :bigint,
+        publication_version: :bigint,
+        service: :bigint
+      },
       scopes: [:company],
       policies: [:publication],
       lifecycles: [:current],
@@ -69,19 +76,24 @@ defmodule Ritmica.Publication.Relations do
     }
   end
 
-
   def rows(rows, name, source, type, id \\ & &1.id) do
     if Ritmica.RelationRead.enabled?(:v) do
-      refs = Enum.map(rows, &%{id: id.(&1)})
-      :ok = Ritmica.RelationRead.visit_references(Ritmica.Publication.RelationDirectory, {:publication, name}, source, type, refs)
+      :ok =
+        Ritmica.RelationRead.projected_rows(
+          Ritmica.Publication.RelationDirectory,
+          {:publication, name},
+          source,
+          type,
+          rows, id
+        )
     end
+
     rows
   end
 
   @impl true
   def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
   def read(_, _), do: {:error, :forbidden}
-
 end
 
 defmodule Ritmica.Publication.RelationDirectory do

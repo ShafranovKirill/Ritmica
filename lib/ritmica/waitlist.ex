@@ -42,14 +42,20 @@ defmodule Ritmica.Waitlist do
              where: e.organization_id == ^org and e.branch_id == ^branch and is_nil(e.closed_at),
              order_by: e.id
            )
-         ) |> Ritmica.Visits.Relations.rows(:waiting, {:location,branch}, :wait_entry)}
+         )
+         |> Ritmica.Visits.Relations.rows(:waiting, {:location, branch}, :wait_entry)}
       end
     end)
   end
 
   def overview(actor, org, branch, day \\ nil) do
     with_overview(actor, org, branch, fn query ->
-      {:ok, query |> for_day(day) |> order_by([e], e.id) |> Repo.all() |> Ritmica.Visits.Relations.rows(:waiting, {:location,branch}, :wait_entry)}
+      {:ok,
+       query
+       |> for_day(day)
+       |> order_by([e], e.id)
+       |> Repo.all()
+       |> Ritmica.Visits.Relations.rows(:waiting, {:location, branch}, :wait_entry)}
     end)
   end
 
@@ -140,7 +146,8 @@ defmodule Ritmica.Waitlist do
                  (is_nil(e.performer_id) or e.performer_id == ^performer_id),
              order_by: e.id
            )
-         ) |> Ritmica.Visits.Relations.rows(:candidates, {:service,service_id}, :wait_entry)}
+         )
+         |> Ritmica.Visits.Relations.rows(:candidates, {:service, service_id}, :wait_entry)}
       end
     end)
   end
@@ -236,7 +243,13 @@ defmodule Ritmica.Waitlist do
             ids -> query |> where([i], i.entry_id in ^ids) |> distinct([i], i.entry_id)
           end
 
-        {:ok, Ritmica.Visits.Relations.rows(Repo.all(query), :invitations, {:company,org}, :wait_invitation)}
+        {:ok,
+         Ritmica.Visits.Relations.rows(
+           Repo.all(query),
+           :invitations,
+           {:company, org},
+           :wait_invitation
+         )}
       else
         false -> {:error, :forbidden}
         error -> error

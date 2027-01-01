@@ -82,7 +82,13 @@ defmodule Ritmica.Scheduling.SeriesCommands do
                Repo.all(
                  from(s in Session, where: s.series_id == ^id, order_by: s.id, lock: "FOR UPDATE")
                ),
-             :ok <- Ritmica.Visits.Relations.dependencies(:locked_sessions, [{:series, series.id}], :session, fn _ -> Enum.map(sessions, & &1.id) end),
+             :ok <-
+               Ritmica.Visits.Relations.dependencies(
+                 :locked_sessions,
+                 [{:series, series.id}],
+                 :session,
+                 fn _ -> Enum.map(sessions, & &1.id) end
+               ),
              current_breaks = group_series_breaks(id),
              :ok <- lock_series_performers(org, sessions, current_breaks, operation),
              {:ok, selected, current_breaks} <-

@@ -34,9 +34,11 @@ defmodule Ritmica.MixProject do
            Ritmica.Organizations.Relations},
           {:customers, "Customers", Ritmica.Customers.RelationDirectory,
            Ritmica.Customers.Relations},
-          {:publication, "Publication", Ritmica.Publication.RelationDirectory, Ritmica.Publication.Relations},
+          {:publication, "Publication", Ritmica.Publication.RelationDirectory,
+           Ritmica.Publication.Relations},
           {:public, "Public", Ritmica.Public.RelationDirectory, Ritmica.Public.Relations},
-          {:visit_data, "VisitData", Ritmica.VisitData.RelationDirectory, Ritmica.VisitData.Relations},
+          {:visit_data, "VisitData", Ritmica.VisitData.RelationDirectory,
+           Ritmica.VisitData.Relations},
           {:visits, "Visits", Ritmica.Visits.RelationDirectory, Ritmica.Visits.Relations},
           {:catalog, "Catalog", Ritmica.Catalog.RelationDirectory, Ritmica.Catalog.Relations},
           {:spaces, "Organizations", Ritmica.Spaces.RelationDirectory, Ritmica.Spaces.Relations},
@@ -56,7 +58,8 @@ defmodule Ritmica.MixProject do
          allowed: fn mod, fun, arity ->
            mod == provider and arity == 2 and
              (fun == :read or
-                (name in [:catalog, :access, :identity, :setup, :visit_data, :visits] and fun == :load_set))
+                (name in [:catalog, :access, :identity, :setup, :visit_data, :visits] and
+                   fun == :load_set))
          end,
          markdown: "docs/modules/relations/#{name}.md",
          manifest: "docs/modules/relations/#{name}.json"

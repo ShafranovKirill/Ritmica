@@ -5,7 +5,25 @@ defmodule Ritmica.Visits.Relations do
   @impl true
   def definitions do
     %{
-      types: %{account: :bigint, booking: :bigint, certificate: :bigint, company: :bigint, customer: :bigint, event: :bigint, location: :bigint, note: :bigint, pass: :bigint, performer: :bigint, reservation: :bigint, series: :bigint, service: :bigint, session: :bigint, space: :bigint, wait_entry: :bigint, wait_invitation: :bigint},
+      types: %{
+        account: :bigint,
+        booking: :bigint,
+        certificate: :bigint,
+        company: :bigint,
+        customer: :bigint,
+        event: :bigint,
+        location: :bigint,
+        note: :bigint,
+        pass: :bigint,
+        performer: :bigint,
+        reservation: :bigint,
+        series: :bigint,
+        service: :bigint,
+        session: :bigint,
+        space: :bigint,
+        wait_entry: :bigint,
+        wait_invitation: :bigint
+      },
       scopes: [:company],
       policies: [:visits],
       lifecycles: [:current],
@@ -24,6 +42,7 @@ defmodule Ritmica.Visits.Relations do
         }
       },
       questions: [
+        question(:replayed_visits, :account, :booking, :page),
         question(:journal_staff, :location, :performer, :page),
         question(:journal_bookings, :account, :booking, :page),
         question(:booking_customers, :booking, :customer, :grouped),
@@ -93,33 +112,46 @@ defmodule Ritmica.Visits.Relations do
     }
   end
 
-
   def rows(rows, name, source, type, id \\ & &1.id) do
     if Ritmica.RelationRead.enabled?(:v) do
-      refs = Enum.map(rows, &%{id: id.(&1)})
-      :ok = Ritmica.RelationRead.visit_references(Ritmica.Visits.RelationDirectory, {:visits, name}, source, type, refs)
+      :ok =
+        Ritmica.RelationRead.projected_rows(
+          Ritmica.Visits.RelationDirectory,
+          {:visits, name},
+          source,
+          type,
+          rows, id
+        )
     end
+
     rows
   end
 
   def links(cards, name, type, target) do
-    groups = Map.new(cards, fn card ->
-      refs = case target.(card) do
-        nil -> []
-        id -> [{type, id}]
-      end
-      {{:booking, card.booking.id}, refs}
-    end)
+    groups =
+      Map.new(cards, fn card ->
+        refs =
+          case target.(card) do
+            nil -> []
+            id -> [{type, id}]
+          end
+
+        {{:booking, card.booking.id}, refs}
+      end)
+
     :ok = Ritmica.RelationRead.groups(Ritmica.Visits.RelationDirectory, {:visits, name}, groups)
   end
 
   def dependencies(name, sources, type, targets) do
     if Ritmica.RelationRead.enabled?(:v) do
-      groups = Map.new(sources, fn source ->
-        {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
-      end)
+      groups =
+        Map.new(sources, fn source ->
+          {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
+        end)
+
       :ok = Ritmica.RelationRead.groups(Ritmica.Visits.RelationDirectory, {:visits, name}, groups)
     end
+
     :ok
   end
 

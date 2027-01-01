@@ -14,10 +14,26 @@ defmodule Ritmica.Publication.GalleryPhoto do
          [_ | _] = offers <- Enum.filter(catalog.offerings, &(&1.branch.id == branch)),
          {:ok, reference} <- reference(offers, params, profile_allowed?) do
       case reference do
-        {:service, ^branch, id, _} -> Ritmica.Publication.Relations.rows([%{id: id}], :gallery_services, {:location, branch}, :service)
-        {:work, ^branch, id, _} -> Ritmica.Publication.Relations.rows([%{id: id}], :gallery_staff, {:location, branch}, :performer)
-        _ -> :ok
+        {:service, ^branch, id, _} ->
+          Ritmica.Publication.Relations.rows(
+            [%{id: id}],
+            :gallery_services,
+            {:location, branch},
+            :service
+          )
+
+        {:work, ^branch, id, _} ->
+          Ritmica.Publication.Relations.rows(
+            [%{id: id}],
+            :gallery_staff,
+            {:location, branch},
+            :performer
+          )
+
+        _ ->
+          :ok
       end
+
       load(org, reference, size, column)
     else
       _ -> {:error, :not_found}

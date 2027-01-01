@@ -93,8 +93,11 @@ defmodule Ritmica.RelationRead do
     end
   end
 
-  def visit_references(dir, key, source, type, rows) do
-    pages(dir, %{key: key, scope: :company}, source, references_at(rows, type, [], 0))
+  def projected_rows(dir, key, source, type, rows, id) do
+    items = Enum.with_index(rows, fn row, index ->
+      %{target: {type, id.(row)}, fields: %{position: index}}
+    end)
+    pages(dir, %{key: key, scope: :company}, source, items)
   end
 
   # Build small projections directly instead of copying each domain struct

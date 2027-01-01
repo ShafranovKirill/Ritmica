@@ -374,7 +374,14 @@ defmodule Ritmica.Scheduling.Groups do
             )
           )
 
-        Ritmica.Visits.Relations.rows(dates, :series_sessions, {:series, series.id}, :session, & &1.session.id)
+        Ritmica.Visits.Relations.rows(
+          dates,
+          :series_sessions,
+          {:series, series.id},
+          :session,
+          & &1.session.id
+        )
+
         ids = Enum.map(dates, & &1.session.id)
 
         participants =

@@ -26,10 +26,31 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   def replay(:guest, _, ids), do: {:ok, ids}
 
-  def replay(scope, org, ids) do
-    if Enum.all?(ids, &match?({:ok, _}, scoped_booking(scope, org, &1))),
-      do: {:ok, ids},
-      else: {:error, :not_found}
+  def replay(%Access{organization_id: org} = member, org, ids) do
+    visible = Repo.all(from b in Ritmica.VisitFacts.scoped_bookings(member), where: b.id in ^ids, select: b.id)
+    verify_replay(member.account_id, ids, visible)
+  end
+
+  def replay({:customer, account} = scope, org, ids) when is_integer(account) do
+    rows = Repo.all(from b in Booking, where: b.organization_id == ^org and b.id in ^ids, select: {b.id, b.customer_id})
+    customers = Enum.uniq(Enum.map(rows, &elem(&1, 1)))
+    locked = Ritmica.Customers.BookingAccess.lock_linked(scope, org, customers)
+    if length(locked) == length(customers) do
+      verify_replay(account, ids, Enum.map(rows, &elem(&1, 0)))
+    else
+      {:error, :not_found}
+    end
+  end
+
+  def replay(_, _, _), do: {:error, :not_found}
+
+  defp verify_replay(account, ids, visible) do
+    if MapSet.new(ids) == MapSet.new(visible) do
+      Ritmica.Visits.Relations.rows(Enum.uniq(ids), :replayed_visits, {:account, account}, :booking, &Function.identity/1)
+      {:ok, ids}
+    else
+      {:error, :not_found}
+    end
   end
 
   def admission(%Access{}, _), do: :ok
@@ -60,13 +81,28 @@ defmodule Ritmica.Scheduling.BookingScope do
       # Lock selected sessions in the same order whether they came from the calendar or a series.
       sessions = Map.new(Session.lock_many(org, session_ids ++ personal_ids), &{&1.id, &1})
       ids = Map.values(performers) |> List.flatten()
+
       if Ritmica.RelationRead.enabled?(:v) do
-        by_location = Enum.group_by(performers, fn {request,_} -> request.branch_id end, &elem(&1,1))
-        Ritmica.Visits.Relations.dependencies(:candidate_staff, Enum.map(Map.keys(branches), &{:location,&1}), :performer, fn id ->
-          Map.get(by_location,id,[]) |> List.flatten() |> Enum.uniq()
-        end)
-        Ritmica.Visits.Relations.dependencies(:locked_classes, [{:company,org}], :session, fn _ -> Map.keys(sessions) end)
+        by_location =
+          Enum.group_by(performers, fn {request, _} -> request.branch_id end, &elem(&1, 1))
+
+        Ritmica.Visits.Relations.dependencies(
+          :candidate_staff,
+          Enum.map(Map.keys(branches), &{:location, &1}),
+          :performer,
+          fn id ->
+            Map.get(by_location, id, []) |> List.flatten() |> Enum.uniq()
+          end
+        )
+
+        Ritmica.Visits.Relations.dependencies(
+          :locked_classes,
+          [{:company, org}],
+          :session,
+          fn _ -> Map.keys(sessions) end
+        )
       end
+
       Scope.lock_performers(org, ids ++ original_value(original, :performer_id), :write)
 
       {:ok,

@@ -115,10 +115,24 @@ defmodule Ritmica.Scheduling.Calendar do
 
     if Ritmica.RelationRead.enabled?(:v) do
       sources = Enum.map(performers, &{:performer, &1})
-      Ritmica.VisitData.Relations.dependencies(:schedule_rules, sources, :rule, fn id -> Enum.map(Map.get(rules, id, []), & &1.id) end)
-      Ritmica.VisitData.Relations.dependencies(:schedule_windows, sources, :window, fn id -> Enum.map(Map.get(windows, id, []), & &1.id) end)
-      Ritmica.VisitData.Relations.rows(Map.keys(occupied), :busy_performers, {:company, branch.organization_id}, :performer, &Function.identity/1)
+
+      Ritmica.VisitData.Relations.dependencies(:schedule_rules, sources, :rule, fn id ->
+        Enum.map(Map.get(rules, id, []), & &1.id)
+      end)
+
+      Ritmica.VisitData.Relations.dependencies(:schedule_windows, sources, :window, fn id ->
+        Enum.map(Map.get(windows, id, []), & &1.id)
+      end)
+
+      Ritmica.VisitData.Relations.rows(
+        Map.keys(occupied),
+        :busy_performers,
+        {:company, branch.organization_id},
+        :performer,
+        &Function.identity/1
+      )
     end
+
     {branch, performers, days, rules, windows, occupied, manual}
   end
 

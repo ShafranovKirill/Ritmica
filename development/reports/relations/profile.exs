@@ -76,15 +76,22 @@ defmodule RelationsProfile do
   defp group(_), do: :p
 
   defp assert_route!("V" <> _ = key, groups, events) do
-    seen = for %{key: {owner, name}} <- events, owner in [:publication, :public, :visits, :visit_data], do: name
-    required = case key do
-      "V3" -> [:journal_bookings, :booking_staff, :booking_customers]
-      "V4" -> [:editor_forms]
-      "V5" -> [:calendar_owner, :calendar_bookings]
-      "V6" -> [:schedule_rules, :schedule_windows, :busy_performers]
-      _ -> [:live_version, :published_staff, :day_staff]
-    end
+    seen =
+      for %{key: {owner, name}} <- events,
+          owner in [:publication, :public, :visits, :visit_data],
+          do: name
+
+    required =
+      case key do
+        "V3" -> [:journal_bookings, :booking_staff, :booking_customers]
+        "V4" -> [:editor_forms]
+        "V5" -> [:calendar_owner, :calendar_bookings]
+        "V6" -> [:schedule_rules, :schedule_windows, :busy_performers]
+        _ -> [:live_version, :published_staff, :day_staff]
+      end
+
     correct = if :v in groups, do: Enum.all?(required, &(&1 in seen)), else: seen == []
+
     if not correct or Enum.any?(events, &(&1.result != :ok)) or (groups == [] and events != []),
       do: raise("unexpected route #{key} #{inspect(seen)}")
   end

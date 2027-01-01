@@ -129,8 +129,20 @@ defmodule Ritmica.ShiftCancellations.Preview do
       end)
       |> Repo.all()
 
-    Ritmica.Visits.Relations.dependencies(:shift_sessions, [{:performer, performer}], :session, fn _ -> sessions end)
-    Ritmica.Visits.Relations.dependencies(:shift_visits, [{:performer, performer}], :booking, fn _ -> Enum.map(bookings, & &1.id) end)
+    Ritmica.Visits.Relations.dependencies(
+      :shift_sessions,
+      [{:performer, performer}],
+      :session,
+      fn _ -> sessions end
+    )
+
+    Ritmica.Visits.Relations.dependencies(
+      :shift_visits,
+      [{:performer, performer}],
+      :booking,
+      fn _ -> Enum.map(bookings, & &1.id) end
+    )
+
     {allocations, linked} = Payments.shift_allocations(Enum.map(bookings, & &1.id))
     obligations = obligations(branch.organization_id, Enum.map(bookings, & &1.id))
 
