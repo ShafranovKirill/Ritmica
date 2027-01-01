@@ -35,7 +35,10 @@ def main(root):
             for number, (a, b) in enumerate(blocks, 1):
                 old, new = (summary(runs, size, key) for runs in (a, b))
                 expected_sql = old[2]
-                if key in {"M2", "M3", "M4"}:
+                if key == "D4":
+                    if (expected_sql - 1, old[3]) != new[2:4]:
+                        raise ValueError(f"{key} N={size}: expected consolidated grants")
+                elif key in {"M2", "M3", "M4"}:
                     if new[2] > expected_sql or new[3] > old[3]:
                         raise ValueError(f"{key} N={size}: SQL or rows grew")
                 elif (expected_sql, old[3]) != new[2:4]:

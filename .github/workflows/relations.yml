@@ -77,7 +77,7 @@ jobs:
       - name: Alternate six independent pairs
         if: ${{ success() && !contains(github.event.head_commit.message, '[directories]') }}
         run: |
-          for target in service money visits people catalog; do
+          for target in people catalog service money visits; do
             export RELATIONS_SUITE=service-v1
             if [[ "$target" == money ]]; then export RELATIONS_SUITE=money-v1; fi
             if [[ "$target" == visits ]]; then export RELATIONS_SUITE=visits-v1; fi

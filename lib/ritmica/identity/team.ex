@@ -55,11 +55,16 @@ defmodule Ritmica.Identity.Team do
       direct = select(members, [g], {type(^true, :boolean), g.membership_id, g.branch_id})
       pending = select(invitations, [g], {type(^false, :boolean), g.invitation_id, g.branch_id})
 
-      {member_rows, invite_rows} =
-        Repo.all(union_all(direct, ^pending)) |> Enum.split_with(&elem(&1, 0))
+      union_all(direct, ^pending)
+      |> Repo.all()
+      |> Enum.reverse()
+      |> Enum.reduce({%{}, %{}}, fn
+        {true, id, branch}, {current, pending} ->
+          {Map.update(current, id, [branch], &[branch | &1]), pending}
 
-      {Enum.group_by(member_rows, &elem(&1, 1), &elem(&1, 2)),
-       Enum.group_by(invite_rows, &elem(&1, 1), &elem(&1, 2))}
+        {false, id, branch}, {current, pending} ->
+          {current, Map.update(pending, id, [branch], &[branch | &1])}
+      end)
     else
       member_rows = Repo.all(select(members, [g], {g.membership_id, g.branch_id}))
       invite_rows = Repo.all(select(invitations, [g], {g.invitation_id, g.branch_id}))
@@ -101,11 +106,13 @@ defmodule Ritmica.Identity.Team do
   end
 
   defp check_grants(key, type, rows, grants) do
+    # Include empty sources as well as grants retained for inactive records.
+    empty = Map.new(rows, &{{type, &1.id}, []})
+
     groups =
-      for id <- Enum.uniq(Map.keys(grants) ++ Enum.map(rows, & &1.id)), into: %{} do
-        refs = for location <- Map.get(grants, id, []), do: {:location, location}
-        {{type, id}, refs}
-      end
+      Enum.reduce(grants, empty, fn {id, locations}, acc ->
+        Map.put(acc, {type, id}, Enum.map(locations, &{:location, &1}))
+      end)
 
     Ritmica.RelationRead.groups(Ritmica.Identity.RelationDirectory, {:identity, key}, groups)
   end
