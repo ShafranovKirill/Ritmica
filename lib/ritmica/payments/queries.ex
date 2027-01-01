@@ -73,7 +73,19 @@ defmodule Ritmica.Payments.Queries do
           end
 
         all_shares = length(entries) == length(relevant_shares)
-        checkout = if all_shares, do: view(attempt)
+
+        checkout =
+          cond do
+            not all_shares ->
+              nil
+
+            Ritmica.RelationRead.enabled?(:m) ->
+              view(attempt, Enum.map(relevant_shares, & &1.booking_id))
+
+            true ->
+              view(attempt)
+          end
+
         entries = if all_shares, do: entries, else: Enum.map(entries, &restrict_share_details/1)
 
         {:ok,
@@ -246,6 +258,8 @@ defmodule Ritmica.Payments.Queries do
     end)
   end
 
+  defp operation_entries(_, _, _, []), do: []
+
   defp operation_entries(member, branch, attempt, shares) do
     if attempt.released_at do
       Ritmica.Money.Relations.rows(shares, :attempt_shares, {:attempt, attempt.id}, :share)
@@ -306,6 +320,8 @@ defmodule Ritmica.Payments.Queries do
     end)
   end
 
+  defp visit_entries(_, [], _), do: []
+
   defp visit_entries(booking, shares, scope) do
     Ritmica.Money.Relations.rows(shares, :visit_shares, {:booking, booking.id}, :share)
     ids = Enum.map(shares, & &1.attempt_id)
@@ -316,10 +332,10 @@ defmodule Ritmica.Payments.Queries do
     restricted =
       case scope do
         :single ->
-          MapSet.new(active, & &1.attempt_id)
-          |> MapSet.difference(
-            MapSet.new(for {id, 1} <- Enum.frequencies_by(active, & &1.attempt_id), do: id)
-          )
+          for {id, n} <- Enum.frequencies_by(active, & &1.attempt_id),
+              n > 1,
+              into: MapSet.new(),
+              do: id
 
         visible ->
           Repo.all(
@@ -618,8 +634,10 @@ defmodule Ritmica.Payments.Queries do
       if attempt.status == :succeeded and is_nil(attempt.released_at),
         do: Enum.map(shares(attempt), & &1.booking_id)
 
-    checkout(attempt, ids, late_refund_status(attempt))
+    view(attempt, ids)
   end
+
+  def view(attempt, ids), do: checkout(attempt, ids, late_refund_status(attempt))
 
   defp checkout(attempt, ids, refund_status) do
     now = DateTime.utc_now()

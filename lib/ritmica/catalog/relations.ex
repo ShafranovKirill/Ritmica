@@ -41,7 +41,7 @@ defmodule Ritmica.Catalog.Relations do
       },
       scopes: [:network, :location],
       policies: [:network_catalog, :manage, :catalog, :branch_settings],
-      lifecycles: [:active, :staff],
+      lifecycles: [:active, :staff, :complete],
       projections: %{
         service: %{name: :string, branch_visible: :boolean},
         performer: %{name: :string},
@@ -61,6 +61,15 @@ defmodule Ritmica.Catalog.Relations do
       filters: %{include_dismissed: %{type: :boolean, default: false}},
       limits: %{screen: limits, network: %{limits | sources_max: 1, items_max: 1_000_000}},
       questions: [
+        question(
+          :selectable_pass_types,
+          :service,
+          :benefit_type,
+          :network,
+          :network_catalog,
+          nil
+        ),
+        question(:local_pass_dependency, :service, :company, :network, :network_catalog, nil),
         question(:service_pass_types, :service, :benefit_type, :network, :network_catalog, nil),
         question(:service_locations, :service, :location, :network, :network_catalog, nil),
         question(:performer_locations, :performer, :location, :network, :manage, nil),
@@ -116,10 +125,16 @@ defmodule Ritmica.Catalog.Relations do
   end
 
   defp question(key, from, to, scope, policy, projection) do
-    lifecycle = if key == :location_performers, do: :staff, else: :active
+    lifecycle =
+      case key do
+        :location_performers -> :staff
+        :local_pass_dependency -> :complete
+        _ -> :active
+      end
 
     action =
       cond do
+        key == :local_pass_dependency -> :exists
         key == :category_services -> :count
         projection -> :page
         true -> :grouped

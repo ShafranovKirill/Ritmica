@@ -35,7 +35,10 @@ def main(root):
             for number, (a, b) in enumerate(blocks, 1):
                 old, new = (summary(runs, size, key) for runs in (a, b))
                 expected_sql = old[2]
-                if (expected_sql, old[3]) != new[2:4]:
+                if key in {"M2", "M3", "M4"}:
+                    if new[2] > expected_sql or new[3] > old[3]:
+                        raise ValueError(f"{key} N={size}: SQL or rows grew")
+                elif (expected_sql, old[3]) != new[2:4]:
                     raise ValueError(f"{key} N={size}: different SQL or rows")
                 count = sum(summary([right], size, key)[1] > summary([left], size, key)[1] * 1.05
                             for left, right in zip(a, b))

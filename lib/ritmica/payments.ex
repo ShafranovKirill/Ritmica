@@ -238,9 +238,13 @@ defmodule Ritmica.Payments do
         {:ok, [id]} ->
           attempt = Repo.get!(Attempt, id)
 
-          with {:ok, _} <-
-                 VisitFacts.lock_for_payment(member, Enum.map(shares(attempt), & &1.booking_id)),
-               do: {:ok, view(attempt)}
+          ids = Enum.map(shares(attempt), & &1.booking_id)
+
+          with {:ok, _} <- VisitFacts.lock_for_payment(member, ids) do
+            if Ritmica.RelationRead.enabled?(:m),
+              do: {:ok, Queries.view(attempt, ids)},
+              else: {:ok, view(attempt)}
+          end
 
         error ->
           error

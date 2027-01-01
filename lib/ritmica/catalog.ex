@@ -424,7 +424,11 @@ defmodule Ritmica.Catalog do
           do: from(s in query, select_merge: %{photo_data: s.photo_data}),
           else: query
 
-      {:ok, ServiceRead.attach_types(organization_id, Repo.all(ServiceRead.with_details(query)))}
+      {:ok,
+       Ritmica.Catalog.PassTerms.attach_types(
+         organization_id,
+         Repo.all(ServiceRead.with_details(query))
+       )}
     end)
   end
 
@@ -620,7 +624,7 @@ defmodule Ritmica.Catalog do
     |> with_visibility(scope)
     |> ServiceRead.with_details()
     |> Repo.all()
-    |> then(&ServiceRead.attach_types(org, &1))
+    |> then(&Ritmica.Catalog.PassTerms.attach_types(org, &1))
   end
 
   defp with_visibility(query, :network), do: query
@@ -722,7 +726,19 @@ defmodule Ritmica.Catalog do
             do: Ritmica.Catalog.ProductScope.available(query, service.owner_branch_id),
             else: from(t in query, where: is_nil(t.owner_branch_id))
 
-        if Enum.sort(ids) == Enum.sort(Repo.all(query, opts)) and
+        allowed = Repo.all(query, opts) |> Enum.sort()
+
+        if Ritmica.RelationRead.enabled?(:m) do
+          :ok =
+            Ritmica.RelationRead.grouped(
+              Ritmica.Catalog.RelationDirectory,
+              {:catalog, :selectable_pass_types},
+              {:service, service.id},
+              Enum.map(allowed, &{:benefit_type, &1})
+            )
+        end
+
+        if Enum.sort(ids) == allowed and
              (ids == [] or service.active_pass_only == true or
                 "pass" in (service.payment_modes || [])) do
           Repo.delete_all(
@@ -1439,7 +1455,7 @@ defmodule Ritmica.Catalog do
 
   def booking_terms!(id) do
     service = Repo.get!(ServiceRead.with_terms(Service), id)
-    [service] = ServiceRead.attach_types(service.organization_id, [service])
+    [service] = Ritmica.Catalog.PassTerms.attach_types(service.organization_id, [service])
 
     service
     |> Map.take(

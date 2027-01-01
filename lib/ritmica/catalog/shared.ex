@@ -82,13 +82,7 @@ defmodule Ritmica.Catalog.Shared do
         {:error, :local_category}
 
       old.id && !old.unified &&
-          Repo.exists?(
-            from(link in "service_pass_types",
-              join: t in Ritmica.Catalog.BenefitTerms,
-              on: t.id == link.benefit_type_id,
-              where: link.service_id == ^old.id and not is_nil(t.owner_branch_id)
-            )
-          ) ->
+          local_pass_dependency?(old) ->
         {:error, :dependent_assignments}
 
       get_field(changes, :price_max_minor) != nil ->
@@ -112,6 +106,30 @@ defmodule Ritmica.Catalog.Shared do
   end
 
   defp dependencies(_, _, _, _), do: :ok
+
+  defp local_pass_dependency?(old) do
+    blocked =
+      Repo.exists?(
+        from(link in "service_pass_types",
+          join: t in Ritmica.Catalog.BenefitTerms,
+          on: t.id == link.benefit_type_id,
+          where: link.service_id == ^old.id and not is_nil(t.owner_branch_id)
+        )
+      )
+
+    if Ritmica.RelationRead.enabled?(:m) do
+      :ok =
+        Ritmica.RelationRead.exists(
+          Ritmica.Catalog.RelationDirectory,
+          %{key: {:catalog, :local_pass_dependency}, scope: :network},
+          {:service, old.id},
+          {:company, old.organization_id},
+          blocked
+        )
+    end
+
+    blocked
+  end
 
   def inherit_branch(branch) do
     rows =
