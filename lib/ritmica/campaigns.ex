@@ -484,6 +484,14 @@ defmodule Ritmica.Campaigns do
             )
           )
 
+        Ritmica.Campaigns.Relations.rows(
+          ids,
+          :campaign_recipients,
+          {:campaign, id},
+          :recipient,
+          & &1
+        )
+
         Ritmica.Campaigns.Worker.enqueue(org, ids)
       end
     end)
@@ -526,15 +534,10 @@ defmodule Ritmica.Campaigns do
                      updated_at: now
                    }
                  end),
-                 returning: [:id, :status]
+                 returning: [:id, :status, :customer_id]
                ),
-             _ =
-               Ritmica.Campaigns.Relations.rows(
-                 rows,
-                 :campaign_recipients,
-                 {:campaign, campaign.id},
-                 :recipient
-               ),
+             :ok <-
+               Ritmica.Campaigns.Relations.dispatch_customers(campaign.id, audience.rows, rows),
              {:ok, _} <-
                Ritmica.Campaigns.Worker.enqueue(
                  org,

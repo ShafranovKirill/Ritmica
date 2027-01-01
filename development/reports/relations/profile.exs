@@ -408,6 +408,9 @@ defmodule RelationsProfile do
 
     limits =
       case System.get_env("RELATIONS_SUITE") do
+        "service-v1" ->
+          Enum.zip(~w(G1 G2 G3 G4 G5 G6 G7 G8 G9 G10), [12, 10, 8, 8, 16, 8, 10, 16, 9, 6])
+
         "money-v1" ->
           Enum.zip(~w(M1 M2 M3 M4 M5), [10, 24, 29, 14, 13])
 
@@ -498,6 +501,7 @@ defmodule RelationsProfile do
         })
     end
 
+    Repo.query!("ANALYZE customers")
     {:ok, seg} = CRM.save_segment(a, o, "Live", %{"stage" => "new"})
     {:ok, id} = Campaigns.start(a, o, "profile", seg.id, :sms, "Hello")
     {:ok, bytes} = DataExchange.workbook(:customers, [["First", "+79990001122"]])

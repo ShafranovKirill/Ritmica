@@ -68,7 +68,8 @@ jobs:
       - name: Service contracts and rollback
         run: |
           for state in on off; do
-            RELATIONS_SERVICE=$state mix test test/growth test/channels test/foundation/{operations,organization_storage}_test.exs test/foundation/business_audit_test.exs:33:63:85:96:154:185
+            RELATIONS_SERVICE=$state mix test test/growth test/channels test/foundation/{operations,organization_storage,organization_permissions}_test.exs
+            RELATIONS_SERVICE=$state mix test test/foundation/business_audit_test.exs:33:63:85:96:154:185
           done
       - name: Original audit inventory (tracked separately)
         continue-on-error: true

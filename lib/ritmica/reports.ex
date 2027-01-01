@@ -37,7 +37,12 @@ defmodule Ritmica.Reports do
       Access.run_in_block(actor, org, :network_reports, :reports_and_payroll, fn member ->
         branches =
           for branch <-
-                ReportFacts.branches(member) do
+                Ritmica.Reports.Relations.rows(
+                  ReportFacts.branches(member),
+                  :report_locations,
+                  {:company, org},
+                  :location
+                ) do
             day = Ritmica.LocalTime.local_date(now, branch)
             {_, midnight} = Ritmica.LocalTime.bounds(day, branch)
 

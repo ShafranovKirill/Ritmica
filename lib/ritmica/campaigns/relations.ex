@@ -15,7 +15,7 @@ defmodule Ritmica.Campaigns.Relations do
       },
       scopes: [:company],
       policies: [:campaigns],
-      lifecycles: [:current, :history],
+      lifecycles: [:current, :history, :complete],
       projections: %{reference: %{position: :integer}},
       filters: %{},
       limits: %{
@@ -31,6 +31,7 @@ defmodule Ritmica.Campaigns.Relations do
         }
       },
       questions: [
+        question(:dispatch_customers, :campaign, :customer, :complete),
         question(:live_audience, :segment, :customer, :current),
         question(:saved_audience, :campaign, :customer, :history),
         question(:campaign_recipients, :campaign, :recipient, :history),
@@ -43,6 +44,8 @@ defmodule Ritmica.Campaigns.Relations do
   end
 
   defp question(key, from, to, lifecycle) do
+    complete = lifecycle == :complete
+
     profile = %{
       consumer: key,
       limits: :owner,
@@ -62,11 +65,15 @@ defmodule Ritmica.Campaigns.Relations do
       cardinality: :many_to_many,
       identity: :target,
       sources: [:direct],
-      projection: :reference,
-      ordering: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+      projection: unless(complete, do: :reference),
+      ordering:
+        if(complete,
+          do: [{:target_id, :asc, :last}],
+          else: [{:position, :asc, :last}, {:target_id, :asc, :last}]
+        ),
       traversal: :live,
       definition: "lib/ritmica/campaigns/relations.ex",
-      operations: %{page: profile}
+      operations: if(complete, do: %{grouped: profile}, else: %{page: profile})
     }
   end
 
@@ -85,6 +92,30 @@ defmodule Ritmica.Campaigns.Relations do
 
     rows
   end
+
+  def dispatch_customers(campaign, audience, inserted) do
+    if Ritmica.RelationRead.enabled?(:g) do
+      expected = Enum.sort(for {customer, _} <- audience, do: {:customer, customer})
+      actual = Enum.sort(for row <- inserted, do: {:customer, row.customer_id})
+
+      if actual == expected do
+        Ritmica.RelationRead.grouped(
+          Ritmica.Campaigns.RelationDirectory,
+          {:campaigns, :dispatch_customers},
+          {:campaign, campaign},
+          actual
+        )
+      else
+        {:error, :audience_changed}
+      end
+    else
+      :ok
+    end
+  end
+
+  @impl true
+  def load_set(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)
+  def load_set(_, _), do: {:error, :forbidden}
 
   @impl true
   def read(%{projection: ref}, request), do: Ritmica.RelationRead.take(ref, request)

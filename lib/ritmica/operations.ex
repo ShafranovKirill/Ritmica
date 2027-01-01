@@ -40,6 +40,7 @@ defmodule Ritmica.Operations do
              | :connection_unavailable}
   def company_snapshot(id, now \\ DateTime.utc_now()) do
     OrganizationStorage.for_organization(id, fn context ->
+      work = provider_work(context)
       payment = oldest_unsettled(now, context)
 
       Ritmica.Operations.Relations.rows(
@@ -55,7 +56,7 @@ defmodule Ritmica.Operations do
          organization_id: id,
          source: context.source,
          schema_version: context.schema_version,
-         provider_work: provider_work(context),
+         provider_work: work,
          oldest_unsettled_payment: payment
        }}
     end)
