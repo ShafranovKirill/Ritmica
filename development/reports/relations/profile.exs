@@ -439,7 +439,8 @@ defmodule RelationsProfile do
 
     repeat = fn -> Payments.charge(a, o, "paid", [paid], :cash) end
     {:ok, attempt} = repeat.()
-    entry = Repo.get_by!(CashEntry, attempt_id: attempt.id)
+    id = Repo.get_by!(Payments.Attempt, reference: attempt.payment_reference).id
+    entry = Repo.get_by!(CashEntry, attempt_id: id)
 
     for _ <- 2..n//1 do
       Repo.insert!(%CashEntry{entry | id: nil, reference: Ecto.UUID.generate(),
@@ -465,10 +466,10 @@ defmodule RelationsProfile do
 
     [
       {"M1", fn -> Payments.journal(a, o, b) end, fn rows -> length(rows) == n end},
-      {"M2", fn -> Payments.operation_details(a, o, b, attempt.id) end,
+      {"M2", fn -> Payments.operation_details(a, o, b, id) end,
        fn row -> length(row.entries) == 1 end},
       {"M3", charge, &(&1 == :succeeded)},
-      {"M4", repeat, &(&1.id == attempt.id)},
+      {"M4", repeat, &(&1 == attempt)},
       {"M5", fn -> Certificates.history(a, o, card.id) end, &(&1.entries != [])}
     ]
   end
