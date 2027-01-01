@@ -11,7 +11,6 @@ defmodule Ritmica.Payments.Queries do
     Decision,
     Receipt,
     Refund,
-    Refunds,
     Share,
     Transaction
   }
