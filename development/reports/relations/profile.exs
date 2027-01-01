@@ -437,7 +437,12 @@ defmodule RelationsProfile do
     end
   end
 
+  defmodule LocalAdapter do
+    def send(_, _), do: raise("unexpected dispatch during profile")
+  end
+
   defp service(n) do
+    Application.put_env(:ritmica, :notification_adapter, LocalAdapter)
     alias Ritmica.{Audit, Campaigns, DataExchange, Notifications, Operations, Reports}
     s = studio("service-#{n}")
     a = s.owner.id
