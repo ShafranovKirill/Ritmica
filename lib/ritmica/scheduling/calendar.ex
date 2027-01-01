@@ -153,6 +153,7 @@ defmodule Ritmica.Scheduling.Calendar do
     schedule =
       for {id, day} <- keys, into: %{} do
         hours = dates[day] || day_hours(branch, day)
+
         {shifts, breaks} =
           shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []), hours)
 

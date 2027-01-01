@@ -5,7 +5,7 @@ defmodule Ritmica.RelationRead do
   """
   alias Relix.Relations.{Observer, Sets}
 
-  @accepted_groups [:a, :s, :p, :c, :d]
+  @accepted_groups [:a, :s, :p, :c, :d, :v]
 
   if Mix.env() == :test do
     defp defaults do

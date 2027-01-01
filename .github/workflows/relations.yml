@@ -54,13 +54,6 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - uses: ./.github/actions/test-deps
-      - run: |
-          mix format lib/ritmica/scheduling/calendar.ex
-          git diff > formatted.patch
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: formatted
-          path: formatted.patch
       - run: mix run --no-start scripts/relation_directories.exs --write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
