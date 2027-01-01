@@ -10,9 +10,10 @@ defmodule Ritmica.BusinessAuditTest do
     # Each refresh rebuilds segment_members from the audited customer_segments criteria.
     # media_assets tracks storage and processing; publishing a photo changes the audited performer.
     # availability_scopes holds revisions and rebuild cursors for derived availability.
+    # branch_map_previews caches generated images for the audited branch coordinates.
     technical =
       ~w(analytics_deliveries audit_events availability_days availability_scopes booking_attributions
-      booking_commands booking_funnel_events campaign_recipients client_attempts client_email_changes
+      booking_commands booking_funnel_events branch_map_previews campaign_recipients client_attempts client_email_changes
       client_flows email_audit_events email_challenge_failures email_challenges email_contact_drafts
       email_delivery_transitions media_assets notification_deliveries oban_jobs oban_peers payment_inbox
       report_exports report_nightly_facts performer_occupancies public_catalog_revisions schema_migrations
