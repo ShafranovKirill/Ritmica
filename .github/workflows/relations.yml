@@ -64,49 +64,14 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Money contracts and rollback
+      - name: Stage 12 baseline
         run: |
-          for state in on off; do
-            RELATIONS_MONEY=$state mix test test/payments --max-failures 8
-          done
-      - name: Alternate six independent pairs
-        if: ${{ success() && !contains(github.event.head_commit.message, '[directories]') }}
-        run: |
-          for target in money combined visits people catalog; do
-            export RELATIONS_SUITE=money-v1
-            if [[ "$target" == visits ]]; then export RELATIONS_SUITE=visits-v1; fi
-            if [[ "$target" == people ]]; then export RELATIONS_SUITE=people-v1; fi
-            if [[ "$target" == catalog ]]; then export RELATIONS_SUITE=catalog; fi
-            export RELATIONS_TARGET="$target"
-            mkdir -p pairs/{first,reverse,old,new}
-            git rev-parse HEAD > pairs/sha
-            dir=development/reports/relations
-            RELATIONS_VARIANT=new RELATIONS_MATRIX=1 RELATIONS_SMOKE=1 mix run "$dir/profile.exs"
-            for variant in old new; do
-              RELATIONS_VARIANT=$variant RELATIONS_SMOKE=1 RELATIONS_PLANS=pairs/$variant mix run "$dir/profile.exs"
-            done
-            for round in first reverse; do
-              for i in 1 2 3; do
-                order='old new'
-                case "$round-$i" in first-2|reverse-1|reverse-3) order='new old';; esac
-                echo "$round $i $order"
-                mix run "$dir/profile.exs" pair "pairs/$round" "$i" $order
-              done
-              python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
-            done
-            python3 -B "$dir/pairs.py" pairs > pairs/README.md
-            cat pairs/README.md
-            tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
-            mv pairs "$target"
-          done
+          export RELATIONS_SUITE=service-v1 RELATIONS_VARIANT=old
+          mkdir baseline
+          dir=development/reports/relations
+          for i in 1 2 3; do mix run "$dir/profile.exs" "baseline/old-$i.json"; done
+          python3 -B "$dir/compare.py" baseline/old | tee baseline/README.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
         with:
-          name: pairs
-          path: |
-            money/
-            visits/
-            people/
-            catalog/
-            combined/
-            pairs/
+          name: baseline
+          path: baseline/

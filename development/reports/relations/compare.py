@@ -28,6 +28,10 @@ if os.environ.get("RELATIONS_SUITE") == "money-v1":
     CASES = dict(zip((f"M{i}" for i in range(1, 6)), [
         "Касса", "Доли и чеки", "Наличные", "Повтор платежа", "История сертификата"
     ]))
+if os.environ.get("RELATIONS_SUITE") == "service-v1":
+    CASES = dict(zip((f"G{i}" for i in range(1, 9)), [
+        "Аудитория", "Снимок", "Правила", "Доставки", "Отчёт", "Аудит", "Диагностика", "Импорт"
+    ]))
 SIZES = ["1", "10", "100"]
 COLUMNS = ["wall_us", "sql", "rows", "db_us", "queue_us", "decode_us"]
 

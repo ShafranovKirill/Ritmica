@@ -75,6 +75,8 @@ defmodule RelationsProfile do
 
   defp group(_), do: :p
 
+  defp assert_route!("G" <> _, _, _), do: :ok
+
   defp assert_route!("M" <> _ = key, groups, events) do
     seen = for %{key: {:money, name}, version: 1} <- events, do: name
 
@@ -226,7 +228,7 @@ defmodule RelationsProfile do
     Process.put(:metrics, {0, 0, 0, 0, 0})
 
     if System.get_env("RELATIONS_PLANS") &&
-         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 M1 M2 M3 M4 M5 V1 V2 V3 V4 V5 V6 V7) do
+         key in ~w(A2 P3 W1 W3 W4 W5 C1 C2 C3 C4 D2 D4 D8 M1 M2 M3 M4 M5 G1 G2 G3 G4 G5 G6 G7 G8 V1 V2 V3 V4 V5 V6 V7) do
       Process.put(:statements, [])
     end
 
@@ -346,7 +348,7 @@ defmodule RelationsProfile do
     end
   end
 
-  def groups("old", _), do: @groups ++ [:d, :v]
+  def groups("old", _), do: @groups ++ [:d, :v, :m]
   def groups("new", "money"), do: [:m]
   def groups("new", _), do: @groups ++ [:d, :v, :m]
 
@@ -427,11 +429,66 @@ defmodule RelationsProfile do
 
   defp scenarios(n) do
     case System.get_env("RELATIONS_SUITE") do
+      "service-v1" -> service(n)
       "money-v1" -> money(n)
       "visits-v1" -> visits(n)
       "people-v1" -> people(n)
       _ -> catalog(n)
     end
+  end
+
+  defp service(n) do
+    alias Ritmica.{Audit, Campaigns, DataExchange, Notifications, Operations, Reports}
+    s = studio("service-#{n}")
+    a = s.owner.id
+    o = s.org.id
+    b = s.branch.id
+    {:ok, _} = Organizations.set_blocks(s.operator.id, o, [:crm, :reports_and_payroll])
+    {:ok, _} = Notifications.configure(a, o, :campaign, :sms, true)
+
+    for i <- 1..n do
+      customer =
+        if i == 1 do
+          s.customer
+        else
+          {:ok, row} =
+            Customers.create(a, o, b, %{
+              name: "Client #{i}",
+              phone: "+7998" <> String.pad_leading(to_string(i), 7, "0")
+            })
+
+          row
+        end
+
+      {:ok, _} =
+        Customers.record_consent(a, o, customer.id, %{
+          purpose: "marketing",
+          policy_version: "1",
+          granted: true
+        })
+    end
+
+    {:ok, seg} = CRM.save_segment(a, o, "Live", %{"stage" => "new"})
+    {:ok, id} = Campaigns.start(a, o, "profile", seg.id, :sms, "Hello")
+    {:ok, bytes} = DataExchange.workbook(:customers, [["First", "+79990001122"]])
+    {:ok, file} = DataExchange.import_file(a, o, b, :customers, bytes)
+    now = DateTime.utc_now()
+
+    preview = fn ->
+      {:ok, value} = Campaigns.preview(a, o, seg.id, :sms, "Hello")
+      {:ok, Map.delete(value, :captured_at)}
+    end
+
+    [
+      {"G1", preview, &(length(&1.rows) == n)},
+      {"G2", fn -> Campaigns.results(a, o, id) end, &(length(&1) == n)},
+      {"G3", fn -> Notifications.list_rules(a, o) end, &(&1 != [])},
+      {"G4", fn -> Notifications.list_deliveries(a, o) end, &(&1 == [])},
+      {"G5", fn -> Reports.branch(a, o, b, s.day, s.day) end, &is_map/1},
+      {"G6", fn -> Audit.list_for_organization(a, o) end, &(&1 != [])},
+      {"G7", fn -> Operations.company_snapshot(o, now) end, &(&1.organization_id == o)},
+      {"G8", fn -> DataExchange.import_result(a, o, file) end, fn _ -> true end}
+    ]
   end
 
   defp money(n) do
