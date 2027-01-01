@@ -98,6 +98,7 @@ flowchart LR
   node_account["account"] -->|"reports.import_files"| node_exchange_file["exchange_file"]
   node_company["company"] -->|"reports.nightly_locations"| node_location["location"]
   node_company["company"] -->|"reports.queued_imports"| node_exchange_file["exchange_file"]
+  node_account["account"] -->|"reports.report_files"| node_report_file["report_file"]
   node_company["company"] -->|"reports.report_locations"| node_location["location"]
   node_account["account"] -->|"reports.visible_boards"| node_report_board["report_board"]
   node_company["company"] -->|"operations.unsettled_payment"| node_attempt["attempt"]
