@@ -153,6 +153,9 @@ jobs:
       - name: Check company, staff and customer SQL budgets
         if: matrix.group == 'foundation'
         run: RELATIONS_SUITE=people-v1 RELATIONS_SMOKE=1 RELATIONS_VARIANT=new RELATIONS_MATRIX=1 mix run development/reports/relations/profile.exs
+      - name: Check campaign, reporting and service SQL budgets
+        if: matrix.group == 'growth'
+        run: RELATIONS_SUITE=service-v1 RELATIONS_SMOKE=1 RELATIONS_VARIANT=new RELATIONS_MATRIX=1 mix run development/reports/relations/profile.exs
       - name: Run assigned tests
         env:
           TEST_GROUP: ${{ matrix.group }}

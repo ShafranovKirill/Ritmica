@@ -8,6 +8,12 @@
 - [publication](publication.md) · [JSON](publication.json)
 - [public](public.md) · [JSON](public.json)
 - [visit_data](visit_data.md) · [JSON](visit_data.json)
+- [campaigns](campaigns.md) · [JSON](campaigns.json)
+- [delivery](delivery.md) · [JSON](delivery.json)
+- [reports](reports.md) · [JSON](reports.json)
+- [operations](operations.md) · [JSON](operations.json)
+- [audit](audit.md) · [JSON](audit.json)
+- [network](network.md) · [JSON](network.json)
 - [money](money.md) · [JSON](money.json)
 - [visits](visits.md) · [JSON](visits.json)
 - [catalog](catalog.md) · [JSON](catalog.json)
@@ -69,6 +75,50 @@ flowchart LR
   node_performer["performer"] -->|"visit_data.reserved_time"| node_occupancy["occupancy"]
   node_performer["performer"] -->|"visit_data.schedule_rules"| node_rule["rule"]
   node_performer["performer"] -->|"visit_data.schedule_windows"| node_window["window"]
+  node_campaign["campaign"] -->|"campaigns.attributed_visits"| node_booking["booking"]
+  node_campaign["campaign"] -->|"campaigns.campaign_recipients"| node_recipient["recipient"]
+  node_company["company"] -->|"campaigns.campaign_rules"| node_campaign["campaign"]
+  node_company["company"] -->|"campaigns.campaigns"| node_campaign["campaign"]
+  node_campaign["campaign"] -->|"campaigns.dispatch_customers"| node_customer["customer"]
+  node_segment["segment"] -->|"campaigns.live_audience"| node_customer["customer"]
+  node_company["company"] -->|"campaigns.locked_recipient"| node_recipient["recipient"]
+  node_campaign["campaign"] -->|"campaigns.saved_audience"| node_customer["customer"]
+  node_connection["connection"] -->|"delivery.connection_deliveries"| node_conversion_delivery["conversion_delivery"]
+  node_connection["connection"] -->|"delivery.connection_imports"| node_cost_import["cost_import"]
+  node_company["company"] -->|"delivery.connections"| node_connection["connection"]
+  node_connection["connection"] -->|"delivery.conversion_events"| node_event["event"]
+  node_company["company"] -->|"delivery.deliveries"| node_delivery["delivery"]
+  node_delivery["delivery"] -->|"delivery.delivery_booking"| node_booking["booking"]
+  node_delivery["delivery"] -->|"delivery.delivery_event"| node_event["event"]
+  node_delivery["delivery"] -->|"delivery.delivery_rule"| node_notification_rule["notification_rule"]
+  node_company["company"] -->|"delivery.email_recipient"| node_customer["customer"]
+  node_company["company"] -->|"delivery.notification_rules"| node_notification_rule["notification_rule"]
+  node_account["account"] -->|"delivery.operator_integrations"| node_integration["integration"]
+  node_account["account"] -->|"reports.export_files"| node_exchange_file["exchange_file"]
+  node_account["account"] -->|"reports.import_files"| node_exchange_file["exchange_file"]
+  node_company["company"] -->|"reports.nightly_locations"| node_location["location"]
+  node_company["company"] -->|"reports.queued_imports"| node_exchange_file["exchange_file"]
+  node_company["company"] -->|"reports.report_locations"| node_location["location"]
+  node_account["account"] -->|"reports.visible_boards"| node_report_board["report_board"]
+  node_company["company"] -->|"operations.unsettled_payment"| node_attempt["attempt"]
+  node_company["company"] -->|"audit.audit_events"| node_audit_event["audit_event"]
+  node_company["company"] -->|"audit.visit_events"| node_event["event"]
+  node_company["company"] -->|"network.advertising"| node_connection["connection"]
+  node_company["company"] -->|"network.audit"| node_audit_event["audit_event"]
+  node_company["company"] -->|"network.campaigns"| node_campaign["campaign"]
+  node_company["company"] -->|"network.certificates"| node_certificate["certificate"]
+  node_company["company"] -->|"network.customer_history"| node_booking["booking"]
+  node_company["company"] -->|"network.customers"| node_customer["customer"]
+  node_company["company"] -->|"network.deliveries"| node_delivery["delivery"]
+  node_company["company"] -->|"network.exchange"| node_exchange_file["exchange_file"]
+  node_company["company"] -->|"network.invitations"| node_invitation["invitation"]
+  node_company["company"] -->|"network.passes"| node_pass["pass"]
+  node_company["company"] -->|"network.payments"| node_attempt["attempt"]
+  node_company["company"] -->|"network.payroll"| node_statement["statement"]
+  node_company["company"] -->|"network.receipts"| node_receipt["receipt"]
+  node_company["company"] -->|"network.records"| node_booking["booking"]
+  node_company["company"] -->|"network.segments"| node_segment["segment"]
+  node_company["company"] -->|"network.waitlist"| node_wait_entry["wait_entry"]
   node_attempt["attempt"] -->|"money.allocated_bookings"| node_booking["booking"]
   node_attempt["attempt"] -->|"money.attempt_shares"| node_share["share"]
   node_location["location"] -->|"money.cash_entries"| node_cash_entry["cash_entry"]
