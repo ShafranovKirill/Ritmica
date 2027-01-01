@@ -60,7 +60,7 @@ defmodule Ritmica.Repo do
     end
   end
 
-  @doc "Restricts Ecto writes for the duration of a journal read in this process."
+  @doc "Restricts Ecto writes during journal and team reads in this process."
   def journal_read(fun) do
     key = {__MODULE__, :journal_read}
     previous = Process.put(key, true)

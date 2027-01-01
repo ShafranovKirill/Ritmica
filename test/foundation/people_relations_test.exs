@@ -9,6 +9,18 @@ defmodule Ritmica.PeopleRelationsTest do
   @previous [:a, :s, :p, :c]
   @combined @previous ++ [:d]
 
+  test "team read requires manage and forbids writes inside the authorized scope" do
+    s = provisioned_studio("team-read")
+    org = s.org.id
+    assert {:error, _} = Ritmica.Access.read_team(account().id, org, fn _ -> flunk() end)
+
+    assert_raise ArgumentError, "write during journal read", fn ->
+      Ritmica.Access.read_team(s.owner.id, org, fn _ ->
+        Ritmica.Repo.insert!(%Ritmica.Identity.Membership{})
+      end)
+    end
+  end
+
   test "future locations, operator scope and revoked grants survive both switches" do
     s = provisioned_studio("people-grants")
     owner = s.owner.id

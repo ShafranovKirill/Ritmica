@@ -64,13 +64,25 @@ defmodule Ritmica.Access do
            :ok <- check_organization(organization_id, requirement),
            {:ok, member} <-
              authorize(account_id, organization_id, action, OrganizationStorage.prefix(context)) do
-        Ritmica.Audit.Source.with_source(:staff, account_id, fn -> callback.(context, member) end)
+        if requirement == :team_read do
+          Repo.journal_read(fn -> callback.(context, member) end)
+        else
+          Ritmica.Audit.Source.with_source(:staff, account_id, fn -> callback.(context, member) end)
+        end
       else
         {:error, :not_found} -> {:error, :forbidden}
         error -> error
       end
     end)
   end
+
+  @doc "Team directory only. Keep the route and membership locks without installing write triggers' actor."
+  def read_team(actor, org, fun) when is_integer(org) and org > 0 do
+    with_account(actor, org, :manage, :team_read, scoped(fun))
+    |> access_result()
+  end
+
+  def read_team(_, _, _), do: {:error, :forbidden}
 
   @doc "One journal operation. No audit source is installed for this read."
   def read_journal(actor, org, fun) when is_integer(org) and org > 0 do
@@ -104,6 +116,7 @@ defmodule Ritmica.Access do
   def lock_organization(_), do: {:error, :not_found}
 
   defp check_organization(_, nil), do: :ok
+  defp check_organization(_, :team_read), do: :ok
 
   defp check_organization(organization_id, {:lock, lock}) do
     case Ritmica.Blocks.lock_organization(organization_id, lock) do

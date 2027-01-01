@@ -23,7 +23,7 @@ Access Ritmica.Audit.Subjects.Space branch_spaces -
 Access Ritmica.Access.Branch branches -
 Publication Ritmica.Publication.Runtime - children/0
 Web RitmicaWeb.Runtime - endpoint/0,config_change/2,journal_relay/0
-Access Ritmica.Access - read_journal/3,restrict_branches/2,authorize/3,authorize/4,branch/2,branch/3,branches/1,bulk_cancellation?/1,bulk_cancellation?/2,contacts?/1,for_account/4,for_account_in_block/5,for_account_in_block/6,for_account_locked/5,found/1,lock_organization/1,operator/1,run/4,run_in_block/5,run_in_block/6,run_locked/5,run_operator/2,visit_membership/2
+Access Ritmica.Access - read_team/3,read_journal/3,restrict_branches/2,authorize/3,authorize/4,branch/2,branch/3,branches/1,bulk_cancellation?/1,bulk_cancellation?/2,contacts?/1,for_account/4,for_account_in_block/5,for_account_in_block/6,for_account_locked/5,found/1,lock_organization/1,operator/1,run/4,run_in_block/5,run_in_block/6,run_locked/5,run_operator/2,visit_membership/2
 Access Ritmica.Audit audit_events detail/4,history/4,history/5,history/6,list_for_organization/2,list_for_platform/1,overview/4,page_sizes/0,record/3,record/4,record/5,record/6,record/7,registry/5,schedule_history/5,transact_as/3,with_source/3
 Access Ritmica.Audit.Registry - -
 Access Ritmica.Blocks - enabled?/2,lock_organization/2,with_enabled/3

@@ -8,7 +8,7 @@ defmodule Ritmica.Identity.Team do
   def directory(actor, org), do: read(actor, org, :directory)
 
   defp read(actor, org, mode) do
-    Access.run(actor, org, :manage, fn _ ->
+    read = fn _ ->
       fields =
         if mode == :directory,
           do: [:id, :account_id, :role, :role_profile, :custom_role, :all_branches, :dismissed_at],
@@ -43,7 +43,13 @@ defmodule Ritmica.Identity.Team do
            invitations: invites
          }}
       end
-    end)
+    end
+
+    if Ritmica.RelationRead.enabled?(:d) do
+      Access.read_team(actor, org, read)
+    else
+      Access.run(actor, org, :manage, read)
+    end
   end
 
   defp grants(org) do
