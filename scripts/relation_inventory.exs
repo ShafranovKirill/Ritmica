@@ -10,8 +10,12 @@ defmodule RelationInventory do
              :customers,
              :identity,
              :organizations,
+             :public,
+             :publication,
              :setup,
-             :spaces
+             :spaces,
+             :visit_data,
+             :visits
            ],
            do: raise(ArgumentError, "missing or unexpected owner directory")
 

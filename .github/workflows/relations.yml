@@ -6,6 +6,7 @@ on:
       - '.github/workflows/relations.yml'
       - 'development/reports/relations/profile.exs'
       - 'development/reports/relations/pairs.py'
+      - 'scripts/relation_inventory.exs'
       - 'lib/ritmica/*/relations.ex'
       - 'test/foundation/people_relations_test.exs'
       - 'development/reports/relations/batch.sql'
