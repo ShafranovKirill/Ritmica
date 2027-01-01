@@ -453,15 +453,13 @@ defmodule RelationsProfile do
       })
 
     charge = fn ->
-      Repo.query!("SAVEPOINT cash_profile")
+      {:error, {:posted, status}} =
+        Repo.transaction(fn ->
+          {:ok, payment} = Payments.charge(a, o, "new", [unpaid], :cash)
+          Repo.rollback({:posted, payment.status})
+        end)
 
-      try do
-        {:ok, payment} = Payments.charge(a, o, "new", [unpaid], :cash)
-        {:ok, payment.status}
-      after
-        Repo.query!("ROLLBACK TO SAVEPOINT cash_profile")
-        Repo.query!("RELEASE SAVEPOINT cash_profile")
-      end
+      {:ok, status}
     end
 
     [
