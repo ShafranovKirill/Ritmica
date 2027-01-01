@@ -61,9 +61,7 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Check people with the candidate enabled
-        env:
-          RELATIONS_PEOPLE: "1"
+      - name: Check accepted people operations
         run: |
           mix test test/foundation/{people_relations,organization_permissions,organization_storage,organization_provisioning,organizations}_test.exs test/growth/{shared_customers,crm}_test.exs
       - name: Alternate six independent pairs
@@ -103,35 +101,3 @@ jobs:
             catalog/
             combined/
             pairs/
-
-  original-cutoff:
-    timeout-minutes: 15
-    runs-on: ubuntu-24.04
-    env:
-      MIX_ENV: test
-      POSTGRES_PASSWORD: postgres
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: c4f5f05700f0ee85e13261bc5af7fa3e3b00f1c1
-      - run: git rev-parse HEAD && date -u
-      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
-        with:
-          version-file: .tool-versions
-          version-type: strict
-      - uses: ./.github/actions/test-deps
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
-      - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - run: mix test test/growth/report_cards_test.exs:261

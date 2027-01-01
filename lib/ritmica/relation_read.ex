@@ -5,16 +5,10 @@ defmodule Ritmica.RelationRead do
   """
   alias Relix.Relations.{Observer, Sets}
 
-  @accepted_groups [:a, :s, :p, :c]
+  @accepted_groups [:a, :s, :p, :c, :d]
 
   if Mix.env() == :test do
-    def enabled?(group) do
-      groups =
-        Process.get({__MODULE__, :groups}) ||
-          Application.get_env(:ritmica, :test_relation_groups, @accepted_groups)
-
-      group in groups
-    end
+    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, @accepted_groups)
 
     def during(groups, handler, fun) do
       old = Process.put({__MODULE__, :groups}, groups)
@@ -23,7 +17,7 @@ defmodule Ritmica.RelationRead do
       try do
         fun.()
       after
-        Process.put({__MODULE__, :groups}, old)
+        Process.put({__MODULE__, :groups}, old || @accepted_groups)
         Process.put({__MODULE__, :observer}, observer)
       end
     end

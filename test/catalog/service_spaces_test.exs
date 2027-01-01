@@ -12,7 +12,7 @@ defmodule Ritmica.Catalog.ServiceSpacesTest do
   @endpoint RitmicaWeb.Endpoint
 
   test "each accepted group can roll back independently" do
-    accepted = [:a, :s, :p, :c]
+    accepted = [:a, :s, :p, :c, :d]
 
     for disabled <- accepted do
       enabled = accepted -- [disabled]

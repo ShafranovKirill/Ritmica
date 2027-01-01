@@ -1,7 +1,3 @@
-if System.get_env("RELATIONS_PEOPLE") == "1" do
-  Application.put_env(:ritmica, :test_relation_groups, [:a, :s, :p, :c, :d])
-end
-
 # Keep capacity in the ten-connection sandbox pool for work beyond test owners.
 exclude = if System.get_env("RITMICA_BROWSER") == "1", do: [], else: [:browser]
 ExUnit.start(max_cases: 8, exclude: exclude)
