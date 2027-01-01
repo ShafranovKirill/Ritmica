@@ -103,6 +103,7 @@ flowchart LR
   node_account["account"] -->|"reports.visible_boards"| node_report_board["report_board"]
   node_company["company"] -->|"operations.unsettled_payment"| node_attempt["attempt"]
   node_company["company"] -->|"audit.audit_events"| node_audit_event["audit_event"]
+  node_company["company"] -->|"audit.organization_events"| node_audit_event["audit_event"]
   node_company["company"] -->|"audit.visit_events"| node_event["event"]
   node_company["company"] -->|"network.advertising"| node_connection["connection"]
   node_company["company"] -->|"network.audit"| node_audit_event["audit_event"]
