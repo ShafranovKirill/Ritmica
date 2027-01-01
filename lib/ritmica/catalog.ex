@@ -675,12 +675,12 @@ defmodule Ritmica.Catalog do
 
   def branch_service_definitions(actor, org, b) do
     ServiceRead.branch_service_definitions(actor, org, b)
-    |> location_cards(:a, b, :location_services, :service, [:name, :branch_visible], %{})
+    |> location_cards(b, :location_services, :service, [:name, :branch_visible], %{})
   end
 
   def branch_performers(actor, org, b, opts \\ []) do
     ServiceRead.branch_performers(actor, org, b, opts)
-    |> location_cards(:a, b, :location_performers, :performer, [:name], %{
+    |> location_cards(b, :location_performers, :performer, [:name], %{
       include_dismissed: opts[:include_dismissed] == true
     })
   end
@@ -728,15 +728,13 @@ defmodule Ritmica.Catalog do
 
         allowed = Repo.all(query, opts) |> Enum.sort()
 
-        if Ritmica.RelationRead.enabled?(:m) do
-          :ok =
-            Ritmica.RelationRead.grouped(
-              Ritmica.Catalog.RelationDirectory,
-              {:catalog, :selectable_pass_types},
-              {:service, service.id},
-              Enum.map(allowed, &{:benefit_type, &1})
-            )
-        end
+        :ok =
+          Ritmica.RelationRead.grouped(
+            Ritmica.Catalog.RelationDirectory,
+            {:catalog, :selectable_pass_types},
+            {:service, service.id},
+            Enum.map(allowed, &{:benefit_type, &1})
+          )
 
         if Enum.sort(ids) == allowed and
              (ids == [] or service.active_pass_only == true or
@@ -921,7 +919,6 @@ defmodule Ritmica.Catalog do
   def list_offerings(actor, org, b) do
     ServiceRead.list_offerings(actor, org, b)
     |> location_cards(
-      :p,
       b,
       :location_offerings,
       :offering,
@@ -930,19 +927,13 @@ defmodule Ritmica.Catalog do
     )
   end
 
-  defp location_cards({:ok, cards} = result, group, b, key, type, fields, filters) do
-    enabled = if group == :a, do: Assignments.enabled?(type), else: RelationRead.enabled?(group)
-
-    if enabled do
-      q = %{key: {:catalog, key}, scope: :location, filters: filters}
-      items = for card <- cards, do: %{target: {type, card.id}, fields: Map.take(card, fields)}
-      with :ok <- RelationRead.pages(RelationDirectory, q, {:location, b}, items), do: result
-    else
-      result
-    end
+  defp location_cards({:ok, cards} = result, b, key, type, fields, filters) do
+    q = %{key: {:catalog, key}, scope: :location, filters: filters}
+    items = for card <- cards, do: %{target: {type, card.id}, fields: Map.take(card, fields)}
+    with :ok <- RelationRead.pages(RelationDirectory, q, {:location, b}, items), do: result
   end
 
-  defp location_cards(error, _, _, _, _, _, _), do: error
+  defp location_cards(error, _, _, _, _, _), do: error
 
   @doc false
   def journal_catalog(%Access{} = member, branch) do
@@ -1380,45 +1371,37 @@ defmodule Ritmica.Catalog do
     as: :preview
 
   def assignments(actor, org, kind) do
-    if Assignments.enabled?(kind) do
-      with {:ok, rows} <- AssignmentRead.pairs(actor, org, kind) do
-        {key, type} =
-          case kind do
-            :service -> {:service_assignments, :service_assignment}
-            :performer -> {:performer_assignments, :performer_assignment}
-          end
+    with {:ok, rows} <- AssignmentRead.pairs(actor, org, kind) do
+      {key, type} =
+        case kind do
+          :service -> {:service_assignments, :service_assignment}
+          :performer -> {:performer_assignments, :performer_assignment}
+        end
 
-        refs = for pair <- rows, do: {type, pair}
+      refs = for pair <- rows, do: {type, pair}
 
-        with :ok <-
-               RelationRead.grouped(RelationDirectory, {:catalog, key}, {:company, org}, refs),
-             do: {:ok, AssignmentRead.group(rows)}
-      end
-    else
-      AssignmentRead.list(actor, org, kind)
+      with :ok <-
+             RelationRead.grouped(RelationDirectory, {:catalog, key}, {:company, org}, refs),
+           do: {:ok, AssignmentRead.group(rows)}
     end
   end
 
   def service_placements(actor, org, service, scope) do
     with {:ok, places} = result <- ServiceRead.placements(actor, org, service, scope) do
-      if RelationRead.enabled?(:p) do
-        source = {:service, service}
+      source = {:service, service}
 
-        q =
-          if scope == :network,
-            do: %{key: {:catalog, :service_placements}, scope: :network},
-            else: %{key: {:catalog, :local_placements}, scope: :location}
+      q =
+        if scope == :network,
+          do: %{key: {:catalog, :service_placements}, scope: :network},
+          else: %{key: {:catalog, :local_placements}, scope: :location}
 
-        items =
-          for {id, place} <- Enum.sort_by(places, &elem(&1, 0)),
-              do: %{target: {:location, id}, fields: Map.drop(place, [:people])}
+      items =
+        for {id, place} <- Enum.sort_by(places, &elem(&1, 0)),
+            do: %{target: {:location, id}, fields: Map.drop(place, [:people])}
 
-        with :ok <- RelationRead.pages(RelationDirectory, q, source, items),
-             :ok <- check_people(source, places, scope),
-             do: result
-      else
-        result
-      end
+      with :ok <- RelationRead.pages(RelationDirectory, q, source, items),
+           :ok <- check_people(source, places, scope),
+           do: result
     end
   end
 

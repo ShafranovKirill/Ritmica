@@ -76,35 +76,31 @@ defmodule Ritmica.VisitData.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.VisitData.RelationDirectory,
-          {:visit_data, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.VisitData.RelationDirectory,
+        {:visit_data, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
 
   def dependencies(name, sources, type, targets) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      groups =
-        Map.new(sources, fn source ->
-          {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
-        end)
+    groups =
+      Map.new(sources, fn source ->
+        {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
+      end)
 
-      :ok =
-        Ritmica.RelationRead.groups(
-          Ritmica.VisitData.RelationDirectory,
-          {:visit_data, name},
-          groups
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.groups(
+        Ritmica.VisitData.RelationDirectory,
+        {:visit_data, name},
+        groups
+      )
 
     :ok
   end

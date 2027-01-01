@@ -70,32 +70,28 @@ defmodule Ritmica.Audit.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Audit.RelationDirectory,
-          {:audit, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Audit.RelationDirectory,
+        {:audit, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
 
   # list_for_organization already returns all IDs in ascending order.
   def organization_events(events, org) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      :ok =
-        Ritmica.RelationRead.grouped(
-          Ritmica.Audit.RelationDirectory,
-          {:audit, :organization_events},
-          {:company, org},
-          Enum.map(events, &{:audit_event, &1.id})
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.grouped(
+        Ritmica.Audit.RelationDirectory,
+        {:audit, :organization_events},
+        {:company, org},
+        Enum.map(events, &{:audit_event, &1.id})
+      )
 
     events
   end

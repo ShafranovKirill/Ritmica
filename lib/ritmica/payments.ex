@@ -241,9 +241,7 @@ defmodule Ritmica.Payments do
           ids = Enum.map(shares(attempt), & &1.booking_id)
 
           with {:ok, _} <- VisitFacts.lock_for_payment(member, ids) do
-            if Ritmica.RelationRead.enabled?(:m),
-              do: {:ok, Queries.view(attempt, ids)},
-              else: {:ok, view(attempt)}
+            {:ok, Queries.view(attempt, ids)}
           end
 
         error ->

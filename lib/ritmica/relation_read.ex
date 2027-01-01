@@ -5,48 +5,14 @@ defmodule Ritmica.RelationRead do
   """
   alias Relix.Relations.{Observer, Sets}
 
-  @accepted_groups [:a, :s, :p, :c, :d, :v, :m, :g]
+  def observe(handler, fun) do
+    previous = Process.put({__MODULE__, :observer}, handler)
 
-  if Mix.env() == :test do
-    defp defaults do
-      case Application.get_env(:ritmica, :service_profile) do
-        "on" -> Enum.uniq([:g | finance()])
-        "off" -> List.delete(finance(), :g)
-        _ -> finance()
-      end
+    try do
+      fun.()
+    after
+      Process.put({__MODULE__, :observer}, previous)
     end
-
-    defp finance do
-      case Application.get_env(:ritmica, :money_profile) do
-        "on" -> Enum.uniq([:m | previous()])
-        "off" -> List.delete(previous(), :m)
-        _ -> previous()
-      end
-    end
-
-    defp previous do
-      case Application.get_env(:ritmica, :visits_profile) do
-        "on" -> Enum.uniq([:v | @accepted_groups])
-        "off" -> List.delete(@accepted_groups, :v)
-        _ -> @accepted_groups
-      end
-    end
-
-    def enabled?(group), do: group in Process.get({__MODULE__, :groups}, defaults())
-
-    def during(groups, handler, fun) do
-      old = Process.put({__MODULE__, :groups}, groups)
-      observer = Process.put({__MODULE__, :observer}, handler)
-
-      try do
-        fun.()
-      after
-        Process.put({__MODULE__, :groups}, old || defaults())
-        Process.put({__MODULE__, :observer}, observer)
-      end
-    end
-  else
-    def enabled?(group), do: Enum.member?(@accepted_groups, group)
   end
 
   defp dispatch(dir, key, op, data, run) do
@@ -101,12 +67,8 @@ defmodule Ritmica.RelationRead do
 
   # Keep the domain's order. Each page contains only the authorized references.
   def references(dir, key, source, type, rows, fields \\ []) do
-    if enabled?(:d) do
-      items = references_at(rows, type, fields, 0)
-      pages(dir, %{key: key, scope: :company}, source, items)
-    else
-      :ok
-    end
+    items = references_at(rows, type, fields, 0)
+    pages(dir, %{key: key, scope: :company}, source, items)
   end
 
   def projected_rows(dir, key, source, type, rows, id) do

@@ -849,10 +849,8 @@ defmodule Ritmica.Scheduling.Journal do
       )
 
     visible = fn events ->
-      if Ritmica.RelationRead.enabled?(:v) do
-        for {id, rows} <- Enum.group_by(events, & &1.booking_id) do
-          Ritmica.Visits.Relations.rows(rows, :booking_events, {:booking, id}, :event)
-        end
+      for {id, rows} <- Enum.group_by(events, & &1.booking_id) do
+        Ritmica.Visits.Relations.rows(rows, :booking_events, {:booking, id}, :event)
       end
 
       if member.role == :owner or member.refund_payments,

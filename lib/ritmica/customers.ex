@@ -299,7 +299,7 @@ defmodule Ritmica.Customers do
   def same_person?(org, id, other) do
     same = id == other or Repo.exists?(from(c in person_ids(org, id), where: c.id == ^other))
 
-    if Ritmica.RelationRead.enabled?(:d) and is_integer(id) and is_integer(other) do
+    if is_integer(id) and is_integer(other) do
       q = %{key: {:customers, :person_match}, scope: :company}
 
       :ok =

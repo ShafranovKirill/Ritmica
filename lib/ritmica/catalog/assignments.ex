@@ -6,11 +6,6 @@ defmodule Ritmica.Catalog.Assignments do
   alias Ritmica.{Access, Audit, RelationRead, Repo, Spaces}
   alias Ritmica.Catalog.{Offering, RelationDirectory, Service}
 
-  def enabled?(:performer), do: RelationRead.enabled?(:a)
-
-  def enabled?(kind) when kind in [:service, :category],
-    do: RelationRead.enabled?(:a) or RelationRead.enabled?(:services)
-
   def preview(actor, org, kind, id, branches, revision) do
     Access.run(actor, org, permission(kind), fn member ->
       with {:ok, plan} <- plan(member, kind, id, branches, revision),
@@ -182,13 +177,9 @@ defmodule Ritmica.Catalog.Assignments do
   end
 
   defp verify_active(kind, id, branch, active) do
-    if enabled?(kind) do
-      key = if kind == :service, do: :service_locations, else: :performer_locations
-      q = %{key: {:catalog, key}, scope: :network}
-      RelationRead.exists(RelationDirectory, q, {kind, id}, {:location, branch}, active)
-    else
-      :ok
-    end
+    key = if kind == :service, do: :service_locations, else: :performer_locations
+    q = %{key: {:catalog, key}, scope: :network}
+    RelationRead.exists(RelationDirectory, q, {kind, id}, {:location, branch}, active)
   end
 
   # Keep the existing programmatic offering upsert usable for imports and seeds.
@@ -238,19 +229,15 @@ defmodule Ritmica.Catalog.Assignments do
   defp category_targets(_, _), do: :ok
 
   defp locations(kind, id, ids) do
-    if enabled?(kind) do
-      key =
-        case kind do
-          :service -> :service_locations
-          :performer -> :performer_locations
-          :category -> :category_locations
-        end
+    key =
+      case kind do
+        :service -> :service_locations
+        :performer -> :performer_locations
+        :category -> :category_locations
+      end
 
-      refs = for branch <- Enum.sort(ids), do: {:location, branch}
-      RelationRead.grouped(RelationDirectory, {:catalog, key}, {kind, id}, refs)
-    else
-      :ok
-    end
+    refs = for branch <- Enum.sort(ids), do: {:location, branch}
+    RelationRead.grouped(RelationDirectory, {:catalog, key}, {kind, id}, refs)
   end
 
   defp local_assignment(%{owner_branch_id: owner}, branch) when owner in [nil, branch], do: :ok

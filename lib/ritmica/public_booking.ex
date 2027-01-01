@@ -389,17 +389,15 @@ defmodule Ritmica.PublicBooking do
   end
 
   defp day_staff({:ok, %{slots: slots}} = result, service, channel) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      key = if channel == :published, do: :published_staff, else: :preview_staff
+    key = if channel == :published, do: :published_staff, else: :preview_staff
 
-      Ritmica.Public.Relations.rows(
-        Enum.uniq_by(slots, & &1.performer_id),
-        key,
-        {:service, service},
-        :performer,
-        & &1.performer_id
-      )
-    end
+    Ritmica.Public.Relations.rows(
+      Enum.uniq_by(slots, & &1.performer_id),
+      key,
+      {:service, service},
+      :performer,
+      & &1.performer_id
+    )
 
     result
   end

@@ -30,16 +30,12 @@ defmodule Ritmica.Organizations.OwnerLinks do
   end
 
   defp verify_owners(org, active) do
-    if Ritmica.RelationRead.enabled?(:d) do
-      Ritmica.RelationRead.grouped(
-        Ritmica.Setup.RelationDirectory,
-        {:setup, :active_owners},
-        {:company, org},
-        Enum.map(active, &{:account, &1})
-      )
-    else
-      :ok
-    end
+    Ritmica.RelationRead.grouped(
+      Ritmica.Setup.RelationDirectory,
+      {:setup, :active_owners},
+      {:company, org},
+      Enum.map(active, &{:account, &1})
+    )
   end
 
   defp sync_active(profile, active) do

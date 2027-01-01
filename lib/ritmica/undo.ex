@@ -95,19 +95,15 @@ defmodule Ritmica.Undo do
            Repo.exists?(from(b in Access.branches(member), where: b.id == ^branch_id),
              prefix: prefix
            ) do
-      if Ritmica.RelationRead.enabled?(:d) do
-        q = %{key: {:setup, :undo_location}, scope: :company}
+      q = %{key: {:setup, :undo_location}, scope: :company}
 
-        Ritmica.RelationRead.exists(
-          Ritmica.Setup.RelationDirectory,
-          q,
-          {:account, actor},
-          {:location, branch_id},
-          true
-        )
-      else
-        :ok
-      end
+      Ritmica.RelationRead.exists(
+        Ritmica.Setup.RelationDirectory,
+        q,
+        {:account, actor},
+        {:location, branch_id},
+        true
+      )
     else
       _ -> {:error, :forbidden}
     end

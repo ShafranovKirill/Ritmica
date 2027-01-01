@@ -230,17 +230,15 @@ defmodule Ritmica.Catalog.RelationsTest do
     {:ok, _} = Catalog.set_branch_visibility(a, o, b, :service, id, false)
     {:ok, _} = Catalog.set_branch_visibility(a, o, b, :category, s.service.category_id, false)
 
-    for mode <- [[:a, :s], [:p], [:a, :s, :p], [:a, :p], [:s, :p], [:a, :s]] do
-      Ritmica.RelationRead.during(mode, nil, fn ->
-        assert {:ok, places} = Catalog.service_placements(a, o, id, :network)
-        assert %{service_visible: false, category_visible: false, people: [_]} = places[b]
-        assert %{location_visible: false, people: [], staff_readable: true} = places[other.id]
+    for _ <- 1..2 do
+      assert {:ok, places} = Catalog.service_placements(a, o, id, :network)
+      assert %{service_visible: false, category_visible: false, people: [_]} = places[b]
+      assert %{location_visible: false, people: [], staff_readable: true} = places[other.id]
 
-        for location <- [b, other.id] do
-          assert {:ok, local} = Catalog.service_placements(a, o, id, location)
-          assert local == Map.take(places, [location])
-        end
-      end)
+      for location <- [b, other.id] do
+        assert {:ok, local} = Catalog.service_placements(a, o, id, location)
+        assert local == Map.take(places, [location])
+      end
     end
   end
 
@@ -257,23 +255,21 @@ defmodule Ritmica.Catalog.RelationsTest do
     {:ok, :admin} = Ritmica.Identity.update_role(s.operator.id, o, :admin, flags, :any)
     ctx = put_in(ctx.cursor_scope.actor, editor.id)
 
-    for mode <- [[], [:services], [:a], [:p], [:a, :s, :p], [:a, :s], []] do
-      Ritmica.RelationRead.during(mode, nil, fn ->
-        assert {:ok, %{^id => _}} = Catalog.assignments(editor.id, o, :service)
-        assert {:ok, places} = Catalog.service_placements(editor.id, o, id, :network)
+    for _ <- 1..2 do
+      assert {:ok, %{^id => _}} = Catalog.assignments(editor.id, o, :service)
+      assert {:ok, places} = Catalog.service_placements(editor.id, o, id, :network)
 
-        for {_, place} <- places do
-          refute place.staff_readable
-          assert place.people == []
-          refute Map.has_key?(place, :count)
-        end
+      for {_, place} <- places do
+        refute place.staff_readable
+        assert place.people == []
+        refute Map.has_key?(place, :count)
+      end
 
-        assert {:error, _} = Catalog.service_placements(editor.id, o, id, b)
-        assert {:error, _} = Catalog.list_offerings(editor.id, o, b)
-        assert {:error, _} = Catalog.performer_assignments(editor.id, o)
-        assert {:error, _} = Catalog.branch_service_definitions(editor.id, o, b)
-        assert {:error, _} = Catalog.branch_performers(editor.id, o, b)
-      end)
+      assert {:error, _} = Catalog.service_placements(editor.id, o, id, b)
+      assert {:error, _} = Catalog.list_offerings(editor.id, o, b)
+      assert {:error, _} = Catalog.performer_assignments(editor.id, o)
+      assert {:error, _} = Catalog.branch_service_definitions(editor.id, o, b)
+      assert {:error, _} = Catalog.branch_performers(editor.id, o, b)
     end
 
     assert {:ok, %{items: cards}} =
@@ -382,15 +378,15 @@ defmodule Ritmica.Catalog.RelationsTest do
           fn -> Catalog.assignments(a, o, :service) end,
           fn -> Catalog.performer_assignments(a, o) end
         ] do
-      {:ok, old} = Ritmica.RelationRead.during([], nil, read)
+      {:ok, old} = read.()
       assert Enum.count(old) == 101
-      assert {:ok, ^old} = Ritmica.RelationRead.during([:a], nil, read)
+      assert {:ok, ^old} = read.()
     end
 
     read = fn -> Catalog.list_offerings(a, o, b) end
-    {:ok, offerings} = Ritmica.RelationRead.during([:a, :s], nil, read)
+    {:ok, offerings} = read.()
     assert length(offerings) == 101
-    assert {:ok, ^offerings} = Ritmica.RelationRead.during([:a, :s, :p], nil, read)
+    assert {:ok, ^offerings} = read.()
     query = q(:location_offerings)
     {:ok, first} = CatalogRead.page(ctx, query, {:location, b}, limit: 100)
     assert is_binary(first.next)
@@ -459,22 +455,18 @@ defmodule Ritmica.Catalog.RelationsTest do
   } do
     read = fn -> Catalog.branch_service_definitions(a, o, b) end
     assert {:ok, _} = expected = read.()
-    assert ^expected = Ritmica.RelationRead.during([:a], fn _ -> raise "offline" end, read)
+    assert ^expected = Ritmica.RelationRead.observe(fn _ -> raise "offline" end, read)
 
     observer = fn event -> send(self(), {:completed, event}) end
 
-    Ritmica.RelationRead.during([:services], observer, fn ->
+    Ritmica.RelationRead.observe(observer, fn ->
       assert ^expected = read.()
 
       assert_received {:completed,
                        %{key: {:catalog, :location_services}, result: :ok, items: 1} = event}
 
       assert Enum.sort(Map.keys(event)) == ~w(action duration_us inputs items key result version)a
-      refute Ritmica.RelationRead.enabled?(:a)
-      assert Task.await(Task.async(fn -> Ritmica.RelationRead.enabled?(:a) end))
     end)
-
-    assert Ritmica.RelationRead.enabled?(:a)
 
     for mod <- [Catalog.Relations, Spaces.Relations, Ritmica.CRM.Relations] do
       assert {:error, :forbidden} =
@@ -503,7 +495,7 @@ defmodule Ritmica.Catalog.RelationsTest do
           fn -> Catalog.branch_performers(a, o, 9_223_372_036_854_775_807) end
         ] do
       assert {:error, _} = error = fun.()
-      assert ^error = Ritmica.RelationRead.during([:a, :s, :p], nil, fun)
+      assert ^error = fun.()
     end
   end
 
@@ -521,8 +513,7 @@ defmodule Ritmica.Catalog.RelationsTest do
       RelationRead.grouped(CatalogRead, {:catalog, :service_assignments}, {:company, 1}, refs)
     end
 
-    RelationRead.during(
-      [:a],
+    RelationRead.observe(
       fn event -> send(self(), {event.action, event.items, event.result}) end,
       fn ->
         assert :ok = run.(cards)

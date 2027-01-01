@@ -60,38 +60,34 @@ defmodule Ritmica.Spaces do
   defp project_options(org, branches, scope) do
     options = service_options(org, branches)
 
-    if Ritmica.RelationRead.enabled?(:s) do
-      {mode, rooms, links} =
-        if scope == :network,
-          do: {:network, :network_spaces, :network_explicit_services},
-          else: {:location, :location_spaces, :explicit_services}
+    {mode, rooms, links} =
+      if scope == :network,
+        do: {:network, :network_spaces, :network_explicit_services},
+        else: {:location, :location_spaces, :explicit_services}
 
-      room_q = %{key: {:spaces, rooms}, scope: mode}
-      link_q = %{key: {:spaces, links}, scope: mode}
+    room_q = %{key: {:spaces, rooms}, scope: mode}
+    link_q = %{key: {:spaces, links}, scope: mode}
 
-      Enum.reduce_while(branches, {:ok, options}, fn b, result ->
-        cards = Map.get(options, b, [])
+    Enum.reduce_while(branches, {:ok, options}, fn b, result ->
+      cards = Map.get(options, b, [])
 
-        items =
-          for c <- cards,
-              do: %{target: {:space, c.id}, fields: Map.take(c, [:name, :all_services])}
+      items =
+        for c <- cards,
+            do: %{target: {:space, c.id}, fields: Map.take(c, [:name, :all_services])}
 
-        with :ok <-
-               Ritmica.RelationRead.pages(
-                 Ritmica.Spaces.RelationDirectory,
-                 room_q,
-                 {:location, b},
-                 items
-               ),
-             :ok <- check_links(cards, link_q) do
-          {:cont, result}
-        else
-          error -> {:halt, error}
-        end
-      end)
-    else
-      {:ok, options}
-    end
+      with :ok <-
+             Ritmica.RelationRead.pages(
+               Ritmica.Spaces.RelationDirectory,
+               room_q,
+               {:location, b},
+               items
+             ),
+           :ok <- check_links(cards, link_q) do
+        {:cont, result}
+      else
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp check_links(cards, q) do

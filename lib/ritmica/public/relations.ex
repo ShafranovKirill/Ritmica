@@ -72,17 +72,15 @@ defmodule Ritmica.Public.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Public.RelationDirectory,
-          {:public, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Public.RelationDirectory,
+        {:public, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end

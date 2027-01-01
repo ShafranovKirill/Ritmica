@@ -44,33 +44,7 @@ defmodule Ritmica.Payments.Queries do
           end
 
         entries =
-          if Ritmica.RelationRead.enabled?(:m) do
-            operation_entries(member, branch_id, attempt, relevant_shares)
-          else
-            for share <- relevant_shares,
-                {:ok, booking} <- [VisitFacts.note_target(member, share.booking_id)],
-                booking.branch_id == branch_id do
-              paid =
-                case Refunds.allocation(booking.id) do
-                  {current, payment} -> Balance.received(current, payment.status)
-                  nil -> 0
-                end
-
-              credit = Certificates.credit(booking.id)
-              pass = Passes.coverage(booking.id)
-
-              share_details(share)
-              |> Map.merge(%{
-                starts_at: booking.starts_at,
-                service: booking.terms["service_name"],
-                discount: booking.terms["discount"],
-                price: booking.price_minor,
-                paid: paid,
-                credit: credit,
-                balance: Balance.calculate(booking, paid, credit, pass && pass.status)
-              })
-            end
-          end
+          operation_entries(member, branch_id, attempt, relevant_shares)
 
         all_shares = length(entries) == length(relevant_shares)
 
@@ -79,11 +53,8 @@ defmodule Ritmica.Payments.Queries do
             not all_shares ->
               nil
 
-            Ritmica.RelationRead.enabled?(:m) ->
-              view(attempt, Enum.map(relevant_shares, & &1.booking_id))
-
             true ->
-              view(attempt)
+              view(attempt, Enum.map(relevant_shares, & &1.booking_id))
           end
 
         entries = if all_shares, do: entries, else: Enum.map(entries, &restrict_share_details/1)
@@ -192,24 +163,7 @@ defmodule Ritmica.Payments.Queries do
     shares = Repo.all(from(s in Share, where: s.booking_id == ^booking.id, order_by: s.id))
 
     entries =
-      if Ritmica.RelationRead.enabled?(:m) do
-        visit_entries(booking, shares, :single)
-      else
-        Enum.map(shares, fn share ->
-          entry = share_details(share)
-
-          multiple_bookings =
-            Repo.exists?(
-              from(s in Share,
-                where: s.attempt_id == ^share.attempt_id and s.active and s.id != ^share.id
-              )
-            )
-
-          if multiple_bookings or not share.active,
-            do: restrict_share_details(entry),
-            else: entry
-        end)
-      end
+      visit_entries(booking, shares, :single)
 
     paid = Enum.sum(for e <- entries, do: Balance.received(e.share, e.payment.status))
     credit = Certificates.credit(booking.id)
@@ -234,24 +188,7 @@ defmodule Ritmica.Payments.Queries do
         visible = from(b in VisitFacts.scoped_bookings(member), select: b.id)
 
         entries =
-          if Ritmica.RelationRead.enabled?(:m) do
-            visit_entries(booking, shares, visible)
-          else
-            Enum.map(shares, fn share ->
-              entry = share_details(share)
-
-              if Repo.exists?(
-                   from(s in Share,
-                     where:
-                       s.attempt_id == ^share.attempt_id and s.booking_id not in subquery(visible)
-                   )
-                 ) do
-                restrict_share_details(entry)
-              else
-                entry
-              end
-            end)
-          end
+          visit_entries(booking, shares, visible)
 
         {:ok, entries}
       end
@@ -439,45 +376,6 @@ defmodule Ritmica.Payments.Queries do
         receipts: documents
       }
     end
-  end
-
-  defp share_details(share) do
-    attempt = Repo.get!(Attempt, share.attempt_id)
-
-    refunds =
-      from(r in Refund,
-        where: r.share_id == ^share.id or (r.attempt_id == ^attempt.id and is_nil(r.share_id)),
-        order_by: r.id
-      )
-
-    refund_ids = from(r in refunds, select: r.id)
-
-    receipts =
-      Repo.all(
-        from(r in Receipt,
-          where:
-            r.attempt_id == ^attempt.id and
-              (r.share_id == ^share.id or
-                 r.refund_id in subquery(refund_ids) or
-                 (is_nil(r.share_id) and is_nil(r.refund_id))),
-          order_by: r.id,
-          select: map(r, [:id, :share_id, :kind, :status, :external_id, :amount_minor])
-        )
-      )
-
-    %{
-      share: share,
-      payment: Map.take(attempt, [:id, :kind, :status, :currency, :store_id]),
-      checkout: view(attempt),
-      refundable_minor:
-        if(share.active and attempt.status == :succeeded,
-          do: Refunds.remaining(attempt, share),
-          else: 0
-        ),
-      decision: Repo.get_by(Decision, share_id: share.id),
-      refunds: Repo.all(refunds),
-      receipts: receipts
-    }
   end
 
   def journal(actor, org, branch_id) do

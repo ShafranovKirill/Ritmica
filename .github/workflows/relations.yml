@@ -1,4 +1,4 @@
-name: Relations paired profiles
+name: Relations final profiles
 on:
   push:
     branches: [codex/relix-adoption]
@@ -9,6 +9,8 @@ on:
       - 'scripts/relation_inventory.exs'
       - 'lib/ritmica/*/relations.ex'
       - 'lib/ritmica/relation_read.ex'
+      - "lib/ritmica/**/*.ex"
+      - "test/**/*relations_test.exs"
       - 'test/growth/service_relations_test.exs'
       - 'test/payments/money_relations_test.exs'
       - 'test/foundation/people_relations_test.exs'
@@ -57,6 +59,11 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - uses: ./.github/actions/test-deps
+      - run: python3 -B development/reports/relations/inventory.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inventory
+          path: development/reports/relations/*.tsv
       - run: mix run --no-start scripts/relation_directories.exs --write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -65,57 +72,52 @@ jobs:
 
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
       - run: mix ecto.create && mix run --no-start -e "Ritmica.Release.migrate()"
-      - name: Service contracts and rollback
+      - name: Verify contracts and refusals on the sole production path
         run: |
-          for state in on off; do
-            RELATIONS_SERVICE=$state mix test test/growth test/channels test/foundation/{operations,organization_storage,organization_permissions}_test.exs
-            RELATIONS_SERVICE=$state mix test test/foundation/business_audit_test.exs:33:63:85:96:154:185
-          done
-      - name: Original audit inventory (tracked separately)
-        continue-on-error: true
-        run: RELATIONS_SERVICE=on mix test test/foundation/business_audit_test.exs:5
-      - name: Alternate six independent pairs
-        if: ${{ success() && !contains(github.event.head_commit.message, '[directories]') }}
+          mix test test/{foundation/people_relations,catalog/relations,catalog/service_spaces,catalog/assignment_transition,growth/relations,growth/service_relations,scheduling/visit_relations,payments/money_relations}_test.exs
+      - name: Three rotations for each independent suite
         run: |
-          for target in people catalog service money visits; do
-            export RELATIONS_SUITE=service-v1
-            if [[ "$target" == money ]]; then export RELATIONS_SUITE=money-v1; fi
-            if [[ "$target" == visits ]]; then export RELATIONS_SUITE=visits-v1; fi
-            if [[ "$target" == people ]]; then export RELATIONS_SUITE=people-v1; fi
-            if [[ "$target" == catalog ]]; then export RELATIONS_SUITE=catalog; fi
-            export RELATIONS_TARGET="$target"
-            mkdir -p pairs/{first,reverse,old,new}
-            git rev-parse HEAD > pairs/sha
-            dir=development/reports/relations
-            RELATIONS_VARIANT=new RELATIONS_MATRIX=1 RELATIONS_SMOKE=1 mix run "$dir/profile.exs"
-            for variant in old new; do
-              RELATIONS_VARIANT=$variant RELATIONS_SMOKE=1 RELATIONS_PLANS=pairs/$variant mix run "$dir/profile.exs"
+          dir=development/reports/relations
+          mkdir final
+          git rev-parse HEAD > final/sha
+          for target in catalog people visits money service; do
+            export RELATIONS_SUITE="$target-v1"
+            case "$target" in
+              catalog) base=stage-01-old/run; export RELATIONS_SUITE=catalog ;;
+              people) base=stage-09-old/old ;;
+              visits) base=stage-10-old/old ;;
+              money) base=stage-11-old/old ;;
+              service) base=stage-12-old/old ;;
+            esac
+            out=final/$target
+            mkdir -p "$out/plans"
+            RELATIONS_SMOKE=1 RELATIONS_PLANS="$out/plans" mix run "$dir/profile.exs"
+            for i in 1 2 3; do
+              mix run "$dir/profile.exs" "$out/after-$i.json"
             done
-            for round in first reverse; do
-              for i in 1 2 3; do
-                order='old new'
-                case "$round-$i" in first-2|reverse-1|reverse-3) order='new old';; esac
-                echo "$round $i $order"
-                mix run "$dir/profile.exs" pair "pairs/$round" "$i" $order
-              done
-              python3 -B "$dir/compare.py" pairs/$round/old pairs/$round/new > pairs/$round/delta.md || test $? = 2
+            python3 -B "$dir/compare.py" "$out/after" > "$out/metrics.md"
+            for prefix in "$dir/$base" "$dir/stage-13-accepted/$target/first/new"; do
+              name=$(basename "$(dirname "$prefix")")
+              python3 -B "$dir/compare.py" "$prefix" "$out/after" > "$out/$name.md" || test $? = 2
             done
-            python3 -B "$dir/pairs.py" pairs > pairs/README.md
-            cat pairs/README.md
-            tail -1 pairs/README.md >> "$GITHUB_STEP_SUMMARY"
-            mv pairs "$target"
+            if [[ "$target" == catalog ]]; then
+              python3 -B "$dir/compare.py" "$dir/before" "$out/after" > "$out/history.md" 2>&1 || {
+                code=$?
+                if [[ $code == 1 ]]; then
+                  grep -q 'Environment differs' "$out/history.md"
+                  echo 'Different historical environment. No paired timing inference.' > "$out/history.md"
+                  python3 -B "$dir/compare.py" "$dir/before" >> "$out/history.md"
+                else
+                  test "$code" = 2
+                fi
+              }
+            fi
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: pairs
-          path: |
-            service/
-            money/
-            visits/
-            people/
-            catalog/
-            pairs/
+          name: final
+          path: final/
 
   rollback:
     runs-on: ubuntu-24.04
@@ -126,11 +128,16 @@ jobs:
           fetch-depth: 0
       - name: Rehearse previous release on candidate schemas
         env:
-          PREVIOUS: a8233ff24e1e6a5562f6cf531f45e9daa4a7d751
+          PREVIOUS: e20554cabc97717b91407d3c626e7c1f7c50dc51
         run: |
           set -eu
+          docker build --target demo --no-cache .
           for sha in "$PREVIOUS" "$GITHUB_SHA"; do
             git archive "$sha" | docker build --no-cache --label "org.opencontainers.image.revision=$sha" -t "local:$sha" -
-            echo "$sha $(bash scripts/image_config_id.sh "local:$sha")" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "$sha $(bash scripts/image_config_id.sh "local:$sha")" | tee -a "$GITHUB_STEP_SUMMARY" rollback.txt
           done
-          bash scripts/check_release.sh "$(bash scripts/image_config_id.sh "local:$GITHUB_SHA")" "$(bash scripts/image_config_id.sh "local:$PREVIOUS")"
+          bash scripts/check_release.sh "local:$GITHUB_SHA" "local:$PREVIOUS"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rollback
+          path: rollback.txt

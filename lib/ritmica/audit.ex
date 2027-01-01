@@ -172,11 +172,9 @@ defmodule Ritmica.Audit do
   end
 
   defp verify_events(org, rows) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      {audit, visits} = Enum.split_with(rows, &(&1.source == "audit"))
-      Ritmica.Audit.Relations.rows(audit, :audit_events, {:company, org}, :audit_event)
-      Ritmica.Audit.Relations.rows(visits, :visit_events, {:company, org}, :event)
-    end
+    {audit, visits} = Enum.split_with(rows, &(&1.source == "audit"))
+    Ritmica.Audit.Relations.rows(audit, :audit_events, {:company, org}, :audit_event)
+    Ritmica.Audit.Relations.rows(visits, :visit_events, {:company, org}, :event)
   end
 
   def detail(actor, org, source, id) when source in ["audit", "visit"] do

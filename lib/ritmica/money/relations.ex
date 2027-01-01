@@ -120,59 +120,51 @@ defmodule Ritmica.Money.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Money.RelationDirectory,
-          {:money, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Money.RelationDirectory,
+        {:money, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
 
   def blocked?(type, location, blocked) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      :ok =
-        Ritmica.RelationRead.exists(
-          Ritmica.Money.RelationDirectory,
-          %{key: {:money, :dependent_services}, scope: :company},
-          {:benefit_type, type},
-          {:location, location},
-          blocked
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.exists(
+        Ritmica.Money.RelationDirectory,
+        %{key: {:money, :dependent_services}, scope: :company},
+        {:benefit_type, type},
+        {:location, location},
+        blocked
+      )
 
     blocked
   end
 
   def cash(rows, branch) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      :ok =
-        Ritmica.RelationRead.grouped(
-          Ritmica.Money.RelationDirectory,
-          {:money, :cash_entries},
-          {:location, branch},
-          Enum.map(rows, &{:cash_entry, &1.id})
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.grouped(
+        Ritmica.Money.RelationDirectory,
+        {:money, :cash_entries},
+        {:location, branch},
+        Enum.map(rows, &{:cash_entry, &1.id})
+      )
 
     rows
   end
 
   def dependencies(name, sources, type, targets) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      groups =
-        Map.new(sources, fn source ->
-          {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
-        end)
+    groups =
+      Map.new(sources, fn source ->
+        {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
+      end)
 
-      :ok = Ritmica.RelationRead.groups(Ritmica.Money.RelationDirectory, {:money, name}, groups)
-    end
+    :ok = Ritmica.RelationRead.groups(Ritmica.Money.RelationDirectory, {:money, name}, groups)
 
     :ok
   end

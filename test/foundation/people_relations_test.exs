@@ -2,12 +2,9 @@ defmodule Ritmica.PeopleRelationsTest do
   use Ritmica.DataCase, async: false
   import Ritmica.SchedulingFixtures
   import Ritmica.TestFixtures
-  alias Ritmica.{Catalog, CRM, Customers, Identity, Organizations, RelationRead, Spaces}
+  alias Ritmica.{Catalog, CRM, Customers, Identity, Organizations, Spaces}
 
   alias RitmicaWeb.StudioLive.CatalogSection.CatalogRead
-
-  @previous [:a, :s, :p, :c]
-  @combined @previous ++ [:d]
 
   test "team read requires manage and forbids writes inside the authorized scope" do
     s = provisioned_studio("team-read")
@@ -21,7 +18,7 @@ defmodule Ritmica.PeopleRelationsTest do
     end
   end
 
-  test "future locations, operator scope and revoked grants survive both switches" do
+  test "future locations, operator scope and revoked grants remain isolated on repeat" do
     s = provisioned_studio("people-grants")
     owner = s.owner.id
     org = s.org.id
@@ -34,47 +31,41 @@ defmodule Ritmica.PeopleRelationsTest do
     {:ok, _} = Organizations.set_blocks(s.operator.id, org, [:crm])
     {:ok, segment} = CRM.save_segment(owner, org, "New", %{"stage" => "new"})
 
-    for groups <- [@previous, [:d], @combined, @previous] do
-      RelationRead.during(groups, nil, fn ->
-        assert {:ok, [%{id: ^b}]} = Organizations.list_branches(explicit.id, org)
-        assert {:ok, locations} = Organizations.list_branches(all.id, org)
-        assert Enum.map(locations, & &1.id) == [b, east.id]
-        assert {:ok, ^locations} = Organizations.list_branches(owner, org)
-        assert {:error, _} = Organizations.get_for_operator(owner, org)
-        assert {:ok, %{id: ^org}} = Organizations.get_for_operator(s.operator.id, org)
-      end)
+    for _ <- 1..2 do
+      assert {:ok, [%{id: ^b}]} = Organizations.list_branches(explicit.id, org)
+      assert {:ok, locations} = Organizations.list_branches(all.id, org)
+      assert Enum.map(locations, & &1.id) == [b, east.id]
+      assert {:ok, ^locations} = Organizations.list_branches(owner, org)
+      assert {:error, _} = Organizations.get_for_operator(owner, org)
+      assert {:ok, %{id: ^org}} = Organizations.get_for_operator(s.operator.id, org)
     end
 
-    RelationRead.during(@combined, nil, fn ->
-      assert {:ok, _} = Identity.revoke_member(owner, org, explicit.id)
-    end)
+    assert {:ok, _} = Identity.revoke_member(owner, org, explicit.id)
 
     a = explicit.id
 
-    for groups <- [@combined, @previous, [:d], []] do
-      RelationRead.during(groups, nil, fn ->
-        assert {:ok, []} = Organizations.list_for_account(a)
-        assert {:error, _} = Organizations.list_branches(a, org)
-        assert {:error, _} = Identity.team(a, org)
-        assert {:error, _} = Customers.get(a, org, s.customer.id)
-        assert {:error, _} = Customers.search_phone(a, org, s.customer.phone)
-        assert {:error, _} = Customers.list_consents(a, org, s.customer.id)
-        assert {:error, _} = Catalog.assignments(a, org, :service)
-        assert {:error, _} = Spaces.list_spaces(a, org, b)
-        assert {:error, _} = Catalog.branch_performers(a, org, b)
-        info = %{"service_info" => to_string(s.service.id)}
-        assert {:error, _} = Catalog.service_placements(a, org, s.service.id, :network)
-        assert {:error, _} = Catalog.service_placements(a, org, s.service.id, b)
-        assert {:error, _} = Catalog.list_offerings(a, org, b)
+    for _ <- 1..2 do
+      assert {:ok, []} = Organizations.list_for_account(a)
+      assert {:error, _} = Organizations.list_branches(a, org)
+      assert {:error, _} = Identity.team(a, org)
+      assert {:error, _} = Customers.get(a, org, s.customer.id)
+      assert {:error, _} = Customers.search_phone(a, org, s.customer.phone)
+      assert {:error, _} = Customers.list_consents(a, org, s.customer.id)
+      assert {:error, _} = Catalog.assignments(a, org, :service)
+      assert {:error, _} = Spaces.list_spaces(a, org, b)
+      assert {:error, _} = Catalog.branch_performers(a, org, b)
+      info = %{"service_info" => to_string(s.service.id)}
+      assert {:error, _} = Catalog.service_placements(a, org, s.service.id, :network)
+      assert {:error, _} = Catalog.service_placements(a, org, s.service.id, b)
+      assert {:error, _} = Catalog.list_offerings(a, org, b)
 
-        for params <- [%{}, info, %{"service" => to_string(s.service.id)}] do
-          assert {:error, _} = CatalogRead.load_network(a, org, params, nil)
-          assert {:error, _} = CatalogRead.load_branch(a, org, s.branch, params)
-        end
+      for params <- [%{}, info, %{"service" => to_string(s.service.id)}] do
+        assert {:error, _} = CatalogRead.load_network(a, org, params, nil)
+        assert {:error, _} = CatalogRead.load_branch(a, org, s.branch, params)
+      end
 
-        assert {:error, _} = CRM.segment_directory(a, org)
-        assert {:error, _} = CRM.segment_members(a, org, segment.id, 20, 0)
-      end)
+      assert {:error, _} = CRM.segment_directory(a, org)
+      assert {:error, _} = CRM.segment_members(a, org, segment.id, 20, 0)
     end
   end
 
@@ -84,16 +75,14 @@ defmodule Ritmica.PeopleRelationsTest do
     a = s.owner.id
     user = account()
 
-    RelationRead.during(@combined, nil, fn ->
-      assert {:ok, invite} = Identity.invite(a, org, user.id, :admin, [s.branch.id])
-      assert {:error, _} = Identity.accept_invitation(account().id, invite.token)
-      assert {:ok, _} = Identity.revoke_invitation(a, org, invite.id)
-      assert {:error, _} = Identity.accept_invitation(user.id, invite.token)
-      grant(s.owner, s.org, user, :admin, [s.branch])
-      assert {:error, _} = Identity.accept_invitation(user.id, invite.token)
-      assert {:ok, team} = Identity.team(a, org)
-      assert length(team.members) == 2
-    end)
+    assert {:ok, invite} = Identity.invite(a, org, user.id, :admin, [s.branch.id])
+    assert {:error, _} = Identity.accept_invitation(account().id, invite.token)
+    assert {:ok, _} = Identity.revoke_invitation(a, org, invite.id)
+    assert {:error, _} = Identity.accept_invitation(user.id, invite.token)
+    grant(s.owner, s.org, user, :admin, [s.branch])
+    assert {:error, _} = Identity.accept_invitation(user.id, invite.token)
+    assert {:ok, team} = Identity.team(a, org)
+    assert length(team.members) == 2
   end
 
   test "owner projections are one use and cannot be requested by supplying an actor" do
@@ -117,9 +106,7 @@ defmodule Ritmica.PeopleEffectsTest do
   import Ritmica.SchedulingFixtures
   import Ritmica.TestFixtures
   alias Ecto.Adapters.SQL.Sandbox
-  alias Ritmica.{Identity, Organizations, RelationRead, Repo}
-  @previous [:a, :s, :p, :c]
-  @combined @previous ++ [:d]
+  alias Ritmica.{Identity, Organizations, Repo}
 
   test "each invitation lifecycle uses an independent sandbox and preserves SQL, locks and audit" do
     handler = make_ref()
@@ -127,7 +114,7 @@ defmodule Ritmica.PeopleEffectsTest do
     on_exit(fn -> :telemetry.detach(handler) end)
 
     profiles =
-      for groups <- [@previous, [:d], @combined, @previous] do
+      for _ <- 1..2 do
         :ok = Sandbox.checkout(Repo)
 
         try do
@@ -140,26 +127,24 @@ defmodule Ritmica.PeopleEffectsTest do
           {:ok, initial} = Ritmica.Audit.list_for_organization(owner, org)
           Process.put(:statements, [])
 
-          RelationRead.during(groups, nil, fn ->
-            assert {:ok, invite} = Identity.invite(owner, org, user.id, :admin, [b, b])
-            assert {:ok, _} = Identity.accept_invitation(user.id, invite.token)
+          assert {:ok, invite} = Identity.invite(owner, org, user.id, :admin, [b, b])
+          assert {:ok, _} = Identity.accept_invitation(user.id, invite.token)
 
-            assert {:error, :invalid_invitation} =
-                     Identity.accept_invitation(user.id, invite.token)
+          assert {:error, :invalid_invitation} =
+                   Identity.accept_invitation(user.id, invite.token)
 
-            assert {:error, :already_member} = Identity.invite(owner, org, user.id, :admin, [b])
-            assert {:ok, [%{id: ^b}]} = Organizations.list_branches(user.id, org)
-            assert {:ok, _} = Identity.revoke_member(owner, org, user.id)
-            assert {:error, _} = Organizations.list_branches(user.id, org)
-            sql = Process.delete(:statements)
-            assert Enum.any?(sql, &String.contains?(&1, "FOR NO KEY UPDATE"))
-            {:ok, events} = Ritmica.Audit.list_for_organization(owner, org)
-            changes = Enum.drop(events, length(initial))
-            actions = ~w(invitation.issued invitation.accepted membership.revoked)
-            assert for(event <- changes, event.action in actions, do: event.action) == actions
-            statements = Enum.map(sql, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
-            {statements, Enum.map(changes, &{&1.action, &1.operation})}
-          end)
+          assert {:error, :already_member} = Identity.invite(owner, org, user.id, :admin, [b])
+          assert {:ok, [%{id: ^b}]} = Organizations.list_branches(user.id, org)
+          assert {:ok, _} = Identity.revoke_member(owner, org, user.id)
+          assert {:error, _} = Organizations.list_branches(user.id, org)
+          sql = Process.delete(:statements)
+          assert Enum.any?(sql, &String.contains?(&1, "FOR NO KEY UPDATE"))
+          {:ok, events} = Ritmica.Audit.list_for_organization(owner, org)
+          changes = Enum.drop(events, length(initial))
+          actions = ~w(invitation.issued invitation.accepted membership.revoked)
+          assert for(event <- changes, event.action in actions, do: event.action) == actions
+          statements = Enum.map(sql, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
+          {statements, Enum.map(changes, &{&1.action, &1.operation})}
         after
           :ok = Sandbox.checkin(Repo)
         end

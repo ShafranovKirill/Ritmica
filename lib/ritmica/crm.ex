@@ -272,16 +272,10 @@ defmodule Ritmica.CRM do
 
   @doc "Visible segments and accessible customer counts for calculated memberships."
   def segment_directory(actor, org) do
-    mode = if RelationRead.enabled?(:c), do: :consistent, else: :legacy
-
-    with {:ok, dir} = result <- Ritmica.CRM.Segments.segment_directory(actor, org, mode) do
-      if mode == :consistent do
-        items = Ritmica.CRM.Relations.summaries(dir.segments, dir.counts)
-        q = %{key: {:crm, :company_segments}, scope: :company}
-        with :ok <- RelationRead.pages(RelationDirectory, q, {:company, org}, items), do: result
-      else
-        result
-      end
+    with {:ok, dir} = result <- Ritmica.CRM.Segments.segment_directory(actor, org) do
+      items = Ritmica.CRM.Relations.summaries(dir.segments, dir.counts)
+      q = %{key: {:crm, :company_segments}, scope: :company}
+      with :ok <- RelationRead.pages(RelationDirectory, q, {:company, org}, items), do: result
     end
   end
 
@@ -338,7 +332,7 @@ defmodule Ritmica.CRM do
           Enum.map(Repo.all(query), &Customers.visible_customer(&1, member))
         )
 
-      if segment.enabled and RelationRead.enabled?(:c) do
+      if segment.enabled do
         page = %{rows: rows, total: length(rows), matched: length(rows)}
         with :ok <- check_members(segment, page, :id, nil), do: {:ok, rows}
       else
@@ -359,7 +353,7 @@ defmodule Ritmica.CRM do
     with_segment(actor, org, segment_id, fn member, segment, query ->
       with {:ok, page} = result <-
              segment_page(member, query, segment.criteria, limit, after_id, sort, name) do
-        if segment.enabled and RelationRead.enabled?(:c) do
+        if segment.enabled do
           with :ok <- check_members(segment, page, sort, name), do: result
         else
           result
@@ -442,7 +436,7 @@ defmodule Ritmica.CRM do
   end
 
   defp read_segment(org, id) do
-    query = if RelationRead.enabled?(:c), do: from(s in Segment, lock: "FOR SHARE"), else: Segment
+    query = from(s in Segment, lock: "FOR SHARE")
     Repo.get_by(query, organization_id: org, id: id)
   end
 
@@ -480,17 +474,15 @@ defmodule Ritmica.CRM do
 
         result = Ritmica.ListPage.read(ordered, page)
 
-        if Ritmica.RelationRead.enabled?(:m) do
-          :ok =
-            Ritmica.RelationRead.projected_rows(
-              Ritmica.CRM.RelationDirectory,
-              {:crm, :discount_rules},
-              {:company, org},
-              :discount,
-              result.rows,
-              fn {rule, _} -> rule.id end
-            )
-        end
+        :ok =
+          Ritmica.RelationRead.projected_rows(
+            Ritmica.CRM.RelationDirectory,
+            {:crm, :discount_rules},
+            {:company, org},
+            :discount,
+            result.rows,
+            fn {rule, _} -> rule.id end
+          )
 
         {:ok, result}
       end
@@ -648,16 +640,14 @@ defmodule Ritmica.CRM do
   end
 
   defp bonus_links(key, source, entries) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      :ok =
-        Ritmica.RelationRead.references(
-          Ritmica.CRM.RelationDirectory,
-          {:crm, key},
-          source,
-          :bonus_entry,
-          entries
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.references(
+        Ritmica.CRM.RelationDirectory,
+        {:crm, key},
+        source,
+        :bonus_entry,
+        entries
+      )
   end
 
   defp with_bonus(actor, org, id, fun) do

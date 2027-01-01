@@ -9,8 +9,6 @@ defmodule RelationsProfile do
   @warm 5
   @reps 40
 
-  @groups [:a, :s, :p, :c]
-
   def observe_relation(event) do
     Process.put(:operations, [event | Process.get(:operations, [])])
   end
@@ -52,30 +50,7 @@ defmodule RelationsProfile do
   defp expected("W5"), do: expected("W4") ++ @routes["P2"]
   defp expected(key), do: Map.fetch!(@routes, key)
 
-  defp group(name)
-       when name in [
-              :service_assignments,
-              :performer_assignments,
-              :location_services,
-              :location_performers
-            ],
-       do: :a
-
-  defp group(name)
-       when name in [
-              :network_spaces,
-              :network_explicit_services,
-              :location_spaces,
-              :explicit_services
-            ],
-       do: :s
-
-  defp group(name)
-       when name in [:company_segments, :segment_customers, :segment_customers_by_name], do: :c
-
-  defp group(_), do: :p
-
-  defp assert_route!("G" <> _ = key, groups, events) do
+  defp assert_route!("G" <> _ = key, events) do
     required = %{
       "G1" => {:campaigns, :live_audience},
       "G2" => {:campaigns, :saved_audience},
@@ -94,11 +69,11 @@ defmodule RelationsProfile do
           owner in [:campaigns, :delivery, :reports, :audit, :operations, :network],
           do: name
 
-    unless if(:g in groups, do: Map.fetch!(required, key) in seen, else: seen == []),
+    unless Map.fetch!(required, key) in seen,
       do: raise("wrong service route #{key}: #{inspect(seen)}")
   end
 
-  defp assert_route!("M" <> _ = key, groups, events) do
+  defp assert_route!("M" <> _ = key, events) do
     seen = for %{key: {:money, name}, version: 1} <- events, do: name
 
     required =
@@ -110,12 +85,12 @@ defmodule RelationsProfile do
         "M5" -> [:certificate_history]
       end
 
-    correct = if :m in groups, do: Enum.all?(required, &(&1 in seen)), else: seen == []
+    correct = Enum.all?(required, &(&1 in seen))
     unless correct, do: raise("unexpected route #{key} #{inspect(seen)}")
     true = Enum.all?(events, &(&1.result == :ok))
   end
 
-  defp assert_route!("V" <> _ = key, groups, events) do
+  defp assert_route!("V" <> _ = key, events) do
     seen =
       for %{key: {owner, name}} <- events,
           owner in [:publication, :public, :visits, :visit_data],
@@ -130,78 +105,32 @@ defmodule RelationsProfile do
         _ -> [:live_version, :published_staff, :day_staff]
       end
 
-    correct = if :v in groups, do: Enum.all?(required, &(&1 in seen)), else: seen == []
+    correct = Enum.all?(required, &(&1 in seen))
 
-    if not correct or Enum.any?(events, &(&1.result != :ok)) or (groups == [] and events != []),
+    if not correct or Enum.any?(events, &(&1.result != :ok)),
       do: raise("unexpected route #{key} #{inspect(seen)}")
   end
 
-  defp assert_route!("D" <> _ = key, groups, events) do
-    required = if :d in groups, do: expected(key), else: []
+  defp assert_route!("D" <> _ = key, events) do
     seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
 
-    unless MapSet.new(seen) == MapSet.new(required) and length(seen) == length(events),
-      do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(seen)}")
+    unless MapSet.new(seen) == MapSet.new(expected(key)) and length(seen) == length(events),
+      do: raise("wrong path #{key}: #{inspect(seen)}")
   end
 
-  defp assert_route!(key, groups, events) do
+  defp assert_route!(key, events) do
     {people, events} =
       Enum.split_with(events, fn %{key: {owner, _}} ->
         owner in [:access, :identity, :setup, :organizations, :customers]
       end)
 
-    if people != [] and (:d not in groups or Enum.any?(people, &(&1.result != :ok))),
+    if people != [] and Enum.any?(people, &(&1.result != :ok)),
       do: raise("unexpected access route #{key}")
-
-    required =
-      for name <- expected(key),
-          group(name) in groups or
-            (:services in groups and name in [:service_assignments, :location_services]),
-          do: name
 
     seen = for %{key: {_, name}, version: 1, result: :ok} <- events, do: name
 
-    unless MapSet.new(seen) == MapSet.new(required) and length(seen) == length(events),
-      do: raise("wrong path #{key} #{inspect(groups)}: #{inspect(seen)}")
-  end
-
-  defp compare!(cases) do
-    variants =
-      for mask <- 0..15 do
-        for {g, i} <- Enum.with_index(@groups), Bitwise.band(mask, Bitwise.bsl(1, i)) != 0, do: g
-      end
-
-    rollback = [
-      [:g],
-      @groups ++ [:d, :v, :m, :g],
-      @groups ++ [:d, :v, :m],
-      @groups ++ [:d, :v, :m, :g],
-      [:m],
-      @groups ++ [:d, :v, :m],
-      [:v],
-      @groups ++ [:d, :v],
-      [:d],
-      @groups ++ [:d],
-      @groups,
-      [:a, :s, :p],
-      @groups,
-      [:a, :s],
-      [:s, :p],
-      [:a, :p],
-      []
-    ]
-
-    for {key, fun, _} <- cases do
-      original = Ritmica.RelationRead.during([], nil, fun)
-
-      for groups <- [[:services]] ++ variants ++ rollback do
-        Process.delete(:operations)
-        result = Ritmica.RelationRead.during(groups, &observe_relation/1, fun)
-        unless result === original, do: raise("different #{key} for #{inspect(groups)}")
-        ops = Process.delete(:operations) || []
-        assert_route!(key, groups, ops)
-      end
-    end
+    unless MapSet.new(seen) == MapSet.new(expected(key)) and length(seen) == length(events),
+      do: raise("wrong path #{key}: #{inspect(seen)}")
   end
 
   def run do
@@ -220,7 +149,6 @@ defmodule RelationsProfile do
         for n <- [1, 10, 100], into: %{} do
           IO.puts(:stderr, "Relations N=#{n}")
           cases = scenarios(n)
-          if System.get_env("RELATIONS_MATRIX") == "1", do: compare!(cases)
           runs = if smoke, do: 1, else: @warm + @reps
 
           rows = for i <- 1..runs, entry <- rotate(cases, i), do: measure(entry, n, i)
@@ -260,8 +188,7 @@ defmodule RelationsProfile do
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
-    active = Enum.filter([:services, :g, :m, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
-    assert_route!(key, active, observed)
+    assert_route!(key, observed)
 
     if i > @warm do
       for event <- observed do
@@ -313,68 +240,6 @@ defmodule RelationsProfile do
 
     File.write!(path, [Jason.encode_to_iodata!(payload), "\n"], [:exclusive])
   end
-
-  # Each worker owns a fixed variant. Serialize complete rotations on one
-  # connection so both sides see identical IDs, query plans and pool load.
-  def pair(order, target, prefix, index) do
-    true = Repo.config()[:pool] == Sandbox
-    Sandbox.mode(Repo, :manual)
-    :ok = Sandbox.checkout(Repo, ownership_timeout: 600_000)
-
-    [["ritmica_test", pg]] =
-      Repo.query!("SELECT current_database(), current_setting('server_version')").rows
-
-    workers =
-      for variant <- order do
-        groups = groups(variant, target)
-        {:ok, pid} = Agent.start_link(fn -> %{} end)
-        :ok = Sandbox.allow(Repo, self(), pid)
-        :ok = :telemetry.attach(pid, @event, &__MODULE__.observe/4, pid)
-        {pid, groups, "#{prefix}/#{variant}-#{index}.json"}
-      end
-
-    try do
-      for n <- [1, 10, 100] do
-        cases = scenarios(n)
-
-        for i <- 1..(@warm + @reps), {pid, groups, _} <- workers do
-          Agent.update(
-            pid,
-            fn samples ->
-              Ritmica.RelationRead.during(groups, &__MODULE__.observe_relation/1, fn ->
-                Enum.reduce(rotate(cases, i), samples, fn entry, acc ->
-                  {key, row} = measure(entry, n, i)
-
-                  if i > @warm do
-                    Map.update(acc, n, %{key => [row]}, fn values ->
-                      Map.update(values, key, [row], &(&1 ++ [row]))
-                    end)
-                  else
-                    acc
-                  end
-                end)
-              end)
-            end,
-            :infinity
-          )
-        end
-      end
-
-      for {pid, _, path} <- workers do
-        Agent.get(pid, &write(path, pg, &1))
-      end
-    after
-      for {pid, _, _} <- workers do
-        :telemetry.detach(pid)
-        Agent.stop(pid)
-      end
-
-      Sandbox.checkin(Repo)
-    end
-  end
-
-  def groups("old", _), do: []
-  def groups("new", _), do: @groups ++ [:d, :v, :m, :g]
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
@@ -776,18 +641,4 @@ defmodule RelationsProfile do
   end
 end
 
-target = System.get_env("RELATIONS_TARGET")
-
-case System.argv() do
-  ["pair", prefix, index, first, second] ->
-    RelationsProfile.pair([first, second], target, prefix, index)
-
-  _ ->
-    groups = RelationsProfile.groups(System.get_env("RELATIONS_VARIANT", "old"), target)
-
-    Ritmica.RelationRead.during(
-      groups,
-      &RelationsProfile.observe_relation/1,
-      &RelationsProfile.run/0
-    )
-end
+Ritmica.RelationRead.observe(&RelationsProfile.observe_relation/1, &RelationsProfile.run/0)

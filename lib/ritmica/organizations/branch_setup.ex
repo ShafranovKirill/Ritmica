@@ -78,19 +78,15 @@ defmodule Ritmica.Organizations.BranchSetup do
   end
 
   defp verify_created(org, branch) do
-    if Ritmica.RelationRead.enabled?(:d) do
-      q = %{key: {:setup, :created_location}, scope: :company}
+    q = %{key: {:setup, :created_location}, scope: :company}
 
-      Ritmica.RelationRead.exists(
-        Ritmica.Setup.RelationDirectory,
-        q,
-        {:company, org},
-        {:location, branch.id},
-        branch.organization_id == org
-      )
-    else
-      :ok
-    end
+    Ritmica.RelationRead.exists(
+      Ritmica.Setup.RelationDirectory,
+      q,
+      {:company, org},
+      {:location, branch.id},
+      branch.organization_id == org
+    )
   end
 
   defp branch_creation_key(attrs) do

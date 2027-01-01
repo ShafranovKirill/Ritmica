@@ -117,16 +117,14 @@ defmodule Ritmica.Catalog.Shared do
         )
       )
 
-    if Ritmica.RelationRead.enabled?(:m) do
-      :ok =
-        Ritmica.RelationRead.exists(
-          Ritmica.Catalog.RelationDirectory,
-          %{key: {:catalog, :local_pass_dependency}, scope: :network},
-          {:service, old.id},
-          {:company, old.organization_id},
-          blocked
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.exists(
+        Ritmica.Catalog.RelationDirectory,
+        %{key: {:catalog, :local_pass_dependency}, scope: :network},
+        {:service, old.id},
+        {:company, old.organization_id},
+        blocked
+      )
 
     blocked
   end

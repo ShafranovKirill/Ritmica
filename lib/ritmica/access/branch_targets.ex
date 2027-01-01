@@ -22,15 +22,11 @@ defmodule Ritmica.Access.BranchTargets do
   end
 
   defp verify(member, ids) do
-    if Ritmica.RelationRead.enabled?(:d) do
-      Ritmica.RelationRead.grouped(
-        Access.RelationDirectory,
-        {:access, :allowed_locations},
-        {:account, member.account_id},
-        Enum.map(ids, &{:location, &1})
-      )
-    else
-      :ok
-    end
+    Ritmica.RelationRead.grouped(
+      Access.RelationDirectory,
+      {:access, :allowed_locations},
+      {:account, member.account_id},
+      Enum.map(ids, &{:location, &1})
+    )
   end
 end

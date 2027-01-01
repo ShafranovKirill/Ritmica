@@ -116,9 +116,7 @@ defmodule Ritmica.Spaces.Assignments do
   end
 
   defp check_compatibility(service, spaces, links, available) do
-    if Ritmica.RelationRead.enabled?(:s),
-      do: Ritmica.Spaces.Relations.check_compatibility(service, spaces, links, available),
-      else: :ok
+    Ritmica.Spaces.Relations.check_compatibility(service, spaces, links, available)
   end
 
   defp apply_selections(spaces, selections, links, available, service, actor) do

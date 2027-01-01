@@ -48,7 +48,7 @@ defmodule Ritmica.Customers.Pricing do
           []
         end
 
-      if Ritmica.RelationRead.enabled?(:m) and is_integer(customer_id) and enabled? do
+      if is_integer(customer_id) and enabled? do
         :ok =
           Ritmica.RelationRead.references(
             Ritmica.Customers.RelationDirectory,

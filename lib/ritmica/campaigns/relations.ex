@@ -78,38 +78,32 @@ defmodule Ritmica.Campaigns.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Campaigns.RelationDirectory,
-          {:campaigns, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Campaigns.RelationDirectory,
+        {:campaigns, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
 
   def dispatch_customers(campaign, audience, inserted) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      expected = Enum.sort(for {customer, _} <- audience, do: {:customer, customer})
-      actual = Enum.sort(for row <- inserted, do: {:customer, row.customer_id})
+    expected = Enum.sort(for {customer, _} <- audience, do: {:customer, customer})
+    actual = Enum.sort(for row <- inserted, do: {:customer, row.customer_id})
 
-      if actual == expected do
-        Ritmica.RelationRead.grouped(
-          Ritmica.Campaigns.RelationDirectory,
-          {:campaigns, :dispatch_customers},
-          {:campaign, campaign},
-          actual
-        )
-      else
-        {:error, :audience_changed}
-      end
+    if actual == expected do
+      Ritmica.RelationRead.grouped(
+        Ritmica.Campaigns.RelationDirectory,
+        {:campaigns, :dispatch_customers},
+        {:campaign, campaign},
+        actual
+      )
     else
-      :ok
+      {:error, :audience_changed}
     end
   end
 

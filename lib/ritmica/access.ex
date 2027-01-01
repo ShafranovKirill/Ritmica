@@ -67,7 +67,9 @@ defmodule Ritmica.Access do
         if requirement == :team_read do
           Repo.journal_read(fn -> callback.(context, member) end)
         else
-          Ritmica.Audit.Source.with_source(:staff, account_id, fn -> callback.(context, member) end)
+          Ritmica.Audit.Source.with_source(:staff, account_id, fn ->
+            callback.(context, member)
+          end)
         end
       else
         {:error, :not_found} -> {:error, :forbidden}
@@ -305,19 +307,15 @@ defmodule Ritmica.Access do
   def branch(_, _, _), do: {:error, :not_found}
 
   defp verify_access(member, key, target) do
-    if Ritmica.RelationRead.enabled?(:d) do
-      q = %{key: {:access, key}, scope: :company}
+    q = %{key: {:access, key}, scope: :company}
 
-      Ritmica.RelationRead.exists(
-        Ritmica.Access.RelationDirectory,
-        q,
-        {:account, member.account_id},
-        target,
-        true
-      )
-    else
-      :ok
-    end
+    Ritmica.RelationRead.exists(
+      Ritmica.Access.RelationDirectory,
+      q,
+      {:account, member.account_id},
+      target,
+      true
+    )
   end
 
   def contacts?(membership), do: membership.role == :owner or membership.view_contacts

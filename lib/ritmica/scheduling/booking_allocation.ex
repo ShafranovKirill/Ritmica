@@ -55,16 +55,14 @@ defmodule Ritmica.Scheduling.BookingAllocation do
           :booking
         )
 
-        if Ritmica.RelationRead.enabled?(:v) do
-          sessions = Enum.group_by(bookings, & &1.session_id, & &1.id) |> Map.delete(nil)
+        sessions = Enum.group_by(bookings, & &1.session_id, & &1.id) |> Map.delete(nil)
 
-          Ritmica.Visits.Relations.dependencies(
-            :session_participants,
-            Enum.map(Map.keys(sessions), &{:session, &1}),
-            :booking,
-            &Map.fetch!(sessions, &1)
-          )
-        end
+        Ritmica.Visits.Relations.dependencies(
+          :session_participants,
+          Enum.map(Map.keys(sessions), &{:session, &1}),
+          :booking,
+          &Map.fetch!(sessions, &1)
+        )
 
         with {:ok, held} <- fund(bookings, funding, scope, original_id),
              :ok <- record_created(bookings, held, original_id),

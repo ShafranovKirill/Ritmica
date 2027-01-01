@@ -1,5 +1,9 @@
 # Модули Ritmica
 
+[Правила сопровождения связей](../../.agents/architecture.md#relix) · [Инвентаризация вызовов](../../development/reports/relations/calls.tsv) · [Таблицы](../../development/reports/relations/tables.tsv)
+
+У Access есть также реестр Audit, у Organizations — Spaces, у Growth — CRM и Campaigns, у Visits — Network. Web собирает экраны через фасады, Core проверяет одноразовые проекции и курсоры. Bootstrap и Mix отвечают за запуск и инструменты. Владелец данных сохраняет авторизацию и транзакцию. Для чтения команды и списка членств Identity использует `Access.read_team/3` с правом manage и запретом записи через Repo.
+
 [Справочники и граф связей Relix](relations/README.md)
 
 Ritmica — приложение Elixir/Phoenix. При изменении бизнес-правила начните с публичного контекста в `lib/ritmica/`. HTTP-маршруты и контроллеры находятся в [RitmicaWeb](../../lib/ritmica_web/router.ex).

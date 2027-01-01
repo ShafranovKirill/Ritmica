@@ -18,15 +18,13 @@ defmodule Ritmica.Identity.Ownership do
         )
       )
 
-    if Ritmica.RelationRead.enabled?(:d) do
-      :ok =
-        Ritmica.RelationRead.grouped(
-          Ritmica.Identity.RelationDirectory,
-          {:identity, :owned_companies},
-          {:account, actor},
-          Enum.map(owned, &{:company, &1})
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.grouped(
+        Ritmica.Identity.RelationDirectory,
+        {:identity, :owned_companies},
+        {:account, actor},
+        Enum.map(owned, &{:company, &1})
+      )
 
     length(owned) == length(ids)
   end

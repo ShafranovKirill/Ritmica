@@ -4,10 +4,7 @@ defmodule Ritmica.MoneyRelationsTest do
   alias Ritmica.{Bookings, Identity, Organizations, Payments, RelationRead, Repo}
   alias Ritmica.Payments.{Attempt, CashEntry, Receipt, Share}
 
-  @prior [:a, :s, :p, :c, :d, :v]
-  @variants [@prior, [:m], @prior ++ [:m], @prior]
-
-  test "a rollback, first posting, replay and disabling M leave exactly one ledger entry" do
+  test "a rollback, first posting, replay and retry leave exactly one ledger entry" do
     s = studio("money-replay")
     a = s.owner.id
     o = s.org.id
@@ -22,25 +19,23 @@ defmodule Ritmica.MoneyRelationsTest do
 
     assert {:error, :abort} =
              Repo.transaction(fn ->
-               assert {:ok, %{status: :succeeded}} = RelationRead.during([:m], nil, post)
+               assert {:ok, %{status: :succeeded}} = post.()
                Repo.rollback(:abort)
              end)
 
     for schema <- [Attempt, Share, Receipt, CashEntry],
         do: assert(Repo.aggregate(schema, :count) == 0)
 
-    assert {:ok, result} = RelationRead.during([:m], nil, post)
+    assert {:ok, result} = post.()
     attempt = Repo.one!(Attempt)
 
     values =
-      for groups <- @variants do
-        RelationRead.during(groups, nil, fn ->
-          assert {:ok, ^result} = post.()
-          assert {:ok, detail} = Payments.operation_details(a, o, s.branch.id, attempt.id)
-          assert {:ok, booking} = Payments.booking_details(a, o, id)
-          assert {:ok, finance} = Payments.visit_finance(a, o, id)
-          {detail, booking, finance}
-        end)
+      for _ <- 1..2 do
+        assert {:ok, ^result} = post.()
+        assert {:ok, detail} = Payments.operation_details(a, o, s.branch.id, attempt.id)
+        assert {:ok, booking} = Payments.booking_details(a, o, id)
+        assert {:ok, finance} = Payments.visit_finance(a, o, id)
+        {detail, booking, finance}
       end
 
     assert length(Enum.uniq(values)) == 1
@@ -73,13 +68,11 @@ defmodule Ritmica.MoneyRelationsTest do
         :any
       )
 
-    for groups <- @variants do
-      RelationRead.during(groups, nil, fn ->
-        assert {:ok, _} = Ritmica.Scheduling.Journal.list(desk.id, o, s.branch.id, s.day, :day)
-        assert {:error, _} = Payments.visit_finance(desk.id, o, id)
-        assert {:error, _} = Payments.operation_details(desk.id, o, s.branch.id, attempt.id)
-        assert {:error, _} = Payments.charge(desk.id, o, "desk", [id], :cash)
-      end)
+    for _ <- 1..2 do
+      assert {:ok, _} = Ritmica.Scheduling.Journal.list(desk.id, o, s.branch.id, s.day, :day)
+      assert {:error, _} = Payments.visit_finance(desk.id, o, id)
+      assert {:error, _} = Payments.operation_details(desk.id, o, s.branch.id, attempt.id)
+      assert {:error, _} = Payments.charge(desk.id, o, "desk", [id], :cash)
     end
 
     assert Repo.aggregate(CashEntry, :count) == 1
@@ -110,23 +103,21 @@ defmodule Ritmica.MoneyRelationsTest do
         assert {:ok, _} = Catalog.replace_assignments(a, o, :service, id, [], :any, review.token)
       end
 
-      for groups <- @variants do
-        RelationRead.during(groups, nil, fn ->
-          assert {:error, :dependent_services} =
-                   BenefitTypes.save(
-                     a,
-                     o,
-                     b,
-                     Ecto.UUID.generate(),
-                     %{shared: false},
-                     %{visits: 10},
-                     [],
-                     type,
-                     Repo.revision(record)
-                   )
+      for _ <- 1..2 do
+        assert {:error, :dependent_services} =
+                 BenefitTypes.save(
+                   a,
+                   o,
+                   b,
+                   Ecto.UUID.generate(),
+                   %{shared: false},
+                   %{visits: 10},
+                   [],
+                   type,
+                   Repo.revision(record)
+                 )
 
-          assert {:ok, [%{pass_type_ids: [^type]}]} = Catalog.list_services(a, o)
-        end)
+        assert {:ok, [%{pass_type_ids: [^type]}]} = Catalog.list_services(a, o)
       end
     end
   end
@@ -136,7 +127,7 @@ defmodule Ritmica.MoneyRelationsTest do
     assert {:error, :forbidden} = Relations.read(%{}, %{})
     assert {:error, :forbidden} = Relations.load_set(%{}, %{})
 
-    RelationRead.during([:m], fn e -> send(self(), e.key) end, fn ->
+    RelationRead.observe(fn e -> send(self(), e.key) end, fn ->
       rows = for id <- 1..2001, do: %{id: id}
       assert ^rows = Relations.cash(rows, 1)
       for _ <- 1..2, do: assert_received({:money, :cash_entries})

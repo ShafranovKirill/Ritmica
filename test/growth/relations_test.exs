@@ -157,7 +157,7 @@ defmodule Ritmica.CRM.RelationsTest do
     assert {:ok, %{origin: %{kind: :rule}}} = Directory.count(ctx, query, ref)
   end
 
-  test "old after_id works across both switches, including repeated names and empty tails", %{
+  test "old after_id works on repeat, including repeated names and empty tails", %{
     a: a,
     o: o,
     live: live,
@@ -166,14 +166,14 @@ defmodule Ritmica.CRM.RelationsTest do
     for id <- [live, saved],
         sort <- [:id, :name, :newest],
         term <- [nil, "Client", "нет", {"Client", "new"}, {"Client", "lost"}] do
-      read = fn groups, cursor ->
-        Ritmica.RelationRead.during(groups, fn event -> send(self(), {:relix, event}) end, fn ->
+      read = fn cursor ->
+        Ritmica.RelationRead.observe(fn event -> send(self(), {:relix, event}) end, fn ->
           CRM.segment_members(a, o, id, 1, cursor, sort, term)
         end)
       end
 
-      assert {:ok, first} = read.([], 0)
-      assert {:ok, ^first} = read.([:c], 0)
+      assert {:ok, first} = read.(0)
+      assert {:ok, ^first} = read.(0)
 
       if is_tuple(term) do
         assert first.total == 3
@@ -181,8 +181,8 @@ defmodule Ritmica.CRM.RelationsTest do
       end
 
       if first.next do
-        assert {:ok, tail} = read.([:c], first.next)
-        assert {:ok, ^tail} = read.([], first.next)
+        assert {:ok, tail} = read.(first.next)
+        assert {:ok, ^tail} = read.(first.next)
       end
     end
 
@@ -199,7 +199,7 @@ defmodule Ritmica.CRM.RelationsTest do
           fn -> CRM.segment_members(a, o, saved, 20, 0, :name, String.duplicate("x", 161)) end
         ] do
       assert {:error, _} = failure = call.()
-      assert ^failure = Ritmica.RelationRead.during([:c], nil, call)
+      assert ^failure = call.()
     end
   end
 
@@ -217,13 +217,11 @@ defmodule Ritmica.CRM.RelationsTest do
       assert {:ok, %{origin: ^origin, value: count}} = Directory.count(ctx, query, ref)
       assert count == length(expected)
 
-      for groups <- [[:a, :s, :p], [:c], [:a, :s, :p, :c], [:a, :s, :p], [:a, :s, :p, :c]] do
-        Ritmica.RelationRead.during(groups, nil, fn ->
-          assert {:ok, rows} = CRM.segment_members(a, o, segment.id)
-          assert Enum.map(rows, &{:customer, &1.id}) == expected
-          assert {:ok, dir} = CRM.segment_directory(a, o)
-          assert dir.counts[segment.id] == if(origin.kind == :snapshot && count > 0, do: count)
-        end)
+      for _ <- 1..2 do
+        assert {:ok, rows} = CRM.segment_members(a, o, segment.id)
+        assert Enum.map(rows, &{:customer, &1.id}) == expected
+        assert {:ok, dir} = CRM.segment_directory(a, o)
+        assert dir.counts[segment.id] == if(origin.kind == :snapshot && count > 0, do: count)
       end
     end
 
@@ -272,15 +270,13 @@ defmodule Ritmica.CRM.RelationsTest do
     assert {:ok, %{value: 3}} = Directory.count(reader, query, {:segment, saved})
     assert {:error, :forbidden} = Directory.page(reader, query, {:segment, restricted.id})
 
-    Ritmica.RelationRead.during([:c], nil, fn ->
-      assert {:ok, dir} = CRM.segment_directory(desk.id, o)
-      assert dir.counts == %{saved => 3}
-      refute Enum.any?(dir.segments, &(&1.id == restricted.id))
-      assert {:error, :forbidden} = CRM.segment_members(desk.id, o, restricted.id)
+    assert {:ok, dir} = CRM.segment_directory(desk.id, o)
+    assert dir.counts == %{saved => 3}
+    refute Enum.any?(dir.segments, &(&1.id == restricted.id))
+    assert {:error, :forbidden} = CRM.segment_members(desk.id, o, restricted.id)
 
-      assert {:ok, %{total: 3, matched: 0}} =
-               CRM.segment_members(desk.id, o, saved, 5, 0, :id, "Outside")
-    end)
+    assert {:ok, %{total: 3, matched: 0}} =
+             CRM.segment_members(desk.id, o, saved, 5, 0, :id, "Outside")
   end
 
   test "membership cannot be changed by pair commands", %{saved: saved, studio: s} do
@@ -309,15 +305,15 @@ defmodule Ritmica.CRM.RelationsTest do
       [o, s.branch.id]
     )
 
-    read = fn groups ->
-      Ritmica.RelationRead.during(groups, fn e -> send(self(), e.action) end, fn ->
+    read = fn ->
+      Ritmica.RelationRead.observe(fn e -> send(self(), e.action) end, fn ->
         Ritmica.QueryProbe.capture(fn -> CRM.segment_members(a, o, live) end, self())
       end)
     end
 
-    {{:ok, rows}, _, before} = read.([])
+    {{:ok, rows}, _, before} = read.()
     assert length(rows) == 101
-    {{:ok, ^rows}, _, current} = read.([:c])
+    {{:ok, ^rows}, _, current} = read.()
     assert length(current) == length(before)
     assert_received :page
     assert_received :page

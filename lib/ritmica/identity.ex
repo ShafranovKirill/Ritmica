@@ -76,11 +76,7 @@ defmodule Ritmica.Identity do
            do: {:ok, rows}
     end
 
-    if Ritmica.RelationRead.enabled?(:d) do
-      Access.read_team(actor, organization_id, read)
-    else
-      Access.run(actor, organization_id, :manage, read)
-    end
+    Access.read_team(actor, organization_id, read)
   end
 
   defdelegate team_directory(actor, org), to: Ritmica.Identity.Team, as: :directory
@@ -163,20 +159,16 @@ defmodule Ritmica.Identity do
 
     accounts = Repo.all(where(query, ^role))
 
-    if Ritmica.RelationRead.enabled?(:d) do
-      refs = Enum.map(accounts, &{:account, &1})
+    refs = Enum.map(accounts, &{:account, &1})
 
-      with :ok <-
-             Ritmica.RelationRead.grouped(
-               Ritmica.Identity.RelationDirectory,
-               {:identity, :affected_accounts},
-               {:company, org},
-               refs
-             ),
-           do: {:ok, accounts}
-    else
-      {:ok, accounts}
-    end
+    with :ok <-
+           Ritmica.RelationRead.grouped(
+             Ritmica.Identity.RelationDirectory,
+             {:identity, :affected_accounts},
+             {:company, org},
+             refs
+           ),
+         do: {:ok, accounts}
   end
 
   def update_role(actor, org, role, policy, expected) do
@@ -778,19 +770,15 @@ defmodule Ritmica.Identity do
              :count
            ),
          true <- count == length(ids) do
-      if Ritmica.RelationRead.enabled?(:d) do
-        q = %{key: {:identity, :requested_locations}, scope: :company}
+      q = %{key: {:identity, :requested_locations}, scope: :company}
 
-        Ritmica.RelationRead.count(
-          Ritmica.Identity.RelationDirectory,
-          q,
-          {:company, organization_id},
-          count,
-          %{kind: :direct}
-        )
-      else
-        :ok
-      end
+      Ritmica.RelationRead.count(
+        Ritmica.Identity.RelationDirectory,
+        q,
+        {:company, organization_id},
+        count,
+        %{kind: :direct}
+      )
     else
       false -> {:error, :invalid_branch_grants}
     end
@@ -817,19 +805,15 @@ defmodule Ritmica.Identity do
   end
 
   defp verify_active(org, account, active) do
-    if Ritmica.RelationRead.enabled?(:d) do
-      q = %{key: {:identity, :active_member}, scope: :company}
+    q = %{key: {:identity, :active_member}, scope: :company}
 
-      Ritmica.RelationRead.exists(
-        Ritmica.Identity.RelationDirectory,
-        q,
-        {:account, account},
-        {:company, org},
-        active
-      )
-    else
-      :ok
-    end
+    Ritmica.RelationRead.exists(
+      Ritmica.Identity.RelationDirectory,
+      q,
+      {:account, account},
+      {:company, org},
+      active
+    )
   end
 
   defp issue_invitation(actor, organization, account_id, role, branch_ids, opts) do

@@ -113,25 +113,23 @@ defmodule Ritmica.Scheduling.Calendar do
       )
       |> Enum.group_by(&elem(&1, 0), fn {_, starts, ends} -> {starts, ends} end)
 
-    if Ritmica.RelationRead.enabled?(:v) do
-      sources = Enum.map(performers, &{:performer, &1})
+    sources = Enum.map(performers, &{:performer, &1})
 
-      Ritmica.VisitData.Relations.dependencies(:schedule_rules, sources, :rule, fn id ->
-        Enum.map(Map.get(rules, id, []), & &1.id)
-      end)
+    Ritmica.VisitData.Relations.dependencies(:schedule_rules, sources, :rule, fn id ->
+      Enum.map(Map.get(rules, id, []), & &1.id)
+    end)
 
-      Ritmica.VisitData.Relations.dependencies(:schedule_windows, sources, :window, fn id ->
-        Enum.map(Map.get(windows, id, []), & &1.id)
-      end)
+    Ritmica.VisitData.Relations.dependencies(:schedule_windows, sources, :window, fn id ->
+      Enum.map(Map.get(windows, id, []), & &1.id)
+    end)
 
-      Ritmica.VisitData.Relations.rows(
-        Map.keys(occupied),
-        :busy_performers,
-        {:company, branch.organization_id},
-        :performer,
-        &Function.identity/1
-      )
-    end
+    Ritmica.VisitData.Relations.rows(
+      Map.keys(occupied),
+      :busy_performers,
+      {:company, branch.organization_id},
+      :performer,
+      &Function.identity/1
+    )
 
     {branch, performers, days, rules, windows, occupied, manual}
   end
@@ -144,11 +142,7 @@ defmodule Ritmica.Scheduling.Calendar do
     # Local boundaries and opening hours belong to the branch and date,
     # even when hundreds of performers share the same workday.
     dates =
-      if Ritmica.RelationRead.enabled?(:v) do
-        keys |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Map.new(&{&1, day_hours(branch, &1)})
-      else
-        %{}
-      end
+      keys |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Map.new(&{&1, day_hours(branch, &1)})
 
     schedule =
       for {id, day} <- keys, into: %{} do

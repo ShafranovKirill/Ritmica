@@ -5,9 +5,9 @@ defmodule Ritmica.CRM.Segments do
   alias Ritmica.{Access, CRM, Customers, Repo}
   alias Ritmica.CRM.Segment
 
-  def segment_directory(actor, org, mode \\ :legacy) do
+  def segment_directory(actor, org) do
     Access.run_in_block(actor, org, :crm, :crm, fn member ->
-      segments = visible_segments(member, org, mode)
+      segments = visible_segments(member, org, true)
       ids = for s <- segments, s.enabled && s.calculated_at, do: s.id
 
       counts =
@@ -29,7 +29,7 @@ defmodule Ritmica.CRM.Segments do
     end)
   end
 
-  def visible_segments(member, org, mode \\ :legacy) do
+  def visible_segments(member, org, lock? \\ false) do
     restricted =
       Enum.reject(
         ~w(turnover pass_status),
@@ -39,7 +39,7 @@ defmodule Ritmica.CRM.Segments do
     query = from(s in Segment, where: s.organization_id == ^org, order_by: s.name)
 
     query =
-      if mode == :consistent, do: from(s in query, order_by: s.id, lock: "FOR SHARE"), else: query
+      if lock?, do: from(s in query, order_by: s.id, lock: "FOR SHARE"), else: query
 
     Repo.all(query)
     |> Enum.reject(fn s -> Enum.any?(restricted, &Map.has_key?(s.criteria, &1)) end)

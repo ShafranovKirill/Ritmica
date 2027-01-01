@@ -228,16 +228,14 @@ defmodule Ritmica.Payroll do
   end
 
   defp statements(rows, branch) do
-    if Ritmica.RelationRead.enabled?(:m) do
-      groups = Enum.group_by(rows, & &1.performer_id, & &1.id)
+    groups = Enum.group_by(rows, & &1.performer_id, & &1.id)
 
-      Ritmica.Money.Relations.dependencies(
-        :performer_statements,
-        Enum.map(Map.keys(groups), &{:performer, &1}),
-        :statement,
-        &Enum.sort(Map.fetch!(groups, &1))
-      )
-    end
+    Ritmica.Money.Relations.dependencies(
+      :performer_statements,
+      Enum.map(Map.keys(groups), &{:performer, &1}),
+      :statement,
+      &Enum.sort(Map.fetch!(groups, &1))
+    )
 
     Ritmica.Money.Relations.rows(rows, :payroll_statements, {:location, branch}, :statement)
   end

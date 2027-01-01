@@ -91,31 +91,29 @@ defmodule Ritmica.Delivery.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      if name == :operator_integrations do
-        items =
-          Enum.with_index(rows, fn row, index ->
-            %{target: {:integration, id.(row)}, fields: %{position: index}}
-          end)
+    if name == :operator_integrations do
+      items =
+        Enum.with_index(rows, fn row, index ->
+          %{target: {:integration, id.(row)}, fields: %{position: index}}
+        end)
 
-        :ok =
-          Ritmica.RelationRead.pages(
-            Ritmica.Delivery.RelationDirectory,
-            %{key: {:delivery, name}, scope: :platform},
-            source,
-            items
-          )
-      else
-        :ok =
-          Ritmica.RelationRead.projected_rows(
-            Ritmica.Delivery.RelationDirectory,
-            {:delivery, name},
-            source,
-            type,
-            rows,
-            id
-          )
-      end
+      :ok =
+        Ritmica.RelationRead.pages(
+          Ritmica.Delivery.RelationDirectory,
+          %{key: {:delivery, name}, scope: :platform},
+          source,
+          items
+        )
+    else
+      :ok =
+        Ritmica.RelationRead.projected_rows(
+          Ritmica.Delivery.RelationDirectory,
+          {:delivery, name},
+          source,
+          type,
+          rows,
+          id
+        )
     end
 
     rows

@@ -183,21 +183,17 @@ defmodule Ritmica.Organizations.Registry do
                  organization_id
                )
              ) do
-        if Ritmica.RelationRead.enabled?(:d) do
-          q = %{key: {:organizations, :operator_company}, scope: :company}
+        q = %{key: {:organizations, :operator_company}, scope: :company}
 
-          with :ok <-
-                 Ritmica.RelationRead.exists(
-                   Ritmica.Organizations.RelationDirectory,
-                   q,
-                   {:account, actor},
-                   {:company, org.id},
-                   true
-                 ),
-               do: {:ok, org}
-        else
-          {:ok, org}
-        end
+        with :ok <-
+               Ritmica.RelationRead.exists(
+                 Ritmica.Organizations.RelationDirectory,
+                 q,
+                 {:account, actor},
+                 {:company, org.id},
+                 true
+               ),
+             do: {:ok, org}
       end
     end)
   end

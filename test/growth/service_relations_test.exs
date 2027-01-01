@@ -40,20 +40,15 @@ defmodule Ritmica.ServiceRelationsTest do
     row = Repo.get_by!(Campaigns.Recipient, campaign_id: id)
     outsider = Ritmica.TestFixtures.account().id
 
-    for groups <- [[:g], [], [:g]] do
-      RelationRead.during(groups, &send(self(), &1.key), fn ->
+    for _ <- 1..2 do
+      RelationRead.observe(&send(self(), &1.key), fn ->
         assert {:error, _} = Campaigns.results(outsider, o, id)
         refute_received {:campaigns, :saved_audience}
         assert {:ok, %{rows: [_, _]}} = Campaigns.preview(a, o, segment.id, :sms, "Hello")
         assert :ok = Campaigns.process(o, row.id)
         assert {:ok, [%{status: :unknown}]} = Campaigns.results(a, o, id)
-
-        if :g in groups do
-          assert_received {:campaigns, :live_audience}
-          assert_received {:campaigns, :saved_audience}
-        else
-          refute_received {:campaigns, _}
-        end
+        assert_received {:campaigns, :live_audience}
+        assert_received {:campaigns, :saved_audience}
       end)
 
       flush_keys()
@@ -75,7 +70,7 @@ defmodule Ritmica.ServiceRelationsTest do
     alias Campaigns.Relations
     assert {:error, :forbidden} = Relations.load_set(%{}, %{})
 
-    RelationRead.during([:g], &send(self(), &1.key), fn ->
+    RelationRead.observe(&send(self(), &1.key), fn ->
       audience = for i <- 1..1000, do: {i, nil}
       rows = for i <- 1000..1//-1, do: %{customer_id: i}
       assert :ok = Relations.dispatch_customers(1, audience, rows)
@@ -92,7 +87,7 @@ defmodule Ritmica.ServiceRelationsTest do
     alias Ritmica.Audit.Relations
     assert {:error, :forbidden} = Relations.load_set(%{}, %{})
 
-    RelationRead.during([:g], &send(self(), &1.key), fn ->
+    RelationRead.observe(&send(self(), &1.key), fn ->
       rows = for id <- 1..2001, do: %{id: id}
       assert ^rows = Relations.organization_events(rows, 1)
       for _ <- 1..2, do: assert_received({:audit, :organization_events})
@@ -115,7 +110,7 @@ defmodule Ritmica.ServiceRelationsTest do
       assert {:error, :forbidden} =
                provider.read(%{projection: make_ref()}, %{key: :invalid, operation: :invalid})
 
-      RelationRead.during([:g], &send(self(), &1.key), fn ->
+      RelationRead.observe(&send(self(), &1.key), fn ->
         for q <- provider.definitions().questions, Map.has_key?(q.operations, :page) do
           key = q.key
 

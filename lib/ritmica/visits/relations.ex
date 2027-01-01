@@ -126,17 +126,15 @@ defmodule Ritmica.Visits.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Visits.RelationDirectory,
-          {:visits, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Visits.RelationDirectory,
+        {:visits, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
@@ -144,47 +142,43 @@ defmodule Ritmica.Visits.Relations do
   # All five links are columns of the same scoped join. Validate them in
   # order once, without reloading customer or staff cards.
   def journal_cards(cards, account) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      items =
-        Enum.with_index(cards, fn card, position ->
-          booking = card.booking
+    items =
+      Enum.with_index(cards, fn card, position ->
+        booking = card.booking
 
-          %{
-            target: {:booking, booking.id},
-            fields: %{
-              position: position,
-              customer_id: card.customer.id,
-              performer_id: card.performer.id,
-              service_id: booking.service_id,
-              space_id: booking.space && booking.space.id,
-              session_id: booking.session_id
-            }
+        %{
+          target: {:booking, booking.id},
+          fields: %{
+            position: position,
+            customer_id: card.customer.id,
+            performer_id: card.performer.id,
+            service_id: booking.service_id,
+            space_id: booking.space && booking.space.id,
+            session_id: booking.session_id
           }
-        end)
+        }
+      end)
 
-      query = %{key: {:visits, :journal_bookings}, scope: :company}
+    query = %{key: {:visits, :journal_bookings}, scope: :company}
 
-      :ok =
-        Ritmica.RelationRead.pages(
-          Ritmica.Visits.RelationDirectory,
-          query,
-          {:account, account},
-          items
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.pages(
+        Ritmica.Visits.RelationDirectory,
+        query,
+        {:account, account},
+        items
+      )
 
     cards
   end
 
   def dependencies(name, sources, type, targets) do
-    if Ritmica.RelationRead.enabled?(:v) do
-      groups =
-        Map.new(sources, fn source ->
-          {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
-        end)
+    groups =
+      Map.new(sources, fn source ->
+        {source, Enum.map(targets.(elem(source, 1)), &{type, &1})}
+      end)
 
-      :ok = Ritmica.RelationRead.groups(Ritmica.Visits.RelationDirectory, {:visits, name}, groups)
-    end
+    :ok = Ritmica.RelationRead.groups(Ritmica.Visits.RelationDirectory, {:visits, name}, groups)
 
     :ok
   end

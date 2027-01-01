@@ -149,14 +149,12 @@ defmodule Ritmica.VisitFacts do
     |> Repo.all()
     |> Map.new()
     |> tap(fn locations ->
-      if Ritmica.RelationRead.enabled?(:v) do
-        Ritmica.VisitData.Relations.dependencies(
-          :benefit_locations,
-          Enum.map(Map.keys(locations), &{:booking, &1}),
-          :location,
-          fn id -> [Map.fetch!(locations, id)] end
-        )
-      end
+      Ritmica.VisitData.Relations.dependencies(
+        :benefit_locations,
+        Enum.map(Map.keys(locations), &{:booking, &1}),
+        :location,
+        fn id -> [Map.fetch!(locations, id)] end
+      )
     end)
   end
 

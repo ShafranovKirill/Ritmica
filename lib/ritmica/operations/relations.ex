@@ -61,17 +61,15 @@ defmodule Ritmica.Operations.Relations do
   end
 
   def rows(rows, name, source, type, id \\ & &1.id) do
-    if Ritmica.RelationRead.enabled?(:g) do
-      :ok =
-        Ritmica.RelationRead.projected_rows(
-          Ritmica.Operations.RelationDirectory,
-          {:operations, name},
-          source,
-          type,
-          rows,
-          id
-        )
-    end
+    :ok =
+      Ritmica.RelationRead.projected_rows(
+        Ritmica.Operations.RelationDirectory,
+        {:operations, name},
+        source,
+        type,
+        rows,
+        id
+      )
 
     rows
   end
