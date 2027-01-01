@@ -75,7 +75,20 @@ defmodule RelationsProfile do
 
   defp group(_), do: :p
 
-  defp assert_route!("M" <> _, _, events) do
+  defp assert_route!("M" <> _ = key, groups, events) do
+    seen = for %{key: {:money, name}, version: 1} <- events, do: name
+
+    required =
+      case key do
+        "M1" -> [:cash_entries]
+        "M2" -> [:attempt_shares, :share_decisions, :share_receipts, :share_refunds]
+        "M3" -> [:allocated_bookings, :payment_policies, :certificate_credits, :attempt_shares]
+        "M4" -> [:attempt_shares]
+        "M5" -> [:certificate_history]
+      end
+
+    correct = if :m in groups, do: Enum.all?(required, &(&1 in seen)), else: seen == []
+    unless correct, do: raise("unexpected route #{key} #{inspect(seen)}")
     true = Enum.all?(events, &(&1.result == :ok))
   end
 
@@ -136,6 +149,8 @@ defmodule RelationsProfile do
       end
 
     rollback = [
+      [:m],
+      @groups ++ [:d, :v, :m],
       [:v],
       @groups ++ [:d, :v],
       [:d],
@@ -218,7 +233,7 @@ defmodule RelationsProfile do
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
-    active = Enum.filter([:services, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
+    active = Enum.filter([:services, :m, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
     assert_route!(key, active, observed)
 
     if i > @warm do
@@ -332,8 +347,8 @@ defmodule RelationsProfile do
   end
 
   def groups("old", _), do: @groups ++ [:d, :v]
-  def groups("new", "visits"), do: [:v]
-  def groups("new", _), do: @groups ++ [:d, :v]
+  def groups("new", "money"), do: [:m]
+  def groups("new", _), do: @groups ++ [:d, :v, :m]
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do
@@ -366,7 +381,9 @@ defmodule RelationsProfile do
 
     limits =
       case System.get_env("RELATIONS_SUITE") do
-        "money-v1" -> []
+        "money-v1" ->
+          Enum.zip(~w(M1 M2 M3 M4 M5), [10, 24, 29, 14, 13])
+
         "visits-v1" ->
           Enum.zip(~w(V1 V2 V3 V4 V5 V6 V7), [14, 15, 9, 16, 9, 8, 15])
 
@@ -443,13 +460,20 @@ defmodule RelationsProfile do
     entry = Repo.get_by!(CashEntry, attempt_id: id)
 
     for _ <- 2..n//1 do
-      Repo.insert!(%CashEntry{entry | id: nil, reference: Ecto.UUID.generate(),
-        __meta__: %CashEntry{}.__meta__})
+      Repo.insert!(%CashEntry{
+        entry
+        | id: nil,
+          reference: Ecto.UUID.generate(),
+          __meta__: %CashEntry{}.__meta__
+      })
     end
 
     {:ok, card} =
       Certificates.issue(a, o, "gift", s.customer.id, 200_000, "RUB", %{
-        expires_on: s.day, partial: true, combine: true, maximum_minor: 100_000
+        expires_on: s.day,
+        partial: true,
+        combine: true,
+        maximum_minor: 100_000
       })
 
     charge = fn ->

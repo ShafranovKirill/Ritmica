@@ -39,6 +39,7 @@ defmodule Ritmica.MixProject do
           {:public, "Public", Ritmica.Public.RelationDirectory, Ritmica.Public.Relations},
           {:visit_data, "VisitData", Ritmica.VisitData.RelationDirectory,
            Ritmica.VisitData.Relations},
+          {:money, "Money", Ritmica.Money.RelationDirectory, Ritmica.Money.Relations},
           {:visits, "Visits", Ritmica.Visits.RelationDirectory, Ritmica.Visits.Relations},
           {:catalog, "Catalog", Ritmica.Catalog.RelationDirectory, Ritmica.Catalog.Relations},
           {:spaces, "Organizations", Ritmica.Spaces.RelationDirectory, Ritmica.Spaces.Relations},
@@ -58,7 +59,7 @@ defmodule Ritmica.MixProject do
          allowed: fn mod, fun, arity ->
            mod == provider and arity == 2 and
              (fun == :read or
-                (name in [:catalog, :access, :identity, :setup, :visit_data, :visits] and
+                (name in [:catalog, :access, :identity, :setup, :money, :visit_data, :visits] and
                    fun == :load_set))
          end,
          markdown: "docs/modules/relations/#{name}.md",

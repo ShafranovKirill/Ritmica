@@ -9,6 +9,14 @@ defmodule Ritmica.RelationRead do
 
   if Mix.env() == :test do
     defp defaults do
+      case Application.get_env(:ritmica, :money_profile) do
+        "on" -> Enum.uniq([:m | previous()])
+        "off" -> List.delete(previous(), :m)
+        _ -> previous()
+      end
+    end
+
+    defp previous do
       case Application.get_env(:ritmica, :visits_profile) do
         "on" -> Enum.uniq([:v | @accepted_groups])
         "off" -> List.delete(@accepted_groups, :v)

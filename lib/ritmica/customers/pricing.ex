@@ -48,6 +48,17 @@ defmodule Ritmica.Customers.Pricing do
           []
         end
 
+      if Ritmica.RelationRead.enabled?(:m) and is_integer(customer_id) and enabled? do
+        :ok =
+          Ritmica.RelationRead.references(
+            Ritmica.Customers.RelationDirectory,
+            {:customers, :price_rules},
+            {:customer, customer_id},
+            :discount,
+            rules
+          )
+      end
+
       promotion = if enabled? && branch, do: best_promotion(org, branch)
       personal = discounted_price(rules, base)
 

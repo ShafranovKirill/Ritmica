@@ -72,6 +72,15 @@ defmodule Ritmica.Passes do
     Repo.one(
       from(v in Visit, where: v.booking_id == ^booking_id, select: map(v, [:pass_id, :status]))
     )
+    |> tap(fn usage ->
+      Ritmica.Money.Relations.rows(
+        List.wrap(usage),
+        :pass_usage,
+        {:booking, booking_id},
+        :pass,
+        & &1.pass_id
+      )
+    end)
   end
 
   def history(actor, org, pass_id) when is_integer(pass_id),
@@ -89,6 +98,14 @@ defmodule Ritmica.Passes do
            {:ok, customer} <- Customers.scoped_customer(member, pass.customer_id) do
         query = from(e in PassEntry, where: e.organization_id == ^org and e.pass_id == ^pass.id)
         history = Payments.BenefitHistory.load(member, query, request)
+
+        Ritmica.Money.Relations.rows(
+          history.entries,
+          :pass_history,
+          {:pass, pass.id},
+          :pass_entry
+        )
+
         {:ok, Map.merge(history, %{pass: pass, selling_branch_id: customer.branch_id})}
       end
     end)
@@ -246,6 +263,7 @@ defmodule Ritmica.Passes do
         limit: 100
       )
     )
+    |> Ritmica.Money.Relations.rows(:pass_candidates, {:booking, booking.id}, :pass)
   end
 
   @doc false

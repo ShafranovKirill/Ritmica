@@ -192,6 +192,14 @@ defmodule Ritmica.Certificates do
           )
 
         history = Payments.BenefitHistory.load(member, query, request)
+
+        Ritmica.Money.Relations.rows(
+          history.entries,
+          :certificate_history,
+          {:certificate, card.id},
+          :certificate_entry
+        )
+
         {:ok, Map.merge(history, %{certificate: card, selling_branch_id: card.account_branch_id})}
       end
     end)
@@ -417,33 +425,53 @@ defmodule Ritmica.Certificates do
         limit: 100
       )
     )
-    |> Enum.filter(fn card ->
-      amount =
-        min(
-          card.available_minor,
-          min(booking.price_minor, card.policy["maximum_minor"] || card.nominal_minor)
-        )
+    |> candidate_cards(booking)
+    |> Ritmica.Money.Relations.rows(:certificate_candidates, {:booking, booking.id}, :certificate)
+  end
 
-      eligible(card, booking, amount) == :ok
-    end)
+  defp candidate_cards([], _), do: []
+
+  defp candidate_cards(cards, booking) do
+    # The query has already joined the customer's person and currency.
+    if booking.status == :confirmed and not booking.payment_hold and
+         is_nil(Refunds.allocation(booking.id)) and not Passes.covered?(booking.id) and
+         credits(booking.id) == [] do
+      today = branch_today(booking)
+
+      Enum.filter(cards, fn card ->
+        amount =
+          min(
+            card.available_minor,
+            min(booking.price_minor, card.policy["maximum_minor"] || card.nominal_minor)
+          )
+
+        allowed_amount?(card, booking, amount) and applies_on?(card, booking, today)
+      end)
+    else
+      []
+    end
   end
 
   defp eligible(card, booking, amount) do
-    policy = card.policy
-
     valid =
       booking.status == :confirmed and not booking.payment_hold and
         Customers.same_person?(booking.organization_id, card.customer_id, booking.customer_id) and
         card.currency == booking.currency and
         is_nil(Refunds.allocation(booking.id)) and not Passes.covered?(booking.id) and
-        amount <= booking.price_minor and amount <= card.available_minor and
-        (policy["partial"] or amount == card.available_minor) and
-        (policy["combine"] or amount == booking.price_minor) and
-        amount >= policy["minimum_minor"] and
-        amount <= (policy["maximum_minor"] || card.nominal_minor) and
-        applies?(card, booking) and credits(booking.id) == []
+        allowed_amount?(card, booking, amount) and applies?(card, booking) and
+        credits(booking.id) == []
 
     if valid, do: :ok, else: {:error, :certificate_unavailable}
+  end
+
+  defp allowed_amount?(card, booking, amount) do
+    policy = card.policy
+
+    amount <= booking.price_minor and amount <= card.available_minor and
+      (policy["partial"] or amount == card.available_minor) and
+      (policy["combine"] or amount == booking.price_minor) and
+      amount >= policy["minimum_minor"] and
+      amount <= (policy["maximum_minor"] || card.nominal_minor)
   end
 
   defp applies_at_branch?(card, branch) do
@@ -452,19 +480,23 @@ defmodule Ritmica.Certificates do
          (card.policy["branch_ids"] == [] or branch in card.policy["branch_ids"]))
   end
 
-  defp applies?(%Certificate{policy: policy} = card, booking) do
-    expiry = policy["expires_on"]
+  defp branch_today(booking) do
     branch = Repo.get!(Branch, booking.branch_id)
+    VisitFacts.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
+  end
 
-    today =
-      VisitFacts.local_date(DateTime.utc_now(), branch) |> Date.to_iso8601()
+  defp applies?(%Certificate{} = card, booking),
+    do: applies_on?(card, booking, branch_today(booking))
+
+  defp applies?(_, _), do: false
+
+  defp applies_on?(%Certificate{policy: policy} = card, booking, today) do
+    expiry = policy["expires_on"]
 
     applies_at_branch?(card, booking.branch_id) and (is_nil(expiry) or today <= expiry) and
       (policy["branch_ids"] == [] or booking.branch_id in policy["branch_ids"]) and
       (policy["service_ids"] == [] or booking.service_id in policy["service_ids"])
   end
-
-  defp applies?(_, _), do: false
 
   defp entry(card, booking, actor, operation, delta) do
     Repo.insert(%CertificateEntry{

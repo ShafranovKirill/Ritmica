@@ -167,6 +167,8 @@ Growth Ritmica.Campaigns.Outcomes - -
 Growth Ritmica.Campaigns.Campaign campaigns -
 Growth Ritmica.Campaigns.Recipient campaign_recipients -
 Growth Ritmica.Campaigns.Worker - -
+Money Ritmica.Money.Relations - -
+Money Ritmica.Money.RelationDirectory - -
 Money Ritmica.LoyaltyScope - benefit_visibility/5,promotion_visibility/5
 Money Ritmica.Promotions promotions list/3,preview/2,save/6
 Identity Inspect.Ritmica.ClientLogin.Attempt - -

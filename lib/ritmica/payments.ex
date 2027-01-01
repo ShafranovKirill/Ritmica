@@ -224,10 +224,7 @@ defmodule Ritmica.Payments do
                    kind,
                    store_id,
                    actor,
-                   Enum.map(
-                     bookings,
-                     &Repo.get_by(Policy, organization_id: org, service_id: &1.service_id)
-                   )
+                   charge_policies(org, bookings)
                  ) do
             {:ok, [attempt.id]}
           else
@@ -322,11 +319,27 @@ defmodule Ritmica.Payments do
 
   defdelegate shares(attempt), to: Queries
 
+  defp charge_policies(org, bookings) do
+    ids = Enum.map(bookings, & &1.service_id)
+
+    policies =
+      Repo.all(
+        from(p in Policy,
+          where: p.organization_id == ^org and p.service_id in ^ids,
+          order_by: p.id
+        )
+      )
+      |> Ritmica.Money.Relations.rows(:payment_policies, {:company, org}, :policy)
+      |> Map.new(&{&1.service_id, &1})
+
+    Enum.map(ids, &Map.get(policies, &1))
+  end
+
   defp no_charge(bookings) do
     ids = Enum.map(bookings, & &1.id)
 
     if Repo.exists?(from(s in Share, where: s.booking_id in ^ids and s.active)) or
-         Enum.any?(ids, &Passes.covered?/1),
+         Repo.exists?(from(v in Ritmica.Payments.Visit, where: v.booking_id in ^ids)),
        do: {:error, :already_charged},
        else: :ok
   end

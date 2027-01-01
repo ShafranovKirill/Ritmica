@@ -14,7 +14,16 @@ defmodule Ritmica.BenefitTypes do
 
   def list(actor, org, branch), do: list(actor, org, branch, :sale)
 
-  def list(actor, org, branch, mode), do: read_types(actor, org, branch, mode, &Repo.all/1)
+  def list(actor, org, branch, mode),
+    do:
+      read_types(actor, org, branch, mode, fn query ->
+        Ritmica.Money.Relations.rows(
+          Repo.all(query),
+          if(mode == :sale, do: :sale_types, else: :managed_types),
+          {:company, org},
+          :benefit_type
+        )
+      end)
 
   def directory_page(actor, org, branch, kind, sort, page, edit_id, name \\ nil) do
     if kind in [nil, "", "pass", "certificate"] and
@@ -72,6 +81,7 @@ defmodule Ritmica.BenefitTypes do
         end
 
       result = Ritmica.ListPage.read(ordered, page)
+      Ritmica.Money.Relations.rows(result.rows, :managed_types, {:company, org}, :benefit_type)
       Map.put(result, :selected, selected)
     end)
   end

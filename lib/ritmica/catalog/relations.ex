@@ -29,6 +29,7 @@ defmodule Ritmica.Catalog.Relations do
 
     %{
       types: %{
+        benefit_type: :bigint,
         company: :bigint,
         category: :bigint,
         service: :bigint,
@@ -60,6 +61,7 @@ defmodule Ritmica.Catalog.Relations do
       filters: %{include_dismissed: %{type: :boolean, default: false}},
       limits: %{screen: limits, network: %{limits | sources_max: 1, items_max: 1_000_000}},
       questions: [
+        question(:service_pass_types, :service, :benefit_type, :network, :network_catalog, nil),
         question(:service_locations, :service, :location, :network, :network_catalog, nil),
         question(:performer_locations, :performer, :location, :network, :manage, nil),
         question(:category_locations, :category, :location, :network, :network_catalog, nil),
@@ -125,7 +127,7 @@ defmodule Ritmica.Catalog.Relations do
 
     profile = %{
       consumer: key,
-      limits: if(projection, do: :screen, else: :network),
+      limits: if(projection || key == :service_pass_types, do: :screen, else: :network),
       archive: lifecycle,
       denial_test: "test/catalog/relations_test.exs",
       budget: 1

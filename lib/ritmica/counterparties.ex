@@ -107,6 +107,20 @@ defmodule Ritmica.Counterparties do
         )
 
       by_account = Enum.group_by(links, & &1.account_id)
+
+      if Ritmica.RelationRead.enabled?(:m) do
+        for id <- ids do
+          :ok =
+            Ritmica.RelationRead.references(
+              Ritmica.Setup.RelationDirectory,
+              {:setup, :counterparty_companies},
+              {:account, id},
+              :company,
+              Map.get(by_account, id, [])
+            )
+        end
+      end
+
       rows = Enum.map(result.rows, &Map.put(&1, :organizations, Map.get(by_account, &1.id, [])))
 
       case criteria do

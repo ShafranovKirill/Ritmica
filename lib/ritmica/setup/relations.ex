@@ -24,6 +24,7 @@ defmodule Ritmica.Setup.Relations do
         }
       },
       questions: [
+        question(:counterparty_companies, :account, :company, :page),
         question(:account_companies, :account, :company, :page),
         question(:member_locations, :account, :location, :page),
         question(:active_owners, :company, :account, :grouped),

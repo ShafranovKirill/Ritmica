@@ -10,6 +10,7 @@ defmodule Ritmica.Payments.Allocation do
     Repo.all(
       from(s in Share, where: s.attempt_id == ^attempt.id and s.active, order_by: s.booking_id)
     )
+    |> Ritmica.Money.Relations.rows(:attempt_shares, {:attempt, attempt.id}, :share)
   end
 
   def release(%Attempt{released_at: nil} = attempt, now) do
@@ -38,6 +39,14 @@ defmodule Ritmica.Payments.Allocation do
           updated_at: now
         }
       end)
+
+    Ritmica.Money.Relations.rows(
+      rows,
+      :allocated_bookings,
+      {:attempt, attempt.id},
+      :booking,
+      & &1.booking_id
+    )
 
     Repo.insert_all(Share, rows)
     :ok

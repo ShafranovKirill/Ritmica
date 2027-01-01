@@ -214,16 +214,35 @@ defmodule Ritmica.Payroll do
 
         case options do
           nil ->
-            {:ok, Repo.all(order_by(query, [s], [s.performer_id, desc: s.revision, asc: s.id]))}
+            {:ok,
+             statements(
+               Repo.all(order_by(query, [s], [s.performer_id, desc: s.revision, asc: s.id])),
+               branch.id
+             )}
 
           {params, revision} ->
-            {:ok, statement_page(query, params, revision)}
+            {:ok, statement_page(query, params, revision, branch.id)}
         end
       end
     end)
   end
 
-  defp statement_page(query, params, revision) do
+  defp statements(rows, branch) do
+    if Ritmica.RelationRead.enabled?(:m) do
+      groups = Enum.group_by(rows, & &1.performer_id, & &1.id)
+
+      Ritmica.Money.Relations.dependencies(
+        :performer_statements,
+        Enum.map(Map.keys(groups), &{:performer, &1}),
+        :statement,
+        &Enum.sort(Map.fetch!(groups, &1))
+      )
+    end
+
+    Ritmica.Money.Relations.rows(rows, :payroll_statements, {:location, branch}, :statement)
+  end
+
+  defp statement_page(query, params, revision, branch) do
     query =
       from(s in query,
         left_join: p in Performer,
@@ -246,6 +265,8 @@ defmodule Ritmica.Payroll do
     selected =
       if revision,
         do: Enum.find(page.rows, fn {s, _} -> s.id == revision end) || Repo.get(query, revision)
+
+    statements(for({s, _} <- [selected | page.rows], do: s) |> Enum.uniq_by(& &1.id), branch)
 
     names =
       for {s, name} when is_binary(name) <- [selected | page.rows],

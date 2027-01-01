@@ -7,6 +7,7 @@ defmodule Ritmica.Customers.Relations do
     %{
       types: %{
         account: :bigint,
+        discount: :bigint,
         customer: :bigint,
         location: :bigint,
         consent: :bigint,
@@ -30,6 +31,7 @@ defmodule Ritmica.Customers.Relations do
         }
       },
       questions: [
+        question(:price_rules, :customer, :discount, :page),
         question(:own_card, :account, :customer, :page),
         question(:visible_customers, :account, :customer, :page),
         question(:phone_matches, :account, :customer, :page),

@@ -304,6 +304,20 @@ defmodule Ritmica.Catalog.ServiceRead do
           |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
       end
 
+    if Ritmica.RelationRead.enabled?(:m) do
+      groups =
+        Map.new(ids, fn id ->
+          {{:service, id}, Enum.map(Map.get(types, id, []), &{:benefit_type, &1})}
+        end)
+
+      :ok =
+        Ritmica.RelationRead.groups(
+          Ritmica.Catalog.RelationDirectory,
+          {:catalog, :service_pass_types},
+          groups
+        )
+    end
+
     Enum.map(services, fn %{organization_id: ^org} = s ->
       %{s | pass_type_ids: Map.get(types, s.id, [])}
     end)

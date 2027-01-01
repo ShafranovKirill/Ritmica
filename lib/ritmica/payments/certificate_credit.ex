@@ -18,5 +18,11 @@ defmodule Ritmica.Payments.CertificateCredit do
       ),
       opts
     )
+    |> Ritmica.Money.Relations.rows(
+      :certificate_credits,
+      {:booking, booking_id},
+      :certificate,
+      &elem(&1, 0)
+    )
   end
 end

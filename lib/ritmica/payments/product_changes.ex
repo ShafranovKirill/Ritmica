@@ -110,17 +110,32 @@ defmodule Ritmica.Payments.ProductChanges do
           )
 
     cond do
-      Enum.sort(Repo.all(eligible)) != Enum.sort(ids) ->
+      Enum.sort(
+        if b,
+          do:
+            Ritmica.Money.Relations.rows(
+              Repo.all(eligible),
+              :eligible_services,
+              {:location, b},
+              :service,
+              & &1
+            ),
+          else: Repo.all(eligible)
+      ) != Enum.sort(ids) ->
         {:error, :service_scope}
 
       !shared && t.id &&
-          Repo.exists?(
-            from(l in "service_pass_types",
-              join: s in Service,
-              on: s.id == l.service_id,
-              where:
-                l.benefit_type_id == ^t.id and
-                    (is_nil(s.owner_branch_id) or s.owner_branch_id != ^b)
+          Ritmica.Money.Relations.blocked?(
+            t.id,
+            b,
+            Repo.exists?(
+              from(l in "service_pass_types",
+                join: s in Service,
+                on: s.id == l.service_id,
+                where:
+                  l.benefit_type_id == ^t.id and
+                      (is_nil(s.owner_branch_id) or s.owner_branch_id != ^b)
+              )
             )
           ) ->
         {:error, :dependent_services}

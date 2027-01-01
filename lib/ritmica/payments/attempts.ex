@@ -6,11 +6,33 @@ defmodule Ritmica.Payments.Attempts do
 
   def new_attempt(org, bookings, kind, store_id, actor, policies) do
     if kind in [:link, :cash] do
-      bookings =
-        Enum.map(
-          bookings,
-          &%{&1 | price_minor: &1.price_minor - Ritmica.Payments.CertificateCredit.credit(&1.id)}
+      ids = Enum.map(bookings, & &1.id)
+
+      credits =
+        Repo.all(
+          from(e in Ritmica.Payments.CertificateEntry,
+            where: e.booking_id in ^ids,
+            group_by: [e.booking_id, e.certificate_id],
+            having: sum(e.delta_minor) < 0,
+            select: {e.booking_id, e.certificate_id, type(0 - sum(e.delta_minor), :integer)}
+          )
         )
+        |> Enum.group_by(&elem(&1, 0))
+
+      bookings =
+        Enum.map(bookings, fn b ->
+          entries = Map.get(credits, b.id, [])
+
+          Ritmica.Money.Relations.rows(
+            entries,
+            :certificate_credits,
+            {:booking, b.id},
+            :certificate,
+            &elem(&1, 1)
+          )
+
+          %{b | price_minor: b.price_minor - Enum.sum_by(entries, &elem(&1, 2))}
+        end)
 
       persist_attempt(org, bookings, kind, store_id, actor, policies)
     else
@@ -27,11 +49,8 @@ defmodule Ritmica.Payments.Attempts do
     with :ok <- Ritmica.Payments.Transaction.enabled(org),
          true <-
            valid_total?(amount) and
-             Enum.all?(
-               bookings,
-               &(&1.currency == currency and
-                   Ritmica.Customers.same_person?(org, &1.customer_id, customer))
-             ) and
+             Enum.all?(bookings, &(&1.currency == currency)) and
+             same_customers?(org, bookings, customer) and
              (kind == :cash or online_currency?(currency)),
          {:ok, store} <- charge_store(org, kind, store_id),
          :ok <- check_seller(store, policies),
@@ -48,6 +67,16 @@ defmodule Ritmica.Payments.Attempts do
       false -> {:error, :invalid_payment_total}
       error -> error
     end
+  end
+
+  defp same_customers?(org, bookings, customer) do
+    ids = bookings |> Enum.map(& &1.customer_id) |> Enum.uniq() |> List.delete(customer)
+
+    ids == [] or
+      Repo.aggregate(
+        from(c in Ritmica.Customers.person_ids(org, customer), where: c.id in ^ids),
+        :count
+      ) == length(ids)
   end
 
   def online_total_valid?(amount, currency),

@@ -9,6 +9,7 @@ defmodule RelationInventory do
              :crm,
              :customers,
              :identity,
+             :money,
              :organizations,
              :public,
              :publication,

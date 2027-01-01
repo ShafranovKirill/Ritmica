@@ -478,7 +478,21 @@ defmodule Ritmica.CRM do
             _ -> order_by(query, [d], [d.name, d.id])
           end
 
-        {:ok, Ritmica.ListPage.read(ordered, page)}
+        result = Ritmica.ListPage.read(ordered, page)
+
+        if Ritmica.RelationRead.enabled?(:m) do
+          :ok =
+            Ritmica.RelationRead.projected_rows(
+              Ritmica.CRM.RelationDirectory,
+              {:crm, :discount_rules},
+              {:company, org},
+              :discount,
+              result.rows,
+              fn {rule, _} -> rule.id end
+            )
+        end
+
+        {:ok, result}
       end
     end)
   end
@@ -607,6 +621,7 @@ defmodule Ritmica.CRM do
   def bonus_balance(actor, org, customer_id) do
     with_bonus(actor, org, customer_id, fn query, _member ->
       entries = Repo.all(order_by(query, [e], e.id))
+      bonus_links(:customer_bonuses, {:customer, customer_id}, entries)
       %{entries: entries, balance: Enum.sum_by(entries, & &1.points)}
     end)
   end
@@ -614,6 +629,8 @@ defmodule Ritmica.CRM do
   def bonus_page(actor, org, customer, page) do
     with_bonus(actor, org, customer, fn query, member ->
       result = Ritmica.ListPage.read(order_by(query, [e], desc: e.id), page)
+
+      bonus_links(:customer_bonuses, {:customer, customer}, result.rows)
 
       Map.merge(result, %{
         balance: Repo.aggregate(query, :sum, :points) || 0,
@@ -626,7 +643,21 @@ defmodule Ritmica.CRM do
   def visit_bonus(actor, org, customer, visit) do
     with_bonus(actor, org, customer, fn query, _member ->
       Repo.one(where(query, [e], e.booking_id == ^visit))
+      |> tap(&bonus_links(:visit_bonus, {:booking, visit}, List.wrap(&1)))
     end)
+  end
+
+  defp bonus_links(key, source, entries) do
+    if Ritmica.RelationRead.enabled?(:m) do
+      :ok =
+        Ritmica.RelationRead.references(
+          Ritmica.CRM.RelationDirectory,
+          {:crm, key},
+          source,
+          :bonus_entry,
+          entries
+        )
+    end
   end
 
   defp with_bonus(actor, org, id, fun) do

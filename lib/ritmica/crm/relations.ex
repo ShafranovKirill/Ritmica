@@ -61,12 +61,37 @@ defmodule Ritmica.CRM.Relations do
       operations: %{page: %{profile | consumer: :segment_directory, archive: :visible}}
     }
 
+    ledger =
+      for {key, from, to} <- [
+            {:customer_bonuses, :customer, :bonus_entry},
+            {:discount_rules, :company, :discount},
+            {:visit_bonus, :booking, :bonus_entry}
+          ] do
+        %{
+          directory
+          | key: key,
+            from: from,
+            to: to,
+            projection: :reference,
+            ordering: [{:position, :asc, :last}, {:target_id, :asc, :last}],
+            operations: %{page: %{profile | consumer: key, archive: :visible}}
+        }
+      end
+
     %{
-      types: %{company: :bigint, segment: :bigint, customer: :bigint},
+      types: %{
+        booking: :bigint,
+        bonus_entry: :bigint,
+        discount: :bigint,
+        company: :bigint,
+        segment: :bigint,
+        customer: :bigint
+      },
       scopes: [:company],
       policies: [:crm],
       lifecycles: [:enabled, :visible],
       projections: %{
+        reference: %{position: :integer},
         summary: %{name: :string, enabled: :boolean, count: :integer},
         customer: %{name: :string}
       },
@@ -83,7 +108,7 @@ defmodule Ritmica.CRM.Relations do
           token_bytes: 8192
         }
       },
-      questions: [directory | questions]
+      questions: ledger ++ [directory | questions]
     }
   end
 
