@@ -8,6 +8,8 @@ on:
       - 'development/reports/relations/pairs.py'
       - 'scripts/relation_inventory.exs'
       - 'lib/ritmica/*/relations.ex'
+      - 'lib/ritmica/relation_read.ex'
+      - 'test/payments/money_relations_test.exs'
       - 'test/foundation/people_relations_test.exs'
       - 'development/reports/relations/batch.sql'
       - 'priv/repo/migrations/20261231000200_segment_revisions.exs'
