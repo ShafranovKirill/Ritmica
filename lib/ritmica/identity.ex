@@ -58,7 +58,7 @@ defmodule Ritmica.Identity do
   end
 
   def list_memberships(actor, organization_id) do
-    Access.run(actor, organization_id, :manage, fn _ ->
+    read = fn _ ->
       rows =
         Repo.all(
           from(m in Membership, where: m.organization_id == ^organization_id, order_by: m.id)
@@ -74,7 +74,13 @@ defmodule Ritmica.Identity do
                [:all_branches]
              ),
            do: {:ok, rows}
-    end)
+    end
+
+    if Ritmica.RelationRead.enabled?(:d) do
+      Access.read_team(actor, organization_id, read)
+    else
+      Access.run(actor, organization_id, :manage, read)
+    end
   end
 
   defdelegate team_directory(actor, org), to: Ritmica.Identity.Team, as: :directory

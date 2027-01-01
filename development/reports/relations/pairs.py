@@ -38,6 +38,9 @@ def main(root):
                 if key == "D4":
                     if (expected_sql - 4, old[3] - 2) != new[2:4]:
                         raise ValueError(f"{key} N={size}: expected consolidated grants")
+                elif key == "D5":
+                    if (expected_sql - 3, old[3] - 2) != new[2:4]:
+                        raise ValueError(f"{key} N={size}: expected read-only membership scope")
                 elif key in {"M2", "M3", "M4"}:
                     if new[2] > expected_sql or new[3] > old[3]:
                         raise ValueError(f"{key} N={size}: SQL or rows grew")
