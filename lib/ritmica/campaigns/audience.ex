@@ -28,6 +28,10 @@ defmodule Ritmica.Campaigns.Audience do
          }, seen}
       end)
 
+    people =
+      people
+      |> Ritmica.Campaigns.Relations.rows(:live_audience, {:segment, elem(context, 0)}, :customer)
+
     rows = Enum.map(people, &{&1.id, &1.reason})
 
     %{

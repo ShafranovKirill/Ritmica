@@ -85,7 +85,8 @@ defmodule Ritmica.Analytics.Conversions do
   def connections(actor, org) do
     Access.run_in_block(actor, org, :manage, :advertising, fn _ ->
       {:ok,
-       Repo.all(from(c in Connection, where: c.organization_id == ^org, order_by: [desc: c.id]))}
+       Repo.all(from(c in Connection, where: c.organization_id == ^org, order_by: [desc: c.id]))
+       |> Ritmica.Delivery.Relations.rows(:connections, {:company, org}, :connection)}
     end)
   end
 
@@ -164,8 +165,12 @@ defmodule Ritmica.Analytics.Conversions do
                select: %{id: c.id}
              )
            ) do
-      missing when missing in [nil, false] -> nil
-      connection -> Map.put(context, "connection_id", connection.id)
+      missing when missing in [nil, false] ->
+        nil
+
+      connection ->
+        Ritmica.Delivery.Relations.rows([connection], :connections, {:company, org}, :connection)
+        Map.put(context, "connection_id", connection.id)
     end
   end
 
@@ -340,6 +345,20 @@ defmodule Ritmica.Analytics.Conversions do
             )
           )
 
+        Ritmica.Delivery.Relations.rows(
+          deliveries,
+          :connection_deliveries,
+          {:connection, connection_id},
+          :conversion_delivery
+        )
+
+        Ritmica.Delivery.Relations.rows(
+          imports,
+          :connection_imports,
+          {:connection, connection_id},
+          :cost_import
+        )
+
         {:ok, %{deliveries: deliveries, imports: imports}}
       end
     end)
@@ -386,7 +405,15 @@ defmodule Ritmica.Analytics.Conversions do
             {:asc, cursor} -> where(query, [_, e], e.id > ^cursor)
           end
 
-        {:ok, Ritmica.ListPage.split(Repo.all(query))}
+        {:ok,
+         Ritmica.ListPage.split(
+           Repo.all(query)
+           |> Ritmica.Delivery.Relations.rows(
+             :conversion_events,
+             {:connection, connection_id},
+             :event
+           )
+         )}
       end
     end)
   end

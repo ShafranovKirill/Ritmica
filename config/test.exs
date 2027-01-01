@@ -9,5 +9,6 @@ config :ritmica, :site_address_verifier, Ritmica.TestSiteAddressVerifier
 
 config :ritmica, :public_request_hosts, ["www.example.com"]
 
+config :ritmica, :service_profile, System.get_env("RELATIONS_SERVICE")
 config :ritmica, :money_profile, System.get_env("RELATIONS_MONEY")
 config :ritmica, :visits_profile, System.get_env("RELATIONS_VISITS")

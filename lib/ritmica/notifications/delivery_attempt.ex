@@ -50,6 +50,9 @@ defmodule Ritmica.Notifications.DeliveryAttempt do
            ),
          {:ok, rule} <-
            Access.found(Repo.one(from(r in Rule, where: r.id == ^rule.id, lock: "FOR SHARE"))) do
+      Ritmica.Delivery.Relations.rows([booking], :delivery_booking, {:delivery, id}, :booking)
+      Ritmica.Delivery.Relations.rows([rule], :delivery_rule, {:delivery, id}, :notification_rule)
+      Ritmica.Delivery.Relations.rows([event], :delivery_event, {:delivery, id}, :event)
       {:ok, {delivery, rule, event, booking}}
     end
   end

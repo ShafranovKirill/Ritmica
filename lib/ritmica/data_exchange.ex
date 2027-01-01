@@ -27,7 +27,9 @@ defmodule Ritmica.DataExchange do
 
   def import_result(actor, org, id) when is_integer(id) do
     with {:ok, %ExchangeRecord{operation: :import} = file} <- owned_file(actor, org, id) do
-      Policy.authorize(actor, org, file.branch_id, file.kind, fn _, _ -> {:ok, file.result} end)
+      Policy.authorize(actor, org, file.branch_id, file.kind, fn _, _ ->
+        import_data(file, actor)
+      end)
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
@@ -37,11 +39,16 @@ defmodule Ritmica.DataExchange do
   def import_result(actor, org, id, branch, kind) do
     with {:ok, %ExchangeRecord{operation: :import, branch_id: ^branch, kind: ^kind} = file} <-
            owned_file(actor, org, id) do
-      Policy.authorize(actor, org, branch, kind, fn _, _ -> {:ok, file.result} end)
+      Policy.authorize(actor, org, branch, kind, fn _, _ -> import_data(file, actor) end)
     else
       {:ok, _} -> {:error, :not_found}
       error -> error
     end
+  end
+
+  defp import_data(file, actor) do
+    Ritmica.Reports.Relations.rows([file], :import_files, {:account, actor}, :exchange_file)
+    {:ok, file.result}
   end
 
   def prepare_export(actor, org, branch, kind) when kind in @kinds do
@@ -82,6 +89,13 @@ defmodule Ritmica.DataExchange do
              ),
            :ok <- Policy.authorize_kind(member, file.kind),
            {:ok, _} <- Access.branch(member, file.branch_id, opts),
+           [_] <-
+             Ritmica.Reports.Relations.rows(
+               [file],
+               :export_files,
+               {:account, actor},
+               :exchange_file
+             ),
            {:ok, _} <- Audit.record(actor, org, "xlsx.export_downloaded", file.id, nil, nil, opts) do
         {:ok,
          %{

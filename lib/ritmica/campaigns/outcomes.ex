@@ -49,7 +49,14 @@ defmodule Ritmica.Campaigns.Outcomes do
           )
       )
 
-    rows = Repo.all(from([v, d] in attributed, select: {v.id, d.id, v.person}))
+    rows =
+      Repo.all(from([v, d] in attributed, select: {v.id, d.id, v.person}))
+      |> Ritmica.Campaigns.Relations.rows(
+        :attributed_visits,
+        {:campaign, id},
+        :booking,
+        &elem(&1, 0)
+      )
 
     returning =
       Repo.one(

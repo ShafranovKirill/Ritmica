@@ -889,3 +889,16 @@ Visits Ritmica.Visits.Relations - -
 Visits Ritmica.Visits.RelationDirectory - -
 Customers Ritmica.Customers.Relations - -
 Customers Ritmica.Customers.RelationDirectory - -
+Growth Ritmica.Campaigns.Relations - -
+Growth Ritmica.Campaigns.RelationDirectory - -
+Delivery Ritmica.Delivery.Relations - -
+Delivery Ritmica.Delivery.RelationDirectory - -
+Reports Ritmica.Reports.Relations - -
+Reports Ritmica.Reports.RelationDirectory - -
+Operations Ritmica.Operations.Relations - -
+Operations Ritmica.Operations.RelationDirectory - -
+Access Ritmica.Audit.Relations - -
+Access Ritmica.Audit.RelationDirectory - -
+Visits Ritmica.Network.Relations - -
+Visits Ritmica.Network.RelationDirectory - -
+Delivery Ritmica.Delivery.ProviderKey - -

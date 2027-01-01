@@ -24,6 +24,10 @@ defmodule Ritmica.Mail.Recipient do
     )
     |> Repo.one()
     |> resolve()
+    |> tap(fn result ->
+      ids = if result, do: [customer], else: []
+      Ritmica.Delivery.Relations.rows(ids, :email_recipient, {:company, org}, :customer, & &1)
+    end)
   end
 
   def resolve({%{choice: "local", address: address, version: version}, _}),

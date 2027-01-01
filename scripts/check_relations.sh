@@ -12,7 +12,7 @@ while read -r path; do
     git show "$base:$path" > "$tmp/${path##*/}"
   fi
 done < "$tmp/files"
-for owner in access catalog crm customers identity money organizations public publication setup spaces visit_data visits; do
+for owner in access audit campaigns catalog crm customers delivery identity money network operations organizations public publication reports setup spaces visit_data visits; do
   args=()
   if [[ -s "$tmp/$owner.json" ]]; then
     args=(--base "$tmp/$owner.json")

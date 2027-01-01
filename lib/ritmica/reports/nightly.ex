@@ -43,8 +43,12 @@ defmodule Ritmica.Reports.Nightly do
         ])
 
         case ReportFacts.nightly_branch(org, id) do
-          nil -> {:ok, :ok}
-          b -> refresh(b, at)
+          nil ->
+            {:ok, :ok}
+
+          b ->
+            Ritmica.Reports.Relations.rows([b], :nightly_locations, {:company, org}, :location)
+            refresh(b, at)
         end
       end)
     end)
@@ -53,7 +57,10 @@ defmodule Ritmica.Reports.Nightly do
 
   def perform(%Oban.Job{args: %{"org" => org, "cutoff" => iso}}) do
     OrganizationStorage.run(org, fn ->
-      ids = ReportFacts.nightly_ids(org)
+      ids =
+        ReportFacts.nightly_ids(org)
+        |> Ritmica.Reports.Relations.rows(:nightly_locations, {:company, org}, :location, & &1)
+
       insert_jobs(Enum.map(ids, &%{org: org, branch: &1, cutoff: iso}))
       {:ok, :ok}
     end)

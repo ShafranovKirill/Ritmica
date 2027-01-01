@@ -79,7 +79,8 @@ defmodule Ritmica.Audit do
            order_by: event.id
          ),
          prefix: OrganizationStorage.prefix(context)
-       )}
+       )
+       |> Ritmica.Audit.Relations.rows(:audit_events, {:company, organization_id}, :audit_event)}
     end)
   end
 
@@ -136,6 +137,7 @@ defmodule Ritmica.Audit do
         |> Enum.sort_by(&{DateTime.to_unix(&1.date, :microsecond), &1.source, &1.id}, direction)
 
       visible = Enum.take(rows, size)
+      verify_events(org, visible)
 
       visible =
         if Map.has_key?(filters, :schedule) do
@@ -169,12 +171,22 @@ defmodule Ritmica.Audit do
     end)
   end
 
+  defp verify_events(org, rows) do
+    if Ritmica.RelationRead.enabled?(:g) do
+      {audit, visits} = Enum.split_with(rows, &(&1.source == "audit"))
+      Ritmica.Audit.Relations.rows(audit, :audit_events, {:company, org}, :audit_event)
+      Ritmica.Audit.Relations.rows(visits, :visit_events, {:company, org}, :event)
+    end
+  end
+
   def detail(actor, org, source, id) when source in ["audit", "visit"] do
     Ritmica.Access.for_account(actor, org, :manage, fn context, _ ->
       rows = if source == "audit", do: audit_rows(org), else: visit_rows(org)
 
       opts = [prefix: OrganizationStorage.prefix(context)]
       entry = Repo.one(from(row in subquery(rows), where: row.id == ^id), opts)
+
+      verify_events(org, List.wrap(entry))
 
       if entry do
         subject = {entry.subject_type, entry.subject, entry.subject_key}

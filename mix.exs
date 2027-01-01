@@ -39,6 +39,14 @@ defmodule Ritmica.MixProject do
           {:public, "Public", Ritmica.Public.RelationDirectory, Ritmica.Public.Relations},
           {:visit_data, "VisitData", Ritmica.VisitData.RelationDirectory,
            Ritmica.VisitData.Relations},
+          {:campaigns, "Growth", Ritmica.Campaigns.RelationDirectory,
+           Ritmica.Campaigns.Relations},
+          {:delivery, "Delivery", Ritmica.Delivery.RelationDirectory, Ritmica.Delivery.Relations},
+          {:reports, "Reports", Ritmica.Reports.RelationDirectory, Ritmica.Reports.Relations},
+          {:operations, "Operations", Ritmica.Operations.RelationDirectory,
+           Ritmica.Operations.Relations},
+          {:audit, "Access", Ritmica.Audit.RelationDirectory, Ritmica.Audit.Relations},
+          {:network, "Visits", Ritmica.Network.RelationDirectory, Ritmica.Network.Relations},
           {:money, "Money", Ritmica.Money.RelationDirectory, Ritmica.Money.Relations},
           {:visits, "Visits", Ritmica.Visits.RelationDirectory, Ritmica.Visits.Relations},
           {:catalog, "Catalog", Ritmica.Catalog.RelationDirectory, Ritmica.Catalog.Relations},
@@ -52,7 +60,16 @@ defmodule Ritmica.MixProject do
            for line <- File.stream!("scripts/boundaries/modules.txt"),
                [^owner, mod | _] <- [String.split(line)],
                module = Module.concat([mod]),
-               module not in [Ritmica.Spaces.Relations, Ritmica.Organizations.Relations] or
+               module not in [
+                 Ritmica.Spaces.Relations,
+                 Ritmica.Organizations.Relations,
+                 Ritmica.Access.Relations,
+                 Ritmica.Audit.Relations,
+                 Ritmica.CRM.Relations,
+                 Ritmica.Campaigns.Relations,
+                 Ritmica.Visits.Relations,
+                 Ritmica.Network.Relations
+               ] or
                  module == provider,
                do: module
          end,

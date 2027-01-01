@@ -82,7 +82,12 @@ defmodule Ritmica.Notifications.Rules do
   def list_rules(actor, org) do
     manage(actor, org, fn ->
       {:ok,
-       Repo.all(from(r in Rule, where: r.organization_id == ^org, order_by: [r.event, r.channel]))}
+       Repo.all(from(r in Rule, where: r.organization_id == ^org, order_by: [r.event, r.channel]))
+       |> Ritmica.Delivery.Relations.rows(
+         :notification_rules,
+         {:company, org},
+         :notification_rule
+       )}
     end)
   end
 
@@ -95,8 +100,18 @@ defmodule Ritmica.Notifications.Rules do
              lock: "FOR SHARE"
            )
          ) do
-      %Rule{enabled: true} -> true
-      _ -> false
+      %Rule{enabled: true} = rule ->
+        Ritmica.Delivery.Relations.rows(
+          [rule],
+          :notification_rules,
+          {:company, org},
+          :notification_rule
+        )
+
+        true
+
+      _ ->
+        false
     end
   end
 end

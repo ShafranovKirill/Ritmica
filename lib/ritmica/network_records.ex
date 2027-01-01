@@ -39,6 +39,7 @@ defmodule Ritmica.NetworkRecords do
           |> offset(^((page - 1) * size))
           |> Repo.all()
 
+        Ritmica.Network.Relations.verify(rows, kind, org)
         {:ok, %{total: total, rows: rows, page: page, pages: pages, size: size}}
       end
     end)
@@ -55,6 +56,7 @@ defmodule Ritmica.NetworkRecords do
              |> limit(@export_limit + 1)
              |> Repo.all(),
            true <- length(rows) <= @export_limit,
+           _ = Ritmica.Network.Relations.verify(rows, kind, org),
            filename = "network-#{kind}.xlsx",
            {:ok, bytes} <-
              Spreadsheet.write(filename, [columns(kind) | Enum.map(rows, &cells(kind, &1))]),

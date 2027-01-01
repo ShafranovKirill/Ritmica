@@ -75,7 +75,28 @@ defmodule RelationsProfile do
 
   defp group(_), do: :p
 
-  defp assert_route!("G" <> _, _, _), do: :ok
+  defp assert_route!("G" <> _ = key, groups, events) do
+    required = %{
+      "G1" => {:campaigns, :live_audience},
+      "G2" => {:campaigns, :saved_audience},
+      "G3" => {:delivery, :notification_rules},
+      "G4" => {:delivery, :deliveries},
+      "G5" => {:reports, :report_locations},
+      "G6" => {:audit, :audit_events},
+      "G7" => {:operations, :unsettled_payment},
+      "G8" => {:reports, :import_files},
+      "G9" => {:network, :customers},
+      "G10" => {:delivery, :operator_integrations}
+    }
+
+    seen =
+      for %{key: {owner, _} = name, version: 1, result: :ok} <- events,
+          owner in [:campaigns, :delivery, :reports, :audit, :operations, :network],
+          do: name
+
+    unless if(:g in groups, do: Map.fetch!(required, key) in seen, else: seen == []),
+      do: raise("wrong service route #{key}: #{inspect(seen)}")
+  end
 
   defp assert_route!("M" <> _ = key, groups, events) do
     seen = for %{key: {:money, name}, version: 1} <- events, do: name
@@ -151,6 +172,10 @@ defmodule RelationsProfile do
       end
 
     rollback = [
+      [:g],
+      @groups ++ [:d, :v, :m, :g],
+      @groups ++ [:d, :v, :m],
+      @groups ++ [:d, :v, :m, :g],
       [:m],
       @groups ++ [:d, :v, :m],
       [:v],
@@ -235,7 +260,7 @@ defmodule RelationsProfile do
     Process.delete(:operations)
     {us, {:ok, value}} = :timer.tc(fun)
     observed = Process.delete(:operations) || []
-    active = Enum.filter([:services, :m, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
+    active = Enum.filter([:services, :g, :m, :v, :d | @groups], &Ritmica.RelationRead.enabled?/1)
     assert_route!(key, active, observed)
 
     if i > @warm do
@@ -349,8 +374,8 @@ defmodule RelationsProfile do
   end
 
   def groups("old", _), do: @groups ++ [:d, :v, :m]
-  def groups("new", "money"), do: [:m]
-  def groups("new", _), do: @groups ++ [:d, :v, :m]
+  def groups("new", "service"), do: [:g]
+  def groups("new", _), do: @groups ++ [:d, :v, :m, :g]
 
   def observe(_, times, meta, caller) when caller == self() do
     if metrics = Process.get(:metrics) do

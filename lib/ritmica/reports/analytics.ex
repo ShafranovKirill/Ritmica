@@ -27,6 +27,13 @@ defmodule Ritmica.Reports.Analytics do
                :ok <- detail_access(action, member, filters[:detail]),
                {:ok, days} <- Ritmica.ReportMetrics.validate_period(start, stop),
                {:ok, branches} <- branches(member, scope) do
+            Ritmica.Reports.Relations.rows(
+              branches,
+              :report_locations,
+              {:company, org},
+              :location
+            )
+
             report(member, branches, days, filters)
           end
         end

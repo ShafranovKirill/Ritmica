@@ -11,6 +11,7 @@ defmodule Ritmica.Reports do
       with :ok <- CRM.staff_manager(member),
            {:ok, days} <- validate_period(start, stop),
            {:ok, branch} <- ReportFacts.branch(member, id) do
+        Ritmica.Reports.Relations.rows([branch], :report_locations, {:company, org}, :location)
         {:ok, branch_report(branch, days)}
       end
     end)
@@ -24,6 +25,7 @@ defmodule Ritmica.Reports do
                ReportFacts.branches(member),
                branch_ids
              ) do
+        Ritmica.Reports.Relations.rows(selected, :report_locations, {:company, org}, :location)
         branches = Enum.map(selected, &branch_report(&1, days))
         {:ok, %{branches: branches, totals: totals(branches)}}
       end

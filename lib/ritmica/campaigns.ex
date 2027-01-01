@@ -16,7 +16,8 @@ defmodule Ritmica.Campaigns do
            where: c.organization_id == ^org and (is_nil(c.scenario) or not is_nil(c.rule_id)),
            order_by: [desc: c.id]
          )
-       )}
+       )
+       |> Ritmica.Campaigns.Relations.rows(:campaigns, {:company, org}, :campaign)}
     end)
   end
 
@@ -29,6 +30,7 @@ defmodule Ritmica.Campaigns do
         )
 
       page = Ritmica.ListPage.read(query, requested)
+      Ritmica.Campaigns.Relations.rows(page.rows, :campaigns, {:company, org}, :campaign)
       ids = Enum.map(page.rows, & &1.id)
 
       totals =
@@ -138,7 +140,8 @@ defmodule Ritmica.Campaigns do
            where: c.organization_id == ^org and not is_nil(c.scenario) and is_nil(c.rule_id),
            order_by: [desc: c.id]
          )
-       )}
+       )
+       |> Ritmica.Campaigns.Relations.rows(:campaign_rules, {:company, org}, :campaign)}
     end)
   end
 
@@ -366,7 +369,14 @@ defmodule Ritmica.Campaigns do
 
   def results(actor, org, id) when is_integer(id) do
     with_recipients(actor, org, id, fn query, _member ->
-      {:ok, Repo.all(from(r in query, select: %{customer_id: r.customer_id, status: r.status}))}
+      {:ok,
+       Repo.all(from(r in query, select: %{customer_id: r.customer_id, status: r.status}))
+       |> Ritmica.Campaigns.Relations.rows(
+         :saved_audience,
+         {:campaign, id},
+         :customer,
+         & &1.customer_id
+       )}
     end)
   end
 
@@ -434,7 +444,10 @@ defmodule Ritmica.Campaigns do
           )
         )
 
-      entries = Enum.take(rows, limit)
+      entries =
+        Enum.take(rows, limit)
+        |> Ritmica.Campaigns.Relations.rows(:campaign_recipients, {:campaign, id}, :recipient)
+
       statuses = CRM.Lifecycle.lookup(member, Enum.map(entries, & &1.customer_id))
       entries = Enum.map(entries, &Map.put(&1, :lifecycle, statuses[&1.customer_id]))
       next = if length(rows) > limit, do: List.last(entries).id
@@ -515,6 +528,13 @@ defmodule Ritmica.Campaigns do
                  end),
                  returning: [:id, :status]
                ),
+             _ =
+               Ritmica.Campaigns.Relations.rows(
+                 rows,
+                 :campaign_recipients,
+                 {:campaign, campaign.id},
+                 :recipient
+               ),
              {:ok, _} <-
                Ritmica.Campaigns.Worker.enqueue(
                  org,
@@ -564,6 +584,14 @@ defmodule Ritmica.Campaigns do
           lock: "FOR NO KEY UPDATE"
         )
       )
+      |> tap(fn row ->
+        Ritmica.Campaigns.Relations.rows(
+          List.wrap(row),
+          :locked_recipient,
+          {:company, org},
+          :recipient
+        )
+      end)
 
   defp deliver(%Recipient{status: :sending} = row) do
     campaign = Repo.get_by!(Campaign, organization_id: row.organization_id, id: row.campaign_id)

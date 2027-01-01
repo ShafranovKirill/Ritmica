@@ -48,33 +48,35 @@ defmodule Ritmica.Notifications.DeliveryQueries do
           {:until, until}, q -> where(q, [d], d.inserted_at < ^until)
         end)
 
-      case projection do
-        :records ->
-          {:ok, Repo.all(query)}
+      rows =
+        case projection do
+          :records ->
+            Repo.all(query)
 
-        :overview ->
-          {:ok,
-           Repo.all(
-             from([d, r, e, b] in query,
-               select: %{
-                 id: d.id,
-                 booking_id: b.id,
-                 event: r.event,
-                 channel: r.channel,
-                 status: d.status,
-                 date: d.inserted_at,
-                 reason: d.email_result,
-                 recipient:
-                   fragment(
-                     "CASE WHEN ? THEN COALESCE(?, ?) END",
-                     ^show_recipient?,
-                     d.recipient_hint,
-                     d.email_recipient
-                   )
-               }
-             )
-           )}
-      end
+          :overview ->
+            Repo.all(
+              from([d, r, e, b] in query,
+                select: %{
+                  id: d.id,
+                  booking_id: b.id,
+                  event: r.event,
+                  channel: r.channel,
+                  status: d.status,
+                  date: d.inserted_at,
+                  reason: d.email_result,
+                  recipient:
+                    fragment(
+                      "CASE WHEN ? THEN COALESCE(?, ?) END",
+                      ^show_recipient?,
+                      d.recipient_hint,
+                      d.email_recipient
+                    )
+                }
+              )
+            )
+        end
+
+      {:ok, rows |> Ritmica.Delivery.Relations.rows(:deliveries, {:company, org}, :delivery)}
     end)
   end
 end

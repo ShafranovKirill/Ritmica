@@ -83,6 +83,8 @@ defmodule Ritmica.Registries do
 
           %{rows: entries, next: next} = Ritmica.ListPage.split(results, limit)
 
+          Ritmica.Network.Relations.verify(entries, kind, org)
+
           {:ok,
            %{
              rows: entries,

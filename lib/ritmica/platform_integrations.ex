@@ -25,7 +25,14 @@ defmodule Ritmica.PlatformIntegrations do
 
   def status(actor) do
     Access.run_operator(actor, fn ->
-      {:ok, Repo.all(from(i in __MODULE__, select: i.provider))}
+      {:ok,
+       Repo.all(from(i in __MODULE__, select: i.provider))
+       |> Ritmica.Delivery.Relations.rows(
+         :operator_integrations,
+         {:account, actor},
+         :integration,
+         & &1
+       )}
     end)
   end
 
@@ -37,6 +44,14 @@ defmodule Ritmica.PlatformIntegrations do
             select: {i.provider, map(i, [:check_status, :checked_at])}
           )
         )
+
+      Ritmica.Delivery.Relations.rows(
+        rows,
+        :operator_integrations,
+        {:account, actor},
+        :integration,
+        &elem(&1, 0)
+      )
 
       {:ok, Map.new(rows)}
     end)

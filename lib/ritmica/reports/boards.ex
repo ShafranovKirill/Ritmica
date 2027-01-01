@@ -50,7 +50,8 @@ defmodule Ritmica.Reports.Boards do
            order_by: [b.name, b.id],
            select: map(b, [:id, :name, :revision])
          )
-       )}
+       )
+       |> Ritmica.Reports.Relations.rows(:visible_boards, {:account, actor}, :report_board)}
     end)
   end
 
@@ -203,6 +204,18 @@ defmodule Ritmica.Reports.Boards do
         {_, "viewer"} -> {:ok, board, :viewer}
         _ -> {:error, :not_found}
       end
+      |> tap(fn
+        {:ok, board, _} ->
+          Ritmica.Reports.Relations.rows(
+            [board],
+            :visible_boards,
+            {:account, actor},
+            :report_board
+          )
+
+        _ ->
+          :ok
+      end)
     else
       _ -> {:error, :not_found}
     end

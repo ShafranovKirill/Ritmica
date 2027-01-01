@@ -11,7 +11,16 @@ defmodule Ritmica.DataExchange.ImportExecution do
   def process(org, id) do
     loaded =
       OrganizationJobs.transaction(org, fn ->
-        {:ok, Repo.get_by(ExchangeRecord, id: id, organization_id: org, operation: :import)}
+        file = Repo.get_by(ExchangeRecord, id: id, organization_id: org, operation: :import)
+
+        Ritmica.Reports.Relations.rows(
+          List.wrap(file),
+          :queued_imports,
+          {:company, org},
+          :exchange_file
+        )
+
+        {:ok, file}
       end)
 
     case loaded do
