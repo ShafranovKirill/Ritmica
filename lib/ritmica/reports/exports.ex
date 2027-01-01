@@ -33,6 +33,7 @@ defmodule Ritmica.Reports.Exports do
                request: request,
                expires_at: DateTime.add(DateTime.utc_now(), 7, :day)
              }),
+           [_] <- checked_file(file),
            {:ok, _} <- Ritmica.Audit.record(actor, org, "report.export_queued", file.id),
            args = %{organization_id: org, id: file.id},
            {:ok, _} <- Oban.insert(Worker.new(Map.put(args, :action, "generate"))),
@@ -52,6 +53,8 @@ defmodule Ritmica.Reports.Exports do
            :ok <- unexpired(file),
            {n, first, last, f} = params(file),
            {:ok, _, _, _} <- CardQuery.authorize(member, n, first, last, f) do
+        checked_file(file)
+
         case file.status do
           :ready ->
             with {:ok, _} <- Ritmica.Audit.record(actor, org, "report.export_downloaded", file.id),
@@ -68,6 +71,10 @@ defmodule Ritmica.Reports.Exports do
         error -> error
       end
     end)
+  end
+
+  defp checked_file(file) do
+    Ritmica.Reports.Relations.rows([file], :report_files, {:account, file.actor_id}, :report_file)
   end
 
   defp unexpired(file),
@@ -119,6 +126,7 @@ defmodule Ritmica.Reports.Exports do
            true <- :reports_and_payroll in blocks,
            {:ok, member} <- Access.authorize(file.actor_id, file.organization_id, :reports),
            {:ok, r} <- CardQuery.read_for_member(member, n, first, last, f),
+           [_] <- checked_file(file),
            :ok <- export_state(r),
            {:ok, bytes} <- workbook(r),
            do: {:ok, bytes}

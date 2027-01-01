@@ -77,7 +77,7 @@ defmodule Ritmica.ServiceRelationsTest do
 
     RelationRead.during([:g], &send(self(), &1.key), fn ->
       audience = for i <- 1..1000, do: {i, nil}
-      rows = for i <- 1000..1, do: %{customer_id: i}
+      rows = for i <- 1000..1//-1, do: %{customer_id: i}
       assert :ok = Relations.dispatch_customers(1, audience, rows)
       assert_received {:campaigns, :dispatch_customers}
       assert :ok = Relations.dispatch_customers(1, [], [])
@@ -111,7 +111,7 @@ defmodule Ritmica.ServiceRelationsTest do
                 do: %{
                   id:
                     case q.to do
-                      :report_board -> Ecto.UUID.generate()
+                      kind when kind in [:report_board, :report_file] -> Ecto.UUID.generate()
                       :integration -> to_string(id)
                       _ -> id
                     end

@@ -227,7 +227,15 @@ defmodule Ritmica.RelixTest do
       decoded = JSON.decode!(manifest)
       [key | _] = Map.keys(decoded["questions"])
       removed = update_in(decoded["questions"], &Map.delete(&1, key))
-      assert %{errors: [_ | _]} = Manifest.compare(manifest, JSON.encode!(removed))
+
+      if removed["questions"] == %{} do
+        # A registry with one direction becomes an invalid empty manifest.
+        assert_raise ArgumentError, ~r/format 1 JSON manifest/, fn ->
+          Manifest.compare(manifest, JSON.encode!(removed))
+        end
+      else
+        assert %{errors: [_ | _]} = Manifest.compare(manifest, JSON.encode!(removed))
+      end
     end
   end
 end

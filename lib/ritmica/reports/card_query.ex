@@ -109,6 +109,13 @@ defmodule Ritmica.Reports.CardQuery do
              Map.get(filters, "branch_ids", :all)
            ),
          :ok <- money_access(member, number) do
+      Ritmica.Reports.Relations.rows(
+        branches,
+        :report_locations,
+        {:company, member.organization_id},
+        :location
+      )
+
       {:ok, card, days, branches}
     else
       nil -> {:error, :unknown_report}

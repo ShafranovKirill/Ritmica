@@ -10,6 +10,7 @@ defmodule Ritmica.Reports.Relations do
         company: :bigint,
         exchange_file: :bigint,
         location: :bigint,
+        report_file: :uuid,
         report_board: :uuid
       },
       scopes: [:company],
@@ -32,6 +33,7 @@ defmodule Ritmica.Reports.Relations do
       questions: [
         question(:report_locations, :company, :location, :current),
         question(:nightly_locations, :company, :location, :current),
+        question(:report_files, :account, :report_file, :history),
         question(:visible_boards, :account, :report_board, :current),
         question(:import_files, :account, :exchange_file, :history),
         question(:export_files, :account, :exchange_file, :history),
