@@ -73,7 +73,8 @@ defmodule Ritmica.VisitRelationsTest do
                  {:visits, :waiting},
                  {:location, 1},
                  :wait_entry,
-                 rows ++ [hd(rows)], & &1.id
+                 rows ++ [hd(rows)],
+                 & &1.id
                )
     end)
   end
@@ -93,35 +94,44 @@ defmodule Ritmica.VisitEffectsTest do
     :ok = :telemetry.attach(handler, [:ritmica, :repo, :query], &__MODULE__.observe/4, self())
     on_exit(fn -> :telemetry.detach(handler) end)
 
-    results = for groups <- [@old, [:v], @old ++ [:v], @old] do
-      :ok = Sandbox.checkout(Repo)
-      try do
-        s = provisioned_studio("visit-effects")
-        person = performer(s)
-        shift(s, person)
-        request = selection(s, moment(s, ~T[10:00:00]), person)
-        book = fn key -> Bookings.book(s.owner.id, s.org.id, key, s.customer.id, [request]) end
+    results =
+      for groups <- [@old, [:v], @old ++ [:v], @old] do
+        :ok = Sandbox.checkout(Repo)
 
-        RelationRead.during(groups, nil, fn ->
-          Process.put(:visit_sql, [])
-          assert {:ok, [id]} = book.("visit")
-          assert {:ok, [^id]} = book.("visit")
-          assert {:error, {:unavailable, [_]}} = book.("other")
-          statements = Process.delete(:visit_sql)
-          assert Enum.any?(statements, &String.contains?(&1, "FOR SHARE"))
-          assert {:ok, [%{kind: :confirmed}]} = Journal.booking_history(s.owner.id, s.org.id, id)
-          assert {:ok, [%{booking: %{id: ^id}}]} = Journal.list(s.owner.id, s.org.id, s.branch.id, s.day, :day)
-          Enum.map(statements, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
-        end)
-      after
-        :ok = Sandbox.checkin(Repo)
+        try do
+          s = provisioned_studio("visit-effects")
+          person = performer(s)
+          shift(s, person)
+          request = selection(s, moment(s, ~T[10:00:00]), person)
+          book = fn key -> Bookings.book(s.owner.id, s.org.id, key, s.customer.id, [request]) end
+
+          RelationRead.during(groups, nil, fn ->
+            Process.put(:visit_sql, [])
+            assert {:ok, [id]} = book.("visit")
+            assert {:ok, [^id]} = book.("visit")
+            assert {:error, {:unavailable, [_]}} = book.("other")
+            statements = Process.delete(:visit_sql)
+            assert Enum.any?(statements, &String.contains?(&1, "FOR SHARE"))
+
+            assert {:ok, [%{kind: :confirmed}]} =
+                     Journal.booking_history(s.owner.id, s.org.id, id)
+
+            assert {:ok, [%{booking: %{id: ^id}}]} =
+                     Journal.list(s.owner.id, s.org.id, s.branch.id, s.day, :day)
+
+            Enum.map(statements, &String.replace(&1, ~r/org_[0-9]+/, "org_fixture"))
+          end)
+        after
+          :ok = Sandbox.checkin(Repo)
+        end
       end
-    end
+
     assert length(Enum.uniq(results)) == 1
   end
 
   def observe(_, _, %{query: query}, pid) when pid == self() do
     if sql = Process.get(:visit_sql), do: Process.put(:visit_sql, [query | sql])
   end
+
   def observe(_, _, _, _), do: :ok
 end

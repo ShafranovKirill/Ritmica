@@ -27,14 +27,26 @@ defmodule Ritmica.Scheduling.BookingScope do
   def replay(:guest, _, ids), do: {:ok, ids}
 
   def replay(%Access{organization_id: org} = member, org, ids) do
-    visible = Repo.all(from b in Ritmica.VisitFacts.scoped_bookings(member), where: b.id in ^ids, select: b.id)
+    visible =
+      Repo.all(
+        from(b in Ritmica.VisitFacts.scoped_bookings(member), where: b.id in ^ids, select: b.id)
+      )
+
     verify_replay(member.account_id, ids, visible)
   end
 
   def replay({:customer, account} = scope, org, ids) when is_integer(account) do
-    rows = Repo.all(from b in Booking, where: b.organization_id == ^org and b.id in ^ids, select: {b.id, b.customer_id})
+    rows =
+      Repo.all(
+        from(b in Booking,
+          where: b.organization_id == ^org and b.id in ^ids,
+          select: {b.id, b.customer_id}
+        )
+      )
+
     customers = Enum.uniq(Enum.map(rows, &elem(&1, 1)))
-    locked = Ritmica.Customers.BookingAccess.lock_linked(scope, org, customers)
+    locked = Scope.lock_linked(scope, org, customers)
+
     if length(locked) == length(customers) do
       verify_replay(account, ids, Enum.map(rows, &elem(&1, 0)))
     else
@@ -46,7 +58,14 @@ defmodule Ritmica.Scheduling.BookingScope do
 
   defp verify_replay(account, ids, visible) do
     if MapSet.new(ids) == MapSet.new(visible) do
-      Ritmica.Visits.Relations.rows(Enum.uniq(ids), :replayed_visits, {:account, account}, :booking, &Function.identity/1)
+      Ritmica.Visits.Relations.rows(
+        Enum.uniq(ids),
+        :replayed_visits,
+        {:account, account},
+        :booking,
+        &Function.identity/1
+      )
+
       {:ok, ids}
     else
       {:error, :not_found}

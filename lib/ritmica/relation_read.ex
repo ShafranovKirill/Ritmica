@@ -94,9 +94,11 @@ defmodule Ritmica.RelationRead do
   end
 
   def projected_rows(dir, key, source, type, rows, id) do
-    items = Enum.with_index(rows, fn row, index ->
-      %{target: {type, id.(row)}, fields: %{position: index}}
-    end)
+    items =
+      Enum.with_index(rows, fn row, index ->
+        %{target: {type, id.(row)}, fields: %{position: index}}
+      end)
+
     pages(dir, %{key: key, scope: :company}, source, items)
   end
 

@@ -83,7 +83,8 @@ defmodule Ritmica.VisitData.Relations do
           {:visit_data, name},
           source,
           type,
-          rows, id
+          rows,
+          id
         )
     end
 

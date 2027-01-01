@@ -11,6 +11,7 @@ defmodule Ritmica.Publication.Relations do
         location: :bigint,
         performer: :bigint,
         publication_version: :bigint,
+        session: :bigint,
         service: :bigint
       },
       scopes: [:company],
@@ -31,6 +32,7 @@ defmodule Ritmica.Publication.Relations do
         }
       },
       questions: [
+        question(:selected_classes, :location, :session, :page),
         question(:editor_forms, :company, :form, :page),
         question(:editor_versions, :form, :publication_version, :page),
         question(:live_version, :form, :publication_version, :page),
@@ -84,7 +86,8 @@ defmodule Ritmica.Publication.Relations do
           {:publication, name},
           source,
           type,
-          rows, id
+          rows,
+          id
         )
     end
 

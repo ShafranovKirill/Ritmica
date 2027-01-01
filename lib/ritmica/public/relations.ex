@@ -79,7 +79,8 @@ defmodule Ritmica.Public.Relations do
           {:public, name},
           source,
           type,
-          rows, id
+          rows,
+          id
         )
     end
 

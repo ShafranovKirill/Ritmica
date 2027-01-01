@@ -3,8 +3,12 @@ defmodule Ritmica.Scheduling.JournalSync do
 
   def visit_topic(org, id), do: "staff:visit:#{org}:#{id}"
 
-  def session_revision(session, rows),
-    do: {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
+  def session_revision(session, rows) do
+    Ritmica.Visits.Relations.dependencies(:session_participants, [{:session, session.id}], :booking, fn _ ->
+      Enum.map(rows, & &1.id)
+    end)
+    {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
+  end
 
   def visible_personal_window?(row, branch, now, spaces_mode) do
     row.remaining == 1 && !row.session.cancelled_at &&

@@ -139,7 +139,9 @@ defmodule Ritmica.Publication do
   def list_forms(actor, org) do
     manage(actor, org, fn organization ->
       with :ok <- online(organization) do
-        forms = pages(org) |> Ritmica.Publication.Relations.rows(:editor_forms, {:company,org}, :form)
+        forms =
+          pages(org) |> Ritmica.Publication.Relations.rows(:editor_forms, {:company, org}, :form)
+
         converted = converted_workspace?(forms)
 
         address = ready_address(org)
@@ -545,6 +547,7 @@ defmodule Ritmica.Publication do
 
   defp result(organization, page) do
     Ritmica.Publication.Relations.rows([page], :editor_forms, {:company, organization.id}, :form)
+
     result(
       organization,
       page,
@@ -991,6 +994,7 @@ defmodule Ritmica.Publication do
     with {:ok, id} when id > 0 <- Ecto.Type.cast(:id, params["id"]),
          {:ok, branch} when branch > 0 <- Ecto.Type.cast(:id, params["branch_id"]),
          true <- Enum.any?(catalog.offerings, &(&1.performer.id == id and &1.branch.id == branch)) do
+      Ritmica.Publication.Relations.rows([%{id: id}], :gallery_staff, {:location, branch}, :performer)
       Ritmica.Media.client_photo(org, id)
     else
       _ -> {:error, :not_found}

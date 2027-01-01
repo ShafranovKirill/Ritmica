@@ -12,6 +12,8 @@ defmodule Ritmica.Visits.Relations do
         company: :bigint,
         customer: :bigint,
         event: :bigint,
+        form: :bigint,
+        publication_version: :bigint,
         location: :bigint,
         note: :bigint,
         pass: :bigint,
@@ -42,6 +44,7 @@ defmodule Ritmica.Visits.Relations do
         }
       },
       questions: [
+        question(:quoted_version, :form, :publication_version, :page),
         question(:replayed_visits, :account, :booking, :page),
         question(:journal_staff, :location, :performer, :page),
         question(:journal_bookings, :account, :booking, :page),
@@ -120,7 +123,8 @@ defmodule Ritmica.Visits.Relations do
           {:visits, name},
           source,
           type,
-          rows, id
+          rows,
+          id
         )
     end
 
