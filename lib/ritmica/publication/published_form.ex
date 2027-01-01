@@ -372,13 +372,25 @@ defmodule Ritmica.Publication.PublishedForm do
          :ok <- BookingFlow.check(offerings, raw, session_fields(org, raw)) do
       case raw do
         %{"branch_id" => branch, "session_id" => session} ->
-          Ritmica.Publication.Relations.rows([%{id: session}], :selected_classes, {:location, branch}, :session)
+          Ritmica.Publication.Relations.rows(
+            [%{id: session}],
+            :selected_classes,
+            {:location, branch},
+            :session
+          )
 
         %{"branch_id" => branch, "service_id" => service} ->
-          Ritmica.Publication.Relations.rows([%{id: service}], :location_services, {:location, branch}, :service)
+          Ritmica.Publication.Relations.rows(
+            [%{id: service}],
+            :location_services,
+            {:location, branch},
+            :service
+          )
 
-        _ -> :ok
+        _ ->
+          :ok
       end
+
       {:ok, if(starts_at, do: Map.put(raw, "starts_at", starts_at), else: raw)}
     else
       _ -> {:error, :invalid_preselection}

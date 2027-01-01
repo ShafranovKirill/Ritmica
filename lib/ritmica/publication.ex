@@ -994,7 +994,13 @@ defmodule Ritmica.Publication do
     with {:ok, id} when id > 0 <- Ecto.Type.cast(:id, params["id"]),
          {:ok, branch} when branch > 0 <- Ecto.Type.cast(:id, params["branch_id"]),
          true <- Enum.any?(catalog.offerings, &(&1.performer.id == id and &1.branch.id == branch)) do
-      Ritmica.Publication.Relations.rows([%{id: id}], :gallery_staff, {:location, branch}, :performer)
+      Ritmica.Publication.Relations.rows(
+        [%{id: id}],
+        :gallery_staff,
+        {:location, branch},
+        :performer
+      )
+
       Ritmica.Media.client_photo(org, id)
     else
       _ -> {:error, :not_found}

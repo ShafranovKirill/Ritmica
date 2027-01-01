@@ -54,13 +54,6 @@ jobs:
           version-file: .tool-versions
           version-type: strict
       - uses: ./.github/actions/test-deps
-      - run: |
-          mix format lib/ritmica/scheduling/{journal_sync,offer_quote,scope}.ex lib/ritmica/customers/booking_access.ex lib/ritmica/{public,publication,visit_data,visits}/relations.ex mix.exs config/test.exs development/reports/relations/profile.exs test/scheduling/visit_relations_test.exs $(git ls-files 'lib/ritmica/*.ex' | grep -E '^(lib/ritmica/)(scheduling/(availability|booking_allocation|booking_scope|booking_receipt|booking_reservations|calendar|calendar_events|groups|journal|occupancy|public_sessions|series_commands)|publication/(booking_catalog|gallery_photo|journal|published_form|versions)|calendar_feed|notes|public_booking|publication|relation_read|shift_cancellations/preview|visit_facts|waitlist)\.ex$')
-          git diff > formatted.patch
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: formatted
-          path: formatted.patch
       - run: mix run --no-start scripts/relation_directories.exs --write
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

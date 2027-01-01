@@ -4,9 +4,15 @@ defmodule Ritmica.Scheduling.JournalSync do
   def visit_topic(org, id), do: "staff:visit:#{org}:#{id}"
 
   def session_revision(session, rows) do
-    Ritmica.Visits.Relations.dependencies(:session_participants, [{:session, session.id}], :booking, fn _ ->
-      Enum.map(rows, & &1.id)
-    end)
+    Ritmica.Visits.Relations.dependencies(
+      :session_participants,
+      [{:session, session.id}],
+      :booking,
+      fn _ ->
+        Enum.map(rows, & &1.id)
+      end
+    )
+
     {session.updated_at, Enum.map(rows, &{&1.id, &1.revision})}
   end
 

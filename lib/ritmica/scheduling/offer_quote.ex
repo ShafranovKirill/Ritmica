@@ -33,7 +33,13 @@ defmodule Ritmica.Scheduling.OfferQuote do
     case Ritmica.Signing.verify(@salt, token, max_age: @max_age) do
       {:ok, {^form, ^version, ^selection, terms}}
       when is_map_key(request, :session_id) or is_map_key(terms, :prepayment_required) ->
-        Ritmica.Visits.Relations.rows([%{id: version}], :quoted_version, {:form, form}, :publication_version)
+        Ritmica.Visits.Relations.rows(
+          [%{id: version}],
+          :quoted_version,
+          {:form, form},
+          :publication_version
+        )
+
         {:ok, terms}
 
       _ ->
