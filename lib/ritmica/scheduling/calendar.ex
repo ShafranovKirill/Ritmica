@@ -141,10 +141,20 @@ defmodule Ritmica.Scheduling.Calendar do
   end
 
   def calculate({branch, _, _, rules, windows, occupied, manual}, keys) do
+    # Local boundaries and opening hours belong to the branch and date,
+    # even when hundreds of performers share the same workday.
+    dates =
+      if Ritmica.RelationRead.enabled?(:v) do
+        keys |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Map.new(&{&1, day_hours(branch, &1)})
+      else
+        %{}
+      end
+
     schedule =
       for {id, day} <- keys, into: %{} do
+        hours = dates[day] || day_hours(branch, day)
         {shifts, breaks} =
-          shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []))
+          shift_intervals(branch, day, Map.get(rules, id, []), Map.get(windows, id, []), hours)
 
         working = subtract(shifts, Enum.map(breaks, &elem(&1, 2)))
 
@@ -192,9 +202,16 @@ defmodule Ritmica.Scheduling.Calendar do
 
   defp merged_breaks(segments), do: segments |> Enum.map(&elem(&1, 0)) |> merge()
 
+  defp day_hours(branch, day) do
+    {bounds(day, branch), if(branch.schedule_mode == :pro, do: branch_hours(branch, day))}
+  end
+
   defp shift_intervals(branch, day, rules, windows \\ []) do
+    shift_intervals(branch, day, rules, windows, day_hours(branch, day))
+  end
+
+  defp shift_intervals(branch, day, rules, windows, {{from, to}, hours}) do
     days = [Date.add(day, -1), day]
-    {from, to} = bounds(day, branch)
 
     dated_shift? =
       branch.schedule_mode == :pro and
@@ -229,15 +246,15 @@ defmodule Ritmica.Scheduling.Calendar do
     source =
       case branch.schedule_mode do
         :master -> subtract(merge(additions), closures)
-        :pro -> intersect_hours(active_shifts, branch, day)
+        :pro -> intersect_hours(active_shifts, hours)
         nil -> merge(active_shifts ++ additions)
       end
 
     {subtract(source, cuts), breaks}
   end
 
-  defp intersect_hours(shifts, branch, day) do
-    for {left, right} <- branch_hours(branch, day),
+  defp intersect_hours(shifts, hours) do
+    for {left, right} <- hours,
         {a, b} <- shifts,
         max(a, left) < min(b, right),
         do: {max(a, left), min(b, right)}

@@ -163,7 +163,14 @@ defmodule Ritmica.Visits.Relations do
         end)
 
       query = %{key: {:visits, :journal_bookings}, scope: :company}
-      :ok = Ritmica.RelationRead.pages(Ritmica.Visits.RelationDirectory, query, {:account, account}, items)
+
+      :ok =
+        Ritmica.RelationRead.pages(
+          Ritmica.Visits.RelationDirectory,
+          query,
+          {:account, account},
+          items
+        )
     end
 
     cards

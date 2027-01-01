@@ -55,7 +55,7 @@ jobs:
           version-type: strict
       - uses: ./.github/actions/test-deps
       - run: |
-          mix format lib/ritmica/visits/relations.ex lib/ritmica/scheduling/journal.ex
+          mix format lib/ritmica/scheduling/calendar.ex
           git diff > formatted.patch
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

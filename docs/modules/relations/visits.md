@@ -2,13 +2,8 @@
 
 ```mermaid
 flowchart LR
-  node_booking["booking"] -->|"visits.booking_customers"| node_customer["customer"]
   node_booking["booking"] -->|"visits.booking_events"| node_event["event"]
   node_booking["booking"] -->|"visits.booking_notes"| node_note["note"]
-  node_booking["booking"] -->|"visits.booking_services"| node_service["service"]
-  node_booking["booking"] -->|"visits.booking_sessions"| node_session["session"]
-  node_booking["booking"] -->|"visits.booking_spaces"| node_space["space"]
-  node_booking["booking"] -->|"visits.booking_staff"| node_performer["performer"]
   node_account["account"] -->|"visits.calendar_bookings"| node_booking["booking"]
   node_account["account"] -->|"visits.calendar_classes"| node_session["session"]
   node_location["location"] -->|"visits.candidate_staff"| node_performer["performer"]
@@ -39,14 +34,6 @@ flowchart LR
   node_location["location"] -->|"visits.waiting"| node_wait_entry["wait_entry"]
 ```
 
-## `visits.booking_customers` (v1)
-
-`booking` → `customer` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
-
-Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
-
-- `grouped` for `booking_customers` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
 ## `visits.booking_events` (v1)
 
 `booking` → `event` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
@@ -62,38 +49,6 @@ Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
 
 - `page` for `booking_notes` via `read/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
-## `visits.booking_services` (v1)
-
-`booking` → `service` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
-
-Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
-
-- `grouped` for `booking_services` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
-## `visits.booking_sessions` (v1)
-
-`booking` → `session` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
-
-Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
-
-- `grouped` for `booking_sessions` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
-## `visits.booking_spaces` (v1)
-
-`booking` → `space` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
-
-Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
-
-- `grouped` for `booking_spaces` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
-
-## `visits.booking_staff` (v1)
-
-`booking` → `performer` · `many_to_many` · [Definition](../../../lib/ritmica/visits/relations.ex)
-
-Scope `company` · Policy `visits` · Lifecycle `current` · Sources `direct`
-
-- `grouped` for `booking_staff` via `load_set/2`, profile `owner`, archive policy `current`, at most 1 source calls. [Denial test](../../../test/scheduling/visit_relations_test.exs)
 
 ## `visits.calendar_bookings` (v1)
 
